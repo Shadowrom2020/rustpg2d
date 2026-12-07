@@ -395,15 +395,33 @@ def add_cones(s, job, k):
     def world(p):
         """A point of the model (units) as a vertex of the mesh (Blender's axes: the model's x, y, z are Blender's x, z, -y)."""
         return inv @ (Vector((p.x, -p.z, p.y)) * k)
+
+    def model(q):
+        """The inverse of `world`."""
+        w = s.matrix_world @ q
+        return Vector((w.x, w.z, -w.y)) / k
     made = []
     if not spec:
         return made
     bm = bmesh.new()
     bm.from_mesh(me)
+    bm.normal_update()
+    surface = BVHTree.FromBMesh(bm)                       # (the finished surface before any tube: what a `snap` tube follows)
+    unit = (world(Vector((1, 0, 0))) - world(Vector((0, 0, 0)))).length
     seg = 10
     for t in spec:
         before = len(bm.faces)
         pts = [Vector(p) for p in t["path"]]
+        if t.get("snap") is not None:
+            # a tube that lies on the surface (a mouth's seam, nostrils): each point moved to the nearest point of the smoothed surface, then
+            # `snap` (model units) out along its normal, so it is sunk evenly however far the smoothing moved the surface
+            loc = []
+            for p in pts:
+                hit = surface.find_nearest(world(p))
+                loc.append(hit[0] + hit[1].normalized() * t["snap"] * unit if hit[0] is not None else None)
+            pts = [p if q is None else model(q) for p, q in zip(pts, loc)]
+            for _ in range(3):                            # (evened out: the surface's small bumps would make the line wobble)
+                pts = [pts[0]] + [(a + 2 * b + c) / 4 for a, b, c in zip(pts, pts[1:], pts[2:])] + [pts[-1]]
         rings = []
         for q, (p, r) in enumerate(zip(pts, t["radii"])):
             tan = (pts[min(q + 1, len(pts) - 1)] - pts[max(q - 1, 0)]).normalized()
@@ -486,6 +504,8 @@ def face_paint(s, job, k, cones=()):
         u, v = uv[0]
         if abs(u) > FM.U_MAX * sc or not (0 <= v < FM.V_MAX * sc):
             continue
+        if "zmax" in spec and -(mw @ c).y / k > spec["zmax"]:
+            continue                                     # (a dragon's snout, in front of its eyes)
         # (the colour most of the face lies in: a sliver whose centre only touches a stroke stays skin)
         ls = [int(FM.label_at(lab, a, b, sc)) for a, b in uv]
         top = max(set(ls), key=lambda x: (ls.count(x), x == 0))

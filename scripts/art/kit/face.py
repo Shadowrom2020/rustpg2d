@@ -97,12 +97,12 @@ def make_map_special(spec):
         put((np.abs(V - mv) < .17) & (cu < 4.4), EYE)
     else:                                                                                                             # dragon, kobold
         for sg in (-1, 1):
-            lu, lv = (U - sg * 7.0) * sg, V - 13.0
-            eye = ((lu / 2.3) ** 2 + (lv / 1.45) ** 2 < 1) & (lv < 1.45 - .5 * (lu / 2.3))
+            lu, lv = (U - sg * 7.6) * sg, V - 12.8                                                                    # (figure.py DRAGON_EYE_AT: under the brow ridge)
+            eye = ((lu / 1.75) ** 2 + (lv / 1.05) ** 2 < 1) & (lv < 1.05 - .4 * (lu / 1.75))
             put(eye, YELLOW)
-            put(eye & ((lu / .5) ** 2 + (lv / 1.5) ** 2 < 1), EYE)                                                   # a slit pupil
-            put(stroke(lu, lv, [(3.0, 2.3), (0.5, 2.1), (-2.6, 1.5)], [.5, .8, .6]) < 0, MOUTH)                     # the brow, slanting down to the nose
-        put((np.abs(V - 7.0) < .28) & (cu < 2.4), MOUTH)                                                              # the mouth's seam on the snout's end (the rest runs along its side: figure.py)
+            put(eye & ((lu / .36) ** 2 + (lv / 1.05) ** 2 < 1), EYE)                                                  # a slit pupil
+            put(stroke(lu, lv, [(2.0, .9), (0.0, 1.15), (-1.85, .75)], [.3, .4, .28]) < 0, MOUTH)                    # the upper lid's line under the ridge
+        # (the mouth's seam and the nostrils are tubes on the snout: figure.py; the map is drawn only behind the snout's front, spec "zmax")
     return lab, us, vs
 
 

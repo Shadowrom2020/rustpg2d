@@ -84,7 +84,35 @@ SEX_F = dict(jaw=.95, chin=.95, nose=.85, brow=.5, lips=1.1, cheek=1.1, ear=.8)
 RACE_FACE = dict(elf=dict(jaw=.93, chin=.92, nose=.9, brow=.75, cheek=1.15), orc=dict(jaw=1.2, chin=1.2, nose=1.15, nosew=1.6, brow=1.6, cheek=1.1),
                  dwarf=dict(jaw=1.12, chin=1.15, nose=1.2, nosew=1.3, brow=1.6, cheek=1.1),
                  goblin=dict(jaw=.9, chin=.9, nose=1.7, nosew=1.1, brow=1.4, cheek=1.0), troll=dict(jaw=1.3, chin=1.35, nose=1.5, nosew=1.5, brow=2.0, cheek=1.0),
-                 skull=dict(jaw=.85, chin=.8, nose=.5, brow=1.2, cheek=.7))
+                 skull=dict(jaw=.85, chin=.8, nose=.5, brow=1.2, cheek=.7), dragon=dict(jaw=1.15))         # (a dragon's: a broad jaw under its snout)
+
+# A dragon's snout (Figure.dragon_snout), in cells of the 22-cell head: rows by depth z from the cranium's front at the eyes' height (+ in
+# front), each the snout's top, the mouth's seam, the lower jaw's underside and the half width at the seam. Skull and snout are one wedge:
+# the top starts at the brow (no step down from the forehead), tall at its base and tapering to a blunt, squared-off tip; the lower jaw runs
+# back under the eye to the jaw's corner.
+SNOUT = [(-9.0, 15.0, 7.0, 0.3, 7.6),      # the jaw's back, under the ear (inside the cranium but for the jaw's corner)
+         (-4.0, 15.8, 6.9, 0.7, 7.4),      # under the eye: the mouth's corner
+         (0.0, 15.8, 6.8, 1.3, 7.0),       # the face's front: the brow runs into the snout's top here
+         (5.0, 13.7, 6.6, 2.2, 6.0),
+         (10.0, 11.7, 6.4, 3.0, 5.0),
+         (13.0, 10.8, 6.3, 3.3, 4.6)]      # the tip, rounded off over the last SNOUT_CAP
+SNOUT_CAP = 3.0
+# A half-orc's tusk (Figure.tusks), in cells of the 22-cell head: x from the middle (the right one; mirrored), y up from the chin, z from the face's
+# front at the root's place (+ in front). The path is a cubic curve: the root inside the mouth at the lower jaw's corner, out forward over the
+# lower lip, then up in front of the upper lip to a point level with the nostrils. `r` is the radius at the root; `lip` the lower lip pushed out
+# round the root and `jaw` the lower jaw a little undershot (blobs: x, y, z, radii).
+TUSK = dict(path=[(3.2, 3.4, -1.5), (3.4, 4.6, 1.2), (3.9, 6.0, 1.8), (4.3, 7.5, 1.2)], r=1.05,
+            lip=(3.2, 3.3, -.4, 1.9, 1.2, 1.5), jaw=(0, 2.6, -.9, 4.4, 1.9, 1.7))
+TUSK_SIZE = (1.0, .85, 1.3)             # a man's, a woman's, a troll's
+SNOUT_FEMALE = (.94, .94)                  # a woman's snout a little shorter and narrower
+LOWER_JAW = .9                             # the lower jaw's width to the upper's: the upper overhangs it along the seam
+SEAM_FROM, SEAM_R = -4.6, .6               # where the mouth's seam starts (under the eye), its tube's radius (voxels)
+# ridges as chains of blobs (x, y, z as SNOUT's, the right side; mirrored), each with its blobs' radii: a heavy brow ridge from the snout's top
+# out and back over the eye, a crest from its outer end back to the horn's root, a low ridge along the snout's top from the nostril to the brow
+DRAGON_RIDGES = [((2.4, 16.2, 1.0), (9.3, 15.1, -4.2), (2.0, 1.6, 2.9)),
+                 ((8.4, 15.8, -4.0), (6.2, 18.6, -9.5), (1.4, 1.4, 1.8)),
+                 ((1.9, 10.4, 10.6), (2.5, 15.6, 0.6), (1.1, .9, 1.6))]
+DRAGON_EYE_AT = (7.6, 12.8, -2.5)          # the eye (face.py draws it there) and its shallow socket
 
 # ---------------------------------------------------------------- outfits: colours by zone
 
@@ -412,6 +440,122 @@ class Figure:
             d = norm(d + np.asarray(bend, float))
         cones.append(dict(path=path, radii=radii, color=color))
 
+    def dragon_snout(self, hd, v, cones):
+        """A dragon's snout grown out of the cranium (see SNOUT): the upper jaw rounded on top, the lower jaw lighter (BELLY) and a little
+        narrower, so the upper overhangs it along the mouth's seam; nostril mounds near the tip, angular brow ridges over the eyes and a
+        heavy jaw muscle behind them. Adds the seam and the nostrils to `cones` and returns the face's front (cells) for face.py."""
+        n = hd["n"]
+        s = n / 22
+        fem = self.b.get("female") is True
+        kf = n / 2 + self.profile(.6, "dragon")[1] * n / 2         # the cranium's front at the eyes' height (continuous cells)
+        rows = [(z * (SNOUT_FEMALE[0] if fem and z > 0 else 1), t, m_, b_, w * (SNOUT_FEMALE[1] if fem else 1)) for z, t, m_, b_, w in SNOUT]
+        z0, tip = rows[0][0], rows[-1][0]
+
+        def at(z):
+            """(top, seam, bottom, half width, squeeze of the tip's rounding: sideways, up and down) at depth z."""
+            top, seam, bot, hw = (interp([(r[0], r[q]) for r in rows], z) for q in (1, 2, 3, 4))
+            d = max(0.0, (z - (tip - SNOUT_CAP)) / SNOUT_CAP)
+            return top, seam, bot, hw, max(0.0, 1 - d ** 2.4) ** (1 / 2.4), max(0.0, 1 - d ** 4) ** .25
+
+        def section(x, y, z):
+            """None outside the snout, else the colour of its cell: the lower jaw lighter."""
+            if not z0 <= z <= tip:
+                return None
+            top, seam, bot, hw, fw, fv = at(z)
+            if y >= seam:
+                yy = (y - seam) / max(.1, (top - seam) * fv)
+                lim = hw * fw * (1 - .30 * min(1.0, yy)) * max(0.0, 1 - min(1.0, yy) ** 3) ** (1 / 3) if yy <= 1 else -1
+                return SKIN if abs(x) <= lim else None
+            yy = (seam - y) / max(.1, (seam - bot) * fv)
+            lim = hw * fw * LOWER_JAW * max(0.0, 1 - min(1.0, yy) ** 2.4) ** (1 / 2.4) if yy <= 1 else -1
+            return BELLY if abs(x) <= lim else None
+
+        def cell(x, y, z):
+            return rnd(n / 2 + x * s - .5), rnd(y * s - .5), rnd(kf + z * s - .5)
+
+        def P(x, y, z):
+            """A point of the model at x (from the middle), y (up from the chin), z (from the face's front), in cells of the 22-cell head."""
+            return [float(q) for q in hd["v"].o + V * np.array([n / 2 + x * s, y * s, kf + z * s])]
+
+        def ball(x, y, z, rx, ry, rz, add=True, col=SKIN):
+            i0, j0, k0 = cell(x, y, z)
+            for i in range(i0 - int(rx * s) - 2, i0 + int(rx * s) + 3):
+                for j in range(j0 - int(ry * s) - 2, j0 + int(ry * s) + 3):
+                    for k in range(k0 - int(rz * s) - 2, k0 + int(rz * s) + 3):
+                        xx, yy, zz = (i + .5 - n / 2) / s, (j + .5) / s, (k + .5 - kf) / s
+                        if ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2 + ((zz - z) / rz) ** 2 <= 1:
+                            if not add:
+                                v.cells.pop((i, j, k), None)
+                            elif (i, j, k) not in v.cells:
+                                v.set(i, j, k, col)
+        # the snout's cells (the lower jaw's also where they lie inside the cranium, so its side shows lighter)
+        widest = max(r[4] for r in rows) + 1
+        for i in range(rnd(n / 2 - widest * s) - 1, rnd(n / 2 + widest * s) + 1):
+            for j in range(0, rnd(max(r[1] for r in rows) * s) + 2):
+                for k in range(rnd(kf + z0 * s) - 1, rnd(kf + tip * s) + 2):
+                    col = section((i + .5 - n / 2) / s, (j + .5) / s, (k + .5 - kf) / s)
+                    if col == BELLY or (col and (i, j, k) not in v.cells):
+                        v.set(i, j, k, col)
+        sc = .85 if fem else 1.0
+        for sg in (-1, 1):
+            for a_, b_, (rx, ry, rz) in DRAGON_RIDGES:
+                for t in np.linspace(0, 1, 9):
+                    x, y, z = (a_[q] + (b_[q] - a_[q]) * t for q in range(3))
+                    if z > 0:
+                        y = min(y, at(z * (SNOUT_FEMALE[0] if fem else 1))[0] - .3)              # (the nasal ridge follows the snout's top)
+                        z *= SNOUT_FEMALE[0] if fem else 1
+                    ball(sg * x, y, z, rx * sc, ry * sc, rz * sc)
+            ball(sg * DRAGON_EYE_AT[0], DRAGON_EYE_AT[1], DRAGON_EYE_AT[2], 1.9, 1.2, 1.0, add=False)        # a shallow socket under it
+            ball(sg * 8.4, 5.8, -8.0, 2.2 * sc, 3.2, 3.6)                                                   # the jaw's muscle behind the mouth's corner
+            top, seam, bot, hw, fw, fv = at(tip - 2.4)
+            ball(sg * 1.9, top - .7, tip - 2.4, 1.4, 1.1, 1.9)                                               # a nostril's mound near the tip
+        # the mouth's seam: one dark tube from under one eye along the snout's side, round its tip and back under the other eye
+        side = []
+        for z in np.linspace(SEAM_FROM, tip - SNOUT_CAP, 12):
+            top, seam, bot, hw, fw, fv = at(z)
+            side.append((hw * fw * LOWER_JAW - .25, seam, z))
+        top, seam, bot, hw, fw, fv = at(tip - SNOUT_CAP)
+        a_, b_ = hw * LOWER_JAW - .25, SNOUT_CAP - .3
+        for ang in np.linspace(0, np.pi / 2, 7)[1:]:
+            ca, sa = np.cos(ang), np.sin(ang)
+            side.append((a_ * ca ** (2 / 2.4), seam, tip - SNOUT_CAP + b_ * sa ** (2 / 2.4)))
+        path = [(-x, y, z) for x, y, z in side] + [(x, y, z) for x, y, z in reversed(side[:-1])]
+        rr = [SEAM_R * V * s * min(1.0, q / 2, (len(path) - 1 - q) / 2) + 1e-6 for q in range(len(path))]
+        cones.append(dict(path=[P(*p) for p in path], radii=rr, color=MOUTH, snap=-.25 * SEAM_R * V * s))
+        # the nostrils: two short slits on top of the mounds, from the front inside to the back outside
+        for sg in (-1, 1):
+            pts = []
+            for t in np.linspace(0, 1, 4):
+                z = tip - 1.1 - 2.6 * t
+                top = at(z)[0]
+                pts.append(P(sg * (1.2 + 1.3 * t), top + .15, z))
+            cones.append(dict(path=pts, radii=[.4 * V * s, .62 * V * s, .55 * V * s, .35 * V * s], color=EYE, snap=-.25 * V * s))
+        return kf
+
+    def tusks(self, hd, v, cones, big=False):
+        """A half-orc's (a troll's: `big`) tusks: lower canines. Each grows from inside the mouth at the lower jaw's corner, out forward over the
+        upper lip and then up, round and tapering to a point level with the nostrils, standing in front of the face (see TUSK). The lower lip
+        is pushed out round each root and the lower jaw is a little undershot, so the tusks have somewhere to come from."""
+        n = hd["n"]
+        s = n / 22
+        size = TUSK_SIZE[2] if big else TUSK_SIZE[1] if self.b.get("female") is True else TUSK_SIZE[0]
+        c = (n - 1) / 2
+        root = TUSK["path"][0]
+        # depth: from the face's front at the root's place (the relief's lower lip), continuous cells
+        zf = hd["front"].get((rnd(c + root[0] * s), rnd(root[1] * s - .5)), rnd(c)) + 1.0
+        self.blob(v, 0, TUSK["jaw"][1] * s, zf - n / 2 + TUSK["jaw"][2] * s, TUSK["jaw"][3] * s, TUSK["jaw"][4] * s, TUSK["jaw"][5] * s)
+        lip = TUSK["lip"]
+        self.blob(v, lip[0] * s, lip[1] * s, zf - n / 2 + lip[2] * s, lip[3] * s, lip[4] * s, lip[5] * s)
+        p = [np.array(q, float) for q in TUSK["path"]]
+        for sg in (-1, 1):
+            path, radii = [], []
+            for t in np.linspace(0, 1, 13):
+                q = (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t * t * p[2] + t ** 3 * p[3]     # a cubic curve: out, then up
+                q = p[0] + (q - p[0]) * size                                                                     # (smaller from the same root)
+                path.append([float(x) for x in hd["v"].o + V * np.array([n / 2 + sg * q[0] * s, q[1] * s, zf + q[2] * s])])
+                radii.append(TUSK["r"] * size * s * V * max(0.0, 1 - t ** 1.6) ** .8)
+            cones.append(dict(path=path, radii=radii, color=IVORY))
+
     # ---------------------------------------------------------------- pieces
     def body(self, ears=False, tusks=False, dragon=False, tail=False, horns=False, goblin=False, troll=False, skull=False):
         """The head and neck, with what a race adds to them: the face's shape (a nose, lips, a chin, brows, ears; its eyes, brows and mouth are
@@ -429,59 +573,10 @@ class Figure:
         nose = [mid - 1, mid] if n % 2 == 0 else [mid]
         cones = []
         if dragon:
-            # A snout from the lower face, its lower jaw lighter (the eyes, nostrils and the mouth's seam are drawn on the finished mesh, face.py); horns
-            # swept back from the brow and a ridge over the skull.
-            # A muzzle: a tapering box, rounded in section, its top sloping down from the brow to a nose pad with nostrils, its lower jaw
-            # lighter; brow ridges over the eyes and a heavy cheek.
-            a, b = u(1), n - u(1)
-            long = u(3.2)
-            k0, k1 = rnd(c) - 1, n + long
-            top0, top1, bot0, bot1 = u(3.3), u(2.8), u(.45), u(.8)
-            cap = u(1.6)                                         # (the last rows round off: a blunt rounded tip, no disc)
-            half = {}
-            line = {}                                            # the mouth's seam along the muzzle's side: row by depth
-            for k in range(k0, k1):
-                t = (k - k0) / max(1, k1 - 1 - k0)
-                hw = (b - a) / 2 * (1 - .60 * t)                 # a wedge seen from above
-                tail = k - (k1 - cap)
-                if tail > 0:
-                    hw *= max(.0, 1 - (tail / cap) ** 2) ** .5 * .8 + .2 * (1 - tail / cap)
-                drop = u(.6) * t ** 3                           # the tip turns slightly down
-                jt, jb = top0 + (top1 - top0) * t - drop, bot0 + (bot1 - bot0) * t - drop * .6
-                cj, hj = (jt + jb) / 2, (jt - jb) / 2
-                for i in range(a, b):
-                    for j in range(int(jb) - 1, int(jt) + 2):
-                        if ell(i - c, j + .5 - cj, 0, 0, hw + .3, hj, 2.2) <= 1.0 and (i, j, k) not in v.cells:
-                            v.set(i, j, k, BELLY if j < jb + (jt - jb) * .42 else SKIN)
-                line[k] = int(jb + (jt - jb) * .42)
-                half[k] = hw
-            # the mouth's seam along the muzzle's side from the tip back to under the eye, and the nostrils, two small slits on TOP of the muzzle near the
-            # tip pointing up and out: thin dark tubes half sunk into the finished mesh (crisp where painted voxels would break up when smoothed)
-            def at(i, j, k):
-                return [float(x) for x in hd["v"].o + V * (np.array([i, j, k], float) + .5)]
-            for sg in (-1, 1):
-                pts = []
-                for k in range(n - u(1.2), k1 - cap + u(.6), 2):
-                    cols = [i for (i, j, kk) in v.cells if kk == k and j == line[k] and 0 < (i - c) * sg <= half[k] + 1.2]
-                    if cols:
-                        i = max(cols, key=lambda x: (x - c) * sg)
-                        pts.append(at(i + sg * .35, line[k] + .5, k))
-                if len(pts) > 1:
-                    cones.append(dict(path=pts, radii=[.75 * V] * len(pts), color=MOUTH))
-                k0n = k1 - cap - u(1.6)
-                pn = []
-                for st in range(4):
-                    i, k = rnd(c + sg * (u(.6) + st * .5)), k0n + st
-                    tops = [j for (ii, j, kk) in v.cells if ii == i and kk == k]
-                    if tops:
-                        pn.append(at(c + sg * (u(.6) + st * .5), max(tops) + .75, k))
-                if len(pn) > 1:
-                    cones.append(dict(path=pn, radii=[.8 * V, .85 * V, .8 * V, .6 * V][:len(pn)], color=EYE))
-            # brow ridges over the eyes, and cheeks
-            f = n / 22
-            for sg in (-1, 1):
-                self.blob(v, 6.6 * f * sg, 14.6 * f, 5.6 * f, 4.0 * f, 2.2 * f, 3.0 * f)
-                self.blob(v, 7.6 * f * sg, 9.6 * f, 3.2 * f, 2.4 * f, 2.2 * f, 2.8 * f)
+            # A dragon's head (a dragonborn's, a kobold's): skull and snout one wedge, brow ridges over the eyes, a heavy jaw; horns swept back
+            # from the brow and a row of spikes over the skull. The eyes are drawn on the finished mesh (face.py), the mouth's seam and the
+            # nostrils are thin dark tubes.
+            kf = self.dragon_snout(hd, v, cones)
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1.5)), rnd(c))
                 self.horn(hd, cones, (i0, n - u(1.5), k0 - u(1)), (d * .25, .45, -1), u(3.5), u(.7), bend=(0, .04, 0))
@@ -527,17 +622,7 @@ class Figure:
                         for w in range(max(1, u(.5))):
                             v.set(i0 + d * (step // 2) + d * w * 0, e - u(.25) + step, n // 2 - step // 2 - kk + w, SKIN)
         if tusks or troll:
-            # Tusks: grow out of the mouth's corners, from under the lower lip, forward and out and then up, tapering to a point. They are real
-            # geometry, added to the finished mesh (smooth.py: the smoothing would melt them as voxels).
-            s_ = n / 22
-            for sg in (-1, 1):
-                # the root sits on the mouth line's end (face.py: the line is 4.2 wide for a half-orc, a woman's 90 %), inside the lip: the lower lip swells
-                # round it, and the tusk rises in front of the upper lip: first out, then up, its tip leaning back in
-                xr = (3.6 if self.b.get("female") is not True else 3.2) if tusks else 3.6
-                i, j = rnd(c + sg * xr * s_), rnd(4.1 * s_)
-                k0 = front.get((i, j), rnd(c))
-                self.blob(v, xr * s_, 3.7 * s_, k0 - c - .8 * s_, 2.1 * s_, 1.5 * s_, 1.7 * s_)
-                self.horn(hd, cones, (i, j, k0 - 1.2), (sg * .50, .26, .80), (5.0 if tusks else 4.6) * s_, (2.4 if tusks else 2.4) * s_, color=IVORY, bend=(-sg * .06, .22, -.04))
+            self.tusks(hd, v, cones, big=troll)
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)
@@ -545,6 +630,8 @@ class Figure:
         v.emit(m)
         m.face = self.face_spec(hd, shape)
         m.face["cones"] = cones
+        if dragon:
+            m.face["zmax"] = float(hd["v"].o[2] + V * kf)          # (the eyes are drawn only behind the snout: its front faces would take them too)
         # The neck: round.
         rig = self.rig
         neck, head = rig.p("neck"), rig.p("Head")

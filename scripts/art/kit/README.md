@@ -142,8 +142,10 @@ shallow forms, ears. Eyes, brows and mouth are **drawn on the finished mesh** (`
 face map has an edge and take the map's exact kit colours (`EYE`, `EYE_WHITE`, `HAIR` for brows, `MOUTH`, `LIP`; a goblin's, dragon's and kobold's
 yellow `DRAGON_EYE`; `IVORY` fangs), so the skin and hair colour features still find theirs. The map is per race: people (elf, dwarf, orc,
 halfling, tiefling… with the sex's own eyes), `goblin`, `troll`, `skull` (sockets, nose hole, teeth) and `dragon` (dragonborn and kobold: slit eyes at the
-sides, nostrils and a seam on the snout's end). Horns, tusks and spikes are tubes joined to the finished mesh (`Figure.horn`, `smooth.add_cones`):
-the smoothing would melt them as voxels. A head has about 8,000 to 10,000 triangles (`KIT_HEAD_FACES` 1800 before the face is split,
+sides under the brow ridges, drawn only behind the snout's front: the spec's `zmax`). Horns, tusks, spikes, a dragon's mouth seam and nostrils are tubes
+joined to the finished mesh (`Figure.horn`, `smooth.add_cones`): the smoothing would melt them as voxels; a tube with `snap` (the seam, the nostrils) is
+moved onto the smoothed surface first. The dragon's head is the profile table `SNOUT` (skull and snout one wedge) with `DRAGON_RIDGES`
+(`Figure.dragon_snout`); a half-orc's or troll's tusk is the curve `TUSK` (`Figure.tusks`: from inside the mouth out over the lower lip, then up). A head has about 8,000 to 10,000 triangles (`KIT_HEAD_FACES` 1800 before the face is split,
 `KIT_FACE_MIN` 0.22 voxel). The head is rounded harder than other pieces (80 Laplacian and 50 smoothing rounds; a head with thin parts it would melt, a tail,
 is rounded less, then gently).
 

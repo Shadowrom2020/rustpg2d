@@ -308,6 +308,16 @@ own, both are released as 0.40.0.
   three lines about the tower). Its props are `wizard_tower`, `wizard_tower_room` and
   `wizard_tower_upper_room`; German complete.
 
+- **The painted world, adopted from the look study:** the village chapel's stained glass is more
+  saturated and glows in colour at dusk and at night (the window picture and the glass of
+  `window_stained_glass`, which now has glowing glass at dusk and night); water is lighter and bluer
+  with a teal rim (halfway to the study's strength); the plank deck of jetties and bridges is lighter
+  and warmer, told from the forest path; the old mine's depths (darkness 0.78 to 0.55) and the
+  forest (0.8 to 0.6) are readable at night; and about three of ten panels of the timber frame,
+  plaster and grey stone walls of the interiors and the village's east wall show their other picture
+  (the props `timber_frame_thin_b`, `timber_frame_thin_side_b`, `plaster_panel_thin_b`,
+  `plaster_panel_thin_side_b`, `grey_stone_wall_thin_b`, `grey_stone_wall_thin_side_b`,
+  `grey_stone_wall_b`), in the example and the starter library; German complete.
 - **A day lasts three hours:** the example's *Day length* is 180 real minutes (it was 24): a game hour
   takes 7.5 real minutes, so the sun, the shops' hours and the villagers' day move slowly enough to
   play through. A new game's default stays 24 minutes; the starter library's project is unchanged.

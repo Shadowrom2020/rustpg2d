@@ -1,9 +1,9 @@
-//! The R(ust)PG2D editor: an eframe window over `editor-core`'s
+//! The R(ust)PG editor: an eframe window over `editor-core`'s
 //! workspace; eframe makes the wgpu device and hands it to `gfx::init`, so the engine draws with it. `shell.rs` is the window, `play.rs` the game in a tab.
 //!
-//! `rustpg2d-editor [PROJECT_DIR] [--map NAME --spawn NAME]`; without a project the repository's
-//! example in repository mode, else the home screen. `rustpg2d-editor --headless [PROJECT] [--mcp PORT] [--seconds N]` opens no window: the
-//! agent server works on the project (`editor-core`'s workspace). `RUSTPG2D_STUDIO_SCRIPT="wait 3; status; shot /path/a.png; quit"` drives it for tests
+//! `rustpg-editor [PROJECT_DIR] [--map NAME --spawn NAME]`; without a project the repository's
+//! example in repository mode, else the home screen. `rustpg-editor --headless [PROJECT] [--mcp PORT] [--seconds N]` opens no window: the
+//! agent server works on the project (`editor-core`'s workspace). `RUSTPG_STUDIO_SCRIPT="wait 3; status; shot /path/a.png; quit"` drives it for tests
 //! (`wait SECS`, `status`, `shot PATH` = the whole window, `tab NAME`, `palette TEXT` / `goto
 //! TEXT` / `pick N`, `field KIND ID /POINTER VALUE` = a form's field, `setting /POINTER VALUE` = one
 //! of the game's settings, `key NAME` = a key for the
@@ -96,7 +96,7 @@ struct Script {
     /// What the editor put on the clipboard last (a script's Ctrl+V pastes it, as the system's
     /// clipboard would; empty: nothing is pasted, as egui-winit sends no paste then).
     clipboard: String,
-    /// Whether a script drives the window (`RUSTPG2D_STUDIO_SCRIPT` was given).
+    /// Whether a script drives the window (`RUSTPG_STUDIO_SCRIPT` was given).
     drives: bool,
 }
 
@@ -121,7 +121,7 @@ impl Script {
     }
 
     fn from_env() -> Script {
-        let text = std::env::var("RUSTPG2D_STUDIO_SCRIPT").unwrap_or_default();
+        let text = std::env::var("RUSTPG_STUDIO_SCRIPT").unwrap_or_default();
         Script { cmds: text.split(';').map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>()).filter(|c| !c.is_empty()).collect(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: !text.trim().is_empty() }
     }
 
@@ -182,21 +182,21 @@ struct Studio {
 type WindowShot = (editor_core::mcp::ShotRequest, std::sync::Arc<egui::ColorImage>);
 
 /// The window's picture as the engine's image.
-fn rgba_of(img: &egui::ColorImage) -> rustpg2d_engine::imageio::Rgba {
+fn rgba_of(img: &egui::ColorImage) -> rustpg_engine::imageio::Rgba {
     let px: Vec<u8> = img.pixels().iter().flat_map(|c| c.to_array()).collect();
-    rustpg2d_engine::imageio::Rgba { w: img.width() as u32, h: img.height() as u32, px }
+    rustpg_engine::imageio::Rgba { w: img.width() as u32, h: img.height() as u32, px }
 }
 
 impl Studio {
-    fn new(cc: &eframe::CreationContext<'_>, project_dir: Option<PathBuf>, start: rustpg2d_engine::runtime::StartOptions) -> Studio {
+    fn new(cc: &eframe::CreationContext<'_>, project_dir: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
-        rustpg2d_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
-        let mut watch = rustpg2d_engine::perf::Watch::start();
+        rustpg_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
+        let mut watch = rustpg_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
         watch.step("editor", "project_open", &format!("maps={} models={} items={}", shell.ws.maps.len(), shell.ws.project.db.models.len(), shell.ws.project.db.items.len()));
-        rustpg2d_engine::perf::memory("project_open");
+        rustpg_engine::perf::memory("project_open");
         shell.ws.looking_at = "the overview".into();
         shell.started();
         let script = Script::from_env();
@@ -219,11 +219,11 @@ impl Studio {
                 self.script.cmds.push_front(cmd);
                 return;
             }
-            // (`RUSTPG2D_PERF`: what each line took, `[perf] editor word=WORD ms=N`.)
-            let (word, began) = (rustpg2d_engine::perf::on().then(|| cmd.iter().take(3).cloned().collect::<Vec<_>>().join("_")), std::time::Instant::now());
+            // (`RUSTPG_PERF`: what each line took, `[perf] editor word=WORD ms=N`.)
+            let (word, began) = (rustpg_engine::perf::on().then(|| cmd.iter().take(3).cloned().collect::<Vec<_>>().join("_")), std::time::Instant::now());
             self.word(ctx, cmd);
             if let Some(word) = word {
-                rustpg2d_engine::perf::say(&format!("editor word={word} ms={:.1}", began.elapsed().as_secs_f64() * 1000.0));
+                rustpg_engine::perf::say(&format!("editor word={word} ms={:.1}", began.elapsed().as_secs_f64() * 1000.0));
             }
         }
     }
@@ -321,7 +321,7 @@ impl Studio {
                     let n = self.shell.pages.library.tick_all(&mut self.shell.ws);
                     println!("[library] ticked {n} more | {}", self.shell.pages.library.status(&self.shell.ws));
                 }
-                "tick" => match rustpg2d_engine::refactor::RefKind::parse(arg(2)) {
+                "tick" => match rustpg_engine::refactor::RefKind::parse(arg(2)) {
                     Some(kind) if self.shell.pages.library.tick(&mut self.shell.ws, kind, arg(3)) => {}
                     _ => println!("[script] the library has no {} {}", arg(2), arg(3)),
                 },
@@ -333,7 +333,7 @@ impl Studio {
                 // the window it may open (`library send replace|copy|cancel`).
                 "send" => {
                     let shell = &mut self.shell;
-                    match (arg(2), rustpg2d_engine::refactor::RefKind::parse(arg(2))) {
+                    match (arg(2), rustpg_engine::refactor::RefKind::parse(arg(2))) {
                         ("replace" | "copy" | "cancel", _) => shell.pages.library.answer_send(&mut shell.ws, match arg(2) {
                             "replace" => Some(true),
                             "copy" => Some(false),
@@ -363,7 +363,7 @@ impl Studio {
             // A change of many, as a kind's table makes it: `bulk KIND ID,ID… FIELD set|add|percent|formula VALUE…`.
             "bulk" => {
                 let ids: Vec<String> = arg(2).split(',').filter(|i| !i.is_empty()).map(str::to_string).collect();
-                let r = match (rustpg2d_engine::refactor::RefKind::parse(arg(1)), editor_core::bulk::BulkOp::parse(arg(4))) {
+                let r = match (rustpg_engine::refactor::RefKind::parse(arg(1)), editor_core::bulk::BulkOp::parse(arg(4))) {
                     (Some(kind), Some(op)) => self.shell.ws.bulk_change(kind, &ids, arg(3), op, &cmd[5.min(cmd.len())..].join(" ")),
                     _ => Err("bulk KIND ID,ID… FIELD set|add|percent|formula VALUE".into()),
                 };
@@ -498,7 +498,7 @@ impl Studio {
                         }
                     }
                     "mapplace" => {
-                        let kind = rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
+                        let kind = rustpg_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
                         view.place = kind.map(|k| (k, arg(2).to_string()));
                         view.tool = mapview::Tool::Place;
                     }
@@ -670,7 +670,7 @@ impl Studio {
             }
             // A form's field: `field KIND ID /POINTER VALUE…` (the value as data: 12, "text", true).
             "field" => {
-                let kind = rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
+                let kind = rustpg_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1));
                 let r = match kind {
                     Some(k) => self.shell.set_field(k, arg(2), arg(3), &cmd[4.min(cmd.len())..].join(" ")),
                     None => Err(format!("'{}' is not a kind", arg(1))),
@@ -841,7 +841,7 @@ impl Studio {
             "size" => ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(arg(1).parse().unwrap_or(1500.0), arg(2).parse().unwrap_or(800.0)))),
             "allfields" => self.shell.show_all = arg(1) != "off",
             // The *New…* gallery (Ctrl+N), with a kind picked: `new [KIND]`.
-            "new" => self.shell.new_asset = Some(gallery::NewAsset::of(rustpg2d_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1)))),
+            "new" => self.shell.new_asset = Some(gallery::NewAsset::of(rustpg_engine::refactor::RefKind::ALL.iter().copied().find(|k| k.name() == arg(1)))),
             // (A script's `quit` never asks about unsaved changes: the run would wait for an
             // answer until its timeout.)
             "quit" => {
@@ -884,7 +884,7 @@ impl Studio {
     /// title (ImageMagick's `import`): eframe takes no pictures of windows drawn at once.
     fn window_shot(&mut self, k: &str, path: &str) -> String {
         let Some(w) = k.parse::<u64>().ok().and_then(|k| self.shell.windows.by_id(k)) else { return format!("failed: there is no window {k}: {}", self.shell.windows.status()) };
-        let title = format!("{} - R(ust)PG2D Studio", w.front().map_or_else(|| "Window".to_string(), |t| t.title(&self.shell.ws)));
+        let title = format!("{} - R(ust)PG Studio", w.front().map_or_else(|| "Window".to_string(), |t| t.title(&self.shell.ws)));
         match std::process::Command::new("import").args(["-window", &title, path]).output() {
             Ok(out) if out.status.success() => path.to_string(),
             Ok(out) => format!("failed: import: {}", String::from_utf8_lossy(&out.stderr).trim()),
@@ -922,10 +922,10 @@ impl eframe::App for Studio {
             self.shell.adopt_workspace();
         }
         self.shell.ui(ui, frame.wgpu_render_state(), self.fps);
-        // (`RUSTPG2D_PERF`: a frame over its budget says where its time went.)
+        // (`RUSTPG_PERF`: a frame over its budget says where its time went.)
         let ms = began.elapsed().as_secs_f64() * 1000.0;
-        if ms > 1000.0 / 60.0 && rustpg2d_engine::perf::on() {
-            rustpg2d_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_")));
+        if ms > 1000.0 / 60.0 && rustpg_engine::perf::on() {
+            rustpg_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_")));
         }
         // (What the editor copies is what a script's Ctrl+V pastes.)
         if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
@@ -986,7 +986,7 @@ impl eframe::App for Studio {
 /// `--headless [PROJECT] [--mcp PORT]`: the editor without a window. The project is opened (none:
 /// an agent makes one with `create_project`) and the agent server answers until the process is
 /// stopped (or for `--seconds N`): agents and scripts work on a project where there is no display. With a graphics device (one without a window;
-/// a software renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`) textures and models are loaded
+/// a software renderer only with `RUSTPG_ALLOW_SOFTWARE=1`) textures and models are loaded
 /// and map pictures, model sheets and checks are drawn off screen as in the window; without one
 /// they say so. Play-tests start the game as usual.
 fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::process::ExitCode {
@@ -1012,7 +1012,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
         }
         Some(project) => match Workspace::open_path(project.clone(), gpu) {
             Ok(ws) => {
-                rustpg2d_engine::perf::step("editor", "project_open", rustpg2d_engine::perf::since_start_ms(), "headless");
+                rustpg_engine::perf::step("editor", "project_open", rustpg_engine::perf::since_start_ms(), "headless");
                 ws
             }
             Err(e) => {
@@ -1058,11 +1058,11 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
 }
 
 fn main() -> std::process::ExitCode {
-    // (`RUSTPG2D_PERF`: the report counts from here.)
-    rustpg2d_engine::perf::start();
+    // (`RUSTPG_PERF`: the report counts from here.)
+    rustpg_engine::perf::start();
     // (Windows: output to the console it was started from, a message box when it panics.)
-    rustpg2d_engine::desktop::startup("The R(ust)PG2D editor");
-    // Started in a checkout of R(ust)PG2D: the asset library is the starter library's folder.
+    rustpg_engine::desktop::startup("The R(ust)PG editor");
+    // Started in a checkout of R(ust)PG: the asset library is the starter library's folder.
     editor_core::repo_mode::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
@@ -1075,13 +1075,13 @@ fn main() -> std::process::ExitCode {
     match window(&args) {
         Ok(()) => std::process::ExitCode::SUCCESS,
         // (No graphics adapter, no display: said in a message box on Windows too.)
-        Err(e) => rustpg2d_engine::desktop::fatal("The R(ust)PG2D editor", &e.to_string()),
+        Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e.to_string()),
     }
 }
 
-/// R(ust)PG2D's emblem (a sword on a shield), the 0.35 editor's window icon too.
+/// R(ust)PG's emblem (a sword on a shield), the 0.35 editor's window icon too.
 fn window_icon() -> egui::IconData {
-    let img = rustpg2d_engine::icon::emblem();
+    let img = rustpg_engine::icon::emblem();
     egui::IconData { rgba: img.px, width: img.w, height: img.h }
 }
 
@@ -1089,9 +1089,9 @@ fn window(args: &[String]) -> eframe::Result {
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     // The project named; without one the example of a checkout started in, else the home screen.
     let project_dir = editor_core::repo_mode::project_to_open(args.first().filter(|a| !a.starts_with("--")).map(PathBuf::from));
-    let start = rustpg2d_engine::runtime::StartOptions { map: opt("--map"), spawn: opt("--spawn"), title: opt("--map").is_none(), dev: true, ..Default::default() };
+    let start = rustpg_engine::runtime::StartOptions { map: opt("--map"), spawn: opt("--spawn"), title: opt("--map").is_none(), dev: true, ..Default::default() };
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_title("R(ust)PG2D Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
+        viewport: egui::ViewportBuilder::default().with_title("R(ust)PG Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
         // An X11 window where there is an X server, as the game's (`gfx::window`): a Wayland
         // compositor hands no frames to a covered window, and scripted runs would stand still.
@@ -1100,7 +1100,7 @@ fn window(args: &[String]) -> eframe::Result {
             {
                 use winit::platform::x11::EventLoopBuilderExtX11;
                 let x11 = std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty());
-                if x11 && !std::env::var_os("RUSTPG2D_WAYLAND").is_some_and(|v| v == "1") {
+                if x11 && !std::env::var_os("RUSTPG_WAYLAND").is_some_and(|v| v == "1") {
                     builder.with_x11();
                 }
             }
@@ -1110,10 +1110,10 @@ fn window(args: &[String]) -> eframe::Result {
         ..Default::default()
     };
     // The name is the window's app id (Wayland) / class (X11): the command's name, as the AppImage's
-    // desktop entry is named (`rustpg2d-editor.desktop`), so the desktop groups the window with it.
-    // (The Flatpak's entry is named by its id: its `StartupWMClass=rustpg2d-editor` ties the window
+    // desktop entry is named (`rustpg-editor.desktop`), so the desktop groups the window with it.
+    // (The Flatpak's entry is named by its id: its `StartupWMClass=rustpg-editor` ties the window
     // to it, as the AppImage's does; crates/packaging's desktop_entry.)
-    eframe::run_native("rustpg2d-editor", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
+    eframe::run_native("rustpg-editor", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
 }
 
 #[cfg(test)]
@@ -1187,12 +1187,12 @@ mod tests {
     /// window: none panics (a bare `publish` did, slicing words that weren't there).
     #[test]
     fn every_script_word_survives_missing_words() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-script-words-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-script-words-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         // (Settings, library and the game's settings of the test's own: nothing of the person running it.)
         editor_core::files::config_dir_here(Some(base.join("config")));
-        std::env::set_var("RUSTPG2D_LIBRARY", base.join("lib"));
-        std::env::set_var("RUSTPG2D_SETTINGS_DIR", base.join("settings"));
+        std::env::set_var("RUSTPG_LIBRARY", base.join("lib"));
+        std::env::set_var("RUSTPG_SETTINGS_DIR", base.join("settings"));
         let dir = base.join("game");
         editor_core::files::create_project(&dir).unwrap();
         let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();

@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use rustpg2d_engine::lang::{self, LangFile};
-use rustpg2d_engine::library;
+use rustpg_engine::lang::{self, LangFile};
+use rustpg_engine::library;
 
 use crate::workspace::Workspace;
 
@@ -151,7 +151,7 @@ impl Workspace {
         self.lib.ensure_loaded();
         let Some(lib) = self.lib.lib.as_ref() else { return BTreeMap::new() };
         let Some(file) = lang::load_file(&lib.root, code) else { return BTreeMap::new() };
-        let mut held = rustpg2d_engine::defs::Database::default();
+        let mut held = rustpg_engine::defs::Database::default();
         for a in library::all_assets(&self.project.db).iter().filter(|a| library::exists(&lib.db, a)) {
             held.copy_from(&self.project.db, a.0, &a.1);
         }
@@ -176,7 +176,7 @@ impl Workspace {
     /// Writes a table as its language's file.
     pub fn save_lang_table(&mut self, table: &mut LangTable) -> Result<String, String> {
         let path = self.lang_path(&table.code);
-        rustpg2d_engine::project::write_ron(&path, &table.file).map_err(|e| format!("{e:#}"))?;
+        rustpg_engine::project::write_ron(&path, &table.file).map_err(|e| format!("{e:#}"))?;
         self.watch_note(&path);
         table.dirty = false;
         Ok(format!("lang/{}.ron: {}, {} not translated yet", table.code, crate::words::count_of(table.texts.len(), "text"), table.missing()))
@@ -255,7 +255,7 @@ fn first_with(files: Vec<PathBuf>, chars: &[char]) -> Option<(PathBuf, Vec<u8>)>
     // (The others only up to a point: a computer may have thousands.)
     for p in first.into_iter().chain(rest.into_iter().take(400)) {
         let Ok(bytes) = std::fs::read(&p) else { continue };
-        if rustpg2d_engine::fonts::Coverage::of(&bytes).is_some_and(|c| chars.iter().all(|ch| c.has(*ch))) {
+        if rustpg_engine::fonts::Coverage::of(&bytes).is_some_and(|c| chars.iter().all(|ch| c.has(*ch))) {
             return Some((p, bytes));
         }
     }
@@ -277,13 +277,13 @@ impl Workspace {
     /// shows that language in. `None` when none does.
     pub fn project_font_with(&self, chars: &[char]) -> Option<FoundFont> {
         // (The ones the game's roles name first.)
-        let mut fonts: Vec<&rustpg2d_engine::fonts::FontDef> = self.project.db.fonts.iter().collect();
+        let mut fonts: Vec<&rustpg_engine::fonts::FontDef> = self.project.db.fonts.iter().collect();
         let roles = serde_json::to_string(&self.project.config.fonts).unwrap_or_default();
         fonts.sort_by_key(|f| !roles.contains(&format!("\"{}\"", f.id)));
         for f in fonts {
             let path = self.project.root.join(&f.file);
             let Ok(bytes) = std::fs::read(&path) else { continue };
-            if rustpg2d_engine::fonts::Coverage::of(&bytes).is_some_and(|c| chars.iter().all(|ch| c.has(*ch))) {
+            if rustpg_engine::fonts::Coverage::of(&bytes).is_some_and(|c| chars.iter().all(|ch| c.has(*ch))) {
                 return Some(FoundFont { name: if f.name.is_empty() { f.id.clone() } else { f.name.clone() }, path, bytes });
             }
         }
@@ -294,11 +294,11 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     #[test]
     fn a_language_is_added_translated_and_counted() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-langs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-langs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -346,7 +346,7 @@ mod tests {
 
     #[test]
     fn a_language_added_later_takes_the_librarys_translations_of_its_assets() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-langs-library-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-langs-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -358,10 +358,10 @@ mod tests {
             lib.make_def(RefKind::Prop, "Barrel", None).unwrap();
             lib.save_defs();
             let texts = [("Lantern", "Laterne"), ("Barrel", "Fass"), ("Lamp", "Lampe")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-            rustpg2d_engine::project::write_ron(&dir.join("library/lang/de.ron"), &LangFile { name: "Deutsch".into(), texts, ..Default::default() }).unwrap();
+            rustpg_engine::project::write_ron(&dir.join("library/lang/de.ron"), &LangFile { name: "Deutsch".into(), texts, ..Default::default() }).unwrap();
         }
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&dir.join("library")).unwrap());
         // The lantern taken while the game had no German: no translation came with it.
         ws.library_add_many(&[(RefKind::Prop, "lantern".into())]).unwrap();
         ws.make_def(RefKind::Item, "Lamp", None).unwrap();
@@ -392,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_font_for_what_the_editors_font_lacks_is_found_in_the_project_or_on_this_computer() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-langs-fonts-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-langs-fonts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -400,7 +400,7 @@ mod tests {
         assert!(ws.project_font_with(&['\u{65E5}', '\u{672C}']).is_none());
         // This computer: when it has a font with Japanese, it is found (and has them all).
         if let Some(f) = system_font_with(&['\u{65E5}', '\u{672C}', '\u{8A9E}']) {
-            let c = rustpg2d_engine::fonts::Coverage::of(&f.bytes).unwrap();
+            let c = rustpg_engine::fonts::Coverage::of(&f.bytes).unwrap();
             assert!(c.has('\u{65E5}') && c.has('\u{8A9E}'), "{}", f.path.display());
         }
         // Nothing has a character of the private use area beyond the planes.

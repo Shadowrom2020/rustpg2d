@@ -18,7 +18,7 @@ holds (`place_entity` saves the map after each call, and before 0.36.2 checked t
 loading the start map, every time; this script times a sample of such calls on the empty and on
 the full map and says so).
 
-Usage (after `cargo build -p rustpg2d-game -p rustpg2d-editor`; `--bin target/release` for a release editor):
+Usage (after `cargo build -p rustpg-game -p rustpg-editor`; `--bin target/release` for a release editor):
 
     scripts/perf/stress.py WORK [--port 7790] [--seed 1] [--bin target/debug] [--blocks 25]
 
@@ -83,7 +83,7 @@ class Server:
         return out
 
     def start(self):
-        r = self.post({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "rustpg2d-stress", "version": "1"}}})
+        r = self.post({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "rustpg-stress", "version": "1"}}})
         if not r or "result" not in r:
             raise SystemExit(f"initialize failed: {r}")
         self.post({"jsonrpc": "2.0", "method": "notifications/initialized"}, want_reply=False)
@@ -143,16 +143,16 @@ def main():
         log.write(line + "\n")
         log.flush()
 
-    exe = os.path.join(a.bin, "rustpg2d-editor")
+    exe = os.path.join(a.bin, "rustpg-editor")
     if not os.path.isfile(exe):
-        raise SystemExit(f"{exe} not found: cargo build -p rustpg2d-game -p rustpg2d-editor")
+        raise SystemExit(f"{exe} not found: cargo build -p rustpg-game -p rustpg-editor")
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", int(a.port))) == 0:
             raise SystemExit(f"port {a.port} is in use: give another with --port")
     home = os.path.join(work, "home")
     env = dict(os.environ, HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"), XDG_DATA_HOME=os.path.join(home, ".local/share"), XDG_CACHE_HOME=os.path.join(home, ".cache"),
-               RUSTPG2D_EDITOR_CONFIG=os.path.join(work, "cfg"), RUSTPG2D_LIBRARY=os.path.join(work, "lib"), RUSTPG2D_SETTINGS_DIR=os.path.join(work, "settings"),
-               TMPDIR=os.path.join(work, "tmp"), RUSTPG2D_REPO="0", RUSTPG2D_FOLDER_PROJECTS="1", RUSTPG2D_MUTE="1")
+               RUSTPG_EDITOR_CONFIG=os.path.join(work, "cfg"), RUSTPG_LIBRARY=os.path.join(work, "lib"), RUSTPG_SETTINGS_DIR=os.path.join(work, "settings"),
+               TMPDIR=os.path.join(work, "tmp"), RUSTPG_REPO="0", RUSTPG_FOLDER_PROJECTS="1", RUSTPG_MUTE="1")
     # (An X display found through the real home's .Xauthority keeps it: map pictures need no window.)
     xa = os.path.join(os.environ.get("HOME", ""), ".Xauthority")
     if "XAUTHORITY" not in env and os.path.isfile(xa):

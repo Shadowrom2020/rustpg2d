@@ -6,7 +6,7 @@
 
 use eframe::egui;
 use editor_core::schema::{Field, Shape};
-use rustpg2d_engine::srd::statblock::{npc_template, npc_templates, StatBlock};
+use rustpg_engine::srd::statblock::{npc_template, npc_templates, StatBlock};
 use serde_json::Value;
 
 use crate::form::{self, Cx};
@@ -258,7 +258,7 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     struct S {
         value: Value,

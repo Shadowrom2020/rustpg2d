@@ -95,7 +95,7 @@ jobs:
             exit 0
           fi
           names=" $(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
-          for a in rustpg2d-packages rustpg2d-macos-app; do
+          for a in rustpg-packages rustpg-macos-app; do
             case "$names" in
               *" $a "*) ;;
               *) echo "CI run $run has no $a (expired?): building the downloads"; exit 0 ;;
@@ -119,12 +119,12 @@ jobs:
       - uses: ./.github/actions/packages
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-packages
+          name: rustpg-packages
           path: |
             dist/*.AppImage
             dist/*.flatpak
             dist/*.zip
-            dist/rustpg2d-starter-library-*.r2dpack
+            dist/rustpg-starter-library-*.rpgpack
             dist/index.ron
           retention-days: 7
 
@@ -147,7 +147,7 @@ jobs:
       # From the pull request's CI run, else from the builds of this run.
       - uses: actions/download-artifact@v8
         with:
-          pattern: "{rustpg2d-packages,rustpg2d-macos-app}"
+          pattern: "{rustpg-packages,rustpg-macos-app}"
           merge-multiple: true
           path: dist
           run-id: ${{ needs.reuse.outputs.run-id || github.run_id }}
@@ -160,16 +160,16 @@ jobs:
           n=0
           for f in dist/*.AppImage dist/*.flatpak dist/*-windows-x86_64.zip dist/*-macos.zip; do
             case "$(basename "$f")" in
-              rustpg2d-"$V"[.-]*) n=$((n + 1)) ;;
+              rustpg-"$V"[.-]*) n=$((n + 1)) ;;
               *) echo "::error::$f is not a download of version $V"; exit 1 ;;
             esac
           done
           test "$n" -eq 4 || { echo "::error::expected 4 downloads, found $n"; exit 1; }
           # The starter asset library, a pack: the editors download it from the release by this name.
-          test -f "dist/rustpg2d-starter-library-$V.r2dpack" || { echo "::error::no rustpg2d-starter-library-$V.r2dpack"; exit 1; }
+          test -f "dist/rustpg-starter-library-$V.rpgpack" || { echo "::error::no rustpg-starter-library-$V.rpgpack"; exit 1; }
           # The index that makes the release's downloads the editors' official source of packs.
-          grep -q "file: \"rustpg2d-starter-library-$V.r2dpack\"" dist/index.ron || { echo "::error::dist/index.ron doesn't offer rustpg2d-starter-library-$V.r2dpack"; exit 1; }
-          (cd dist && sha256sum -- *.AppImage *.flatpak *.zip rustpg2d-starter-library-*.r2dpack index.ron > SHA256SUMS && cat SHA256SUMS)
+          grep -q "file: \"rustpg-starter-library-$V.rpgpack\"" dist/index.ron || { echo "::error::dist/index.ron doesn't offer rustpg-starter-library-$V.rpgpack"; exit 1; }
+          (cd dist && sha256sum -- *.AppImage *.flatpak *.zip rustpg-starter-library-*.rpgpack index.ron > SHA256SUMS && cat SHA256SUMS)
       - name: Tag and GitHub Release
         if: github.event_name == 'push' && needs.version.outputs.exists == 'false'
         env:
@@ -182,5 +182,5 @@ jobs:
           git push origin "v$V"
           flags=()
           if [ "$PRE" = "true" ]; then flags+=(--prerelease); fi
-          gh release create "v$V" dist/*.AppImage dist/*.flatpak dist/*-windows-x86_64.zip dist/*-macos.zip dist/rustpg2d-starter-library-*.r2dpack dist/index.ron dist/SHA256SUMS \
-            --title "R(ust)PG2D $V" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "${flags[@]}"
+          gh release create "v$V" dist/*.AppImage dist/*.flatpak dist/*-windows-x86_64.zip dist/*-macos.zip dist/rustpg-starter-library-*.rpgpack dist/index.ron dist/SHA256SUMS \
+            --title "R(ust)PG $V" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "${flags[@]}"

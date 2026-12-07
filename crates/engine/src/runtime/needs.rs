@@ -105,7 +105,7 @@ impl super::Game {
 
     /// After a map is entered: lets go of the 3D models no map but those left before the last
     /// one needed, once they hold more than the budget (`render::model::Models::let_go`). Said as
-    /// `[perf] let_go …` with `RUSTPG2D_PERF`.
+    /// `[perf] let_go …` with `RUSTPG_PERF`.
     pub(super) fn let_go_of_left_maps(&mut self) {
         let now = self.shown_needs();
         let t0 = crate::sys::now_secs();

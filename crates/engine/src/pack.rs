@@ -80,7 +80,7 @@ pub fn write(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
 /// The index of a pack whose first bytes are `head` (at least the header and the index): the
 /// entries and where the file data starts.
 fn read_index(head: &[u8]) -> Result<(Vec<Entry>, u64)> {
-    let rest = head.strip_prefix(MAGIC.as_slice()).context("not an R(ust)PG2D data.pack (or from another version)")?;
+    let rest = head.strip_prefix(MAGIC.as_slice()).context("not an R(ust)PG data.pack (or from another version)")?;
     let len = u64::from_le_bytes(rest.get(..8).context("data.pack is cut short")?.try_into().unwrap());
     let mut idx = rest.get(8..8 + len as usize).context("data.pack is cut short")?.to_vec();
     scramble(&mut idx, 0, INDEX_SALT);
@@ -119,7 +119,7 @@ impl Pack {
         let mut head = [0u8; 16];
         f.read_exact(&mut head).with_context(|| format!("{} is cut short", path.display()))?;
         if &head[..8] != MAGIC {
-            bail!("{} is not an R(ust)PG2D data.pack (or from another version)", path.display());
+            bail!("{} is not an R(ust)PG data.pack (or from another version)", path.display());
         }
         let len = u64::from_le_bytes(head[8..].try_into().unwrap());
         let mut bytes = head.to_vec();
@@ -278,7 +278,7 @@ mod tests {
         assert!(!has(b"Test Quest") && !has(b"defs/items.ron") && !has(b"Sword"));
         assert!(read_all(b"not a pack").is_err());
         // From disk: the index, then single files.
-        let dir = std::env::temp_dir().join(format!("rustpg2d_pack_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_pack_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(PACK_FILE);
         std::fs::write(&path, &bytes).unwrap();
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn folders_pack_and_unpack() {
-        let base = std::env::temp_dir().join(format!("rustpg2d_packdir_{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg_packdir_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let src = base.join("game");
         std::fs::create_dir_all(src.join("maps")).unwrap();
@@ -327,7 +327,7 @@ mod tests {
         std::fs::write(src.join("maps/start.map"), [1u8, 2, 3]).unwrap();
         std::fs::write(src.join(".git/HEAD"), "x").unwrap();
         std::fs::write(src.join(".hidden"), "x").unwrap();
-        let file = base.join("game.r2dproject");
+        let file = base.join("game.rpgproject");
         assert_eq!(pack_dir(&src, &file).unwrap(), 2);
         assert!(is_pack_file(&file) && !is_pack_file(&src.join("project.ron")));
         let out = base.join("out");
@@ -335,7 +335,7 @@ mod tests {
         assert_eq!(std::fs::read(out.join("maps/start.map")).unwrap(), [1u8, 2, 3]);
         assert!(!out.join(".git").exists() && !out.join(".hidden").exists());
         // A pack with a path leading out of its folder is refused.
-        let evil = base.join("evil.r2dproject");
+        let evil = base.join("evil.rpgproject");
         std::fs::write(&evil, write(&[("../escape.txt".to_string(), b"x".to_vec())]).unwrap()).unwrap();
         assert!(unpack(&evil, &base.join("evil")).is_err());
         assert!(!base.join("escape.txt").exists());

@@ -30,8 +30,8 @@
 //! camera just far enough to be in front of it ([`card_bias`]), as the order drew it.
 //!
 //! Options (natively the environment; the web game `index.html?3d_aa=ss…`):
-//! `RUSTPG2D_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
-//! `RUSTPG2D_3D_SHADOWS=0` / `1`; `RUSTPG2D_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
+//! `RUSTPG_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
+//! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
 //! Options (*Shadows*, *Smoothing*: [`set_choices`]) count, else a graphics card draws with MSAA
 //! and shadows, a software renderer and the web game without either (the user's decision of
 //! 2026-12-06).
@@ -91,14 +91,14 @@ pub fn options() -> Options {
         // (Tests take the card's defaults on any adapter: their kept pictures are the same on a
         // card and on a software renderer, as CI's.)
         let full = crate::paths::under_test().is_some() || (!cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter()));
-        let aa = match option("RUSTPG2D_3D_AA", "3d_aa").as_deref() {
+        let aa = match option("RUSTPG_3D_AA", "3d_aa").as_deref() {
             Some("ss") => Some(Smoothing::Super2),
             Some("none") => Some(Smoothing::None),
             Some("msaa") => Some(Smoothing::Msaa4),
             _ => None,
         };
-        let shadows = option("RUSTPG2D_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
-        let size = option("RUSTPG2D_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
+        let shadows = option("RUSTPG_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
+        let size = option("RUSTPG_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
         (aa, shadows, full, size)
     });
     let (chosen_shadows, chosen_smoothing) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
@@ -2473,14 +2473,14 @@ mod tests {
     /// Draws a wall (a block) with an upright card standing behind it and one beside it, through
     /// the scene's whole pass: the picture isn't empty, the card beside shows, the one behind is
     /// hidden by the wall (the depth buffer), and each lands where its picture would. Skipped
-    /// without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wall_hides_a_card_behind_it() {
         let (w, h) = (320u32, 240u32);
         let done = std::thread::spawn(move || {
             if let Err(e) = gfx::init_headless(w, h) {
-                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }
@@ -2526,13 +2526,13 @@ mod tests {
     }
 
     /// Runs `f` on a thread with a graphics device of its own and a 320 x 240 screen, its view
-    /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
     #[cfg(not(target_arch = "wasm32"))]
     fn on_gpu(f: impl FnOnce(iso::View) + Send + 'static) {
         let (w, h) = (320u32, 240u32);
         std::thread::spawn(move || {
             if let Err(e) = gfx::init_headless(w, h) {
-                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }

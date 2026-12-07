@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use eframe::egui;
 use editor_core::build::{self, Put};
-use rustpg2d_engine::defs::{Database, PropDef, RoofKind};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::{Database, PropDef, RoofKind};
+use rustpg_engine::refactor::RefKind;
 
 use crate::mapview::{Ask, Parts};
 
@@ -485,12 +485,12 @@ mod ui_tests {
     #[test]
     fn a_new_game_takes_a_house_look_from_the_library_in_the_panel() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-looks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-looks-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(!ws.project.db.props.iter().any(build::is_house));
         ws.open_map("start");
         assert!(ws.build_house(gfx::prelude::Rect::new(64.0, 64.0, 96.0, 96.0), "", 1).unwrap_err().contains("Built like"), "the refusal says where to pick one");
@@ -526,7 +526,7 @@ mod ui_tests {
     /// flat). The script's words set the same, and the status line says it.
     #[test]
     fn the_round_switch_makes_rooms_and_houses_round() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-round-ui-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-round-ui-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

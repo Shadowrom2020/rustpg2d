@@ -5,12 +5,12 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::entity::{EntityKind, Facing};
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::entity::{EntityKind, Facing};
+use rustpg_engine::gfx;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -92,8 +92,8 @@ fn lie_down(root: &Path, map: &str, uid: u32, feet: Vec2, invisible: bool) -> (G
     frames(&mut game, 6);
     let mid = game.tile_to_screen(feet.x / 32.0 - 0.5, (feet.y - 14.0) / 32.0 - 0.5);
     let pixels = crop(Rect::new(mid.x - 60.0, mid.y - 70.0, 120.0, 110.0));
-    // (`RUSTPG2D_FURNITURE_SHOT=DIR` keeps the screen: `bed.png`, `bed-invisible.png`.)
-    if let Some(dir) = std::env::var_os("RUSTPG2D_FURNITURE_SHOT") {
+    // (`RUSTPG_FURNITURE_SHOT=DIR` keeps the screen: `bed.png`, `bed-invisible.png`.)
+    if let Some(dir) = std::env::var_os("RUSTPG_FURNITURE_SHOT") {
         let name = if invisible { "bed-invisible.png" } else { "bed.png" };
         gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
@@ -182,7 +182,7 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
         .find_map(|m| m.entities.iter().find(|e| e.kind == EntityKind::Prop && e.def == "bed").map(|e| (m.name.clone(), e.uid, vec2(e.x, e.y))))
         .expect("the example has a placed bed");
     assert!(project.db.prop("bed").and_then(|d| d.use_spot.as_ref()).is_some_and(|s| s.long_rest), "the example's bed is a long rest (the default)");
-    let exhaustion = |g: &Game| rustpg2d_engine::srd::conditions::exhaustion(&g.world.effects);
+    let exhaustion = |g: &Game| rustpg_engine::srd::conditions::exhaustion(&g.world.effects);
 
     let mut game = below_the_bed(&root, &map, feet);
     game.run_script("bed_test_tired");
@@ -199,7 +199,7 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     let named = named_minute(&asked);
     assert!(wake(&mut game), "the hero wakes: pose={}", field(&game, "pose"));
     // The minute the question named, not the minutes it stood open on top.
-    assert_eq!(rustpg2d_engine::entity::hour_text(game.world.hour), named, "the hero wakes at the minute the bed said: {asked}");
+    assert_eq!(rustpg_engine::entity::hour_text(game.world.hour), named, "the hero wakes at the minute the bed said: {asked}");
     let slept = game.world.total_hours() - lay;
     eprintln!("[furniture] the bed #{uid} on {map} at {feet}: slept {slept:.2} hours, woke at {}; sheet={} rest={} effects={} toasts={}", field(&game, "time"), field(&game, "sheet"), field(&game, "rest"), field(&game, "effects"), field(&game, "toasts"));
     // (From lying down: the minutes the question stood open were part of the 8 hours.)
@@ -220,7 +220,7 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     assert!(wake(&mut game), "the hero wakes again");
     let slept = game.world.total_hours() - lay;
     assert!((7.5..=8.001).contains(&slept), "the second sleep passes 8 hours too, not {slept:.2}");
-    assert_eq!(rustpg2d_engine::entity::hour_text(game.world.hour), named, "and wakes at the minute the bed said: {asked}");
+    assert_eq!(rustpg_engine::entity::hour_text(game.world.hour), named, "and wakes at the minute the bed said: {asked}");
     assert_eq!(hp(&game).0, 1, "a second long rest within the day heals nothing");
     let said = game.status();
     assert!(said.contains("You slept 8 hours.") && said.contains("You rested less than a day ago.") && !said.contains("You feel rested."), "the hero is told the rest gave nothing: {said}");
@@ -240,7 +240,7 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     let day = game.world.day;
     assert!(wake(&mut game), "the hero wakes");
     // (Its hours end at the minute it named, however long the question stood open.)
-    assert_eq!(rustpg2d_engine::entity::hour_text(game.world.hour), "07:00", "woke at the minute the bed said: {asked}");
+    assert_eq!(rustpg_engine::entity::hour_text(game.world.hour), "07:00", "woke at the minute the bed said: {asked}");
     assert!((game.world.hour - 7.0).abs() < 0.1 && game.world.day == day + 1, "woke at 7:00 the next day, not {} (day {} after {day})", game.world.hour, game.world.day);
     let (now, max) = hp(&game);
     assert_eq!(now, max, "sleeping until the hour is a long rest too");

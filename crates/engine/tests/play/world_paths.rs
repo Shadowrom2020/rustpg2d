@@ -7,15 +7,15 @@
 //! rewards, and the script functions `give_vehicle`, `take_vehicle`, `has_vehicle`, `vehicles`,
 //! `vehicle_place` and `journey_vehicle` asked by a script.
 
-use rustpg2d_engine::common_events::CommonEventDef;
-use rustpg2d_engine::events::{Action, VarOp};
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::quest::{QuestDef, QuestRewards};
-use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
-use rustpg2d_engine::state::Companion;
-use rustpg2d_engine::worldmaps::{RouteEvent, When};
+use rustpg_engine::common_events::CommonEventDef;
+use rustpg_engine::events::{Action, VarOp};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::quest::{QuestDef, QuestRewards};
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
+use rustpg_engine::state::Companion;
+use rustpg_engine::worldmaps::{RouteEvent, When};
 
 use crate::common::{example_copy, frames, until, Scratch};
 
@@ -83,7 +83,7 @@ fn start(tmp: &Scratch, change: impl FnOnce(&mut Project)) -> Game {
     game
 }
 
-fn route<'a>(project: &'a mut Project, id: &str) -> &'a mut rustpg2d_engine::worldmaps::Route {
+fn route<'a>(project: &'a mut Project, id: &str) -> &'a mut rustpg_engine::worldmaps::Route {
     let w = project.db.world_maps.iter_mut().find(|w| w.id == WORLD).expect("the example has the Emberbrook region");
     w.routes.iter_mut().find(|r| r.id == id).unwrap_or_else(|| panic!("the route {id}"))
 }
@@ -128,7 +128,7 @@ fn an_encounter_comes_up_by_plain_chance_with_seeded_dice() {
     for seed in 1..200u64 {
         game.load_game("before").expect("the save loads");
         settled(&mut game);
-        rustpg2d_engine::srd::dice::seed(seed);
+        rustpg_engine::srd::dice::seed(seed);
         game.run_script("paths_coast");
         assert!(until(&mut game, 60, |g| encounter_roll(g).is_some()), "the journey rolls its encounters: {}", said(&game, "journey"));
         let roll = encounter_roll(&game).unwrap();

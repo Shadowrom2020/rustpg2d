@@ -811,7 +811,7 @@ pub fn function_code(vs: &VisualScript, cat: &Catalog) -> (String, Vec<Problem>)
 }
 
 /// The header of `scripts/visual_scripts.rhai`.
-pub const FILE_HEADER: &str = "// Made by R(ust)PG2D from the visual scripts (the editor's Nodes tab, defs/visual_scripts.ron).\n// Don't edit it: it is written again whenever the definitions are saved.\n";
+pub const FILE_HEADER: &str = "// Made by R(ust)PG from the visual scripts (the editor's Nodes tab, defs/visual_scripts.ron).\n// Don't edit it: it is written again whenever the definitions are saved.\n";
 
 /// Where the visual scripts' Rhai goes.
 pub const FILE: &str = "scripts/visual_scripts.rhai";
@@ -1134,7 +1134,7 @@ mod tests {
 
     #[test]
     fn saving_writes_the_rhai_beside_the_text_scripts() {
-        let root = std::env::temp_dir().join(format!("rustpg2d_visual_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rustpg_visual_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         std::fs::write(root.join("scripts/main.rhai"), "fn greet(who) {\n    say(who, \"Hello!\");\n}\n").unwrap();

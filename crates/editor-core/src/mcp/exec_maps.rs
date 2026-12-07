@@ -2,10 +2,10 @@
 //! `MapDoc` (undoable strokes and object edits), screenshots of the canvas.
 
 use gfx::math::vec2;
-use rustpg2d_engine::entity::{EntityInstance, EntityKind, Facing};
-use rustpg2d_engine::events::{Trigger, TriggerOwner};
-use rustpg2d_engine::map::{CollisionOverride, Map, Zone, ZoneKind};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::entity::{EntityInstance, EntityKind, Facing};
+use rustpg_engine::events::{Trigger, TriggerOwner};
+use rustpg_engine::map::{CollisionOverride, Map, Zone, ZoneKind};
+use rustpg_engine::refactor::RefKind;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -52,7 +52,7 @@ pub(crate) fn parse_ref_kind(s: &str) -> Result<RefKind, String> {
 }
 
 /// A zone's parsed kind, triggers, loot and the warnings found.
-type ZoneParts = (ZoneKind, Vec<Trigger>, Option<Vec<rustpg2d_engine::defs::LootEntry>>, Vec<String>);
+type ZoneParts = (ZoneKind, Vec<Trigger>, Option<Vec<rustpg_engine::defs::LootEntry>>, Vec<String>);
 
 /// The map settings agents patch (`set_map_settings`): the non-tile, non-object parts of a map.
 #[derive(Serialize, Deserialize)]
@@ -62,15 +62,15 @@ struct MapSettings {
     /// None = the project's battle music, "" = none.
     #[serde(default)]
     battle_music: Option<String>,
-    lighting: rustpg2d_engine::map::MapLighting,
+    lighting: rustpg_engine::map::MapLighting,
     fog: bool,
-    weather: rustpg2d_engine::map::Weather,
-    parallax: Vec<rustpg2d_engine::map::ParallaxLayer>,
-    edges: rustpg2d_engine::map::EdgeLinks,
+    weather: rustpg_engine::map::Weather,
+    parallax: Vec<rustpg_engine::map::ParallaxLayer>,
+    edges: rustpg_engine::map::EdgeLinks,
 }
 
 /// Draws what a screenshot request names and returns the picture.
-pub type ShotGrabber<'a> = dyn FnMut(&mut Workspace, &ShotSpec) -> Result<rustpg2d_engine::imageio::Rgba, String> + 'a;
+pub type ShotGrabber<'a> = dyn FnMut(&mut Workspace, &ShotSpec) -> Result<rustpg_engine::imageio::Rgba, String> + 'a;
 
 impl Workspace {
     /// For reads: the named map (the open document's copy or loaded from disk), else the open map.
@@ -177,8 +177,8 @@ impl Workspace {
             // Painted collision, the painted ground (half a tile's cells) and solid decorations.
             let mut solid = map.compute_solid();
             let mut shot = vec![false; solid.len()];
-            rustpg2d_engine::ground::MaterialTable::new(&map.materials, &self.project.db).apply_to_tiles(&map, &mut solid, &mut shot);
-            rustpg2d_engine::decor::mark_solid_tiles(&map, &self.project.db, &mut solid);
+            rustpg_engine::ground::MaterialTable::new(&map.materials, &self.project.db).apply_to_tiles(&map, &mut solid, &mut shot);
+            rustpg_engine::decor::mark_solid_tiles(&map, &self.project.db, &mut solid);
             let w = map.width as usize;
             out += &grid::render_collision(&map, &r, &|x, y| solid.get(y as usize * w + x as usize).copied().unwrap_or(false));
         }
@@ -203,7 +203,7 @@ impl Workspace {
             return Err(format!("\"{material}\" is not a material.{}", suggestions(material, self.project.db.materials.iter().map(|m| m.id.as_str()))));
         }
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
-        doc.map.material_value(material).ok_or_else(|| format!("the map already uses {} materials", rustpg2d_engine::ground::MAX_MATERIALS))
+        doc.map.material_value(material).ok_or_else(|| format!("the map already uses {} materials", rustpg_engine::ground::MAX_MATERIALS))
     }
 
     pub(crate) fn mcp_paint_ground(&mut self, p: PaintGroundParams) -> Result<Reply, String> {
@@ -257,7 +257,7 @@ impl Workspace {
     }
 
     pub(crate) fn mcp_place_objects(&mut self, p: PlaceObjectsParams) -> Result<Reply, String> {
-        use rustpg2d_engine::decor::{Decor, DecorLayer};
+        use rustpg_engine::decor::{Decor, DecorLayer};
         self.mcp_target_map(&p.map)?;
         let Some(def) = self.project.db.prop(&p.prop).cloned() else {
             return Err(format!("\"{}\" is not a prop.{}", p.prop, suggestions(&p.prop, self.project.db.props.iter().map(|d| d.id.as_str()))));
@@ -301,7 +301,7 @@ impl Workspace {
     }
 
     pub(crate) fn mcp_scatter(&mut self, p: ScatterParams) -> Result<Reply, String> {
-        use rustpg2d_engine::decor::Decor;
+        use rustpg_engine::decor::Decor;
         self.mcp_target_map(&p.map)?;
         let Some(set) = self.project.db.scatter_set(&p.set).cloned() else {
             return Err(format!("\"{}\" is not a scatter set.{}", p.set, suggestions(&p.set, self.project.db.scatter.iter().map(|d| d.id.as_str()))));
@@ -333,7 +333,7 @@ impl Workspace {
         if p.prop.is_some() && only.is_none() {
             return Err("that prop isn't placed as a decoration on this map".into());
         }
-        let inside = |d: &rustpg2d_engine::decor::Decor| only.is_none_or(|s| d.def as usize == s) && p.circles.iter().any(|c| (d.x as f32 - c[0] * ts).hypot(d.y as f32 - c[1] * ts) <= c[2] * ts);
+        let inside = |d: &rustpg_engine::decor::Decor| only.is_none_or(|s| d.def as usize == s) && p.circles.iter().any(|c| (d.x as f32 - c[0] * ts).hypot(d.y as f32 - c[1] * ts) <= c[2] * ts);
         let removed: Vec<_> = doc.map.decor.iter().filter(|d| inside(d)).copied().collect();
         doc.map.decor.retain(|d| !inside(d));
         let n = removed.len();
@@ -345,7 +345,7 @@ impl Workspace {
     pub(crate) fn mcp_fill_ground(&mut self, p: FillGroundParams) -> Result<Reply, String> {
         self.mcp_target_map(&p.map)?;
         let v = self.mcp_ground_value(&p.material)?;
-        let cells_per_tile = rustpg2d_engine::ground::CELLS as f32;
+        let cells_per_tile = rustpg_engine::ground::CELLS as f32;
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let cells = doc.map.ground.flood_fill((p.x * cells_per_tile).floor() as i32, (p.y * cells_per_tile).floor() as i32, v);
         let n = cells.len();
@@ -381,7 +381,7 @@ impl Workspace {
             k => return Err(format!("kind \"{k}\" must be sheet or material")),
         };
         let bytes = std::fs::read(self.project.root.join(&path)).map_err(|e| format!("cannot read {path}: {e}"))?;
-        let mut img = rustpg2d_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;
+        let mut img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;
         let (cw, ch) = (cell.0.max(1), cell.1.max(1));
         let columns = img.w / cw;
         let mut note = format!("{what}: {}x{} px, {} columns x {} rows", img.w, img.h, columns, img.h / ch);
@@ -446,7 +446,7 @@ impl Workspace {
 
     /// Answers an agent's ask for a picture with `img` (or why there is none): the PNG, made no
     /// larger than agents take, after a line saying what it shows and its size.
-    pub fn mcp_answer_shot(&mut self, s: ShotRequest, img: Result<rustpg2d_engine::imageio::Rgba, String>) {
+    pub fn mcp_answer_shot(&mut self, s: ShotRequest, img: Result<rustpg_engine::imageio::Rgba, String>) {
         let result = img.and_then(|img| {
             let png = super::play::downscale(&img.encode().map_err(|e| e.to_string())?)?;
             Ok(Reply::TextImages(format!("{} ({}x{} px)", s.spec.text, img.w, img.h), vec![png]))
@@ -556,9 +556,9 @@ impl Workspace {
             }
         }
         let mut warnings = Vec::new();
-        for (kind, id) in rustpg2d_engine::refactor::refs_of_triggers(ts) {
+        for (kind, id) in rustpg_engine::refactor::refs_of_triggers(ts) {
             if !self.mcp_id_exists(kind, &id) {
-                return Err(format!("the triggers refer to {} \"{id}\", which doesn't exist.{}", rustpg2d_engine::library::kind_label(kind), suggestions(&id, self.mcp_ids_of(kind).iter().map(String::as_str))));
+                return Err(format!("the triggers refer to {} \"{id}\", which doesn't exist.{}", rustpg_engine::library::kind_label(kind), suggestions(&id, self.mcp_ids_of(kind).iter().map(String::as_str))));
             }
         }
         for f in functions_in(ts) {
@@ -575,7 +575,7 @@ impl Workspace {
         }
         match kind {
             RefKind::Map => self.maps.contains(&id.to_string()),
-            _ => rustpg2d_engine::library::exists(&self.project.db, &(kind, id.to_string())),
+            _ => rustpg_engine::library::exists(&self.project.db, &(kind, id.to_string())),
         }
     }
 
@@ -604,7 +604,7 @@ impl Workspace {
         // Like the editor: a prop an even number of tiles wide stands on a tile edge, covering
         // tiles x and x + 1; everything else on the centre of tile x.
         let wide = self.def_tiles_wide(kind, &p.def);
-        let spot = rustpg2d_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts);
+        let spot = rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts);
         let mut e = EntityInstance::new(uid, kind, &p.def, spot.x, spot.y);
         if let Some(n) = &p.name {
             e.name = n.clone();
@@ -733,7 +733,7 @@ impl Workspace {
         };
         let warnings = self.mcp_check_triggers(TriggerOwner::Zone, &triggers)?;
         let loot = match loot {
-            Some(v) => Some(serde_json::from_value::<Vec<rustpg2d_engine::defs::LootEntry>>(v.clone()).map_err(|e| format!("loot: {e} (array of {{item, chance, min, max}})"))?),
+            Some(v) => Some(serde_json::from_value::<Vec<rustpg_engine::defs::LootEntry>>(v.clone()).map_err(|e| format!("loot: {e} (array of {{item, chance, min, max}})"))?),
             None => None,
         };
         if let Some(l) = &loot {
@@ -756,7 +756,7 @@ impl Workspace {
         let name = crate::mapops::unique_zone_name(&doc.map, &p.name);
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        let z = Zone { uid, name: name.clone(), x: p.x, y: p.y, w: p.w, h: p.h, kind, triggers, loot, shape: if p.round.unwrap_or(false) { rustpg2d_engine::map::ZoneShape::Round } else { rustpg2d_engine::map::ZoneShape::Rectangle } };
+        let z = Zone { uid, name: name.clone(), x: p.x, y: p.y, w: p.w, h: p.h, kind, triggers, loot, shape: if p.round.unwrap_or(false) { rustpg_engine::map::ZoneShape::Round } else { rustpg_engine::map::ZoneShape::Rectangle } };
         doc.map.zones.push(z.clone());
         doc.record_objects(before, "mcp-zone");
         let map_name = doc.map.name.clone();
@@ -1031,7 +1031,7 @@ impl Workspace {
             return Err(format!("the region {},{} {}x{} is not inside the map ({}x{})", p.x, p.y, p.w, p.h, doc.map.width, doc.map.height));
         }
         let name = p.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or(&id).to_string();
-        let mut d = rustpg2d_engine::defs::StructureDef::capture(&doc.map, &id, &name, (p.x, p.y, p.w, p.h), p.ground.unwrap_or(true));
+        let mut d = rustpg_engine::defs::StructureDef::capture(&doc.map, &id, &name, (p.x, p.y, p.w, p.h), p.ground.unwrap_or(true));
         d.category = p.category.clone().unwrap_or_default().trim().to_string();
         let msg = format!("New structure \"{id}\" ({}x{} tiles, {} decorations, {} entities) from \"{}\".", d.w, d.h, d.decor.len(), d.entities.len(), doc.map.name);
         self.project.db.structures.push(d);
@@ -1043,7 +1043,7 @@ impl Workspace {
         self.mcp_writable()?;
         let kind = parse_ref_kind(&p.kind)?;
         if !self.mcp_id_exists(kind, &p.old) || p.old.is_empty() {
-            return Err(format!("{} \"{}\" doesn't exist.{}", rustpg2d_engine::library::kind_label(kind), p.old, suggestions(&p.old, self.mcp_ids_of(kind).iter().map(String::as_str))));
+            return Err(format!("{} \"{}\" doesn't exist.{}", rustpg_engine::library::kind_label(kind), p.old, suggestions(&p.old, self.mcp_ids_of(kind).iter().map(String::as_str))));
         }
         // The status text uses the editor's icon font for its arrow.
         let msg = self.try_rename_id(kind, &p.old, &p.new)?.replace('\u{E13A}', "->");
@@ -1093,7 +1093,7 @@ pub(crate) fn functions_in(ts: &[Trigger]) -> Vec<String> {
 /// with a legend; '.' = no ground.
 fn render_ground(map: &Map, r: &grid::Region) -> String {
     const GLYPHS: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*+=?";
-    let n = rustpg2d_engine::ground::CELLS as i32;
+    let n = rustpg_engine::ground::CELLS as i32;
     let mut used = std::collections::BTreeSet::new();
     let mut rows = String::new();
     for y in r.y..r.y + r.h {
@@ -1110,7 +1110,7 @@ fn render_ground(map: &Map, r: &grid::Region) -> String {
 
 /// The decorations of a region: a count per prop and layer, and each one when there are few.
 fn render_decor(map: &Map, r: &grid::Region, ts: f32) -> String {
-    let inside: Vec<&rustpg2d_engine::decor::Decor> = map
+    let inside: Vec<&rustpg_engine::decor::Decor> = map
         .decor
         .iter()
         .filter(|d| d.x as f32 >= r.x as f32 * ts && (d.x as f32) < (r.x + r.w) as f32 * ts && d.y as f32 >= r.y as f32 * ts && (d.y as f32) < (r.y + r.h) as f32 * ts)
@@ -1122,7 +1122,7 @@ fn render_decor(map: &Map, r: &grid::Region, ts: f32) -> String {
     let mut out = format!("decorations here: {} ({})\n", inside.len(), counts.iter().map(|((p, l), n)| format!("{p} x{n} {l}")).collect::<Vec<_>>().join(", "));
     if inside.len() <= 60 {
         for d in inside {
-            out += &format!("D {} @{:.2},{:.2}{}{}\n", map.decor_defs[d.def as usize], d.x as f32 / ts, d.y as f32 / ts, if d.flip { " flipped" } else { "" }, if d.layer == rustpg2d_engine::decor::DecorLayer::Sorted { String::new() } else { format!(" {}", d.layer.label().to_lowercase()) });
+            out += &format!("D {} @{:.2},{:.2}{}{}\n", map.decor_defs[d.def as usize], d.x as f32 / ts, d.y as f32 / ts, if d.flip { " flipped" } else { "" }, if d.layer == rustpg_engine::decor::DecorLayer::Sorted { String::new() } else { format!(" {}", d.layer.label().to_lowercase()) });
         }
     }
     out
@@ -1137,7 +1137,7 @@ mod tests {
     /// building a game through the agent server: `crates/studio/examples/mcp_build.rs`).
     #[test]
     fn linking_reaches_a_map_open_behind_the_one_in_front() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mcp-link-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1175,7 +1175,7 @@ mod tests {
     /// is refused with the places unless `force`; deleted, the editor's Undo brings it back.
     #[test]
     fn an_agent_deletes_a_map() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-delmap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mcp-delmap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1203,7 +1203,7 @@ mod tests {
     /// goes on with it), then refused because a project is open.
     #[test]
     fn an_agent_makes_a_project_when_none_is_open() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-newproject-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mcp-newproject-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("full")).unwrap();
         std::fs::write(dir.join("full/notes.txt"), "mine").unwrap();
@@ -1211,15 +1211,15 @@ mod tests {
         let mut ws = Workspace::empty();
         let ask = |path: &std::path::Path| CreateProjectParams { path: path.display().to_string(), name: Some("Lantern Glen".into()), basics: Some(false), map: Some([20, 16]), creator: None, sex: None };
         assert!(said(ws.mcp_project_info()).contains("create_project"));
-        assert!(said(ws.mcp_create_project(CreateProjectParams { path: "glen.r2dproject".into(), ..ask(&dir) })).contains("absolute"));
+        assert!(said(ws.mcp_create_project(CreateProjectParams { path: "glen.rpgproject".into(), ..ask(&dir) })).contains("absolute"));
         let (path, other) = if crate::project_file::folders_allowed() {
             assert!(said(ws.mcp_create_project(ask(&dir.join("full")))).contains("isn't empty"));
             (dir.join("glen"), dir.join("glen2"))
         } else {
-            assert!(said(ws.mcp_create_project(ask(&dir.join("glen")))).contains(".r2dproject"));
-            std::fs::write(dir.join("full/old.r2dproject"), "mine").unwrap();
-            assert!(said(ws.mcp_create_project(ask(&dir.join("full/old.r2dproject")))).contains("isn't empty"));
-            (dir.join("glen.r2dproject"), dir.join("glen2.r2dproject"))
+            assert!(said(ws.mcp_create_project(ask(&dir.join("glen")))).contains(".rpgproject"));
+            std::fs::write(dir.join("full/old.rpgproject"), "mine").unwrap();
+            assert!(said(ws.mcp_create_project(ask(&dir.join("full/old.rpgproject")))).contains("isn't empty"));
+            (dir.join("glen.rpgproject"), dir.join("glen2.rpgproject"))
         };
         let made = said(ws.mcp_create_project(ask(&path)));
         assert!(made.starts_with("Made the project \"Lantern Glen\"") && made.contains("Maps: start"), "{made}");

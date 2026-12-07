@@ -11,8 +11,8 @@ use std::time::Instant;
 
 use eframe::egui;
 use gfx::input::Input;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 /// How long the settings must stay as they are before the preview is made again.
 pub const SETTLE: f64 = 0.5;
@@ -25,9 +25,9 @@ const SIZE: (u32, u32) = (1280, 720);
 /// darkening, the game's name and credits, the pause menu). Those are handed to the running
 /// preview at once; the background (a map is entered), the skin, the fonts and the rest are
 /// read when a game is made.
-pub fn heavy_key(config: &rustpg2d_engine::project::ProjectConfig) -> String {
+pub fn heavy_key(config: &rustpg_engine::project::ProjectConfig) -> String {
     let mut c = config.clone();
-    c.title = rustpg2d_engine::menus::TitleScreen { background: c.title.background.clone(), music: c.title.music.clone(), ..Default::default() };
+    c.title = rustpg_engine::menus::TitleScreen { background: c.title.background.clone(), music: c.title.music.clone(), ..Default::default() };
     c.menu = Default::default();
     c.name.clear();
     c.credits.clear();
@@ -81,7 +81,7 @@ pub struct TitlePreview {
     texture: Option<egui::TextureId>,
     debounce: Debounce,
     /// The settings the running preview was made from or last handed.
-    handed: Option<rustpg2d_engine::project::ProjectConfig>,
+    handed: Option<rustpg_engine::project::ProjectConfig>,
     /// The project it was made for.
     root: std::path::PathBuf,
     /// How often it was made, and how long the last one took (milliseconds); how often a change
@@ -158,7 +158,7 @@ impl TitlePreview {
             // (What the title reads as it draws: at once, without a new game; with what the
             // plugins add to the menus, as the game does when it is made.)
             let mut p = Project { root: ws.project.root.clone(), config: ws.project.config.clone(), db: Default::default() };
-            rustpg2d_engine::plugins::apply(&mut p);
+            rustpg_engine::plugins::apply(&mut p);
             game.project.config = p.config;
             self.handed = Some(ws.project.config.clone());
             self.live += 1;
@@ -257,9 +257,9 @@ mod tests {
 
     #[test]
     fn what_the_title_reads_as_it_draws_needs_no_new_game() {
-        use rustpg2d_engine::menus::{MenuAlign, TitleBackground, TitleLogo};
+        use rustpg_engine::menus::{MenuAlign, TitleBackground, TitleLogo};
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let config = rustpg2d_engine::project::Project::load(&dir).unwrap().config;
+        let config = rustpg_engine::project::Project::load(&dir).unwrap().config;
         let key = heavy_key(&config);
         // The logo, the rows' place, the darkening, the name: handed over as they are.
         let mut c = config.clone();

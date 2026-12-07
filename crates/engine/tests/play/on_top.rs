@@ -11,13 +11,13 @@
 //! west wall, scenery), a shelf against the south wall's face outside and wares put down beside
 //! the east wall's face (raised off the ground, but on neither wall): those two stay.
 
-use rustpg2d_engine::decor::{Decor, DecorLayer};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::decor::{Decor, DecorLayer};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 
@@ -76,7 +76,7 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
     let tmp = Scratch::new("on-top");
     example_copy(&tmp.join("proj"));
     let root = tmp.join("proj");
-    rustpg2d_engine::map::io::save(&test_room(), &root.join("maps").join("walltest.map")).unwrap();
+    rustpg_engine::map::io::save(&test_room(), &root.join("maps").join("walltest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     // A save standing on tile (x, y) of a map (loading runs no *Map enter* events), as slot `name`.
     let save_at = |name: &str, map: &str, x: f32, y: f32| {

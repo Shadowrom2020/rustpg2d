@@ -8,7 +8,7 @@
 use eframe::egui;
 use editor_core::testsetup::TestSetup;
 use editor_core::Workspace;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::form::{self, Cx};
 
@@ -232,14 +232,14 @@ mod ui_tests {
 
     #[test]
     fn what_is_set_in_the_form_is_the_test_setup() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-setupwin-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-setupwin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("game")).unwrap();
         // (The setup is kept in the test's own settings.)
         editor_core::files::config_dir_here(Some(base.join("config")));
         editor_core::files::create_project(&base.join("game")).unwrap();
         let mut ws = Workspace::new(base.join("game"), editor_core::Gpu::No).unwrap();
-        ws.project.db.items.push(rustpg2d_engine::defs::ItemDef { name: "Potion".into(), ..rustpg2d_engine::defs::ItemDef::fresh("potion") });
+        ws.project.db.items.push(rustpg_engine::defs::ItemDef { name: "Potion".into(), ..rustpg_engine::defs::ItemDef::fresh("potion") });
         ws.project.db.reindex();
         let lists = vec![(RefKind::Item, editor_core::defs::list(&ws.project.db, RefKind::Item))];
         let win = SetupWindow::open(&ws);

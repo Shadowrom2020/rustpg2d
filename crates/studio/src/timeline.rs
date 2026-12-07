@@ -9,8 +9,8 @@
 use eframe::egui::{self, Color32};
 use editor_core::cutscene::{cue_label, cue_width, lanes, offered};
 use editor_core::schema::{self, Shape};
-use rustpg2d_engine::cutscenes::{Cue, CutsceneDef, CutsceneTrack, TrackKind};
-use rustpg2d_engine::events::Action;
+use rustpg_engine::cutscenes::{Cue, CutsceneDef, CutsceneTrack, TrackKind};
+use rustpg_engine::events::Action;
 
 use crate::form::{self, Cx};
 

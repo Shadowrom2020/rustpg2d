@@ -1,4 +1,4 @@
-// Written by `cargo run -p rustpg2d-editor-core --example starter_history`: every version of every
+// Written by `cargo run -p rustpg-editor-core --example starter_history`: every version of every
 // starter asset ever shipped (Update asset library). Don't edit by hand.
 (
     assets: {

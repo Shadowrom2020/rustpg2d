@@ -467,16 +467,16 @@ enum Fade {
 }
 
 /// Frame timing since the last `status` (automated runs), and since the last `[perf]` line
-/// (`RUSTPG2D_PERF=1` logs it every second; it doesn't start `status`'s window anew).
+/// (`RUSTPG_PERF=1` logs it every second; it doesn't start `status`'s window anew).
 #[derive(Default)]
 struct Perf {
     status: FrameWindow,
     second: FrameWindow,
     log: bool,
-    /// The loading report (`RUSTPG2D_PERF`, kept across [`Perf::report`]): when the game was
+    /// The loading report (`RUSTPG_PERF`, kept across [`Perf::report`]): when the game was
     /// made, frames drawn since, and the poses made settling.
     load: LoadWatch,
-    /// When the fight's current round began (ms since the start; `RUSTPG2D_PERF`).
+    /// When the fight's current round began (ms since the start; `RUSTPG_PERF`).
     round_began: f64,
     /// Poses rendered in all at the last `[perf]` line.
     renders_seen: u64,
@@ -916,12 +916,12 @@ impl Game {
     pub fn new(mut project: Project, start: StartOptions) -> Result<Game> {
         if project.config.tile_size != crate::project::TILE_SIZE {
             anyhow::bail!(
-                "this project uses {}px tiles; open it once in the R(ust)PG2D editor to convert it to {}px tiles",
+                "this project uses {}px tiles; open it once in the R(ust)PG editor to convert it to {}px tiles",
                 project.config.tile_size,
                 crate::project::TILE_SIZE
             );
         }
-        // (`RUSTPG2D_PERF`: each step of making the game said.)
+        // (`RUSTPG_PERF`: each step of making the game said.)
         let mut watch = crate::perf::Watch::start();
         // The enabled plugins join the project for this game (hooks, menus, definitions).
         let plugins = crate::plugins::apply(&mut project);
@@ -1556,7 +1556,7 @@ impl Game {
         // Patrolling characters continue where they were when the player comes back.
         self.persist_patrols();
         let ts = self.ts();
-        // (`RUSTPG2D_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
+        // (`RUSTPG_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
         let mut watch = crate::perf::Watch::start();
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         // Tiles painted solid in the collision layer; the painted ground adds tiles with half
@@ -2696,7 +2696,7 @@ impl Game {
         self.update(real.min(0.05));
     }
 
-    /// `RUSTPG2D_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N
+    /// `RUSTPG_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N
     /// fighters=N ms=N` (the real time since the fight or the round before began).
     fn perf_round(&self, round: u32, fighters: usize) {
         if crate::perf::on() {

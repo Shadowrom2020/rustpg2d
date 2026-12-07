@@ -133,7 +133,7 @@ pub struct ScriptHost {
     extra_dirs: Vec<std::path::PathBuf>,
     /// Text printed by scripts since the last `take_printed` (the dev console shows it).
     printed: Rc<RefCell<Vec<String>>>,
-    /// Script calls timed per function: on with `RUSTPG2D_PERF=1` and in a dev game
+    /// Script calls timed per function: on with `RUSTPG_PERF=1` and in a dev game
     /// ([`ScriptHost::time_calls`]); off (`None`), a call isn't timed at all.
     timing: Option<ScriptTimes>,
 }
@@ -163,7 +163,7 @@ pub struct FnTime {
 pub struct ScriptTimes {
     /// Seconds on some clock (the real one; a test hands in its own).
     clock: fn() -> f64,
-    /// Prints a `[perf] scripts …` line about once a second (`RUSTPG2D_PERF=1`).
+    /// Prints a `[perf] scripts …` line about once a second (`RUSTPG_PERF=1`).
     log: bool,
     /// Since the last `[perf] scripts` line.
     window: std::collections::BTreeMap<String, FnTime>,
@@ -187,7 +187,7 @@ impl ScriptTimes {
     }
 
     /// The developer console's `times`: the calls timed since the count began (or, with
-    /// `RUSTPG2D_PERF=1`, since the last `[perf] scripts` line) in a line, then the `n` functions
+    /// `RUSTPG_PERF=1`, since the last `[perf] scripts` line) in a line, then the `n` functions
     /// that took the most time, a line each.
     pub fn lines(&self, n: usize) -> Vec<String> {
         let (calls, total) = self.window.values().fold((0, 0.0), |(c, s), f| (c + f.calls, s + f.total_ms));
@@ -242,7 +242,7 @@ impl ScriptHost {
             p.push(s.to_string());
         });
         register_api(&mut engine, &ctx);
-        let perf = std::env::var("RUSTPG2D_PERF").is_ok_and(|v| v != "0");
+        let perf = std::env::var("RUSTPG_PERF").is_ok_and(|v| v != "0");
         ScriptHost { engine, ast: AST::empty(), ctx, errors: Vec::new(), printed, extra_dirs: Vec::new(), timing: perf.then(|| ScriptTimes::new(real_clock, true)) }
     }
 
@@ -454,7 +454,7 @@ impl ScriptHost {
     }
 
     /// Times script calls from now on (a dev game: the slow ones are reported in the script errors;
-    /// `RUSTPG2D_PERF=1` turns it on by itself and also prints `[perf] scripts …` lines).
+    /// `RUSTPG_PERF=1` turns it on by itself and also prints `[perf] scripts …` lines).
     pub fn time_calls(&mut self) {
         if self.timing.is_none() {
             self.timing = Some(ScriptTimes::new(real_clock, false));
@@ -1639,7 +1639,7 @@ mod tests {
 
     #[test]
     fn hot_reload_keeps_working_scripts_on_errors() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_reload_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_reload_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a.rhai"), "fn greet() { set_var(\"n\", 1); }").unwrap();
@@ -1691,7 +1691,7 @@ mod tests {
         now
     }
 
-    /// Script calls are timed per function only when asked (a dev game, `RUSTPG2D_PERF`); a call
+    /// Script calls are timed per function only when asked (a dev game, `RUSTPG_PERF`); a call
     /// over [`SLOW_CALL_MS`] is reported in the script errors once per function, in words that say
     /// what to do and where (`calling f():`, as errors are, so the editor goes to its script).
     #[test]
@@ -1699,7 +1699,7 @@ mod tests {
         let mut host = ScriptHost::new();
         host.load_source("fn quick() { 1 } fn slow(m) { m } fn hooked(m) { m }").unwrap();
         let mut w = WorldState::default();
-        if std::env::var_os("RUSTPG2D_PERF").is_none() {
+        if std::env::var_os("RUSTPG_PERF").is_none() {
             assert!(host.script_times().is_none(), "nothing timed unless asked");
         }
         host.timing = Some(ScriptTimes::new(fake_clock, false));

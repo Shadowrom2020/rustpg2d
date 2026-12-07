@@ -4,11 +4,11 @@
 //! pointer's last place was not known when the fight began.) On a scratch copy of the example with
 //! a test room: the hero and a foe, the fight started by a script.
 
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -28,7 +28,7 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     let tmp = Scratch::new("fight_cursor");
     let root = tmp.join("proj");
     example_copy(&root);
-    rustpg2d_engine::srd::dice::seed(5);
+    rustpg_engine::srd::dice::seed(5);
     let mut m = Map::new("cursortest", 16, 12);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
@@ -36,7 +36,7 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     let mut foe = EntityInstance::new(uid, EntityKind::Character, "cursor_foe", 9.0 * 32.0 + 16.0, 6.0 * 32.0 + 31.0);
     foe.name = "Foe".into();
     m.entities.push(foe);
-    rustpg2d_engine::map::io::save(&m, &root.join("maps/cursortest.map")).unwrap();
+    rustpg_engine::map::io::save(&m, &root.join("maps/cursortest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
     let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"cursortest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");

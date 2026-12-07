@@ -36,12 +36,12 @@ pub fn images(r: &CallToolResult) -> usize {
 
 /// The PNG files of a reply's pictures.
 pub fn pngs(r: &CallToolResult) -> Vec<Vec<u8>> {
-    r.content.iter().filter_map(|c| if let ContentBlock::Image(img) = c { rustpg2d_engine::hash::base64_decode(&img.data) } else { None }).collect()
+    r.content.iter().filter_map(|c| if let ContentBlock::Image(img) = c { rustpg_engine::hash::base64_decode(&img.data) } else { None }).collect()
 }
 
 /// How many colours a PNG holds (an empty or failed picture has a few).
 pub fn colours(png: &[u8]) -> usize {
-    rustpg2d_engine::imageio::Rgba::decode(png).map_or(0, |img| img.px.chunks(4).map(|c| [c[0], c[1], c[2]]).collect::<std::collections::BTreeSet<_>>().len())
+    rustpg_engine::imageio::Rgba::decode(png).map_or(0, |img| img.px.chunks(4).map(|c| [c[0], c[1], c[2]]).collect::<std::collections::BTreeSet<_>>().len())
 }
 
 /// Whether a reply is a tool error.

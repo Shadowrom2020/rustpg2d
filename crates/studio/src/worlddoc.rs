@@ -11,8 +11,8 @@ use eframe::egui;
 use editor_core::schema;
 use editor_core::Workspace;
 use egui::{pos2, Pos2};
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::worldmaps::{Point, WorldMapDef};
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::worldmaps::{Point, WorldMapDef};
 
 use crate::thumbs::Thumbs;
 use crate::worldview::{distance_to, Canvas};
@@ -292,7 +292,7 @@ impl WorldDoc {
         if self.picture.as_ref().is_some_and(|(k, _)| *k == key) {
             return self.picture.as_ref().map(|(_, t)| t.clone());
         }
-        let img = std::fs::read(&path).ok().and_then(|bytes| rustpg2d_engine::imageio::Rgba::decode(&bytes).ok());
+        let img = std::fs::read(&path).ok().and_then(|bytes| rustpg_engine::imageio::Rgba::decode(&bytes).ok());
         self.picture = img.map(|img| {
             let k = (PICTURE_SIDE as f32 / img.w.max(img.h).max(1) as f32).min(1.0);
             let img = if k < 1.0 { img.resized(((img.w as f32 * k).round() as u32).max(1), ((img.h as f32 * k).round() as u32).max(1)) } else { img };
@@ -552,7 +552,7 @@ impl WorldDoc {
         };
         let shown_route = self.sel.route();
         // The routes: the selected one over the others, with its points.
-        let mut order: Vec<&rustpg2d_engine::worldmaps::Route> = w.routes.iter().collect();
+        let mut order: Vec<&rustpg_engine::worldmaps::Route> = w.routes.iter().collect();
         order.sort_by_key(|r| Some(r.id.as_str()) == shown_route);
         for r in order {
             let selected = Some(r.id.as_str()) == shown_route;
@@ -799,7 +799,7 @@ mod ui_tests {
     /// The document of the example's *Emberbrook Region*, on a scratch copy of the example
     /// (without a graphics adapter: the picture is a texture all the same).
     fn region(test: &str) -> Harness<'static, State> {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-worlddoc-{}-{test}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-worlddoc-{}-{test}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

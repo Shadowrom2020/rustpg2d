@@ -10,12 +10,12 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
-use rustpg2d_engine::defs::Database;
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
-use rustpg2d_engine::map::{Map, ZoneKind};
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::script_refs;
+use rustpg_engine::defs::Database;
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
+use rustpg_engine::map::{Map, ZoneKind};
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::script_refs;
 
 use crate::workspace::Workspace;
 
@@ -583,7 +583,7 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::entity::EntityInstance;
+    use rustpg_engine::entity::EntityInstance;
 
     fn trig(on: TriggerOn, conditions: Vec<Condition>, actions: Vec<Action>) -> Trigger {
         Trigger { on, conditions, actions, once: false }
@@ -612,12 +612,12 @@ mod tests {
         w.triggers = vec![trig(TriggerOn::Interact, vec![], vec![Action::Wait { seconds: 1.0 }])];
         map.entities.push(w);
         map.triggers = vec![
-            trig(TriggerOn::Custom { name: "bell".into() }, vec![Condition::new(Cond::Var { name: "help".into(), op: rustpg2d_engine::events::CmpOp::Eq, value: 0 })], vec![Action::Teleport { map: "forest".into(), spawn: "s".into() }]),
+            trig(TriggerOn::Custom { name: "bell".into() }, vec![Condition::new(Cond::Var { name: "help".into(), op: rustpg_engine::events::CmpOp::Eq, value: 0 })], vec![Action::Teleport { map: "forest".into(), spawn: "s".into() }]),
             trig(TriggerOn::Custom { name: "lit".into() }, vec![], vec![]),
         ];
         let gate = map.alloc_uid();
         let triggers = vec![trig(TriggerOn::Enter, vec![Condition::new(Cond::Flag { name: "asked".into() })], vec![])];
-        map.zones.push(rustpg2d_engine::map::Zone { uid: gate, name: "Gate".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::Trigger, triggers, loot: None, shape: Default::default() });
+        map.zones.push(rustpg_engine::map::Zone { uid: gate, name: "Gate".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::Trigger, triggers, loot: None, shape: Default::default() });
         (map, elder, well, gate)
     }
 
@@ -679,7 +679,7 @@ mod tests {
         // Every node has a card, every edge ends at nodes.
         assert!(g.nodes.iter().all(|n| g.cards.contains_key(n)));
         assert!(g.edges.iter().all(|e| g.nodes.contains(&e.from) && g.nodes.contains(&e.to)));
-        if std::env::var_os("RUSTPG2D_GRAPH_DUMP").is_some() {
+        if std::env::var_os("RUSTPG_GRAPH_DUMP").is_some() {
             println!("{}", dump.join("\n"));
         }
     }

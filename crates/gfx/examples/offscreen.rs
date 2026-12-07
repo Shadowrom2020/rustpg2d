@@ -1,7 +1,7 @@
-//! Draws a little of everything off screen and writes it as a PNG: `cargo run -p rustpg2d-gfx
+//! Draws a little of everything off screen and writes it as a PNG: `cargo run -p rustpg-gfx
 //! --example offscreen -- OUT.png`.
 use gfx::prelude::*;
-use rustpg2d_gfx as gfx;
+use rustpg_gfx as gfx;
 
 fn main() {
     let out = std::env::args().nth(1).unwrap_or_else(|| "offscreen.png".into());
@@ -13,7 +13,7 @@ fn main() {
     draw_circle(180.0, 30.0, 20.0, GREEN);
     draw_line(210.0, 10.0, 300.0, 50.0, 3.0, SKYBLUE);
     draw_triangle(vec2(10.0, 120.0), vec2(60.0, 70.0), vec2(110.0, 120.0), ORANGE);
-    draw_text("Hello, R(ust)PG2D! äöü", 10.0, 150.0, 16.0, WHITE);
+    draw_text("Hello, R(ust)PG! äöü", 10.0, 150.0, 16.0, WHITE);
     draw_text("Bigger text", 10.0, 180.0, 32.0, GOLD);
 
     // A checkered texture, drawn plain, scaled with nearest pixels, and through a render target.

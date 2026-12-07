@@ -1,9 +1,9 @@
 //! Shift+Tab is *Previous tab* wherever Tab is *Next tab* (here the journal's tabs; the shop, the
 //! store, the action bar and travel read the same two actions): it goes back one tab and never on.
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, key_from_name};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, key_from_name};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 

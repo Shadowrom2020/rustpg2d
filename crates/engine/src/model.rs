@@ -91,7 +91,7 @@ pub struct Model {
 pub const TEXTURE_MAX: u16 = 1024;
 
 impl Model {
-    /// About how many bytes it holds: its mesh, nodes, clips and texture (`RUSTPG2D_PERF`'s
+    /// About how many bytes it holds: its mesh, nodes, clips and texture (`RUSTPG_PERF`'s
     /// memory lines; an estimate, the vectors' spare room left out).
     pub fn bytes(&self) -> usize {
         use std::mem::size_of;

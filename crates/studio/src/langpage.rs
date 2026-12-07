@@ -8,7 +8,7 @@ use eframe::egui::{self, RichText};
 use editor_core::langs::{LangTable, Language};
 use editor_core::manual::drawable;
 use editor_core::Workspace;
-use rustpg2d_engine::lang;
+use rustpg_engine::lang;
 
 /// Rows of the table drawn at once (searching finds the rest).
 const ROWS: usize = 120;
@@ -436,7 +436,7 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     struct State {
         ws: Workspace,
@@ -447,7 +447,7 @@ mod ui_tests {
 
     #[test]
     fn a_language_is_added_and_its_texts_translated_in_the_table() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-langpage-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-langpage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -484,7 +484,7 @@ mod ui_tests {
         h.get_by_label("Save the translations").click();
         h.run_steps(3);
         assert!(!h.state().page.dirty());
-        assert_eq!(rustpg2d_engine::lang::load_file(&dir, "de").unwrap().texts.get("Golden key").map(String::as_str), Some("Goldener Schluessel"));
+        assert_eq!(rustpg_engine::lang::load_file(&dir, "de").unwrap().texts.get("Golden key").map(String::as_str), Some("Goldener Schluessel"));
         let status = h.state().ws.languages().iter().map(|l| (l.code.clone(), l.done)).collect::<Vec<_>>();
         assert_eq!(status, [("de".to_string(), 1)]);
         // Play in it: play-tests start in German from now on, and one starts.

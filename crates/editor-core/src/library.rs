@@ -2,9 +2,9 @@
 //! into the project and from the project into it.
 
 use anyhow::{Context, Result};
-use rustpg2d_engine::library::{self, AssetRef, Bundle};
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::library::{self, AssetRef, Bundle};
+use rustpg_engine::project::Project;
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -62,7 +62,7 @@ pub struct NewGame {
     /// It starts with the basics from the asset library ([`BASICS`]); else empty.
     pub basics: bool,
     /// The hero's sex: chosen by the player in the creator (male without it), or always one.
-    pub sex: rustpg2d_engine::project::SexChoice,
+    pub sex: rustpg_engine::project::SexChoice,
     /// Players make their own character when they start a new game (the character creator).
     pub creator: bool,
     /// The first map's size in tiles.
@@ -71,7 +71,7 @@ pub struct NewGame {
 
 impl Default for NewGame {
     fn default() -> Self {
-        NewGame { name: String::new(), basics: true, sex: rustpg2d_engine::project::SexChoice::Both, creator: false, map: NewGame::MAP }
+        NewGame { name: String::new(), basics: true, sex: rustpg_engine::project::SexChoice::Both, creator: false, map: NewGame::MAP }
     }
 }
 
@@ -84,7 +84,7 @@ impl NewGame {
     /// Takes the script's words for it: `sex:male|female|ask`, `creator:on|off`, `map:WxH`,
     /// `basics:on|off`. Returns the words that are none of these (the path, say), in order.
     pub fn take_words<'a>(&mut self, words: &[&'a str]) -> Result<Vec<&'a str>, String> {
-        use rustpg2d_engine::project::SexChoice;
+        use rustpg_engine::project::SexChoice;
         let mut rest = Vec::new();
         for w in words {
             match w.split_once(':') {
@@ -121,8 +121,8 @@ impl NewGame {
 
 /// What a new game starts with, from the asset library (those it has): ground materials,
 /// scatter sets, walls, the hero and the heroine's figure, a few items and props.
-pub const BASICS: [(rustpg2d_engine::refactor::RefKind, &str); 25] = {
-    use rustpg2d_engine::refactor::RefKind::*;
+pub const BASICS: [(rustpg_engine::refactor::RefKind, &str); 25] = {
+    use rustpg_engine::refactor::RefKind::*;
     [
         (Material, "grass"),
         (Material, "meadow"),
@@ -171,9 +171,9 @@ pub struct LibAsset {
 
 impl LibAsset {
     /// Its look is a stand-in, replaced in a later release: it has the tag
-    /// [`rustpg2d_engine::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
+    /// [`rustpg_engine::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
     pub fn placeholder(&self) -> bool {
-        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg2d_engine::packs::PLACEHOLDER_TAG))
+        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg_engine::packs::PLACEHOLDER_TAG))
     }
 }
 
@@ -183,7 +183,7 @@ impl LibAsset {
 pub struct LibDetail {
     pub asset: LibAsset,
     /// Its pack's manifest (`None`: the creator's own).
-    pub pack: Option<rustpg2d_engine::packs::PackManifest>,
+    pub pack: Option<rustpg_engine::packs::PackManifest>,
     /// The creator's own tags (the others are the pack's).
     pub own_tags: Vec<String>,
     /// What comes into a project with it (pictures, sounds, models, what it uses).
@@ -227,8 +227,8 @@ impl Workspace {
         for kind in library::KINDS {
             // (Each definition as its file holds it, once: its name and its filters' values.)
             let rows: Vec<(String, String, crate::libfilter::Facets)> = {
-                use rustpg2d_engine::defs::Def;
-                rustpg2d_engine::with_def_kind!(kind, |T| T::list(&lib.db)
+                use rustpg_engine::defs::Def;
+                rustpg_engine::with_def_kind!(kind, |T| T::list(&lib.db)
                     .iter()
                     .map(|d| {
                         let v = serde_json::to_value(d).unwrap_or_default();
@@ -260,7 +260,7 @@ impl Workspace {
         let lib = self.lib.lib.as_ref()?;
         let pack = asset.pack.as_ref().and_then(|(pid, _)| crate::packs::installed_at(&lib.root).into_iter().find(|p| p.manifest.id == *pid)).map(|p| p.manifest);
         let own_tags = crate::meta::Meta::load(&lib.root).of(kind, id).map(|m| m.tags.clone()).unwrap_or_default();
-        let bundle = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "", &[(kind, id.to_string())]).ok();
+        let bundle = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg_engine::project::TILE_SIZE, "", &[(kind, id.to_string())]).ok();
         let needs = bundle.as_ref().map(|b| library::all_assets(&b.db).into_iter().filter(|a| !(a.0 == kind && a.1 == id)).collect()).unwrap_or_default();
         let functions = bundle.map(|b| b.scripts.keys().cloned().collect()).unwrap_or_default();
         Some(LibDetail { in_project: self.project.db.has(kind, id), asset, pack, own_tags, needs, functions })
@@ -327,7 +327,7 @@ impl Workspace {
         let said = self.library_to_project(&new).map_err(|e| format!("{e:#}"))?;
         self.refresh_refs();
         self.stale = true;
-        if std::env::var_os("RUSTPG2D_PERF").is_some() {
+        if std::env::var_os("RUSTPG_PERF").is_some() {
             eprintln!("[perf] library: {} added in {} ms", new.len(), started.elapsed().as_millis());
         }
         Ok(if had.is_empty() { said } else { format!("{} (the project had {} already: left as {} {})", said.trim_end_matches(" Save the definitions to keep them."), had.len(), if had.len() == 1 { "it" } else { "they" }, if had.len() == 1 { "is" } else { "are" }) })
@@ -386,7 +386,7 @@ impl Workspace {
     pub fn library_merge(&mut self, assets: &[AssetRef]) -> Result<library::MergeReport> {
         self.lib.ensure_loaded();
         let lib = self.lib.lib.as_ref().context("library not available")?;
-        let b = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "library", assets)?;
+        let b = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg_engine::project::TILE_SIZE, "library", assets)?;
         let root = self.project.root.clone();
         let lib_root = lib.root.clone();
         let script = self.project.scripts_dir().join(library::LIBRARY_SCRIPT);
@@ -429,7 +429,7 @@ impl Workspace {
     /// colours, and what it wears and holds; the models, pieces and items they need come into
     /// the project (under other ids when the project has different ones of theirs). One step.
     pub fn look_from_library(&mut self, id: &str, lib_id: &str) -> Result<String, String> {
-        use rustpg2d_engine::refactor::RefKind;
+        use rustpg_engine::refactor::RefKind;
         let pos = self.project.db.characters.iter().position(|c| c.id == id).ok_or_else(|| format!("there is no character \"{id}\""))?;
         self.lib.ensure_loaded();
         let Some(theirs) = self.lib.lib.as_ref().and_then(|l| l.db.character(lib_id)).cloned() else {
@@ -444,8 +444,8 @@ impl Workspace {
         if !a.model.is_empty() {
             need.push((RefKind::Model, a.model.clone()));
         }
-        need.extend(a.parts.values().filter(|p| *p != rustpg2d_engine::defs::NO_PART && !p.is_empty()).map(|p| (RefKind::Model, p.clone())));
-        need.extend(rustpg2d_engine::defs::EquipSlot::ALL.iter().filter_map(|s| eq.item(*s)).map(|i| (RefKind::Item, i.to_string())));
+        need.extend(a.parts.values().filter(|p| *p != rustpg_engine::defs::NO_PART && !p.is_empty()).map(|p| (RefKind::Model, p.clone())));
+        need.extend(rustpg_engine::defs::EquipSlot::ALL.iter().filter_map(|s| eq.item(*s)).map(|i| (RefKind::Item, i.to_string())));
         let lib_db = &self.lib.lib.as_ref().expect("read above").db;
         need.retain(|n| library::exists(lib_db, n));
         let report = self.library_merge(&need).map_err(|e| format!("{e:#}"))?;
@@ -458,7 +458,7 @@ impl Workspace {
                 *p = m;
             }
         }
-        for slot in rustpg2d_engine::defs::EquipSlot::ALL {
+        for slot in rustpg_engine::defs::EquipSlot::ALL {
             if let Some(new) = eq.item(slot).and_then(|i| renamed(RefKind::Item, i)) {
                 crate::looks::wear(&mut eq, slot, Some(&new));
             }
@@ -486,7 +486,7 @@ impl Workspace {
         self.lib.ensure_loaded();
         let mut said = Vec::new();
         let want: Vec<AssetRef> = match &self.lib.lib {
-            Some(lib) => BASICS.iter().map(|(k, id)| (*k, id.to_string())).filter(|a| rustpg2d_engine::library::exists(&lib.db, a)).collect(),
+            Some(lib) => BASICS.iter().map(|(k, id)| (*k, id.to_string())).filter(|a| rustpg_engine::library::exists(&lib.db, a)).collect(),
             None => Vec::new(),
         };
         if want.is_empty() {
@@ -505,7 +505,7 @@ impl Workspace {
             let (male, female) = (if has("hero") { "hero" } else { "" }, if has("heroine") { "heroine" } else { "" });
             let hero = db.character("hero").is_some();
             let c = &mut self.project.config;
-            c.srd = !rustpg2d_engine::srd::rules::srd_content(db).is_empty();
+            c.srd = !rustpg_engine::srd::rules::srd_content(db).is_empty();
             if hero {
                 c.player = "hero".into();
                 said.push("the hero is the player's character".into());
@@ -536,10 +536,10 @@ impl Workspace {
     /// female hero is the heroine's figure, as the 0.35 wizard made her). Everything is saved.
     /// Returns what was done, in words.
     pub fn set_up_new_game(&mut self, game: &NewGame) -> Result<String, String> {
-        use rustpg2d_engine::project::SexChoice;
+        use rustpg_engine::project::SexChoice;
         let (w, h) = game.map;
-        if !(NewGame::MAP_MIN..=rustpg2d_engine::map::MAX_MAP_SIZE).contains(&w) || !(NewGame::MAP_MIN..=rustpg2d_engine::map::MAX_MAP_SIZE).contains(&h) {
-            return Err(format!("the first map is {}..{} tiles each way", NewGame::MAP_MIN, rustpg2d_engine::map::MAX_MAP_SIZE));
+        if !(NewGame::MAP_MIN..=rustpg_engine::map::MAX_MAP_SIZE).contains(&w) || !(NewGame::MAP_MIN..=rustpg_engine::map::MAX_MAP_SIZE).contains(&h) {
+            return Err(format!("the first map is {}..{} tiles each way", NewGame::MAP_MIN, rustpg_engine::map::MAX_MAP_SIZE));
         }
         let mut said = Vec::new();
         // The first map's size before the basics paint it: the spawn point stays in its middle.
@@ -549,7 +549,7 @@ impl Workspace {
             let spawn = self.project.config.start_spawn.clone();
             if let Some(doc) = self.doc.as_mut().filter(|d| d.map.name == start && (d.map.width, d.map.height) != (w, h)) {
                 doc.map.resize(w, h);
-                for z in doc.map.zones.iter_mut().filter(|z| z.kind == rustpg2d_engine::map::ZoneKind::Spawn && (z.name == spawn || spawn.is_empty())) {
+                for z in doc.map.zones.iter_mut().filter(|z| z.kind == rustpg_engine::map::ZoneKind::Spawn && (z.name == spawn || spawn.is_empty())) {
                     (z.x, z.y) = (w / 2, h / 2);
                 }
                 doc.mark_changed();
@@ -599,7 +599,7 @@ impl Workspace {
     /// the new one is it under the name given: its id is made from the name. With no name the
     /// asset is added as it is. A library asset the project has already stays, and the new one
     /// is a copy of the project's. One step of the history. Returns the new one's id.
-    pub fn make_from_library(&mut self, kind: rustpg2d_engine::refactor::RefKind, lib_id: &str, name: &str) -> Result<String, String> {
+    pub fn make_from_library(&mut self, kind: rustpg_engine::refactor::RefKind, lib_id: &str, name: &str) -> Result<String, String> {
         let name = name.trim();
         self.lib.ensure_loaded();
         if !self.lib.lib.as_ref().is_some_and(|l| l.db.has(kind, lib_id)) {
@@ -642,16 +642,16 @@ impl Workspace {
     /// at: its pictures and its figure are drawn from it as from a project (what *New…* shows
     /// of the library asset picked). Nothing is written. None when the library has no such
     /// asset.
-    pub fn library_look(&mut self, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<Workspace> {
+    pub fn library_look(&mut self, kind: rustpg_engine::refactor::RefKind, id: &str) -> Option<Workspace> {
         self.lib.ensure_loaded();
         self.library_look_of(kind, id)
     }
 
     /// [`Workspace::library_look`] of a library already read (None while it isn't: a list's
     /// pictures wait for it).
-    pub fn library_look_of(&self, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<Workspace> {
+    pub fn library_look_of(&self, kind: rustpg_engine::refactor::RefKind, id: &str) -> Option<Workspace> {
         let lib = self.lib.lib.as_ref().filter(|l| l.db.has(kind, id))?;
-        let bundle = Bundle::collect(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, "", &[(kind, id.to_string())]).ok()?;
+        let bundle = Bundle::collect(&lib.db, &lib.root, rustpg_engine::project::TILE_SIZE, "", &[(kind, id.to_string())]).ok()?;
         // (Its files are read where they are: the library's folder.)
         let project = Project { root: lib.root.clone(), config: lib.config.clone(), db: bundle.db };
         Some(Workspace::with_project(project, true, self.gpu))
@@ -662,7 +662,7 @@ impl Workspace {
     /// already is left out (the library keeps its own: only the assets named go over the
     /// library's), the second value. Reads the library first.
     fn library_bundle(&mut self, assets: &[AssetRef], drop_script_triggers: bool, replace_dependencies: bool) -> Result<(Bundle, Vec<AssetRef>)> {
-        let mut b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &self.project.config.name, assets, drop_script_triggers)?;
+        let mut b = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg_engine::project::TILE_SIZE, &self.project.config.name, assets, drop_script_triggers)?;
         self.lib.ensure_loaded();
         let lib = self.lib.lib.as_ref().with_context(|| self.lib.error.clone().unwrap_or_else(|| "library not available".into()))?;
         let kept = if replace_dependencies { Vec::new() } else { b.leave_theirs(&lib.db, assets) };
@@ -748,7 +748,7 @@ mod tests {
     /// has is placed as the project's. Its listing says whose it is and its tags.
     #[test]
     fn a_library_asset_dropped_on_a_map_comes_in_and_stands_there_as_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-drop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-drop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -769,7 +769,7 @@ mod tests {
         assert!(placeable(RefKind::Prop) && !placeable(RefKind::Sound));
         let done = ws.timeline.done.len();
         assert!(ws.bring_from_library(RefKind::Prop, "lantern", "Place lantern from the library").unwrap());
-        let uid = ws.place_entity(rustpg2d_engine::entity::EntityKind::Prop, "lantern", gfx::math::vec2(80.0, 80.0)).unwrap();
+        let uid = ws.place_entity(rustpg_engine::entity::EntityKind::Prop, "lantern", gfx::math::vec2(80.0, 80.0)).unwrap();
         ws.history_frame(None);
         let on_map = |ws: &Workspace| ws.doc.as_ref().unwrap().map.entities.iter().any(|e| e.uid == uid);
         assert!(ws.project.db.prop("lantern").is_some() && on_map(&ws));
@@ -797,7 +797,7 @@ mod tests {
         crate::files::create_project(dir).unwrap();
         let mut lib = Workspace::new(dir.to_path_buf(), crate::Gpu::No).unwrap();
         std::fs::create_dir_all(dir.join("sprites")).unwrap();
-        std::fs::write(dir.join("sprites/runes.png"), rustpg2d_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+        std::fs::write(dir.join("sprites/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
         lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
         let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
         (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
@@ -819,7 +819,7 @@ mod tests {
     /// was; undone in one step.
     #[test]
     fn many_library_assets_are_added_as_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-many-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-many-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         spell_library(&dir.join("library"));
         crate::files::create_project(&dir.join("game")).unwrap();
@@ -864,8 +864,8 @@ mod tests {
     /// `replace_dependencies` the project's coin replaces the library's too.
     #[test]
     fn a_send_replaces_only_what_was_named() {
-        use rustpg2d_engine::events::{Action, Trigger, TriggerOn};
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-send-named-{}", std::process::id()));
+        use rustpg_engine::events::{Action, Trigger, TriggerOn};
+        let dir = std::env::temp_dir().join(format!("rustpg-library-send-named-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -886,7 +886,7 @@ mod tests {
         ws.project.db.items.iter_mut().find(|d| d.id == "coin").unwrap().on_use =
             vec![Trigger { actions: vec![Action::RunScript { function: "count_coins".into() }], ..Trigger::new(TriggerOn::Interact) }];
         let recipe = ws.project.db.recipes.iter_mut().find(|d| d.id == "purse").unwrap();
-        (recipe.result, recipe.ingredients) = ("purse".into(), vec![rustpg2d_engine::inventory::ItemStack { item: "coin".into(), count: 3, spent: 0 }]);
+        (recipe.result, recipe.ingredients) = ("purse".into(), vec![rustpg_engine::inventory::ItemStack { item: "coin".into(), count: 3, spent: 0 }]);
         ws.project.db.reindex();
         std::fs::write(dir.join("game/scripts/main.rhai"), "fn count_coins() { say(\"many\"); }\n").unwrap();
         ws.save_defs();
@@ -913,22 +913,22 @@ mod tests {
     /// translations go into the library.
     #[test]
     fn translations_come_and_go_with_library_assets() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-lang-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-lang-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
             crate::files::create_project(&dir.join(part)).unwrap();
         }
-        let file = |pairs: &[(&str, &str)]| rustpg2d_engine::lang::LangFile { name: "Deutsch".into(), texts: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
-        let de = |part: &str| rustpg2d_engine::lang::load_file(&dir.join(part), "de").map(|f| f.texts).unwrap_or_default();
+        let file = |pairs: &[(&str, &str)]| rustpg_engine::lang::LangFile { name: "Deutsch".into(), texts: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+        let de = |part: &str| rustpg_engine::lang::load_file(&dir.join(part), "de").map(|f| f.texts).unwrap_or_default();
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
             lib.save_defs();
-            rustpg2d_engine::project::write_ron(&dir.join("library/lang/de.ron"), &file(&[("Lantern", "Laterne"), ("Barrel", "Fass")])).unwrap();
+            rustpg_engine::project::write_ron(&dir.join("library/lang/de.ron"), &file(&[("Lantern", "Laterne"), ("Barrel", "Fass")])).unwrap();
         }
         // The game is in German too, and has a text of its own translated.
-        rustpg2d_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Hello", "Hallo")])).unwrap();
+        rustpg_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Hello", "Hallo")])).unwrap();
         let was = std::fs::read(dir.join("game/lang/de.ron")).unwrap();
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
         ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
@@ -945,7 +945,7 @@ mod tests {
         // The game's own lantern translation, sent back.
         ws.make_def(RefKind::Prop, "Torch", None).unwrap();
         ws.save_defs();
-        rustpg2d_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Lantern", "Leuchte"), ("Torch", "Fackel")])).unwrap();
+        rustpg_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Lantern", "Leuchte"), ("Torch", "Fackel")])).unwrap();
         ws.project_to_library(&[(RefKind::Prop, "lantern".into()), (RefKind::Prop, "torch".into())], true, false, false).unwrap();
         let lib = de("library");
         assert_eq!((lib["Lantern"].as_str(), lib["Torch"].as_str(), lib["Barrel"].as_str()), ("Leuchte", "Fackel", "Fass"));
@@ -969,7 +969,7 @@ mod tests {
     #[test]
     fn a_character_takes_the_look_of_a_library_character_with_what_it_needs() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-look-from-library-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-look-from-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -997,10 +997,10 @@ mod tests {
     /// middle, all read again from its files. The script's words for it.
     #[test]
     fn a_new_game_is_made_as_asked() {
-        use rustpg2d_engine::project::SexChoice;
+        use rustpg_engine::project::SexChoice;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let starter = Project::load(&root.join("assets/starter_library")).unwrap();
-        let base = std::env::temp_dir().join(format!("rustpg2d-new-game-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-new-game-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let make = |name: &str, game: &NewGame| {
             let dir = base.join(name);
@@ -1010,7 +1010,7 @@ mod tests {
             let said = ws.set_up_new_game(game).unwrap();
             assert!(!ws.is_dirty(), "everything is saved");
             let made = Project::load(&dir).unwrap();
-            let map = rustpg2d_engine::map::io::load(&made.map_path(&made.config.start_map)).unwrap();
+            let map = rustpg_engine::map::io::load(&made.map_path(&made.config.start_map)).unwrap();
             (said, made, map)
         };
         // As before: the defaults.

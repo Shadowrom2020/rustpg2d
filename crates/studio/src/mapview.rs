@@ -16,11 +16,11 @@ use editor_core::workspace::{Selection, ViewOpts};
 use editor_core::Workspace;
 use gfx::input::Input;
 use gfx::prelude::{vec2, Color, Rect, Vec2};
-use rustpg2d_engine::decor::{Decor, DecorLayer};
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::map::{CollisionOverride, Map, ZoneKind, ZoneShape};
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::render::{self, ground::GroundRenderer, lighting::LightPass, weather::WeatherFx};
+use rustpg_engine::decor::{Decor, DecorLayer};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::map::{CollisionOverride, Map, ZoneKind, ZoneShape};
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::render::{self, ground::GroundRenderer, lighting::LightPass, weather::WeatherFx};
 
 use crate::buildtool::{BuildMode, BuildTool, RoofDraw};
 use crate::scene::{zone_color, Look, Scene};
@@ -239,7 +239,7 @@ pub enum Ask {
     Usages(RefKind, String),
     /// Play with the hero on this tile and this event raised for the thing (`Selection::None`:
     /// the map itself); the last is what to say of it.
-    Try((i32, i32), rustpg2d_engine::events::TriggerOn, Selection, Option<rustpg2d_engine::runtime::EventAt>, String),
+    Try((i32, i32), rustpg_engine::events::TriggerOn, Selection, Option<rustpg_engine::runtime::EventAt>, String),
 }
 
 /// What the window lends a map tab for a frame.
@@ -446,8 +446,8 @@ fn own_from_definition(ws: &Workspace, kind: RefKind, id: &str, sections: schema
     }
 }
 
-fn behaviour_words(b: &rustpg2d_engine::defs::Behavior) -> String {
-    use rustpg2d_engine::defs::Behavior;
+fn behaviour_words(b: &rustpg_engine::defs::Behavior) -> String {
+    use rustpg_engine::defs::Behavior;
     match b {
         Behavior::Static => "stands still".into(),
         Behavior::Wander { radius } => format!("wanders up to {radius} tiles from its place"),
@@ -489,17 +489,17 @@ fn variant_name(v: &serde_json::Value) -> String {
 
 /// A zone on the map (world pixels): its rectangle, or a round one's ellipse, filled with `fill`
 /// and outlined `width` wide in `line`.
-fn draw_zone(z: &rustpg2d_engine::map::Zone, ts: f32, fill: Option<Color>, width: f32, line: Color) {
+fn draw_zone(z: &rustpg_engine::map::Zone, ts: f32, fill: Option<Color>, width: f32, line: Color) {
     use gfx::prelude::*;
     let r = z.pixel_rect(ts);
     match z.shape {
-        rustpg2d_engine::map::ZoneShape::Rectangle => {
+        rustpg_engine::map::ZoneShape::Rectangle => {
             if let Some(f) = fill {
                 draw_rectangle(r.x, r.y, r.w, r.h, f);
             }
             draw_rectangle_lines(r.x, r.y, r.w, r.h, width, line);
         }
-        rustpg2d_engine::map::ZoneShape::Round => {
+        rustpg_engine::map::ZoneShape::Round => {
             let c = r.center();
             if let Some(f) = fill {
                 draw_ellipse(c.x, c.y, r.w / 2.0, r.h / 2.0, 0.0, f);
@@ -510,7 +510,7 @@ fn draw_zone(z: &rustpg2d_engine::map::Zone, ts: f32, fill: Option<Color>, width
 }
 
 /// What a zone says about itself on the map.
-fn zone_label(z: &rustpg2d_engine::map::Zone) -> String {
+fn zone_label(z: &rustpg_engine::map::Zone) -> String {
     match &z.kind {
         ZoneKind::Portal { target_map, target_spawn } => format!("{} > {target_map}:{target_spawn}", z.name),
         ZoneKind::Transition { target_map, .. } if target_map.is_empty() => format!("{} (not linked)", z.name),
@@ -530,7 +530,7 @@ fn zone_label(z: &rustpg2d_engine::map::Zone) -> String {
 /// map being drawn: its ground, scenery and things as they would land (the Place tool's ghost).
 /// The structure is made into a small map once (`structdoc::as_map`, as its own tab shows it)
 /// and again only when its definition changes.
-fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Scene, def: &rustpg2d_engine::defs::StructureDef, origin: (i32, i32)) {
+fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Scene, def: &rustpg_engine::defs::StructureDef, origin: (i32, i32)) {
     use gfx::prelude::*;
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
@@ -641,7 +641,7 @@ fn scroll_bar_room(ui: &egui::Ui) -> f32 {
 }
 
 /// Whether a placed thing gives light in the state it is placed in (as `Scene::lights` finds it).
-pub fn gives_light(db: &rustpg2d_engine::defs::Database, e: &rustpg2d_engine::entity::EntityInstance) -> bool {
+pub fn gives_light(db: &rustpg_engine::defs::Database, e: &rustpg_engine::entity::EntityInstance) -> bool {
     e.light.is_some()
         || match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| d.state_light(d.state_index(&e.state).unwrap_or(0)).is_some()),
@@ -651,7 +651,7 @@ pub fn gives_light(db: &rustpg2d_engine::defs::Database, e: &rustpg2d_engine::en
 }
 
 /// The scenery of a map that gives light, by what it is: one piece of each and how many.
-pub fn scenery_lights(db: &rustpg2d_engine::defs::Database, map: &rustpg2d_engine::map::Map) -> Vec<(Decor, usize)> {
+pub fn scenery_lights(db: &rustpg_engine::defs::Database, map: &rustpg_engine::map::Map) -> Vec<(Decor, usize)> {
     let mut by: std::collections::BTreeMap<u16, (Decor, usize)> = std::collections::BTreeMap::new();
     for d in &map.decor {
         if map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| p.state_light(d.state_index()).is_some()) {
@@ -1153,7 +1153,7 @@ impl MapView {
                         }
                     });
                     ui.checkbox(&mut self.place_flip, "Mirror at random").on_hover_text("Each one placed is mirrored left to right half of the time");
-                    if def.is_some_and(|d| d.turns()) && ui.button(format!("Facing {} · Turn", rustpg2d_engine::decor::turn_facing(self.place_turn).label().to_lowercase())).on_hover_text("R").clicked() {
+                    if def.is_some_and(|d| d.turns()) && ui.button(format!("Facing {} · Turn", rustpg_engine::decor::turn_facing(self.place_turn).label().to_lowercase())).on_hover_text("R").clicked() {
                         self.place_turn = next_turn(p.ws, self.place.as_ref(), self.place_turn);
                     }
                     if def.is_some_and(build::hangs_on_wall) {
@@ -1359,7 +1359,7 @@ impl MapView {
                         }
                     });
                 }
-                let zones: Vec<&rustpg2d_engine::map::Zone> = doc.map.zones.iter().filter(|z| f.is_empty() || z.name.to_lowercase().contains(&f)).collect();
+                let zones: Vec<&rustpg_engine::map::Zone> = doc.map.zones.iter().filter(|z| f.is_empty() || z.name.to_lowercase().contains(&f)).collect();
                 // Nothing here yet: what the list is for, and the tools that fill it.
                 if doc.map.entities.is_empty() && doc.map.decor.is_empty() && doc.map.zones.is_empty() {
                     ui.weak("Nothing stands on this map yet. Characters, objects, items and zones are listed here once they are there.");
@@ -1527,9 +1527,9 @@ impl MapView {
                     let mut apply = false;
                     ui.horizontal(|ui| {
                         let by = ui.label("Size").on_hover_text("In tiles. The map's top left stays where it is: a smaller map loses the ground and scenery beyond its new right and lower edges.").id;
-                        ui.add(egui::DragValue::new(&mut size.0).range(1..=rustpg2d_engine::map::MAX_MAP_SIZE)).labelled_by(by).on_hover_text("Width in tiles");
+                        ui.add(egui::DragValue::new(&mut size.0).range(1..=rustpg_engine::map::MAX_MAP_SIZE)).labelled_by(by).on_hover_text("Width in tiles");
                         ui.label("x");
-                        ui.add(egui::DragValue::new(&mut size.1).range(1..=rustpg2d_engine::map::MAX_MAP_SIZE)).on_hover_text("Height in tiles").widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Height"));
+                        ui.add(egui::DragValue::new(&mut size.1).range(1..=rustpg_engine::map::MAX_MAP_SIZE)).on_hover_text("Height in tiles").widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Height"));
                         apply = ui.add_enabled(size != now, egui::Button::new("Resize")).on_hover_text("One step: Ctrl+Z brings the map back as it was").clicked();
                     });
                     if apply {
@@ -1571,7 +1571,7 @@ impl MapView {
                     }
                 }
                 if let Some((on, k)) = tried.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
-                    self.try_event(p, Selection::None, on, Some(rustpg2d_engine::runtime::EventAt::Own(k)));
+                    self.try_event(p, Selection::None, on, Some(rustpg_engine::runtime::EventAt::Own(k)));
                 }
                 if changed {
                     // (Named as the definitions' forms name theirs: *village: Darkness*.)
@@ -1840,10 +1840,10 @@ impl MapView {
                     }
                 }
                 if let Some((on, k)) = tried.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
-                    self.try_event(p, one, on, Some(rustpg2d_engine::runtime::EventAt::Own(k)));
+                    self.try_event(p, one, on, Some(rustpg_engine::runtime::EventAt::Own(k)));
                 }
                 if let Some((on, k)) = tried_inherited.and_then(|(v, k)| serde_json::from_value(v).ok().map(|on| (on, k))) {
-                    self.try_event(p, one, on, Some(rustpg2d_engine::runtime::EventAt::Definition(k)));
+                    self.try_event(p, one, on, Some(rustpg_engine::runtime::EventAt::Definition(k)));
                 }
                 if changed {
                     p.ws.open_map(name);
@@ -1934,8 +1934,8 @@ impl MapView {
     /// *Try it*: asks for the game with the hero beside the thing (in the zone; for the map's
     /// own events where the view looks) and the event raised: event `at` alone, or (`None`) every
     /// event of the thing that waits for `on`, as the game raises it.
-    pub fn try_event(&mut self, p: &mut Parts, whose: Selection, on: rustpg2d_engine::events::TriggerOn, at: Option<rustpg2d_engine::runtime::EventAt>) {
-        use rustpg2d_engine::runtime::EventAt;
+    pub fn try_event(&mut self, p: &mut Parts, whose: Selection, on: rustpg_engine::events::TriggerOn, at: Option<rustpg_engine::runtime::EventAt>) {
+        use rustpg_engine::runtime::EventAt;
         let ts = p.ws.ts();
         let Some(doc) = p.ws.doc.as_ref() else { return };
         let map = &doc.map;
@@ -2093,7 +2093,7 @@ impl MapView {
             // (`try K`: event K of the selected thing alone, from 1; with nothing selected the
             // map's own. `try def K`: event K of the selected thing's definition.)
             what if what.starts_with("try") => {
-                use rustpg2d_engine::runtime::EventAt;
+                use rustpg_engine::runtime::EventAt;
                 let word = what.trim_start_matches("try").trim();
                 let (def, word) = match word.strip_prefix("def") {
                     Some(rest) if rest.is_empty() || rest.starts_with(' ') => (true, rest.trim()),
@@ -2103,7 +2103,7 @@ impl MapView {
                 let whose = self.sel.first().copied().unwrap_or(Selection::None);
                 // (An event by its name, `try Interact`: every event waiting for it, its
                 // definition's too, as the game raises it.)
-                let named: Option<rustpg2d_engine::events::TriggerOn> = serde_json::from_value(serde_json::Value::String(word.to_string())).ok();
+                let named: Option<rustpg_engine::events::TriggerOn> = serde_json::from_value(serde_json::Value::String(word.to_string())).ok();
                 let db = &p.ws.project.db;
                 let one = p.ws.doc.as_ref().and_then(|d| match whose {
                     Selection::Entity(uid) if def => d.map.entity(uid).and_then(|e| db.def_triggers(e.kind, &e.def).get(k)).map(|t| t.on.clone()),
@@ -3164,15 +3164,15 @@ impl MapView {
             ws.parked.insert(name.to_string(), doc);
         }
         self.draw_ms = started.elapsed().as_secs_f32() * 1000.0;
-        if rustpg2d_engine::perf::first("editor first_map_tab") {
-            rustpg2d_engine::perf::say(&format!("editor first_map_tab ms={:.1} took_ms={:.1} map={name}", rustpg2d_engine::perf::since_start_ms(), self.draw_ms));
-            rustpg2d_engine::perf::memory("first_map_tab");
+        if rustpg_engine::perf::first("editor first_map_tab") {
+            rustpg_engine::perf::say(&format!("editor first_map_tab ms={:.1} took_ms={:.1} map={name}", rustpg_engine::perf::since_start_ms(), self.draw_ms));
+            rustpg_engine::perf::memory("first_map_tab");
         }
     }
 
     /// A picture of tiles of the map being worked on, as the game shows them: what an agent's
     /// `screenshot_map` asked for. (Names are not written into it: `get_map` has them.)
-    pub fn shot(ws: &mut Workspace, spec: &editor_core::mcp::exec::ShotSpec) -> Result<rustpg2d_engine::imageio::Rgba, String> {
+    pub fn shot(ws: &mut Workspace, spec: &editor_core::mcp::exec::ShotSpec) -> Result<rustpg_engine::imageio::Rgba, String> {
         let Some((x, y, w, h)) = spec.rect else { return Err("a picture of the whole window is taken by the window, not of a map: ask for tiles".into()) };
         if ws.gpu == editor_core::Gpu::No {
             return Err("this editor has no graphics adapter: read the map with get_map instead".into());
@@ -3208,7 +3208,7 @@ impl MapView {
         }
         let screen = view.screen.as_ref().ok_or("the map could not be drawn")?;
         let img = screen.texture().get_texture_data();
-        Ok(rustpg2d_engine::imageio::Rgba { w: img.width as u32, h: img.height as u32, px: img.bytes })
+        Ok(rustpg_engine::imageio::Rgba { w: img.width as u32, h: img.height as u32, px: img.bytes })
     }
 
     fn draw_map(&mut self, scene: &Scene, ws: &Workspace, doc: &mut MapDoc) {
@@ -3221,7 +3221,7 @@ impl MapView {
         clear_background(Color::from_rgba(32, 34, 40, 255));
         set_camera(&cam);
 
-        let weather = if self.opts.weather { doc.map.weather } else { rustpg2d_engine::map::Weather::default() };
+        let weather = if self.opts.weather { doc.map.weather } else { rustpg_engine::map::Weather::default() };
         let base = if self.opts.lighting { render::lighting::ambient(doc.map.lighting, self.opts.hour) } else { None };
         // Lights only where it is dark (weather alone just tints the daylight), as in the game.
         let hidden = ws.view_marks(&doc.map.name, false);
@@ -3295,7 +3295,7 @@ impl MapView {
             // The painted ground cell by cell (red: solid, yellow: low such as water), and the
             // hitboxes of solid scenery.
             if !map.ground.is_empty() && tile_px >= 8.0 {
-                use rustpg2d_engine::ground::{MaterialTable, Walk, CELL, CELLS};
+                use rustpg_engine::ground::{MaterialTable, Walk, CELL, CELLS};
                 let table = MaterialTable::new(&map.materials, scene.db);
                 let c = CELL as f32;
                 for cy in (y0 * CELLS) as i32..(y1 * CELLS) as i32 {
@@ -3339,7 +3339,7 @@ impl MapView {
                 let selected = self.sel.contains(&Selection::Zone(z.uid));
                 draw_zone(z, ts, Some(Color::new(c.r, c.g, c.b, if selected { 0.34 } else { 0.2 })), if selected { 3.0 * px } else { 1.5 * px }, if selected { YELLOW } else { c });
             }
-            for e in rustpg2d_engine::map::Edge::ALL {
+            for e in rustpg_engine::map::Edge::ALL {
                 if let Some(r) = map.edges.strip_rect(e, map.width, map.height, ts) {
                     draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.2, 1.0, 0.4, 0.18));
                 }
@@ -3383,7 +3383,7 @@ impl MapView {
                 if let Some(r) = &e.patrol {
                     let col = Color::new(0.3, 0.95, 1.0, 0.85);
                     let n = r.points.len();
-                    let closes = r.mode == rustpg2d_engine::entity::PatrolMode::Loop && n > 2;
+                    let closes = r.mode == rustpg_engine::entity::PatrolMode::Loop && n > 2;
                     for k in 0..n.saturating_sub(1) + usize::from(closes) {
                         let (a, b) = (mid(r.points[k].0, r.points[k].1), mid(r.points[(k + 1) % n].0, r.points[(k + 1) % n].1));
                         draw_line(a.x, a.y, b.x, b.y, 2.0 * px, col);
@@ -3397,7 +3397,7 @@ impl MapView {
                         draw_circle_lines(q.x, q.y, 5.0 * px, 1.5 * px, col);
                     }
                 }
-                let mut stops: Vec<&rustpg2d_engine::entity::ScheduleStop> = e.schedule.iter().filter(|s| s.map.is_empty() || s.map == map.name).collect();
+                let mut stops: Vec<&rustpg_engine::entity::ScheduleStop> = e.schedule.iter().filter(|s| s.map.is_empty() || s.map == map.name).collect();
                 stops.sort_by(|a, b| a.hour.total_cmp(&b.hour));
                 let col = Color::new(1.0, 0.72, 0.25, 0.85);
                 let n = stops.len();
@@ -3460,7 +3460,7 @@ impl MapView {
                         draw_rectangle_lines(rx as f32 * ts, ry as f32 * ts, rw as f32 * ts, rh as f32 * ts, px, Color::new(0.35, 0.75, 1.0, 0.5));
                     }
                     let shape = if self.zone_round { ZoneShape::Round } else { ZoneShape::Rectangle };
-                    let new = rustpg2d_engine::map::Zone { uid: 0, name: String::new(), x: rx.max(0) as u32, y: ry.max(0) as u32, w: rw as u32, h: rh as u32, kind: ZoneKind::Trigger, triggers: Vec::new(), loot: None, shape };
+                    let new = rustpg_engine::map::Zone { uid: 0, name: String::new(), x: rx.max(0) as u32, y: ry.max(0) as u32, w: rw as u32, h: rh as u32, kind: ZoneKind::Trigger, triggers: Vec::new(), loot: None, shape };
                     draw_zone(&new, ts, Some(Color::new(0.35, 0.75, 1.0, 0.18)), 2.0 * px, SKYBLUE);
                 }
                 (_, Tool::Place) => {
@@ -3485,7 +3485,7 @@ impl MapView {
                                     let b = if (at.x - a.x).abs() >= (at.y - a.y).abs() { vec2(at.x, a.y) } else { vec2(a.x, at.y) };
                                     draw_line(a.x, a.y, b.x, b.y, 3.0 * px, YELLOW);
                                 }
-                                let facing = rustpg2d_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
+                                let facing = rustpg_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
                                 let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, 0, at, false, ghost);
                                 if def.flat {
                                     draw();
@@ -3599,7 +3599,7 @@ impl MapView {
                             draw_circle(c.x, c.y, 3.0 * px, col);
                         }
                         (_, GroundMode::Fill) => {
-                            let c = rustpg2d_engine::ground::CELL as f32;
+                            let c = rustpg_engine::ground::CELL as f32;
                             draw_rectangle_lines((w.x / c).floor() * c, (w.y / c).floor() * c, c, c, 2.0 * px, col);
                         }
                         (_, GroundMode::Line) => {
@@ -3765,7 +3765,7 @@ mod ui_tests {
     /// The tab of the village of a scratch copy of the example, without a graphics adapter (the
     /// map itself isn't drawn; its panels and its input work).
     fn village(test: &str) -> Harness<'static, State> {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mapview-{}-{test}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-{test}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -3845,7 +3845,7 @@ mod ui_tests {
 
     #[test]
     fn a_structure_is_worked_on_as_a_map_with_its_facts_in_the_inspector() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mapview-{}-structure", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-structure", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -3953,7 +3953,7 @@ mod ui_tests {
         h.get_by_label("Add Behavior").click();
         h.run();
         let e = h.state().ws.doc.as_ref().unwrap().map.entity(uid).unwrap().clone();
-        assert_eq!(e.behavior, Some(rustpg2d_engine::defs::Behavior::Static), "its own: it stands still");
+        assert_eq!(e.behavior, Some(rustpg_engine::defs::Behavior::Static), "its own: it stands still");
         assert!(h.query_all_by_label(note).next().is_none(), "the note is for none");
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
@@ -4189,7 +4189,7 @@ mod ui_tests {
         h.run();
         let now = triggers(&h);
         assert_eq!(now.len(), before.len() + 1);
-        assert_eq!(now.last().unwrap().on, rustpg2d_engine::events::TriggerOn::Defeat);
+        assert_eq!(now.last().unwrap().on, rustpg_engine::events::TriggerOn::Defeat);
         // (Named in the sheet's own words, not by the field the list is in.)
         assert_eq!(h.state().ws.timeline.done.last().unwrap().label, "guard: an event added (When it is defeated)");
         // An action from the palette; undone twice, the guard is as it was.
@@ -4204,7 +4204,7 @@ mod ui_tests {
         h.run();
         h.get_by_role_and_label(egui::accesskit::Role::Button, "Give experience").click();
         h.run();
-        assert!(matches!(triggers(&h).last().unwrap().actions.as_slice(), [rustpg2d_engine::events::Action::GiveXp { .. }]));
+        assert!(matches!(triggers(&h).last().unwrap().actions.as_slice(), [rustpg_engine::events::Action::GiveXp { .. }]));
         // (Within a second of the event, the action is part of the same step: the Inspector's
         // changes of one thing come together as typing does.)
         while h.state_mut().ws.undo().is_some() {}
@@ -4241,7 +4241,7 @@ mod ui_tests {
         h.run();
         let guard = h.state().ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.name == "guard").unwrap().clone();
         // Its definition gets an event of its own (what every guard does when talked to).
-        let event: rustpg2d_engine::events::Trigger = serde_json::from_value(serde_json::json!({"on": "Interact", "actions": [{"SetFlag": {"name": "def_try", "value": true}}]})).unwrap();
+        let event: rustpg_engine::events::Trigger = serde_json::from_value(serde_json::json!({"on": "Interact", "actions": [{"SetFlag": {"name": "def_try", "value": true}}]})).unwrap();
         let (def_name, k) = {
             let db = &mut h.state_mut().ws.project.db;
             let def = db.characters.iter_mut().find(|c| c.id == guard.def).unwrap();
@@ -4332,17 +4332,17 @@ mod ui_tests {
     /// The canvas as a picture compared with a kept one: the example's house drawn by the map
     /// view's own drawing (`scene.rs` through `MapView::draw`, as agents get it), with its grid,
     /// zones and blocked tiles. Needs a graphics adapter: skipped without one, unless
-    /// `RUSTPG2D_GPU_TESTS=1` asks for it (CI runs it on Vulkan's software renderer).
-    /// `RUSTPG2D_BLESS=1` writes the kept picture anew (`crate::golden`).
+    /// `RUSTPG_GPU_TESTS=1` asks for it (CI runs it on Vulkan's software renderer).
+    /// `RUSTPG_BLESS=1` writes the kept picture anew (`crate::golden`).
     #[test]
     fn the_canvas_draws_the_house_as_the_kept_picture() {
         let required = crate::golden::gpu_required();
         if let Err(e) = gfx::init_headless(1280, 720) {
-            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mapview-{}-canvas", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-canvas", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
@@ -4368,11 +4368,11 @@ mod ui_tests {
     fn a_click_picks_what_is_drawn_there() {
         let required = crate::golden::gpu_required();
         if let Err(e) = gfx::init_headless(1280, 720) {
-            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg2d-mapview-{}-picks", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-picks", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
@@ -4384,7 +4384,7 @@ mod ui_tests {
         let shop = *map.decor.iter().find(|d| d.def == slot(&map, "house_red_small")).unwrap();
         let shop_feet = vec2(shop.x as f32, shop.y as f32);
         // A glow hung by the shop's west window, and the thatched cottage nearest south of it.
-        let glow = rustpg2d_engine::decor::Decor { def: map.decor_slot("window_glow"), x: shop.x - 48, y: shop.y - 32, flip: false, state: 0, layer: rustpg2d_engine::decor::DecorLayer::Above };
+        let glow = rustpg_engine::decor::Decor { def: map.decor_slot("window_glow"), x: shop.x - 48, y: shop.y - 32, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Above };
         map.decor.push(glow);
         let slot = |id: &str| slot(&map, id);
         let cottage = *map.decor.iter().filter(|d| d.def == slot("cottage_thatched") && d.y > shop.y + 5 * ts as i32).min_by_key(|d| (d.x - shop.x).abs() + (d.y - shop.y).abs()).unwrap();

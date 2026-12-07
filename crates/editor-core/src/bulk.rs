@@ -4,7 +4,7 @@
 //! ticks or plain choices works. All of it is one step of the history, named for what was done
 //! ("Cost (copper) of 3 items set to 50").
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 use crate::schema::{self, Shape};
@@ -242,13 +242,13 @@ mod tests {
     use super::*;
 
     fn project(test: &str) -> (Workspace, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-bulk-{test}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-bulk-{test}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         for (id, cost) in [("dagger", 200), ("rope", 100), ("lantern", 500)] {
-            let mut d = rustpg2d_engine::defs::ItemDef::fresh(id);
+            let mut d = rustpg_engine::defs::ItemDef::fresh(id);
             d.cost_cp = cost;
             ws.project.db.items.push(d);
         }

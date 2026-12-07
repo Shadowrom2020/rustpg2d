@@ -7,8 +7,8 @@
 //! What would differ from run to run is kept still: the window is 1280 x 800 points at a scale
 //! of 1, its fps are said as 60, the harness's clock moves by its own steps (the same number for
 //! each screen), and the scratch folders are said by fixed names (`shell::name_place`). The
-//! comparison and its tolerances are `golden.rs`'; `RUSTPG2D_BLESS=1` writes the pictures anew.
-//! Without a graphics adapter the tests are skipped (`RUSTPG2D_GPU_TESTS=1`: they fail instead).
+//! comparison and its tolerances are `golden.rs`'; `RUSTPG_BLESS=1` writes the pictures anew.
+//! Without a graphics adapter the tests are skipped (`RUSTPG_GPU_TESTS=1`: they fail instead).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,7 +19,7 @@ use editor_core::search::Target;
 use editor_core::{Gpu, Workspace};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::golden::Tolerance;
 use crate::prefs::Theme;
@@ -57,7 +57,7 @@ struct Graphics {
 }
 
 impl Graphics {
-    /// `None` (the test is skipped) without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// `None` (the test is skipped) without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
     fn start() -> Option<Graphics> {
         match gfx::gpu::headless_parts() {
             Ok((instance, adapter, device, queue)) => {
@@ -67,7 +67,7 @@ impl Graphics {
                 Some(Graphics { instance, adapter, device, queue })
             }
             Err(e) => {
-                assert!(!crate::golden::gpu_required(), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                assert!(!crate::golden::gpu_required(), "RUSTPG_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");
                 None
             }
@@ -128,7 +128,7 @@ fn settle(h: &mut Harness<'static, Window>) {
 fn compare(h: &mut Harness<'static, Window>, name: &str, tolerance: Tolerance, failed: &mut Vec<String>) {
     let shot = h.render().expect("the window is drawn");
     let (w, hgt) = (shot.width(), shot.height());
-    let shot = rustpg2d_engine::imageio::Rgba { w, h: hgt, px: shot.into_raw() };
+    let shot = rustpg_engine::imageio::Rgba { w, h: hgt, px: shot.into_raw() };
     if let Err(e) = crate::golden::compare(&format!("screen_{name}"), &shot, tolerance) {
         failed.push(e);
     }
@@ -149,7 +149,7 @@ fn copy(from: &Path, to: &Path) {
 }
 
 fn scratch(name: &str) -> PathBuf {
-    let base = std::env::temp_dir().join(format!("rustpg2d-snapshots-{}-{name}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("rustpg-snapshots-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).unwrap();
     // (The editor's settings of this test: none yet, nothing remembered.)
@@ -163,7 +163,7 @@ fn the_home_screen_looks_as_kept() {
     let Some(g) = Graphics::start() else { return };
     let base = scratch("home");
     // (The new game's place is said under the test's home folder: said as the creator's.)
-    if let Some(home) = rustpg2d_engine::paths::home() {
+    if let Some(home) = rustpg_engine::paths::home() {
         crate::shell::name_place(home, "/home/creator");
     }
     let mut h = window(&g, Shell::around(Workspace::empty(), Default::default()));
@@ -194,16 +194,16 @@ fn the_main_screens_look_as_kept() {
     let base = scratch("project");
     let game = base.join("game");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &game);
-    crate::shell::name_place(game.clone(), "/home/creator/rustpg2d/example_project");
+    crate::shell::name_place(game.clone(), "/home/creator/rustpg/example_project");
     let mut shell = Shell::around(Workspace::new(game.clone(), Gpu::Yes).unwrap(), Default::default());
     shell.prefs.theme = Theme::Dark;
     // A small library of its own: four of the example's assets, sent into an empty one.
     let lib = base.join("library");
     editor_core::files::create_project(&lib).unwrap();
-    shell.ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&lib).unwrap());
+    shell.ws.lib.lib = Some(rustpg_engine::project::Project::load(&lib).unwrap());
     let assets = [(RefKind::Prop, "chest"), (RefKind::Item, "potion"), (RefKind::Item, "iron_sword"), (RefKind::Character, "elder")].map(|(k, id)| (k, id.to_string()));
     shell.ws.project_to_library(&assets, false, false, false).unwrap();
-    crate::shell::name_place(lib, "~/.local/share/rustpg2d/library");
+    crate::shell::name_place(lib, "~/.local/share/rustpg/library");
     shell.ws.set_status("");
     let mut h = window(&g, shell);
     let mut failed = Vec::new();
@@ -281,7 +281,7 @@ fn the_main_screens_look_as_kept() {
 #[test]
 fn the_game_stops_with_its_last_play_tab() {
     let Some(g) = Graphics::start() else { return };
-    std::env::set_var("RUSTPG2D_MUTE", "1");
+    std::env::set_var("RUSTPG_MUTE", "1");
     let base = scratch("play");
     let game = base.join("game");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &game);

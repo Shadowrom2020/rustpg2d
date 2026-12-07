@@ -1,7 +1,7 @@
 //! Maps as text for agents: the region an agent asks for, the collision grid and the objects in
 //! the region. Pure functions over the map data.
 
-use rustpg2d_engine::map::{CollisionOverride, Map, ZoneKind};
+use rustpg_engine::map::{CollisionOverride, Map, ZoneKind};
 
 /// Largest region per call (tiles).
 pub const MAX_CELLS: u32 = 80 * 50;

@@ -9,7 +9,7 @@
 //! (from its icon).
 //!
 //! The API key lives in `<config>/meshy.key` (owner-only), never in projects, exports, logs or
-//! agent replies. `RUSTPG2D_MESHY_FAKE=<dir>` replaces the API by stored files
+//! agent replies. `RUSTPG_MESHY_FAKE=<dir>` replaces the API by stored files
 //! (`picture.png`, `views.png`, `model.glb`, `rig.glb`, `clips.glb`) for tests; 3D
 //! steps leave the request they would have sent there (`sent_<step>.json`).
 
@@ -21,7 +21,7 @@ pub mod jobs;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use anyhow::{anyhow, Result};
-use rustpg2d_engine::imageio::Rgba;
+use rustpg_engine::imageio::Rgba;
 
 /// Locks a job (or the credits spent), also when a job's thread panicked while holding the
 /// lock: what it guards is plain state, and a poisoned lock must not take the editor down with
@@ -437,7 +437,7 @@ pub fn save_key(key: &str) -> Result<()> {
 }
 
 fn fake_dir() -> Option<std::path::PathBuf> {
-    std::env::var_os("RUSTPG2D_MESHY_FAKE").map(std::path::PathBuf::from)
+    std::env::var_os("RUSTPG_MESHY_FAKE").map(std::path::PathBuf::from)
 }
 
 /// Draws one picture: starts the task, waits for it, downloads it.

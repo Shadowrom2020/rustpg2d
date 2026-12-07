@@ -7,13 +7,13 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::defs::{ClipMap, ModelDef};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::defs::{ClipMap, ModelDef};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 
@@ -60,11 +60,11 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     }
     let tmp = Scratch::new("death");
     example_copy(&tmp.join("proj"));
-    rustpg2d_engine::srd::dice::seed(3);
+    rustpg_engine::srd::dice::seed(3);
     let root = tmp.join("proj");
     std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/model_two_bones.glb"), root.join("models/faller.glb")).unwrap();
     let (room, friend_uid) = test_room();
-    rustpg2d_engine::map::io::save(&room, &root.join("maps").join("deathtest.map")).unwrap();
+    rustpg_engine::map::io::save(&room, &root.join("maps").join("deathtest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
     let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"deathtest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");

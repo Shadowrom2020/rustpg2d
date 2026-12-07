@@ -3,10 +3,10 @@
 //! zone of 9 x 9 tiles anyone notices (detect DC 1); the hero two tiles off its rectangle's corner
 //! (three from the circle) doesn't notice it, two tiles off the circle does.
 
-use rustpg2d_engine::map::{Map, Zone, ZoneKind, ZoneShape};
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
-use rustpg2d_engine::srd::traps::TrapSpec;
+use rustpg_engine::map::{Map, Zone, ZoneKind, ZoneShape};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::srd::traps::TrapSpec;
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -36,7 +36,7 @@ fn a_round_trap_zone_is_noticed_by_its_round_edge() {
     let tmp = Scratch::new("traps_round");
     let root = tmp.join("proj");
     example_copy(&root);
-    rustpg2d_engine::map::io::save(&test_room(), &root.join("maps/traptest.map")).unwrap();
+    rustpg_engine::map::io::save(&test_room(), &root.join("maps/traptest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     // (Two tiles off the rectangle's corner, three off the circle's nearest tile, 7,5.)
     save_at(&root, "far", 4, 2);

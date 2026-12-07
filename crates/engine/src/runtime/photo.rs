@@ -172,10 +172,10 @@ impl Game {
     }
 }
 
-/// Where pictures go: `RUSTPG2D_PHOTOS_DIR`, else `<Pictures>/<game name>`, else a `photos`
+/// Where pictures go: `RUSTPG_PHOTOS_DIR`, else `<Pictures>/<game name>`, else a `photos`
 /// folder beside the save games.
 fn photos_dir(g: &Game) -> std::path::PathBuf {
-    if let Some(d) = std::env::var_os("RUSTPG2D_PHOTOS_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("RUSTPG_PHOTOS_DIR").filter(|d| !d.is_empty()) {
         return d.into();
     }
     match crate::paths::pictures() {

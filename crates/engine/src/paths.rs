@@ -8,7 +8,7 @@
 //! | [`cache_base`] | `$XDG_CACHE_HOME`, else `~/.cache` | `%LOCALAPPDATA%` | `~/Library/Caches` |
 //! | [`home`] | `$HOME` | `%USERPROFILE%` | `$HOME` |
 //!
-//! Callers append their own folder (`rustpg2d/…`, a game's slug).
+//! Callers ask [`own_folder`] for the program's folder inside one of these (`rustpg/…`, then a game's slug).
 
 use std::path::PathBuf;
 
@@ -36,9 +36,11 @@ pub fn under_test() -> Option<PathBuf> {
 }
 
 /// How a test binary's home is named in the temp folder, before its process id.
-const TEST_HOME: &str = "rustpg2d-under-test-";
+const TEST_HOME: &str = "rustpg-under-test-";
+/// The same before the rename (0.39's test binaries left such homes): swept too.
+const OLD_TEST_HOME: &str = "rustpg2d-under-test-";
 
-/// Removes from `temp` the homes of test binaries that run no longer (`rustpg2d-under-test-PID`):
+/// Removes from `temp` the homes of test binaries that run no longer (`rustpg-under-test-PID`):
 /// nothing removes a home when its process ends, and one with a library in it is some 240 MB, so
 /// a day of test runs filled a temp folder kept in memory. A home whose process still runs, and
 /// the one of `own`, stay. Where a process can't be asked for by its id (no `/proc`), a home goes
@@ -48,7 +50,7 @@ fn sweep_test_homes(temp: &std::path::Path, own: u32) {
     let proc = std::path::Path::new("/proc/self").exists();
     for e in entries.flatten() {
         let name = e.file_name();
-        let Some(pid) = name.to_str().and_then(|n| n.strip_prefix(TEST_HOME)).and_then(|p| p.parse::<u32>().ok()) else { continue };
+        let Some(pid) = name.to_str().and_then(|n| n.strip_prefix(TEST_HOME).or_else(|| n.strip_prefix(OLD_TEST_HOME))).and_then(|p| p.parse::<u32>().ok()) else { continue };
         let gone = if proc {
             !std::path::Path::new("/proc").join(pid.to_string()).exists()
         } else {
@@ -68,6 +70,62 @@ fn sweep_test_homes(temp: &std::path::Path, own: u32) {
 fn is_test_binary(exe: &std::path::Path) -> bool {
     let above = |n: usize| exe.ancestors().nth(n).and_then(|d| d.file_name());
     above(1).is_some_and(|n| n == "deps") || (above(1).is_some_and(|n| n == "out") && above(4).is_some_and(|n| n == "build"))
+}
+
+/// The folder of this program inside `base` ([`config_base`], [`data_base`], [`cache_base`]): `base/rustpg`.
+/// The first time it is asked for, and the folder is not there while the one of the name before the
+/// rename (`base/rustpg2d`) is, that folder's contents are copied into the new one ([`adopt`]); the old
+/// folder stays as it is. (The folders of the name before that, `rust2d`, are never looked at.)
+pub fn own_folder(base: &std::path::Path) -> PathBuf {
+    static DONE: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    let new = base.join(OWN_FOLDER);
+    if let Ok(mut done) = DONE.lock() {
+        if !done.iter().any(|d| d == base) {
+            done.push(base.to_path_buf());
+            adopt(base, OWN_FOLDER, OLD_FOLDER);
+        }
+    }
+    new
+}
+
+/// The folder's name now, and the one of 0.39 and before.
+const OWN_FOLDER: &str = "rustpg";
+const OLD_FOLDER: &str = "rustpg2d";
+
+/// Copies `base/old` into `base/new` when `new` does not exist and `old` does (a copy: the old folder
+/// is left alone, whoever still runs the old program finds everything as it was). Says so once
+/// (`[paths] …`); a copy that fails is said, leaves an empty `new` and the program goes on with it.
+/// The copy is made beside it and renamed at the end, so no run sees a half-made folder.
+fn adopt(base: &std::path::Path, new: &str, old: &str) {
+    let (new_dir, old_dir) = (base.join(new), base.join(old));
+    if new_dir.exists() || !old_dir.is_dir() {
+        return;
+    }
+    let part = base.join(format!("{new}.taking-over"));
+    let _ = std::fs::remove_dir_all(&part);
+    match copy_tree(&old_dir, &part).and_then(|_| std::fs::rename(&part, &new_dir)) {
+        Ok(()) => eprintln!("[paths] took over {} as a copy in {} (the old folder is left as it is)", old_dir.display(), new_dir.display()),
+        Err(e) => {
+            eprintln!("[paths] could not copy {} to {}: {e}; going on with an empty folder", old_dir.display(), new_dir.display());
+            let _ = std::fs::remove_dir_all(&part);
+            let _ = std::fs::create_dir_all(&new_dir);
+        }
+    }
+}
+
+/// Copies the folder `from` with everything in it to `to` (made); links are followed.
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let target = to.join(e.file_name());
+        if std::fs::metadata(e.path())?.is_dir() {
+            copy_tree(&e.path(), &target)?;
+        } else {
+            std::fs::copy(e.path(), &target)?;
+        }
+    }
+    Ok(())
 }
 
 /// The user's home folder.
@@ -164,23 +222,76 @@ mod tests {
     #[test]
     fn the_homes_of_test_runs_that_ended_are_swept() {
         use std::path::Path;
-        let temp = std::env::temp_dir().join(format!("rustpg2d-sweep-{}", std::process::id()));
+        let temp = std::env::temp_dir().join(format!("rustpg-sweep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&temp);
         let own = std::process::id();
         // (No process has an id this high: Linux stops at 4,194,304.)
         let ended = temp.join(format!("{TEST_HOME}4999999"));
+        let ended_old = temp.join(format!("{OLD_TEST_HOME}4999998"));
         let mine = temp.join(format!("{TEST_HOME}{own}"));
-        let other = temp.join("rustpg2d-something-else-4999999");
-        for d in [&ended, &mine, &other] {
+        let other = temp.join("rustpg-something-else-4999999");
+        for d in [&ended, &ended_old, &mine, &other] {
             std::fs::create_dir_all(d.join("home")).unwrap();
         }
         sweep_test_homes(&temp, own);
         if Path::new("/proc/self").exists() {
-            assert!(!ended.exists(), "the home of a process that ended is removed");
+            assert!(!ended.exists() && !ended_old.exists(), "the home of a process that ended is removed, also one of the name before");
         }
         assert!(mine.exists(), "this run's own home stays");
         assert!(other.exists(), "only test homes are swept");
         let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    fn tree(dir: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+        let mut out = Vec::new();
+        fn walk(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<(String, Vec<u8>)>) {
+            let mut entries: Vec<_> = std::fs::read_dir(dir).unwrap().flatten().collect();
+            entries.sort_by_key(|e| e.file_name());
+            for e in entries {
+                if e.path().is_dir() {
+                    walk(root, &e.path(), out);
+                } else {
+                    out.push((e.path().strip_prefix(root).unwrap().display().to_string(), std::fs::read(e.path()).unwrap()));
+                }
+            }
+        }
+        walk(dir, dir, &mut out);
+        out
+    }
+
+    #[test]
+    fn what_lies_under_the_old_name_is_taken_over_as_a_copy() {
+        let base = std::env::temp_dir().join(format!("rustpg-takeover-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        // Neither folder: nothing happens, nothing is made.
+        std::fs::create_dir_all(&base).unwrap();
+        adopt(&base, "rustpg", "rustpg2d");
+        assert!(!base.join("rustpg").exists());
+        // Only the old one: copied, the old one unchanged.
+        let old = base.join("rustpg2d");
+        std::fs::create_dir_all(old.join("library/models")).unwrap();
+        std::fs::write(old.join("editor.ron"), "(recent: 1)").unwrap();
+        std::fs::write(old.join("library/models/a.glb"), [1u8, 2, 3]).unwrap();
+        let before = tree(&old);
+        adopt(&base, "rustpg", "rustpg2d");
+        assert_eq!(tree(&base.join("rustpg")), before, "the new folder holds a copy of everything");
+        assert_eq!(tree(&old), before, "the old folder is left as it was");
+        assert!(!base.join("rustpg.taking-over").exists());
+        // The new one exists: nothing is copied again (what the new program changed stays).
+        std::fs::write(base.join("rustpg/editor.ron"), "(recent: 2)").unwrap();
+        std::fs::write(old.join("later.ron"), "x").unwrap();
+        adopt(&base, "rustpg", "rustpg2d");
+        assert_eq!(std::fs::read_to_string(base.join("rustpg/editor.ron")).unwrap(), "(recent: 2)");
+        assert!(!base.join("rustpg/later.ron").exists());
+        // The leftover of an earlier, interrupted try is cleared first.
+        let base2 = base.join("two");
+        std::fs::create_dir_all(base2.join("rustpg2d")).unwrap();
+        std::fs::write(base2.join("rustpg2d/f"), "x").unwrap();
+        std::fs::create_dir_all(base2.join("rustpg.taking-over")).unwrap();
+        std::fs::write(base2.join("rustpg.taking-over/f"), "in the way").unwrap();
+        adopt(&base2, "rustpg", "rustpg2d");
+        assert_eq!(std::fs::read_to_string(base2.join("rustpg/f")).unwrap(), "x");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
@@ -195,10 +306,10 @@ mod tests {
     #[test]
     fn test_binaries_are_told_by_their_folder() {
         use std::path::Path;
-        assert!(is_test_binary(Path::new("/w/target/debug/deps/rustpg2d_engine-0a9e")));
-        assert!(is_test_binary(Path::new("/w/target/debug/build/rustpg2d-engine/445d/out/play-445d")));
+        assert!(is_test_binary(Path::new("/w/target/debug/deps/rustpg_engine-0a9e")));
+        assert!(is_test_binary(Path::new("/w/target/debug/build/rustpg-engine/445d/out/play-445d")));
         assert!(is_test_binary(Path::new("/w/target/x86_64-pc-windows-msvc/release/deps/compat-11aa.exe")));
-        for other in ["/w/target/debug/rustpg2d-game", "/w/target/debug/examples/mcp_smoke", "/usr/bin/rustpg2d-editor", "/games/out/my-game", "/home/me/build/a/b/c/game"] {
+        for other in ["/w/target/debug/rustpg-game", "/w/target/debug/examples/mcp_smoke", "/usr/bin/rustpg-editor", "/games/out/my-game", "/home/me/build/a/b/c/game"] {
             assert!(!is_test_binary(Path::new(other)), "{other}");
         }
     }

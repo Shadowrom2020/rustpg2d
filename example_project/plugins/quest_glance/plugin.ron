@@ -1,7 +1,7 @@
 (
     name: "Quest glance",
     version: "1.0",
-    author: "R(ust)PG2D",
+    author: "R(ust)PG",
     description: "Hold O to glance at the active quests and their goals at the left of the screen, newest first, without opening the journal (J); let go and they are gone. The key is in Options › Controls under Quest glance; it works while walking around and in fights.",
     api: "0.38",
     parameters: [

@@ -14,12 +14,12 @@
 <!-- Right-click is a game input (walk there, interact): no browser context menu over the game. -->
 <canvas id="glcanvas" tabindex="1" oncontextmenu="return false"></canvas>
 <noscript>{title} needs JavaScript and WebGL 2.</noscript>
-<!-- Made with R(ust)PG2D (MIT): https://github.com/Shadowrom2020/rustpg2d -->
+<!-- Made with R(ust)PG (MIT): https://github.com/Shadowrom2020/rustpg2d -->
 <script type="module">
-  import init from "./rustpg2d-game.js";
+  import init from "./rustpg-game.js";
   document.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   document.getElementById("glcanvas").focus();
-  init({ module_or_path: "rustpg2d-game.wasm" }).catch(function (e) {
+  init({ module_or_path: "rustpg-game.wasm" }).catch(function (e) {
     // (The game's loop leaves the start function by an exception of this name: not a failure.)
     if (String(e && e.message).indexOf("Using exceptions for control flow") >= 0) { return; }
     console.error(e);

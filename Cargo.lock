@@ -3726,7 +3726,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustpg2d-editor"
+name = "rustpg-editor"
 version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
@@ -3735,16 +3735,16 @@ dependencies = [
  "egui_kittest",
  "rfd",
  "rmcp",
- "rustpg2d-editor-core",
- "rustpg2d-engine",
- "rustpg2d-gfx",
+ "rustpg-editor-core",
+ "rustpg-engine",
+ "rustpg-gfx",
  "serde_json",
  "tokio",
  "winit",
 ]
 
 [[package]]
-name = "rustpg2d-editor-core"
+name = "rustpg-editor-core"
 version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
@@ -3753,9 +3753,9 @@ dependencies = [
  "rhai",
  "rmcp",
  "ron",
- "rustpg2d-engine",
- "rustpg2d-gfx",
- "rustpg2d-packaging",
+ "rustpg-engine",
+ "rustpg-gfx",
+ "rustpg-packaging",
  "schemars",
  "serde",
  "serde_json",
@@ -3764,7 +3764,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustpg2d-engine"
+name = "rustpg-engine"
 version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
@@ -3776,7 +3776,7 @@ dependencies = [
  "postcard",
  "rhai",
  "ron",
- "rustpg2d-gfx",
+ "rustpg-gfx",
  "schemars",
  "serde",
  "serde_json",
@@ -3785,17 +3785,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustpg2d-game"
+name = "rustpg-game"
 version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
  "ron",
- "rustpg2d-engine",
- "rustpg2d-gfx",
+ "rustpg-engine",
+ "rustpg-gfx",
 ]
 
 [[package]]
-name = "rustpg2d-gfx"
+name = "rustpg-gfx"
 version = "0.38.0-alpha.1"
 dependencies = [
  "bytemuck",
@@ -3815,12 +3815,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "rustpg2d-packaging"
+name = "rustpg-packaging"
 version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
  "backhand",
- "rustpg2d-engine",
+ "rustpg-engine",
 ]
 
 [[package]]
@@ -5748,9 +5748,9 @@ name = "xtask"
 version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
- "rustpg2d-editor-core",
- "rustpg2d-engine",
- "rustpg2d-packaging",
+ "rustpg-editor-core",
+ "rustpg-engine",
+ "rustpg-packaging",
  "wasm-bindgen-cli-support",
  "zip",
 ]

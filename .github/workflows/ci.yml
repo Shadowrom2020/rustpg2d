@@ -8,7 +8,7 @@
 # run for release/X.Y.Z pull requests and when started by hand (Actions > CI > Run workflow, any
 # branch: all of them, to try platform or packaging changes before a release). Merging a release
 # pull request publishes its packages (release.yml) instead of building them again.
-# Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg2d-editor, running under Xvfb)
+# Runtime smoke (scripts/ci/smoke.sh: the game and the editor, rustpg-editor, running under Xvfb)
 # runs for every pull request on the binaries Build, lint, test made; it is advisory until it has
 # proven itself stable.
 # A push to master whose tree is the merged pull request's (always: master must be up to date
@@ -121,8 +121,8 @@ jobs:
         with:
           name: smoke-binaries
           path: |
-            target/debug/rustpg2d-game
-            target/debug/rustpg2d-editor
+            target/debug/rustpg-game
+            target/debug/rustpg-editor
             target/debug/examples/mcp_smoke
             target/debug/examples/mcp_build
           retention-days: 1
@@ -130,18 +130,18 @@ jobs:
       - if: steps.need.outputs.run == 'true'
         run: cargo test --workspace --locked
         env:
-          RUSTPG2D_GPU_TESTS: 1
-          RUSTPG2D_ALLOW_SOFTWARE: 1
+          RUSTPG_GPU_TESTS: 1
+          RUSTPG_ALLOW_SOFTWARE: 1
       - if: steps.need.outputs.run != 'true' && steps.go.outputs.compile == 'true'
         run: cargo test --workspace --locked --no-run
       # The game also builds for the web (wasm32; no browser needed to check it compiles).
       - if: steps.go.outputs.compile == 'true'
-        run: cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings
+        run: cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings
       # The game also compiles for Windows (no linking; the Windows job tests it natively). The
       # editor is checked for Windows by the Windows job and built by the release builds: its
       # TLS (ring) compiles C for the target, which needs MinGW-w64 here.
       - if: steps.go.outputs.compile == 'true'
-        run: cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings
+        run: cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings
 
   smoke:
     name: Runtime smoke
@@ -162,13 +162,13 @@ jobs:
       # mcp_smoke and by mcp_build (a game built from an empty project and played), and the editor
       # in a window opening a map.
       - run: |
-          chmod +x target/debug/rustpg2d-game target/debug/rustpg2d-editor target/debug/examples/mcp_smoke target/debug/examples/mcp_build
+          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/examples/mcp_smoke target/debug/examples/mcp_build
           scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: smoke-logs
-          path: ${{ runner.temp }}/rustpg2d-smoke/**/*.log
+          path: ${{ runner.temp }}/rustpg-smoke/**/*.log
           retention-days: 7
 
   version:
@@ -209,7 +209,7 @@ jobs:
 
   macos:
     name: macOS
-    # Clippy for the editor (rustpg2d-editor) and the game and the engine's tests on a Mac (the
+    # Clippy for the editor (rustpg-editor) and the game and the engine's tests on a Mac (the
     # release builds are in builds.yml).
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))
     runs-on: macos-latest
@@ -225,9 +225,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: macos
-      - run: cargo clippy --locked -p rustpg2d-game -p rustpg2d-editor -- -D warnings
+      - run: cargo clippy --locked -p rustpg-game -p rustpg-editor -- -D warnings
       # The engine's tests on macOS (paths, export, signing).
-      - run: cargo test --locked -p rustpg2d-engine --lib
+      - run: cargo test --locked -p rustpg-engine --lib
 
   builds:
     name: Release builds
@@ -245,18 +245,18 @@ jobs:
         if: failure()
         with:
           name: linux-package-smoke
-          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          path: ${{ runner.temp }}/rustpg-package-smoke/*.*
           retention-days: 7
       # Kept for the release: the Release workflow publishes these files when this pull request
       # is merged.
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-packages
+          name: rustpg-packages
           path: |
             dist/*.AppImage
             dist/*.flatpak
             dist/*.zip
-            dist/rustpg2d-starter-library-*.r2dpack
+            dist/rustpg-starter-library-*.rpgpack
             dist/index.ron
           retention-days: 30
 
@@ -278,12 +278,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: rustpg2d-packages
+          name: rustpg-packages
           path: dist
       - name: Unpack the Windows zip
         shell: pwsh
         run: |
-          $zip = Get-ChildItem dist -Filter 'rustpg2d-*-windows-x86_64.zip' | Select-Object -First 1
+          $zip = Get-ChildItem dist -Filter 'rustpg-*-windows-x86_64.zip' | Select-Object -First 1
           Expand-Archive -Path $zip.FullName -DestinationPath "$env:RUNNER_TEMP\windows-zip"
           Get-ChildItem "$env:RUNNER_TEMP\windows-zip\*"
       # GitHub's Windows runners have no graphics card: wgpu finds only WARP (the Microsoft Basic
@@ -291,16 +291,16 @@ jobs:
       - name: Smoke run (game and editor from the zip)
         shell: bash
         env:
-          RUSTPG2D_ALLOW_SOFTWARE: "1"
+          RUSTPG_ALLOW_SOFTWARE: "1"
         run: |
-          top=$(find "$(cygpath -u "$RUNNER_TEMP")/windows-zip" -mindepth 1 -maxdepth 1 -type d -name 'rustpg2d-*' | head -1)
-          GAME="$top/rustpg2d-game.exe" EDITOR="$top/rustpg2d-editor.exe" EXAMPLE="$top/example_project" \
-            WORK="$(cygpath -u "$RUNNER_TEMP")/rustpg2d-package-smoke" bash scripts/ci/package-smoke.sh
+          top=$(find "$(cygpath -u "$RUNNER_TEMP")/windows-zip" -mindepth 1 -maxdepth 1 -type d -name 'rustpg-*' | head -1)
+          GAME="$top/rustpg-game.exe" EDITOR="$top/rustpg-editor.exe" EXAMPLE="$top/example_project" \
+            WORK="$(cygpath -u "$RUNNER_TEMP")/rustpg-package-smoke" bash scripts/ci/package-smoke.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: windows-package-smoke
-          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          path: ${{ runner.temp }}/rustpg-package-smoke/*.*
           retention-days: 7
 
   macos-package:
@@ -312,22 +312,22 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: rustpg2d-macos-app
+          name: rustpg-macos-app
           path: signed
       # The download as users get it: unzipped (ditto keeps the signature), the signature checked,
       # then its game and editor run (a paravirtual Metal device: no software renderer needed).
       - name: Smoke run (game and editor from the signed app)
         run: |
-          ditto -xk signed/rustpg2d-*-macos.zip "$RUNNER_TEMP/app"
-          app="$RUNNER_TEMP/app/R(ust)PG2D.app"
+          ditto -xk signed/rustpg-*-macos.zip "$RUNNER_TEMP/app"
+          app="$RUNNER_TEMP/app/R(ust)PG.app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          GAME="$app/Contents/MacOS/rustpg2d-game" EDITOR="$app/Contents/MacOS/rustpg2d-editor" EXAMPLE="$app/Contents/Resources/example_project" \
-            WORK="$RUNNER_TEMP/rustpg2d-package-smoke" bash scripts/ci/package-smoke.sh
+          GAME="$app/Contents/MacOS/rustpg-game" EDITOR="$app/Contents/MacOS/rustpg-editor" EXAMPLE="$app/Contents/Resources/example_project" \
+            WORK="$RUNNER_TEMP/rustpg-package-smoke" bash scripts/ci/package-smoke.sh
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: macos-package-smoke
-          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          path: ${{ runner.temp }}/rustpg-package-smoke/*.*
           retention-days: 7
 
   # The web game as a creator exports it: the editor out of the AppImage exports the example for
@@ -344,20 +344,20 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
       - uses: actions/download-artifact@v8
         with:
-          name: rustpg2d-packages
+          name: rustpg-packages
           path: dist
       - name: Export and play the web game
         run: |
           cd "$RUNNER_TEMP"
-          appimage=$(find "$GITHUB_WORKSPACE/dist" -maxdepth 1 -name 'rustpg2d-*-x86_64.AppImage' | head -1)
+          appimage=$(find "$GITHUB_WORKSPACE/dist" -maxdepth 1 -name 'rustpg-*-x86_64.AppImage' | head -1)
           chmod +x "$appimage"   # an artifact keeps no file modes
           "$appimage" --appimage-extract > /dev/null
           google-chrome --version
-          CHECKS=web EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg2d/example_project" BROWSER="$(command -v google-chrome)" \
-            WORK="$RUNNER_TEMP/rustpg2d-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"
+          CHECKS=web EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg/example_project" BROWSER="$(command -v google-chrome)" \
+            WORK="$RUNNER_TEMP/rustpg-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: web-game-smoke
-          path: ${{ runner.temp }}/rustpg2d-package-smoke/*.*
+          path: ${{ runner.temp }}/rustpg-package-smoke/*.*
           retention-days: 7

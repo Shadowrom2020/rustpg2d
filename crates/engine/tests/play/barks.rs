@@ -2,9 +2,9 @@
 //! script (`hide_ui()`) or by a cut-scene, the interface is gone and the bubbles stay: the scene's
 //! people still speak; the quest markers go with the interface however it is hidden (`marks_shown=`) (`status`: `barks=`, `barks_shown=`, `ui_hidden=`).
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, key_from_name};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, key_from_name};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 

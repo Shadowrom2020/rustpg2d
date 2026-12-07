@@ -2,8 +2,8 @@
 //! missing, and the fixes: an animation given a clip of its files, the clips guessed from
 //! their names, a rig template for a model without a skeleton.
 
-use rustpg2d_engine::defs::{ClipMap, ModelDef};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::{ClipMap, ModelDef};
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -11,7 +11,7 @@ use crate::workspace::Workspace;
 pub const BASE: [&str; 4] = ["walk", "idle", "attack", "hurt"];
 
 /// Animations a figure can have besides: falling when defeated, work, rest, weapon stances, sneaking,
-/// what it holds ([`rustpg2d_engine::model::HELD_ANIMS`]).
+/// what it holds ([`rustpg_engine::model::HELD_ANIMS`]).
 pub const EXTRAS: [&str; 25] = [
     "die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read", "attack_1h", "attack_2h", "attack_thrust", "attack_bow", "attack_cast", "attack_unarmed", "idle_1h", "idle_2h", "block_shield",
     "block_weapon", "sneak", "carry", "walk_carry", "rest_spear", "walk_spear",
@@ -44,7 +44,7 @@ impl Checked {
 /// The clip of `clips` an animation most likely plays, by the clips' names.
 pub fn guess_for(anim: &str, clips: &[(String, f32)]) -> Option<ClipMap> {
     let names: Vec<String> = clips.iter().map(|c| c.0.clone()).collect();
-    rustpg2d_engine::model::guess_clips(&names).into_iter().find(|c| c.anim == anim)
+    rustpg_engine::model::guess_clips(&names).into_iter().find(|c| c.anim == anim)
 }
 
 impl Workspace {
@@ -77,7 +77,7 @@ impl Workspace {
         out
     }
 
-    fn change_model(&mut self, id: &str, label: &str, change: impl FnOnce(&mut ModelDef, &rustpg2d_engine::defs::Database)) -> Result<bool, String> {
+    fn change_model(&mut self, id: &str, label: &str, change: impl FnOnce(&mut ModelDef, &rustpg_engine::defs::Database)) -> Result<bool, String> {
         let old = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?.clone();
         let mut new = old.clone();
         change(&mut new, &self.project.db);
@@ -242,7 +242,7 @@ impl Workspace {
             let Some(rig) = &mut d.rig else { return };
             match (rig.joints.iter_mut().find(|j| j.joint == joint), offset) {
                 (Some(j), Some(o)) => j.offset = o,
-                (None, Some(o)) => rig.joints.push(rustpg2d_engine::defs::JointNudge { joint: joint.to_string(), offset: o }),
+                (None, Some(o)) => rig.joints.push(rustpg_engine::defs::JointNudge { joint: joint.to_string(), offset: o }),
                 (_, None) => rig.joints.retain(|j| j.joint != joint),
             }
         })?;
@@ -277,7 +277,7 @@ impl Workspace {
             n += 1;
             joints.retain(|j| j.joint != *r);
             if let Some(o) = want {
-                joints.push(rustpg2d_engine::defs::JointNudge { joint: r.clone(), offset: o });
+                joints.push(rustpg_engine::defs::JointNudge { joint: r.clone(), offset: o });
             }
         }
         self.change_model(id, &format!("{name}: the left joints mirrored to the right"), |d, _| {
@@ -289,7 +289,7 @@ impl Workspace {
     }
 
     /// Where in the clip of animation `anim` of model `id` the blow lands (0..1; `None` = the
-    /// usual [`rustpg2d_engine::defs::DEFAULT_HIT`]). One step.
+    /// usual [`rustpg_engine::defs::DEFAULT_HIT`]). One step.
     pub fn model_hit(&mut self, id: &str, anim: &str, hit: Option<f32>) -> Result<(), String> {
         let def = self.project.db.model(id).ok_or_else(|| format!("there is no model \"{id}\""))?;
         if def.clip_of(anim).is_none() {
@@ -324,7 +324,7 @@ impl Workspace {
             if let Some(name) = &feature {
                 match d.features.iter_mut().find(|f| f.name == *name) {
                     Some(f) => f.shades.push(color),
-                    None => d.features.push(rustpg2d_engine::defs::ColorFeature { name: name.clone(), shades: vec![color], colors: Vec::new(), default: None }),
+                    None => d.features.push(rustpg_engine::defs::ColorFeature { name: name.clone(), shades: vec![color], colors: Vec::new(), default: None }),
                 }
             }
             d.features.retain(|f| !f.shades.is_empty());
@@ -385,7 +385,7 @@ mod tests {
     /// only drawing them needs one).
     fn scratch(tag: &str, ids: &[&str]) -> (Workspace, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-modelcheck-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-modelcheck-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -395,10 +395,10 @@ mod tests {
     }
 
     fn load(ws: &mut Workspace, ids: &[&str]) {
-        let mut few = rustpg2d_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| ids.contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
+        let mut few = rustpg_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| ids.contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
         few.reindex();
         let project = &ws.project;
-        ws.assets.models = rustpg2d_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
+        ws.assets.models = rustpg_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
     }
 
     #[test]

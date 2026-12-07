@@ -1,6 +1,6 @@
 //! The field schema: what the editor knows about every field of the engine's data.
 //!
-//! Two sources. The **shape** comes from the engine's own types (`rustpg2d_engine::schema`, JSON
+//! Two sources. The **shape** comes from the engine's own types (`rustpg_engine::schema`, JSON
 //! Schemas derived from them): a definition's fields in their order, what each holds, an enum's
 //! variants, the value a file may leave out, and the field's doc comment. What only an editor
 //! cares about is written here, in small tables: the label a creator reads ([`label`]), the
@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 struct Store {
@@ -124,7 +124,7 @@ fn with_left_out_defaults(mut v: Value) -> Value {
 fn store() -> &'static Store {
     static STORE: OnceLock<Store> = OnceLock::new();
     STORE.get_or_init(|| {
-        use rustpg2d_engine::schema;
+        use rustpg_engine::schema;
         let read = |v: Value| tidy_schema(with_left_out_defaults(v));
         Store {
             kinds: RefKind::ALL.iter().filter_map(|k| Some((*k, read(schema::of_kind(*k)?.to_value())))).collect(),
@@ -1423,7 +1423,7 @@ pub fn reference_markdown() -> String {
          its label, the section of the form it is in, what it holds (with its unit) and what it is for. The other chapters tell how the fields work together; \
          this one is the list to look a field up in.\n\n\
          This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: \
-         a test fails when the two differ (`RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter` writes it again).\n\n\
+         a test fails when the two differ (`RUSTPG_BLESS=1 cargo test -p rustpg-editor-core reference_chapter` writes it again).\n\n\
          *(advanced)* fields show with *Show all fields*.\n",
     );
     let table = |out: &mut String, node: Node, sections: &[(&str, &str)]| {
@@ -1536,13 +1536,13 @@ fn walk(node: Node, value: &Value, site: &mut String, pointer: &mut String, f: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::defs::Database;
-    use rustpg2d_engine::project::ProjectConfig;
+    use rustpg_engine::defs::Database;
+    use rustpg_engine::project::ProjectConfig;
     use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
     fn defaults_left_out_of_the_schemas_are_put_back() {
-        use rustpg2d_engine::defs::{BuildingShape, PropDef, SheetDef, SpriteRef};
+        use rustpg_engine::defs::{BuildingShape, PropDef, SheetDef, SpriteRef};
         // What serde reads for a field left out of a file is what a form shows for it.
         let prop = of_kind(RefKind::Prop).unwrap();
         assert_eq!(prop.at("/building/walls").unwrap().blank(), Value::Bool(BuildingShape::default().walls));
@@ -1637,13 +1637,13 @@ mod tests {
         // A form shows a field the file leaves out with the value serde reads for it (the title
         // screen's *Align* is Center, not the first of its choices): every field of the
         // example's definitions, settings and maps, where the example leaves it out.
-        use rustpg2d_engine::defs::Def;
+        use rustpg_engine::defs::Def;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let example = rustpg2d_engine::project::Project::load(&root).unwrap();
+        let example = rustpg_engine::project::Project::load(&root).unwrap();
         let (mut done, mut wrong) = (BTreeSet::new(), BTreeSet::new());
         for kind in RefKind::ALL {
             let Some(node) = of_kind(kind) else { continue };
-            rustpg2d_engine::with_def_kind!(kind, |T| {
+            rustpg_engine::with_def_kind!(kind, |T| {
                 for d in T::list(&example.db) {
                     shown_defaults_that_differ::<T>(node, &serde_json::to_value(d).unwrap(), &mut done, &mut wrong);
                 }
@@ -1655,13 +1655,13 @@ mod tests {
         for entry in std::fs::read_dir(root.join("maps")).unwrap().flatten() {
             let name = entry.path().file_stem().unwrap().to_string_lossy().to_string();
             let Ok(map) = example.load_map(&name) else { continue };
-            let settings = rustpg2d_engine::map::MapSettings::of(&map);
-            shown_defaults_that_differ::<rustpg2d_engine::map::MapSettings>(map_settings(), &serde_json::to_value(&settings).unwrap(), &mut done, &mut wrong);
+            let settings = rustpg_engine::map::MapSettings::of(&map);
+            shown_defaults_that_differ::<rustpg_engine::map::MapSettings>(map_settings(), &serde_json::to_value(&settings).unwrap(), &mut done, &mut wrong);
             for e in &map.entities {
-                shown_defaults_that_differ::<rustpg2d_engine::entity::EntityInstance>(entity(), &serde_json::to_value(e).unwrap(), &mut done, &mut wrong);
+                shown_defaults_that_differ::<rustpg_engine::entity::EntityInstance>(entity(), &serde_json::to_value(e).unwrap(), &mut done, &mut wrong);
             }
             for z in &map.zones {
-                shown_defaults_that_differ::<rustpg2d_engine::map::Zone>(zone(), &serde_json::to_value(z).unwrap(), &mut done, &mut wrong);
+                shown_defaults_that_differ::<rustpg_engine::map::Zone>(zone(), &serde_json::to_value(z).unwrap(), &mut done, &mut wrong);
             }
         }
         assert!(done.len() > 300, "only {} fields looked at", done.len());
@@ -1746,7 +1746,7 @@ mod tests {
         assert!(item.at("/on_use/0/actions/3/GiveItem/count").is_some());
         // A blank weapon is one the engine reads.
         let blank = weapon.blank();
-        serde_json::from_value::<rustpg2d_engine::defs::Weapon>(blank.clone()).unwrap_or_else(|e| panic!("{e}: {blank}"));
+        serde_json::from_value::<rustpg_engine::defs::Weapon>(blank.clone()).unwrap_or_else(|e| panic!("{e}: {blank}"));
     }
 
     #[test]
@@ -1860,28 +1860,28 @@ mod tests {
 
         /// The sample after each kind's id `old` was renamed, for the kinds that changed it.
         fn renamed(&self, old: &str) -> Vec<(RefKind, Value)> {
-            use rustpg2d_engine::defs::Def;
-            use rustpg2d_engine::map::Map;
-            use rustpg2d_engine::refactor::{rename_in_db, rename_in_map};
+            use rustpg_engine::defs::Def;
+            use rustpg_engine::map::Map;
+            use rustpg_engine::refactor::{rename_in_db, rename_in_map};
             let new = "probe__";
             let mut out = Vec::new();
             let (mut db, mut config, mut map) = (Database::default(), ProjectConfig::new("probe"), Map::new("probe", 4, 4));
             let v = self.value();
             let bad = |e: serde_json::Error| -> String { format!("a made-up value the engine doesn't read: {e}\n{v}") };
             match self {
-                Sample::Def(of, _) => rustpg2d_engine::with_def_kind!(*of, |T| T::list_mut(&mut db).push(serde_json::from_value::<T>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))), else => unreachable!()),
+                Sample::Def(of, _) => rustpg_engine::with_def_kind!(*of, |T| T::list_mut(&mut db).push(serde_json::from_value::<T>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))), else => unreachable!()),
                 Sample::Project(_) => config = serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e))),
                 Sample::Entity(_) => map.entities.push(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))),
                 Sample::Zone(_) => map.zones.push(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))),
                 Sample::Trigger(_) => map.triggers.push(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))),
-                Sample::Settings(_) => serde_json::from_value::<rustpg2d_engine::map::MapSettings>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e))).apply(&mut map),
+                Sample::Settings(_) => serde_json::from_value::<rustpg_engine::map::MapSettings>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e))).apply(&mut map),
             }
             for kind in RefKind::ALL {
                 match self {
                     Sample::Def(of, _) => {
                         let mut db = db.clone();
                         if rename_in_db(&mut db, &mut config.clone(), kind, old, new) > 0 {
-                            out.push((kind, rustpg2d_engine::with_def_kind!(*of, |T| serde_json::to_value(&T::list(&db)[0]).unwrap(), else => unreachable!())));
+                            out.push((kind, rustpg_engine::with_def_kind!(*of, |T| serde_json::to_value(&T::list(&db)[0]).unwrap(), else => unreachable!())));
                         }
                     }
                     Sample::Project(_) => {
@@ -1898,7 +1898,7 @@ mod tests {
                                 match self {
                                     Sample::Entity(_) => serde_json::to_value(&map.entities[0]),
                                     Sample::Zone(_) => serde_json::to_value(&map.zones[0]),
-                                    Sample::Settings(_) => serde_json::to_value(rustpg2d_engine::map::MapSettings::of(&map)),
+                                    Sample::Settings(_) => serde_json::to_value(rustpg_engine::map::MapSettings::of(&map)),
                                     _ => serde_json::to_value(&map.triggers[0]),
                                 }
                                 .unwrap(),
@@ -2116,11 +2116,11 @@ mod tests {
         // The manual's field reference is made from the schema: the two can't differ.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Documentation/manual/21-field-reference.md");
         let made = reference_markdown();
-        if std::env::var_os("RUSTPG2D_BLESS").is_some() {
+        if std::env::var_os("RUSTPG_BLESS").is_some() {
             std::fs::write(&path, &made).unwrap();
         }
         let file = std::fs::read_to_string(&path).unwrap_or_default();
-        assert!(file == made, "Documentation/manual/21-field-reference.md differs from the field schema: write it again with RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter");
+        assert!(file == made, "Documentation/manual/21-field-reference.md differs from the field schema: write it again with RUSTPG_BLESS=1 cargo test -p rustpg-editor-core reference_chapter");
         for title in ["### Items", "### Props", "## Zones", "## The game's settings", "| **Weight** `weight` | Rules | a number in lb |", "| **Parts** `parts` | Pieces | a list of ids of models |"] {
             assert!(made.contains(title), "{title}");
         }

@@ -1,15 +1,15 @@
 [package]
-name = "rustpg2d-editor-core"
+name = "rustpg-editor-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Everything the R(ust)PG2D editor knows and does, without a UI: the workspace (project, open maps, library), changes with one undo history, search, problems. The window, the editor script and the agent server work through it."
+description = "Everything the R(ust)PG editor knows and does, without a UI: the workspace (project, open maps, library), changes with one undo history, search, problems. The window, the editor script and the agent server work through it."
 
 [dependencies]
-rustpg2d-engine = { workspace = true, features = ["schema"] }
+rustpg-engine = { workspace = true, features = ["schema"] }
 # AppImage and Flatpak bundles of an exported game (package.rs).
-rustpg2d-packaging.workspace = true
+rustpg-packaging.workspace = true
 gfx.workspace = true
 anyhow.workspace = true
 ron.workspace = true

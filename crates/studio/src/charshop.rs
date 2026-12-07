@@ -9,12 +9,12 @@ use eframe::egui::{self, Color32, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 use editor_core::looks;
 use editor_core::Workspace;
-use rustpg2d_engine::defs::{Appearance, ColorFeature, EquipSlot, NO_PART};
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::state::Equipment;
-use rustpg2d_engine::entity::Facing;
-use rustpg2d_engine::render::character::{Anim, LAYOUT_FRAMES};
-use rustpg2d_engine::render::model::{anim_req, Gear, PoseReq};
+use rustpg_engine::defs::{Appearance, ColorFeature, EquipSlot, NO_PART};
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::state::Equipment;
+use rustpg_engine::entity::Facing;
+use rustpg_engine::render::character::{Anim, LAYOUT_FRAMES};
+use rustpg_engine::render::model::{anim_req, Gear, PoseReq};
 
 /// The preview's height.
 pub const PREVIEW: egui::Vec2 = egui::vec2(220.0, 250.0);
@@ -251,7 +251,7 @@ impl CharStage {
                 return Ok(());
             }
             "model" => {
-                if !ws.project.db.has(rustpg2d_engine::refactor::RefKind::Model, arg(1)) {
+                if !ws.project.db.has(rustpg_engine::refactor::RefKind::Model, arg(1)) {
                     return Err(format!("there is no model {}", arg(1)));
                 }
                 looks::set_model(&mut a, arg(1));
@@ -712,13 +712,13 @@ mod ui_tests {
     #[test]
     fn a_character_starts_from_a_character_of_the_asset_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-charshop-library-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-charshop-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
         // (The starter library as it is in the repository: never the machine's own.)
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         let owlbear = ws.lib.lib.as_ref().unwrap().db.character("owlbear").unwrap().appearance.model.clone();
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1400.0)).build_ui_state(
             |ui, s: &mut State| {
@@ -770,7 +770,7 @@ mod ui_tests {
     #[test]
     fn the_whole_character_is_one_document_with_links_to_where_it_stands() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-charshop-doc-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-charshop-doc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -804,7 +804,7 @@ mod ui_tests {
     #[test]
     fn a_characters_pieces_colours_and_model_are_picked() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-charshop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-charshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

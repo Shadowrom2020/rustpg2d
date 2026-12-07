@@ -3,22 +3,22 @@
 //! the editor has loaded instead of reading them again (`render::shared`), unless their files
 //! or definitions changed.
 //!
-//! Needs a graphics adapter (skipped without one, unless `RUSTPG2D_GPU_TESTS=1`). One test: the
+//! Needs a graphics adapter (skipped without one, unless `RUSTPG_GPU_TESTS=1`). One test: the
 //! environment and the process-wide sharing switch are this binary's own.
 
 use std::path::{Path, PathBuf};
 
-use rustpg2d_engine::defs::{ModelDef, PropDef, SheetDef};
-use rustpg2d_engine::entity::EntityInstance;
-use rustpg2d_engine::events::TriggerOn;
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::{Project, ProjectConfig};
-use rustpg2d_engine::render::{shared, Assets};
-use rustpg2d_engine::runtime::{EventAt, EventOwner, Game, StartOptions};
+use rustpg_engine::defs::{ModelDef, PropDef, SheetDef};
+use rustpg_engine::entity::EntityInstance;
+use rustpg_engine::events::TriggerOn;
+use rustpg_engine::gfx;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::{Project, ProjectConfig};
+use rustpg_engine::render::{shared, Assets};
+use rustpg_engine::runtime::{EventAt, EventOwner, Game, StartOptions};
 
 /// A trigger in the defs' own words.
-fn trigger(text: &str) -> rustpg2d_engine::events::Trigger {
+fn trigger(text: &str) -> rustpg_engine::events::Trigger {
     ron::from_str(text).unwrap()
 }
 
@@ -27,7 +27,7 @@ fn trigger(text: &str) -> rustpg2d_engine::events::Trigger {
 fn project(root: &Path) -> Project {
     let mut config = ProjectConfig::new("Try");
     config.start_map = "m".into();
-    let mut db = rustpg2d_engine::defs::Database::default();
+    let mut db = rustpg_engine::defs::Database::default();
     db.props.push(PropDef {
         id: "box".into(),
         name: "Box".into(),
@@ -60,7 +60,7 @@ fn project(root: &Path) -> Project {
 }
 
 fn picture(side: u32, px: [u8; 4]) -> Vec<u8> {
-    rustpg2d_engine::imageio::Rgba { w: side, h: side, px: px.repeat((side * side) as usize) }.encode().unwrap()
+    rustpg_engine::imageio::Rgba { w: side, h: side, px: px.repeat((side * side) as usize) }.encode().unwrap()
 }
 
 /// A few frames: what was raised runs.
@@ -80,16 +80,16 @@ fn flags(game: &Game) -> Vec<&str> {
 
 #[test]
 fn the_editor_plays_one_event_and_shares_what_it_loaded() {
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+    let required = std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1");
     if let Err(e) = gfx::init_headless(640, 400) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+        assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
         eprintln!("skipped (no graphics adapter): {e}");
         return;
     }
-    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg2d-editor-play-{}", std::process::id()));
+    let tmp: PathBuf = std::env::temp_dir().join(format!("rustpg-editor-play-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    std::env::set_var("RUSTPG2D_MUTE", "1");
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", tmp.join("settings"));
+    std::env::set_var("RUSTPG_MUTE", "1");
+    std::env::set_var("RUSTPG_SETTINGS_DIR", tmp.join("settings"));
     gfx::time::set_fixed_step(Some(1.0 / 60.0));
     let root = tmp.join("proj");
     let p = project(&root);
@@ -123,11 +123,11 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     assert_eq!(flags(&game), ["def_a", "def_b", "own_a", "own_b"]);
     // A definition placed nowhere: a stand-in beside the hero, in this game alone, its event
     // played for it.
-    let stand_in = game.add_stand_in(rustpg2d_engine::entity::EntityKind::Prop, "chest").expect("a free tile beside the hero");
+    let stand_in = game.add_stand_in(rustpg_engine::entity::EntityKind::Prop, "chest").expect("a free tile beside the hero");
     assert!(game.raise_one(&interact, EventOwner::Entity(stand_in), EventAt::Definition(0)));
     run(&mut game);
     assert_eq!(flags(&game), ["def_a", "def_b", "def_chest", "own_a", "own_b"]);
-    assert!(game.add_stand_in(rustpg2d_engine::entity::EntityKind::Prop, "no_such_prop").is_none());
+    assert!(game.add_stand_in(rustpg_engine::entity::EntityKind::Prop, "no_such_prop").is_none());
     assert!(Project::load(&root).unwrap().load_map("m").unwrap().entities.iter().all(|e| e.def != "chest"), "never in the map's file");
     drop(game);
 

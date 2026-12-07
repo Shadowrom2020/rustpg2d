@@ -325,7 +325,7 @@ mod tests {
 
     #[test]
     fn native_files() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_sys_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_sys_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let f = dir.join("saves/quick.ron");
         write(&f, b"()").unwrap();

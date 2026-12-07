@@ -253,7 +253,7 @@ impl WorldView {
         // Cards that have no place yet: a column for each step from the start map, the maps
         // nothing leads to last. Where the creator left a card, it lies.
         self.pos.retain(|name, _| self.maps.iter().any(|m| m.name == *name));
-        for (name, meta) in ws.meta.of_kind(rustpg2d_engine::refactor::RefKind::Map) {
+        for (name, meta) in ws.meta.of_kind(rustpg_engine::refactor::RefKind::Map) {
             if let Some([x, y]) = meta.card {
                 self.pos.insert(name.to_string(), egui::pos2(x, y));
             }
@@ -270,7 +270,7 @@ impl WorldView {
             }
         }
         self.world_pos.retain(|id, _| self.worlds.iter().any(|w| w.id == *id));
-        for (id, meta) in ws.meta.of_kind(rustpg2d_engine::refactor::RefKind::WorldMap) {
+        for (id, meta) in ws.meta.of_kind(rustpg_engine::refactor::RefKind::WorldMap) {
             if let Some([x, y]) = meta.card {
                 self.world_pos.insert(id.to_string(), egui::pos2(x, y));
             }
@@ -504,7 +504,7 @@ impl WorldView {
                             open = Some(Target::Map(p.map.clone()));
                         }
                     }
-                    None => open = Some(Target::Def(rustpg2d_engine::refactor::RefKind::WorldMap, w.id.clone())),
+                    None => open = Some(Target::Def(rustpg_engine::refactor::RefKind::WorldMap, w.id.clone())),
                 }
             }
             if let Some((_, k)) = near.filter(|_| r.hovered()) {
@@ -669,7 +669,7 @@ mod tests {
     /// only while its map or the card is under the pointer, or the place is picked.
     #[test]
     fn the_world_maps_card_lies_beside_the_start_and_its_lines_show_when_asked() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-worldview-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-worldview-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

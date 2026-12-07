@@ -13,7 +13,7 @@
 //!   props, characters, quests, skills, spells, recipes, achievements and races, signs, script `say`
 //!   texts. Looked up whole ([`tr`]) where content reaches the player: `WorldState::expand_text`
 //!   (before `{player}` etc. are filled in) and the translated database ([`translate_db`]).
-//! - **`ui`**: the runtime's own texts (menus, windows, HUD, messages). R(ust)PG2D ships them for
+//! - **`ui`**: the runtime's own texts (menus, windows, HUD, messages). R(ust)PG ships them for
 //!   German (`engine/lang/de.ron`); a project's `ui` entries add to or replace those. They are
 //!   looked up when text is drawn ([`tr_ui`]), so keys are the finished English strings; `{}`
 //!   stands for a value (`"Lv {}": "Stufe {}"`, `"{} coins": "{} Münzen"`), `{0}`, `{1}` in a
@@ -1011,7 +1011,7 @@ mod tests {
         let texts = content_texts(&project);
         // Database (item, quest stage), a map's dialog, a script's say(), the game's name.
         // (And a spell's components and duration, from its header line.)
-        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG2D example", "V, S, M", "Instantaneous"] {
+        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG example", "V, S, M", "Instantaneous"] {
             assert!(texts.contains(t), "{t}");
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));

@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rustpg2d_engine::script_api::{Arg, API};
-use rustpg2d_engine::visual::{self, Catalog, CmpOp, Link, LogicOp, MathOp, Node, NodeKind, PinType, Value, VisualScript};
+use rustpg_engine::script_api::{Arg, API};
+use rustpg_engine::visual::{self, Catalog, CmpOp, Link, LogicOp, MathOp, Node, NodeKind, PinType, Value, VisualScript};
 
 use crate::workspace::Workspace;
 
@@ -365,8 +365,8 @@ impl Workspace {
             Arg::State => r.states.clone(),
             Arg::Skill => r.skills.clone(),
             Arg::Recipe => self.project.db.recipes.iter().map(|d| d.id.clone()).collect(),
-            Arg::Effect => rustpg2d_engine::srd::Condition::ALL.iter().map(|k| k.id().to_string()).collect(),
-            Arg::Weather => rustpg2d_engine::map::WeatherKind::ALL.iter().map(|k| k.id().to_string()).chain(std::iter::once("default".to_string())).collect(),
+            Arg::Effect => rustpg_engine::srd::Condition::ALL.iter().map(|k| k.id().to_string()).collect(),
+            Arg::Weather => rustpg_engine::map::WeatherKind::ALL.iter().map(|k| k.id().to_string()).chain(std::iter::once("default".to_string())).collect(),
             _ => Vec::new(),
         }
     }
@@ -379,7 +379,7 @@ impl Workspace {
         let k = all.iter().position(|v| v.id == id).ok_or("no such visual script")?;
         let text_fns = self.project.text_script_functions();
         let mut vs = all[k].clone();
-        let new = rustpg2d_engine::refactor::unique_id(&format!("{}_part", vs.id), |c| all.iter().any(|v| v.id == c) || API.iter().any(|f| f.name == c) || text_fns.iter().any(|t| t.0 == c));
+        let new = rustpg_engine::refactor::unique_id(&format!("{}_part", vs.id), |c| all.iter().any(|v| v.id == c) || API.iter().any(|f| f.name == c) || text_fns.iter().any(|t| t.0 == c));
         let cat = Catalog { visual: &all, text_fns };
         let mut g = visual::group(&mut vs, sel, &new, &cat)?;
         g.name = format!("{} (part)", vs.label());
@@ -395,7 +395,7 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::visual::VisualScript;
+    use rustpg_engine::visual::VisualScript;
 
     #[test]
     fn the_palette_groups_the_api_by_the_manuals_sections() {

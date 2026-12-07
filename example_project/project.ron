@@ -1,5 +1,5 @@
 (
-    name: "R(ust)PG2D example",
+    name: "R(ust)PG example",
     tile_size: 32,
     start_map: "village",
     start_spawn: "start",
@@ -275,6 +275,6 @@
             QuitToTitle,
         ],
     ),
-    credits: "Emberbrook\nAn example game for R(ust)PG2D\n\nMade with R(ust)PG2D, a free engine and editor for 2D role-playing games.\n\nArt, characters, sounds and music\nmade for R(ust)PG2D: its example game and starter asset library.\n\nFont\nmonogram by Vinícius Menézio (datagoblin), CC0.\n\nThank you for playing!",
+    credits: "Emberbrook\nAn example game for R(ust)PG\n\nMade with R(ust)PG, a free engine and editor for role-playing games.\n\nArt, characters, sounds and music\nmade for R(ust)PG: its example game and starter asset library.\n\nFont\nmonogram by Vinícius Menézio (datagoblin), CC0.\n\nThank you for playing!",
     srd: true,
 )

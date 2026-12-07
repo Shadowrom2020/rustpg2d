@@ -7,8 +7,8 @@
 use eframe::egui::{self, RichText};
 use editor_core::plugins::{PluginKeyRow, PluginRow};
 use editor_core::Workspace;
-use rustpg2d_engine::plugins::{self, KeyWhen, ParamDef, ParamKind, ParamValue};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::plugins::{self, KeyWhen, ParamDef, ParamKind, ParamValue};
+use rustpg_engine::refactor::RefKind;
 
 #[derive(Default)]
 pub struct PluginsPage {
@@ -127,7 +127,7 @@ impl PluginsPage {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             ui.label("Add a plugin");
-            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PluginFile, "From a file…", "A pack with a plugin (.r2dpack), or a plugin file of 0.35 (.r2dplugin)", || crate::pick::Want::File("Plugins", &["r2dpack", "r2dplugin"]), None) {
+            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PluginFile, "From a file…", "A pack with a plugin (.rpgpack, or .r2dpack of before), or a plugin file of 0.35 (.r2dplugin)", || crate::pick::Want::File("Plugins", &["rpgpack", "r2dpack", "r2dplugin"]), None) {
                 what = Some(Do::File(file));
             }
             ui.weak(if offered.is_empty() { "The asset library has none (a pack brings them: the Library tab)." } else if fresh.is_empty() { "The asset library has no others." } else { "or from the asset library:" });
@@ -381,13 +381,13 @@ mod ui_tests {
     #[test]
     fn a_plugin_is_added_from_the_library_and_its_parameters_are_set_by_name() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pluginspage-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pluginspage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1100.0)).build_ui_state(
             |ui, s: &mut State| {
                 egui::ScrollArea::vertical().show(ui, |ui| s.page.show(ui, &mut s.ws, &[]));
@@ -430,13 +430,13 @@ mod ui_tests {
     #[test]
     fn a_plugins_key_is_typed_turned_off_and_back_and_its_clash_shows() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pluginkeys-page-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pluginkeys-page-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         ws.add_plugin_from_library("minimap").unwrap();
         ws.add_plugin_from_library("quest_glance").unwrap();
         ws.history_frame(None);

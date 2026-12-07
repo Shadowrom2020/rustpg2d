@@ -9,7 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 use serde::{Deserialize, Serialize};
 
 use crate::history::Extra;
@@ -57,7 +57,7 @@ pub struct AssetMeta {
 /// How a thing of a map is named among its view marks: `e12` a placed thing, `z3` a zone,
 /// `s:oak` every piece of scenery of prop `oak` (scenery has no number of its own). `None` for
 /// anything else (a region of tiles).
-pub fn mark_of(map: &rustpg2d_engine::map::Map, sel: &Selection) -> Option<String> {
+pub fn mark_of(map: &rustpg_engine::map::Map, sel: &Selection) -> Option<String> {
     match sel {
         Selection::Entity(uid) => Some(format!("e{uid}")),
         Selection::Zone(uid) => Some(format!("z{uid}")),
@@ -67,7 +67,7 @@ pub fn mark_of(map: &rustpg2d_engine::map::Map, sel: &Selection) -> Option<Strin
 }
 
 /// The marks of everything on `map` now.
-fn live_marks(map: &rustpg2d_engine::map::Map) -> std::collections::HashSet<String> {
+fn live_marks(map: &rustpg_engine::map::Map) -> std::collections::HashSet<String> {
     let mut out: std::collections::HashSet<String> = map.entities.iter().map(|e| format!("e{}", e.uid)).chain(map.zones.iter().map(|z| format!("z{}", z.uid))).collect();
     for d in &map.decor {
         if let Some(id) = map.decor_defs.get(d.def as usize) {
@@ -106,7 +106,7 @@ impl Marked {
     }
 
     /// Whether `sel` of `map` is marked.
-    pub fn has(&self, map: &rustpg2d_engine::map::Map, sel: &Selection) -> bool {
+    pub fn has(&self, map: &rustpg_engine::map::Map, sel: &Selection) -> bool {
         match sel {
             Selection::Entity(uid) => self.entities.contains(uid),
             Selection::Zone(uid) => self.zones.contains(uid),
@@ -116,13 +116,13 @@ impl Marked {
     }
 
     /// How many marked things are on `map` (a prop's scenery counts once).
-    pub fn count(&self, map: &rustpg2d_engine::map::Map) -> usize {
+    pub fn count(&self, map: &rustpg_engine::map::Map) -> usize {
         let live = live_marks(map);
         self.entities.iter().filter(|u| live.contains(&format!("e{u}"))).count() + self.zones.iter().filter(|u| live.contains(&format!("z{u}"))).count() + self.scenery.iter().filter(|id| live.contains(&format!("s:{id}"))).count()
     }
 
     /// The scenery slots of `map` (`Decor::def`) that are marked.
-    pub fn slots(&self, map: &rustpg2d_engine::map::Map) -> std::collections::HashSet<u16> {
+    pub fn slots(&self, map: &rustpg_engine::map::Map) -> std::collections::HashSet<u16> {
         map.decor_defs.iter().enumerate().filter(|(_, id)| self.scenery.contains(*id)).map(|(k, _)| k as u16).collect()
     }
 }
@@ -229,7 +229,7 @@ impl Meta {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        rustpg2d_engine::project::write_ron(&path, &kept)
+        rustpg_engine::project::write_ron(&path, &kept)
     }
 
     pub fn of(&self, kind: RefKind, id: &str) -> Option<&AssetMeta> {
@@ -547,7 +547,7 @@ mod tests {
         assert_eq!(folder_moved("Village", "Village/People"), None, "not into a folder inside it");
         assert_eq!(folder_renamed("Village/People/Kids", "Village/People", "Old/People").as_deref(), Some("Old/People/Kids"));
         assert_eq!(folder_renamed("Village/Peoples", "Village/People", "Old/People"), None);
-        let dir = std::env::temp_dir().join(format!("rustpg2d-folders-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-folders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -575,8 +575,8 @@ mod tests {
 
     #[test]
     fn hidden_and_locked_things_are_kept_in_meta_and_leave_with_the_thing() {
-        use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-        let dir = std::env::temp_dir().join(format!("rustpg2d-marks-{}", std::process::id()));
+        use rustpg_engine::entity::{EntityInstance, EntityKind};
+        let dir = std::env::temp_dir().join(format!("rustpg-marks-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -588,7 +588,7 @@ mod tests {
         doc.map.entities.push(EntityInstance::new(a, EntityKind::Prop, "barrel", 48.0, 48.0));
         doc.map.entities.push(EntityInstance::new(b, EntityKind::Prop, "barrel", 80.0, 48.0));
         doc.map.decor_defs.push("oak".into());
-        doc.map.decor.push(rustpg2d_engine::decor::Decor { def: 0, x: 100, y: 100, flip: false, state: 0, layer: rustpg2d_engine::decor::DecorLayer::Sorted });
+        doc.map.decor.push(rustpg_engine::decor::Decor { def: 0, x: 100, y: 100, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Sorted });
         let oak = Selection::Scenery(doc.map.decor[0]);
         ws.history_frame(None);
         let steps = ws.timeline.done.len();
@@ -626,7 +626,7 @@ mod tests {
 
     #[test]
     fn the_file_keeps_what_says_something_about_something_there() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-meta-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-meta-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let mut meta = Meta::default();

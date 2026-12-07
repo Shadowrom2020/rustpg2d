@@ -1,7 +1,7 @@
 (
     name: "Hard mode",
     version: "1.0",
-    author: "R(ust)PG2D",
+    author: "R(ust)PG",
     description: "Enemies hit harder and healing helps less. A red \"Hard mode\" under the clock says it is on.",
     api: "0.27",
     parameters: [

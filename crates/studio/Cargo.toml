@@ -1,13 +1,13 @@
 [package]
-name = "rustpg2d-editor"
+name = "rustpg-editor"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "The R(ust)PG2D editor: egui on wgpu over editor-core, with the game in a tab."
+description = "The R(ust)PG editor: egui on wgpu over editor-core, with the game in a tab."
 
 [dependencies]
-rustpg2d-engine.workspace = true
+rustpg-engine.workspace = true
 editor-core.workspace = true
 gfx.workspace = true
 anyhow.workspace = true

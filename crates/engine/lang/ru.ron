@@ -1,4 +1,4 @@
-// Russian texts of the R(ust)PG2D runtime (menus, windows, HUD, messages): English → Russian.
+// Russian texts of the R(ust)PG runtime (menus, windows, HUD, messages): English → Russian.
 // A draft made with AI help: corrections by native speakers are welcome. `{}` stands for a value
 // (in order), `{0}`, `{1}` pick one. Keys are the exact English texts the game draws (see de.ron).
 // The built-in fonts have Cyrillic.

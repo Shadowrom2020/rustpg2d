@@ -6,4 +6,5 @@
 *.ogg binary
 *.wav binary
 *.map binary
+*.rpgpack binary
 *.r2dpack binary

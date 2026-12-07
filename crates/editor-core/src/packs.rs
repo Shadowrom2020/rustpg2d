@@ -2,17 +2,17 @@
 //! the packs that are installed, a selection of the project shared as a pack with its entry in
 //! a source's index, and sources read (a web address or a folder).
 //!
-//! The format is the engine's (`rustpg2d_engine::packs`). The library keeps what is installed
+//! The format is the engine's (`rustpg_engine::packs`). The library keeps what is installed
 //! in `packs.ron` beside its definitions, and each pack's preview pictures under
 //! `packs/<id>/`.
 
 use std::path::{Path, PathBuf};
 
-use rustpg2d_engine::library::{self, AssetRef, Bundle};
-use rustpg2d_engine::packs::{self, IndexEntry, Need, Pack, PackManifest, SourceIndex};
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::starter_update::{self, StarterHistory, StarterUpdate};
+use rustpg_engine::library::{self, AssetRef, Bundle};
+use rustpg_engine::packs::{self, IndexEntry, Need, Pack, PackManifest, SourceIndex};
+use rustpg_engine::project::Project;
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::starter_update::{self, StarterHistory, StarterUpdate};
 use serde::{Deserialize, Serialize};
 
 use crate::workspace::Workspace;
@@ -121,9 +121,9 @@ impl Preview {
     }
 }
 
-fn def_json(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -> Option<serde_json::Value> {
-    use rustpg2d_engine::defs::Def;
-    rustpg2d_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| serde_json::to_value(d).ok()), else => None)
+fn def_json(db: &rustpg_engine::defs::Database, kind: RefKind, id: &str) -> Option<serde_json::Value> {
+    use rustpg_engine::defs::Def;
+    rustpg_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| serde_json::to_value(d).ok()), else => None)
 }
 
 /// The files of `bundle` the library at `root` has with other content (what writing the bundle's
@@ -134,7 +134,7 @@ pub(crate) fn files_differing(root: &Path, bundle: &Bundle) -> Vec<String> {
 
 /// The assets of `bundle` that `lib` (files under `root`) doesn't have, has as they are, and has
 /// under the same id with other content (its definition, or a file it shows).
-pub(crate) fn compare(lib: &rustpg2d_engine::defs::Database, root: &Path, bundle: &Bundle) -> (Vec<AssetRef>, Vec<AssetRef>, Vec<AssetRef>) {
+pub(crate) fn compare(lib: &rustpg_engine::defs::Database, root: &Path, bundle: &Bundle) -> (Vec<AssetRef>, Vec<AssetRef>, Vec<AssetRef>) {
     let (mut new, mut same, mut differing) = (Vec::new(), Vec::new(), Vec::new());
     // (A file the bundle would write over a different one makes the assets that show it differ.)
     let changed_files = files_differing(root, bundle);
@@ -220,7 +220,7 @@ fn history_for(root: &Path, pack: &Pack) -> StarterHistory {
 /// The pack a library asset is the work of, when several packs brought one under that id:
 /// the one that shipped the asset as the library has it now (of several that did, the one
 /// installed last), else the one installed last.
-pub(crate) fn owner_of<'a>(installed: &'a [Installed], lib: &rustpg2d_engine::defs::Database, root: &Path, asset: &AssetRef) -> Option<&'a Installed> {
+pub(crate) fn owner_of<'a>(installed: &'a [Installed], lib: &rustpg_engine::defs::Database, root: &Path, asset: &AssetRef) -> Option<&'a Installed> {
     let claim: Vec<&Installed> = installed.iter().filter(|p| p.assets.iter().any(|(k, i)| k == asset.0.name() && *i == asset.1)).collect();
     match claim.as_slice() {
         [] => None,
@@ -236,7 +236,7 @@ pub(crate) fn installed_at(root: &Path) -> Vec<Installed> {
 }
 
 fn write_record(root: &Path, list: &[Installed]) -> Result<(), String> {
-    let text = rustpg2d_engine::project::ron_text(&list.to_vec()).map_err(|e| format!("{e:#}"))?;
+    let text = rustpg_engine::project::ron_text(&list.to_vec()).map_err(|e| format!("{e:#}"))?;
     std::fs::write(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
 }
 
@@ -514,7 +514,7 @@ pub fn update_in(lib: &mut Project, pack: &Pack, take_edited: &[AssetRef], delet
 fn record_installed(root: &Path, pack: &Pack, assets: Vec<(String, String)>, source: &str) -> Result<String, String> {
     // Its plugins lie in the library's folder, as the starter library's do (a project adds one from there).
     for p in &pack.plugins {
-        let dir = rustpg2d_engine::plugins::plugin_dir(root, &p.id);
+        let dir = rustpg_engine::plugins::plugin_dir(root, &p.id);
         if dir.exists() {
             std::fs::remove_dir_all(&dir).map_err(|e| format!("removing {}: {e}", dir.display()))?;
         }
@@ -649,7 +649,7 @@ impl Workspace {
         if wanted.is_empty() {
             return Ok(None);
         }
-        let bundle = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg2d_engine::project::TILE_SIZE, &installed.manifest.title, &wanted).map_err(|e| format!("{e:#}"))?;
+        let bundle = Bundle::collect_with_needed_scripts(&lib.db, &lib.root, rustpg_engine::project::TILE_SIZE, &installed.manifest.title, &wanted).map_err(|e| format!("{e:#}"))?;
         from.sort_by(|a, b| packs::compare_versions(a, b));
         Ok(Some((installed, from, bundle, read_history(&root, pack))))
     }
@@ -755,11 +755,11 @@ impl Workspace {
         if assets.is_empty() && plugins.is_empty() {
             return Err("nothing is picked to share".into());
         }
-        let bundle = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg2d_engine::project::TILE_SIZE, &manifest.title, assets, false).map_err(|e| format!("{e:#}"))?;
+        let bundle = Bundle::collect_for_library(&self.project.db, &self.project.root, rustpg_engine::project::TILE_SIZE, &manifest.title, assets, false).map_err(|e| format!("{e:#}"))?;
         let mut packed = Vec::new();
         for id in plugins {
-            let files = rustpg2d_engine::pack::read_dir_files(&rustpg2d_engine::plugins::plugin_dir(&self.project.root, id)).map_err(|e| format!("the plugin {id}: {e:#}"))?;
-            if !files.iter().any(|(f, _)| f == rustpg2d_engine::plugins::PLUGIN_FILE) {
+            let files = rustpg_engine::pack::read_dir_files(&rustpg_engine::plugins::plugin_dir(&self.project.root, id)).map_err(|e| format!("the plugin {id}: {e:#}"))?;
+            if !files.iter().any(|(f, _)| f == rustpg_engine::plugins::PLUGIN_FILE) {
                 return Err(format!("the project has no plugin \"{id}\""));
             }
             packed.push(packs::PackedPlugin { id: id.clone(), files });
@@ -777,7 +777,7 @@ impl Workspace {
     /// Pictures for a pack's card: of the first few of `assets` that have one (an item's
     /// icon, a prop's picture, a character's head), as PNGs. None without loaded art.
     pub fn pack_pictures(&self, assets: &[AssetRef]) -> Vec<(String, Vec<u8>)> {
-        use rustpg2d_engine::imageio::Rgba;
+        use rustpg_engine::imageio::Rgba;
         let db = &self.project.db;
         let of_image = |img: &gfx::texture::Image, r: gfx::math::Rect| -> Option<Vec<u8>> {
             let (x0, y0, w, h) = (r.x.max(0.0) as u32, r.y.max(0.0) as u32, r.w as u32, r.h as u32);
@@ -791,7 +791,7 @@ impl Workspace {
             }
             out.encode().ok()
         };
-        let sprite = |sp: &rustpg2d_engine::defs::SpriteRef| -> Option<Vec<u8>> {
+        let sprite = |sp: &rustpg_engine::defs::SpriteRef| -> Option<Vec<u8>> {
             let sheet = self.assets.sheets.get(&sp.sheet)?;
             let (w, h) = sp.cells();
             of_image(&sheet.image, sheet.region(sp.frame, w, h))
@@ -801,7 +801,7 @@ impl Workspace {
             let png = match kind {
                 RefKind::Item => db.item(id).and_then(|d| sprite(&d.icon)),
                 RefKind::Prop => db.prop(id).and_then(|d| sprite(&d.sprite)),
-                RefKind::Sheet => sprite(&rustpg2d_engine::defs::SpriteRef::new(id, 0)),
+                RefKind::Sheet => sprite(&rustpg_engine::defs::SpriteRef::new(id, 0)),
                 RefKind::Character if self.gpu != crate::Gpu::No => db.character(id).and_then(|c| self.assets.models.bust_image(db, &c.appearance)).and_then(|img| of_image(&img, gfx::math::Rect::new(0.0, 0.0, img.width as f32, img.height as f32))),
                 _ => None,
             };
@@ -815,7 +815,7 @@ impl Workspace {
         out
     }
 
-    /// *Share…*: writes the pack as `<id>-<version>.r2dpack` into the folder `out` and puts
+    /// *Share…*: writes the pack as `<id>-<version>.rpgpack` into the folder `out` and puts
     /// its entry into the `index.ron` there (made when there is none: the folder is then a
     /// source others can add, as it is or uploaded). Returns the pack's file.
     pub fn share_pack(&mut self, manifest: &PackManifest, assets: &[AssetRef], plugins: &[String], previews: Vec<(String, Vec<u8>)>, out: &Path) -> Result<PathBuf, String> {
@@ -858,7 +858,7 @@ mod tests {
     #[test]
     fn the_starter_fills_a_new_library_once_and_comes_later_only_as_its_update() {
         use std::sync::Arc;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-starter-record-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-starter-record-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let src = dir.join("starter");
         crate::files::create_project(&src).unwrap();
@@ -947,7 +947,7 @@ mod tests {
     /// The example as the project, and an empty library of its own in a scratch folder.
     fn scratch(tag: &str) -> (Workspace, PathBuf) {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-packs-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-packs-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let lib = dir.join("library");
@@ -955,7 +955,7 @@ mod tests {
         crate::files::create_project(&lib).unwrap();
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&lib).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&lib).unwrap());
         (ws, dir)
     }
 
@@ -980,12 +980,17 @@ mod tests {
         let asset = |kind: &str, id: &str| AssetId { kind: kind.into(), id: id.into() };
         // Shared: the file and the folder's index.
         let said = tool(&mut ws, Call::PackShare(PackShareParams { folder: out.display().to_string(), title: "Market things".into(), version: Some("1.2".into()), author: Some("Anna".into()), licence: Some("CC BY 4.0".into()), assets: vec![asset("props", "chest"), asset("items", "potion")], ..Default::default() })).unwrap();
-        assert!(said.contains("market-things-1.2.r2dpack") && said.contains("index.ron"), "{said}");
-        let file = out.join("market-things-1.2.r2dpack").display().to_string();
+        assert!(said.contains("market-things-1.2.rpgpack") && said.contains("index.ron"), "{said}");
+        let file = out.join("market-things-1.2.rpgpack").display().to_string();
         // Looked at: the manifest, what it holds, all of it new to the empty library.
         let look = tool(&mut ws, Call::PackLook(PackParams { file: Some(file.clone()), ..Default::default() })).unwrap();
         assert!(look.starts_with("Pack \"Market things\" (id market-things), version 1.2") && look.contains("Author: Anna") && look.contains("Licence: CC BY 4.0"), "{look}");
         assert!(look.contains("The same as the library's (0)") && look.contains("prop chest") && look.contains("item potion"), "{look}");
+        // A pack file of before the rename (`.r2dpack`) is read as well: the file's content tells what it is.
+        let old = out.join("market-things-1.2.r2dpack");
+        std::fs::copy(&file, &old).unwrap();
+        let look_old = tool(&mut ws, Call::PackLook(PackParams { file: Some(old.display().to_string()), ..Default::default() })).unwrap();
+        assert_eq!(look_old, look);
         assert!(tool(&mut ws, Call::PackLook(PackParams { source: Some(out.display().to_string()), ..Default::default() })).unwrap_err().contains("id of a pack"));
         // The folder as a source: added, listed with what it offers; installed from it.
         let added = tool(&mut ws, Call::PackSourceAdd(PackSourceParams { address: out.display().to_string() })).unwrap();
@@ -1030,7 +1035,7 @@ mod tests {
         let out = dir.join("shared");
         // The example's chest and its guard, shared: each comes with what it needs.
         let file = ws.share_pack(&manifest("Market things", "1.0"), &[(RefKind::Prop, "chest".into()), (RefKind::Character, "guard".into())], &[], vec![("card.png".into(), vec![1, 2, 3])], &out).unwrap();
-        assert_eq!(file, out.join("market-things-1.0.r2dpack"));
+        assert_eq!(file, out.join("market-things-1.0.rpgpack"));
         let bytes = std::fs::read(&file).unwrap();
         let pack = Pack::from_bytes(&bytes).unwrap();
         assert!(pack.assets.db.prop("chest").is_some() && pack.assets.db.character("guard").is_some());
@@ -1056,7 +1061,7 @@ mod tests {
         assert!(packs[0].assets.contains(&("prop".to_string(), "chest".to_string())));
         assert_eq!(ws.pack_previews("market-things").len(), 1);
         // Read from its files again, the library is what was installed.
-        let again = rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap();
+        let again = rustpg_engine::project::Project::load(&dir.join("library")).unwrap();
         assert!(again.db.prop("chest").is_some() && read_record(&again.root).len() == 1);
         // Added to a project from there, an asset is remembered as that pack's, with the
         // version it came as; so is a copy of it. The pack's credit line is offered for the
@@ -1199,7 +1204,7 @@ mod tests {
         let bytes = ws.make_pack(&needy, &[prop("chest")], &[], Vec::new()).unwrap().to_bytes().unwrap();
         assert!(ws.install_pack(&bytes, SameId::Keep, "").unwrap_err().contains("needs not-there 2.0 or newer"));
         assert_eq!(ws.installed_packs().len(), 1);
-        std::fs::write(out.join("chests-1.1.r2dpack"), b"something else").unwrap();
+        std::fs::write(out.join("chests-1.1.rpgpack"), b"something else").unwrap();
         assert!(download(index.newest()[0], &out.display().to_string()).is_err());
         // A first install that replaces what the library has differently copies the library first.
         ws.forget_pack("chests").unwrap();
@@ -1213,14 +1218,14 @@ mod tests {
     #[test]
     fn an_empty_library_takes_the_whole_starter_as_a_pack() {
         // The real starter library, as the editor hands it out (*Take it from the editor*).
-        let dir = std::env::temp_dir().join(format!("rustpg2d-packs-whole-starter-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-packs-whole-starter-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
             crate::files::create_project(&dir.join(part)).unwrap();
         }
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&dir.join("library")).unwrap());
         let starter = crate::starter::current().expect("the starter library (the source folder)");
         let said = ws.install_pack_of(&starter.pack, SameId::Keep, "").unwrap();
         assert!(said.starts_with("Installed Starter asset library"), "{said}");
@@ -1228,7 +1233,7 @@ mod tests {
         // 3D models items have of their own (they were left out until 0.36).
         let lib = ws.lib.lib.as_ref().unwrap();
         assert!(lib.db.items.len() > 100 && lib.db.models.len() > 50);
-        let missing: Vec<String> = rustpg2d_engine::library::asset_files(&lib.db).into_iter().filter(|f| !lib.root.join(f).is_file()).collect();
+        let missing: Vec<String> = rustpg_engine::library::asset_files(&lib.db).into_iter().filter(|f| !lib.root.join(f).is_file()).collect();
         assert!(missing.is_empty(), "the library lacks files its assets name: {missing:?}");
         assert!(lib.db.items.iter().any(|i| i.model.is_some()));
         // Looked at again, there is nothing more to take.
@@ -1248,15 +1253,15 @@ mod tests {
         std::fs::create_dir_all(&source).unwrap();
         crate::files::create_project(&source).unwrap();
         let write = |name: &str, history: &mut StarterHistory, version: &str| -> Vec<u8> {
-            let mut p = rustpg2d_engine::project::Project::load(&source).unwrap();
+            let mut p = rustpg_engine::project::Project::load(&source).unwrap();
             p.db.sheets.retain(|s| s.id != "crates");
             p.db.props.retain(|s| s.id != "crate");
-            p.db.sheets.push(rustpg2d_engine::defs::SheetDef::new("crates", "sprites/crates.png", 32, 32));
-            p.db.props.push(rustpg2d_engine::defs::PropDef { name: name.into(), sprite: rustpg2d_engine::defs::SpriteRef::new("crates", 0), ..rustpg2d_engine::defs::PropDef::fresh("crate") });
+            p.db.sheets.push(rustpg_engine::defs::SheetDef::new("crates", "sprites/crates.png", 32, 32));
+            p.db.props.push(rustpg_engine::defs::PropDef { name: name.into(), sprite: rustpg_engine::defs::SpriteRef::new("crates", 0), ..rustpg_engine::defs::PropDef::fresh("crate") });
             std::fs::create_dir_all(source.join("sprites")).unwrap();
-            std::fs::write(source.join("sprites/crates.png"), rustpg2d_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+            std::fs::write(source.join("sprites/crates.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
             p.save_defs().unwrap();
-            let files = rustpg2d_engine::pack::read_dir_files(&source).unwrap();
+            let files = rustpg_engine::pack::read_dir_files(&source).unwrap();
             history.record(&Bundle::from_files(&files.iter().map(|(f, b)| (f.as_str(), b.as_slice())).collect::<Vec<_>>()).unwrap());
             let history_file = dir.join("starter_history.ron");
             std::fs::write(&history_file, history.to_ron().unwrap()).unwrap();
@@ -1267,7 +1272,7 @@ mod tests {
         // The library has the starter's assets already, as they came by themselves before
         // 0.36: nothing says they are a pack's.
         copy(&source, &dir.join("library"));
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&dir.join("library")).unwrap());
         assert!(ws.installed_packs().is_empty());
         // Looked at, the file is the starter pack, and there is nothing to do; installed, it is on the list.
         let p = ws.pack_preview(&v1).unwrap();

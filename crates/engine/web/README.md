@@ -4,8 +4,8 @@ Written by *File › Export game › Web* (`release::export_web`):
 
 - `index.html` — the page (`{title}` = the game's name): a canvas and a module script that loads
   the game.
-- `rustpg2d-game.wasm` and `rustpg2d-game.js` — the game runner for browsers and its loader, not
-  kept here: `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`, then
+- `rustpg-game.wasm` and `rustpg-game.js` — the game runner for browsers and its loader, not
+  kept here: `cargo build --release --target wasm32-unknown-unknown -p rustpg-game`, then
   `cargo xtask-web` writes the pair into `target/web/` (wasm-bindgen's step).
 - `data.pack` — the game's files.
 

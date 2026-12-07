@@ -12,10 +12,10 @@
 
 use std::collections::BTreeSet;
 
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::events::{Action, Trigger};
-use rustpg2d_engine::quest::{QuestStatus, StepGoal};
-use rustpg2d_engine::state::{LogLine, WorldState};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::events::{Action, Trigger};
+use rustpg_engine::quest::{QuestStatus, StepGoal};
+use rustpg_engine::state::{LogLine, WorldState};
 use serde::{Deserialize, Serialize};
 
 use crate::workspace::Workspace;
@@ -412,19 +412,19 @@ impl TourRun {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::quest::QuestOp;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::quest::QuestOp;
+    use rustpg_engine::refactor::RefKind;
 
     /// A new project with the basics of the library (a hero, grass on the first map), as the
     /// home screen makes one.
     fn fresh(tag: &str) -> (Workspace, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-tours-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-tours-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         ws.start_with_basics("Tour game").unwrap();
         ws.close_map("start");
         ws.history_frame(None);

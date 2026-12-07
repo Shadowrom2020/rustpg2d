@@ -1,7 +1,7 @@
 (
     name: "Minimap",
     version: "1.2",
-    author: "R(ust)PG2D",
+    author: "R(ust)PG",
     description: "A small map in the bottom right corner, drawn in ink on parchment like the map screen (M): the map around the player (a small map whole), with the fog of war, the quests' flags and the player's pin. Its key, N, hides and shows it (Options › Controls, under Minimap; kept in the save as the flag minimap_hidden). Its size, place and how many tiles it shows are in its plugin.ron (the hud element \"map\").",
     api: "0.38",
     hud: {

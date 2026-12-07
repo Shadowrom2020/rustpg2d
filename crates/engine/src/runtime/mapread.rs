@@ -31,7 +31,7 @@ impl MapRead {
                     (m, grids)
                 })
             };
-            let thread = std::thread::Builder::new().name("rustpg2d-map-read".into()).spawn(read).ok()?;
+            let thread = std::thread::Builder::new().name("rustpg-map-read".into()).spawn(read).ok()?;
             Some(MapRead { name: name.to_string(), thread })
         }
         #[cfg(target_arch = "wasm32")]

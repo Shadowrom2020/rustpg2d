@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use eframe::egui;
 use editor_core::bulk::{bulk_fields, BulkOp};
 use editor_core::Workspace;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 /// The row chosen or left last in a kind's lists (where a Shift+click's range starts).
 fn anchor_id(kind: RefKind) -> egui::Id {
@@ -124,11 +124,11 @@ mod ui_tests {
     use egui_kittest::Harness;
     use eframe::egui;
     use editor_core::{Gpu, Workspace};
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     #[test]
     fn the_item_table_sorts_and_sets_three_prices_in_one_undo_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-bulkbar-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-bulkbar-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::config_dir_here(Some(dir.join("config")));
         let game = dir.join("game");
@@ -136,7 +136,7 @@ mod ui_tests {
         editor_core::files::create_project(&game).unwrap();
         let mut ws = Workspace::new(game.clone(), Gpu::No).unwrap();
         for (id, cost) in [("dagger", 200), ("rope", 100), ("lantern", 500), ("torch", 50)] {
-            let mut d = rustpg2d_engine::defs::ItemDef::fresh(id);
+            let mut d = rustpg_engine::defs::ItemDef::fresh(id);
             d.cost_cp = cost;
             ws.project.db.items.push(d);
         }

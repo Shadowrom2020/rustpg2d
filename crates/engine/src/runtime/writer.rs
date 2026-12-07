@@ -38,7 +38,7 @@ impl Job {
     /// Does the job (on the writer thread, or at once on the web): `None` when there is nothing
     /// to say.
     fn run(self) -> Option<Done> {
-        // (`RUSTPG2D_PERF`: what the writer took, beside the frame: `[perf] save step=beside_KIND`.)
+        // (`RUSTPG_PERF`: what the writer took, beside the frame: `[perf] save step=beside_KIND`.)
         let watch = crate::perf::Watch::start();
         let kind = match &self {
             Job::File { .. } => "beside_file",
@@ -169,7 +169,7 @@ mod native {
             let left = Arc::new((Mutex::new(0usize), Condvar::new()));
             let count = left.clone();
             let handle = std::thread::Builder::new()
-                .name("rustpg2d-writer".into())
+                .name("rustpg-writer".into())
                 .spawn(move || {
                     for job in rx {
                         if let Some(d) = job.run() {
@@ -226,7 +226,7 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustpg2d_writer_{name}_{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("rustpg_writer_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

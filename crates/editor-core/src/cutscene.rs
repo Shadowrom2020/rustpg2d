@@ -4,10 +4,10 @@
 //! actions a track offers, and how cues that would overlap stack in lanes.
 
 use gfx::prelude::{vec2, Vec2};
-use rustpg2d_engine::camera::CameraAim;
-use rustpg2d_engine::cutscenes::{Cue, CutsceneDef, TrackKind};
-use rustpg2d_engine::events::Action;
-use rustpg2d_engine::map::Map;
+use rustpg_engine::camera::CameraAim;
+use rustpg_engine::cutscenes::{Cue, CutsceneDef, TrackKind};
+use rustpg_engine::events::Action;
+use rustpg_engine::map::Map;
 
 use crate::workspace::Workspace;
 
@@ -30,7 +30,7 @@ fn start_of(map: &Map, target: &str) -> Option<Vec2> {
     if target == "player" {
         return map.zones.iter().find(|z| z.name == "start").map(|z| vec2(z.x as f32, z.y as f32));
     }
-    let ts = rustpg2d_engine::project::TILE_SIZE as f32;
+    let ts = rustpg_engine::project::TILE_SIZE as f32;
     map.entities.iter().find(|e| e.name == target).map(|e| vec2((e.x / ts).floor(), ((e.y - 1.0) / ts).floor()))
 }
 
@@ -38,7 +38,7 @@ fn start_of(map: &Map, target: &str) -> Option<Vec2> {
 /// that holds the scene in the game takes no time here): walks go at `speed(target)` world
 /// pixels per second, pans over their seconds.
 pub fn preview_at(d: &CutsceneDef, map: &Map, t: f32, speed: &dyn Fn(&str) -> f32) -> Preview {
-    let ts = rustpg2d_engine::project::TILE_SIZE as f32;
+    let ts = rustpg_engine::project::TILE_SIZE as f32;
     let mut out = Preview::default();
     let pos_of = |name: &str, p: &Preview| p.actors.iter().find(|a| a.0 == name).map(|a| a.1);
     for (_, c) in d.cues().into_iter().filter(|(_, c)| c.at <= t + 1e-4) {
@@ -196,7 +196,7 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::cutscenes::CutsceneTrack;
+    use rustpg_engine::cutscenes::CutsceneTrack;
 
     #[test]
     fn cues_close_together_stack_in_lanes() {
@@ -209,7 +209,7 @@ mod tests {
 
     fn map() -> Map {
         let mut m = Map::new("village", 40, 30);
-        let mut guard = rustpg2d_engine::entity::EntityInstance::new(1, rustpg2d_engine::entity::EntityKind::Character, "guard", 10.0 * 32.0 + 16.0, 5.0 * 32.0 + 31.0);
+        let mut guard = rustpg_engine::entity::EntityInstance::new(1, rustpg_engine::entity::EntityKind::Character, "guard", 10.0 * 32.0 + 16.0, 5.0 * 32.0 + 31.0);
         guard.name = "guard".into();
         m.entities.push(guard);
         m

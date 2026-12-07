@@ -7,8 +7,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::unused::{self, Unused};
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::unused::{self, Unused};
 
 use crate::workspace::Workspace;
 
@@ -145,12 +145,12 @@ impl Workspace {
             self.save_all();
         }
         let kept = crate::files::load_settings().cleanup_kept.get(&self.cleanup_key()).cloned().unwrap_or_default();
-        let project = rustpg2d_engine::project::Project { root: self.project.root.clone(), config: self.project.config.clone(), db: self.project.db.clone() };
+        let project = rustpg_engine::project::Project { root: self.project.root.clone(), config: self.project.config.clone(), db: self.project.db.clone() };
         let (tx, rx) = std::sync::mpsc::channel();
         let look = move || {
             let _ = tx.send(unused::find_in(&project).map(|u| u.deletable()).map_err(|e| format!("{e:#}")));
         };
-        if let Err(e) = std::thread::Builder::new().name("rustpg2d-cleanup".into()).spawn(look) {
+        if let Err(e) = std::thread::Builder::new().name("rustpg-cleanup".into()).spawn(look) {
             return Err(format!("the clean-up couldn't start: {e}"));
         }
         Ok(CleanupScan { rx, kept, basics: self.basics_keys() })
@@ -164,7 +164,7 @@ impl Workspace {
         if !self.project_open {
             return None;
         }
-        let found = rustpg2d_engine::project::Project::load(&self.project.root).and_then(|disk| unused::find_in(&disk));
+        let found = rustpg_engine::project::Project::load(&self.project.root).and_then(|disk| unused::find_in(&disk));
         let found = match found {
             Ok(u) => u.deletable(),
             Err(e) => {
@@ -230,7 +230,7 @@ impl Workspace {
         if c.from_disk {
             // (The project on disk loses them; the editor's copy is left as it is, unless it
             // holds nothing else: then it is what is on disk again.)
-            let done = rustpg2d_engine::project::Project::load(&self.project.root).and_then(|mut disk| {
+            let done = rustpg_engine::project::Project::load(&self.project.root).and_then(|mut disk| {
                 let done = unused::delete(&mut disk, &c.unused, &defs, &files, &backup)?;
                 Ok((disk, done))
             });
@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn what_nothing_uses_is_listed_deleted_with_a_copy_and_what_is_kept_is_remembered() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-cleanup-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-cleanup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();
@@ -291,7 +291,7 @@ mod tests {
         }
         ws.history_frame(None);
         std::fs::create_dir_all(game.join("sprites")).unwrap();
-        std::fs::write(game.join("sprites/stray.png"), rustpg2d_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
+        std::fs::write(game.join("sprites/stray.png"), rustpg_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
         let mut c = ws.cleanup_find().unwrap();
         assert!(!ws.is_dirty(), "the project is saved first");
         let keys: Vec<String> = c.entries().iter().map(|e| e.key.clone()).collect();
@@ -322,18 +322,18 @@ mod tests {
     #[test]
     fn the_basics_a_new_game_came_with_are_not_offered() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-cleanup-basics-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-cleanup-basics-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();
         crate::files::config_dir_here(Some(dir.join("config")));
         crate::files::create_project(&game).unwrap();
         let mut ws = Workspace::new(game.clone(), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         ws.start_with_basics("First").unwrap();
         // (Noted in the project's editor data, for the next time it is opened.)
         assert!(crate::meta::Meta::load(&game).of(RefKind::Material, "cobblestone").is_some_and(|m| m.basics));
-        let found = unused::find_in(&rustpg2d_engine::project::Project::load(&game).unwrap()).unwrap().deletable();
+        let found = unused::find_in(&rustpg_engine::project::Project::load(&game).unwrap()).unwrap().deletable();
         assert!(found.defs.iter().any(|d| d.kind == RefKind::Material && d.id == "cobblestone"), "the unpainted ground is unused: {:?}", found.defs.iter().map(|d| &d.id).collect::<Vec<_>>());
         assert_eq!(ws.cleanup_offer(), None, "nothing of the basics is offered on leaving");
         let c = ws.cleanup_find().unwrap();
@@ -345,7 +345,7 @@ mod tests {
 
     #[test]
     fn what_is_offered_on_leaving_is_what_is_on_disk_and_was_not_kept() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-cleanup-offer-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-cleanup-offer-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();
@@ -383,10 +383,10 @@ mod tests {
         ws.defs_dirty = true;
         let c = ws.cleanup_offer().unwrap();
         assert_eq!(c.entries().iter().map(|e| e.key.as_str()).collect::<Vec<_>>(), (0..OFFER_FROM).map(|n| format!("sound:old_drum_{n}")).collect::<Vec<_>>());
-        assert!(ws.is_dirty() && rustpg2d_engine::project::Project::load(&game).unwrap().config.name == name, "nothing was saved");
+        assert!(ws.is_dirty() && rustpg_engine::project::Project::load(&game).unwrap().config.name == name, "nothing was saved");
         let said = ws.cleanup_apply(&c, true).unwrap();
         assert!(said.starts_with(&format!("Deleted {OFFER_FROM} unused definition(s) and {OFFER_FROM} file(s)")), "{said}");
-        let disk = rustpg2d_engine::project::Project::load(&game).unwrap();
+        let disk = rustpg_engine::project::Project::load(&game).unwrap();
         assert!(disk.db.sound("old_drum_0").is_none() && disk.db.sound("old_horn").is_some() && disk.config.name == name);
         assert!(!game.join("sounds/old_drum_0.ogg").exists() && dir.join("game-backup-cleanup/sounds/old_drum_0.ogg").is_file());
         assert!(ws.is_dirty() && ws.project.config.name == "Changed", "the editor's copy is left as it was");

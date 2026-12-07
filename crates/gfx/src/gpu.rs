@@ -72,10 +72,10 @@ pub fn texture_entries(n: usize) -> Vec<wgpu::BindGroupLayoutEntry> {
 }
 
 /// May a software renderer (llvmpipe, lavapipe, WARP) be used? Players get a message instead; tests
-/// and CI set `RUSTPG2D_ALLOW_SOFTWARE=1`.
+/// and CI set `RUSTPG_ALLOW_SOFTWARE=1`.
 pub fn software_allowed() -> bool {
     // (In a browser the browser chose what draws.)
-    cfg!(target_arch = "wasm32") || std::env::var("RUSTPG2D_ALLOW_SOFTWARE").is_ok_and(|v| v != "0" && !v.is_empty())
+    cfg!(target_arch = "wasm32") || std::env::var("RUSTPG_ALLOW_SOFTWARE").is_ok_and(|v| v != "0" && !v.is_empty())
 }
 
 /// What the device must be able to do. Kept to what WebGL2 offers, so every backend qualifies.

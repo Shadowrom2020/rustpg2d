@@ -4,12 +4,12 @@
 
 use std::path::{Path, PathBuf};
 
-use rustpg2d_engine::defs::{CharacterDef, ItemDef, PropDef, StructureDef};
-use rustpg2d_engine::map::io;
-use rustpg2d_engine::map::ZoneKind;
-use rustpg2d_engine::project::{self, Project};
-use rustpg2d_engine::skills::SpellDef;
-use rustpg2d_engine::state::{WorldState, SAVE_VERSION};
+use rustpg_engine::defs::{CharacterDef, ItemDef, PropDef, StructureDef};
+use rustpg_engine::map::io;
+use rustpg_engine::map::ZoneKind;
+use rustpg_engine::project::{self, Project};
+use rustpg_engine::skills::SpellDef;
+use rustpg_engine::state::{WorldState, SAVE_VERSION};
 
 fn fixture(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(rel)
@@ -23,8 +23,8 @@ fn definitions_of_0_35_0_load() {
     assert!(!project::made_before_035(&root));
     let (p, warnings) = Project::load_with_warnings(&root).expect("the 0.35 project loads");
     assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(p.config.name, "R(ust)PG2D example");
-    assert_eq!(p.config.rules_version, rustpg2d_engine::srd::RULES_VERSION);
+    assert_eq!(p.config.name, "R(ust)PG example");
+    assert_eq!(p.config.rules_version, rustpg_engine::srd::RULES_VERSION);
     let db = &p.db;
     for (what, n) in [("items", db.items.len()), ("props", db.props.len()), ("characters", db.characters.len()), ("spells", db.spells.len()), ("classes", db.classes.len()), ("races", db.races.len()), ("models", db.models.len()), ("materials", db.materials.len()), ("structures", db.structures.len()), ("quests", db.quests.len()), ("sheets", db.sheets.len())] {
         assert!(n > 0, "no {what}");
@@ -137,7 +137,7 @@ fn minimal_save_loads_with_defaults() {
 /// file says (`legacy`); written again, each is a pack of now.
 #[test]
 fn shared_files_of_0_35_0_are_read_as_packs() {
-    use rustpg2d_engine::packs::{kind_of, FileKind, Pack, STARTER_ID};
+    use rustpg_engine::packs::{kind_of, FileKind, Pack, STARTER_ID};
     let read = |name: &str| std::fs::read(fixture(&format!("packs/{name}"))).unwrap();
     // An asset package: the barrel, its picture, a script function.
     let bytes = read("asset-package-0.35.0.r2dpack");
@@ -155,7 +155,7 @@ fn shared_files_of_0_35_0_are_read_as_packs() {
     assert_eq!((pack.manifest.id.as_str(), pack.manifest.title.as_str(), pack.manifest.version.as_str(), pack.manifest.legacy), ("plugin.hard_mode", "Hard mode", "1.0", true));
     assert_eq!(pack.plugins.len(), 1);
     assert!(pack.plugins[0].files.iter().any(|(f, _)| f == "scripts/hard_mode.rhai"));
-    let (id, def, _) = rustpg2d_engine::plugins::from_file(&bytes).unwrap().remove(0);
+    let (id, def, _) = rustpg_engine::plugins::from_file(&bytes).unwrap().remove(0);
     assert_eq!((id.as_str(), def.name.as_str()), ("hard_mode", "Hard mode"));
     // The starter library file: the starter pack, with its plugin and history.
     let bytes = read("starter-0.35.0.r2dlib");

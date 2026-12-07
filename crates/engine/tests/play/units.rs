@@ -2,8 +2,8 @@
 //! English shows feet, switched to German the SRD's metric edition (5 ft = 1.5 m), the rules
 //! still counting in feet.
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, frames, until, Scratch};
 
@@ -35,8 +35,8 @@ fn lengths_are_shown_in_the_languages_units() {
     game.set_language("de");
     frames(&mut game, 2);
     assert_eq!(units(&game), "metric:\"9 m\"");
-    assert_eq!(rustpg2d_engine::lang::feet(5.0), "1,5 m");
-    assert_eq!(rustpg2d_engine::lang::pounds(240.0), "120 kg");
+    assert_eq!(rustpg_engine::lang::feet(5.0), "1,5 m");
+    assert_eq!(rustpg_engine::lang::pounds(240.0), "120 kg");
     game.set_language("en");
     frames(&mut game, 2);
     assert_eq!(units(&game), "imperial:\"30 ft\"");

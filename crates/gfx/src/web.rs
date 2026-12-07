@@ -33,9 +33,17 @@ pub fn log(level: &str, text: &str) {
 
 /// Keys of this game in `localStorage`: each game on a site (by the page's folder) has its own.
 fn prefix() -> String {
+    format!("rustpg:{}:", page_folder())
+}
+
+/// The keys of 0.39 and before (`rustpg2d:`): read when the new key is missing, and then written under the new one.
+fn old_prefix() -> String {
+    format!("rustpg2d:{}:", page_folder())
+}
+
+fn page_folder() -> String {
     let path = window().location().pathname().unwrap_or_default();
-    let folder = path.rfind('/').map_or("", |i| &path[..=i]);
-    format!("rustpg2d:{folder}:")
+    path.rfind('/').map_or("", |i| &path[..=i]).to_string()
 }
 
 fn storage() -> Option<web_sys::Storage> {
@@ -46,7 +54,7 @@ fn storage() -> Option<web_sys::Storage> {
 pub fn storage_set(key: &str, value: &str) {
     if let Some(s) = storage() {
         if s.set_item(&format!("{}{key}", prefix()), value).is_err() {
-            log("error", &format!("R(ust)PG2D: could not store {key}"));
+            log("error", &format!("R(ust)PG: could not store {key}"));
         }
     }
 }
@@ -60,17 +68,29 @@ pub fn storage_remove(key: &str) {
 /// Everything this game stored: (key, text).
 pub fn storage_dump() -> Vec<(String, String)> {
     let Some(s) = storage() else {
-        log("warn", "R(ust)PG2D: no browser storage, nothing will be saved");
+        log("warn", "R(ust)PG: no browser storage, nothing will be saved");
         return Vec::new();
     };
-    let p = prefix();
+    let (p, old) = (prefix(), old_prefix());
     let mut out = Vec::new();
+    let mut from_old = Vec::new();
     for i in 0..s.length().unwrap_or(0) {
         let Ok(Some(k)) = s.key(i) else { continue };
         if let Some(rest) = k.strip_prefix(&p) {
             if let Ok(Some(v)) = s.get_item(&k) {
                 out.push((rest.to_string(), v));
             }
+        } else if let Some(rest) = k.strip_prefix(&old) {
+            if let Ok(Some(v)) = s.get_item(&k) {
+                from_old.push((rest.to_string(), v));
+            }
+        }
+    }
+    // (The old keys stay where they are: this takes a copy once, for each key the new name lacks.)
+    for (rest, v) in from_old {
+        if !out.iter().any(|(k, _)| *k == rest) {
+            storage_set(&rest, &v);
+            out.push((rest, v));
         }
     }
     out
@@ -109,7 +129,7 @@ pub fn download(name: &str, data: &[u8]) {
         Ok(())
     };
     if run().is_err() {
-        log("error", &format!("R(ust)PG2D: could not offer {name}"));
+        log("error", &format!("R(ust)PG: could not offer {name}"));
     }
 }
 

@@ -7,11 +7,11 @@
 //! journey; with upkeep on, a waiting boat costs its upkeep at midnight, a day not paid is owed and
 //! the next journey with it waits until all of it is paid.
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
-use rustpg2d_engine::state::WorldState;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
+use rustpg_engine::state::WorldState;
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -253,7 +253,7 @@ fn the_ships_own_encounters_are_met_at_sea_on_its_deck() {
     let ship = game.project.db.vehicle("ship").cloned().expect("the ship");
     assert!(ship.encounters.monsters.iter().any(|m| m.character == "outlaw"), "the ship's own table: {:?}", ship.encounters);
     assert!(game.project.db.world_map(WORLD).and_then(|w| w.route("sea_lane")).is_some_and(|r| r.encounters.is_empty()), "the sea lane has no table of its own");
-    rustpg2d_engine::srd::dice::seed(38);
+    rustpg_engine::srd::dice::seed(38);
     game.set_road_encounters(RoadEncounters::Always);
     game.give_cp(1000);
     pick(&mut game, "isle");

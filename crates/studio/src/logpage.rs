@@ -104,12 +104,12 @@ mod ui_tests {
 
     #[test]
     fn the_log_shows_the_newest_first_filters_and_says_the_home_as_a_tilde() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-logpage-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-logpage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         // (A test binary's home is a folder of its own: `paths::under_test`.)
-        let home = rustpg2d_engine::paths::home().expect("a home folder");
+        let home = rustpg_engine::paths::home().expect("a home folder");
         let log = vec!["map.open village: Opened village".to_string(), format!("file.export {}/games/out: failed: no runner", home.display()), "edit.undo: Undid Placed a chest".to_string()];
         let state = State { page: LogPage::default(), ws, log };
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 400.0)).build_ui_state(|ui, s: &mut State| s.page.show(ui, &s.ws, &s.log), state);

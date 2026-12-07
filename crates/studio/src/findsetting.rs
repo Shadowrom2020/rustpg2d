@@ -206,15 +206,15 @@ mod ui_tests {
 
     #[test]
     fn a_setting_is_found_from_any_page_and_its_field_marked() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-findsetting-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-findsetting-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
-        ws.make_def(rustpg2d_engine::refactor::RefKind::Item, "Rope", None).unwrap();
-        ws.make_def(rustpg2d_engine::refactor::RefKind::Item, "Lamp", None).unwrap();
+        ws.make_def(rustpg_engine::refactor::RefKind::Item, "Rope", None).unwrap();
+        ws.make_def(rustpg_engine::refactor::RefKind::Item, "Lamp", None).unwrap();
         ws.history_frame(None);
         let mut shell = Shell::around(ws, Default::default());
         shell.show_tab(Tab::Settings("Game"));
@@ -244,7 +244,7 @@ mod ui_tests {
         assert_eq!(super::status(), "TitleScreen.logo:marked");
         // A field of a definition's form: the items' stack size, in the item in front (the lamp
         // opened last), marked there.
-        h.state_mut().show_tab(Tab::Def(rustpg2d_engine::refactor::RefKind::Item, "lamp".into()));
+        h.state_mut().show_tab(Tab::Def(rustpg_engine::refactor::RefKind::Item, "lamp".into()));
         h.state_mut().show_tab(Tab::Settings("Game"));
         h.state_mut().pages.find_setting.query.clear();
         h.run();
@@ -254,7 +254,7 @@ mod ui_tests {
         h.run();
         h.get_all_by_label_contains("Stack size").find(|n| n.accesskit_node().label().is_some_and(|l| l.starts_with("Setting "))).unwrap().click();
         h.run_steps(4);
-        assert_eq!(h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Def(rustpg2d_engine::refactor::RefKind::Item, "lamp".into())));
+        assert_eq!(h.state_mut().dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Def(rustpg_engine::refactor::RefKind::Item, "lamp".into())));
         assert_eq!(super::status(), "ItemDef.max_stack:marked");
         let (said, _) = h.state_mut().pages.find_setting.word(&["weapon".into(), "damage".into(), "type".into()]).unwrap();
         assert!(said.contains("item item:/weapon/damage_type"), "{said}");

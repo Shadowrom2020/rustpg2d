@@ -310,7 +310,7 @@ impl Live {
         px * self.view
     }
 
-    /// Bytes its bones take (`RUSTPG2D_PERF`).
+    /// Bytes its bones take (`RUSTPG_PERF`).
     pub fn bytes(&self) -> usize {
         self.parts.iter().map(|p| p.bones.len() * std::mem::size_of::<Mat4>()).sum::<usize>() + std::mem::size_of::<Live>()
     }
@@ -682,7 +682,7 @@ pub struct Models {
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
 /// map lets go of the models neither it nor the map before needs ([`Models::let_go`]). Two of
 /// the example's maps need 22 to 67 MB, the stress project's 200 x 200 map 98; every model and
-/// item model of the example holds 267 MB, of the stress project 296. `RUSTPG2D_MODELS_MB` sets it
+/// item model of the example holds 267 MB, of the stress project 296. `RUSTPG_MODELS_MB` sets it
 /// for a run (measuring, tests).
 pub const LET_GO_ABOVE_MB: f64 = 192.0;
 
@@ -746,7 +746,7 @@ impl Models {
             m.loaded.entry(d.id.clone()).or_default();
         }
         m.on_demand = db.models.iter().map(|d| d.id.clone()).collect();
-        m.let_go_above = std::env::var("RUSTPG2D_MODELS_MB").ok().and_then(|v| v.parse().ok());
+        m.let_go_above = std::env::var("RUSTPG_MODELS_MB").ok().and_then(|v| v.parse().ok());
         let files = item_files(db);
         for n in &files {
             if let Need::Item(f) = n {
@@ -876,7 +876,7 @@ impl Models {
         (gone.models + gone.items > 0).then_some(gone)
     }
 
-    /// What the loaded models hold, for `RUSTPG2D_PERF`'s memory lines: `models=N items=N
+    /// What the loaded models hold, for `RUSTPG_PERF`'s memory lines: `models=N items=N
     /// cpu_mb=N gpu_mb=N` (their meshes, clips and textures' pictures; the textures made from
     /// them for drawing; estimates).
     pub fn held(&self) -> String {
@@ -1257,14 +1257,14 @@ impl Models {
         format!("{}/{}/{}r/{}/{}d", c.live.len(), c.poses.len(), c.renders, c.renders_total, c.dropped)
     }
 
-    /// Poses made this frame so far (live ones and pictures), and in all (`RUSTPG2D_PERF`: when
+    /// Poses made this frame so far (live ones and pictures), and in all (`RUSTPG_PERF`: when
     /// they stop climbing, everything in view is drawn).
     pub fn made(&self) -> (u32, u64) {
         let c = self.cache.borrow();
         (c.renders + c.live_now, c.renders_total + c.live_made)
     }
 
-    /// The poses for `RUSTPG2D_PERF`: `live=N live_made=N live_kb=N pictures=N pictures_mb=N
+    /// The poses for `RUSTPG_PERF`: `live=N live_made=N live_kb=N pictures=N pictures_mb=N
     /// dropped=N` (live poses kept, made in all, what their bones take; pictures of poses kept,
     /// what they take, let go of).
     pub fn poses_report(&self) -> String {

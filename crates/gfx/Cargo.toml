@@ -1,10 +1,10 @@
 [package]
-name = "rustpg2d-gfx"
+name = "rustpg-gfx"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "R(ust)PG2D's platform layer: window, drawing (wgpu), text, input. Its drawing API keeps the names of macroquad, which the engine was written against."
+description = "R(ust)PG's platform layer: window, drawing (wgpu), text, input. Its drawing API keeps the names of macroquad, which the engine was written against."
 
 [dependencies]
 # The same wgpu as egui-wgpu / eframe 0.38 uses: the editor hands its device to this crate.

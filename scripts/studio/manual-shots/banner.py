@@ -30,7 +30,7 @@ def centred(s, font, col, top, shadow=True):
     d.text((cx - w / 2, top), s, font=font, fill=col)
 
 
-centred("R(ust)PG2D", TITLE, (240, 204, 120, 255), 66)
-centred("2D RPG engine & editor", LINE, (238, 230, 214, 255), 146)
+centred("R(ust)PG", TITLE, (240, 204, 120, 255), 66)
+centred("RPG engine & editor", LINE, (238, 230, 214, 255), 146)
 centred("free  ·  open source  ·  Windows  ·  macOS  ·  Linux  ·  Web", SMALL, (206, 194, 172, 255), 188, shadow=False)
 out_im.convert('RGB').save(out)

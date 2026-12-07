@@ -3,8 +3,8 @@
 //! action is picked from). They read the values as the files hold them (JSON): a variant's
 //! name alone, or an object with the name as its only key.
 
-use rustpg2d_engine::events::{Action, Cond, TriggerOn, TriggerOwner};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::events::{Action, Cond, TriggerOn, TriggerOwner};
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 /// A definition's name for people, if there is one (`None`: the id is shown).
@@ -60,7 +60,7 @@ pub fn action_templates() -> &'static [(String, String, Value)] {
 /// What a new condition of each kind starts as: (its name, the condition as a list holds it).
 pub fn condition_templates() -> &'static [(String, Value)] {
     static ALL: std::sync::OnceLock<Vec<(String, Value)>> = std::sync::OnceLock::new();
-    ALL.get_or_init(|| Cond::templates().into_iter().filter_map(|c| serde_json::to_value(rustpg2d_engine::events::Condition::new(c.clone())).ok().map(|v| (c.label().to_string(), v))).collect())
+    ALL.get_or_init(|| Cond::templates().into_iter().filter_map(|c| serde_json::to_value(rustpg_engine::events::Condition::new(c.clone())).ok().map(|v| (c.label().to_string(), v))).collect())
 }
 
 /// Whose triggers the list at `site` of a form holds (`None`: a placed thing's, of any kind).
@@ -86,7 +86,7 @@ pub fn trigger_templates(owner: Option<TriggerOwner>) -> Vec<Value> {
 }
 
 fn as_triggers(events: Vec<TriggerOn>) -> Vec<Value> {
-    events.into_iter().filter_map(|on| serde_json::to_value(rustpg2d_engine::events::Trigger::new(on)).ok()).collect()
+    events.into_iter().filter_map(|on| serde_json::to_value(rustpg_engine::events::Trigger::new(on)).ok()).collect()
 }
 
 /// Whose a list of triggers is, as far as which events can reach it goes: the owner, and for a
@@ -373,7 +373,7 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "Defeated" => format!("{} defeated {} {}", f.def(RefKind::Character, "character"), compare(f.text("op")), f.num("count")),
         "Timer" => format!("the timer {} {} {} s", f.text("name"), compare(f.text("op")), f.num("seconds")),
         "TextVar" => format!("the text {} is {}", f.text("name"), quote(f.text("value"), 30)),
-        "Money" => format!("the hero's coins {} {}", compare(f.text("op")), rustpg2d_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
+        "Money" => format!("the hero's coins {} {}", compare(f.text("op")), rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero is ill".into(),
         other => {
@@ -423,8 +423,8 @@ fn action_line(a: &Value, names: Names) -> String {
         "SetFlag" => format!("{} the flag {}", if f.yes("value") { "Set" } else { "Clear" }, f.text("name")),
         "SetVar" if f.text("op") == "Set" => format!("Set {} to {}", f.text("name"), f.num("value")),
         "SetVar" => format!("Add {} to {}", f.num("value"), f.text("name")),
-        "GiveMoney" => format!("Give {}", rustpg2d_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
-        "TakeMoney" => format!("Take {}", rustpg2d_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
+        "GiveMoney" => format!("Give {}", rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
+        "TakeMoney" => format!("Take {}", rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "Heal" => format!("Heal the hero by {}", f.num("amount")),
         "HealCharacter" => format!("Heal {} by {}", f.who("target"), f.num("amount")),
         "GiveXp" => format!("Give {} XP", f.num("amount")),
@@ -617,7 +617,7 @@ pub fn next_speaker(actions: &[Value]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::events::Condition;
+    use rustpg_engine::events::Condition;
     use serde_json::json;
 
     fn none(_: RefKind, _: &str) -> Option<String> {
@@ -747,15 +747,15 @@ mod tests {
         assert_eq!(line(json!("EndCutscene")), "End the cut-scene");
         assert_eq!(line(json!({"SetTime": {"hour": 7.5}})), "Set the time to 07:30");
         // Equip: its own slot, or the one asked for.
-        let equip = |slot| serde_json::to_value(rustpg2d_engine::events::Action::Equip { target: "player".into(), item: "potion".into(), slot }).unwrap();
+        let equip = |slot| serde_json::to_value(rustpg_engine::events::Action::Equip { target: "player".into(), item: "potion".into(), slot }).unwrap();
         assert_eq!(line(equip(None)), "The hero puts on Healing Potion");
-        assert_eq!(line(equip(Some(rustpg2d_engine::defs::EquipSlot::Offhand))), "The hero takes Healing Potion in the left hand");
-        assert_eq!(line(equip(Some(rustpg2d_engine::defs::EquipSlot::Head))), "The hero puts on Healing Potion (head)");
+        assert_eq!(line(equip(Some(rustpg_engine::defs::EquipSlot::Offhand))), "The hero takes Healing Potion in the left hand");
+        assert_eq!(line(equip(Some(rustpg_engine::defs::EquipSlot::Head))), "The hero puts on Healing Potion (head)");
         let cond = json!({"cond": {"Flag": {"name": "met_elder"}}, "negate": true});
         assert_eq!(condition_summary(&cond, &names), "the flag met_elder is not set");
         assert_eq!(line(json!({"If": {"conditions": [cond], "then": [{"Wait": {"seconds": 1.0}}], "otherwise": []}})), "If the flag met_elder is not set: 1 action");
         // (An f32 widened to f64 is said as written.)
-        assert_eq!(line(serde_json::to_value(rustpg2d_engine::events::Action::Wait { seconds: 0.4 }).unwrap()), "Wait 0.4 s");
+        assert_eq!(line(serde_json::to_value(rustpg_engine::events::Action::Wait { seconds: 0.4 }).unwrap()), "Wait 0.4 s");
         assert_eq!(condition_summary(&json!({"cond": {"Var": {"name": "visits", "op": "Ge", "value": 3}}, "negate": false}), &names), "visits is at least 3");
         assert_eq!(trigger_summary(&json!({"UseItem": {"item": "potion"}}), &names), "Healing Potion is used on it");
         assert_eq!(trigger_summary(&json!({"Hour": {"hour": 18.0}}), &names), "the clock reaches 18:00");

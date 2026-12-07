@@ -8,15 +8,15 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::defs::{ClipMap, LootEntry, ModelDef};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::events::{Action, Trigger, TriggerOn};
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::inventory::ItemStack;
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::defs::{ClipMap, LootEntry, ModelDef};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::events::{Action, Trigger, TriggerOn};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::inventory::ItemStack;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -77,7 +77,7 @@ fn a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays() {
         e.name = name.into();
         m.entities.push(e);
     }
-    rustpg2d_engine::map::io::save(&m, &root.join("maps/corpsetest.map")).unwrap();
+    rustpg_engine::map::io::save(&m, &root.join("maps/corpsetest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = feet(4, 6);
     let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"corpsetest\", player_pos: ({hx:.1}, {:.1}), player_facing: Right, hour: 12.0)", hy - 15.0);
@@ -96,7 +96,7 @@ fn a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays() {
     let mut victim = guard.clone();
     (victim.id, victim.name, victim.hostile, victim.faction) = ("victim".into(), "Victim".into(), false, String::new());
     victim.appearance.model = "faller".into();
-    victim.behavior = rustpg2d_engine::defs::Behavior::Static;
+    victim.behavior = rustpg_engine::defs::Behavior::Static;
     victim.equipment = Default::default();
     victim.inventory = vec![ItemStack::new("arrows", 3)];
     victim.loot = vec![LootEntry::new("potion", 100.0, 2, 2)];
@@ -133,7 +133,7 @@ fn a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays() {
 
     // The pointer frames a corpse that holds something, not an empty one.
     let rob_uid: u32 = rob[0].split('#').nth(1).and_then(|s| s.split('@').next()).unwrap().parse().unwrap();
-    assert!(rob_uid >= rustpg2d_engine::state::CORPSE_UID_BASE);
+    assert!(rob_uid >= rustpg_engine::state::CORPSE_UID_BASE);
     assert_eq!(marked_over(&mut game, 5, 6), format!("Rob#{rob_uid}@5,6"));
     assert_eq!(marked_over(&mut game, 11, 6), "tile@11,6", "Stiff's corpse holds nothing");
     // The scripts see them.

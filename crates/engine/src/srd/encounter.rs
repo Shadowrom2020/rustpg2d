@@ -1,4 +1,4 @@
-//! Encounters sized for the party: the SRD's experience by challenge rating, and R(ust)PG2D's own
+//! Encounters sized for the party: the SRD's experience by challenge rating, and R(ust)PG's own
 //! budget for an encounter's difficulty (the SRD 5.1 has no encounter tables): per party member
 //! at the hero's level L, the XP of one monster of challenge L/8 (easy), L/4 (medium), L/2 (hard)
 //! or L (deadly). Encounter zones (`ZoneKind::Encounter`) pick their group within it.

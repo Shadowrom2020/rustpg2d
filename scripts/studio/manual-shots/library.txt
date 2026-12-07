@@ -1,5 +1,5 @@
 #head headc.txt
-# (library_install.txt first, both with LIB='~/.local/share/rustpg2d/library': see run.sh)
+# (library_install.txt first, both with LIB='~/.local/share/rustpg/library': see run.sh)
 # The spells of level 3, all ticked (Tick all shown), Fireball looked at closely.
 assets.library spell
 wait 3

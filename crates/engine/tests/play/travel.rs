@@ -5,11 +5,11 @@
 //! point; a game saved halfway loads into the same journey and finishes it. (Walking into a *World
 //! exit* is the autoplay runs' part.)
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
-use rustpg2d_engine::state::WorldState;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
+use rustpg_engine::state::WorldState;
 
 use crate::common::{example_copy, frames, until, Scratch};
 
@@ -151,7 +151,7 @@ fn a_road_of_days_camps_each_night_with_a_long_rest() {
     let w = project.db.world_maps.iter_mut().find(|w| w.id == WORLD).expect("the example has the Emberbrook region");
     let road = w.routes.iter_mut().find(|r| r.id == "coast_road").expect("the coast road");
     road.time = 3.0;
-    road.unit = rustpg2d_engine::worldmaps::TimeUnit::Days;
+    road.unit = rustpg_engine::worldmaps::TimeUnit::Days;
     // (Nothing on the way: the storm and the monsters are `roadside`'s part.)
     road.events.clear();
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("travel_quiet".into()), ..Default::default() }).expect("the game starts");
@@ -179,7 +179,7 @@ fn a_road_of_days_camps_each_night_with_a_long_rest() {
     // Every night's camp a long rest, a day apart (the last one ends on arrival): none refused as too soon.
     let after: Vec<i64> = rests.borrow().iter().map(|t| (t - start).round() as i64).collect();
     assert_eq!(after, vec![24, 48, 72], "the camps' long rests, hours after leaving");
-    assert_eq!(rustpg2d_engine::srd::conditions::exhaustion(&game.world.effects), 0, "fed, watered and rested: {}", said(&game, "survival"));
+    assert_eq!(rustpg_engine::srd::conditions::exhaustion(&game.world.effects), 0, "fed, watered and rested: {}", said(&game, "survival"));
     assert!(game.world.survival.march < 0.1, "the march starts again after a camp: {} hours", game.world.survival.march);
     assert_eq!(game.world.item_count("rations-1-day"), 1, "a ration each midnight");
 }

@@ -4,10 +4,10 @@
 //! enter* triggers (the editor's cut-scene preview, `--cutscene`; the world map's play tests start
 //! so), where it played when the party came back to the village.
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 

@@ -3,15 +3,15 @@
 //! emptied, ids broken, a model, a sheet, a sound and a script file missing or garbled) must start,
 //! enter every map and play on with a few keys pressed, logging what it can't use instead of
 //! stopping. Deterministic: the rounds are seeded. Two rounds by default (about ten seconds);
-//! `RUSTPG2D_BAD_DATA_ROUNDS=N` (and `RUSTPG2D_BAD_DATA_FIRST=K`, the first round's number) look
+//! `RUSTPG_BAD_DATA_ROUNDS=N` (and `RUSTPG_BAD_DATA_FIRST=K`, the first round's number) look
 //! further: 40 rounds found nothing when the test was written (0.36.2).
 
 use std::path::{Path, PathBuf};
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::gfx::prelude::KeyCode;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{input, Arrival, Game, StartOptions};
+use rustpg_engine::gfx;
+use rustpg_engine::gfx::prelude::KeyCode;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{input, Arrival, Game, StartOptions};
 
 use crate::common::{copy, Scratch};
 
@@ -132,7 +132,7 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
             21 if !db.animations.is_empty() => {
                 let k = rng.below(db.animations.len());
                 let id = db.animations[k].id.clone();
-                db.animations[k] = rustpg2d_engine::animations::AnimationDef { id: id.clone(), ..Default::default() };
+                db.animations[k] = rustpg_engine::animations::AnimationDef { id: id.clone(), ..Default::default() };
                 format!("animation {id} emptied")
             }
             22 if !db.sheets.is_empty() => {
@@ -175,9 +175,9 @@ fn spoiled_projects_start_and_play_without_panicking() {
     }
     let tmp = Scratch::new("bad-data");
     let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-    let rounds: u64 = std::env::var("RUSTPG2D_BAD_DATA_ROUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
+    let rounds: u64 = std::env::var("RUSTPG_BAD_DATA_ROUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(2);
     let started = std::time::Instant::now();
-    let first: u64 = std::env::var("RUSTPG2D_BAD_DATA_FIRST").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+    let first: u64 = std::env::var("RUSTPG_BAD_DATA_FIRST").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
     for round in first..first + rounds {
         let root = tmp.join(format!("proj{round}"));
         copy(&example, &root);
@@ -186,7 +186,7 @@ fn spoiled_projects_start_and_play_without_panicking() {
         let maps: Vec<String> = project.list_maps();
         let spoiled = spoil(&mut project, &mut rng, 12);
         eprintln!("[bad data] round {round}: {}", spoiled.join("; "));
-        rustpg2d_engine::srd::dice::seed(round + 1);
+        rustpg_engine::srd::dice::seed(round + 1);
         let start = StartOptions { title: false, ..Default::default() };
         let mut game = Game::new(project, start).unwrap_or_else(|e| panic!("round {round} ({}): the game doesn't start: {e:#}", spoiled.join("; ")));
         let frame = |game: &mut Game, rng: &mut Rng| {

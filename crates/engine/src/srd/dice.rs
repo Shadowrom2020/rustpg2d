@@ -1,6 +1,6 @@
 //! Dice expressions (`1d20+5`, `2d6+STR`, `8d6-1`, `d20 + PROF`) and the seedable random source
 //! every SRD roll uses. The generator is one per thread: the game, its scripts and the tests each
-//! roll from their own, and `seed` makes a run repeatable (autoplay `seed N`, `RUSTPG2D_SEED`).
+//! roll from their own, and `seed` makes a run repeatable (autoplay `seed N`, `RUSTPG_SEED`).
 
 use std::cell::Cell;
 
@@ -10,13 +10,13 @@ thread_local! {
     static STATE: Cell<u64> = Cell::new(initial_seed());
 }
 
-/// The seed a thread starts with: `RUSTPG2D_SEED`, else a fixed one in automated play-throughs
+/// The seed a thread starts with: `RUSTPG_SEED`, else a fixed one in automated play-throughs
 /// (so their rolls repeat), else the clock.
 fn initial_seed() -> u64 {
-    if let Some(n) = std::env::var("RUSTPG2D_SEED").ok().and_then(|s| s.trim().parse::<u64>().ok()) {
+    if let Some(n) = std::env::var("RUSTPG_SEED").ok().and_then(|s| s.trim().parse::<u64>().ok()) {
         return mix(n);
     }
-    if std::env::var_os("RUSTPG2D_AUTOPLAY").is_some() {
+    if std::env::var_os("RUSTPG_AUTOPLAY").is_some() {
         return mix(1);
     }
     // The web game's automated runs come in the page's address (`?autoplay=…`), not the environment.

@@ -3,7 +3,7 @@
 //! into a library's (or project's) `defs/races.ron` and `defs/backgrounds.ron`. The SRD's index
 //! names are the ids (`hill-dwarf`), so running it again updates what it wrote; content fields
 //! the SRD doesn't have (bodies, faction, size, colours, playable subraces) are kept. Run by
-//! `cargo run -p rustpg2d-editor-core --example srd_import -- <checkout> [library]`.
+//! `cargo run -p rustpg-editor-core --example srd_import -- <checkout> [library]`.
 //!
 //! The SRD 5.1 is by Wizards of the Coast LLC, licensed under CC BY 4.0.
 
@@ -11,10 +11,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use rustpg2d_engine::backgrounds::BackgroundDef;
-use rustpg2d_engine::classes::ClassDef;
-use rustpg2d_engine::defs::CharacterDef;
-use rustpg2d_engine::races::{ChoiceKind, RaceChoice, RaceDef, RaceSkill, RaceTrait};
+use rustpg_engine::backgrounds::BackgroundDef;
+use rustpg_engine::classes::ClassDef;
+use rustpg_engine::defs::CharacterDef;
+use rustpg_engine::races::{ChoiceKind, RaceChoice, RaceDef, RaceSkill, RaceTrait};
 use serde_json::Value;
 
 /// The 5e-database commit the data is pinned to (updating it is a deliberate step with a diff).
@@ -315,8 +315,8 @@ impl SrdData {
     }
 
     /// An SRD item as an item definition (its id: the index).
-    fn equipment_def(&self, v: &Value) -> rustpg2d_engine::defs::ItemDef {
-        use rustpg2d_engine::defs::*;
+    fn equipment_def(&self, v: &Value) -> rustpg_engine::defs::ItemDef {
+        use rustpg_engine::defs::*;
         let index = s(v, "index");
         let mut d = ItemDef::fresh(index);
         d.name = s(v, "name").into();
@@ -341,7 +341,7 @@ impl SrdData {
                 let sides = dice.split_once('d').and_then(|(_, n)| n.parse::<i32>().ok()).unwrap_or(4);
                 let mut w = Weapon::melee(((sides - 2) / 2).max(1), 0.5);
                 w.dice = dice;
-                w.damage_type = v.pointer("/damage/damage_type/index").and_then(Value::as_str).and_then(rustpg2d_engine::srd::DamageType::parse);
+                w.damage_type = v.pointer("/damage/damage_type/index").and_then(Value::as_str).and_then(rustpg_engine::srd::DamageType::parse);
                 w.category = Some(if s(v, "weapon_category") == "Martial" { WeaponCategory::Martial } else { WeaponCategory::Simple });
                 w.two_handed = properties.contains(&WeaponProperty::TwoHanded);
                 w.versatile = v.pointer("/two_handed_damage/damage_dice").and_then(Value::as_str).unwrap_or("").into();
@@ -456,10 +456,10 @@ impl SrdData {
                         let Some(item) = self.item_id(i) else { continue };
                         let name = c.pointer("/item/name").and_then(Value::as_str).unwrap_or(i);
                         names.push(if n > 1 { format!("{n} × {name}") } else { name.to_string() });
-                        actions.push(rustpg2d_engine::events::Action::GiveItem { item, count: n });
+                        actions.push(rustpg_engine::events::Action::GiveItem { item, count: n });
                     }
                     d.consumable = true;
-                    d.on_use = vec![rustpg2d_engine::events::Trigger { actions, ..rustpg2d_engine::events::Trigger::new(rustpg2d_engine::events::TriggerOn::UseItem { item: String::new() }) }];
+                    d.on_use = vec![rustpg_engine::events::Trigger { actions, ..rustpg_engine::events::Trigger::new(rustpg_engine::events::TriggerOn::UseItem { item: String::new() }) }];
                     text.push(format!("Use it to unpack: {}.", names.join(", ")));
                 }
             }
@@ -473,8 +473,8 @@ impl SrdData {
     /// own name, text and look; the `coin` becomes the gold piece. New items are added when `add`
     /// (a library), else only the coins, those in `wanted` (a project's class equipment) and what
     /// packs among them hold. Returns (added, updated).
-    pub fn import_equipment(&self, items: &mut Vec<rustpg2d_engine::defs::ItemDef>, add: bool, wanted: &[String]) -> (usize, usize) {
-        use rustpg2d_engine::defs::*;
+    pub fn import_equipment(&self, items: &mut Vec<rustpg_engine::defs::ItemDef>, add: bool, wanted: &[String]) -> (usize, usize) {
+        use rustpg_engine::defs::*;
         let mut defs: Vec<ItemDef> = self.equipment.iter().map(|v| self.equipment_def(v)).collect();
         // References to a standing library item the project lacks name the SRD item itself.
         let absent: BTreeMap<&str, &str> = STANDS_FOR.iter().filter(|(_, ids)| !items.iter().any(|d| d.id == ids[0])).map(|(i, ids)| (ids[0], *i)).collect();
@@ -485,7 +485,7 @@ impl SrdData {
                 }
             }
             for a in d.on_use.iter_mut().flat_map(|t| t.actions.iter_mut()) {
-                if let rustpg2d_engine::events::Action::GiveItem { item, .. } = a {
+                if let rustpg_engine::events::Action::GiveItem { item, .. } = a {
                     if let Some(i) = absent.get(item.as_str()) {
                         *item = i.to_string();
                     }
@@ -503,7 +503,7 @@ impl SrdData {
         let mut need: std::collections::BTreeSet<String> = wanted.iter().cloned().collect();
         loop {
             let more: Vec<String> = defs.iter().filter(|d| need.contains(&d.id)).flat_map(|d| d.on_use.iter().flat_map(|t| t.actions.iter())).filter_map(|a| match a {
-                rustpg2d_engine::events::Action::GiveItem { item, .. } => Some(item.clone()),
+                rustpg_engine::events::Action::GiveItem { item, .. } => Some(item.clone()),
                 _ => None,
             }).filter(|i| !need.contains(i)).collect();
             if more.is_empty() {
@@ -534,7 +534,7 @@ impl SrdData {
     }
 
     /// The SRD's NPC humanoids as stat block templates (not the lycanthropes' forms).
-    pub fn npc_templates(&self) -> Vec<rustpg2d_engine::srd::StatBlock> {
+    pub fn npc_templates(&self) -> Vec<rustpg_engine::srd::StatBlock> {
         self.monsters.iter().filter(|m| s(m, "type") == "humanoid" && !s(m, "index").starts_with("were")).map(monster_block).collect()
     }
 
@@ -550,7 +550,7 @@ impl SrdData {
     /// (size, type, speeds, senses, features, its attacks' other damage and riders). Returns
     /// (added, updated).
     pub fn import_monsters(&self, chars: &mut Vec<CharacterDef>, add: bool) -> (usize, usize) {
-        let blocks: BTreeMap<String, rustpg2d_engine::srd::StatBlock> = self.monsters.iter().map(|m| (s(m, "index").to_string(), monster_block(m))).collect();
+        let blocks: BTreeMap<String, rustpg_engine::srd::StatBlock> = self.monsters.iter().map(|m| (s(m, "index").to_string(), monster_block(m))).collect();
         let (mut added, mut updated) = (0, 0);
         for c in chars.iter_mut() {
             let before = c.clone();
@@ -655,7 +655,7 @@ impl SrdData {
     }
 
     fn class_def(&self, c: &Value, unmapped: &mut Vec<String>) -> ClassDef {
-        use rustpg2d_engine::classes::{ClassLevel, SubclassDef};
+        use rustpg_engine::classes::{ClassLevel, SubclassDef};
         let id = s(c, "index");
         let profs = list(c, "proficiencies");
         let (choose, options) = list(c, "proficiency_choices").first().map(options).unwrap_or((0, Vec::new()));
@@ -699,10 +699,10 @@ impl SrdData {
         let features = self.features.iter().filter(|f| f.pointer("/class/index").and_then(Value::as_str) == Some(id)).map(class_feature).collect();
         // Starting equipment: the fixed items and the first option of every choice.
         let mut equipment = Vec::new();
-        let mut add = |index: &str, count: u32, equipment: &mut Vec<rustpg2d_engine::inventory::ItemStack>| match self.item_id(index) {
-            Some(item) => match equipment.iter_mut().find(|i: &&mut rustpg2d_engine::inventory::ItemStack| i.item == item) {
+        let mut add = |index: &str, count: u32, equipment: &mut Vec<rustpg_engine::inventory::ItemStack>| match self.item_id(index) {
+            Some(item) => match equipment.iter_mut().find(|i: &&mut rustpg_engine::inventory::ItemStack| i.item == item) {
                 Some(st) => st.count += count,
-                None => equipment.push(rustpg2d_engine::inventory::ItemStack::new(&item, count)),
+                None => equipment.push(rustpg_engine::inventory::ItemStack::new(&item, count)),
             },
             None => unmapped.push(index.to_string()),
         };
@@ -718,7 +718,7 @@ impl SrdData {
         }
         // A caster without a focus among its gear gets one (the SRD offers it in a choice whose
         // first option is something else): its material components need it.
-        if c.get("spellcasting").is_some() && !equipment.iter().any(|i| rustpg2d_engine::srd::equipment::FOCUS.contains(&i.item.as_str())) {
+        if c.get("spellcasting").is_some() && !equipment.iter().any(|i| rustpg_engine::srd::equipment::FOCUS.contains(&i.item.as_str())) {
             let focus = match id {
                 "cleric" | "paladin" => "amulet",
                 "druid" => "sprig-of-mistletoe",
@@ -755,7 +755,7 @@ impl SrdData {
 
     /// Imports the SRD's spells into `spells`: new ones added, existing ones (by id) updated but
     /// keeping their icon and look. Returns (added, updated, the story-only ids).
-    pub fn import_spells(&self, spells: &mut Vec<rustpg2d_engine::skills::SpellDef>) -> (usize, usize, Vec<String>) {
+    pub fn import_spells(&self, spells: &mut Vec<rustpg_engine::skills::SpellDef>) -> (usize, usize, Vec<String>) {
         let (mut added, mut updated, mut story) = (0, 0, Vec::new());
         for v in &self.spells {
             let mut def = spell_def(v);
@@ -784,9 +784,9 @@ impl SrdData {
 }
 
 /// A class's spellcasting: its ability from the data, how it has its spells by the SRD's rules.
-fn class_spellcasting(c: &Value) -> Option<rustpg2d_engine::classes::Spellcasting> {
-    use rustpg2d_engine::classes::{CasterKind as K, Spellcasting};
-    let ability = rustpg2d_engine::srd::Ability::parse(c.pointer("/spellcasting/spellcasting_ability/index").and_then(Value::as_str)?)?;
+fn class_spellcasting(c: &Value) -> Option<rustpg_engine::classes::Spellcasting> {
+    use rustpg_engine::classes::{CasterKind as K, Spellcasting};
+    let ability = rustpg_engine::srd::Ability::parse(c.pointer("/spellcasting/spellcasting_ability/index").and_then(Value::as_str)?)?;
     let (kind, half, ritual) = match s(c, "index") {
         "cleric" | "druid" => (K::Prepared, false, true),
         "paladin" => (K::Prepared, true, false),
@@ -817,8 +817,8 @@ fn duration_rounds(text: &str) -> u32 {
 }
 
 /// An SRD spell as a definition: its fields, its mechanics from the data and [`spell_extras`].
-fn spell_def(v: &Value) -> rustpg2d_engine::skills::SpellDef {
-    use rustpg2d_engine::skills::{Area, Shape, SpellCast, SpellDef, SpellPart as P, SpellRange};
+fn spell_def(v: &Value) -> rustpg_engine::skills::SpellDef {
+    use rustpg_engine::skills::{Area, Shape, SpellCast, SpellDef, SpellPart as P, SpellRange};
     let mut d = SpellDef::fresh(s(v, "index"));
     d.name = s(v, "name").into();
     let mut text = desc(v);
@@ -871,14 +871,14 @@ fn spell_def(v: &Value) -> rustpg2d_engine::skills::SpellDef {
         _ => {}
     }
     if let Some(dc) = v.get("dc") {
-        if let Some(a) = dc.pointer("/dc_type/index").and_then(Value::as_str).and_then(rustpg2d_engine::srd::Ability::parse) {
+        if let Some(a) = dc.pointer("/dc_type/index").and_then(Value::as_str).and_then(rustpg_engine::srd::Ability::parse) {
             parts.push(P::Save { ability: a, half: s(dc, "dc_success") == "half" });
         }
     }
     if let Some(dmg) = list(v, "damage").first() {
         let by = by_level(dmg.get("damage_at_slot_level").or_else(|| dmg.get("damage_at_character_level")));
         if !by.is_empty() {
-            let damage_type = dmg.pointer("/damage_type/index").and_then(Value::as_str).and_then(rustpg2d_engine::srd::DamageType::parse);
+            let damage_type = dmg.pointer("/damage_type/index").and_then(Value::as_str).and_then(rustpg_engine::srd::DamageType::parse);
             parts.push(P::Damage { by_level: by, damage_type });
         }
     }
@@ -895,13 +895,13 @@ fn spell_def(v: &Value) -> rustpg2d_engine::skills::SpellDef {
     if damaging && !parts.iter().any(|p| matches!(p, P::Attack { .. } | P::Save { .. })) {
         match index {
             "magic-missile" | "spike-growth" => {}
-            "call-lightning" | "flaming-sphere" => parts.insert(0, P::Save { ability: rustpg2d_engine::srd::Ability::Dex, half: true }),
+            "call-lightning" | "flaming-sphere" => parts.insert(0, P::Save { ability: rustpg_engine::srd::Ability::Dex, half: true }),
             "scorching-ray" => parts.insert(0, P::Attack { ranged: true }),
             _ => parts.retain(|p| !matches!(p, P::Damage { .. })),
         }
     }
     // Costly components (10 gp or more) of the spells that act: library items, used up.
-    let costly = |item: &str, count: u32| Some(rustpg2d_engine::skills::Costly { item: item.into(), count });
+    let costly = |item: &str, count: u32| Some(rustpg_engine::skills::Costly { item: item.into(), count });
     d.costly = match index {
         "revivify" => costly("diamond", 3),
         "raise-dead" => costly("diamond", 5),
@@ -916,7 +916,7 @@ fn spell_def(v: &Value) -> rustpg2d_engine::skills::SpellDef {
     };
     // (Misty Step's 30 feet are the teleport's, the data's range is the caster.)
     if index == "misty-step" {
-        d.range = rustpg2d_engine::skills::SpellRange::Feet(30);
+        d.range = rustpg_engine::skills::SpellRange::Feet(30);
     }
     // (Light's save is for an object a foe holds: lit by the caster, there is none.)
     if s(v, "index") == "light" {
@@ -933,10 +933,10 @@ fn spell_def(v: &Value) -> rustpg2d_engine::skills::SpellDef {
 }
 
 /// What a racial trait does (0.32), by trait index; empty = its text only.
-fn trait_effects(index: &str) -> Vec<rustpg2d_engine::classes::FeatureEffect> {
-    use rustpg2d_engine::classes::{ActCost, ActEffect, FeatureEffect as F, Recharge};
-    use rustpg2d_engine::srd::conditions::Condition as K;
-    use rustpg2d_engine::srd::Ability;
+fn trait_effects(index: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
+    use rustpg_engine::classes::{ActCost, ActEffect, FeatureEffect as F, Recharge};
+    use rustpg_engine::srd::conditions::Condition as K;
+    use rustpg_engine::srd::Ability;
     let resource = |id: &str, recharge: Recharge| F::Resource { id: id.into(), count: 1, number: String::new(), ability: None, per_level: 0, recharge };
     match index {
         "lucky" => vec![F::Lucky],
@@ -963,13 +963,13 @@ fn trait_effects(index: &str) -> Vec<rustpg2d_engine::classes::FeatureEffect> {
 
 /// What the SRD data doesn't say as numbers: conditions, buffs, targets, light, unlocking and
 /// temporary hit points of the spells the engine can do (by spell index).
-fn spell_extras(index: &str) -> Vec<rustpg2d_engine::skills::SpellPart> {
-    use rustpg2d_engine::skills::SpellPart as P;
-    use rustpg2d_engine::srd::conditions::{Buff as B, Condition as K};
+fn spell_extras(index: &str) -> Vec<rustpg_engine::skills::SpellPart> {
+    use rustpg_engine::skills::SpellPart as P;
+    use rustpg_engine::srd::conditions::{Buff as B, Condition as K};
     let cond = |c: K| P::Condition { condition: c, on_fail: true };
     let always = |c: K| P::Condition { condition: c, on_fail: false };
     let buff = |b: B| P::Buff { buff: b };
-    use rustpg2d_engine::skills::Lasting as L;
+    use rustpg_engine::skills::Lasting as L;
     let lasting = |effect: L| P::Lasting { effect };
     match index {
         // (Magic Missile's darts: the data's dice are all of them together, at one target.)
@@ -1015,8 +1015,8 @@ fn spell_extras(index: &str) -> Vec<rustpg2d_engine::skills::SpellPart> {
         "sleep" => vec![P::HpPool { by_level: (1..=9).map(|l| (l, format!("{}d8", 5 + 2 * (l - 1)))).collect(), condition: K::Unconscious }],
         "color-spray" => vec![P::HpPool { by_level: (1..=9).map(|l| (l, format!("{}d10", 6 + 2 * (l - 1)))).collect(), condition: K::Blinded }],
         "hunters-mark" => vec![P::Mark { buff: B::HitDamage { dice: "1d6".into(), damage_type: None, mark: String::new(), once: false } }],
-        "divine-favor" => vec![buff(B::HitDamage { dice: "1d4".into(), damage_type: Some(rustpg2d_engine::srd::DamageType::Radiant), mark: String::new(), once: false })],
-        "branding-smite" => vec![buff(B::HitDamage { dice: "2d6".into(), damage_type: Some(rustpg2d_engine::srd::DamageType::Radiant), mark: String::new(), once: true })],
+        "divine-favor" => vec![buff(B::HitDamage { dice: "1d4".into(), damage_type: Some(rustpg_engine::srd::DamageType::Radiant), mark: String::new(), once: false })],
+        "branding-smite" => vec![buff(B::HitDamage { dice: "2d6".into(), damage_type: Some(rustpg_engine::srd::DamageType::Radiant), mark: String::new(), once: true })],
         "shillelagh" => vec![buff(B::WeaponDie { dice: "1d8".into() })],
         "guidance" => vec![buff(B::CheckDie { dice: "1d4".into() })],
         "enhance-ability" => vec![buff(B::CheckAdvantage { ability: None })],
@@ -1056,10 +1056,10 @@ fn spell_extras(index: &str) -> Vec<rustpg2d_engine::skills::SpellPart> {
         "darkness" => vec![lasting(L { dark: true, ..Default::default() })],
         "silence" => vec![lasting(L { silence: true, ..Default::default() })],
         "wall-of-stone" | "wall-of-force" => vec![lasting(L { wall: true, feet: 50, ..Default::default() })],
-        "spike-growth" => vec![P::Damage { by_level: vec![(2, "2d4".into())], damage_type: Some(rustpg2d_engine::srd::DamageType::Piercing) }, lasting(L { difficult: true, repeat: true, per_tile: true, later: true, ..Default::default() })],
+        "spike-growth" => vec![P::Damage { by_level: vec![(2, "2d4".into())], damage_type: Some(rustpg_engine::srd::DamageType::Piercing) }, lasting(L { difficult: true, repeat: true, per_tile: true, later: true, ..Default::default() })],
         "spirit-guardians" => vec![
-            P::Save { ability: rustpg2d_engine::srd::Ability::Wis, half: true },
-            P::Damage { by_level: (3..=9).map(|l| (l, format!("{l}d8"))).collect(), damage_type: Some(rustpg2d_engine::srd::DamageType::Radiant) },
+            P::Save { ability: rustpg_engine::srd::Ability::Wis, half: true },
+            P::Damage { by_level: (3..=9).map(|l| (l, format!("{l}d8"))).collect(), damage_type: Some(rustpg_engine::srd::DamageType::Radiant) },
             lasting(L { repeat: true, later: true, follows: true, foes_only: true, difficult: true, feet: 15, ..Default::default() }),
         ],
         "cloudkill" | "incendiary-cloud" => vec![lasting(L { repeat: true, obscures: true, ..Default::default() })],
@@ -1271,7 +1271,7 @@ fn cost_cp(v: &Value) -> u32 {
 /// An SRD item's data on an item of the project: an item the import made (its id is the index)
 /// takes all of it but its icon; a library item standing for it (and a coin) keeps its
 /// name, text and look.
-fn merge_item(old: &mut rustpg2d_engine::defs::ItemDef, new: &rustpg2d_engine::defs::ItemDef) {
+fn merge_item(old: &mut rustpg_engine::defs::ItemDef, new: &rustpg_engine::defs::ItemDef) {
     if new.coin_cp > 0 {
         // A coin keeps what it does when used (a story's script); an old one becomes the coin.
         if old.coin_cp == 0 {
@@ -1312,8 +1312,8 @@ fn merge_item(old: &mut rustpg2d_engine::defs::ItemDef, new: &rustpg2d_engine::d
 }
 
 /// An SRD feature: its text, the choice it asks for, and what of it acts ([`feature_effects`]).
-fn class_feature(f: &Value) -> rustpg2d_engine::classes::ClassFeature {
-    use rustpg2d_engine::classes::{ClassFeature, FeatureChoice};
+fn class_feature(f: &Value) -> rustpg_engine::classes::ClassFeature {
+    use rustpg_engine::classes::{ClassFeature, FeatureChoice};
     let id = s(f, "index");
     let choice = if id.contains("ability-score-improvement") {
         Some(FeatureChoice::AbilityScores)
@@ -1332,11 +1332,11 @@ fn class_feature(f: &Value) -> rustpg2d_engine::classes::ClassFeature {
 }
 
 /// What of an SRD feature acts (the rest stays its text): the engine's vocabulary by feature.
-fn feature_effects(id: &str) -> Vec<rustpg2d_engine::classes::FeatureEffect> {
-    use rustpg2d_engine::classes::{FeatureEffect as E, FightingStyle as F};
-    use rustpg2d_engine::srd::Ability as A;
-    use rustpg2d_engine::classes::{ActCost as C, ActEffect as X, Recharge as R};
-    use rustpg2d_engine::srd::conditions::Condition as K;
+fn feature_effects(id: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
+    use rustpg_engine::classes::{FeatureEffect as E, FightingStyle as F};
+    use rustpg_engine::srd::Ability as A;
+    use rustpg_engine::classes::{ActCost as C, ActEffect as X, Recharge as R};
+    use rustpg_engine::srd::conditions::Condition as K;
     let style = |st| vec![E::FightingStyle { style: st }];
     let saves = |a: &[&str]| a.iter().map(|x| E::Proficient { what: format!("save:{x}") }).collect::<Vec<_>>();
     // The features that act: resources (uses back after a rest), class actions, riders.
@@ -1362,7 +1362,7 @@ fn feature_effects(id: &str) -> Vec<rustpg2d_engine::classes::FeatureEffect> {
         "destroy-undead-cr-3-or-below" => vec![E::DestroyUndead { cr: 3.0 }],
         "destroy-undead-cr-4-or-below" => vec![E::DestroyUndead { cr: 4.0 }],
         "channel-divinity-preserve-life" => vec![act("preserve-life", "Preserve Life", C::Action, "channel-divinity", X::HealAllies { feet: 30, per_level: 5 })],
-        "divine-strike" => vec![E::ExtraDamage { dice: vec![(8, "1d8".into()), (14, "2d8".into())], damage_type: Some(rustpg2d_engine::srd::DamageType::Radiant), hurt_target: false }],
+        "divine-strike" => vec![E::ExtraDamage { dice: vec![(8, "1d8".into()), (14, "2d8".into())], damage_type: Some(rustpg_engine::srd::DamageType::Radiant), hurt_target: false }],
         "second-wind" => vec![pool("second-wind", 1, "", None, 0, R::ShortRest), act("second-wind", "Second Wind", C::Bonus, "second-wind", X::Heal { dice: "1d10".into(), per_level: 1 })],
         "action-surge-1-use" => vec![pool("action-surge", 0, "action_surges", None, 0, R::ShortRest), act("action-surge", "Action Surge", C::Free, "action-surge", X::ExtraAction)],
         "indomitable-1-use" => vec![pool("indomitable", 0, "indomitable_uses", None, 0, R::LongRest), E::RerollSave { resource: "indomitable".into() }],
@@ -1382,8 +1382,8 @@ fn feature_effects(id: &str) -> Vec<rustpg2d_engine::classes::FeatureEffect> {
         "aura-of-devotion" => vec![E::Aura { feet: 10, save_bonus: false, immunity: "charmed".into() }],
         "hunters-prey-colossus-slayer" => vec![E::ExtraDamage { dice: vec![(1, "1d8".into())], damage_type: None, hurt_target: true }],
         // (0.32: smites, songs, senses, the hunter's tactics, a favored enemy's tracking.)
-        "divine-smite" => vec![E::Smite { damage_type: Some(rustpg2d_engine::srd::DamageType::Radiant), extra_against: vec!["undead".into(), "fiend".into()] }],
-        "improved-divine-smite" => vec![E::MeleeDamage { dice: "1d8".into(), damage_type: Some(rustpg2d_engine::srd::DamageType::Radiant) }],
+        "divine-smite" => vec![E::Smite { damage_type: Some(rustpg_engine::srd::DamageType::Radiant), extra_against: vec!["undead".into(), "fiend".into()] }],
+        "improved-divine-smite" => vec![E::MeleeDamage { dice: "1d8".into(), damage_type: Some(rustpg_engine::srd::DamageType::Radiant) }],
         "song-of-rest-d6" => vec![E::SongOfRest { die: 6 }],
         "song-of-rest-d8" => vec![E::SongOfRest { die: 8 }],
         "song-of-rest-d10" => vec![E::SongOfRest { die: 10 }],
@@ -1410,7 +1410,7 @@ fn feature_effects(id: &str) -> Vec<rustpg2d_engine::classes::FeatureEffect> {
         "potent-cantrip" => vec![E::PotentCantrip],
         "divine-sense" => vec![
             pool("divine-sense", 1, "", Some(A::Cha), 0, R::LongRest),
-            act("divine-sense", "Divine Sense", C::Action, "divine-sense", X::Boon { buff: rustpg2d_engine::srd::conditions::Buff::Detect { what: vec!["celestial".into(), "fiend".into(), "undead".into()] }, rounds: 1 }),
+            act("divine-sense", "Divine Sense", C::Action, "divine-sense", X::Boon { buff: rustpg_engine::srd::conditions::Buff::Detect { what: vec!["celestial".into(), "fiend".into(), "undead".into()] }, rounds: 1 }),
         ],
         "superior-hunters-defense-evasion" => vec![E::Evasion],
         "uncanny-dodge" | "superior-hunters-defense-uncanny-dodge" => vec![E::ReactionHalveDamage],
@@ -1503,8 +1503,8 @@ fn monster_model(m: &Value) -> &'static str {
 }
 
 /// A new character definition for an SRD monster.
-fn monster_character(m: &Value, block: &rustpg2d_engine::srd::StatBlock) -> CharacterDef {
-    use rustpg2d_engine::defs::{Appearance, Behavior};
+fn monster_character(m: &Value, block: &rustpg_engine::srd::StatBlock) -> CharacterDef {
+    use rustpg_engine::defs::{Appearance, Behavior};
     let humanoid = s(m, "type") == "humanoid";
     let evil = s(m, "alignment").contains("evil");
     // Humanoids live among others (unless evil); beasts and monsters that attack hunt the player.
@@ -1530,8 +1530,8 @@ fn monster_character(m: &Value, block: &rustpg2d_engine::srd::StatBlock) -> Char
 
 /// An SRD monster's stat block: the template / monster id, its numbers, attacks, Multiattack,
 /// size, type, speeds, senses and the texts of its traits and actions.
-fn monster_block(m: &Value) -> rustpg2d_engine::srd::StatBlock {
-    use rustpg2d_engine::srd::{FeatureKind, Size, Speeds, StatFeature};
+fn monster_block(m: &Value) -> rustpg_engine::srd::StatBlock {
+    use rustpg_engine::srd::{FeatureKind, Size, Speeds, StatFeature};
     let feet = |v: Option<&str>| v.and_then(|s| s.split_whitespace().next()).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0);
     let score = |k: &str| m.get(k).and_then(Value::as_i64).unwrap_or(10) as i32;
     let cr = m.get("challenge_rating").and_then(Value::as_f64).unwrap_or(0.0);
@@ -1573,10 +1573,10 @@ fn monster_block(m: &Value) -> rustpg2d_engine::srd::StatBlock {
         "" => s(m, "type").to_string(),
         sub => format!("{} ({sub})", s(m, "type")),
     };
-    rustpg2d_engine::srd::StatBlock {
+    rustpg_engine::srd::StatBlock {
         template: s(m, "index").into(),
         name: s(m, "name").into(),
-        abilities: rustpg2d_engine::srd::Abilities([score("strength"), score("dexterity"), score("constitution"), score("intelligence"), score("wisdom"), score("charisma")]),
+        abilities: rustpg_engine::srd::Abilities([score("strength"), score("dexterity"), score("constitution"), score("intelligence"), score("wisdom"), score("charisma")]),
         ac: m.pointer("/armor_class/0/value").and_then(Value::as_i64).unwrap_or(10) as i32,
         hp: m.get("hit_points").and_then(Value::as_i64).unwrap_or(1) as i32,
         hit_dice: m.get("hit_points_roll").and_then(Value::as_str).unwrap_or(s(m, "hit_dice")).to_string(),
@@ -1625,8 +1625,8 @@ fn number_after_word(text: &str, word: &str) -> Option<u32> {
 /// A save action's area from its text: a cone or line from the creature, a sphere at a point or
 /// around the creature, a cube; `None` with the range for one creature. Returns (area, around
 /// the creature, range in feet).
-pub fn action_area(text: &str) -> (Option<rustpg2d_engine::skills::Area>, bool, u32) {
-    use rustpg2d_engine::skills::{Area, Shape};
+pub fn action_area(text: &str) -> (Option<rustpg_engine::skills::Area>, bool, u32) {
+    use rustpg_engine::skills::{Area, Shape};
     let l = text.to_ascii_lowercase();
     let range = number_after_word(&l, "within ").unwrap_or(5);
     if let Some(n) = number_before(&l, "-foot cone") {
@@ -1652,8 +1652,8 @@ pub fn action_area(text: &str) -> (Option<rustpg2d_engine::skills::Area>, bool, 
 
 /// One of a monster's actions with a saving throw and no attack roll (a breath weapon, a wing
 /// beat, a gaze) from the data's `dc`, `damage` and `usage` and its text's area and condition.
-pub fn save_action(a: &Value, legendary_only: bool) -> Option<rustpg2d_engine::srd::StatAction> {
-    use rustpg2d_engine::srd::{Ability, Condition, DamageType, StatAction};
+pub fn save_action(a: &Value, legendary_only: bool) -> Option<rustpg_engine::srd::StatAction> {
+    use rustpg_engine::srd::{Ability, Condition, DamageType, StatAction};
     if a.get("attack_bonus").is_some() {
         return None;
     }
@@ -1713,8 +1713,8 @@ pub fn save_action(a: &Value, legendary_only: bool) -> Option<rustpg2d_engine::s
 }
 
 /// A monster's save actions: its actions' and its legendary actions' (those only legendary).
-fn monster_actions(m: &Value) -> Vec<rustpg2d_engine::srd::StatAction> {
-    let mut out: Vec<rustpg2d_engine::srd::StatAction> = list(m, "actions").iter().filter_map(|a| save_action(a, false)).collect();
+fn monster_actions(m: &Value) -> Vec<rustpg_engine::srd::StatAction> {
+    let mut out: Vec<rustpg_engine::srd::StatAction> = list(m, "actions").iter().filter_map(|a| save_action(a, false)).collect();
     for a in list(m, "legendary_actions") {
         if let Some(x) = save_action(&a, true).filter(|x| !out.iter().any(|o| o.name == x.name)) {
             out.push(x);
@@ -1725,7 +1725,7 @@ fn monster_actions(m: &Value) -> Vec<rustpg2d_engine::srd::StatAction> {
 
 /// A monster's legendary actions that act: an attack it names ("The dragon makes a tail
 /// attack") or one of its save actions, with the cost ("Costs 2 Actions").
-fn monster_legendary(m: &Value) -> Vec<rustpg2d_engine::srd::StatLegendary> {
+fn monster_legendary(m: &Value) -> Vec<rustpg_engine::srd::StatLegendary> {
     let attacks: Vec<String> = list(m, "actions").iter().filter(|a| a.get("attack_bonus").is_some()).map(|a| s(a, "name").to_string()).collect();
     list(m, "legendary_actions")
         .iter()
@@ -1741,7 +1741,7 @@ fn monster_legendary(m: &Value) -> Vec<rustpg2d_engine::srd::StatLegendary> {
             } else {
                 String::new()
             };
-            (!attack.is_empty() || !action.is_empty()).then_some(rustpg2d_engine::srd::StatLegendary { name, attack, action, cost })
+            (!attack.is_empty() || !action.is_empty()).then_some(rustpg_engine::srd::StatLegendary { name, attack, action, cost })
         })
         .collect()
 }
@@ -1750,8 +1750,8 @@ fn monster_legendary(m: &Value) -> Vec<rustpg2d_engine::srd::StatLegendary> {
 /// turn. If the troll takes acid or fire damage, this trait doesn't function at the start of the
 /// troll's next turn. The troll dies only if it starts its turn with 0 hit points and doesn't
 /// regenerate."
-pub fn regeneration(text: &str) -> Option<rustpg2d_engine::srd::Regeneration> {
-    use rustpg2d_engine::srd::DamageType;
+pub fn regeneration(text: &str) -> Option<rustpg_engine::srd::Regeneration> {
+    use rustpg_engine::srd::DamageType;
     let l = text.to_ascii_lowercase();
     let hp = number_after_word(&l, "regains ")? as i32;
     let stopped_by = l
@@ -1760,14 +1760,14 @@ pub fn regeneration(text: &str) -> Option<rustpg2d_engine::srd::Regeneration> {
         .and_then(|s| s.split("takes ").nth(1))
         .map(|s| s.split(" damage").next().unwrap_or("").split(|c: char| !c.is_ascii_alphabetic()).filter_map(DamageType::parse).collect())
         .unwrap_or_default();
-    Some(rustpg2d_engine::srd::Regeneration { hp, stopped_by, revives: l.contains("dies only if it starts its turn with 0 hit points") })
+    Some(rustpg_engine::srd::Regeneration { hp, stopped_by, revives: l.contains("dies only if it starts its turn with 0 hit points") })
 }
 
 /// A monster's *Spellcasting* and *Innate Spellcasting* from the data's structured part: the DC,
 /// the spell attack bonus (the data's modifier, else DC − 8), the slots and every spell (innate
 /// ones at will or so many times a day). None without either.
-fn monster_spellcasting(m: &Value) -> Option<rustpg2d_engine::srd::StatSpellcasting> {
-    use rustpg2d_engine::srd::{Ability, StatSpell, StatSpellcasting};
+fn monster_spellcasting(m: &Value) -> Option<rustpg_engine::srd::StatSpellcasting> {
+    use rustpg_engine::srd::{Ability, StatSpell, StatSpellcasting};
     let mut out: Option<StatSpellcasting> = None;
     for a in &list(m, "special_abilities") {
         let Some(sc) = a.get("spellcasting") else { continue };
@@ -1813,7 +1813,7 @@ fn monster_spellcasting(m: &Value) -> Option<rustpg2d_engine::srd::StatSpellcast
 
 /// An SRD action with an attack roll as a stat block attack: its bonus, the first damage (of a
 /// choice, the first option: a spear's one-handed damage), reach and range from its text.
-fn stat_attack(a: &Value) -> Option<rustpg2d_engine::srd::StatAttack> {
+fn stat_attack(a: &Value) -> Option<rustpg_engine::srd::StatAttack> {
     let bonus = a.get("attack_bonus")?.as_i64()? as i32;
     let dmg = list(a, "damage");
     let first = dmg.first()?;
@@ -1823,7 +1823,7 @@ fn stat_attack(a: &Value) -> Option<rustpg2d_engine::srd::StatAttack> {
     if dice.is_empty() {
         return None;
     }
-    let damage_type = d.pointer("/damage_type/index").and_then(Value::as_str).and_then(rustpg2d_engine::srd::DamageType::parse);
+    let damage_type = d.pointer("/damage_type/index").and_then(Value::as_str).and_then(rustpg_engine::srd::DamageType::parse);
     // More parts of other types ("plus 7 (2d6) fire damage"; a choice's first option).
     let extra = dmg
         .iter()
@@ -1831,8 +1831,8 @@ fn stat_attack(a: &Value) -> Option<rustpg2d_engine::srd::StatAttack> {
         .map(|p| p.pointer("/from/options/0").unwrap_or(p))
         .filter_map(|p| {
             let dice = s(p, "damage_dice").replace(' ', "");
-            let t = p.pointer("/damage_type/index").and_then(Value::as_str).and_then(rustpg2d_engine::srd::DamageType::parse);
-            (!dice.is_empty()).then_some(rustpg2d_engine::srd::DamagePart { dice, damage_type: t })
+            let t = p.pointer("/damage_type/index").and_then(Value::as_str).and_then(rustpg_engine::srd::DamageType::parse);
+            (!dice.is_empty()).then_some(rustpg_engine::srd::DamagePart { dice, damage_type: t })
         })
         .collect();
     let text = desc(a);
@@ -1844,7 +1844,7 @@ fn stat_attack(a: &Value) -> Option<rustpg2d_engine::srd::StatAttack> {
         .unwrap_or((0, 0));
     let on_hit = hit_riders(&text);
     let versatile = two_handed_dice(&text);
-    Some(rustpg2d_engine::srd::StatAttack { name: s(a, "name").into(), bonus, dice: dice.replace(' ', ""), damage_type, reach_ft, range_ft, long_ft, versatile, extra, on_hit, anim: String::new() })
+    Some(rustpg_engine::srd::StatAttack { name: s(a, "name").into(), bonus, dice: dice.replace(' ', ""), damage_type, reach_ft, range_ft, long_ft, versatile, extra, on_hit, anim: String::new() })
 }
 
 /// A versatile weapon's damage with two hands from an attack's text: "…, or 6 (1d8 + 2) piercing
@@ -1856,15 +1856,15 @@ pub fn two_handed_dice(text: &str) -> String {
     let Some(open) = before.rfind('(') else { return String::new() };
     let inner = before[open + 1..].split(')').next().unwrap_or("");
     let dice: String = inner.chars().filter(|c| !c.is_whitespace()).collect();
-    if rustpg2d_engine::srd::Expr::parse(&dice).is_ok() { dice } else { String::new() }
+    if rustpg_engine::srd::Expr::parse(&dice).is_ok() { dice } else { String::new() }
 }
 
 /// What an attack's text says a hit does besides its damage: "must succeed on a DC 11 Strength
 /// saving throw or be knocked prone", "must make a DC 11 Constitution saving throw, taking 9 (2d8)
 /// poison damage on a failed save, or half as much damage on a successful one", "the target is
 /// grappled (escape DC 13)", "restrained", "poisoned for 1 minute" (rounds: 1 minute = 10).
-pub fn hit_riders(text: &str) -> Vec<rustpg2d_engine::srd::HitRider> {
-    use rustpg2d_engine::srd::{Ability, Condition, DamageType, HitRider};
+pub fn hit_riders(text: &str) -> Vec<rustpg_engine::srd::HitRider> {
+    use rustpg_engine::srd::{Ability, Condition, DamageType, HitRider};
     let l = text.to_ascii_lowercase();
     // Only what follows the hit ("Hit: 7 (2d4 + 2) piercing damage. If the target…").
     let Some(after) = l.split_once("hit:").map(|(_, r)| r) else { return Vec::new() };
@@ -1950,15 +1950,15 @@ fn strings(v: &Value, key: &str) -> Vec<String> {
 /// Writes the NPC templates the engine builds in (`crates/engine/src/srd/npcs.ron`).
 pub fn write_npcs(checkout: &Path, out: &Path) -> Result<usize> {
     let t = SrdData::read(checkout)?.npc_templates();
-    std::fs::write(out, rustpg2d_engine::project::ron_text(&t)?).with_context(|| format!("writing {}", out.display()))?;
+    std::fs::write(out, rustpg_engine::project::ron_text(&t)?).with_context(|| format!("writing {}", out.display()))?;
     Ok(t.len())
 }
 
 /// The SRD's own words for the engine's constants (`crates/engine/src/srd/rules.ron`):
 /// conditions, damage types, languages, alignments, abilities, skills, and the ids of its races
 /// and backgrounds.
-pub fn rules_text(checkout: &Path) -> Result<rustpg2d_engine::srd::rules::RulesText> {
-    use rustpg2d_engine::srd::rules::{Alignment, Entry, Language, RulesText};
+pub fn rules_text(checkout: &Path) -> Result<rustpg_engine::srd::rules::RulesText> {
+    use rustpg_engine::srd::rules::{Alignment, Entry, Language, RulesText};
     let en = checkout.join("src/2014/en");
     let read = |name: &str| -> Result<Vec<Value>> {
         let p = en.join(format!("5e-SRD-{name}.json"));
@@ -1989,7 +1989,7 @@ pub fn rules_text(checkout: &Path) -> Result<rustpg2d_engine::srd::rules::RulesT
 /// Writes [`rules_text`] (`crates/engine/src/srd/rules.ron`).
 pub fn write_rules(checkout: &Path, out: &Path) -> Result<()> {
     let t = rules_text(checkout)?;
-    std::fs::write(out, rustpg2d_engine::project::ron_text(&t)?).with_context(|| format!("writing {}", out.display()))
+    std::fs::write(out, rustpg_engine::project::ron_text(&t)?).with_context(|| format!("writing {}", out.display()))
 }
 
 /// Gives the characters of a project (the example) the SRD's monster data, without adding
@@ -1997,13 +1997,13 @@ pub fn write_rules(checkout: &Path, out: &Path) -> Result<()> {
 /// changed.
 pub fn update_monsters_in(checkout: &Path, root: &Path) -> Result<usize> {
     let data = SrdData::read(checkout)?;
-    let mut p = rustpg2d_engine::project::Project::load(root)?;
+    let mut p = rustpg_engine::project::Project::load(root)?;
     let (_, updated) = data.import_monsters(&mut p.db.characters, false);
     if updated > 0 {
-        std::fs::write(root.join("defs/characters.ron"), rustpg2d_engine::project::ron_text(&p.db.characters)?)?;
+        std::fs::write(root.join("defs/characters.ron"), rustpg_engine::project::ron_text(&p.db.characters)?)?;
     }
     data.import_classes(&mut p.db.classes);
-    std::fs::write(root.join("defs/classes.ron"), rustpg2d_engine::project::ron_text(&p.db.classes)?)?;
+    std::fs::write(root.join("defs/classes.ron"), rustpg_engine::project::ron_text(&p.db.classes)?)?;
     // The equipment its classes start with, the coins, and the SRD's numbers on its weapons and armor.
     let wanted: Vec<String> = p.db.classes.iter().flat_map(|c| c.equipment.iter().map(|i| i.item.clone())).collect();
     data.import_equipment(&mut p.db.items, false, &wanted);
@@ -2011,8 +2011,8 @@ pub fn update_monsters_in(checkout: &Path, root: &Path) -> Result<usize> {
     let wanted: Vec<String> = EXAMPLE_MAGIC.iter().map(|x| x.to_string()).collect();
     data.import_magic_items(&mut p.db.items, &p.db.spells, false, &wanted);
     drop_unused_spells(&mut p.db, &data.unused_spells());
-    std::fs::write(root.join("defs/characters.ron"), rustpg2d_engine::project::ron_text(&p.db.characters)?)?;
-    std::fs::write(root.join("defs/classes.ron"), rustpg2d_engine::project::ron_text(&p.db.classes)?)?;
+    std::fs::write(root.join("defs/characters.ron"), rustpg_engine::project::ron_text(&p.db.characters)?)?;
+    std::fs::write(root.join("defs/classes.ron"), rustpg_engine::project::ron_text(&p.db.classes)?)?;
     write_items(&mut p, root)?;
     Ok(updated)
 }
@@ -2055,8 +2055,8 @@ impl SrdData {
 /// Leaves out the `unused` spells and every mention of them: monsters' spell lists, races'
 /// cantrip choices, classes' always prepared spells, magic items' spells. Returns how many spells
 /// it removed.
-fn drop_unused_spells(db: &mut rustpg2d_engine::defs::Database, unused: &std::collections::HashSet<String>) -> usize {
-    use rustpg2d_engine::classes::FeatureEffect;
+fn drop_unused_spells(db: &mut rustpg_engine::defs::Database, unused: &std::collections::HashSet<String>) -> usize {
+    use rustpg_engine::classes::FeatureEffect;
     let before = db.spells.len();
     db.spells.retain(|d| !unused.contains(&d.id));
     let known = |id: &String| !unused.contains(id);
@@ -2090,25 +2090,25 @@ fn drop_unused_spells(db: &mut rustpg2d_engine::defs::Database, unused: &std::co
 
 /// Writes `defs/items.ron` and, when an item shows a generic equipment icon, adds the
 /// `srd_gear` sheet (its picture `sprites/srd_gear.png` comes with the starter library).
-fn write_items(p: &mut rustpg2d_engine::project::Project, root: &Path) -> Result<()> {
+fn write_items(p: &mut rustpg_engine::project::Project, root: &Path) -> Result<()> {
     let mut sheets = false;
     for (sheet, file) in [(gear::SHEET, "sprites/srd_gear.png"), (magic_icon::SHEET, "sprites/srd_magic.png")] {
         if p.db.items.iter().any(|i| i.icon.sheet == sheet) && !p.db.sheets.iter().any(|s| s.id == sheet) {
-            p.db.sheets.push(rustpg2d_engine::defs::SheetDef::new(sheet, file, 32, 32));
+            p.db.sheets.push(rustpg_engine::defs::SheetDef::new(sheet, file, 32, 32));
             sheets = true;
         }
     }
     if sheets {
-        std::fs::write(root.join("defs/sheets.ron"), rustpg2d_engine::project::ron_text(&p.db.sheets)?)?;
+        std::fs::write(root.join("defs/sheets.ron"), rustpg_engine::project::ron_text(&p.db.sheets)?)?;
     }
-    std::fs::write(root.join("defs/items.ron"), rustpg2d_engine::project::ron_text(&p.db.items)?)?;
+    std::fs::write(root.join("defs/items.ron"), rustpg_engine::project::ron_text(&p.db.items)?)?;
     Ok(())
 }
 
 /// Imports into the `defs/` of a library or project folder; returns a one-line report.
 pub fn import_into(checkout: &Path, root: &Path) -> Result<String> {
     let data = SrdData::read(checkout)?;
-    let mut p = rustpg2d_engine::project::Project::load(root)?;
+    let mut p = rustpg_engine::project::Project::load(root)?;
     let (added, updated) = data.import(&mut p.db.races, &mut p.db.backgrounds);
     let (m_added, m_updated) = data.import_monsters(&mut p.db.characters, true);
     let (c_added, c_updated, unmapped) = data.import_classes(&mut p.db.classes);
@@ -2121,14 +2121,14 @@ pub fn import_into(checkout: &Path, root: &Path) -> Result<String> {
     }
     let defs = root.join("defs");
     if s_added + s_updated + dropped > 0 {
-        std::fs::write(defs.join("spells.ron"), rustpg2d_engine::project::ron_text(&p.db.spells)?)?;
+        std::fs::write(defs.join("spells.ron"), rustpg_engine::project::ron_text(&p.db.spells)?)?;
     }
-    std::fs::write(defs.join("races.ron"), rustpg2d_engine::project::ron_text(&p.db.races)?)?;
-    std::fs::write(defs.join("backgrounds.ron"), rustpg2d_engine::project::ron_text(&p.db.backgrounds)?)?;
+    std::fs::write(defs.join("races.ron"), rustpg_engine::project::ron_text(&p.db.races)?)?;
+    std::fs::write(defs.join("backgrounds.ron"), rustpg_engine::project::ron_text(&p.db.backgrounds)?)?;
     if m_added + m_updated + dropped > 0 {
-        std::fs::write(defs.join("characters.ron"), rustpg2d_engine::project::ron_text(&p.db.characters)?)?;
+        std::fs::write(defs.join("characters.ron"), rustpg_engine::project::ron_text(&p.db.characters)?)?;
     }
-    std::fs::write(defs.join("classes.ron"), rustpg2d_engine::project::ron_text(&p.db.classes)?)?;
+    std::fs::write(defs.join("classes.ron"), rustpg_engine::project::ron_text(&p.db.classes)?)?;
     Ok(format!(
         "{}: {added} added, {updated} updated ({} races, {} backgrounds); monsters: {m_added} added, {m_updated} characters updated ({} characters); classes: {c_added} added, {c_updated} updated (starting equipment without a library item: {}); spells: {} added, {s_updated} updated, {dropped} left out ({} of {} story only); equipment: {e_added} added, {e_updated} updated; magic items: {mi_added} added, {mi_updated} updated, {mi_story} story only",
         root.display(),
@@ -2200,23 +2200,23 @@ fn generic_magic(index: &str) -> bool {
 #[derive(Default)]
 struct MagicRules {
     bonus: i32,
-    effects: Vec<rustpg2d_engine::classes::FeatureEffect>,
+    effects: Vec<rustpg_engine::classes::FeatureEffect>,
     /// (spell, charges, slot (0 = its own), up to slot, DC)
     spells: Vec<(&'static str, u32, u32, u32, u32)>,
-    use_parts: Vec<rustpg2d_engine::skills::SpellPart>,
+    use_parts: Vec<rustpg_engine::skills::SpellPart>,
     use_seconds: f32,
     /// A worn item's slot when its name doesn't tell.
-    slot: Option<rustpg2d_engine::defs::EquipSlot>,
+    slot: Option<rustpg_engine::defs::EquipSlot>,
     /// A backpack's extra inventory slots.
     bag_slots: u32,
 }
 
 /// The rules of SRD magic item `index` (None: a story item, its effect is up to scripts).
 fn magic_rules(index: &str) -> Option<MagicRules> {
-    use rustpg2d_engine::classes::{BonusTo, FeatureEffect as F};
-    use rustpg2d_engine::skills::SpellPart as P;
-    use rustpg2d_engine::srd::conditions::{Buff, Condition};
-    use rustpg2d_engine::srd::Ability as A;
+    use rustpg_engine::classes::{BonusTo, FeatureEffect as F};
+    use rustpg_engine::skills::SpellPart as P;
+    use rustpg_engine::srd::conditions::{Buff, Condition};
+    use rustpg_engine::srd::Ability as A;
     let res = |t: &str| F::Resistance { types: vec![t.to_string()] };
     let score = |a: A, n: i32| F::AbilityScore { ability: a, score: n };
     let bonus = |to: BonusTo, n: i32| F::Bonus { to, amount: n };
@@ -2314,8 +2314,8 @@ fn magic_rules(index: &str) -> Option<MagicRules> {
         "staff-of-the-python" => r.bonus = 2,
         "rod-of-lordly-might" => r.bonus = 3,
         // Weapons.
-        "flame-tongue" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "2d6".into())], damage_type: Some(rustpg2d_engine::srd::DamageType::Fire), hurt_target: false }],
-        "frost-brand" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "1d6".into())], damage_type: Some(rustpg2d_engine::srd::DamageType::Cold), hurt_target: false }, res("fire")],
+        "flame-tongue" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "2d6".into())], damage_type: Some(rustpg_engine::srd::DamageType::Fire), hurt_target: false }],
+        "frost-brand" => r.effects = vec![F::ExtraDamage { dice: vec![(1, "1d6".into())], damage_type: Some(rustpg_engine::srd::DamageType::Cold), hurt_target: false }, res("fire")],
         "dragon-slayer" | "giant-slayer" | "mace-of-smiting" | "dagger-of-venom" => r.bonus = 1,
         "luck-blade" => (r.bonus, r.effects) = (1, vec![bonus(BonusTo::Saves, 1)]),
         "berserker-axe" => (r.bonus, r.effects) = (1, vec![F::HpPerLevel { hp: 1 }]),
@@ -2338,7 +2338,7 @@ fn magic_rules(index: &str) -> Option<MagicRules> {
         "bracers-of-defense" => r.effects = vec![F::ArmorClass { base: 12, abilities: vec![A::Dex], shield: false }],
         "robe-of-the-archmagi" => {
             r.effects = vec![F::ArmorClass { base: 15, abilities: vec![A::Dex], shield: false }, bonus(BonusTo::SpellDc, 2), bonus(BonusTo::SpellAttack, 2)];
-            r.slot = Some(rustpg2d_engine::defs::EquipSlot::Cloak);
+            r.slot = Some(rustpg_engine::defs::EquipSlot::Cloak);
         }
         "boots-of-elvenkind" | "cloak-of-elvenkind" => r.effects = vec![F::CheckAdvantage { skill: "stealth".into() }],
         "boots-of-the-winterlands" => r.effects = vec![res("cold")],
@@ -2350,7 +2350,7 @@ fn magic_rules(index: &str) -> Option<MagicRules> {
         "cloak-of-arachnida" => r.effects = vec![res("poison")],
         "stone-of-good-luck-luckstone" => {
             r.effects = vec![bonus(BonusTo::Saves, 1)];
-            r.slot = Some(rustpg2d_engine::defs::EquipSlot::Neck);
+            r.slot = Some(rustpg_engine::defs::EquipSlot::Neck);
         }
         "ioun-stone-protection" => r.effects = vec![bonus(BonusTo::Ac, 1)],
         "ioun-stone-agility" => r.effects = vec![F::AbilityBonus { ability: A::Dex, amount: 2, max: 20 }],
@@ -2415,8 +2415,8 @@ fn magic_base(index: &str, line: &str) -> &'static str {
 }
 
 /// A worn magic item's slot and icon by its name.
-fn magic_kind(index: &str, category: &str) -> (Option<rustpg2d_engine::defs::EquipSlot>, u32) {
-    use rustpg2d_engine::defs::EquipSlot as S;
+fn magic_kind(index: &str, category: &str) -> (Option<rustpg_engine::defs::EquipSlot>, u32) {
+    use rustpg_engine::defs::EquipSlot as S;
     use magic_icon as I;
     match category {
         "potion" => return (None, I::POTION),
@@ -2459,9 +2459,9 @@ impl SrdData {
     /// run (`srd` = the magic item's index) are replaced, keeping their own look; new ones are
     /// added when `add` (a library), else only those in `wanted`. Spells cast from an item are
     /// left out when `spells` lacks them. Returns (added, updated, story items).
-    pub fn import_magic_items(&self, items: &mut Vec<rustpg2d_engine::defs::ItemDef>, spells: &[rustpg2d_engine::skills::SpellDef], add: bool, wanted: &[String]) -> (usize, usize, usize) {
-        use rustpg2d_engine::defs::*;
-        use rustpg2d_engine::srd::magic_items::{parse_attunement, parse_charges, ItemSpell, MagicItem, Rarity};
+    pub fn import_magic_items(&self, items: &mut Vec<rustpg_engine::defs::ItemDef>, spells: &[rustpg_engine::skills::SpellDef], add: bool, wanted: &[String]) -> (usize, usize, usize) {
+        use rustpg_engine::defs::*;
+        use rustpg_engine::srd::magic_items::{parse_attunement, parse_charges, ItemSpell, MagicItem, Rarity};
         // The item an SRD equipment index is in `items` (a library item standing for it).
         let base_of = |items: &[ItemDef], index: &str| -> Option<ItemDef> {
             let standing = library_item(index);
@@ -2516,7 +2516,7 @@ impl SrdData {
             if category == "potion" {
                 d.consumable = true;
                 d.max_stack = 10;
-                if rules.use_parts.iter().any(|p| matches!(p, rustpg2d_engine::skills::SpellPart::Heal { .. })) {
+                if rules.use_parts.iter().any(|p| matches!(p, rustpg_engine::skills::SpellPart::Heal { .. })) {
                     d.use_on = UseTarget::Choose;
                 }
             }
@@ -2621,8 +2621,8 @@ mod tests {
     /// Save actions, legendary actions and traits that act come from the data and the texts.
     #[test]
     fn monster_abilities_come_from_the_data() {
-        use rustpg2d_engine::skills::Shape;
-        use rustpg2d_engine::srd::{Ability, Condition, DamageType};
+        use rustpg_engine::skills::Shape;
+        use rustpg_engine::srd::{Ability, Condition, DamageType};
         assert_eq!(action_area("exhales fire in a 60-foot cone").0.map(|a| (a.shape, a.feet)), Some((Shape::Cone, 60)));
         assert_eq!(action_area("acid in a 30-foot line that is 5 feet wide").0.map(|a| (a.shape, a.feet)), Some((Shape::Line, 30)));
         let around = action_area("Each creature within 10 ft. of the dragon must succeed");
@@ -2661,7 +2661,7 @@ mod tests {
             {"name": "Innate Spellcasting", "spellcasting": {"ability": {"index": "cha"}, "dc": 11, "modifier": 0, "spells": [
                 {"name": "Darkness", "level": 2, "usage": {"type": "per day", "times": 1}, "url": "/api/2014/spells/darkness"}]}}]});
         let sc = monster_spellcasting(&m).unwrap();
-        assert_eq!((sc.ability, sc.dc, sc.attack, sc.slots.clone()), (rustpg2d_engine::srd::Ability::Wis, 12, 4, vec![3]));
+        assert_eq!((sc.ability, sc.dc, sc.attack, sc.slots.clone()), (rustpg_engine::srd::Ability::Wis, 12, 4, vec![3]));
         assert_eq!(sc.spells.iter().map(|s| (s.spell.as_str(), s.level, s.innate, s.per_day)).collect::<Vec<_>>(), vec![("sacred-flame", 0, false, 0), ("cure-wounds", 1, false, 0), ("darkness", 2, true, 1)]);
         assert!(monster_spellcasting(&serde_json::json!({"special_abilities": []})).is_none());
     }
@@ -2674,7 +2674,7 @@ mod tests {
 
     #[test]
     fn hit_riders_come_from_the_attack_text() {
-        use rustpg2d_engine::srd::{Ability, Condition, DamageType};
+        use rustpg_engine::srd::{Ability, Condition, DamageType};
         let wolf = hit_riders("Melee Weapon Attack: +4 to hit, reach 5 ft., one target. Hit: 7 (2d4 + 2) piercing damage. If the target is a creature, it must succeed on a DC 11 Strength saving throw or be knocked prone.");
         assert_eq!(wolf.len(), 1);
         assert_eq!((wolf[0].save, wolf[0].dc, wolf[0].condition), (Some(Ability::Str), 11, Some(Condition::Prone)));
@@ -2733,10 +2733,10 @@ mod tests {
     #[test]
     fn a_folder_gets_its_races_and_backgrounds_files() {
         assert_eq!(SRD_COMMIT.len(), 40);
-        let root = std::env::temp_dir().join(format!("rustpg2d-srd-import-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rustpg-srd-import-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("defs")).unwrap();
-        let p = rustpg2d_engine::project::Project { root: root.clone(), config: rustpg2d_engine::project::ProjectConfig::new("Library"), db: Default::default() };
+        let p = rustpg_engine::project::Project { root: root.clone(), config: rustpg_engine::project::ProjectConfig::new("Library"), db: Default::default() };
         p.save_config().unwrap();
         let first = import_into(&fixture(), &root).unwrap();
         assert!(first.contains("5 added"), "{first}");
@@ -2749,7 +2749,7 @@ mod tests {
         // A second run writes the same files, byte for byte.
         assert_eq!((read("defs/races.ron"), read("defs/backgrounds.ron"), read("rules.ron")), (races, bgs, rules));
         let chars = read("defs/characters.ron");
-        let loaded = rustpg2d_engine::project::Project::load(&root).unwrap();
+        let loaded = rustpg_engine::project::Project::load(&root).unwrap();
         assert_eq!((loaded.db.races.len(), loaded.db.backgrounds.len(), loaded.db.characters.len()), (4, 1, 5), "the fixture's five monsters");
         // A project's characters only get the data (the monsters are there already: nothing changes).
         assert_eq!(update_monsters_in(&fixture(), &root).unwrap(), 0);
@@ -2760,7 +2760,7 @@ mod tests {
     #[test]
     fn the_rules_text_comes_from_the_data() {
         let t = rules_text(&fixture()).unwrap();
-        let ids = |l: &[rustpg2d_engine::srd::rules::Entry]| l.iter().map(|e| e.id.clone()).collect::<Vec<_>>();
+        let ids = |l: &[rustpg_engine::srd::rules::Entry]| l.iter().map(|e| e.id.clone()).collect::<Vec<_>>();
         assert_eq!(ids(&t.conditions), ["poisoned", "prone"]);
         assert!(t.conditions[0].text.contains("disadvantage on attack rolls"));
         assert_eq!(ids(&t.damage_types), ["fire", "poison"]);
@@ -2783,26 +2783,26 @@ mod tests {
         // Its attack: the spear, one-handed (the first damage option), melee and thrown.
         let spear = &g.attacks[0];
         assert_eq!((spear.name.as_str(), spear.bonus, spear.dice.as_str(), spear.reach_ft, spear.range_ft, spear.long_ft), ("Spear", 3, "1d6+1", 5, 20, 60));
-        assert_eq!(spear.damage_type, Some(rustpg2d_engine::srd::DamageType::Piercing));
+        assert_eq!(spear.damage_type, Some(rustpg_engine::srd::DamageType::Piercing));
         assert_eq!((g.multiattack, multiattack_count("The captain makes three melee attacks")), (0, 3));
         // Written as the engine reads them, and the same as the built-in guard.
-        let out = std::env::temp_dir().join(format!("rustpg2d_npcs_{}.ron", std::process::id()));
+        let out = std::env::temp_dir().join(format!("rustpg_npcs_{}.ron", std::process::id()));
         assert_eq!(write_npcs(&fixture(), &out).unwrap(), 2);
-        let back: Vec<rustpg2d_engine::srd::StatBlock> = ron::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+        let back: Vec<rustpg_engine::srd::StatBlock> = ron::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
         let _ = std::fs::remove_file(&out);
         assert_eq!(back, t);
-        assert_eq!(Some(&back[1]), rustpg2d_engine::srd::npc_template("guard"));
+        assert_eq!(Some(&back[1]), rustpg_engine::srd::npc_template("guard"));
     }
 
     #[test]
     fn monsters_import_as_characters_and_a_second_run_changes_nothing() {
-        use rustpg2d_engine::srd::{FeatureKind, Size};
+        use rustpg_engine::srd::{FeatureKind, Size};
         let data = SrdData::read(&fixture()).unwrap();
         // A hand-made wolf of the library (its look stays) and a templated guard.
         let mut wolf = CharacterDef::fresh("wolf");
         (wolf.max_hp, wolf.appearance.model) = (6, "wolf".into());
         let mut guard = CharacterDef::fresh("town_guard");
-        guard.stats = Some(rustpg2d_engine::srd::StatBlock { template: "guard".into(), hp: 20, ..Default::default() });
+        guard.stats = Some(rustpg_engine::srd::StatBlock { template: "guard".into(), hp: 20, ..Default::default() });
         let mut chars = vec![wolf, guard];
         let (added, updated) = data.import_monsters(&mut chars, true);
         assert_eq!((added, updated), (4, 2), "bandit, guard, werewolf, dragon added; wolf and town_guard updated");
@@ -2835,8 +2835,8 @@ mod tests {
 
     #[test]
     fn spells_import_with_their_mechanics() {
-        use rustpg2d_engine::skills::{Shape, SpellPart as P, SpellRange};
-        use rustpg2d_engine::srd::conditions::{Buff, Condition};
+        use rustpg_engine::skills::{Shape, SpellPart as P, SpellRange};
+        use rustpg_engine::srd::conditions::{Buff, Condition};
         let data = SrdData::read(&fixture()).unwrap();
         let mut spells = Vec::new();
         let (added, updated, story) = data.import_spells(&mut spells);
@@ -2861,7 +2861,7 @@ mod tests {
         assert!(matches!(&get("detect-magic").parts[..], [P::Buff { buff: Buff::Detect { .. } }]));
         assert!(!story.contains(&"detect-magic".to_string()) && !story.contains(&"sleep".to_string()));
         // A second run changes nothing; an existing spell keeps its icon.
-        spells.iter_mut().find(|d| d.id == "light").unwrap().icon = rustpg2d_engine::defs::SpriteRef::new("items", 27);
+        spells.iter_mut().find(|d| d.id == "light").unwrap().icon = rustpg_engine::defs::SpriteRef::new("items", 27);
         let before = spells.clone();
         assert_eq!(data.import_spells(&mut spells).1, 0);
         assert_eq!(spells, before);
@@ -2869,7 +2869,7 @@ mod tests {
 
     #[test]
     fn classes_import_with_their_levels_features_and_subclasses() {
-        use rustpg2d_engine::classes::{ClassTraits, FeatureChoice, FeatureEffect, FightingStyle, HeroClass};
+        use rustpg_engine::classes::{ClassTraits, FeatureChoice, FeatureEffect, FightingStyle, HeroClass};
         let data = SrdData::read(&fixture()).unwrap();
         let mut classes = Vec::new();
         let (added, updated, unmapped) = data.import_classes(&mut classes);
@@ -2897,19 +2897,19 @@ mod tests {
         assert!(w.number(1, "spellcasting.spell_slots_level_1") >= 2, "the slots for the spells item");
         // The features that act: a fighter's Second Wind and Action Surge with their resources, a
         // rogue's Sneak Attack, Cunning Action and Uncanny Dodge.
-        let abilities = rustpg2d_engine::srd::Abilities::default();
+        let abilities = rustpg_engine::srd::Abilities::default();
         let t2 = ClassTraits::of(f, 2, &hc);
         let acts: Vec<&str> = t2.acts.iter().map(|a| a.id.as_str()).collect();
         assert_eq!(acts, ["second-wind", "action-surge"]);
         assert_eq!((t2.resource_max(f, "second-wind", &abilities), t2.resource_max(f, "action-surge", &abilities)), (Some(1), Some(1)));
-        assert_eq!(t2.recharge("action-surge"), rustpg2d_engine::classes::Recharge::ShortRest);
+        assert_eq!(t2.recharge("action-surge"), rustpg_engine::classes::Recharge::ShortRest);
         assert!(ClassTraits::of(f, 1, &hc).resource_max(f, "action-surge", &abilities).is_none(), "action surge comes at 2");
         let rt = ClassTraits::of(r, 5, &HeroClass { class: "rogue".into(), ..Default::default() });
         assert!(rt.riders.contains(&FeatureEffect::SneakAttack) && rt.riders.contains(&FeatureEffect::ReactionHalveDamage), "{:?}", rt.riders);
         assert_eq!(rt.acts.iter().filter(|a| a.id.starts_with("cunning-action")).count(), 3);
         // The wizard casts with INT from a spellbook; a fighter doesn't cast.
         let sc = w.spellcasting.clone().expect("the wizard casts");
-        assert_eq!((sc.ability, sc.kind, sc.ritual), (rustpg2d_engine::srd::Ability::Int, rustpg2d_engine::classes::CasterKind::Spellbook, true));
+        assert_eq!((sc.ability, sc.kind, sc.ritual), (rustpg_engine::srd::Ability::Int, rustpg_engine::classes::CasterKind::Spellbook, true));
         assert!(f.spellcasting.is_none());
         // A second run changes nothing.
         let before = classes.clone();
@@ -2920,9 +2920,9 @@ mod tests {
 
     #[test]
     fn magic_items_import_with_their_rules_and_a_second_run_changes_nothing() {
-        use rustpg2d_engine::classes::{BonusTo, FeatureEffect};
-        use rustpg2d_engine::defs::*;
-        use rustpg2d_engine::srd::magic_items::Rarity;
+        use rustpg_engine::classes::{BonusTo, FeatureEffect};
+        use rustpg_engine::defs::*;
+        use rustpg_engine::srd::magic_items::Rarity;
         let data = SrdData::read(&fixture()).unwrap();
         let mut sword = ItemDef::fresh("iron_sword");
         (sword.name, sword.icon) = ("Iron Sword".into(), SpriteRef::new("icons_3d", 4));
@@ -2931,7 +2931,7 @@ mod tests {
         (potion.name, potion.consumable) = ("Red Potion".into(), true);
         let mut items = vec![sword, potion];
         data.import_equipment(&mut items, true, &[]);
-        let spells: Vec<rustpg2d_engine::skills::SpellDef> = ["magic-missile", "cure-wounds"].iter().map(|id| rustpg2d_engine::skills::SpellDef::fresh(id)).collect();
+        let spells: Vec<rustpg_engine::skills::SpellDef> = ["magic-missile", "cure-wounds"].iter().map(|id| rustpg_engine::skills::SpellDef::fresh(id)).collect();
         let (added, updated, story) = data.import_magic_items(&mut items, &spells, true, &[]);
         // 12 entries: the potion of healing (variants), the +1 weapon and the scroll aren't items; the
         // common potion of healing is the library's potion; six ready-made +1 items, two silvered.
@@ -2949,7 +2949,7 @@ mod tests {
         // The library's potion keeps its name and gets the healing; the greater one is new.
         let p = get("potion");
         assert_eq!((p.name.as_str(), p.srd.as_str(), p.use_on), ("Red Potion", "potion-of-healing-common", UseTarget::Choose));
-        assert!(matches!(&p.magic.unwrap().use_parts[0], rustpg2d_engine::skills::SpellPart::Heal { by_level } if by_level[0].1 == "2d4 + 2"));
+        assert!(matches!(&p.magic.unwrap().use_parts[0], rustpg_engine::skills::SpellPart::Heal { by_level } if by_level[0].1 == "2d4 + 2"));
         assert_eq!(get("potion-of-healing-greater").cost_cp, 15_000);
         // A flaming longsword is the library's sword made magic (its look kept).
         let ft = get("flame-tongue");
@@ -2973,7 +2973,7 @@ mod tests {
 
     #[test]
     fn equipment_imports_with_the_srd_rules_and_a_second_run_changes_nothing() {
-        use rustpg2d_engine::defs::*;
+        use rustpg_engine::defs::*;
         let data = SrdData::read(&fixture()).unwrap();
         // A library's iron sword and chainmail stand for the longsword and chain mail; its coin is gold.
         let mut sword = ItemDef::fresh("iron_sword");
@@ -3011,7 +3011,7 @@ mod tests {
         // The burglar's pack unpacks what the data has of it (a backpack, candles, a lantern, rations).
         let pack = get(&items, "burglars-pack");
         assert!(pack.consumable && pack.description.contains("5 × Candle"), "{}", pack.description);
-        let gives: Vec<(String, u32)> = pack.on_use[0].actions.iter().filter_map(|a| match a { rustpg2d_engine::events::Action::GiveItem { item, count } => Some((item.clone(), *count)), _ => None }).collect();
+        let gives: Vec<(String, u32)> = pack.on_use[0].actions.iter().filter_map(|a| match a { rustpg_engine::events::Action::GiveItem { item, count } => Some((item.clone(), *count)), _ => None }).collect();
         assert_eq!(gives, vec![("backpack".to_string(), 1), ("candle".into(), 5), ("lantern-hooded".into(), 1), ("rations-1-day".into(), 5)]);
         assert!(get(&items, "lantern-hooded").light.is_some() && get(&items, "backpack").bag_slots == 6);
         // A second run changes nothing; an icon a project gave an imported item stays.

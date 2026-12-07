@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::render::{Assets, Overview};
+use rustpg_engine::map::Map;
+use rustpg_engine::render::{Assets, Overview};
 
 /// Everything on a map that isn't tile data (the map file's own RON part).
-pub type Objects = rustpg2d_engine::map::MapObjects;
+pub type Objects = rustpg_engine::map::MapObjects;
 
 pub enum Edit {
     Collision { changes: Vec<(u32, u32, u8, u8)> },
@@ -16,7 +16,7 @@ pub enum Edit {
     /// Decorations added and removed; `at`: where the removed ones stood in the list before
     /// (ascending, one each; empty = not known), so that undoing puts them back in their
     /// places and the map's file is byte for byte as it was.
-    Decor { added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, at: Vec<usize> },
+    Decor { added: Vec<rustpg_engine::decor::Decor>, removed: Vec<rustpg_engine::decor::Decor>, at: Vec<usize> },
     Objects { before: Box<Objects>, after: Box<Objects>, tag: &'static str, time: Instant },
     /// Whole-map replacement (resize, layer add/remove).
     Map { before: Box<Map>, after: Box<Map> },
@@ -183,7 +183,7 @@ impl MapDoc {
 
     /// Places a structure with its top-left corner at tile `(x, y)` as one undo step. Returns
     /// the uids of the entities it added.
-    pub fn place_structure(&mut self, def: &rustpg2d_engine::defs::StructureDef, x: i32, y: i32, assets: &Assets) -> Vec<u32> {
+    pub fn place_structure(&mut self, def: &rustpg_engine::defs::StructureDef, x: i32, y: i32, assets: &Assets) -> Vec<u32> {
         self.end_stroke();
         let before = Objects::of(&self.map);
         self.place_recorded(def, x, y, before, "structure", assets)
@@ -193,22 +193,22 @@ impl MapDoc {
     /// decorations and entities whose feet are inside (the ones `StructureDef::capture`
     /// copies) and the collision overrides (back to automatic). Zones stay.
     pub fn clear_region(&mut self, rect: (u32, u32, u32, u32), assets: &Assets) {
-        use rustpg2d_engine::defs::StructureDef;
+        use rustpg_engine::defs::StructureDef;
         self.end_stroke();
         let before = Objects::of(&self.map);
         let (x, y, w, h) = rect;
-        let ts = rustpg2d_engine::project::TILE_SIZE as f32;
+        let ts = rustpg_engine::project::TILE_SIZE as f32;
         let r = gfx::math::Rect::new(x as f32 * ts, y as f32 * ts, w as f32 * ts, h as f32 * ts);
         self.map.entities.retain(|e| !(e.x >= r.x && e.x < r.right() && e.y >= r.y && e.y < r.bottom()));
         let n = (w * h) as usize;
-        let cells = (n as u32 * rustpg2d_engine::ground::CELLS * rustpg2d_engine::ground::CELLS) as usize;
+        let cells = (n as u32 * rustpg_engine::ground::CELLS * rustpg_engine::ground::CELLS) as usize;
         let blank = StructureDef { w, h, ground: vec![StructureDef::CLEAR_GROUND; cells], clear: vec![1; n], collision: vec![StructureDef::COLLISION_AUTO; n], ..Default::default() };
         self.place_recorded(&blank, x as i32, y as i32, before, "clear", assets);
     }
 
     /// Places `def` and records the ground, decoration, collision and object changes since
     /// `before` as one `Edit::Group`.
-    fn place_recorded(&mut self, def: &rustpg2d_engine::defs::StructureDef, x: i32, y: i32, before: Objects, tag: &'static str, assets: &Assets) -> Vec<u32> {
+    fn place_recorded(&mut self, def: &rustpg_engine::defs::StructureDef, x: i32, y: i32, before: Objects, tag: &'static str, assets: &Assets) -> Vec<u32> {
         let p = def.place(&mut self.map, x, y);
         let mut group: Vec<Edit> = Vec::new();
         if !p.ground.is_empty() {
@@ -317,7 +317,7 @@ impl MapDoc {
     /// put into a wall).
     /// `at`: where the removed decorations stood before (see [`Edit::Decor`]; empty: not known).
     #[allow(clippy::too_many_arguments)]
-    pub fn record_build(&mut self, cells: Vec<(i32, i32, u8)>, new: u8, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, at: Vec<usize>, before: Option<Objects>, assets: &Assets) {
+    pub fn record_build(&mut self, cells: Vec<(i32, i32, u8)>, new: u8, added: Vec<rustpg_engine::decor::Decor>, removed: Vec<rustpg_engine::decor::Decor>, at: Vec<usize>, before: Option<Objects>, assets: &Assets) {
         self.end_stroke();
         let mut group = Vec::new();
         if !cells.is_empty() {
@@ -340,12 +340,12 @@ impl MapDoc {
     }
 
     /// Records decorations already added to / removed from the map as one undo step.
-    pub fn record_decor(&mut self, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>) {
+    pub fn record_decor(&mut self, added: Vec<rustpg_engine::decor::Decor>, removed: Vec<rustpg_engine::decor::Decor>) {
         self.record_decor_at(added, removed, Vec::new());
     }
 
     /// [`Self::record_decor`] knowing where the removed ones stood (see [`Edit::Decor`]).
-    pub fn record_decor_at(&mut self, added: Vec<rustpg2d_engine::decor::Decor>, removed: Vec<rustpg2d_engine::decor::Decor>, at: Vec<usize>) {
+    pub fn record_decor_at(&mut self, added: Vec<rustpg_engine::decor::Decor>, removed: Vec<rustpg_engine::decor::Decor>, at: Vec<usize>) {
         if added.is_empty() && removed.is_empty() {
             return;
         }
@@ -356,7 +356,7 @@ impl MapDoc {
 
     /// The overview pixels of the tiles holding these cells.
     fn ground_overview(&mut self, assets: &Assets, cells: impl Iterator<Item = (i32, i32)>) {
-        let n = rustpg2d_engine::ground::CELLS as i32;
+        let n = rustpg_engine::ground::CELLS as i32;
         let tiles: std::collections::BTreeSet<(i32, i32)> = cells.map(|(x, y)| (x.div_euclid(n), y.div_euclid(n))).collect();
         for (x, y) in tiles {
             if self.map.in_bounds(x, y) {
@@ -384,7 +384,7 @@ impl MapDoc {
 
 /// Removes the first decoration equal to `d` (decorations have no ids). The others keep their
 /// order: undone, it goes back to its place and the map's file is as it was.
-pub fn remove_one(list: &mut Vec<rustpg2d_engine::decor::Decor>, d: &rustpg2d_engine::decor::Decor) -> bool {
+pub fn remove_one(list: &mut Vec<rustpg_engine::decor::Decor>, d: &rustpg_engine::decor::Decor) -> bool {
     match list.iter().position(|x| x == d) {
         Some(i) => {
             list.remove(i);
@@ -397,10 +397,10 @@ pub fn remove_one(list: &mut Vec<rustpg2d_engine::decor::Decor>, d: &rustpg2d_en
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::entity::{EntityInstance, EntityKind};
+    use rustpg_engine::entity::{EntityInstance, EntityKind};
 
     fn assets() -> Assets {
-        Assets::empty(rustpg2d_engine::project::TILE_SIZE as f32)
+        Assets::empty(rustpg_engine::project::TILE_SIZE as f32)
     }
 
     #[test]
@@ -491,7 +491,7 @@ mod tests {
 
     #[test]
     fn placing_a_structure_is_one_undo_step() {
-        use rustpg2d_engine::decor::{Decor, DecorLayer};
+        use rustpg_engine::decor::{Decor, DecorLayer};
         let a = assets();
         let mut src = Map::new("s", 4, 4);
         let wood = src.material_value("wood").unwrap();
@@ -502,10 +502,10 @@ mod tests {
         for x in 0..3 {
             src.decor.push(Decor { def: wall, x: x * 32 + 16, y: 32, flip: false, state: 0, layer: DecorLayer::Sorted });
         }
-        src.set_collision(1, 1, rustpg2d_engine::map::CollisionOverride::Walkable);
+        src.set_collision(1, 1, rustpg_engine::map::CollisionOverride::Walkable);
         let uid = src.alloc_uid();
         src.entities.push(EntityInstance::new(uid, EntityKind::Prop, "barrel", 48.0, 63.0));
-        let def = rustpg2d_engine::defs::StructureDef::capture(&src, "s", "S", (0, 0, 3, 2), true);
+        let def = rustpg_engine::defs::StructureDef::capture(&src, "s", "S", (0, 0, 3, 2), true);
 
         let mut d = MapDoc::new(Map::new("t", 8, 8), &a);
         let tree = d.map.decor_slot("tree");
@@ -521,14 +521,14 @@ mod tests {
         d.redo(&a);
         assert_eq!(d.map.entities.len(), 1);
         assert_eq!(d.map.material_of(d.map.ground.get(2 * 4, 3 * 4 + 5)), Some("wood"));
-        assert_eq!(d.map.collision_at(3, 4), rustpg2d_engine::map::CollisionOverride::Walkable);
+        assert_eq!(d.map.collision_at(3, 4), rustpg_engine::map::CollisionOverride::Walkable);
     }
 
     #[test]
     fn cut_and_paste_a_region() {
-        use rustpg2d_engine::decor::{Decor, DecorLayer};
-        use rustpg2d_engine::defs::StructureDef;
-        use rustpg2d_engine::map::CollisionOverride;
+        use rustpg_engine::decor::{Decor, DecorLayer};
+        use rustpg_engine::defs::StructureDef;
+        use rustpg_engine::map::CollisionOverride;
         let a = assets();
         let mut d = MapDoc::new(Map::new("t", 10, 10), &a);
         let grass = d.map.material_value("grass").unwrap();

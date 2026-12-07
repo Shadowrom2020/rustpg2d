@@ -3,10 +3,10 @@
 //! the keeper marks the keeper, a right-click there walks to the tile in front and talks to them,
 //! and E from that tile reaches them across it: one rule (`Game::talked_across`).
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Arrival, Game, StartOptions};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Arrival, Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 

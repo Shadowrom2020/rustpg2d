@@ -228,7 +228,7 @@ mod ui_tests {
         h.run();
         // Off: the set-up names the port it would listen on.
         h.get_by_label("It is off.");
-        assert!(h.query_all_by_label_contains("claude mcp add --transport http rustpg2d http://127.0.0.1:").next().is_some());
+        assert!(h.query_all_by_label_contains("claude mcp add --transport http rustpg http://127.0.0.1:").next().is_some());
         // Started, it says where it listens, and the set-ups name that address.
         h.state_mut().ws.mcp.start(0).unwrap();
         h.run();
@@ -259,10 +259,10 @@ mod ui_tests {
     #[test]
     fn every_program_gets_a_set_up_that_names_the_address() {
         let url = "http://127.0.0.1:7743/mcp";
-        assert_eq!(Client::ClaudeCode.setup(url), "claude mcp add --transport http rustpg2d http://127.0.0.1:7743/mcp");
+        assert_eq!(Client::ClaudeCode.setup(url), "claude mcp add --transport http rustpg http://127.0.0.1:7743/mcp");
         for client in [Client::Cursor, Client::Desktop] {
             let v: serde_json::Value = serde_json::from_str(&client.setup(url)).expect("the set-up is JSON");
-            assert!(v["mcpServers"]["rustpg2d"].is_object());
+            assert!(v["mcpServers"]["rustpg"].is_object());
             assert!(client.setup(url).contains(url));
         }
         assert!(Client::ALL.iter().all(|c| Client::named(c.name()) == Some(*c)));

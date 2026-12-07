@@ -1,5 +1,5 @@
-"""Ambience loops, footsteps, UI sounds and spell sounds for R(ust)PG2D's example and starter
-library (synthesized, mono 44.1 kHz). Everything here is made for R(ust)PG2D (MIT License, like
+"""Ambience loops, footsteps, UI sounds and spell sounds for R(ust)PG's example and starter
+library (synthesized, mono 44.1 kHz). Everything here is made for R(ust)PG (MIT License, like
 the example project).
 
 Usage: python3 scripts/sounds/make_sounds.py OUT_DIR [NAME...] (numpy; ffmpeg with libvorbis for

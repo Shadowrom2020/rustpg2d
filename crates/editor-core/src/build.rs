@@ -11,12 +11,12 @@
 use std::collections::BTreeSet;
 
 use gfx::prelude::{vec2, Rect, Vec2};
-use rustpg2d_engine::decor::{Decor, DecorLayer, DecorLook};
-use rustpg2d_engine::defs::{BuildingShape, Chimney, Database, Join, Opening, PropDef, Ridge, RoofKind, SpriteRef, WallSide};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::render::iso;
-use rustpg2d_engine::entity::Facing;
+use rustpg_engine::decor::{Decor, DecorLayer, DecorLook};
+use rustpg_engine::defs::{BuildingShape, Chimney, Database, Join, Opening, PropDef, Ridge, RoofKind, SpriteRef, WallSide};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::Map;
+use rustpg_engine::render::iso;
+use rustpg_engine::entity::Facing;
 
 use crate::workspace::Workspace;
 
@@ -106,9 +106,9 @@ pub fn decor_rect(p: &PropDef, d: &Decor) -> Rect {
     Rect::new(d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
 }
 
-/// Scenery `d` of building prop `p` as the engine places it ([`rustpg2d_engine::building::Placed`]).
-fn placed<'a>(p: &'a PropDef, shape: &'a BuildingShape, d: &Decor) -> rustpg2d_engine::building::Placed<'a> {
-    rustpg2d_engine::building::Placed { shape, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing: if p.turns() { d.facing() } else { Facing::Down } }
+/// Scenery `d` of building prop `p` as the engine places it ([`rustpg_engine::building::Placed`]).
+fn placed<'a>(p: &'a PropDef, shape: &'a BuildingShape, d: &Decor) -> rustpg_engine::building::Placed<'a> {
+    rustpg_engine::building::Placed { shape, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing: if p.turns() { d.facing() } else { Facing::Down } }
 }
 
 /// Which ways a wall piece with footprint `r` runs: east to west (it has a south face), north to
@@ -332,7 +332,7 @@ pub fn house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, closed: &
             }
         }
     }
-    let chimneys = style.chimneys.first().map(|c| vec![rustpg2d_engine::defs::Chimney { at: [w * 0.75, d / 2.0], ..c.clone() }]).unwrap_or_default();
+    let chimneys = style.chimneys.first().map(|c| vec![rustpg_engine::defs::Chimney { at: [w * 0.75, d / 2.0], ..c.clone() }]).unwrap_or_default();
     BuildingShape { openings, chimneys, height: style.height + STOREY * (storeys - 1) as f32, joins: Vec::new(), walls: true, ..style.clone() }
 }
 
@@ -345,10 +345,10 @@ fn room_doorway(h: f32, on_edge: bool) -> Opening {
 }
 
 /// The shape of a round room in rectangle `r` (world pixels) with walls in the look of wall prop
-/// `wall`: its picture, as high as its block (else [`rustpg2d_engine::building::ROOM_HEIGHT`]),
-/// [`rustpg2d_engine::building::ROOM_WALL`] thick, a doorway to the south.
+/// `wall`: its picture, as high as its block (else [`rustpg_engine::building::ROOM_HEIGHT`]),
+/// [`rustpg_engine::building::ROOM_WALL`] thick, a doorway to the south.
 pub fn round_room_shape(wall: &PropDef, r: Rect, ts: f32) -> BuildingShape {
-    use rustpg2d_engine::building::{ROOM_HEIGHT, ROOM_WALL};
+    use rustpg_engine::building::{ROOM_HEIGHT, ROOM_WALL};
     let h = if wall.block > 0.0 { wall.block } else { ROOM_HEIGHT };
     let middle = r.x + r.w / 2.0;
     let on_edge = (middle / ts - (middle / ts).round()).abs() < 0.01;
@@ -1006,7 +1006,7 @@ impl Workspace {
         }
         // A door put into a wall closes its edge like the piece it took the place of.
         for e in doc.map.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
-            use rustpg2d_engine::entity::Facing;
+            use rustpg_engine::entity::Facing;
             if !self.project.db.prop(&e.def).is_some_and(|p| p.door) {
                 continue;
             }
@@ -1113,7 +1113,7 @@ impl Workspace {
                 doc.map.decor.remove(hit.index);
                 let uid = doc.map.alloc_uid();
                 let mut e = EntityInstance::new(uid, EntityKind::Prop, &dp.id, old.x as f32, old.y as f32);
-                e.facing = rustpg2d_engine::decor::turn_facing(old.turn());
+                e.facing = rustpg_engine::decor::turn_facing(old.turn());
                 doc.map.entities.push(e);
                 (format!("Put {} into the wall", dp.name), format!("Put {} into the wall (it opens in play)", dp.name))
             }
@@ -1274,7 +1274,7 @@ impl Workspace {
             doc.map.entities.retain(|e| e.uid != uid);
             if let Some(w) = wall {
                 let mut d = Decor { def: doc.map.decor_slot(&w.id), x: x as i32, y: y as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
-                d.set_turn(rustpg2d_engine::decor::facing_turn(facing));
+                d.set_turn(rustpg_engine::decor::facing_turn(facing));
                 doc.map.decor.push(d);
             }
             self.commit_map(*snap, "Take a door out of the wall");
@@ -1425,7 +1425,7 @@ impl Workspace {
             b.openings.push(Opening { side, at, picture, size, sill, ..Default::default() });
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&label);
         Ok(match side {
             WallSide::East => format!("A {what} on the east wall, {at} pixels from its north end"),
@@ -1458,7 +1458,7 @@ impl Workspace {
             b.openings.push(o);
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&label);
         Ok(format!("A {what} at {angle} degrees round the wall (0 = south, 90 = east)"))
     }
@@ -1551,7 +1551,7 @@ impl Workspace {
             new.solid = true;
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&format!("{name} from measurements"));
         Ok(format!("{name} is a {} of {} x {} pixels, {} high", if building { "building" } else { "box" }, new.hitbox[0], new.hitbox[1], h.round()))
     }
@@ -1589,7 +1589,7 @@ impl Workspace {
             return Err(format!("{name} already looks like {other}"));
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&format!("Give {name} the look of {other}"));
         Ok(format!("{name} looks like {other} now (its footprint, ridge and openings' places are its own)"))
     }
@@ -1627,7 +1627,7 @@ impl Workspace {
             b.chimneys.push(Chimney { at: point, picture, size, rise });
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&label);
         Ok(format!("A chimney on the roof, {} pixels from the west and {} from the north", point[0], point[1]))
     }
@@ -1639,7 +1639,7 @@ mod tests {
 
     #[test]
     fn windows_go_onto_the_wall_piece_clicked_and_turn_from_wall_to_wall() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-windows-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-windows-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1702,7 +1702,7 @@ mod tests {
     /// take them out; each is one step.
     #[test]
     fn round_houses_and_rooms_are_built_by_commands_and_opened_by_angle() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-round-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-round-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1766,7 +1766,7 @@ mod tests {
         assert!(said.contains("round room of 5x5 tiles ('round_room_1'"), "{said}");
         let room = ws.project.db.prop("round_room_1").unwrap().clone();
         let rb = room.building.clone().unwrap();
-        assert!(rb.is_room() && rb.room_wall == rustpg2d_engine::building::ROOM_WALL && rb.height == 48.0 && rb.wall.sheet == "block_stone");
+        assert!(rb.is_room() && rb.room_wall == rustpg_engine::building::ROOM_WALL && rb.height == 48.0 && rb.wall.sheet == "block_stone");
         assert_eq!(room.hitbox, [160.0, 160.0]);
         assert_eq!(rb.openings.iter().map(|o| (o.angle, o.sill, o.size)).collect::<Vec<_>>(), vec![(0.0, 0.0, [48.0, 40.0])]);
         let cell = |ws: &Workspace, tx: f32, ty: f32| ws.doc.as_ref().unwrap().map.ground.get((tx * 4.0) as i32, (ty * 4.0) as i32);
@@ -1859,7 +1859,7 @@ mod tests {
 
     #[test]
     fn a_chimney_is_added_like_the_last_where_the_ridge_has_room() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-chimney-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-chimney-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1873,9 +1873,9 @@ mod tests {
         let c = chimneys(&ws)[0].clone();
         assert_eq!((c.at, c.picture.is_empty(), c.size, c.rise), ([80.0, 60.0], true, [14.0, 14.0], 14.0));
         // One with a picture of its own: the next is like it, where the ridge has the most room.
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["chimneys"][0] = serde_json::json!({"at": [140.0, 70.0], "picture": {"sheet": "walls", "frame": 25}, "size": [12.0, 16.0], "rise": 20.0});
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         ws.history_frame(None);
@@ -1883,10 +1883,10 @@ mod tests {
         assert_eq!((c.at, c.picture.sheet.as_str(), c.picture.frame, c.size, c.rise), ([67.0, 70.0], "walls", 25, [12.0, 16.0], 20.0));
         assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Add a chimney to Cottage"));
         // A ridge north to south: along y.
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["ridge"] = serde_json::json!("NorthSouth");
         value["building"]["chimneys"] = serde_json::json!([]);
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         assert_eq!(chimneys(&ws)[0].at, [76.0, 64.0]);
@@ -1894,9 +1894,9 @@ mod tests {
         ws.undo();
         assert!(chimneys(&ws).is_empty(), "one step");
         // The first chimney of a building with a wall picture is built of it (never plain grey).
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["wall"] = serde_json::json!({"sheet": "walls", "frame": 3});
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         let c = chimneys(&ws)[0].clone();
@@ -1906,7 +1906,7 @@ mod tests {
 
     #[test]
     fn a_buildings_door_and_window_are_added_and_its_ridge_turned_one_step_each() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-openings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-openings-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1938,9 +1938,9 @@ mod tests {
         assert_eq!(opening_place(&[], [128.0, 128.0], 24.0, false), (WallSide::South, 64.0));
         assert_eq!(building_line(ws.project.db.prop("cottage").unwrap()).as_deref(), Some("Gable:160x128:2/1/0"));
         // The ridge turned by number, as the form does: a step of its own.
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["ridge"] = serde_json::json!("NorthSouth");
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         assert_eq!(shape(&ws).ridge, Ridge::NorthSouth);
         let labels: Vec<&str> = ws.timeline.done.iter().map(|c| c.label.as_str()).collect();
@@ -1962,7 +1962,7 @@ mod tests {
 
     #[test]
     fn an_opening_is_put_where_clicked_and_a_buildings_look_is_copied() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-look-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-look-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

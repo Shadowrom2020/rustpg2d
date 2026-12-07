@@ -198,6 +198,26 @@ own, both are released as 0.40.0.
 - **Nobody is talked to through a wall:** *E* reaches across a counter or a stall (a solid that is
   not marked high) but no longer through a wall; someone behind a round room's wall is reached
   through its doorway.
+- **Quest markers go with the interface:** the golden markers over quest targets, the arrows at the
+  screen's edge and the **!** over quest givers are no longer drawn while the interface is hidden
+  (H, a script's `hide_ui()`, a cut-scene); `status` has `marks_shown=`.
+- **Shift+Tab goes to the previous tab:** in the shop, the creator's store, the fight's action bar, travel
+  and every window with tabs Shift+Tab stepped on like Tab. Tab with Shift held is now *Previous tab*
+  (and not *Next tab*), until the player gives that action a key of its own; the Controls page shows
+  it as Shift+Tab.
+- **Esc breaks the aim in a fight:** while choosing a target or a tile for an attack, a spell or a class
+  action Esc cancels the aim and no longer opens the pause menu on top of it (the aim stayed); Esc with
+  nothing aimed opens the menu as before.
+- **The fishing window's hint no longer overlaps its bars:** while reeling in, the hint line sat on the
+  *Reeled* bar; the panel is laid out from the frame's inset and the hint's measured lines (it grows
+  by a line when a translation wraps).
+- **A mirrored building's door is picked where it is drawn:** the pointer, a click and the drawing order
+  still used the unmirrored shape of a building placed mirrored (its door was found on the wall that
+  is no longer there); they, and the window lights hidden behind it, follow the mirror now.
+- **A bed wakes the hero at the minute it said:** *Sleep for 8 hours, until 06:10?* and *Sleep until
+  07:00?* counted their hours when the question was asked, and the minutes it stood open (the clock
+  runs meanwhile) came on top: the hero woke a few minutes late. The wake-up is fixed when the
+  bed asks, to the minute the question names.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
@@ -252,6 +272,11 @@ own, both are released as 0.40.0.
   script `mapbuild room WALL FLOOR round`, `mapbuild house LOOK N round [cone|dome|flat]` and
   `prop add door|window [ANGLE]`. A prop's workshop drags the openings round the ring, has an apex
   handle for a cone or dome roof and draws a round building's outline as its ellipse.
+- **A round room's doorway lets the hero through:** the Build tool's (and `map.room … round`'s) round
+  room floors the tiles at its doorway and the one in front of it, which the ellipse left bare (on a
+  map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
+  is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
+  a tile caught on its posts).
 
 ### Example
 - **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the

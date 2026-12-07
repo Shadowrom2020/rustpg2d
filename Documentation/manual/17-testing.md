@@ -197,6 +197,7 @@ barks=[who:line …]
 barks_shown=true|false (the speech bubbles are drawn: false while the player has hidden the interface with H; a script's hide_ui() and a cut-scene keep them)
 ambience=[sound:loudness …]
 friends=[Name:points …]
+marks_shown=true|false (the quest markers and the `!` over quest givers are drawn: false while the interface is hidden, with H, `hide_ui()` or in a cut-scene, and while Options > Quest markers is off)
 markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in
 sounds=)
 numbers=[3 6! -2 miss …]

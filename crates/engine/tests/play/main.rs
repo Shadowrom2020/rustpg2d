@@ -17,6 +17,7 @@
 
 mod common;
 
+mod aim_escape;
 mod bad_data;
 mod barks;
 mod bestiary;
@@ -38,6 +39,7 @@ mod intro;
 mod lit_panes;
 mod long_fight;
 mod map_key;
+mod mirrored_door;
 mod on_top;
 mod own_language;
 mod plugin_keys;
@@ -46,6 +48,7 @@ mod roadside;
 mod save_round_trip;
 mod save_while_loading;
 mod scaling;
+mod tab_keys;
 mod traps;
 mod travel;
 mod units;

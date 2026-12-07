@@ -103,10 +103,17 @@ impl Game {
         out
     }
 
+    /// Whether the quest markers (the targets' diamonds and arrows, the `!` over quest givers) are
+    /// drawn: switched on in the options, and not while the interface is hidden (H, `hide_ui()`,
+    /// a cut-scene) -- they are part of it.
+    pub(super) fn quest_marks_shown(&self) -> bool {
+        self.settings.quest_markers && !self.on_title() && !self.cutscene_active() && !self.ui_hidden
+    }
+
     /// The markers in the world (screen space, over the world; `cam` = the world's camera):
     /// bobbing over targets on screen, arrows at the screen's edge for the others.
     pub(super) fn draw_quest_markers(&self, cam: &Camera2D) {
-        if !self.settings.quest_markers || self.on_title() || self.cutscene_active() {
+        if !self.quest_marks_shown() {
             return;
         }
         let markers = self.quest_markers();

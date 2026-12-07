@@ -1324,7 +1324,8 @@ planned through); rooms have no fade, no door picking, no lit windows, no contac
 off the ink map (a round building is drawn there as its ellipse, *Auto* a tower). A building placed
 mirrored is drawn with width and depth swapped about its middle, and its hitbox is too
 (`DecorLook::rect_at`, `Placed::footprint`; before 0.40 the hitbox wasn't, and the hero walked into
-a mirrored house's wall). Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
+a mirrored house's wall); so are its door under the pointer, the order it is drawn in and the lit windows' cover
+(`Placed::sight_at` / `hides_at`: the mirror is the swap of x and y about the middle, which keeps the line of sight). Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
 pose's scene, turned so their handle lies on the hand's grip axis. Unrigged models with a rig
 template (`ModelDef.rig`) are fitted when they load (`Model::fit_rig`): the mesh is turned, the
 template's joints are stretched from the template mesh's bounds over the model's (per axis) plus

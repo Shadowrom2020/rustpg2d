@@ -822,6 +822,9 @@ pub struct Game {
     hud_parts: std::cell::RefCell<Vec<Rect>>,
     sleeping: Option<furniture::Sleeping>,
     bed: Option<u32>,
+    /// When the bed's question promised the hero would wake (the world's total hours, to the
+    /// minute the question printed): the minutes the question stood open don't come on top.
+    bed_wake: Option<f64>,
     /// The furniture question waiting for its answer, and furniture being used after it.
     furniture_ask: Option<housing::FurnitureAsk>,
     furniture_use: Option<u32>,
@@ -1118,6 +1121,7 @@ impl Game {
             hud_parts: Default::default(),
             sleeping: None,
             bed: None,
+            bed_wake: None,
             furniture_ask: None,
             furniture_use: None,
             npc_doors: Vec::new(),
@@ -2771,7 +2775,7 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open();
+        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
             if let Fade::In { t } = &mut self.fade {
@@ -4387,6 +4391,11 @@ impl Game {
             let hitbox = prop.map(|p| if p.turns() { p.hitbox_facing(d.facing()) } else { p.hitbox });
             let print = match (prop, hitbox) {
                 (Some(p), Some(hb)) if p.block > 0.0 => block_print(feet, hb),
+                // (A building placed mirrored is boxed as it is drawn: width and depth swapped about its middle.)
+                (Some(p), Some(_)) if d.flip && p.building.is_some() && self.loaded.decor_looks.get(d.def as usize).is_some() => {
+                    let r = self.loaded.decor_looks[d.def as usize].rect_at(d);
+                    footprint(vec2(r.0 + r.2 / 2.0, r.1 + r.3), Some([r.2, r.3]))
+                }
                 _ => footprint(feet, hitbox),
             };
             // (A round room stands as its sectors, each in the order by its own piece of wall.)

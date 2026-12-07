@@ -1357,7 +1357,7 @@ the back right behind them (from the side too), and facing up the back drawn ove
 
 E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
-from that moment whatever the hour, and the sleep is a [long rest](#rests) (HP and spell slots,
+from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
 and `long_rest()`; enemies due to respawn return, scheduled villagers are at their new places,
 crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
@@ -1795,7 +1795,7 @@ points there instead. A target two or more maps away is shown at the exit on the
 the bakery, the door to the village for the forest's cart). A character with a quest to offer
 right now has a golden **!** over its head (talking to it offers the quest).
 
-Players switch them off in *Options › Gameplay › Quest markers*. In the example every quest stage with one place
+Players switch them off in *Options › Gameplay › Quest markers*; they are part of the interface and go with it when it is hidden (H, a script's `hide_ui()`, a cut-scene). In the example every quest stage with one place
 to go has a marker: the chest in the elder's house, the shrine, the rat den, Tilda, the mill's cat,
 the raided cart, Bram, Wren, Pip, Brom, Halvar's locket and the elven herbalist in the Wilds.
 

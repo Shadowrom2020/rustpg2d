@@ -336,11 +336,12 @@ pub fn house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, closed: &
     BuildingShape { openings, chimneys, height: style.height + STOREY * (storeys - 1) as f32, joins: Vec::new(), walls: true, ..style.clone() }
 }
 
-/// A round room's doorway (sill 0: a gap in its ring) in a wall `h` high: 40 px wide, or 56 when
-/// its middle is on a tile's edge (`on_edge`: so a tile's walker fits through on either side),
+/// A round room's doorway (sill 0: a gap in its ring) in a wall `h` high: 48 px wide, or 64 when
+/// its middle is on a tile's edge (`on_edge`: so a walker standing in the middle of the tile on
+/// either side goes through it straight, with room to spare: 20 px wide walkers drift a little),
 /// 40 px high and at least 8 px under the wall's top.
 fn room_doorway(h: f32, on_edge: bool) -> Opening {
-    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 56.0 } else { 40.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: SpriteRef::default() }
+    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: SpriteRef::default() }
 }
 
 /// The shape of a round room in rectangle `r` (world pixels) with walls in the look of wall prop
@@ -793,6 +794,19 @@ impl Workspace {
         let mut made = String::new();
         if let Some(w) = &wall_def {
             let shape = round_room_shape(w, r, ts);
+            // The tiles at the doorway are floored whole, and the one in front of it outside: the
+            // ellipse stops short of them (on a map whose ground is darkness, which is solid, the
+            // hero could not walk out of the doorway).
+            if !floor.is_empty() {
+                let (door_x, door_w) = (r.x + r.w / 2.0, shape.openings.first().map_or(40.0, |o| o.size[0]));
+                let (x0, x1) = (((door_x - door_w / 2.0) / ts).floor() * ts, ((door_x + door_w / 2.0) / ts).ceil() * ts);
+                let (y0, y1) = (r.y + r.h - ts, r.y + r.h + ts);
+                if let Some(doc) = &mut self.doc {
+                    if let Some(v) = doc.map.material_value(floor) {
+                        cells.extend(doc.map.ground.paint_rect((x0, y0), (x1, y1), v));
+                    }
+                }
+            }
             // (One prop for every room of that size and look.)
             let same = self.project.db.props.iter().find(|p| p.id.starts_with("round_room") && p.hitbox == [r.w, r.h] && p.building.as_ref() == Some(&shape)).map(|p| p.id.clone());
             let id = match same {
@@ -1754,18 +1768,22 @@ mod tests {
         let rb = room.building.clone().unwrap();
         assert!(rb.is_room() && rb.room_wall == rustpg2d_engine::building::ROOM_WALL && rb.height == 48.0 && rb.wall.sheet == "block_stone");
         assert_eq!(room.hitbox, [160.0, 160.0]);
-        assert_eq!(rb.openings.iter().map(|o| (o.angle, o.sill, o.size)).collect::<Vec<_>>(), vec![(0.0, 0.0, [40.0, 40.0])]);
+        assert_eq!(rb.openings.iter().map(|o| (o.angle, o.sill, o.size)).collect::<Vec<_>>(), vec![(0.0, 0.0, [48.0, 40.0])]);
         let cell = |ws: &Workspace, tx: f32, ty: f32| ws.doc.as_ref().unwrap().map.ground.get((tx * 4.0) as i32, (ty * 4.0) as i32);
         let floor = ws.doc.as_ref().unwrap().map.materials.iter().position(|m| m == "stone_floor").unwrap() as u8 + 1;
         assert_eq!(cell(&ws, 14.5, 8.5), floor);
         assert_eq!(cell(&ws, 12.1, 6.1), 0, "the corner keeps its ground");
+        // The doorway's tile and the one in front of it outside are floored whole (the ellipse stops
+        // short of them: on a map of solid darkness the hero could not walk out), no further.
+        assert_eq!((cell(&ws, 14.1, 10.9), cell(&ws, 14.9, 11.1), cell(&ws, 14.5, 11.9)), (floor, floor, floor));
+        assert_eq!(cell(&ws, 14.5, 12.5), 0, "two tiles out is the ground it was");
         assert_eq!(decor_of(&ws, "round_room_1").map(|d| (d.x, d.y)), Some((464, 352)));
         // A second room as big in that look shows the same prop; one of 4 x 4 tiles has its
         // doorway's middle on a tile's edge: wider.
         ws.run_line("map.room 20 6 5 5 stone_wall - round").unwrap();
         assert!(ws.project.db.prop("round_room_2").is_none());
         ws.run_line("map.room 26 6 4 4 stone_wall - round").unwrap();
-        assert_eq!(ws.project.db.prop("round_room_2").unwrap().building.as_ref().unwrap().openings[0].size, [56.0, 40.0]);
+        assert_eq!(ws.project.db.prop("round_room_2").unwrap().building.as_ref().unwrap().openings[0].size, [64.0, 40.0]);
         assert!(ws.run_line("map.room 2 20 5 5 stone_wall - round roof cottage").unwrap_err().contains("no roof"));
         assert!(ws.run_line("map.room 2 20 2 2 stone_wall - round").unwrap_err().contains("3 x 3"));
 

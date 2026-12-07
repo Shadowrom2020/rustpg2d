@@ -308,7 +308,7 @@ impl Game {
 
     /// A "!" over each character with a quest to offer (screen space; `cam` = the world camera).
     pub(super) fn draw_offer_marks(&self, cam: &Camera2D) {
-        if !self.settings.quest_markers || self.on_title() || self.cutscene_active() || self.runner.busy() {
+        if !self.quest_marks_shown() || self.runner.busy() {
             return;
         }
         let t = get_time() as f32;

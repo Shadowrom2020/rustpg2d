@@ -196,13 +196,21 @@ impl Game {
         let db = &self.project.db;
         let cover = self.cover.borrow();
         let mut best: Option<(Footprint, crate::building::SightHit)> = None;
-        let mut take = |prop: &crate::defs::PropDef, feet: Vec2, facing: Facing| {
+        // (`flip`: a building placed mirrored is drawn with its width and depth swapped about its
+        // middle: its walls, its door and its place in the drawing order are too.)
+        let mut take = |prop: &crate::defs::PropDef, feet: Vec2, facing: Facing, flip: bool| {
             let Some(shape) = &prop.building else { return };
             let placed = crate::building::Placed { shape, hitbox: prop.hitbox, feet, facing };
-            let Some(hit) = placed.sight(p) else { return };
+            let Some(hit) = placed.sight_at(p, flip) else { return };
             if best.as_ref().is_none_or(|(_, b)| hit.z > b.z) {
                 let [w, h] = prop.hitbox_facing(facing);
-                best = Some((Footprint::at_feet(feet, w, h).raised(prop.raised_by()), hit));
+                let print = if flip {
+                    let r = placed.footprint(true);
+                    Footprint::at_feet(vec2(r.center().x, r.bottom()), r.w, r.h)
+                } else {
+                    Footprint::at_feet(feet, w, h)
+                };
+                best = Some((print.raised(prop.raised_by()), hit));
             }
         };
         let m = &self.loaded.map;
@@ -212,13 +220,13 @@ impl Game {
                 continue;
             }
             if let Some(prop) = m.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).filter(|p| p.building.is_some() && !p.flat) {
-                take(prop, vec2(d.x as f32, d.y as f32), d.facing());
+                take(prop, vec2(d.x as f32, d.y as f32), d.facing(), d.flip);
             }
         }
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == EntityKind::Prop && !cover.contains_key(&(1, i)) && e.body.pos.distance(p) < BUILDING_REACH {
                 if let Some(prop) = db.prop(&e.def).filter(|p| p.building.is_some()) {
-                    take(prop, e.body.pos, e.body.facing);
+                    take(prop, e.body.pos, e.body.facing, false);
                 }
             }
         }

@@ -41,6 +41,13 @@ W_F = [(0, 6.0), (.12, 7.2), (.28, 6.6), (.44, 4.6), (.58, 5.6), (.75, 6.8), (.8
 D_M = [(0, 3.4), (.14, 4.0), (.42, 3.2), (.75, 4.2), (.9, 4.3), (1, 3.9)]
 D_F = [(0, 3.4), (.14, 4.0), (.42, 3.0), (.68, 4.4), (.8, 4.3), (.92, 4.0), (1, 3.7)]
 TRAP = 4.0
+NECK_GAP = 0.5                     # how much wider than the neck the torso's top row is (voxels): it hides the neck's foot when the head turns
+NECK_STEP = 1.0                    # how far the upper back and the chest stand out of the neck's line where the shoulders' slope begins (voxels; times the build's `neckw`)
+NECK_DOWN, NECK_UP = 2, .2         # the neck runs on into the torso (voxels below the neck bone) and into the head, under the skull (a share of the head's height)
+NECK_BACK = 2.5                    # where the neck's top is: this many voxels behind the head's middle, so the jaw's underside stands out in front of the throat
+NECK_FOOT = 1.5                    # where its foot is: this many voxels behind the neck bone (the neck leans a little forward)
+NECK_DEEP, NECK_TOP = .85, .9      # the neck's depth to its width; its top's size to its foot's (a little narrower under the jaw)
+NECK_RISE = 4                      # rows the shoulders' slope and the upper back rise above the torso's top round the neck's sides and back (the trapezius)
 
 
 def rnd(x):
@@ -268,6 +275,28 @@ class Figure:
                 if ell(i, k, c, c, r, r) <= 1.1:
                     v.set(i, j, k, color)
 
+    def neck_line(self, thin=1.0):
+        """The neck (in the head's file): a round column from inside the torso up into the head, its back up the skull's, its front
+        under the jaw. Its width, the heights of its foot, of the neck bone and of its top, and `z(y)`, its middle's depth at a height."""
+        rig = self.rig
+        nk, H = rig.p("neck"), rig.p("Head")
+        s = self.hn / rnd(5.5 * R)                     # (a small head has a thinner neck: as thick as a man's, it stood out behind the skull)
+        nw = ev((3.0 if self.b.get("female") else 3.3) * R * self.b.get("head_neckw", self.b.get("neckw", 1.0)) * s * thin)
+        yb, yt = nk[1] - NECK_DOWN * V, H[1] - .03 + NECK_UP * self.hn * V
+        z0, zt = nk[2] + .02 - NECK_FOOT * s * V, H[2] + .012 - NECK_BACK * s * V
+
+        def up(y):
+            return min(1.0, max(0.0, (y - nk[1]) / (yt - nk[1])))
+
+        def z(y):
+            return z0 + (zt - z0) * up(y)
+
+        def r(y):
+            """Half width and half depth at a height (voxels)."""
+            w = nw / 2 * (1 + (NECK_TOP - 1) * up(y))
+            return w, w * NECK_DEEP
+        return dict(nw=nw, x=nk[0], yb=yb, y0=nk[1], yh=H[1] - .03, yt=yt, z=z, r=r)
+
     def torso(self):
         """Rows of the torso: (width, depth, zone) from the crotch up, and where they are."""
         if self._torso is None:
@@ -288,7 +317,41 @@ class Figure:
                 fd *= 1 + (self.b.get("chest", 1.0) - 1) * ch * .6 + (self.b.get("belly", 1.0) - 1) * bl
                 dims.append((ev(fw), ev(fd), 0 if t < .28 else 1 if t < .58 else 2))
                 fdims.append((fw, fd))
-            self._torso = dict(n=n, y=(y0, y1), h=(y1 - y0) / n, ctr=np.array([hips[0], y0, (hips[2] + rig.p("Spine")[2]) / 2]), dims=dims, fdims=fdims, belt=rnd(.28 * n),
+            ctr = np.array([hips[0], y0, (hips[2] + rig.p("Spine")[2]) / 2])
+            # The neck's foot. Above the shoulders the rows run from the torso's own section into a ring round the neck (the head file's, half
+            # a voxel wider), so the chest, the shoulders' slope and the upper back flow into the neck in one line with a soft hollow where they
+            # meet: no collar, rim or step. The front reaches the neck at the torso's top (the collarbones); the sides and the back go on
+            # NECK_RISE rows higher up the neck (the trapezius), in rows of their own after the torso's (`sec` is longer than `dims`). Below
+            # that, the upper back (and a slim chest) stands out of the neck's line by NECK_STEP, so the line runs in to the neck from both sides.
+            nl = self.neck_line()
+            step = NECK_STEP * self.b.get("neckw", 1.0)
+            ni = (nl["x"] - ctr[0]) / V
+            h = (y1 - y0) / n
+            j0 = min(n - 3, max(0, rnd((rig.p("LeftArm")[1] - y0) / h) - 1))
+            jr = rnd(.6 * n)
+            sec = []
+            rise = max(1, rnd(NECK_RISE * self.hn / rnd(5.5 * R)))
+            for j in range(n + rise):
+                fw, fd = fdims[min(j, n - 1)]
+                a, kb, kf, p, ci = fw / 2, -fd / 2, fd / 2, 2.3, 0.0
+                yj = y0 + (j + .5) * h
+                nkc = (nl["z"](yj) - ctr[2]) / V
+                rw, rn = (q * 1.04 + NECK_GAP for q in nl["r"](yj))
+                if j > jr:
+                    g = min(1.0, (j - jr) / max(1, j0 - jr))
+                    g = g * g * (3 - 2 * g)
+                    kb += min(0.0, nkc - rn - step - kb) * g
+                    kf += max(0.0, nkc + rn + step - kf) * g
+                if j > j0:
+                    s = min(1.0, (j - j0) / max(1, n - 1 - j0))
+                    ef = s * s * (3 - 2 * s)                  # (the front: up to the torso's top)
+                    s = (j - j0) / max(1, n + rise - 1 - j0)
+                    e = s * s * (3 - 2 * s)                   # (the sides and the back: the rise above it)
+                    a, kb, kf, p, ci = a + (rw - a) * e, kb + (nkc - rn - kb) * e, kf + (nkc + rn - kf) * ef, p + (2.0 - p) * e, ni * e
+                if j >= n:
+                    kf -= rn * 1.2 * (j - n + 1) / rise        # (above the collarbones the front sinks into the neck: the throat shows, a round neckline)
+                sec.append((ci, a, kb, kf, p))
+            self._torso = dict(n=n, y=(y0, y1), h=(y1 - y0) / n, ctr=ctr, dims=dims, fdims=fdims, sec=sec, belt=rnd(.28 * n),
                                chest=next(j for j in range(n) if dims[j][2] == 2))
         return self._torso
 
@@ -632,19 +695,24 @@ class Figure:
         m.face["cones"] = cones
         if dragon:
             m.face["zmax"] = float(hd["v"].o[2] + V * kf)          # (the eyes are drawn only behind the snout: its front faces would take them too)
-        # The neck: round.
-        rig = self.rig
-        neck, head = rig.p("neck"), rig.p("Head")
-        nw = ev((3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0))
-        nrows = max(1, rnd((head[1] - .03 - neck[1]) / V))
-        nv = Vox(np.array([neck[0], neck[1], neck[2] + .02]), X, Y, Z, (V, (head[1] - .03 - neck[1]) / nrows, V), "neck")
+        # The neck: a round column from inside the torso (whose top rows close round it, `torso`) up into the head under the skull, so
+        # neither of its ends shows; leaning a little forward. What is inside the head moves with the head, two rows under the chin half.
+        nl = self.neck_line(.5 if skull else 1.0)                    # (a skeleton's: the bones of the neck, thin)
+        nw = nl["nw"]
+        nrows = max(1, rnd((nl["yt"] - nl["yb"]) / V))
+        rh = (nl["yt"] - nl["yb"]) / nrows
+        blocks = [Vox(np.array([nl["x"], nl["yb"], 0.0]), X, Y, Z, (V, rh, V), bone) for bone in ("neck", {"neck": .5, "Head": .5}, "Head")]
         for j in range(nrows):
-            wj = nw * (1 + .12 * max(0.0, 1 - j / (.5 * nrows)) ** 1.6)                 # (flaring at its foot, where the shoulders' slope meets it)
-            for i in range(-int(wj) // 2 - 1, int(wj) // 2 + 1):
-                for k in range(-int(wj) // 2 - 1, int(wj) // 2 + 1):
-                    if ell(i + .5, k + .5, 0, 0, wj / 2, wj / 2) <= 1.08:
+            y = nl["yb"] + (j + .5) * rh
+            zc = nl["z"](y) / V
+            rw, rd = nl["r"](y)
+            nv = blocks[0 if y < nl["yh"] - 2 * V else 1 if y < nl["yh"] else 2]
+            for i in range(-nw // 2 - 2, nw // 2 + 2):
+                for k in range(int(np.floor(zc)) - nw // 2 - 2, int(np.ceil(zc)) + nw // 2 + 2):
+                    if ell(i + .5, k + .5, 0, zc, rw, rd) <= 1.08:
                         nv.set(i, j, k, SKIN)
-        nv.emit(m)
+        for nv in blocks:
+            nv.emit(m)
         if tail:
             self.tail(m, horn_tip=horns)
         return m
@@ -674,33 +742,22 @@ class Figure:
         bones = ["Hips", "Spine02", {"Spine01": .5, "Spine": .5}]
         zcol = [o["pelvis"], o["waist"], o["chest"]]
         vox = [Vox(t["ctr"], X, Y, Z, (V, h, V), bone) for bone in bones]
-        inside = lambda i, k, w, d: ell(i + .5, k + .5, 0, 0, w / 2, d / 2, 2.3) <= 1.0  # noqa: E731
-        for j, (w, d, z) in enumerate(dims):
+        for j in range(len(t["sec"])):
+            z = dims[min(j, n - 1)][2]
             col = zcol[z]
             if o.get("bands") and col == o["bands"][0] and (j // u(1)) % 2:
                 col = o["bands"][1]                           # mail and plate bands: every other row
             belt = o.get("belt") and belt0 <= j < belt0 + u(1)
             if belt:
                 col = o["belt"]
-            fw, fd = fdims[j]
-            ww, dd = (w + 2, d + 2) if belt else (w, d)
-            fw, fd = (fw + 2, fd + 2) if belt else (fw, fd)
-            for i in range(-ww // 2 - 1, ww // 2 + 1):
-                for k in range(-dd // 2 - 1, dd // 2 + 1):
-                    if inside(i, k, fw, fd):
+            # (each row's section: round, its middle and its front and back reach its own; the top rows close round the neck, `torso`)
+            ci, a, kb, kf, p = t["sec"][j]
+            g = 1 if belt else 0
+            kc, rk = (kf + kb) / 2, (kf - kb) / 2 + g
+            for i in range(int(np.floor(ci - a)) - 2 - g, int(np.ceil(ci + a)) + 2 + g):
+                for k in range(int(np.floor(kb)) - 2 - g, int(np.ceil(kf)) + 2 + g):
+                    if ell(i + .5, k + .5, ci, kc, a + g, rk, p) <= 1.0:
                         vox[z].set(i, j, k, col)
-
-        # A neck sleeve: the top rows close round the neck (where the neck is, a little behind the chest's middle) so the shoulders' slope runs
-        # up into it and the skin comes out of a collar, whatever the clothes: no step between neck and shoulders.
-        nk = rig.p("neck")
-        nwd = (3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0) * 1.45
-        di, dk = rnd((nk[0] - t["ctr"][0]) / V), rnd((nk[2] + .02 - t["ctr"][2]) / V)
-        for j in range(max(0, n - max(2, rnd(TRAP * V / h)) - 1), n + 2):
-            rj = nwd / 2 * (1 + .22 * max(0, n - 1 - j) / max(1, TRAP))      # (a collar rising two rows above the shoulders' slope, the same width all the way up: an even rim)
-            for i in range(di - int(nwd) - 3, di + int(nwd) + 4):
-                for k in range(dk - int(nwd) - 3, dk + int(nwd) + 4):
-                    if ell(i + .5 - di, k + .5 - dk, 0, 0, rj, rj) <= 1.0:
-                        vox[2].set(i, j, k, zcol[2])
 
         def front(j, i, color, back=False):
             ks = [k for (a, b, k) in vox[dims[j][2]].cells if a == i and b == j]
@@ -1088,11 +1145,12 @@ class Figure:
         for j in range(q, n + 1):
             w, d, _ = dims[min(j, n - 1)]
             w += 2 * u(1)
+            b = int(np.floor(t["sec"][min(j, n - 1)][2] + .5))      # (the back's reach: the upper back stands out round the neck's foot)
             for i in range(-w // 2, w // 2):
-                for k in range(-d // 2 - th - 1, -d // 2 + u(1.5)):
-                    if j < n and k >= -d // 2 - 1:
+                for k in range(b - th - 1, b + u(1.5)):
+                    if j < n and k >= b - 1:
                         continue                              # behind the back only
-                    if j == n and k >= -d // 2 and abs(i + .5) < w / 2 - u(1):
+                    if j == n and k >= b and abs(i + .5) < w / 2 - u(1):
                         continue                              # over the shoulders: two straps
                     up.set(i, j, k, CLOAK)
         up.emit(m)
@@ -1118,9 +1176,8 @@ class Figure:
         n, h, q, dims = t["n"], t["h"], t["chest"], t["dims"]
         m = Mesh(self.rig)
         v = Vox(t["ctr"], X, Y, Z, (V, h, V), {"Spine01": .5, "Spine": .5})
-        _, d, _ = dims[min(q + 1, n - 1)]
         thick = u(.75)
-        back = -d // 2 - 2
+        back = int(np.floor(min(t["sec"][j][2] for j in range(q, n)) + .5)) - 2      # (behind the back's furthest reach: the upper back's, round the neck)
         bat = kind == "bat"
         span, top, low = u(9), n + u(5.5), q - u(9)
         for a in range(span):

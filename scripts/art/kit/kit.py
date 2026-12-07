@@ -18,7 +18,7 @@ BUILDS = {
 FAMILIES = list(BUILDS)
 KINDS = ("slim", "sturdy", "muscular")
 # What a kind changes (factors on the family's widths, so a dwarf's stocky frame stays stocky: `STRENGTH` softens them there), `chest` and
-# `belly` shape the torso, `neckw` the neck, `bust` a woman's.
+# `belly` shape the torso, `neckw` how far the upper back and chest stand out round the neck's foot (`figure.NECK_STEP`), `bust` a woman's.
 KIND_MODS = dict(slim=dict(bulk=.76, wide=.82, deep=.82, neckw=.9, bust=.85),
                  sturdy=dict(bulk=1.18, wide=1.2, deep=1.28, belly=1.4, neckw=1.1, bust=1.1),
                  muscular=dict(bulk=1.28, wide=.96, deep=1.1, chest=1.5, neckw=1.25, bust=.95))
@@ -34,6 +34,7 @@ for _fam in FAMILIES:
             else:
                 _b[_k] = _v
         _b["family"] = _fam
+        _b["head_neckw"] = BUILDS[_fam].get("neckw", 1.0)        # (the neck is the head file's, the family's: a kind's `neckw` shapes the torso round it)
         BUILDS[f"{_fam}_{_kind}"] = _b
 
 

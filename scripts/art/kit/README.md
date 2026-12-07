@@ -56,6 +56,11 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 A piece is bound to the same bones as the body, so it moves with every clip. The engine draws the
 body and its pieces in one pose and recolours them together.
 
+- **Where the neck meets the body** there is no collar: the neck (in the head's file, `Figure.neck_line`) is a column that runs on into the
+  torso below and into the head under the skull (behind the jaw, so the jaw's line and the nape show), and the outfit's top rows (`Figure.torso`,
+  `sec`) run from the chest, the shoulders' slope and the upper back into a ring half a voxel wider than the neck, the sides and the back
+  rising a few rows higher than the front (the trapezius), the front sinking into the neck above the collarbones (`NECK_*` in `figure.py`).
+  A collar is paint (`collar` in an outfit), not a ridge.
 - **Outfits fit one build** (they follow its bone lengths and its widths: the outfit is the body below the neck), so there is one per build and sex, named `kit_<style>_<build>_<m|f>` (`kit_clothes_medium_muscular_f`; the average builds keep the names they always had).
 - **Head pieces fit a head size.** Heads are 22 voxels, the small build's 18, so hair, beards and
   headwear come in two sizes and fit every body with that head. They are named by the first
@@ -124,7 +129,7 @@ clips already there keep theirs (a new clip only adds to the file).
 ### Builds
 
 A race's body comes in four builds on one skeleton and height: *average* (the family's own: today's figures keep their names), *slim*, *sturdy* and
-*muscular*. They differ in widths only (`KIND_MODS` in `kit.py`: bulk, shoulders and hips, depth, chest, belly, neck; a dwarf's and a large body's
+*muscular*. They differ in widths only (`KIND_MODS` in `kit.py`: bulk, shoulders and hips, depth, chest, belly, how far the upper back stands out round the neck; a dwarf's and a large body's
 are softened, `STRENGTH`), so every shared clip fits all of them and `kit_clips.glb` holds one `Sweep_`/`Die_` clip per family and sex (`family()`).
 
 - **Figures:** the playable bodies (`PLAYABLE_BODIES`: hero, heroine, elf, elf_f, tiefling, tiefling_f, dwarf, dwarf_f, halfling, halfling_f, orc, orc_f,

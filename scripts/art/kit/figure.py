@@ -502,9 +502,13 @@ class Figure:
             # geometry, added to the finished mesh (smooth.py: the smoothing would melt them as voxels).
             s_ = n / 22
             for sg in (-1, 1):
-                i, j = rnd(c + sg * (3.2 if tusks else 3.6) * s_), rnd(3.5 * s_)
+                # the root sits on the mouth line's end (face.py: the line is 4.2 wide for a half-orc, a woman's 90 %), inside the lip: the lower lip swells
+                # round it, and the tusk rises in front of the upper lip: first out, then up, its tip leaning back in
+                xr = (3.6 if self.b.get("female") is not True else 3.2) if tusks else 3.6
+                i, j = rnd(c + sg * xr * s_), rnd(4.1 * s_)
                 k0 = front.get((i, j), rnd(c))
-                self.horn(hd, cones, (i, j, k0 - 1.6), (sg * .30, .22, .95), (6.4 if tusks else 6.0) * s_, (2.0 if tusks else 2.1) * s_, color=IVORY, bend=(sg * .03, .13, -.05))
+                self.blob(v, xr * s_, 3.7 * s_, k0 - c - .8 * s_, 2.1 * s_, 1.5 * s_, 1.7 * s_)
+                self.horn(hd, cones, (i, j, k0 - 1.2), (sg * .50, .26, .80), (5.0 if tusks else 4.6) * s_, (2.4 if tusks else 2.4) * s_, color=IVORY, bend=(-sg * .06, .22, -.04))
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)
@@ -813,13 +817,26 @@ class Figure:
                         for d in range(1, max(2, TH)):
                             v.set(i, j, k + d, HAIR)
             if style == "ponytail":
-                w = max(1, u(.75))
-                for i in range(mid - w // 2, mid - w // 2 + w):
-                    for k in range(-TH - w, -TH):
-                        for j in range(-u(1), n - u(2)):
-                            if ell(i + .5 - mid, k + .5 + TH + w / 2, 0, 0, w / 2 + .3, w / 2 + .3) > 1.2:
-                                continue
-                            v.set(i, j, k, TRIM if j >= n - u(2) - max(1, u(.5)) else HAIR)
+                # The tail grows out of the back of the cap (at its backmost row) and hangs down over the neck, curving a little out and then in: one
+                # piece with the cap, thick at its root and tied (TRIM) at its end.
+                back = {}
+                for (i, j, k) in v.cells:
+                    if abs(i - mid) <= 1 and (j not in back or k < back[j]):
+                        back[j] = k
+                ja = min(back, key=lambda j: (back[j], -j)) if back else n // 2
+                ja = max(ja, rnd(n * .45))
+                ka = back.get(ja, -TH)
+                w = max(2, u(1.5))
+                length = rnd(n * .75)
+                for s_ in range(length):
+                    t = s_ / max(1, length - 1)
+                    j = ja - s_
+                    k = ka + u(1) - rnd(2.0 * u(1) * np.sin(np.pi * min(1.0, t * 1.15)))
+                    r = w / 2 * (1 - .35 * t) + .2
+                    for i in range(mid - w, mid + w + 1):
+                        for kk in range(k - w, k + 1):
+                            if ell(i + .5 - mid - .5, kk + .5 - (k - w / 2), 0, 0, r, r) <= 1.0:
+                                v.set(i, j, kk, TRIM if s_ >= length - max(2, u(.8)) else HAIR)
             if style == "bun":
                 b = u(3)
                 i0, j0, k0 = mid - b // 2, n - u(1), -TH - u(2)

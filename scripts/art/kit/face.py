@@ -133,7 +133,7 @@ def make_map(spec):
         top *= .9
     # --- lips: a gentle shade round the mouth line (a woman's fuller and redder, calm)
     mv = spec["mouth_v"] / s
-    hw = {"elf": 2.5, "dwarf": 3.4, "orc": 3.4}.get(race, 2.9) * (0.9 if fem else 1.0)
+    hw = {"elf": 2.5, "dwarf": 3.4, "orc": 4.2}.get(race, 2.9) * (0.9 if fem else 1.0)
     cu = np.abs(U)
     smile = .22 * (cu / hw) ** 2
     mline = mv + smile

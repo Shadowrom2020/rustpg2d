@@ -559,11 +559,13 @@ models that turn in quarters (**R**):
 | **Pier railing** | A tile of railing (not solid: the water beside the pier is what stops walkers), lifted onto the deck it stands on: put its middle just inside the deck's edge. |
 | **Bollard** | A mooring post standing in the water beside a deck, its head above the planks. |
 | **Pier pile** | A pile alone, for more under a long deck or an old pier's stumps. |
-| **Plank bridge** | An arched bridge three tiles wide and long, 10 px high in its middle, railings along both sides: over a brook of two or three tiles. |
+| **Plank bridge** | An arched bridge three tiles wide and long, 10 px high in its middle, railings along both sides: over a brook of two tiles. |
+| **Long plank bridge** | The same bridge five tiles long, 14 px high in its middle: over a stream of three tiles, its ends on the banks. |
 
 The structures *Pier start* (the ramp on the quay), *Pier section* (a tile of pier over water, its
-tiles walkable) and *Pier end* (with its railing) build a pier tile by tile, and *Brook bridge* a
-bridge over a brook two tiles wide (Structures palette, *Piers and bridges*). The example's harbour
+tiles walkable) and *Pier end* (with its railing) build a pier tile by tile, *Brook bridge* a
+bridge over a brook two tiles wide and *Stream bridge* the long one over a stream three tiles wide
+(Structures palette, *Piers and bridges*). The example's harbour
 pier, the forest's bridge over the brook and the village's two bridges over its stream are built
 so.
 
@@ -573,8 +575,10 @@ so.
 - The edge of a deck is the edge of its walkable tiles: nobody falls off, and the water beside it
   stops walkers as it stops them on the shore. Fishing from a pier casts into a fishing spot zone
   ahead of the angler, as from the shore (keep the zone on the water beside the pier).
-- A jump's hop is drawn over the height under the jumper's feet; arrows, bolts and spells in flight
-  and the marks of traps stay at the ground's height.
+- A jump's hop is drawn over the height under the jumper's feet. Arrows, bolts, thrown weapons and
+  spell bolts fly in a straight line from the shooter's hand to the target's chest, wherever each
+  stands: from the pier down to the quay, from a bridge's top to the bank and back (see
+  [Gameplay](09-gameplay.md)). The marks of traps stay at the ground's height.
 - A low landing stage can stay flat: the village pond's jetty is a picture lying on planks painted
   over the water.
 

@@ -230,6 +230,13 @@ own, both are released as 0.40.0.
   deep. The starter library's and the example's grass, meadow and sand have slightly drier or
   warmer patches and the detail picture (dirt the detail picture), their water lighter and greener
   for two tiles toward the shore, and the plank deck lies over its neighbours.
+- **Arrows and spells fly from the hand to the chest:** an arrow, a bolt, a thrown weapon or a spell's
+  bolt flies in a straight line from the hand that shoots, throws or casts (a creature without hands:
+  the front of its body at its chest's height) to the target's chest, at whatever height each stands
+  (a pier's deck, a bridge's top, a troll, a halfling), turned along its way as the screen shows it;
+  a miss flies past the shoulder and on. They flew at a fixed height over the ground before, from
+  the feet's tile to the target's. A spell at a spot or an area flies to the ground there; the
+  sprites a script sends flying leave from the hero's hand too. The status field `shots=` lists them.
 - **Piers and bridges to stand on:** a prop can be **walked on** (`walk_on` in its definition, *Walked
   on* in its form: a height, a shape along its facing, *Flat*, *Ramp*, *Arch* or *Sag* with a dip,
   and a footstep sound of its own). Whoever stands on its hitbox is drawn standing on its top, with
@@ -308,7 +315,8 @@ own, both are released as 0.40.0.
   up from the quay, an end railing, a lamp on it, three bollards in the water beside it (the old
   posts, keeping their ids) and the boat moored there; the forest's bridge over the brook and the
   village's two bridges over its stream are arched plank bridges with railings (their fences went),
-  the water running on under them. The village pond's flat jetty stays as it was.
+  the water running on under them: the village's the long ones, their ends on the banks. The
+  harbour's fishing spot starts south of the moored boat (the bobber landed on it). The village pond's flat jetty stays as it was.
 - **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the
   example's German has every text.
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
@@ -386,9 +394,10 @@ own, both are released as 0.40.0.
   *Wizard's tower, ground floor* / *upper floor* (`wizard_tower_room`, `wizard_tower_upper_room`:
   round rooms of 12 x 12 tiles in stone wall), with what they need, for a creator's own towers.
 - **The pier and bridge kit:** *Pier deck*, *Pier end*, *Pier ramp* (walked on), *Pier railing*,
-  *Bollard*, *Pier pile* and *Plank bridge* (an arch, walked on), 3D models built by
-  `scripts/art/props/pier_kit.py` on the plank deck's wood, and the structures *Pier start*, *Pier
-  section*, *Pier end* and *Brook bridge* (*Piers and bridges*), with German names.
+  *Bollard*, *Pier pile*, *Plank bridge* and *Long plank bridge* (arches, walked on), 3D models built
+  by `scripts/art/props/pier_kit.py` on the plank deck's wood (rails thick enough to cast a shadow,
+  the ramp's foot a bevelled lip out of the ground), and the structures *Pier start*, *Pier
+  section*, *Pier end*, *Brook bridge* and *Stream bridge* (*Piers and bridges*), with German names.
 - **Thirty shape variants and ten new trees:** slim, broad, tall, small, lopsided (oaks), crooked and
   dense (pines), leaning (palms) variants of the Big Oak, Young Oak, Big Pine, Young Pine, Apple Tree, Palm
   Tree and Small pine (made from the pictures by script: the same felling, loot and regrowing as the tree

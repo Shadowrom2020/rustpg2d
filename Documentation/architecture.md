@@ -681,6 +681,12 @@ definition's or race's (`Database::faction_of`); the player's is `WorldState::pl
 their race's. `set_faction` recomputes the one character (`apply_faction`), or all of them for
 the player. Projectiles
 remember whether their shooter was hostile to the player and its faction, so they hit only foes.
+A fight's shots are only their look (the roll decided): each flies a straight line through the air
+(`combat::shot_line`: a ground point and a height at both ends) from the shooter's hand to the
+target's chest, as the live pose of the moment has them (`model::Cell::hands` / `chest`, world
+pixels from the feet: the hand bones' grips, the spine's upper bone; a figure without hands its front
+at the chest's height), on a deck over its top (`Game::body_points`); it is drawn at the ground point
+under it (its depth) lifted by its height (`render::iso::HEIGHT`), turned along its way on the screen.
 Walking characters share `walk_to_tile` (`patrol.rs`): an A* path (`path.rs`, budget per
 waypoint), one tile at a time through `try_move`, with re-planning when blocked and giving up
 after a few seconds. The player moves through `try_move` too: solid tiles, solid entities and the
@@ -2403,8 +2409,8 @@ still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak sp
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
-- Decks (0.40) raise only the drawing: projectiles and spells in flight, traps' marks and zones stay
-  at the ground's height (an arrow shot from a pier leaves from the ground's height under it), a figure's blob shadow (without the sun's shadow map: software
+- Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
+  from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
   renderers, the web game) is left out on a deck rather than drawn on the water under it, and
   the ground stays one flat plane (no hills: they would need the flats as decals on a heightfield,
   and the picking with them).

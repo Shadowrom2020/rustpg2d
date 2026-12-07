@@ -108,6 +108,13 @@ round ([Time of day](#time-of-day)).
   the weapon's **dice** (*Damage dice* on the item form) + the modifier, of its damage type through
   the target's resistances. Characters attack with their stat block's attacks; without them with
   their weapon or *Damage* (1 = 1d4 … 5 = 1d12, +2 to hit).
+- **Shots in flight:** an arrow, a bolt, a thrown weapon or a spell's bolt (its *projectile*) flies
+  in a straight line from the hand that shoots, throws or casts to the target's **chest**, at any
+  height: from a pier down to the quay, up to a troll's chest or down to a halfling's. A miss flies
+  past the target by its shoulder and on for two tiles. A creature without hands (a rat, a spider)
+  shoots or breathes from the front of its body at its chest's height, and one without a spine in its
+  model is aimed at the middle of its body. A spell cast at a spot or an area flies to the ground there
+  (onto a deck's top). Only the look: the roll decides as before, at the same moment.
 - **Monster attacks in full:** a stat block's attack can do more damage of other types (a red
   dragon's bite: piercing plus 2d6 fire, each part through the target's resistances) and something
   on a hit: a saving throw against a condition (a wolf's bite: DC 11 STR or prone; a ghoul's claws:

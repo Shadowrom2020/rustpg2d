@@ -537,9 +537,55 @@ another map through a portal. The example's two watchtowers at the east gate are
 (roof and front rail over everyone, the lookout deck walkable, the braces solid; the library has them as the
 structure *Lookout Tower*).
 
+## Piers and bridges
+
+A pier or a bridge is built of props **walked on** (since 0.40; *Walked on* in the prop's form,
+[Definitions › Props](05-database.md#props)): their top is a floor above the ground, and whoever
+stands on them is drawn up there, with their shadow on the planks, the deck's own shadow on the
+water under it and the railings in front of or behind them as they stand. The game's rules stay on
+the flat map: walking, paths, fights and saves go by tiles as everywhere, so what makes a pier
+walkable over water is its tiles, painted **Walkable** with the Collision tool (the water stays
+water: deep along the pier, fish under it). Problems warns about a deck standing on tiles nobody
+can step on.
+
+The starter library has the kit (wood on piles, from `scripts/art/props/pier_kit.py`), all 3D
+models that turn in quarters (**R**):
+
+| Prop | What it is |
+|---|---|
+| **Pier deck** | A tile of pier, two tiles wide, 12 px over the water, its piles under its back end. A row of them, turned to run along the pier, is the pier. |
+| **Pier end** | The last tile, with piles at both ends. |
+| **Pier ramp** | The way up from the quay: from the ground at its back to the deck's height at its front (turn it so its front meets the deck). |
+| **Pier railing** | A tile of railing (not solid: the water beside the pier is what stops walkers), lifted onto the deck it stands on: put its middle just inside the deck's edge. |
+| **Bollard** | A mooring post standing in the water beside a deck, its head above the planks. |
+| **Pier pile** | A pile alone, for more under a long deck or an old pier's stumps. |
+| **Plank bridge** | An arched bridge three tiles wide and long, 10 px high in its middle, railings along both sides: over a brook of two tiles. |
+| **Long plank bridge** | The same bridge five tiles long, 14 px high in its middle: over a stream of three tiles, its ends on the banks. |
+
+The structures *Pier start* (the ramp on the quay), *Pier section* (a tile of pier over water, its
+tiles walkable) and *Pier end* (with its railing) build a pier tile by tile, *Brook bridge* a
+bridge over a brook two tiles wide and *Stream bridge* the long one over a stream three tiles wide
+(Structures palette, *Piers and bridges*). The example's harbour
+pier, the forest's bridge over the brook and the village's two bridges over its stream are built
+so.
+
+- Things on a deck stand on it: a lamp's light shines from its top, an item dropped there lies on
+  the planks, a fight's tiles, rings and path, the pointer's marks, quest markers and health bars
+  rise with whoever is there. A click goes to where the top is seen.
+- The edge of a deck is the edge of its walkable tiles: nobody falls off, and the water beside it
+  stops walkers as it stops them on the shore. Fishing from a pier casts into a fishing spot zone
+  ahead of the angler, as from the shore (keep the zone on the water beside the pier).
+- A jump's hop is drawn over the height under the jumper's feet. Arrows, bolts, thrown weapons and
+  spell bolts fly in a straight line from the shooter's hand to the target's chest, wherever each
+  stands: from the pier down to the quay, from a bridge's top to the bank and back (see
+  [Gameplay](09-gameplay.md)). The marks of traps stay at the ground's height.
+- A low landing stage can stay flat: the village pond's jetty is a picture lying on planks painted
+  over the water.
+
 ## Climbing, jumping and falling
 
-Maps are flat, so height is built from three pieces (the SRD's movement rules):
+Maps are flat (decks only raise what is drawn: [Piers and bridges](#piers-and-bridges)), so height
+is built from three pieces (the SRD's movement rules):
 
 - **Climbable walls and ropes:** a *Ladder* prop with an **Athletics DC** (in its form) is a
   wall the hero has to climb: stepping onto it rolls Athletics against the DC (on screen and in the

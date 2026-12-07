@@ -681,6 +681,12 @@ definition's or race's (`Database::faction_of`); the player's is `WorldState::pl
 their race's. `set_faction` recomputes the one character (`apply_faction`), or all of them for
 the player. Projectiles
 remember whether their shooter was hostile to the player and its faction, so they hit only foes.
+A fight's shots are only their look (the roll decided): each flies a straight line through the air
+(`combat::shot_line`: a ground point and a height at both ends) from the shooter's hand to the
+target's chest, as the live pose of the moment has them (`model::Cell::hands` / `chest`, world
+pixels from the feet: the hand bones' grips, the spine's upper bone; a figure without hands its front
+at the chest's height), on a deck over its top (`Game::body_points`); it is drawn at the ground point
+under it (its depth) lifted by its height (`render::iso::HEIGHT`), turned along its way on the screen.
 Walking characters share `walk_to_tile` (`patrol.rs`): an A* path (`path.rs`, budget per
 waypoint), one tile at a time through `try_move`, with re-planning when blocked and giving up
 after a few seconds. The player moves through `try_move` too: solid tiles, solid entities and the
@@ -1027,7 +1033,23 @@ tiles, zones, traps, the editor's tools) is drawn after the scene, over everythi
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
 one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
-is why the depth sort stays (`draw_sort`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
+is why the depth sort stays (`draw_sort`). **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
+stays one flat plane and every rule stays on the flat map's tiles (collision, paths, occupancy, fights,
+saves); only the drawing rises over a prop walked on (`PropDef::walk_on`: a height, a shape along its
+facing, `decks::profile`). `Decks::of_map` takes a map's scenery decks when it is entered and
+`refresh_decks` adds its placed ones with the occupancy each frame (nothing at all in a project
+without such props: `Loaded::deck_defs`). After `set_anchor` the draw calls `scene3d::raise(h)` with
+the height under what is drawn (`Game::drawn_lift`: a figure or item at its feet, a prop at its
+footprint's middle, never a deck itself), and `finish` moves that thing's meshes, boxes, cards, loose
+triangles and figure up by it in world space (`Capture::lifts`); a card's depth key keeps the
+unraised feet, so the depth order is the flat map's. What is drawn on the ground in screen space (a
+fight's tiles and path, the pointer's marks, quest markers, bars over heads, areas) goes up by
+`decks::lift(h)` on the ground (`Game::on_deck`, `deck_shift`, `above`); a lamp's light by
+`decks::raised_light`; the camera's target by the hero's deck. The pointer finds the top it sees
+(`Decks::seen_at`: the ground point whose raised top is under the screen point, a few steps along a
+ramp or an arch; the nearest wins), in the game (`mouse_world_at`, `seen_on_screen`) and in the
+editor's map view (`scene.rs`'s `decks`, `mapview.rs`). Walking onto a deck over water needs its
+tiles *Walkable* (`CollisionOverride`); Problems warns (`problems.rs`, `deck_problems`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
 at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by night; a map whose sun
 stands still (`MapLighting.fixed_sun`) and maps inside have the fixed sun (`FIXED_SUN`: compass 257°,
 57° up, the direction the pictures before 0.39 laid their shadows in; `status`: `inside@257/57`). A
@@ -2387,6 +2409,11 @@ still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak sp
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
+- Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
+  from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
+  renderers, the web game) is left out on a deck rather than drawn on the water under it, and
+  the ground stays one flat plane (no hills: they would need the flats as decals on a heightfield,
+  and the picking with them).
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
   that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG_PERF=1`), the sounds
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the

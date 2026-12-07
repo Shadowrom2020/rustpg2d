@@ -836,6 +836,51 @@ impl Workspace {
         }
     }
 
+    /// Props walked on ([`PropDef::walk_on`]: a pier, a bridge) standing over tiles nobody can walk
+    /// on: drawn, but never stepped onto, since walking stays on the map's tiles.
+    fn deck_problems(&self, name: &str, m: &Map, out: &mut Vec<Problem>) {
+        use rustpg_engine::decks::Deck;
+        let db = &self.project.db;
+        let walked = |id: &str| db.prop(id).filter(|p| p.walk_on.is_some());
+        let mut decks: Vec<(Deck, String, Target)> = Vec::new();
+        for d in &m.decor {
+            if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| walked(id)) {
+                let at = format!("scenery {} at {},{}", p.id, d.x.div_euclid(32), (d.y - 1).div_euclid(32));
+                decks.extend(Deck::of(p, gfx::prelude::vec2(d.x as f32, d.y as f32), d.facing(), d.flip).map(|k| (k, at, Target::Map(name.to_string()))));
+            }
+        }
+        for e in m.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
+            if let Some(p) = walked(&e.def) {
+                let at = format!("object {} at {},{}", p.id, (e.x / 32.0).floor(), ((e.y - 1.0) / 32.0).floor());
+                decks.extend(Deck::of(p, gfx::prelude::vec2(e.x, e.y), e.facing, false).map(|k| (k, at, Target::Entity(name.to_string(), e.uid))));
+            }
+        }
+        if decks.is_empty() {
+            return;
+        }
+        let grids = rustpg_engine::ground::TileGrids::of(m, &db.materials);
+        let ts = 32.0;
+        for (deck, at, target) in decks {
+            let r = deck.rect;
+            // (The tiles whose middles it covers: a bridge whose railings stand on the water beside
+            // its path covers half of those rows.)
+            let inside = |a: f32, lo: f32, len: f32| a > lo + 0.5 && a < lo + len - 0.5;
+            let (x0, y0, x1, y1) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32, ((r.x + r.w) / ts).ceil() as i32, ((r.y + r.h) / ts).ceil() as i32);
+            let tiles = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y)));
+            let under = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h));
+            let blocked = under.filter(|&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
+            if blocked > 0 {
+                out.push(Problem {
+                    severity: Severity::Warning,
+                    area: Area::Maps,
+                    place: format!("map {name}: {at}"),
+                    text: format!("is walked on, but {blocked} of the tiles under it can't be (water, rock, something solid): nobody steps onto it there. Paint them Walkable with the Collision tool (the pier and bridge structures do)"),
+                    target,
+                });
+            }
+        }
+    }
+
     fn map_problems(&self, out: &mut Vec<Problem>) {
         let db = &self.project.db;
         let ts = self.project.config.tile_size as f32;
@@ -980,6 +1025,7 @@ impl Workspace {
                 unknown(&who, &target, refs, out, to);
                 self.trigger_problems(&z.triggers, Area::Maps, &place, &target, out);
             }
+            self.deck_problems(name, m, out);
         }
         // Maps the definitions' triggers and the scripts name can be reached from anywhere.
         // (A world map's own places are reached only when something opens it.)

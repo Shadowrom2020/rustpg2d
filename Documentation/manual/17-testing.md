@@ -103,6 +103,7 @@ photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
 window=closed|…
 journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|people:N:faces=F|rolls:scroll=N/MAX (the open journal page: the chosen quest or creature (`sketch=` once its ink sketch is made, its size in pixels), how far a log is scrolled up from the newest line, how many friends and how many of them have a portrait)
 npcs=[…]
+shots=-|[SHEET:X,Y+H>X,Y+H@P …] (arrows, bolts, thrown weapons and spell bolts flying: where one started and where it ends, the ground point under it in tiles and its height over it in world pixels, and how much of the way it has flown; they fly in a straight line from the shooter's hand to the target's chest, past its shoulder on a miss)
 worldmap=closed|{open zoom=Z center=X,Y fog=true|false explored=N key=-|ROW,…} (the map screen: its zoom, the tile in the middle, the explored tiles; the key it draws, its rows in order: `tree`, `conifer`, `bush`, `rock`, `well`, `sign`, `landmark`, `grave`, `tower`, `windmill`, `campfire`, `stall`, `cave`, `you`, `quest`; `-` without one)
 minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
 travel=-|{open world=W at=P pick=P route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
@@ -144,6 +145,7 @@ quests=[id:stage …]
 achievements=[…]
 minigame=…
 climbing=true|false
+deck=-|H/N|-/N (what is walked on above the ground, piers and bridges: the height of the deck under the hero's feet in world pixels, `12.0/9`, `-/9` off them, with how many decks the map has; `-` on a map without any)
 props=[def:state@x,y]
 crops=[…]
 doors=[name:open|closed[:locked]@x,y …]

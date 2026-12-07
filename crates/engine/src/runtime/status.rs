@@ -60,6 +60,7 @@ impl Game {
         out.put("journal", self.journal_status());
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
+        out.put("shots", self.shots_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
         out.put("minimap", self.minimap_status());
         out.put("travel", self.travel_status());
@@ -118,6 +119,7 @@ impl Game {
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
         });
         out.put("ground", self.ground_status());
+        out.put("deck", self.deck_status());
         out.put("lang", self.lang_status());
         out.put("units", self.units_status());
         out.debug("fonts", text::status().0);

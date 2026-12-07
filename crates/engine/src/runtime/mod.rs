@@ -12,6 +12,7 @@ mod companion_magic;
 mod camera;
 mod common;
 mod cutscene;
+mod decks;
 mod dev;
 mod effects;
 mod equipment;
@@ -246,9 +247,6 @@ impl Body {
     }
 }
 
-/// Height above the ground (in tiles) that arrows and flying spell sprites travel at: they are
-/// drawn in depth order by the ground point below them.
-const FLIGHT_HEIGHT: f32 = 0.3;
 /// How see-through a prop is while it covers the hero, a companion or a foe (see `update_cover`).
 const COVER_ALPHA: f32 = 0.35;
 /// Seconds a prop takes to fade to see-through and back.
@@ -445,6 +443,12 @@ struct Loaded {
     hours: hours::Hours,
     /// Where each of the map's placed entities is in `map.entities`, by uid ([`Loaded::placed`]).
     placed: occupancy::ByUid,
+    /// What is walked on above the ground (`decks.rs`): the scenery's, found when the map is
+    /// entered, and with the placed props' ([`Game::refresh_decks`]).
+    scenery_decks: crate::decks::Decks,
+    decks: crate::decks::Decks,
+    /// Whether the project has props that are walked on: only then are placed ones looked for.
+    deck_defs: bool,
 }
 
 impl Loaded {
@@ -1049,7 +1053,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false },
             project,
             assets,
             audio,
@@ -1569,6 +1573,9 @@ impl Game {
         part(&mut watch, "enter_solid");
         let entities = self.build_entities(&map);
         part(&mut watch, "enter_entities");
+        // What is walked on above the ground (piers, bridges).
+        let scenery_decks = crate::decks::Decks::of_map(&map, &self.project.db);
+        let deck_defs = self.project.db.props.iter().any(|p| p.walk_on.is_some());
         let mut tile_lights = Vec::new();
         let mut occupancy = occupancy::Occupancy::new(map.width, map.height);
         // Decorations: solid ones are marked for good, ladders climbed, lamps lit.
@@ -1604,7 +1611,9 @@ impl Game {
             if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours()) {
                 if let Some(l) = p.state_light(d.state_index()) {
                     let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
-                    tile_lights.push(render::lighting::Light::of(vec2(d.x as f32, d.y as f32), lift, l));
+                    let feet = vec2(d.x as f32, d.y as f32);
+                    let deck = if p.walk_on.is_some() { 0.0 } else { scenery_decks.height_at(crate::decks::prop_middle(p, feet, d.facing(), d.flip)) };
+                    tile_lights.push(crate::decks::raised_light(render::lighting::Light::of(feet, lift, l), deck));
                 }
             }
         }
@@ -1628,7 +1637,7 @@ impl Game {
         part(&mut watch, "enter_hours");
         let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true);
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
@@ -2117,6 +2126,7 @@ impl Game {
             let (x, y) = crate::grid::feet_tile(e.body.pos, ts);
             occupancy.mark(x, y, if d.difficult { occupancy::OCC_ROUGH } else { 0 } | if d.obscures { occupancy::OCC_FOLIAGE } else { 0 });
         }
+        self.refresh_decks();
     }
 
     /// Marks entity `i` after it appeared or was moved by more than a tile within a frame
@@ -4268,19 +4278,23 @@ impl Game {
     }
 
     /// Runs `f` with the camera of something standing at `feet` (drawn upright: see
-    /// `render::iso`), then goes back to the ground camera.
+    /// `render::iso`; on a deck, on its top), then goes back to the ground camera.
     pub(super) fn upright<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
         let v = self.view();
-        set_camera(&v.upright(feet));
+        let cam = v.upright(feet);
+        let h = self.deck_height(feet);
+        set_camera(&if h > 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
         let r = f();
         set_camera(&v.ground());
         r
     }
 
-    /// Screen position of the center of a tile (used by automated play-throughs).
+    /// Screen position of the center of a tile (used by automated play-throughs): on a deck, where
+    /// its top shows it.
     pub fn tile_to_screen(&self, tx: f32, ty: f32) -> Vec2 {
         let ts = self.ts();
-        self.camera().world_to_screen(vec2((tx + 0.5) * ts, (ty + 0.5) * ts))
+        let p = vec2((tx + 0.5) * ts, (ty + 0.5) * ts);
+        self.camera().world_to_screen(p) - vec2(0.0, self.deck_px(p))
     }
 
     pub fn draw(&mut self) {
@@ -4370,13 +4384,12 @@ impl Game {
             let p = self.player.pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
-        let above_ground = ts * FLIGHT_HEIGHT;
+        // (What flies: in depth order by the ground point under it.)
         for (k, p) in self.projectiles.iter().enumerate() {
-            let g = p.ground_point(above_ground);
+            let g = p.ground_point();
             items.push((Drawn::Projectile(k), g, footprint(g, None)));
         }
-        for (k, pos) in self.flying_fx() {
-            let g = pos + vec2(0.0, above_ground);
+        for (k, g) in self.flying_fx() {
             items.push((Drawn::Fly(k), g, footprint(g, None)));
         }
         // Decorations sorted with everyone (those near the screen); flat ones lie on the ground.
@@ -4428,6 +4441,10 @@ impl Game {
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
                 _ => continue,
             };
+            // (On a deck its shadow would lie on the water under it: the sun's falls on the deck.)
+            if self.deck_height(pos) > 0.0 {
+                continue;
+            }
             // (A body fading away takes its shadow with it.)
             let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
             render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha * share);
@@ -4450,6 +4467,10 @@ impl Game {
             }
         };
         for (drawn, feet, _) in &items {
+            // (Not under what stands on a deck: it would lie on the ground under the deck.)
+            if self.drawn_lift(*drawn, *feet) > 0.0 {
+                continue;
+            }
             if let Some((p, state, facing, _)) = prop_of(drawn) {
                 self.assets.draw_prop_contact(p, state, facing, *feet, 1.0);
             }
@@ -4520,6 +4541,8 @@ impl Game {
             let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);
             render::scene3d::set_anchor(anchor);
+            // On a pier's deck, a bridge: drawn standing on its top.
+            render::scene3d::raise(self.drawn_lift(drawn, anchor));
             if prop_of(&drawn).is_some_and(|(p, ..)| !p.shadow) {
                 render::scene3d::casts_no_shadow();
             }
@@ -4787,8 +4810,11 @@ impl Game {
             let s = iv.to_screen(feet);
             Rect::new(s.x + (r.x - feet.x) * u, s.y + (r.y - feet.y) * u, r.w * u, r.h * u)
         };
-        // Who must stay visible: their body on the screen.
-        let body = |feet: Vec2| on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
+        // Who must stay visible: their body on the screen (on a deck, that much higher).
+        let body = |feet: Vec2| {
+            let r = on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
+            Rect { y: r.y - self.deck_px(feet), ..r }
+        };
         let hero = self.player.pos;
         let near = ts * 12.0;
         // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
@@ -4815,7 +4841,7 @@ impl Game {
             .iter()
             .map(|(_, at, fallen)| {
                 let pose = render::scene3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b);
-                render::scene3d::Body { pose, ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
+                render::scene3d::Body { pose, lift: self.deck_height(*at), ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
             })
             .collect();
         let key = |d: Drawn| match d {
@@ -4841,8 +4867,12 @@ impl Game {
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
             // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
+            // (On a deck: drawn that much higher, so asked with the bodies that much lower.)
+            let lift = self.drawn_lift(*drawn, feet);
             let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, feet, flip, ts));
-            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, body) > 0.15);
+            let r = if lift > 0.0 { Rect { y: r.y - lift * render::iso::HEIGHT * u, ..r } } else { r };
+            let lowered = |b: &render::scene3d::Body| render::scene3d::Body { lift: b.lift - lift, pose: b.pose.map(|(lo, hi)| (lo - Vec3::Y * lift, hi - Vec3::Y * lift)), ..*b };
+            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, &lowered(body)) > 0.15);
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;

@@ -138,7 +138,7 @@ impl Game {
             let (pad, line_h) = ((size * 0.35).round(), (size * 0.95).round());
             let (bw, bh) = (w + pad * 2.0, line_h * lines.len() as f32 + pad * 1.4);
             // Above the head, and above an emotion icon when one shows.
-            let head = view.above(feet, height + if emote { 22.0 } else { 6.0 } * ts / 32.0);
+            let head = view.above(feet, height + self.deck_height(feet) + if emote { 22.0 } else { 6.0 } * ts / 32.0);
             let tail = (size * 0.4).round();
             let (x, y) = ((head.x - bw / 2.0).round(), (head.y - tail - bh).round());
             let (paper, ink) = if contrast {

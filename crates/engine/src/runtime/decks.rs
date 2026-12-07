@@ -1,0 +1,111 @@
+//! What is walked on above the ground in play ([`crate::decks`]): the map's decks with its placed
+//! props', how high what stands somewhere is drawn, the marks on the ground lifted onto a deck,
+//! the step sound on one and the status field `deck=`.
+
+use super::*;
+
+impl Game {
+    /// The map's decks with those of its placed props (every frame, with the occupancy: a placed
+    /// deck can be switched on or moved). Nothing to do in a project without props walked on.
+    pub(super) fn refresh_decks(&mut self) {
+        if !self.loaded.deck_defs {
+            return;
+        }
+        let db = &self.project.db;
+        let mut decks = self.loaded.scenery_decks.clone();
+        for e in self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
+            if let Some(p) = db.prop(&e.def).filter(|p| p.walk_on.is_some()) {
+                decks.push(crate::decks::Deck::of(p, e.body.pos, e.body.facing, false));
+            }
+        }
+        self.loaded.decks = decks;
+    }
+
+    /// How high the walked-on top is over ground point `p` (world pixels; 0 off every deck).
+    pub(super) fn deck_height(&self, p: Vec2) -> f32 {
+        self.loaded.decks.height_at(p)
+    }
+
+    /// Where a mark drawn on the ground at `p` goes so that it lies on the deck there (a step on
+    /// the ground: `p + deck_shift(p)`); nothing off decks.
+    pub(super) fn deck_shift(&self, p: Vec2) -> Vec2 {
+        if self.loaded.decks.is_empty() {
+            return Vec2::ZERO;
+        }
+        crate::decks::lift(self.deck_height(p))
+    }
+
+    /// Rectangle `r` on the ground (a tile, a ring round a fighter's space) moved onto the deck
+    /// under its middle.
+    pub(super) fn on_deck(&self, r: Rect) -> Rect {
+        let d = self.deck_shift(r.center());
+        Rect::new(r.x + d.x, r.y + d.y, r.w, r.h)
+    }
+
+    /// How much higher on the screen (pixels) what stands at ground point `p` is drawn: the deck's
+    /// height there seen from the view.
+    pub(super) fn deck_px(&self, p: Vec2) -> f32 {
+        if self.loaded.decks.is_empty() {
+            return 0.0;
+        }
+        self.deck_height(p) * render::iso::HEIGHT * self.view().upright_scale()
+    }
+
+    /// The screen position `lift` world pixels above `feet` (an overlay over a head), on a deck
+    /// over its top ([`render::iso::View::above`]).
+    pub(super) fn above(&self, feet: Vec2, lift: f32) -> Vec2 {
+        self.view().above(feet, lift + self.deck_height(feet))
+    }
+
+    /// How high what is drawn as `drawn` standing at `anchor` stands on a deck (world pixels): a
+    /// figure, an item, a prop (by its footprint's middle: a railing along the deck's edge); not a
+    /// deck itself, nor what flies or a room's sector.
+    pub(super) fn drawn_lift(&self, drawn: Drawn, anchor: Vec2) -> f32 {
+        if self.loaded.decks.is_empty() {
+            return 0.0;
+        }
+        let db = &self.project.db;
+        match drawn {
+            Drawn::Player => self.deck_height(anchor),
+            Drawn::Entity(i) => self.entity_lift(&self.loaded.entities[i]),
+            Drawn::Decor(i) => {
+                let d = &self.loaded.map.decor[i];
+                match self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
+                    Some(p) if p.walk_on.is_some() => 0.0,
+                    Some(p) => self.deck_height(crate::decks::prop_middle(p, anchor, d.facing(), d.flip)),
+                    None => self.deck_height(anchor),
+                }
+            }
+            Drawn::Projectile(_) | Drawn::Fly(_) | Drawn::Sector(..) => 0.0,
+        }
+    }
+
+    /// How high placed thing `e` stands on a deck ([`Self::drawn_lift`]).
+    pub(super) fn entity_lift(&self, e: &RtEntity) -> f32 {
+        if self.loaded.decks.is_empty() {
+            return 0.0;
+        }
+        match (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten() {
+            Some(p) if p.walk_on.is_some() => 0.0,
+            Some(p) => self.deck_height(crate::decks::prop_middle(p, e.body.pos, e.body.facing, false)),
+            None => self.deck_height(e.body.pos),
+        }
+    }
+
+    /// The footstep sound of the deck under `pos`, when it has one of its own.
+    pub(super) fn deck_step(&self, pos: Vec2) -> Option<String> {
+        let (d, _) = self.loaded.decks.at(pos)?;
+        (!d.top.step.is_empty()).then(|| d.top.step.clone())
+    }
+
+    /// `deck=H` (the height of the deck under the hero's feet, world pixels, one decimal) or `-`
+    /// off decks; `/N` the decks of the map when there are any.
+    pub(super) fn deck_status(&self) -> String {
+        let n = self.loaded.decks.len();
+        match self.loaded.decks.at(self.player.pos) {
+            Some((_, h)) => format!("{h:.1}/{n}"),
+            None if n > 0 => format!("-/{n}"),
+            None => "-".to_string(),
+        }
+    }
+}

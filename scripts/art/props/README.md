@@ -15,3 +15,9 @@ and write the starter history.
   written with the figure kit's mesh writer (needs numpy). It also writes each look at dusk and at
   night (`window_<look>_dusk_3d.glb`, `…_night_3d.glb`: darker glass), the models of the props'
   *dusk* and *night* states, which follow the clock (`PropState.hours`).
+- `blender -b --factory-startup -P scripts/art/props/pier_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
+  the pier and bridge kit (*Pier deck*, *Pier end*, *Pier ramp*, *Pier pile*, *Bollard*, *Pier railing*,
+  *Plank bridge*, *Long plank bridge*: `pier_*_3d.glb`, `bridge_span_3d.glb`, `bridge_span_long_3d.glb`), boxes and posts in Blender on one wood texture
+  made from the *Plank deck* material (`pier_kit_atlas.png`, embedded in each model as a JPEG); it prints
+  each model's height for its model definition. The props walked on carry `walk_on` (the manual's
+  *Props*: decks, piers and bridges).

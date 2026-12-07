@@ -7,6 +7,7 @@ pub mod classes;
 pub mod diseases;
 pub mod audio;
 pub mod crafting;
+pub mod decks;
 pub mod decor;
 pub mod defs;
 pub mod dialog_codes;

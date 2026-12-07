@@ -105,9 +105,15 @@ impl Game {
         self.mouse_world_at(input::mouse_pos())
     }
 
-    /// The world point under screen point `p`.
+    /// The world point under screen point `p`: on a deck (a pier, a bridge), the point of the
+    /// deck whose top is seen there, not the ground behind it.
     pub(super) fn mouse_world_at(&self, p: Vec2) -> Vec2 {
-        self.camera().screen_to_world(p)
+        self.loaded.decks.seen_at(self.camera().screen_to_world(p))
+    }
+
+    /// Where ground point `p` shows on the screen, on a deck its top's place.
+    pub(super) fn seen_on_screen(&self, p: Vec2) -> Vec2 {
+        self.view().to_screen(p) - vec2(0.0, self.deck_px(p))
     }
 
     /// Sprite-sized rect of an entity (what the player sees and clicks): a prop's picture as drawn
@@ -138,7 +144,8 @@ impl Game {
     pub(super) fn entity_screen_rect(&self, e: &RtEntity) -> Rect {
         let v = self.view();
         let (u, r, feet) = (v.upright_scale(), self.entity_click_rect(e), e.body.pos);
-        let s = v.to_screen(feet);
+        // (On a deck it stands on its top.)
+        let s = v.to_screen(feet) - vec2(0.0, self.entity_lift(e) * crate::render::iso::HEIGHT * u);
         Rect::new(s.x + (r.x - feet.x) * u, s.y + (r.y - feet.y) * u, r.w * u, r.h * u)
     }
 
@@ -254,7 +261,7 @@ impl Game {
     /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
     /// its walls and roof are what is seen there.
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
-        let s = self.view().to_screen(p);
+        let s = self.seen_on_screen(p);
         let wall = self.building_under(p).map(|(print, _)| print);
         let ts = self.ts();
         self.loaded
@@ -696,11 +703,14 @@ impl Game {
         let (ts, u) = (self.ts(), self.u());
         if let Some(o) = &self.order {
             for p in &o.path {
-                draw_rectangle((p.0 as f32 + 0.5) * ts - u, (p.1 as f32 + 0.5) * ts - u, 2.0 * u, 2.0 * u, Color::new(1.0, 1.0, 1.0, 0.5));
+                // (On a pier or a bridge, on its top.)
+                let r = self.on_deck(Rect::new((p.0 as f32 + 0.5) * ts - u, (p.1 as f32 + 0.5) * ts - u, 2.0 * u, 2.0 * u));
+                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.5));
             }
         }
         if let Some((p, age)) = self.click_marker {
             let r = (6.0 * (1.0 - age / 0.6) + 1.0) * u;
+            let p = p + self.deck_shift(p);
             // (A ring on the ground.)
             draw_circle_lines(p.x, p.y, r, u, Color::new(1.0, 1.0, 0.5, 1.0 - age / 0.6));
         }
@@ -713,7 +723,8 @@ impl Game {
             }
             Some(Mark::Tile(tx, ty)) => {
                 let c = if self.tile_solid(tx, ty) { Color::new(1.0, 0.3, 0.3, 0.4) } else { Color::new(1.0, 1.0, 1.0, 0.35) };
-                draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, c);
+                let r = self.on_deck(Rect::new(tx as f32 * ts, ty as f32 * ts, ts, ts));
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, u, c);
             }
             // (A door: its doorway, framed like a thing to use.)
             Some(Mark::Door(tx, ty)) => draw_rectangle_lines(tx as f32 * ts, ty as f32 * ts, ts, ts, u, Color::new(1.0, 1.0, 0.4, 0.9)),

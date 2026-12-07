@@ -272,6 +272,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Object** `object` | Rules | an ObjectStats or null | The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open, what breaking does (None = it can't be broken or forced). |
 | **Trap** `trap` | Rules | a TrapSpec or null | A trap on it (a needle in a chest's lock): it springs when the prop is used unless found and disarmed first (srd::traps). |
 | **Building** `building` | Building | a BuildingShape or null | A building built from its measurements: walls around the hitbox, a roof, doors, windows and chimneys, turned by the engine into a 3D model (crate::building) drawn like PropDef::model (that one, when set, wins). |
+| **Walked on** `walk_on` | Walked on | a WalkOn or null | Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage). Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up: walking stays on the map's tiles, so the tiles under it must be walkable (over water, paint them *Walkable* in the collision layer, as the pier and bridge structures do). Nothing = an ordinary prop. |
 
 ### Quests
 

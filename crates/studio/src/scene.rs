@@ -3,6 +3,7 @@
 //! renderer onto whatever is the screen (`gfx::with_screen`).
 
 use gfx::prelude::*;
+use rustpg_engine::decks::Decks;
 use rustpg_engine::defs::{Appearance, Database};
 use rustpg_engine::entity::{EntityInstance, EntityKind, Facing};
 use rustpg_engine::map::Map;
@@ -113,6 +114,55 @@ impl Scene<'_> {
         r
     }
 
+    /// Runs `f` with the camera of something standing at `feet` on a deck `h` world pixels high
+    /// (drawn on its top: [`rustpg_engine::decks`]), then puts the ground's camera back.
+    pub fn standing_on<R>(&self, feet: Vec2, h: f32, f: impl FnOnce() -> R) -> R {
+        let v = self.look.iso();
+        let cam = v.upright(feet);
+        set_camera(&Camera2D { target: cam.target + vec2(0.0, h * iso::HEIGHT), ..cam });
+        let r = f();
+        set_camera(&v.ground());
+        r
+    }
+
+    /// What is walked on above the ground on `map` (piers, bridges): its scenery's and its placed
+    /// props' decks, as the game finds them.
+    pub fn decks(&self, map: &Map) -> Decks {
+        Decks::of_placed(map, self.db)
+    }
+
+    /// How high placed thing `e` stands on one of `decks` (world pixels): a prop by its
+    /// footprint's middle, not a deck itself.
+    pub fn entity_lift(&self, decks: &Decks, e: &EntityInstance) -> f32 {
+        if decks.is_empty() {
+            return 0.0;
+        }
+        let feet = vec2(e.x, e.y);
+        match (e.kind == EntityKind::Prop).then(|| self.db.prop(&e.def)).flatten() {
+            Some(p) if p.walk_on.is_some() => 0.0,
+            Some(p) => decks.height_at(rustpg_engine::decks::prop_middle(p, feet, e.facing, false)),
+            None => decks.height_at(feet),
+        }
+    }
+
+    /// How high scenery `d` of `map` stands on one of `decks` (world pixels).
+    pub fn decor_lift(&self, decks: &Decks, map: &Map, d: &rustpg_engine::decor::Decor) -> f32 {
+        if decks.is_empty() {
+            return 0.0;
+        }
+        let feet = vec2(d.x as f32, d.y as f32);
+        match map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)) {
+            Some(p) if p.walk_on.is_some() => 0.0,
+            Some(p) => decks.height_at(rustpg_engine::decks::prop_middle(p, feet, d.facing(), d.flip)),
+            None => decks.height_at(feet),
+        }
+    }
+
+    /// How many pixels higher on the picture something `h` world pixels up shows.
+    fn lift_px(&self, h: f32) -> f32 {
+        h * iso::HEIGHT * self.look.iso().upright_scale()
+    }
+
     fn char_look(&self, def: &str, inst: Option<&EntityInstance>) -> Option<(Appearance, Gear)> {
         use rustpg_engine::render::character;
         let d = self.db.character(def)?;
@@ -177,15 +227,23 @@ impl Scene<'_> {
     /// it, the one in front first.
     pub fn entities_at(&self, map: &Map, at: Vec2) -> Vec<u32> {
         let ts = self.ts();
-        let p = self.look.to_world(at);
+        // (On a pier or a bridge: the point of its top seen there, and what stands on it drawn that much higher.)
+        let decks = self.decks(map);
+        let p = decks.seen_at(self.look.to_world(at));
         let tile = ((p.x / ts).floor() as i32, (p.y / ts).floor() as i32);
         let feet = |e: &EntityInstance| ((e.x / ts).floor() as i32, ((e.y - 0.5) / ts).floor() as i32);
         let hit = |e: &EntityInstance| {
             let prop = (e.kind == EntityKind::Prop).then(|| self.db.prop(&e.def)).flatten();
+            if let Some(q) = prop.filter(|q| q.walk_on.is_some()) {
+                return rustpg_engine::decks::Deck::of(q, vec2(e.x, e.y), e.facing, false).and_then(|k| k.height_at(p)).is_some();
+            }
+            let at = at + vec2(0.0, self.lift_px(self.entity_lift(&decks, e)));
             self.covers(self.entity_rect(e), vec2(e.x, e.y), prop.is_some_and(|d| d.flat), prop.map(|d| d.hitbox_facing(e.facing)), at)
         };
         let mut hits: Vec<&EntityInstance> = map.entities.iter().filter(|e| hit(e)).collect();
-        hits.sort_by(|a, b| (b.x + b.y).total_cmp(&(a.x + a.y)));
+        // (A deck after what stands on it.)
+        let deck = |e: &EntityInstance| e.kind == EntityKind::Prop && self.db.prop(&e.def).is_some_and(|q| q.walk_on.is_some());
+        hits.sort_by(|a, b| deck(a).cmp(&deck(b)).then((b.x + b.y).total_cmp(&(a.x + a.y))));
         for e in map.entities.iter().filter(|e| feet(e) == tile) {
             if !hits.iter().any(|x| x.uid == e.uid) {
                 hits.push(e);
@@ -241,7 +299,8 @@ impl Scene<'_> {
 
     /// The scenery of `map` whose picture covers pixel `at`, the one in front first.
     pub fn scenery_at(&self, map: &Map, at: Vec2) -> Vec<rustpg_engine::decor::Decor> {
-        let p = self.look.to_world(at);
+        let decks = self.decks(map);
+        let p = decks.seen_at(self.look.to_world(at));
         // (Pictures reach a few tiles from their feet at most.)
         let reach = rustpg_engine::decor::REACH + 8.0 * self.ts();
         let mut hits: Vec<&rustpg_engine::decor::Decor> = map
@@ -249,15 +308,22 @@ impl Scene<'_> {
             .iter()
             .filter(|d| (d.x as f32 - p.x).abs() < reach && (d.y as f32 - p.y).abs() < reach)
             .filter(|d| {
+                // (A deck by its top: the one whose footprint the pointer's point is on.)
+                if let Some(q) = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).filter(|q| q.walk_on.is_some()) {
+                    return rustpg_engine::decks::Deck::of(q, vec2(d.x as f32, d.y as f32), d.facing(), d.flip).and_then(|k| k.height_at(p)).is_some();
+                }
                 let (r, flat) = self.decor_rect(map, d);
                 let hitbox = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).map(|q| if q.turns() { q.hitbox_facing(d.facing()) } else { q.hitbox });
+                let at = at + vec2(0.0, self.lift_px(self.decor_lift(&decks, map, d)));
                 self.covers(r, vec2(d.x as f32, d.y as f32), flat, hitbox, at)
             })
             .collect();
         // What hangs above everyone first (it is drawn over all: a window's glow on a house),
-        // then what stands in front; what lies on the ground last.
+        // then what stands in front; what lies on the ground last, and a deck after what stands
+        // on it (a lamp on a pier).
         use rustpg_engine::decor::DecorLayer::{Above, Flat};
-        hits.sort_by(|a, b| (b.layer == Above).cmp(&(a.layer == Above)).then((a.layer == Flat).cmp(&(b.layer == Flat))).then((b.x + b.y).cmp(&(a.x + a.y))));
+        let deck = |d: &rustpg_engine::decor::Decor| map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|q| q.walk_on.is_some());
+        hits.sort_by(|a, b| (b.layer == Above).cmp(&(a.layer == Above)).then((a.layer == Flat).cmp(&(b.layer == Flat))).then(deck(a).cmp(&deck(b))).then((b.x + b.y).cmp(&(a.x + a.y))));
         hits.into_iter().copied().collect()
     }
 
@@ -388,10 +454,21 @@ impl Scene<'_> {
             draw_ent(e);
         }
         let order: Vec<usize> = iso::order(&items.iter().map(|it| it.2).collect::<Vec<_>>(), 0.5);
+        // What stands on a pier's deck or a bridge is drawn on its top (as the game does).
+        let decks = self.decks(map);
+        let lift = |what: &Drawn| match what {
+            Drawn::Ent(e) => self.entity_lift(&decks, e),
+            Drawn::Decor(i) => self.decor_lift(&decks, map, &map.decor[*i]),
+            Drawn::Sector(..) => 0.0,
+        };
         // The ground shadows of props: soft patches under 3D ones and blocks (not under those that
         // cast no shadow, `PropDef::shadow`), under everything standing.
         {
             for (what, feet, _) in &items {
+                // (Not under what stands on a deck: it would lie on the ground under it.)
+                if lift(what) > 0.0 {
+                    continue;
+                }
                 match what {
                     Drawn::Ent(e) if e.kind == EntityKind::Prop => {
                         if let Some(p) = db.prop(&e.def) {
@@ -431,6 +508,7 @@ impl Scene<'_> {
         for k in order {
             let (what, feet, _) = &items[k];
             render::scene3d::set_anchor(*feet);
+            render::scene3d::raise(lift(what));
             let shadowless = match what {
                 Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|p| !p.shadow),
                 Drawn::Decor(i) | Drawn::Sector(i, _) => map.decor_defs.get(map.decor[*i].def as usize).and_then(|id| db.prop(id)).is_some_and(|p| !p.shadow),

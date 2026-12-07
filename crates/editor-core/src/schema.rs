@@ -589,6 +589,8 @@ const LABELS: &[(&str, &str)] = &[
     ("ItemDef.quest", "Quest item"),
     ("PropDef.sprite", "Picture"),
     ("PropDef.map_symbol", "On the map"),
+    ("PropDef.walk_on", "Walked on"),
+    ("WalkOn.step", "Footstep sound"),
     ("MaterialDef.map_kind", "On the map"),
     ("MaterialDef.texels", "Texture pixels per world pixel"),
     ("MaterialDef.second_share", "Second texture's share"),
@@ -781,6 +783,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Gathering and farming", "gather regrow plot"),
             ("Rules", "object trap"),
             ("Building", "building"),
+            ("Walked on", "walk_on"),
         ],
     ),
     (
@@ -1022,6 +1025,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("MapSettings.battle_music", &[Sound]),
         ("MapSettings.music", &[Sound]),
         ("MaterialDef.step", &[Sound]),
+        ("WalkOn.step", &[Sound]),
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
         ("Needs.item", &[Item]),
@@ -1174,6 +1178,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // World (and image) pixels.
     ("*.frame_w", "px", 1.0, f64::NAN), ("*.frame_h", "px", 1.0, f64::NAN), ("PropDef.hitbox", "px", 0.0, f64::NAN), ("CharacterDef.hitbox", "px", 0.0, f64::NAN),
     ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
+    ("WalkOn.height", "px", 0.0, 64.0), ("WalkOn.dip", "px", 0.0, 64.0),
     ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),

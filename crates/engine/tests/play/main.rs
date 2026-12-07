@@ -27,6 +27,7 @@ mod counters;
 mod cover;
 mod cutscene_pointer;
 mod death;
+mod decks;
 mod doors;
 mod equip_slot;
 mod fight_cursor;

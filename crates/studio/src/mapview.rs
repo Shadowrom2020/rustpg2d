@@ -2275,7 +2275,13 @@ impl MapView {
         let pos = crate::dragref::elsewhere(ui.ctx()).or(pos);
         let at = pos.map(|q| vec2((q.x - rect.min.x) * ppp, (q.y - rect.min.y) * ppp));
         let look = self.look();
-        let world = at.map(|a| look.to_world(a));
+        // (Selecting and placing on a pier or a bridge: the point of its top under the pointer;
+        // painting and zones: the ground's.)
+        let decks = match self.tool {
+            Tool::Select | Tool::Place => p.ws.doc.as_ref().filter(|d| d.map.name == name).map(|d| rustpg_engine::decks::Decks::of_placed(&d.map, &p.ws.project.db)),
+            _ => None,
+        };
+        let world = at.map(|a| look.to_world(a)).map(|g| decks.as_ref().map_or(g, |d| d.seen_at(g)));
         self.hover = world.filter(|_| over || self.drag.is_some());
         let tile_of = |w: Vec2| ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
         if (pressed || rpressed || mpressed) && over {
@@ -3487,10 +3493,12 @@ impl MapView {
                                 }
                                 let facing = rustpg_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
                                 let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, 0, at, false, ghost);
+                                // (On a pier or a bridge: standing on its top, as it will be drawn.)
+                                let on = if def.walk_on.is_some() { 0.0 } else { ws.doc.as_ref().map_or(0.0, |d| scene.decks(&d.map).height_at(rustpg_engine::decks::prop_middle(def, at, facing, false))) };
                                 if def.flat {
                                     draw();
                                 } else {
-                                    scene.standing(at, draw);
+                                    scene.standing_on(at, on, draw);
                                 }
                                 draw_circle_lines(at.x, at.y, 3.0 * px, 1.5 * px, YELLOW);
                             }

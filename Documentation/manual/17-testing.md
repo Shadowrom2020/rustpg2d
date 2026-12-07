@@ -144,6 +144,7 @@ quests=[id:stage …]
 achievements=[…]
 minigame=…
 climbing=true|false
+deck=-|H/N|-/N (what is walked on above the ground, piers and bridges: the height of the deck under the hero's feet in world pixels, `12.0/9`, `-/9` off them, with how many decks the map has; `-` on a map without any)
 props=[def:state@x,y]
 crops=[…]
 doors=[name:open|closed[:locked]@x,y …]

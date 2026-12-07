@@ -1558,6 +1558,61 @@ pub struct PropDef {
     /// bush, furniture; anything else is left off the map.
     #[serde(default, skip_serializing_if = "MapSymbol::is_auto")]
     pub map_symbol: MapSymbol,
+    /// Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage).
+    /// Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is
+    /// what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up:
+    /// walking stays on the map's tiles, so the tiles under it must be walkable (over water,
+    /// paint them *Walkable* in the collision layer, as the pier and bridge structures do).
+    /// Nothing = an ordinary prop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walk_on: Option<WalkOn>,
+}
+
+/// A prop's top that is walked on ([`PropDef::walk_on`]): how high it is and its shape along the
+/// prop's length (the way it faces).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WalkOn {
+    /// How high its top is where it is highest (world pixels above the ground; 12 is about half a
+    /// metre, a tile is 32). Make it the height of the model's planks.
+    #[serde(default = "deck_height")]
+    pub height: f32,
+    /// Its shape along its length (the way the prop faces): *Flat* everywhere; a *Ramp* from the
+    /// ground at its back up to its height at its front; an *Arch* from the ground at both ends up
+    /// to its height in the middle; a *Sag* at its height at both ends, hanging lower in the middle.
+    #[serde(default)]
+    pub shape: WalkShape,
+    /// How far a *Sag* hangs in its middle (world pixels below its height). Other shapes ignore it.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub dip: f32,
+    /// The footstep sound on it (a sound id); empty: the ground's under it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub step: String,
+}
+
+fn deck_height() -> f32 {
+    12.0
+}
+
+impl Default for WalkOn {
+    fn default() -> Self {
+        WalkOn { height: deck_height(), shape: WalkShape::Flat, dip: 0.0, step: String::new() }
+    }
+}
+
+/// The shape of a walked-on top along its length ([`WalkOn::shape`]). New shapes go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum WalkShape {
+    /// The same height everywhere (a deck, a stage).
+    #[default]
+    Flat,
+    /// From the ground at its back up to its height at its front (onto a pier from the quay).
+    Ramp,
+    /// From the ground at both ends up to its height in the middle (an arched bridge).
+    Arch,
+    /// Its height at both ends, `dip` lower in the middle (a rope bridge between two landings).
+    Sag,
 }
 
 /// What a prop is on a map drawn in ink ([`PropDef::map_symbol`]). The symbols drawn from the
@@ -1937,6 +1992,7 @@ impl Default for PropDef {
             interactive: false,
             picture_offset: [0.0, 0.0],
             map_symbol: MapSymbol::Auto,
+            walk_on: None,
         }
     }
 }

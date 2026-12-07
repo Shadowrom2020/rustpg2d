@@ -721,6 +721,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         if !d.model.is_empty() {
             r.fix(RefKind::Model, &mut d.model);
         }
+        if let Some(w) = d.walk_on.as_mut().filter(|w| !w.step.is_empty()) {
+            r.fix(RefKind::Sound, &mut w.step);
+        }
         r.triggers(&mut d.triggers);
         r.container(&mut d.container);
         r.lock(&mut d.lock);
@@ -1123,6 +1126,9 @@ pub fn refs_of_prop(d: &crate::defs::PropDef) -> Vec<(RefKind, String)> {
     }
     if !d.model.is_empty() {
         r.fix(RefKind::Model, &mut d.model);
+    }
+    if let Some(w) = d.walk_on.as_mut().filter(|w| !w.step.is_empty()) {
+        r.fix(RefKind::Sound, &mut w.step);
     }
     r.triggers(&mut d.triggers);
     r.container(&mut d.container);

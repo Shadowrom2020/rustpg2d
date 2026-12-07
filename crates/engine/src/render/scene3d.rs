@@ -20,8 +20,9 @@
 //! goes into a picture the screen's size ([`flats_begin`]), laid into the terrain under everything
 //! standing. What is marked on the ground (a fight's tiles and path, zones, traps, the editor's grid
 //! and tools) is drawn after the scene, over everything standing. The ground stays flat:
-//! heights (hills, bridges) would need the flats as decals on a heightfield instead of a screen
-//! picture, and the picking with them.
+//! heights (hills) would need the flats as decals on a heightfield instead of a screen picture,
+//! and the picking with them. What stands on a deck (a pier, a bridge: `crate::decks`) is raised
+//! whole by [`raise`] after its [`set_anchor`]; its depth key stays the flat map's.
 //!
 //! What the depth order decided by hand, the depth buffer decides, with two exceptions that keep
 //! the look of the pictures drawn before 0.39: what is faded over the hero (a roof, a wall) is drawn after everything, blended
@@ -159,6 +160,9 @@ struct Capture {
     /// What [`set_anchor`] said so far, in order: the depth order's (the anchor of number `n` is
     /// `anchors[n - 1]`; 0: before the first, the view's middle).
     anchors: Vec<Vec2>,
+    /// How high each of them stands on what is walked on ([`raise`]; world pixels), by number as
+    /// `anchors`: empty while nothing is raised.
+    lifts: Vec<f32>,
     /// What was drawn flat, in the order it was drawn, by slot: a card takes one, and what is
     /// drawn flat between two cards one (the triangles `gfx::scene` keeps carry it as their tag);
     /// each slot's number in the depth order.
@@ -207,6 +211,11 @@ impl Capture {
         seq.checked_sub(1).and_then(|k| self.anchors.get(k as usize)).copied().unwrap_or(self.view.target)
     }
 
+    /// How high number `seq` is raised ([`raise`]).
+    fn lift_of(&self, seq: u32) -> f32 {
+        seq.checked_sub(1).and_then(|k| self.lifts.get(k as usize)).copied().unwrap_or(0.0)
+    }
+
     /// What is drawn flat from now on goes into a slot of its own.
     fn open_slot(&mut self) {
         self.slots.push(self.seq());
@@ -230,7 +239,7 @@ pub fn capturing() -> bool {
 /// pages' premultiplied material, the hit flash's silhouette).
 pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     gfx::scene::begin_capture(materials);
-    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
+    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), lifts: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
     c.open_slot();
     CAPTURE.with(|k| *k.borrow_mut() = Some(c));
     CAPTURING.with(|c| c.set(true));
@@ -255,6 +264,22 @@ pub fn casts_no_shadow() {
     with_capture(|c| {
         let seq = c.seq();
         c.quiet.insert(seq);
+    });
+}
+
+/// What is drawn for the thing of the last [`set_anchor`] stands `h` world pixels above the ground,
+/// on something walked on ([`crate::defs::PropDef::walk_on`]: a pier's deck, a bridge): its mesh,
+/// box, figure, card and what is drawn flat for it go up that far, its shadow with it.
+pub fn raise(h: f32) {
+    if h == 0.0 {
+        return;
+    }
+    with_capture(|c| {
+        let n = c.anchors.len();
+        if n > 0 {
+            c.lifts.resize(n, 0.0);
+            c.lifts[n - 1] = h;
+        }
     });
 }
 
@@ -728,6 +753,8 @@ pub struct Body {
     /// A body falling or lying (a `die` clip, a corpse, someone in a bed): the box of its pose as
     /// it was drawn (world pixels, y up: [`drawn_figure`]), asked instead of the standing body.
     pub pose: Option<(Vec3, Vec3)>,
+    /// How high it stands on something walked on ([`raise`]; world pixels).
+    pub lift: f32,
 }
 
 /// How far a figure's front is nearer the camera than the middle of its feet (world pixels): what
@@ -737,7 +764,7 @@ const BODY_FRONT: f32 = 6.0;
 impl Body {
     /// A standing body of `width` and `height` with its feet at `feet`.
     pub fn standing(feet: Vec2, width: f32, height: f32) -> Body {
-        Body { feet, width, height, pose: None }
+        Body { feet, width, height, pose: None, lift: 0.0 }
     }
 
     /// Points over its front on a grid of 8 x 8, in the view's axes: across, up the screen, and
@@ -759,7 +786,7 @@ impl Body {
                 .map(|p| vec3(p.dot(right), p.dot(up), p.dot(back)))
                 .collect();
         }
-        let f = vec3(self.feet.x, 0.0, self.feet.y);
+        let f = vec3(self.feet.x, self.lift, self.feet.y);
         (0..N * N)
             .map(|k| {
                 let (i, j) = ((k % N) as f32 + 0.5, (k / N) as f32 + 0.5);
@@ -1240,7 +1267,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             };
             let start = instances.len() as u32;
             for s in list {
-                let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
+                let m = Mat4::from_translation(Vec3::Y * cap.lift_of(s.seq)) * solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
                 seen.push(seen_of(&bounds.corners(m), s.seq));
                 instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
             }
@@ -1258,7 +1285,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let mesh = st.unit_box(b.texture.as_ref(), b.src);
             let key = (Rc::as_ptr(&mesh) as usize, see_through(b.tint), quiet(b.seq));
             let c = b.footprint.center();
-            let m = Mat4::from_translation(vec3(c.x, 0.0, c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
+            let m = Mat4::from_translation(vec3(c.x, cap.lift_of(b.seq), c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
             let unit = Bounds { lo: vec3(-0.5, 0.0, -0.5), hi: vec3(0.5, 1.0, 0.5), scale: 1.0, yaw: 0.0 };
             seen.push(seen_of(&unit.corners(m), b.seq));
             let inst = Instance { model: cols(m), tint: rgba(b.tint), extra: [0.0, 1.0, 0.0, 0.0], ..Default::default() };
@@ -1334,6 +1361,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let mut parts: Vec<std::ops::Range<u32>> = Vec::new();
         for &(slot, what, i) in &flats {
             let seq = cap.slots.get(slot as usize).copied().unwrap_or(0);
+            let lift = cap.lift_of(seq);
             let (anchor, rect) = if what == 1 {
                 let c = &cap.cards[i];
                 (c.anchor, c.screen)
@@ -1345,6 +1373,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 }
                 (cap.anchor_of(seq), Rect::new(lo.x, lo.y, (hi.x - lo.x).max(0.0), (hi.y - lo.y).max(0.0)))
             };
+            // (Raised, it shows that much higher; its plane's depth on a screen row is still its
+            // anchor's on the ground: `card_bias`'s key.)
+            let rect = Rect::new(rect.x, rect.y - lift * k, rect.w, rect.h);
             let f = FlatAt { rect, anchor, at: v.to_screen(anchor), seq };
             let (bias, key) = card_bias(&f, &before, &seen, back, k);
             before.push((rect, key));
@@ -1352,7 +1383,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             if what == 0 {
                 let l = &loose[i];
                 let base = vertices.len() as u32;
-                vertices.extend(l.vertices.iter().map(|p| Vertex { position: place(anchor, p.position.truncate()), ..*p }));
+                vertices.extend(l.vertices.iter().map(|p| Vertex { position: place(anchor, p.position.truncate()) + Vec3::Y * lift, ..*p }));
                 let start = indices.len() as u32;
                 indices.extend(l.indices.iter().map(|&j| j + base));
                 parts.push(start..indices.len() as u32);
@@ -1369,9 +1400,11 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         for (&(slot, what, i), &bias) in flats.iter().zip(&biases) {
             if what == 1 {
                 let c = &cap.cards[i];
-                let casts = !quiet(cap.slots.get(slot as usize).copied().unwrap_or(0));
-                let a3 = vec3(c.anchor.x, 0.0, c.anchor.y);
-                let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom()));
+                let seq = cap.slots.get(slot as usize).copied().unwrap_or(0);
+                let casts = !quiet(seq);
+                let up_by = Vec3::Y * cap.lift_of(seq);
+                let a3 = vec3(c.anchor.x, 0.0, c.anchor.y) + up_by;
+                let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom())) + up_by;
                 let u = place(c.anchor, vec2(c.screen.right(), c.screen.bottom())) - p00;
                 let up = place(c.anchor, vec2(c.screen.x, c.screen.y)) - p00;
                 instances.push(Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() });
@@ -1655,9 +1688,11 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         let mirror = if f.flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
         let body = mirror * Mat4::from_scale(Vec3::splat(l.scale * f.size)) * unturn;
         let corners = |m: Mat4| Bounds { lo: l.lo, hi: l.hi, scale: 1.0, yaw: 0.0 }.corners(m);
+        // (On something walked on: the ground it stands on is that high.)
+        let lift = cap.lift_of(f.seq);
         let (m, cut) = match f.lay {
-            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * out_of_ground(l.lo.y, l.scale * f.size)) * body, 0.0),
-            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet)) * body, place(f.anchor, vec2(f.feet.x, y)).y.max(0.0)),
+            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * (lift + out_of_ground(l.lo.y, l.scale * f.size))) * body, 0.0),
+            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * lift) * body, (place(f.anchor, vec2(f.feet.x, y)).y + lift).max(lift)),
             Lay::Lie { center, angle } => {
                 // On its back, its front to the sky, its head along the ground where the
                 // picture's top would point.
@@ -1665,9 +1700,9 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
                 let lie = Mat4::from_cols(d.cross(Vec3::Y).extend(0.0), d.extend(0.0), Vec4::Y, Vec4::W) * body;
                 let (lo, hi) = corners(lie).iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
                 // Its middle where the picture's would be, no part of it under the ground.
-                let c = place(f.anchor, center);
+                let c = place(f.anchor, center) + Vec3::Y * lift;
                 let mid = (lo + hi) / 2.0;
-                let y = c.y.max((hi.y - lo.y) / 2.0);
+                let y = c.y.max(lift + (hi.y - lo.y) / 2.0);
                 (Mat4::from_translation(vec3(c.x - mid.x, y - mid.y, c.z - mid.z)) * lie, 0.0)
             }
         };

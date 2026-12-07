@@ -241,9 +241,9 @@ impl Game {
                 let v = self.view();
                 let (feet, u) = (self.player.pos, v.upright_scale());
                 let hand = if self.world.equipment.tool.is_some() {
-                    v.to_screen(feet) + (self.rod_tip() - feet) * u
+                    self.seen_on_screen(feet) + (self.rod_tip() - feet) * u
                 } else {
-                    v.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
+                    self.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
                 };
                 let bob_world = f.bobber;
                 let bite = matches!(f.phase, FishPhase::Bite(_) | FishPhase::Reel);

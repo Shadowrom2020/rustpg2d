@@ -118,6 +118,7 @@ impl Game {
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
         });
         out.put("ground", self.ground_status());
+        out.put("deck", self.deck_status());
         out.put("lang", self.lang_status());
         out.put("units", self.units_status());
         out.debug("fonts", text::status().0);

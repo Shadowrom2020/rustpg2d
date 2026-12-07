@@ -15,7 +15,7 @@ NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 DT = {5126: "<f4", 5123: "<u2", 5121: "u1", 5125: "<u4", 5120: "i1", 5122: "<i2"}
 # What the engine draws in one piece (`render/model.rs`: DRAW_VERTICES, DRAW_INDICES).
 MAX_VERTICES, MAX_TRIANGLES = 32_768, 32_768
-GENERATOR = "rustpg figure kit"
+GENERATOR = "rustpg2d figure kit"
 
 
 def read_glb(path):

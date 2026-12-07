@@ -23,7 +23,7 @@ fn definitions_of_0_35_0_load() {
     assert!(!project::made_before_035(&root));
     let (p, warnings) = Project::load_with_warnings(&root).expect("the 0.35 project loads");
     assert!(warnings.is_empty(), "{warnings:?}");
-    assert_eq!(p.config.name, "R(ust)PG example");
+    assert_eq!(p.config.name, "R(ust)PG2D example");
     assert_eq!(p.config.rules_version, rustpg_engine::srd::RULES_VERSION);
     let db = &p.db;
     for (what, n) in [("items", db.items.len()), ("props", db.props.len()), ("characters", db.characters.len()), ("spells", db.spells.len()), ("classes", db.classes.len()), ("races", db.races.len()), ("models", db.models.len()), ("materials", db.materials.len()), ("structures", db.structures.len()), ("quests", db.quests.len()), ("sheets", db.sheets.len())] {

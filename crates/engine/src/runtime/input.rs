@@ -582,9 +582,25 @@ pub fn act_down(a: Act) -> bool {
     with_keys(a, |keys| keys.iter().any(|k| down(*k)))
 }
 
-/// The action was triggered this frame.
+/// Shift is held (either one).
+fn shift_held() -> bool {
+    down(KeyCode::LeftShift) || down(KeyCode::RightShift)
+}
+
+/// Whether Shift+Tab is the *previous tab*: while *Next tab* has Tab, which then goes round (the
+/// two are one key, as in every window with tabs).
+pub fn shift_tab_is_previous() -> bool {
+    with_keys(Act::NextTab, |keys| keys.contains(&KeyCode::Tab))
+}
+
+/// The action was triggered this frame. Tab with Shift held is *Previous tab* and not *Next tab*
+/// (it is *Previous tab*'s key besides the ones the player gave it).
 pub fn act_pressed(a: Act) -> bool {
-    with_keys(a, |keys| keys.iter().any(|k| pressed(*k)))
+    match a {
+        Act::NextTab => with_keys(a, |keys| keys.iter().any(|k| pressed(*k) && !(*k == KeyCode::Tab && shift_held()))),
+        Act::PrevTab => with_keys(a, |keys| keys.iter().any(|k| pressed(*k))) || (shift_tab_is_previous() && pressed(KeyCode::Tab) && shift_held()),
+        _ => with_keys(a, |keys| keys.iter().any(|k| pressed(*k))),
+    }
 }
 
 pub fn any_act_pressed(acts: &[Act]) -> bool {

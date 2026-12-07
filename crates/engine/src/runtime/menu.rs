@@ -419,7 +419,11 @@ impl Game {
                     .into_iter()
                     .filter(|a| a.rebindable())
                     .map(|a| {
-                        let keys: Vec<String> = input::keys_of(a).into_iter().map(input::key_label).collect();
+                        let mut keys: Vec<String> = input::keys_of(a).into_iter().map(input::key_label).collect();
+                        // *Previous tab* without a key of its own is Shift+Tab (where Tab is *Next tab*).
+                        if keys.is_empty() && a == Act::PrevTab && input::shift_tab_is_previous() {
+                            keys.push("Shift+Tab".into());
+                        }
                         (Row::Bind(a), a.label().into(), if keys.is_empty() { "-".into() } else { keys.join(", ") })
                     })
                     .collect();

@@ -6355,6 +6355,1579 @@
         block: 48.0,
     ),
     (
+        id: "big_oak_slim",
+        name: "Big Oak (slim)",
+        sprite: (
+            sheet: "big_oak_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "big_oak_broad",
+        name: "Big Oak (broad)",
+        sprite: (
+            sheet: "big_oak_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "big_oak_tall",
+        name: "Big Oak (tall)",
+        sprite: (
+            sheet: "big_oak_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "big_oak_young",
+        name: "Big Oak (small)",
+        sprite: (
+            sheet: "big_oak_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "big_oak_lopsided",
+        name: "Big Oak (lopsided)",
+        sprite: (
+            sheet: "big_oak_lopsided_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_lopsided_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "oak_tree_slim",
+        name: "Young Oak (slim)",
+        sprite: (
+            sheet: "oak_tree_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "oak_tree_broad",
+        name: "Young Oak (broad)",
+        sprite: (
+            sheet: "oak_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "oak_tree_tall",
+        name: "Young Oak (tall)",
+        sprite: (
+            sheet: "oak_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "oak_tree_young",
+        name: "Young Oak (small)",
+        sprite: (
+            sheet: "oak_tree_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "oak_tree_lopsided",
+        name: "Young Oak (lopsided)",
+        sprite: (
+            sheet: "oak_tree_lopsided_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_lopsided_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "big_pine_slim",
+        name: "Big Pine (slim)",
+        sprite: (
+            sheet: "big_pine_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "big_pine_broad",
+        name: "Big Pine (broad)",
+        sprite: (
+            sheet: "big_pine_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "big_pine_tall",
+        name: "Big Pine (tall)",
+        sprite: (
+            sheet: "big_pine_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "big_pine_young",
+        name: "Big Pine (small)",
+        sprite: (
+            sheet: "big_pine_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "big_pine_crooked",
+        name: "Big Pine (crooked)",
+        sprite: (
+            sheet: "big_pine_crooked_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_crooked_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "big_pine_dense",
+        name: "Big Pine (dense)",
+        sprite: (
+            sheet: "big_pine_dense_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_dense_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "pine_tree_slim",
+        name: "Young Pine (slim)",
+        sprite: (
+            sheet: "pine_tree_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "pine_tree_broad",
+        name: "Young Pine (broad)",
+        sprite: (
+            sheet: "pine_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "pine_tree_tall",
+        name: "Young Pine (tall)",
+        sprite: (
+            sheet: "pine_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "pine_tree_crooked",
+        name: "Young Pine (crooked)",
+        sprite: (
+            sheet: "pine_tree_crooked_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_crooked_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "pine_tree_dense",
+        name: "Young Pine (dense)",
+        sprite: (
+            sheet: "pine_tree_dense_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_dense_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "apple_tree_slim",
+        name: "Apple Tree (slim)",
+        sprite: (
+            sheet: "apple_tree_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "picked",
+                sprite: (
+                    sheet: "apple_tree_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (16.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "",
+            hits: 1,
+            loot: [
+                (
+                    item: "apple",
+                    chance: 100.0,
+                    min: 2,
+                    max: 3,
+                ),
+            ],
+            then_state: "picked",
+        )),
+        regrow: Some((
+            from: "picked",
+            to: "default",
+            hours: 24.0,
+        )),
+        map_symbol: Tree,
+    ),
+    (
+        id: "apple_tree_broad",
+        name: "Apple Tree (broad)",
+        sprite: (
+            sheet: "apple_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "picked",
+                sprite: (
+                    sheet: "apple_tree_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (16.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "",
+            hits: 1,
+            loot: [
+                (
+                    item: "apple",
+                    chance: 100.0,
+                    min: 2,
+                    max: 3,
+                ),
+            ],
+            then_state: "picked",
+        )),
+        regrow: Some((
+            from: "picked",
+            to: "default",
+            hours: 24.0,
+        )),
+        map_symbol: Tree,
+    ),
+    (
+        id: "apple_tree_tall",
+        name: "Apple Tree (tall)",
+        sprite: (
+            sheet: "apple_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "picked",
+                sprite: (
+                    sheet: "apple_tree_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (16.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "",
+            hits: 1,
+            loot: [
+                (
+                    item: "apple",
+                    chance: 100.0,
+                    min: 2,
+                    max: 3,
+                ),
+            ],
+            then_state: "picked",
+        )),
+        regrow: Some((
+            from: "picked",
+            to: "default",
+            hours: 24.0,
+        )),
+        map_symbol: Tree,
+    ),
+    (
+        id: "palm_tree_broad",
+        name: "Palm Tree (broad)",
+        sprite: (
+            sheet: "palm_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (16.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        map_symbol: Tree,
+    ),
+    (
+        id: "palm_tree_tall",
+        name: "Palm Tree (tall)",
+        sprite: (
+            sheet: "palm_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (16.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        map_symbol: Tree,
+    ),
+    (
+        id: "palm_tree_lean",
+        name: "Palm Tree (leaning)",
+        sprite: (
+            sheet: "palm_tree_lean_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (16.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        map_symbol: Tree,
+    ),
+    (
+        id: "small_pine_slim",
+        name: "Small pine (slim)",
+        sprite: (
+            sheet: "small_pine_slim_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        map_symbol: Conifer,
+    ),
+    (
+        id: "small_pine_broad",
+        name: "Small pine (broad)",
+        sprite: (
+            sheet: "small_pine_broad_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        map_symbol: Conifer,
+    ),
+    (
+        id: "small_pine_tall",
+        name: "Small pine (tall)",
+        sprite: (
+            sheet: "small_pine_tall_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        map_symbol: Conifer,
+    ),
+    (
+        id: "birch",
+        name: "Birch",
+        sprite: (
+            sheet: "birch_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "birch_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "birch_young",
+        name: "Young Birch",
+        sprite: (
+            sheet: "birch_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "birch_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "dead_oak",
+        name: "Dead Oak",
+        sprite: (
+            sheet: "dead_oak_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "dead_oak_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 4,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 3,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "dead_leaf",
+        name: "Withered Tree",
+        sprite: (
+            sheet: "dead_leaf_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "dead_leaf_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 4,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 3,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "dead_young",
+        name: "Young Dead Tree",
+        sprite: (
+            sheet: "dead_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "dead_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 2,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "willow",
+        name: "Willow",
+        sprite: (
+            sheet: "willow_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "willow_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (24.0, 14.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "willow_young",
+        name: "Young Willow",
+        sprite: (
+            sheet: "willow_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "willow_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "spruce",
+        name: "Spruce",
+        sprite: (
+            sheet: "spruce_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "spruce_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "spruce_young",
+        name: "Young Spruce",
+        sprite: (
+            sheet: "spruce_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "spruce_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        map_symbol: Conifer,
+    ),
+    (
+        id: "autumn_oak",
+        name: "Autumn Oak",
+        sprite: (
+            sheet: "autumn_oak_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "autumn_oak_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
         id: "pier_deck",
         name: "Pier deck",
         sprite: (

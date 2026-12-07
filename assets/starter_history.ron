@@ -31804,6 +31804,36 @@
                 ],
             },
         ),
+        "prop:apple_tree_broad": (
+            defs: [
+                9011959181766806832,
+            ],
+            lang: {
+                "de": [
+                    7356468400155148360,
+                ],
+            },
+        ),
+        "prop:apple_tree_slim": (
+            defs: [
+                15303703897191777342,
+            ],
+            lang: {
+                "de": [
+                    14118349566054832643,
+                ],
+            },
+        ),
+        "prop:apple_tree_tall": (
+            defs: [
+                14783792731273714202,
+            ],
+            lang: {
+                "de": [
+                    7771223064572098549,
+                ],
+            },
+        ),
         "prop:arched_door": (
             defs: [
                 2573769902920033084,
@@ -31814,6 +31844,16 @@
             lang: {
                 "de": [
                     13117540453269248836,
+                ],
+            },
+        ),
+        "prop:autumn_oak": (
+            defs: [
+                1025120931538541723,
+            ],
+            lang: {
+                "de": [
+                    3351921864237747718,
                 ],
             },
         ),
@@ -31947,6 +31987,58 @@
                 ],
             },
         ),
+        "prop:big_oak_broad": (
+            defs: [
+                3492380208023769599,
+            ],
+            lang: {
+                "de": [
+                    17517211981362168033,
+                ],
+            },
+        ),
+        "prop:big_oak_lopsided": (
+            defs: [
+                14786142807307195741,
+            ],
+            lang: {
+                "de": [
+                    10226230130871460537,
+                ],
+            },
+        ),
+        "prop:big_oak_slim": (
+            defs: [
+                2089352475952287961,
+            ],
+            lang: {
+                "de": [
+                    3553154989111089898,
+                ],
+            },
+        ),
+        "prop:big_oak_tall": (
+            defs: [
+                7860106192147970589,
+            ],
+            lang: {
+                "de": [
+                    4833294361025916158,
+                ],
+            },
+        ),
+        "prop:big_oak_young": (
+            defs: [
+                11856828586014689220,
+                15342936608660025579,
+            ],
+            lang: {
+                "de": [
+                    4560484823688735925,
+                    9946817094171505419,
+                ],
+            },
+        ),
         "prop:big_pine": (
             defs: [
                 6167912796418837648,
@@ -31957,6 +32049,88 @@
             lang: {
                 "de": [
                     12524599035860020024,
+                ],
+            },
+        ),
+        "prop:big_pine_broad": (
+            defs: [
+                1142843174163759094,
+            ],
+            lang: {
+                "de": [
+                    12250912510454735378,
+                ],
+            },
+        ),
+        "prop:big_pine_crooked": (
+            defs: [
+                2629254029392839022,
+            ],
+            lang: {
+                "de": [
+                    1794252962434620907,
+                ],
+            },
+        ),
+        "prop:big_pine_dense": (
+            defs: [
+                10275588003567597802,
+            ],
+            lang: {
+                "de": [
+                    14637019025425445391,
+                ],
+            },
+        ),
+        "prop:big_pine_slim": (
+            defs: [
+                16467342745485737896,
+            ],
+            lang: {
+                "de": [
+                    1000003343820943529,
+                ],
+            },
+        ),
+        "prop:big_pine_tall": (
+            defs: [
+                12109619712910573408,
+            ],
+            lang: {
+                "de": [
+                    9750858563423717415,
+                ],
+            },
+        ),
+        "prop:big_pine_young": (
+            defs: [
+                1210026657521538962,
+                1410934971121383885,
+            ],
+            lang: {
+                "de": [
+                    2872151645128700540,
+                    4668426511863083694,
+                ],
+            },
+        ),
+        "prop:birch": (
+            defs: [
+                13710359275805270654,
+            ],
+            lang: {
+                "de": [
+                    16117627219290172280,
+                ],
+            },
+        ),
+        "prop:birch_young": (
+            defs: [
+                3009197590803225577,
+            ],
+            lang: {
+                "de": [
+                    13806671655710623303,
                 ],
             },
         ),
@@ -32730,15 +32904,46 @@
                 ],
             },
         ),
+        "prop:dead_leaf": (
+            defs: [
+                10337408172141720284,
+            ],
+            lang: {
+                "de": [
+                    8341170018562231341,
+                ],
+            },
+        ),
+        "prop:dead_oak": (
+            defs: [
+                612777109788612870,
+            ],
+            lang: {
+                "de": [
+                    277340706483773260,
+                ],
+            },
+        ),
         "prop:dead_tree": (
             defs: [
                 1819074485825753662,
+                6203696442773201924,
                 7469711967504779946,
                 17026414110275300727,
             ],
             lang: {
                 "de": [
                     10433071112970267296,
+                ],
+            },
+        ),
+        "prop:dead_young": (
+            defs: [
+                6160802869471073831,
+            ],
+            lang: {
+                "de": [
+                    18285514437096999911,
                 ],
             },
         ),
@@ -33684,6 +33889,58 @@
                 ],
             },
         ),
+        "prop:oak_tree_broad": (
+            defs: [
+                10441896829088847355,
+            ],
+            lang: {
+                "de": [
+                    2200793639660878663,
+                ],
+            },
+        ),
+        "prop:oak_tree_lopsided": (
+            defs: [
+                7084019365272655605,
+            ],
+            lang: {
+                "de": [
+                    11397838529739580183,
+                ],
+            },
+        ),
+        "prop:oak_tree_slim": (
+            defs: [
+                16861298105930874995,
+            ],
+            lang: {
+                "de": [
+                    8023924466077795682,
+                ],
+            },
+        ),
+        "prop:oak_tree_tall": (
+            defs: [
+                8237712411515344227,
+            ],
+            lang: {
+                "de": [
+                    15654287663063943262,
+                ],
+            },
+        ),
+        "prop:oak_tree_young": (
+            defs: [
+                8767227702384293354,
+                17909708552690708887,
+            ],
+            lang: {
+                "de": [
+                    7665332651907916659,
+                    12440874799509373307,
+                ],
+            },
+        ),
         "prop:oak_trunk": (
             defs: [
                 5499422725023686437,
@@ -33748,6 +34005,36 @@
             lang: {
                 "de": [
                     17362602528818872364,
+                ],
+            },
+        ),
+        "prop:palm_tree_broad": (
+            defs: [
+                2687932311556342413,
+            ],
+            lang: {
+                "de": [
+                    4768393702078293770,
+                ],
+            },
+        ),
+        "prop:palm_tree_lean": (
+            defs: [
+                11403309920735205097,
+            ],
+            lang: {
+                "de": [
+                    13881391508849570163,
+                ],
+            },
+        ),
+        "prop:palm_tree_tall": (
+            defs: [
+                10637076601023501962,
+            ],
+            lang: {
+                "de": [
+                    13337004069342538823,
                 ],
             },
         ),
@@ -33833,6 +34120,56 @@
             lang: {
                 "de": [
                     8683141934240020114,
+                ],
+            },
+        ),
+        "prop:pine_tree_broad": (
+            defs: [
+                12834268228344524820,
+            ],
+            lang: {
+                "de": [
+                    4536810424128846050,
+                ],
+            },
+        ),
+        "prop:pine_tree_crooked": (
+            defs: [
+                12110943056186295394,
+            ],
+            lang: {
+                "de": [
+                    434053771925013297,
+                ],
+            },
+        ),
+        "prop:pine_tree_dense": (
+            defs: [
+                17684859044242855214,
+            ],
+            lang: {
+                "de": [
+                    18322691479012935921,
+                ],
+            },
+        ),
+        "prop:pine_tree_slim": (
+            defs: [
+                1581960088425611572,
+            ],
+            lang: {
+                "de": [
+                    13551905259476767855,
+                ],
+            },
+        ),
+        "prop:pine_tree_tall": (
+            defs: [
+                10742689638036750348,
+            ],
+            lang: {
+                "de": [
+                    12363366477214188105,
                 ],
             },
         ),
@@ -34324,6 +34661,36 @@
                 ],
             },
         ),
+        "prop:small_pine_broad": (
+            defs: [
+                13830040033609272990,
+            ],
+            lang: {
+                "de": [
+                    10524023157435720644,
+                ],
+            },
+        ),
+        "prop:small_pine_slim": (
+            defs: [
+                4196081005594502573,
+            ],
+            lang: {
+                "de": [
+                    13354256794257201077,
+                ],
+            },
+        ),
+        "prop:small_pine_tall": (
+            defs: [
+                2379948661615868499,
+            ],
+            lang: {
+                "de": [
+                    15235787413265474651,
+                ],
+            },
+        ),
         "prop:small_rock": (
             defs: [
                 1673445939999992222,
@@ -34432,6 +34799,26 @@
             lang: {
                 "de": [
                     7826706331686568377,
+                ],
+            },
+        ),
+        "prop:spruce": (
+            defs: [
+                7768854044084569313,
+            ],
+            lang: {
+                "de": [
+                    14326053597140601744,
+                ],
+            },
+        ),
+        "prop:spruce_young": (
+            defs: [
+                13152662810619128884,
+            ],
+            lang: {
+                "de": [
+                    7756233377857173281,
                 ],
             },
         ),
@@ -35466,6 +35853,26 @@
                 ],
             },
         ),
+        "prop:willow": (
+            defs: [
+                10135793584111669662,
+            ],
+            lang: {
+                "de": [
+                    3544727516511797,
+                ],
+            },
+        ),
+        "prop:willow_young": (
+            defs: [
+                5319060823083971771,
+            ],
+            lang: {
+                "de": [
+                    17002089437983003990,
+                ],
+            },
+        ),
         "prop:windmill": (
             defs: [
                 374785161569596153,
@@ -36057,7 +36464,14 @@
         ),
         "scatter:forest": (
             defs: [
+                6397089346165593747,
                 11649803190987834651,
+                17396769687920666118,
+            ],
+        ),
+        "scatter:grove": (
+            defs: [
+                14408299062878257984,
             ],
         ),
         "scatter:rocks": (
@@ -36148,6 +36562,16 @@
                 ],
             },
         ),
+        "sheet:apple_tree_broad_painted": (
+            defs: [
+                16747519144172531460,
+            ],
+            files: {
+                "sprites/painted/apple_tree_broad.png": [
+                    16497185448353144276,
+                ],
+            },
+        ),
         "sheet:apple_tree_painted": (
             defs: [
                 7072021275281093413,
@@ -36157,6 +36581,26 @@
                 "sprites/painted/apple_tree.png": [
                     565188092747547974,
                     13045071786981570499,
+                ],
+            },
+        ),
+        "sheet:apple_tree_slim_painted": (
+            defs: [
+                14363583958785161315,
+            ],
+            files: {
+                "sprites/painted/apple_tree_slim.png": [
+                    6763361431156925238,
+                ],
+            },
+        ),
+        "sheet:apple_tree_tall_painted": (
+            defs: [
+                4583150012972849116,
+            ],
+            files: {
+                "sprites/painted/apple_tree_tall.png": [
+                    2779093413835659456,
                 ],
             },
         ),
@@ -36177,6 +36621,16 @@
             files: {
                 "sprites/prop_pictures/arched_door.png": [
                     17648563638429808852,
+                ],
+            },
+        ),
+        "sheet:autumn_oak_painted": (
+            defs: [
+                1207036598312213157,
+            ],
+            files: {
+                "sprites/painted/autumn_oak.png": [
+                    5449184143470675116,
                 ],
             },
         ),
@@ -36439,6 +36893,26 @@
                 ],
             },
         ),
+        "sheet:big_oak_broad_painted": (
+            defs: [
+                8304400859890783444,
+            ],
+            files: {
+                "sprites/painted/big_oak_broad.png": [
+                    16290631712820739855,
+                ],
+            },
+        ),
+        "sheet:big_oak_lopsided_painted": (
+            defs: [
+                797266538489672305,
+            ],
+            files: {
+                "sprites/painted/big_oak_lopsided.png": [
+                    1602716064989849632,
+                ],
+            },
+        ),
         "sheet:big_oak_painted": (
             defs: [
                 9858563782755623888,
@@ -36448,6 +36922,66 @@
                 "sprites/painted/big_oak.png": [
                     2645593338711216258,
                     7282607715159200956,
+                ],
+            },
+        ),
+        "sheet:big_oak_slim_painted": (
+            defs: [
+                12246147398055131440,
+            ],
+            files: {
+                "sprites/painted/big_oak_slim.png": [
+                    1333036826842797114,
+                ],
+            },
+        ),
+        "sheet:big_oak_tall_painted": (
+            defs: [
+                7436066037725999145,
+            ],
+            files: {
+                "sprites/painted/big_oak_tall.png": [
+                    13192728860149073693,
+                ],
+            },
+        ),
+        "sheet:big_oak_young_painted": (
+            defs: [
+                11315242162208694062,
+            ],
+            files: {
+                "sprites/painted/big_oak_young.png": [
+                    3009263848615042264,
+                ],
+            },
+        ),
+        "sheet:big_pine_broad_painted": (
+            defs: [
+                1391081778358067732,
+            ],
+            files: {
+                "sprites/painted/big_pine_broad.png": [
+                    3452704771720466751,
+                ],
+            },
+        ),
+        "sheet:big_pine_crooked_painted": (
+            defs: [
+                4262275667259060235,
+            ],
+            files: {
+                "sprites/painted/big_pine_crooked.png": [
+                    9376882812273665127,
+                ],
+            },
+        ),
+        "sheet:big_pine_dense_painted": (
+            defs: [
+                3440532348728325437,
+            ],
+            files: {
+                "sprites/painted/big_pine_dense.png": [
+                    15487608497709226782,
                 ],
             },
         ),
@@ -36463,6 +36997,36 @@
                 ],
             },
         ),
+        "sheet:big_pine_slim_painted": (
+            defs: [
+                592745328980333243,
+            ],
+            files: {
+                "sprites/painted/big_pine_slim.png": [
+                    15574227893775599867,
+                ],
+            },
+        ),
+        "sheet:big_pine_tall_painted": (
+            defs: [
+                13465756182707335565,
+            ],
+            files: {
+                "sprites/painted/big_pine_tall.png": [
+                    1032068251614060126,
+                ],
+            },
+        ),
+        "sheet:big_pine_young_painted": (
+            defs: [
+                3106610154665237612,
+            ],
+            files: {
+                "sprites/painted/big_pine_young.png": [
+                    5817139327586140627,
+                ],
+            },
+        ),
         "sheet:biomes": (
             defs: [
                 13734440552545032465,
@@ -36470,6 +37034,28 @@
             files: {
                 "sprites/biomes.png": [
                     4410825201756139905,
+                ],
+            },
+        ),
+        "sheet:birch_painted": (
+            defs: [
+                9458584356936339139,
+            ],
+            files: {
+                "sprites/painted/birch.png": [
+                    3369995290564250851,
+                    16444718408064146248,
+                ],
+            },
+        ),
+        "sheet:birch_young_painted": (
+            defs: [
+                933847641208626705,
+            ],
+            files: {
+                "sprites/painted/birch_young.png": [
+                    10824653077304479827,
+                    17131147530726172368,
                 ],
             },
         ),
@@ -37805,8 +38391,31 @@
                 ],
             },
         ),
+        "sheet:dead_leaf_painted": (
+            defs: [
+                1210350899958139246,
+            ],
+            files: {
+                "sprites/painted/dead_leaf.png": [
+                    2374547005936671952,
+                    13852734561865272453,
+                ],
+            },
+        ),
+        "sheet:dead_oak_painted": (
+            defs: [
+                8001164076915788015,
+            ],
+            files: {
+                "sprites/painted/dead_oak.png": [
+                    3690705411099545296,
+                    5466113907430723099,
+                ],
+            },
+        ),
         "sheet:dead_tree_painted": (
             defs: [
+                5818259997744736467,
                 7787850928605445938,
                 11245161979627156815,
             ],
@@ -37814,6 +38423,17 @@
                 "sprites/painted/dead_tree.png": [
                     9126309414981233399,
                     14535948681727103689,
+                ],
+            },
+        ),
+        "sheet:dead_young_painted": (
+            defs: [
+                2551159338408992080,
+            ],
+            files: {
+                "sprites/painted/dead_young.png": [
+                    4474549504199120532,
+                    12481525398011107622,
                 ],
             },
         ),
@@ -41488,6 +42108,26 @@
                 ],
             },
         ),
+        "sheet:oak_tree_broad_painted": (
+            defs: [
+                2618622015347614671,
+            ],
+            files: {
+                "sprites/painted/oak_tree_broad.png": [
+                    14077783284167315547,
+                ],
+            },
+        ),
+        "sheet:oak_tree_lopsided_painted": (
+            defs: [
+                4069978730213801805,
+            ],
+            files: {
+                "sprites/painted/oak_tree_lopsided.png": [
+                    4987851050795738481,
+                ],
+            },
+        ),
         "sheet:oak_tree_painted": (
             defs: [
                 5391003395682587090,
@@ -41497,6 +42137,36 @@
                 "sprites/painted/oak_tree.png": [
                     13418437948702260525,
                     13504737397452824291,
+                ],
+            },
+        ),
+        "sheet:oak_tree_slim_painted": (
+            defs: [
+                18254731131347617308,
+            ],
+            files: {
+                "sprites/painted/oak_tree_slim.png": [
+                    13505702712592840779,
+                ],
+            },
+        ),
+        "sheet:oak_tree_tall_painted": (
+            defs: [
+                6512155528389832794,
+            ],
+            files: {
+                "sprites/painted/oak_tree_tall.png": [
+                    16126372946037878479,
+                ],
+            },
+        ),
+        "sheet:oak_tree_young_painted": (
+            defs: [
+                467950015645929715,
+            ],
+            files: {
+                "sprites/painted/oak_tree_young.png": [
+                    12985544746380571376,
                 ],
             },
         ),
@@ -42618,6 +43288,26 @@
                 ],
             },
         ),
+        "sheet:palm_tree_broad_painted": (
+            defs: [
+                18417753705755578377,
+            ],
+            files: {
+                "sprites/painted/palm_tree_broad.png": [
+                    17612530484660015094,
+                ],
+            },
+        ),
+        "sheet:palm_tree_lean_painted": (
+            defs: [
+                5272199108939609998,
+            ],
+            files: {
+                "sprites/painted/palm_tree_lean.png": [
+                    114212397654155865,
+                ],
+            },
+        ),
         "sheet:palm_tree_painted": (
             defs: [
                 2088491037604542554,
@@ -42627,6 +43317,16 @@
                 "sprites/painted/palm_tree.png": [
                     9263958774764843665,
                     16242278460519156204,
+                ],
+            },
+        ),
+        "sheet:palm_tree_tall_painted": (
+            defs: [
+                15715182295320540985,
+            ],
+            files: {
+                "sprites/painted/palm_tree_tall.png": [
+                    15074515839918810038,
                 ],
             },
         ),
@@ -42702,6 +43402,36 @@
                 ],
             },
         ),
+        "sheet:pine_tree_broad_painted": (
+            defs: [
+                2404135253882453107,
+            ],
+            files: {
+                "sprites/painted/pine_tree_broad.png": [
+                    9798372786022255959,
+                ],
+            },
+        ),
+        "sheet:pine_tree_crooked_painted": (
+            defs: [
+                10965529081322220387,
+            ],
+            files: {
+                "sprites/painted/pine_tree_crooked.png": [
+                    5517434041777627481,
+                ],
+            },
+        ),
+        "sheet:pine_tree_dense_painted": (
+            defs: [
+                12612990646285559308,
+            ],
+            files: {
+                "sprites/painted/pine_tree_dense.png": [
+                    17853201471981746678,
+                ],
+            },
+        ),
         "sheet:pine_tree_painted": (
             defs: [
                 7783469487120837915,
@@ -42711,6 +43441,26 @@
                 "sprites/painted/pine_tree.png": [
                     10000735781784295475,
                     12496955470885774564,
+                ],
+            },
+        ),
+        "sheet:pine_tree_slim_painted": (
+            defs: [
+                1809827734297753479,
+            ],
+            files: {
+                "sprites/painted/pine_tree_slim.png": [
+                    1049902173539596835,
+                ],
+            },
+        ),
+        "sheet:pine_tree_tall_painted": (
+            defs: [
+                16905736908624788552,
+            ],
+            files: {
+                "sprites/painted/pine_tree_tall.png": [
+                    13754299368721486543,
                 ],
             },
         ),
@@ -43332,6 +44082,16 @@
                 ],
             },
         ),
+        "sheet:small_pine_broad_painted": (
+            defs: [
+                211268892465383252,
+            ],
+            files: {
+                "sprites/painted/small_pine_broad.png": [
+                    13859057977210877020,
+                ],
+            },
+        ),
         "sheet:small_pine_painted": (
             defs: [
                 1744924446671494758,
@@ -43341,6 +44101,26 @@
                 "sprites/painted/small_pine.png": [
                     6876893041682329151,
                     8530897591444400195,
+                ],
+            },
+        ),
+        "sheet:small_pine_slim_painted": (
+            defs: [
+                4303060090587600770,
+            ],
+            files: {
+                "sprites/painted/small_pine_slim.png": [
+                    6259902623627937749,
+                ],
+            },
+        ),
+        "sheet:small_pine_tall_painted": (
+            defs: [
+                672620314832422306,
+            ],
+            files: {
+                "sprites/painted/small_pine_tall.png": [
+                    6148296073152154783,
                 ],
             },
         ),
@@ -43494,6 +44274,27 @@
             files: {
                 "sprites/spell_icons.png": [
                     8569967421140679034,
+                ],
+            },
+        ),
+        "sheet:spruce_painted": (
+            defs: [
+                2791939869376054216,
+            ],
+            files: {
+                "sprites/painted/spruce.png": [
+                    4419910563521114104,
+                ],
+            },
+        ),
+        "sheet:spruce_young_painted": (
+            defs: [
+                6302490063287649754,
+            ],
+            files: {
+                "sprites/painted/spruce_young.png": [
+                    14020559120253688305,
+                    18105564182586694052,
                 ],
             },
         ),
@@ -44536,6 +45337,28 @@
                 "sprites/prop_pictures/well.png": [
                     7278921416652907475,
                     15118853712506679840,
+                ],
+            },
+        ),
+        "sheet:willow_painted": (
+            defs: [
+                17199197592286873999,
+            ],
+            files: {
+                "sprites/painted/willow.png": [
+                    3608440956327769055,
+                ],
+            },
+        ),
+        "sheet:willow_young_painted": (
+            defs: [
+                18172243966833421956,
+            ],
+            files: {
+                "sprites/painted/willow_young.png": [
+                    2943083624017880981,
+                    10581017953067276513,
+                    16322744064728336365,
                 ],
             },
         ),

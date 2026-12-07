@@ -352,6 +352,16 @@ own, both are released as 0.40.0.
   takes 7.5 real minutes, so the sun, the shops' hours and the villagers' day move slowly enough to
   play through. A new game's default stays 24 minutes; the starter library's project is unchanged. The stalls that fill
   up by the day hold more for it: Finn brings five trout a day (up to twelve), Bram bakes four apple pies (up to ten).
+- **More kinds of tree:** about a third of the trees standing on the maps (the forest, the village,
+  the wilds, the harbour, the wayside and the gull isle: 20,000 decorations and 111 placed trees, chosen by
+  a fixed seed, in place; no tree a trigger, name or script holds was touched) are now shape variants
+  (slim, broad, tall, lopsided, crooked, dense, small) or one of the new species: birches at the lighter
+  edges and in the village, willows by the water, young spruces among the pines, an autumn oak in the
+  village and in the wilds, and a few dead trees (one in the forest, two in the wilds). Two apple trees of
+  the orchard are a slimmer and a broader one. The weaker pictures were touched up (the young willow
+  greener and fuller, the dead trees darker with solid boughs, the young spruce fuller, the birches with
+  lighter trunks and no stray leaf pixels), and a dead oak stands by the village graveyard, off the
+  path.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
@@ -379,6 +389,15 @@ own, both are released as 0.40.0.
   *Bollard*, *Pier pile* and *Plank bridge* (an arch, walked on), 3D models built by
   `scripts/art/props/pier_kit.py` on the plank deck's wood, and the structures *Pier start*, *Pier
   section*, *Pier end* and *Brook bridge* (*Piers and bridges*), with German names.
+- **Thirty shape variants and ten new trees:** slim, broad, tall, small, lopsided (oaks), crooked and
+  dense (pines), leaning (palms) variants of the Big Oak, Young Oak, Big Pine, Young Pine, Apple Tree, Palm
+  Tree and Small pine (made from the pictures by script: the same felling, loot and regrowing as the tree
+  they come from; a broad or lopsided one is a hair smaller to keep the sheet under 2048 pixels), and new
+  trees made with Meshy: **Birch** and **Young Birch**, **Willow** and **Young Willow**, **Spruce** and
+  **Young Spruce**, **Autumn Oak**, **Dead Oak** (a tree without leaves), **Withered Tree** (a few last
+  leaves) and **Young Dead Tree**, each with a stump (a cut face with rings) and its German name. The
+  *Forest* scatter set brings them all (the old trees about 40 %, the variants 40 %, the new species 20 %,
+  the autumn oak and the dead trees rare), and a new *Grove* set brushes light birch woods.
 
 ### The engine is renamed R(ust)PG
 - **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no

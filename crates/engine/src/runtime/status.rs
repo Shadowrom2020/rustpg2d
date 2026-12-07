@@ -174,6 +174,7 @@ impl Game {
         out.put("barks_shown", self.barks_shown());
         out.debug("ambience", self.audio.ambient_status());
         out.debug("friends", self.friends_status());
+        out.put("marks_shown", self.quest_marks_shown());
         out.debug("markers", self.markers_status());
         out.debug("offers", self.offers_status());
         out.part(self.hits_status());

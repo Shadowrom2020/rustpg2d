@@ -198,6 +198,9 @@ own, both are released as 0.40.0.
 - **Nobody is talked to through a wall:** *E* reaches across a counter or a stall (a solid that is
   not marked high) but no longer through a wall; someone behind a round room's wall is reached
   through its doorway.
+- **Quest markers go with the interface:** the golden markers over quest targets, the arrows at the
+  screen's edge and the **!** over quest givers are no longer drawn while the interface is hidden
+  (H, a script's `hide_ui()`, a cut-scene); `status` has `marks_shown=`.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

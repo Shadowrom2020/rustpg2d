@@ -1,6 +1,6 @@
 //! Speech bubbles go with the interface the player hides (H) and come back with it; hidden by a
 //! script (`hide_ui()`) or by a cut-scene, the interface is gone and the bubbles stay: the scene's
-//! people still speak (`status`: `barks=`, `barks_shown=`, `ui_hidden=`).
+//! people still speak; the quest markers go with the interface however it is hidden (`marks_shown=`) (`status`: `barks=`, `barks_shown=`, `ui_hidden=`).
 
 use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::input::{inject, key_from_name};
@@ -61,4 +61,14 @@ fn speech_bubbles_go_with_the_interface_the_player_hides() {
     assert_eq!(field(&game, "barks_shown"), "true", "{}", game.status());
     assert!(until(&mut game, 600, |g| field(g, "cutscene") == "-"), "the cut-scene ends: {}", game.status());
     assert_eq!((field(&game, "ui_hidden").as_str(), field(&game, "barks_shown").as_str()), ("true", "false"), "{}", game.status());
+
+    // The quest markers are part of the interface: gone with it, whoever hid it, back with it.
+    press(&mut game, "h");
+    assert_eq!((field(&game, "ui_hidden").as_str(), field(&game, "marks_shown").as_str()), ("false", "true"), "{}", game.status());
+    press(&mut game, "h");
+    assert_eq!(field(&game, "marks_shown"), "false", "{}", game.status());
+    press(&mut game, "h");
+    game.run_script("bark_hide");
+    assert!(until(&mut game, 60, |g| field(g, "ui_hidden") == "true"), "{}", game.status());
+    assert_eq!(field(&game, "marks_shown"), "false", "hidden by a script: {}", game.status());
 }

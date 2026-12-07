@@ -1795,7 +1795,7 @@ points there instead. A target two or more maps away is shown at the exit on the
 the bakery, the door to the village for the forest's cart). A character with a quest to offer
 right now has a golden **!** over its head (talking to it offers the quest).
 
-Players switch them off in *Options › Gameplay › Quest markers*. In the example every quest stage with one place
+Players switch them off in *Options › Gameplay › Quest markers*; they are part of the interface and go with it when it is hidden (H, a script's `hide_ui()`, a cut-scene). In the example every quest stage with one place
 to go has a marker: the chest in the elder's house, the shrine, the rat den, Tilda, the mill's cat,
 the raided cart, Bram, Wren, Pip, Brom, Halvar's locket and the elven herbalist in the Wilds.
 

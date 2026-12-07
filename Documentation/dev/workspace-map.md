@@ -331,7 +331,7 @@ crates/engine/src/      library: everything shared by game and editor
                         compass; RUSTPG2D_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
                         npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
-                        status encounters=), ui (dialogs, toasts), input (+ injection for autoplay), barks (speech
+                        status encounters=), ui (dialogs, toasts), input (keys and mouse, + injection for autoplay), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:
                         Act::Sneak toggle, light at the player, enemies' player_sight, unaware = surprised), movement (Drop
                         zones: falls, running jumps as a player route; climbable walls with PropDef.climb_dc;

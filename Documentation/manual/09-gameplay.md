@@ -240,7 +240,7 @@ round ([Time of day](#time-of-day)).
   music** (the *Sound* page's *Battle music*; a map can choose another track or
   none in its properties) and back when it is over, with the *Victory* fanfare when enemies were
   defeated. The example plays *Steel in the Woods* (`music_battle`, in the starter library).
-- **Sneaking** (Left Ctrl / V, gamepad left stick click): the player walks at half speed and
+- **Sneaking** (Left Ctrl / V): the player walks at half speed and
   quietly, and starting to sneak rolls their **Stealth** once (a roll line, no DC). A hostile
   character sees the player within its *Sight*, times 0.4 (dark) to 1 (lit) by the light at the
   player: the map's lighting by the clock plus the light sources around them, their own lantern
@@ -858,7 +858,7 @@ up to triggers and scripts.
   headbands and goggles go on the head, magic weapons and armor where any weapon and armor go, and
   party members have the same slots in their window.
 - **Attunement**: an item that requires it works only while its wearer is attuned to it. Select it
-  in the character window and press **T** (*Take all*'s key; a gamepad's West button): attuning
+  in the character window and press **T** (*Take all*'s key): attuning
   takes an hour (the SRD's short rest with the item), only outside fights, at most **three** items
   at a time, and only for those the item names (*by a wizard*, *by a spellcaster*). T again ends
   it at once. Attuned items have a gold dot; the Sheet tab lists the magic items at work.
@@ -921,7 +921,7 @@ Use, Cast, Class, Search, Rest, Sneak, Party):
   Cast and Class show only when the hero has something there.
 - **Custom entries** run a script function (a plugin's "Pray", a camp of the game's own).
 
-A list pauses the world like the inventory; greyed rows say why. **F** (gamepad **RB**) focuses
+A list pauses the world like the inventory; greyed rows say why. **F** focuses
 the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.31 and older is gone
 (old saves load without it): items are used from the bar's *Use* or the inventory, spells from
 *Cast* or the Spells tab.
@@ -938,7 +938,7 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   selected or hovered slot's item is described in the line at the bottom.
 - **Two weapons**: a light melee weapon (a dagger, a shortsword, a handaxe, a scimitar…) also goes
   into the *Left hand* slot: drag it there, or select it and hold Shift with Enter / E, U, a
-  double-click or a right-click (*Hold in the left hand*; gamepad: LT with A). Any other weapon
+  double-click or a right-click (*Hold in the left hand*). Any other weapon
   is refused with the reason (*The left hand takes only a light melee weapon*, *The Greataxe needs
   both hands*); a two-handed weapon puts away what the left hand holds and the other way round, and
   a shield and a second weapon take each other's place (they share the slot). The left hand's

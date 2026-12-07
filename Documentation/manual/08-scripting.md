@@ -262,8 +262,8 @@ trigger calls; a helper function it calls doesn't see it, so pass it on as an ar
   - `{sir|madam}` — the first word for a male player character, the second for a female one
     (`{his|her}`, `{hero|heroine}`, …);
   - `{name}` — the value of the variable `name`, e.g. `"You have defeated {rats_defeated} giant rats."`;
-  - `{key:ACTION}` — the key or gamepad button the player uses for an action, as text: `"Press
-    {key:interact} to talk."` says "Press E" with the keyboard and "Press A" with an Xbox pad. Action
+  - `{key:ACTION}` — the key the player uses for an action (as set on the Controls page), as
+    text: `"Press {key:interact} to talk."` says "Press E". Action
     ids: `confirm` (also `interact`), `attack`, `character`, `skills`, `spells`, `map`, `journal`,
     `switch_weapon`, `command`, `quick1` … `quick8` and the others of the Controls page.
 - **Translations**: the texts of `say(…)` and `choice(…)` are looked up in the game's language
@@ -696,7 +696,7 @@ them, a letter, a map, a poster. The picture is a sprite sheet drawn whole (*Art
 Sprite sheets*; its frame size doesn't matter). It is drawn at its own size (or `scale`), and scaled down
 to fit the window when it is larger, keeping its proportions. A **scrolling** picture taller than
 the window keeps the window's width instead and pans slowly from the top down and back up, resting
-a second at each end, until it is closed; the arrow keys, the stick and the mouse wheel scroll it
+a second at each end, until it is closed; the arrow keys and the mouse wheel scroll it
 by hand.
 
 By default the event **waits** until the player closes the picture (E, Space, Enter, a click or
@@ -847,8 +847,8 @@ it sideways.
 | `hud_clear()` | Takes every element away. *(immediately)* |
 
 A **window** is a panel in the middle of the screen with a title and rows: lines of text,
-pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter, a
-click or the gamepad's A press it, Esc or B close the window. A button runs a script function and
+pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter or a
+click press it, Esc closes the window. A button runs a script function and
 the window stays open: the function can open it again with the same id to show new values (the
 selection stays), or close it. A pause-menu entry of your own
 ([Title screen and menus](05-database.md#title-screen-and-menus)) can open a window as a page of
@@ -930,7 +930,7 @@ one name space with the project's.
 |---|---|
 | `hour()` | Time of day in hours, `0` to `24` (`13.5` = half past one in the afternoon). |
 | `is_night()` | Whether it is night (dark on outdoor maps). |
-| `is_sneaking()` | Whether the player is sneaking (the sneak key: Left Ctrl, V or the left stick click). |
+| `is_sneaking()` | Whether the player is sneaking (the sneak key: Left Ctrl or V). |
 | `set_hour(hour)` | Sets the time of day, e.g. `set_hour(22)`. *(queued)* |
 | `day()` | The in-game day: `0` on the first day; midnight and sleeping move it on. For things that happen once a day (see the recipe *A stall that sells what was made*). |
 

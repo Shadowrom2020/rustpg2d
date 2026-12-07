@@ -4,6 +4,10 @@ The **Publishing** page (under *Game* in the Project browser) writes a game that
 editor, for **Linux**, **Windows**, **macOS** and the **Web**. Tick the platforms; every editor
 exports for all four, also without the other systems.
 
+A game made with R(ust)PG2D is played with the **mouse and the keyboard only**, like the
+computer role-playing games it is made for. Controllers are not supported, nor are consoles; the
+Steam Deck counts as one: don't offer your game as a controller or Steam Deck game.
+
 ![The Publishing page with its pre-flight](../images/editor-publish.webp)
 
 **Before it goes out** says, as you change the page, what would stop the export (a start map that
@@ -81,7 +85,7 @@ Two optional packages, built from the bundle:
   `flatpak install --user <game>.flatpak` and start it from the app menu. Building it needs the
   `flatpak` command on your machine. Set the **app id** (default `org.rustpg2d.<game>`) and the
   **runtime** on the page; keep the app id the same for updates, or players' saves stay with the
-  old app. The game gets a window, sound, devices (the GPU and gamepads) and the player's Pictures
+  old app. The game gets a window, sound, devices (the GPU) and the player's Pictures
 folder (photo mode's pictures), nothing else.
 
 Both get a desktop entry and an **icon**: the project's `icon.png`, else the player's portrait
@@ -101,7 +105,7 @@ suits all (one that isn't square is centred on a square with see-through sides).
 Players unzip the folder and double-click `<game-name>.exe` (Windows 10 / 11, 64-bit). Save games go
 to `%APPDATA%\<game-name>\saves`. The game isn't code-signed, so Windows SmartScreen shows "Windows
 protected your PC" the first time: *More info*, *Run anyway* (the README in the bundle says so).
-Gamepads work through Windows' own support. Without DirectX 12 or Vulkan (a virtual machine without 3D
+Without DirectX 12 or Vulkan (a virtual machine without 3D
 acceleration) the game says so in a message box.
 
 ## macOS
@@ -136,9 +140,8 @@ In the browser:
 - save games, settings and achievements stay in the player's browser (per site and game folder);
   clearing the site data deletes them;
 - sound starts with the first click or key press (browsers block it before);
-- gamepads work as on the desktop (moving, buttons, rebinding, the button pictures in hints); a
-  browser only shows a pad to the page after one of its buttons was pressed there, so the first
-  press wakes it up;
+- it is played with the mouse and the keyboard, as on the desktop (a tap on a touch screen
+  counts as a click, but nothing more is made for touch);
 - the title screen has no *Exit* (players close the tab); the developer console and script reloading
   aren't available;
 - the download is about 12 MB.

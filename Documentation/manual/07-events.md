@@ -249,9 +249,9 @@ across map changes and in save games.
 - **Show image** / **Hide image**: a picture over the game (below).
 - **Show picture**, **Move picture**, **Erase picture**: picture layers, moved and faded (below).
 - **Input number**: a window asks the player for a whole number (from, to, at most so many digits;
-  typed, or Up / Down by one and Left / Right by ten for the gamepad) and puts it into a variable.
+  typed, or Up / Down by one and Left / Right by ten) and puts it into a variable.
   **Input text**: asks for a text (at most so many letters; typed, the window starts with the
-  current value so a gamepad can confirm it) and puts it into a **text variable**, which `{name}`
+  current value) and puts it into a **text variable**, which `{name}`
   shows in any text like a number variable. The event waits for the answer. The example's
   Whisperwood shrine has a riddle stone (*Input number*: the answer 7), and the old stone house
   asks for its name once it is yours (*Input text*, shown as `{house_name}`).
@@ -349,8 +349,8 @@ AI agents get every event, condition and action with its fields as JSON ([below]
   exclude each other (*Flag set* on one, *not Flag set* on the other).
 - **once** makes a trigger run a single time per save game.
 - Texts may use `{player}` (the player's name), `{sir|madam}` (by the player's sex),
-  `{variable}` (a variable's value) and `{key:interact}` (the key or gamepad button of an action:
-  "E" with the keyboard, "A" with an Xbox pad; any action id such as `attack`, `journal`, `map`
+  `{variable}` (a variable's value) and `{key:interact}` (the key of an action, as the player
+  set it: "E"; any action id such as `attack`, `journal`, `map`
   works, `interact` is the same as `confirm`). In a speaker, `{self}` is the owner's name. Item
   descriptions understand `{key:…}` too ("press {key:interact} to cast").
 

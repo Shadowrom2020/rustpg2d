@@ -1,7 +1,7 @@
 # 15. The player's guide
 
 How a game made with R(ust)PG2D is played. Use it to write your game's own instructions, or point your
-players here.
+players here. The games are played with the mouse and the keyboard; controllers are not supported.
 
 The world is seen isometrically: from the south-east and from above, the ground's squares as
 diamonds. The movement keys follow the screen: up walks up the screen (the map's north-west), and
@@ -19,7 +19,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Left Ctrl / V | Sneak on / off (see below) |
 | Q | Switch weapon (bare hands, then the weapons you own) |
 | 1–8 | In a fight: the turn's actions on the bar |
-| F (gamepad RB) | The action bar: Left / Right choose an entry, E opens it, Esc leaves |
+| F | The action bar: Left / Right choose an entry, E opens it, Esc leaves |
 | Space | End the turn (in a fight) |
 | C / I | The character window: character sheet and inventory |
 | K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters). Up / Down or the mouse wheel move through the features and the spells |
@@ -66,7 +66,7 @@ in feet, half from standing.
 - **Character window**: arrows or a click select (on the character sheet the arrows move between
   the slots around the figure, right from the right column into the inventory); Enter, a
   double-click or a right-click uses or equips; drag items onto or off the equipment slots, or out of the window to
-  drop them; Shift with Enter, U, a double-click or a right-click (gamepad: LT with A) holds a
+  drop them; Shift with Enter, U, a double-click or a right-click holds a
   **light weapon in the left hand** (a dagger, a shortsword, a handaxe; dragging it onto *Left
   hand* does too): one in each hand gives you the off-hand attack in fights; G drops the selected stack (Shift+G one item). A **backpack** in the *Backpack* slot
   gives you more inventory slots; to take it off, first make room for what lies in its slots.
@@ -81,7 +81,7 @@ in feet, half from standing.
 - **Shop**: click *Buy* or *Sell* (or double-click a row, or Enter / E) to trade one, Shift for ten;
   Left / Right switch between the merchant's goods and your items. The **tabs** above each list
   filter it (*All*, *Weapons*, *Armor*, *Tools*, *Gear*, *Magic*, those it has things for): click
-  one, Tab / Shift+Tab (LB / RB) step through them, 1-6 pick one. Prices read in coins (`1 gp 5 sp`) and
+  one, Tab / Shift+Tab step through them, 1-6 pick one. Prices read in coins (`1 gp 5 sp`) and
   are paid from your purse. **Money** isn't carried as coins in your bag: it is a value on the
   character sheet (*Money* on the Character and the Sheet tab), and coins you pick up or are given
   go straight into it. The shop's bottom right shows it too.
@@ -126,7 +126,7 @@ your Constitution modifier (6 + CON in most games).
 Poison and fear give disadvantage on your checks, prone makes you crawl, stunned and paralyzed hold
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
-**Resting**: press R on the sheet (gamepad X) for a **short rest** when no enemy is near: spend hit
+**Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
 dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest**: full hit
 points, half your hit dice back and one level of exhaustion less.
 
@@ -134,7 +134,7 @@ points, half your hit dice back and one level of exhaustion less.
 food, scrolls), **Cast** (your spells), **Class** (Second Wind, Lay on Hands…), **Search** (look around for hidden things: a Perception
 roll), **Rest** (a short rest,
 or **Make camp** for a night's rest anywhere: you need a **bedroll** and no enemies near), **Sneak**
-and **Party** (your companions' orders). Click an entry, or press F (gamepad RB) and choose with the
+and **Party** (your companions' orders). Click an entry, or press F and choose with the
 arrows. In a fight the bar becomes the turn's actions.
 
 **What you carry** weighs: the sheet shows *Carried* (`42 / 240 lb`; your capacity is STR × 15;
@@ -233,8 +233,7 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   actions that are bonus actions. The
   line above the bar shows the movement left and whether the action, the bonus action and your
   **reaction** (an opportunity attack) are still free.
-- **End the turn** with Space or *End turn* (gamepad: select it with RB / LB and press X). B or a
-  right-click cancels an aimed action.
+- **End the turn** with Space or *End turn*. Esc or a right-click cancels an aimed action.
 
 The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) +5 = 19 vs AC 15:
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice
@@ -269,7 +268,7 @@ also ends when you get 15 tiles away from every foe, or when none of them can re
 
 You can't save during a fight; the game autosaves when it is over.
 
-**Sneak**: Left Ctrl or V (gamepad: left stick click) switches sneaking on and off; *Sneaking*
+**Sneak**: Left Ctrl or V switches sneaking on and off; *Sneaking*
 shows under your HP bar. You walk at half speed and quietly and roll Stealth once: enemies in sight
 of you (less far in the dark: at night, in dark places, away from torches and lamps; your own
 lantern or light spell gives you away) notice you only when their passive Perception reaches your
@@ -280,42 +279,9 @@ your first attack has advantage. A shot or a combat spell from where enemies hav
 or a spell (*Cast* in the action bar or the Spells tab), your move waits for your first turn,
 already aimed at that enemy. Monsters you can't see can surprise you too.
 
-## Gamepad
-
-Any controller the system knows works next to the keyboard and mouse (Xbox, PlayStation, Switch Pro,
-generic ones); the left stick and the d-pad move and navigate. In the browser version too: there
-the first button press makes the pad known to the page.
-
-| Button (Xbox names) | Action |
-|---|---|
-| Left stick / d-pad | Move; navigate menus, windows, the map |
-| A | Interact, talk, advance, choose, use, buy / sell |
-| B | Close a window, go back |
-| X | Attack (while aiming a spell: cast straight ahead); in a fight: use the selected action |
-| Y | Character window |
-| RB / LB | Next / previous tab of an open window; on the map: zoom; in a fight: select an action of the bar; while exploring LB opens companion orders |
-| B (while playing) | Cancel aiming a spell or an action |
-| LT (hold) | Run; buy / sell ten |
-| RT | Switch weapon |
-| Start | Pause menu |
-| Select | Map |
-| Right stick click | Journal |
-| Left stick click | Sneak on / off (Hide interface has no button; H on the keyboard) |
-
-Photo mode has no button of its own: choose *Photo mode* in the pause menu (Start).
-
-**Hints follow your hands.** The help lines at the bottom of windows and menus (drawn a little
-smaller, or in two lines, when a long translation doesn't fit the window) name the keys while
-you play with the keyboard and mouse, and show your controller's buttons as soon as you press one
-(and back when you press a key or click). The pictures match the controller: coloured A B X Y for
-Xbox pads and the Steam Deck, ✕ ○ □ △ for PlayStation, the Nintendo letters for Switch pads. If the
-game guesses wrong, choose it in *Options › Gameplay › Button style* (Auto, Xbox, PlayStation, Nintendo).
-
-**Rebinding buttons.** In *Options › Gameplay › Controls* every action shows its button next to its keys. Select
-an action, press A (Enter on the keyboard) and then the button you want for it; X clears the
-action's button, *Reset to defaults* brings back all keys and buttons. B and Start keep the old
-buttons; moving stays on the stick and the d-pad. A button that does something else in the same
-place is named under the list (*R2 is also Switch weapon*).
+**Hints name your keys.** The help lines at the bottom of windows and menus (drawn a little
+smaller, or in two lines, when a long translation doesn't fit the window) name the keys you play
+with, the ones you chose in *Options › Gameplay › Controls* included.
 
 ## Menus
 
@@ -343,8 +309,7 @@ place is named under the list (*R2 is also Switch weapon*).
 
 ## Options
 
-The Options page has four tabs: Tab (or LB / RB on a gamepad) moves to the next one, a click picks
-one. *Reset tab to defaults* at the bottom of each tab resets only that tab's options.
+The Options page has four tabs: Tab moves to the next one, a click picks one. *Reset tab to defaults* at the bottom of each tab resets only that tab's options.
 
 | Tab | Option | Choices |
 |---|---|---|
@@ -361,7 +326,6 @@ one. *Reset tab to defaults* at the bottom of each tab resets only that tab's op
 | | Quest markers | On / off: markers over quest targets, arrows at the screen's edge and pins on the map |
 | | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Protection*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
 | | Language | The game's languages |
-| | Button style | How gamepad buttons are shown: Auto, Xbox, PlayStation, Nintendo |
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |
 
@@ -373,14 +337,14 @@ P, or *Photo mode* in the pause menu, stops the world (characters, weather, the 
 the interface; the camera is yours. A bar at the bottom names the controls (it isn't in the
 pictures):
 
-| Keys | Gamepad | |
-|---|---|---|
-| Arrows / WASD (Shift: faster), drag with the mouse | Left stick / d-pad | Move the camera over the map |
-| Wheel, + / − | LB / RB | Zoom (0.5× to 3×) |
-| [ / ] | LT / RT | Another hour's light (only for the pictures: the clock is back when you leave) |
-| H | Y | Hide yourself |
-| E / Enter / Space | A | Take a picture |
-| Esc / P | B | Leave photo mode |
+| Keys | |
+|---|---|
+| Arrows / WASD (Shift: faster), drag with the mouse | Move the camera over the map |
+| Wheel, + / − | Zoom (0.5× to 3×) |
+| [ / ] | Another hour's light (only for the pictures: the clock is back when you leave) |
+| H | Hide yourself |
+| E / Enter / Space | Take a picture |
+| Esc / P | Leave photo mode |
 
 Pictures are PNG files at the window's size, named after the game and the moment
 (`Emberbrook-2026-11-15_10-05-18.png`), in your Pictures folder: `~/Pictures/<game name>` on

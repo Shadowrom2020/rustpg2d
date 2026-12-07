@@ -57,7 +57,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   decodes Ogg Vorbis music so loops can be gapless; **gltf 1** (3D models), **ttf-parser 0.25**
   (which characters a project font has), **libm** (the math functions newer glibc re-versioned,
   `glibc_compat.rs`, so release binaries built on a rolling distribution still need only glibc
-  2.34); natively **gilrs 0.11** (gamepads; needs libudev on Linux) and **zip 9**; with the feature
+  2.34); natively **zip 9**; with the feature
   `schema` **schemars 1** and **serde_json** (the editor's forms).
 - **Editor core:** **rmcp 3** + **tokio** + **axum 0.8** + **schemars** + **serde_json** (the agent
   server), **ureq 3** with rustls (the starter library's download, Generate art with Meshy),
@@ -547,11 +547,11 @@ with it. The engine's side is unchanged (§8, *Audio*).
 
 **Input** (`input.rs`). An `Input` is fed with events (keys named by what they type in the
 keyboard's layout, as miniquad's key codes were; typed characters; mouse buttons, position and
-wheel; touches) and read through the module's functions; positions are fed in pixels and read in
-points, and `end_frame` forgets what went down or up this frame. The window feeds the context's
-own; an application that embeds the engine feeds one of its own and makes it current with
-`with_screen`. Gamepads are not in gfx: the engine polls gilrs once a frame
-(`runtime/input.rs`, `poll_pad`), on the web the browser's Gamepad API through `gfx::web`.
+wheel; a finger on a touch screen as the left mouse button) and read through the module's
+functions; positions are fed in pixels and read in points, and `end_frame` forgets what went down or
+up this frame. The window feeds the context's own; an application that embeds the engine feeds one
+of its own and makes it current with `with_screen`. The game is played with mouse and keyboard only
+(0.40.0 removed gamepads, gilrs and the browser's Gamepad API: the user's decision of 2026-12-01).
 Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `inject`,
 `inject_mouse`, `inject_text`), above gfx.
 
@@ -567,8 +567,8 @@ the device is asked for in the background with wgpu's GL backend only (WebGL 2, 
 a picture back at once for screenshots, save thumbnails and photo mode is a `readPixels` on wgpu's
 WebGL context, while wgpu's own read-back needs a turn of the browser's event loop that the engine's
 callers don't give), and a frame is drawn per `RedrawRequested`. `gfx::web` is the browser's side:
-the clock, the console, `localStorage` (keys per page folder), the query string, the language, the
-gamepad, downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
+the clock, the console, `localStorage` (keys per page folder), the query string, the language,
+downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
 in `sys`'s in-memory table (`sys::web::mount`, which adds the files written in earlier visits from
 `localStorage`), decodes the sounds before the game starts (`audio::preload`, with a loading
 screen) and takes an autoplay script from `?autoplay=` (its dice then start at seed 1, as on the
@@ -602,7 +602,7 @@ after loading.
 
 The runner (`crates/game/src/main.rs`) is a future run by `gfx::window::run`: each turn it applies
 the autoplay script's step, calls `Game::frame` and ends with `next_frame().await`. `Game::frame` is
-`step(get_frame_time())` then `draw()`; `step(real)` polls the gamepad and the devices and runs
+`step(get_frame_time())` then `draw()`; `step(real)` runs
 `update(dt)` with `dt` = the frame time capped at 50 ms (variable step). A host that shows the game
 itself calls `step` (several times a frame to fast-forward, with part of the time for slow motion)
 and `draw` on its own. `update` runs, in order:

@@ -32,7 +32,7 @@
         ],
         store: "outfitter",
     ),
-    day_minutes: 24.0,
+    day_minutes: 180.0,
     start_hour: 8.0,
     factions: (
         list: [

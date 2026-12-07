@@ -308,6 +308,10 @@ own, both are released as 0.40.0.
   three lines about the tower). Its props are `wizard_tower`, `wizard_tower_room` and
   `wizard_tower_upper_room`; German complete.
 
+- **A day lasts three hours:** the example's *Day length* is 180 real minutes (it was 24): a game hour
+  takes 7.5 real minutes, so the sun, the shops' hours and the villagers' day move slowly enough to
+  play through. A new game's default stays 24 minutes; the starter library's project is unchanged.
+
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets

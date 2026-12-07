@@ -205,6 +205,9 @@ own, both are released as 0.40.0.
   and every window with tabs Shift+Tab stepped on like Tab. Tab with Shift held is now *Previous tab*
   (and not *Next tab*), until the player gives that action a key of its own; the Controls page shows
   it as Shift+Tab.
+- **Esc breaks the aim in a fight:** while choosing a target or a tile for an attack, a spell or a class
+  action Esc cancels the aim and no longer opens the pause menu on top of it (the aim stayed); Esc with
+  nothing aimed opens the menu as before.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

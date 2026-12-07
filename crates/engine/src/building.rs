@@ -1237,14 +1237,14 @@ pub fn glows(p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2
 /// and picture.
 pub type Glow = (Option<crate::render::lighting::Light>, Option<([Vec2; 4], SpriteRef)>);
 
-/// The buildings standing on `map` as scenery (those `keep` keeps).
-pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<Placed<'a>> {
+/// The buildings standing on `map` as scenery (those `keep` keeps), each with whether it is placed mirrored.
+pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<(Placed<'a>, bool)> {
     map.decor
         .iter()
         .filter(|d| keep(d))
         .filter_map(|d| {
             let p = db.prop(map.decor_defs.get(d.def as usize)?)?;
-            Some(Placed { shape: p.building.as_ref()?, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing: d.facing() })
+            Some((Placed { shape: p.building.as_ref()?, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing: d.facing() }, d.flip))
         })
         .collect()
 }
@@ -1264,7 +1264,7 @@ pub fn map_glows(map: &crate::map::Map, db: &Database, keep: impl Fn(&crate::dec
         .collect();
     let buildings = map_buildings(map, db, &keep);
     for (light, _) in &mut out {
-        if light.as_ref().is_some_and(|l| buildings.iter().any(|b| b.hides(l.pos))) {
+        if light.as_ref().is_some_and(|l| buildings.iter().any(|(b, flip)| b.hides_at(l.pos, *flip))) {
             *light = None;
         }
     }
@@ -1510,6 +1510,32 @@ impl Placed<'_> {
             // (The eaves: a board's thickness under the roof.)
             (false, _) => Some((top - BOARD * U * 2.0, top)),
         }
+    }
+
+    /// Map point `p` swapped about the building's middle: the map as a building placed mirrored
+    /// sees it (its x and y swapped, as its model is drawn). It is its own inverse.
+    fn mirror_point(&self, p: Vec2) -> Vec2 {
+        let m = self.middle();
+        m + vec2(p.y - m.y, p.x - m.x)
+    }
+
+    /// [`Self::hides`] for a building placed mirrored when `flip`: the mirrored building seen from
+    /// `g` is the plain one seen from `g` mirrored (the line of sight runs along the diagonal,
+    /// which the mirror keeps).
+    pub fn hides_at(&self, g: Vec2, flip: bool) -> bool {
+        self.hides(if flip { self.mirror_point(g) } else { g })
+    }
+
+    /// [`Self::sight`] for a building placed mirrored when `flip`, its door mirrored back onto the map.
+    pub fn sight_at(&self, g: Vec2, flip: bool) -> Option<SightHit> {
+        if !flip {
+            return self.sight(g);
+        }
+        let mut hit = self.sight(self.mirror_point(g))?;
+        if let Some(door) = &mut hit.door {
+            (door.at, door.out) = (self.mirror_point(door.at), vec2(door.out.y, door.out.x));
+        }
+        Some(hit)
     }
 
     /// Whether the building stands in front of ground point `g` as the view shows it: what is
@@ -1887,6 +1913,16 @@ mod tests {
         let boxed = BuildingShape { round: false, ..s.clone() };
         let g = vec2(430.0, 205.0);
         assert!(Placed { shape: &boxed, ..placed }.hides(g) && !placed.hides(g));
+        // Placed mirrored the door is on the other side (south-east stays toward the view: its
+        // way out is the plain one's x and y swapped, about the middle), and is found there.
+        let door = doors[0];
+        let mirrored_mid = placed.mirror_point(mid);
+        let hit = placed.sight_at(mirrored_mid, true).and_then(|h| h.door).expect("the mirrored door is found where it is drawn");
+        assert!((hit.out - vec2(door.out.y, door.out.x)).length() < 1e-4 && (hit.at - placed.mirror_point(door.at)).length() < 1e-3, "{hit:?}");
+        assert!(placed.sight_at(mid, false).is_some_and(|h| h.door.is_some()));
+        // (Not at the plain door's place, which is the mirrored building's own wall now: a point
+        // a tower's width off the middle stays clear.)
+        assert!(!placed.sight_at(vec2(400.0, 100.0), true).is_some_and(|h| h.door.is_some()));
     }
 
     #[test]

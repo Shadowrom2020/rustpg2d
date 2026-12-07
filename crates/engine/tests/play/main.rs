@@ -39,6 +39,7 @@ mod intro;
 mod lit_panes;
 mod long_fight;
 mod map_key;
+mod mirrored_door;
 mod on_top;
 mod own_language;
 mod plugin_keys;

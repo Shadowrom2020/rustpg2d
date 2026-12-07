@@ -211,6 +211,9 @@ own, both are released as 0.40.0.
 - **The fishing window's hint no longer overlaps its bars:** while reeling in, the hint line sat on the
   *Reeled* bar; the panel is laid out from the frame's inset and the hint's measured lines (it grows
   by a line when a translation wraps).
+- **A mirrored building's door is picked where it is drawn:** the pointer, a click and the drawing order
+  still used the unmirrored shape of a building placed mirrored (its door was found on the wall that
+  is no longer there); they, and the window lights hidden behind it, follow the mirror now.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

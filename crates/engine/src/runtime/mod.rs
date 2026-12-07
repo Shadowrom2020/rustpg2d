@@ -4387,6 +4387,11 @@ impl Game {
             let hitbox = prop.map(|p| if p.turns() { p.hitbox_facing(d.facing()) } else { p.hitbox });
             let print = match (prop, hitbox) {
                 (Some(p), Some(hb)) if p.block > 0.0 => block_print(feet, hb),
+                // (A building placed mirrored is boxed as it is drawn: width and depth swapped about its middle.)
+                (Some(p), Some(_)) if d.flip && p.building.is_some() && self.loaded.decor_looks.get(d.def as usize).is_some() => {
+                    let r = self.loaded.decor_looks[d.def as usize].rect_at(d);
+                    footprint(vec2(r.0 + r.2 / 2.0, r.1 + r.3), Some([r.2, r.3]))
+                }
                 _ => footprint(feet, hitbox),
             };
             // (A round room stands as its sectors, each in the order by its own piece of wall.)

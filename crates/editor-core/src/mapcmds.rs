@@ -647,7 +647,9 @@ fn roof_kind(w: Option<&String>) -> Result<rustpg2d_engine::defs::RoofKind, Stri
         Some("hip") => Ok(RoofKind::Hip),
         Some("shed") => Ok(RoofKind::Shed),
         Some("flat") => Ok(RoofKind::Flat),
-        Some(o) => Err(format!("{o}: gable, hip, shed or flat")),
+        Some("cone") => Ok(RoofKind::Cone),
+        Some("dome") => Ok(RoofKind::Dome),
+        Some(o) => Err(format!("{o}: gable, hip, shed, flat, cone or dome")),
     }
 }
 
@@ -670,6 +672,13 @@ pub(crate) fn room(ws: &mut Workspace, a: &[String]) -> Out {
     let rest = &a[6.min(a.len())..];
     let all = rest.iter().any(|w| w == "all");
     let roof = rest.iter().position(|w| w == "roof").map(|k| rest.get(k + 1).map_or("", |s| or_none(s)).to_string());
+    if rest.iter().any(|w| w == "round") {
+        if roof.is_some() {
+            return Err("a round room has no roof: build a round house instead (map.house … round)".into());
+        }
+        ws.unname();
+        return ws.build_round_room(r, or_none(&wall), or_none(&floor));
+    }
     ws.unname();
     ws.build_room(r, or_none(&wall), or_none(&floor), all, roof.as_deref().map(|s| (s, rustpg2d_engine::defs::RoofKind::Gable)))
 }
@@ -678,9 +687,25 @@ pub(crate) fn house(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
     let r = rect(ws, a, 0)?;
     let look = a.get(4).map_or("", |s| or_none(s)).to_string();
-    let storeys: u8 = a.get(5).map_or(Ok(1), |_| num(a, 5, "storeys"))?;
+    // (Then the storeys, and round with its roof's kind, in any order.)
+    let rest = &a[5.min(a.len())..];
+    let storeys: u8 = match rest.iter().find(|w| w.chars().all(|c| c.is_ascii_digit())) {
+        Some(n) => n.parse().map_err(|_| format!("{n}: storeys, 1 to 3"))?,
+        None => 1,
+    };
+    if let Some(w) = rest.iter().find(|w| !w.chars().all(|c| c.is_ascii_digit()) && !["round", "cone", "dome", "flat"].contains(&w.as_str())) {
+        return Err(format!("{w}: storeys, round, cone, dome or flat"));
+    }
+    let round = rest.iter().any(|w| w == "round");
+    let roof = roof_kind(rest.iter().find(|w| ["cone", "dome", "flat"].contains(&w.as_str())).or(Some(&"cone".to_string())))?;
     ws.unname();
-    ws.build_house(r, &look, storeys)
+    if round {
+        ws.build_round_house(r, &look, storeys, roof)
+    } else if rest.iter().any(|w| w == "cone" || w == "dome") {
+        Err("a cone or a dome is a round house's roof: add the word round".into())
+    } else {
+        ws.build_house(r, &look, storeys)
+    }
 }
 
 pub(crate) fn roof(ws: &mut Workspace, a: &[String]) -> Out {

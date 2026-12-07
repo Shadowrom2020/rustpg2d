@@ -29,7 +29,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
 | G | Companion orders (with companions along; also the action bar's *Party*) |
-| H | Hide or show the interface |
+| H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows |
@@ -127,8 +127,10 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest**: full hit
-points, half your hit dice back and one level of exhaustion less.
+dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
+whatever the hour you lie down: full hit points and spell slots, half your hit dice back and one
+level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
+without them ("You rested less than a day ago.").
 
 **The action bar** at the bottom of the screen is how you do things outside fights: **Use** (potions,
 food, scrolls), **Cast** (your spells), **Class** (Second Wind, Lay on Hands…), **Search** (look around for hidden things: a Perception

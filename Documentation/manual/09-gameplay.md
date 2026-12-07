@@ -479,7 +479,7 @@ from a grapple.
 - A **short rest** (R on the character sheet, the *Short rest* action or `short_rest()`) opens a
   window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
   log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
-- A **long rest** is a night's sleep (a bed, the *Sleep* or *Long rest* action, `long_rest()`): full
+- A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, half the level's hit dice back (at least one), one level of exhaustion less, and the
   conditions with a duration are over. With *Food and water* on, exhaustion goes down only when the
   hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
@@ -1348,17 +1348,26 @@ lockpick.
 
 a prop's *Furniture* makes a prop sittable or a bed: a pose (*Sit*, *Lie*, *Stand*), the
 spot where the user's feet go (with a preview), the way they face (a chair per direction; for beds
-the side the head is on), for beds the hour sleep lasts until, a **cover** sprite drawn over the
-user (a blanket, a chair's backrest), and optional conditions with a refusal text (a paid inn room).
+the side the head is on), for beds **Long rest (8 hours)** (on by default) or, with it off, the
+hour sleep lasts until (*Sleep until*), a **cover** sprite drawn over the user (a blanket, a
+chair's backrest), and optional conditions with a refusal text (a paid inn room).
 The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left`, `chair_right`,
 the sheet `chairs`) are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
 E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
-it asks "Sleep until 07:00?": the screen fades, the clock jumps, and the night is a [long
-rest](#rests) (HP and spell slots, hit dice, exhaustion, timed conditions), enemies due to respawn return, scheduled villagers are at their new places; then *Woke up*
-triggers run and the game autosaves. Not with enemies nearby. A movement key, an attack or E stands
-up. The **Sleep** action and `sleep(hours)` rest without a bed (camping, an inn's "Rest").
+it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
+from that moment whatever the hour, and the sleep is a [long rest](#rests) (HP and spell slots,
+class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
+and `long_rest()`; enemies due to respawn return, scheduled villagers are at their new places,
+crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
+The hero is told how long they slept ("You slept 8 hours.", then "You feel rested."). The rules'
+limit holds as for any long rest: a second sleep within the day still passes its 8 hours but gives
+nothing ("You rested less than a day ago."). A bed with *Long rest* off asks "Sleep until 07:00?"
+and sleeps until its hour, a long rest too (since 0.40; before, every bed slept until its hour).
+Every bed of the example and the starter library is a long rest of 8 hours. Not with enemies
+nearby. A movement key, an attack or E stands up. The **Sleep** action and `sleep(hours)` rest
+without a bed (camping, an inn's "Rest").
 
 Villagers use furniture too, through their schedules ([Characters](06-characters.md#daily-schedules)).
 
@@ -1828,7 +1837,7 @@ buildings, walls and symbols for trees, rocks and the like, the player as a red 
 quests as red flags with their titles, the doors and ways out named after the maps they lead to
 (map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Under the
 cartouche a **legend** (since 0.39) names the symbols this map shows where it is explored (trees,
-conifers, bushes, rocks, wells, signposts, landmarks, graves, towers, windmills, campfires, market
+conifers, bushes, rocks, wells, signposts, landmarks, graves, towers (round buildings too), windmills, campfires, market
 stalls, caves), the player's pin and, when a quest leads somewhere here, its flag; it is left out
 where it would crowd the map (a view too low or too narrow for it). Names keep off each other and
 off the legend; one without room shows under the pointer. The game pauses meanwhile. Large maps

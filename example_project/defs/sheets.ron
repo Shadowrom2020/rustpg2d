@@ -2321,4 +2321,25 @@
         frame_h: 53,
         scale: 2,
     ),
+    (
+        id: "house_stone_built_1_picture",
+        image: "sprites/prop_pictures/house_stone_built_1.png",
+        frame_w: 282,
+        frame_h: 347,
+        scale: 2,
+    ),
+    (
+        id: "round_room_1_picture",
+        image: "sprites/prop_pictures/round_room_1.png",
+        frame_w: 770,
+        frame_h: 467,
+        scale: 2,
+    ),
+    (
+        id: "round_room_2_picture",
+        image: "sprites/prop_pictures/round_room_2.png",
+        frame_w: 770,
+        frame_h: 467,
+        scale: 2,
+    ),
 ]

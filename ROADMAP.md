@@ -197,39 +197,48 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] Round buildings: towers and round rooms — `feature/round-buildings`
+- [x] Round buildings: towers and round rooms — `feature/round-buildings`
 
   **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
   around inside its round room.
 
-  **After *In three dimensions* (0.39.0).** The item was written for the renderer of pictures;
-  read it again when it starts: with the world as a 3D scene the round wall, the cone roof and
-  the cut-away are meshes and the depth buffer's work, and what *Engine* names below is smaller.
+  **Design (as built).**
+  - **Round is a property of a building** (`BuildingShape.round`): the footprint is the ellipse
+    inside the hitbox (a circle when square); the walls are a ring of segments drawn round, the
+    roof `Cone` or `Dome` (appended to `RoofKind`; a round building shows a box roof as a cone, a
+    box building shows Cone and Dome as a hip roof), openings by `Opening.angle` (degrees, 0 =
+    south, 90 = east) instead of side and place; a round building is never joined to another and
+    has no chimneys by default.
+  - **A round room is a round building with a wall thickness** (`BuildingShape.room_wall`, px; 0 =
+    a tower): no roof, a ring of sectors about a tile of arc each, doorways as gaps in the ring,
+    windows on the inside. Its cut-away goes by sectors: the ones in front of the hero (and their
+    neighbours) go down to a kerb as wall blocks do (`walls=N/C`). It is placed as scenery; no new
+    prop kind, no map format change. Doors in a room are doorway gaps (no door props on curves);
+    torches and candles on a curved wall are ordinary props placed beside it.
+  - **Collision follows the round wall** for scenery (planning and walking test the ellipse, or
+    the ring with its gaps); a round building placed as an object keeps its box. A tower fades when
+    the hero is behind it and its windows light at night as a house's do; the ink map draws it as
+    a tower (legend *Tower*) and leaves rooms off it.
+  - **The editor:** the Build tool's *Room* and *House* modes have *Round* (the ellipse in the
+    dragged rectangle; a tower's roof is Cone, Dome or Flat), the *Doors* mode places by the angle
+    clicked, the prop's workshop drags openings round the ring and draws the ellipse; commands
+    `map.house … round [cone|dome|flat]` and `map.room … round`.
+  - **Left out:** free rotation of props (a torch on a curved wall turns to the nearest quarter),
+    round stairs, string courses and bands along the curve, click routes through a slanted narrow
+    doorway (a doorway two tiles wide always works; a narrower one is walked with the keys),
+    collision of a round building placed as an object.
 
-  **Design.**
-  - **A look study first:** one tower outside (round wall, cone roof, a door, two windows) and
-    its interior (a round room with a curved wall that is cut away in front of the hero), as
-    pictures in the village, before anything else is built.
-  - **Outside:** a building's footprint may be round or an ellipse (`BuildingShape`: a shape
-    beside its rectangle; walls as a ring of segments, a cone or dome roof, openings placed by
-    angle); its collision is the round footprint; lit windows, the fade when the hero is behind
-    it and doors work as for box buildings.
-  - **Inside:** curved interior walls (block walls are squares on the tile grid today): a wall
-    drawn along a curve with the room's material, cut away like straight walls, with windows and
-    torches put on it; the floor painted with the Terrain tool's circles and ellipses.
-  - **Other round things** fall out of it or are noted for later: a round well house, a
-    lighthouse, an arena; round stairs are not part of it.
+  **Engine.** `building.rs` (round shape, mesh, openings, sectors, sight and hiding),
+  `grid::Ring` and the occupancy grid for the round footprint, the sectors' cut-away
+  (`iso::hides`), the Build tool and the prop workshop. Formats: new fields with defaults.
 
-  **Engine.** `building.rs` (shape, mesh, openings, sight and hiding), collision and the occupancy
-  grid for a round footprint, the interior walls' drawing and cut-away (`iso::hides`), the Build
-  tool. Formats: new fields with defaults; decide with the user when the item starts whether
-  curved interior walls are a new prop kind or a property of block walls.
+  **Example.** *Done:* the wizard's tower at the village's southern edge (tile 39, 53) with two
+  round floors (`wizard_tower`, `wizard_tower_upper`), its owner Aurelian, and its props in the
+  starter library.
 
-  **Example.** A wizard's tower at the village's edge with two round floors.
-
-  **Verify.** Pictures of the tower from outside by day and night and of both floors inside with
-  the hero in front of and behind the wall; collision walked around the tower by autoplay; the
-  kept pictures of box buildings unchanged.
+  **Verify.** *Done:* pictures of the tower from outside by day and night and of both floors with
+  the hero in front of and behind the wall (`target/round-buildings/`), collision walked around the
+  tower by the play tests (`round_buildings.rs`), the kept pictures of box buildings unchanged.
 
 - [ ] Better heads: faces and the shape of the head — `feature/better-heads`
 
@@ -429,10 +438,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
   the old name only where history is told (the changelog, architecture's decisions).
 
-- [ ] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
+- [x] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
 
   **Decided (the user, 2026-12-06).** "Sleeping in a bed should count as a long rest, it should
-  take 8 hours instead of sleeping until 7:00".
+  take 8 hours instead of sleeping until 7:00". And (2026-12-07): "Let the sleep until as an
+  option, but make the long rest the default in the example".
 
   **Goal.** The hero lies down in a bed, 8 hours pass from that moment, and the hero wakes with
   everything a long rest gives by the rules (hit points, half the hit dice, spell slots and
@@ -445,22 +455,33 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   - **A bed's sleep is the long rest** (one code path with `long_rest()`), 8 hours long; the
     rules' limits hold for it as for any long rest (one in 24 hours, if the rules enforce it;
     hunger and thirst, upkeep, crops and schedules see 8 hours pass).
-  - **`sleep_until`:** ask the maintainer whether the field goes (a **Breaking:** line) or stays
-    as an option a creator may set, with the example's and the starter's beds on 8 hours.
+  - **`sleep_until` stays** (the maintainer, 2026-12-07) behind a switch of the bed's
+    *Furniture*: `UseSpot::long_rest` (*Long rest (8 hours)*), on by default (also for beds saved
+    before, written only when off); off, the bed sleeps until its *Sleep until* hour as before,
+    a long rest too when it lasts an hour or more. No **Breaking:** line: everything still loads.
   - The *Woke up* trigger, the fade and the companions' rest stay as they are; the text the
-    player reads says how long the hero slept.
+    player reads says how long the hero slept ("You slept 8 hours.", then "You feel rested." only
+    when the rest gave its benefits).
+
+  **Decided while building.** What a bed did before: its sleep already was the long rest (the
+  *Sleep* action, the same `pass_time` → `long_rest_effects` path as `long_rest()`, for any sleep
+  of an hour or more), only its length was "until 7:00" (from 6:00 an hour, from 14:00 seventeen).
+  Now the bed's question answers with the *Long rest* action of 8 hours, `long_rest()`'s own; the
+  rule of one long rest in 24 hours is the existing one (a long rest starting less than 16 hours
+  after the last one ended passes its time and gives nothing: "You rested less than a day ago.").
 
   **Engine.** Small: the bed's interaction in the runtime calls the long rest; the field's
-  default or removal; the built-in texts in every language.
+  default; the built-in texts in every language.
 
-  **Example.** The beds of the example and the starter library, sent to the library again.
+  **Example.** Nothing to change: the beds of the example and the starter library are long rests
+  by the field's default (none keeps an hour), so their files and the library stay as they are.
 
   **Verify.** Autoplay: a hurt hero without spell slots lies down at 14:00 and wakes at 22:00
   restored (`status`: the hour, hit points, `resources=`, `effects=`); a second sleep inside 24
   hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
   gameplay chapter.
 
-- [ ] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
+- [~] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
 
   **Decided (the user, 2026-12-06).** "add the weak spots to 0.40.0 too. also add a fix for the
   speech bubble". What 0.39.0's item *The weak spots* left open, and what the 3D work found.
@@ -474,6 +495,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     character's bark is still drawn, half see-through (seen on the town crier at 18:00 while the
     manual's pictures were taken). Find first whether master before the 3D work did the same;
     the maintainer asked for a fix: hidden with the HUD, whole when shown. `runtime/barks.rs`.
+    *Done* (`feature/weak-spots-bubble`): bubbles were never asked whether the interface is
+    hidden, before the 3D work too; the half see-through look was a bubble's fade at its end.
+    Hidden by the player (H) the bubbles go and come back with the interface; hidden by a script
+    (`hide_ui()`) or a cut-scene they stay, since the scene's people still speak (`barks_shown=`,
+    the play test `barks`).
   - **The painted world:** a material's second texture and detail map (the ground's `_b`
     variants, the water's ripple maps); the stained-glass window lighting at night with its
     colours (a glowing part now: `mark_glow.py`); open water lighter, the mine's depths not

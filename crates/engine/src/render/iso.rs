@@ -324,6 +324,28 @@ pub fn contact_shadow(r: Rect, alpha: f32) {
     draw_mesh(&Mesh { vertices, indices, texture: None });
 }
 
+/// [`contact_shadow`] under something round standing on the ellipse inside rectangle `r` (a
+/// round building): darkest inside, fading out a little past its edge all round.
+pub fn contact_round(r: Rect, alpha: f32) {
+    const N: u16 = 40;
+    let m = (r.w.min(r.h) * 0.3).clamp(2.0, 10.0);
+    let (c, radii) = (r.center(), vec2(r.w, r.h) / 2.0);
+    let (inner, outer) = ((radii - m * 0.5).max(Vec2::splat(0.5)), radii + m);
+    let v = |p: Vec2, a: f32| gfx::models::Vertex::new(p.x, p.y, 0.0, 0.0, 0.0, Color::new(0.0, 0.0, 0.0, a));
+    let mut vertices = vec![v(c, alpha)];
+    let mut indices = Vec::with_capacity(N as usize * 9);
+    for k in 0..N {
+        let d = Vec2::from_angle(k as f32 / N as f32 * std::f32::consts::TAU);
+        vertices.push(v(c + d * inner, alpha));
+        vertices.push(v(c + d * outer, 0.0));
+    }
+    for k in 0..N {
+        let (i0, o0, i1, o1) = (1 + 2 * k, 2 + 2 * k, 1 + 2 * ((k + 1) % N), 2 + 2 * ((k + 1) % N));
+        indices.extend_from_slice(&[0, i0, i1, i0, o0, o1, i0, o1, i1]);
+    }
+    draw_mesh(&Mesh { vertices, indices, texture: None });
+}
+
 /// The map's border fading into `color` (the background past the edge) over `band` world pixels,
 /// for a map `w` × `h` pixels; drawn on the ground (through the ground camera).
 pub fn border_fade(w: f32, h: f32, band: f32, color: Color) {

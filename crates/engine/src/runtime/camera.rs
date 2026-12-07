@@ -106,8 +106,8 @@ impl Game {
     /// while moving.
     /// `view=` for `status`: `iso:ZOOM@x,y` (the isometric view's zoom and the tile in its middle),
     /// then ` view_size=closer|normal|wider:WxH` (the player's view size and the screen in pixels)
-    /// and ` walls=DRAWN/CUT` (walls and counters drawn as blocks last frame, cut down in front of
-    /// the hero).
+    /// and ` walls=DRAWN/CUT` (walls and counters drawn as blocks last frame and round rooms'
+    /// sectors, cut down in front of the hero).
     pub(super) fn view_status(&self) -> String {
         let v = self.view();
         let ts = self.ts();

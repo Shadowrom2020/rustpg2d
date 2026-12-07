@@ -171,6 +171,7 @@ impl Game {
         out.debug("captions", self.captions_status());
         out.debug("emotes", self.emotes_status());
         out.debug("barks", self.barks_status());
+        out.put("barks_shown", self.barks_shown());
         out.debug("ambience", self.audio.ambient_status());
         out.debug("friends", self.friends_status());
         out.debug("markers", self.markers_status());

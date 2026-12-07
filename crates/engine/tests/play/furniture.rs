@@ -12,7 +12,7 @@ use rustpg2d_engine::project::Project;
 use rustpg2d_engine::runtime::input::{inject, inject_mouse, MouseInject};
 use rustpg2d_engine::runtime::{Game, StartOptions};
 
-use crate::common::{example_copy, field, frames, Scratch};
+use crate::common::{example_copy, field, frames, until, Scratch};
 
 /// Where the hero lies (feet, world pixels) and the way the head lies: `pose=lie#UID@X,Y:FACING`.
 fn lying(game: &Game, uid: u32) -> (Vec2, String) {
@@ -46,35 +46,48 @@ fn crop(r: Rect) -> Vec<u8> {
     out
 }
 
-/// The hero, visible or not, goes to bed `uid` (feet at `feet`) with a right-click on it and
-/// says *Sleep*; returns the game a few frames into the night's fade and the part of the screen
-/// around the bed.
-fn lie_down(root: &Path, map: &str, uid: u32, feet: Vec2, invisible: bool) -> (Game, Vec<u8>) {
+/// The game loaded like a saved game on `map` (no *Map enter* events), the hero two tiles below
+/// the bed whose feet are at `feet`.
+fn below_the_bed(root: &Path, map: &str, feet: Vec2) -> Game {
     let save = root.join("saves/bed_test.ron");
     std::fs::create_dir_all(save.parent().unwrap()).unwrap();
-    // (Loaded like a saved game: no *Map enter* events. Two tiles below the bed.)
     let state = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}, {}), player_facing: Up)", feet.x, feet.y + 64.0);
     std::fs::write(&save, state).unwrap();
     let start = StartOptions { load: Some(save), title: false, ..Default::default() };
     let mut game = Game::new(Project::load(root).expect("the example loads"), start).expect("the game starts");
     frames(&mut game, 90);
+    game
+}
+
+/// The hero goes to bed `uid` (feet at `feet`) with a right-click on it and says *Sleep*: lying
+/// in it, the night's fade beginning. Returns the status line while the bed asked.
+fn go_to_bed(game: &mut Game, uid: u32, feet: Vec2) -> String {
+    let at = game.tile_to_screen(feet.x / 32.0 - 0.5, (feet.y - 12.0) / 32.0 - 0.5);
+    let b = MouseButton::Right;
+    inject_mouse(Some(MouseInject { pos: at, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos: at, released: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(None);
+    // Walks there and is asked; the question typed out, E says *Sleep* (the first answer).
+    frames(game, 240);
+    let asked = game.status();
+    press(game, KeyCode::E);
+    frames(game, 3);
+    let _ = lying(game, uid);
+    asked
+}
+
+/// The hero, visible or not, goes to bed `uid` (feet at `feet`) and says *Sleep*; returns the
+/// game a few frames into the night's fade and the part of the screen around the bed.
+fn lie_down(root: &Path, map: &str, uid: u32, feet: Vec2, invisible: bool) -> (Game, Vec<u8>) {
+    let mut game = below_the_bed(root, map, feet);
     if invisible {
         game.run_script("bed_test_hide");
         frames(&mut game, 2);
         assert!(field(&game, "effects").contains("invisible"), "the hero is invisible: {}", field(&game, "effects"));
     }
-    let at = game.tile_to_screen(feet.x / 32.0 - 0.5, (feet.y - 12.0) / 32.0 - 0.5);
-    let b = MouseButton::Right;
-    inject_mouse(Some(MouseInject { pos: at, pressed: vec![b], down: vec![b], ..Default::default() }));
-    frames(&mut game, 1);
-    inject_mouse(Some(MouseInject { pos: at, released: vec![b], ..Default::default() }));
-    frames(&mut game, 1);
-    inject_mouse(None);
-    // Walks there and is asked; the question typed out, E says *Sleep* (the first answer).
-    frames(&mut game, 240);
-    press(&mut game, KeyCode::E);
-    frames(&mut game, 3);
-    let _ = lying(&game, uid);
+    go_to_bed(&mut game, uid, feet);
     // (The poses rendered; the night only beginning to fall.)
     frames(&mut game, 6);
     let mid = game.tile_to_screen(feet.x / 32.0 - 0.5, (feet.y - 14.0) / 32.0 - 0.5);
@@ -126,4 +139,98 @@ fn a_turned_bed_is_lain_on_along_it_and_its_sleeper_keeps_their_tint() {
     let share = differing as f32 * 100.0 / (seen.len() / 4) as f32;
     eprintln!("[furniture] {share:.2} % of the pixels around the bed differ with the sleeper invisible");
     assert!(share > 5.0, "an invisible sleeper looks different from a visible one around the bed: {share:.2} % of the pixels differ");
+}
+
+/// Until the hero is awake and on their feet again; true if they woke.
+fn wake(game: &mut Game) -> bool {
+    until(game, 600, |g| field(g, "pose") == "-")
+}
+
+/// `hp:NOW/MAX` of the `sheet=` field.
+fn hp(game: &Game) -> (i32, i32) {
+    let sheet = field(game, "sheet");
+    let hp = sheet.split('|').find_map(|p| p.strip_prefix("hp:")).unwrap_or_default().to_string();
+    let (now, max) = hp.split_once('/').unwrap_or_default();
+    (now.parse().unwrap_or(-1), max.parse().unwrap_or(-1))
+}
+
+/// A bed of the example is a long rest of 8 hours (`UseSpot::long_rest`, on by default): a hurt,
+/// tired hero with spent spell slots and hit dice lies down at 14:00 and wakes 8 hours later with
+/// all of it back, and is told how long they slept; a second sleep within the day still passes 8
+/// hours, without the rest's benefits. The same bed set to its hour (*Long rest* off) sleeps
+/// until 7:00, as beds did before 0.40.
+#[test]
+fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
+    if !crate::common::start("furniture::a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("bed-rest");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    std::fs::write(root.join("scripts/bed_test.rhai"), "fn bed_test_tired() { apply_condition(\"player\", \"exhaustion\", 0, #{ level: 2 }); }\n").unwrap();
+    let project = Project::load(&root).expect("the example loads");
+    let (map, uid, feet) = project
+        .list_maps()
+        .into_iter()
+        .filter_map(|m| project.load_map(&m).ok())
+        .find_map(|m| m.entities.iter().find(|e| e.kind == EntityKind::Prop && e.def == "bed").map(|e| (m.name.clone(), e.uid, vec2(e.x, e.y))))
+        .expect("the example has a placed bed");
+    assert!(project.db.prop("bed").and_then(|d| d.use_spot.as_ref()).is_some_and(|s| s.long_rest), "the example's bed is a long rest (the default)");
+    let exhaustion = |g: &Game| rustpg2d_engine::srd::conditions::exhaustion(&g.world.effects);
+
+    let mut game = below_the_bed(&root, &map, feet);
+    game.run_script("bed_test_tired");
+    frames(&mut game, 2);
+    game.world.hour = 14.0;
+    game.world.player_hp = Some(1);
+    game.world.slots_spent = [2, 1, 0, 0, 0, 0, 0, 0, 0];
+    game.world.hit_dice = Some(0);
+    game.world.last_long_rest = None;
+    assert_eq!(exhaustion(&game), 2, "the hero is tired: {}", field(&game, "effects"));
+    let asked = go_to_bed(&mut game, uid, feet);
+    assert!(asked.contains("Sleep for 8 hours, until 22:"), "the bed asks for a long rest of 8 hours: {asked}");
+    let lay = game.world.total_hours();
+    assert!(wake(&mut game), "the hero wakes: pose={}", field(&game, "pose"));
+    let slept = game.world.total_hours() - lay;
+    eprintln!("[furniture] the bed #{uid} on {map} at {feet}: slept {slept:.2} hours, woke at {}; sheet={} rest={} effects={} toasts={}", field(&game, "time"), field(&game, "sheet"), field(&game, "rest"), field(&game, "effects"), field(&game, "toasts"));
+    assert!((slept - 8.0).abs() < 0.05, "8 hours pass from lying down, not {slept:.2}");
+    let (now, max) = hp(&game);
+    assert!(now == max && max > 1, "the hit points are back: {now}/{max}");
+    assert_eq!(game.world.slots_spent, [0; 9], "the spell slots are back");
+    assert!(game.world.hit_dice.unwrap_or(1) >= 1, "hit dice are back: {:?}", game.world.hit_dice);
+    assert_eq!(exhaustion(&game), 1, "a level of exhaustion less: {}", field(&game, "effects"));
+    let said = game.status();
+    assert!(said.contains("You slept 8 hours.") && said.contains("You feel rested."), "the hero is told how long they slept: {said}");
+
+    // Again within the day: 8 hours pass, the rest gives nothing (one long rest in 24 hours).
+    game.world.player_hp = Some(1);
+    frames(&mut game, 200);
+    go_to_bed(&mut game, uid, feet);
+    let lay = game.world.total_hours();
+    assert!(wake(&mut game), "the hero wakes again");
+    let slept = game.world.total_hours() - lay;
+    assert!((slept - 8.0).abs() < 0.05, "the second sleep passes 8 hours too, not {slept:.2}");
+    assert_eq!(hp(&game).0, 1, "a second long rest within the day heals nothing");
+    let said = game.status();
+    assert!(said.contains("You slept 8 hours.") && said.contains("You rested less than a day ago.") && !said.contains("You feel rested."), "the hero is told the rest gave nothing: {said}");
+    drop(game);
+
+    // The bed set to its hour sleeps until 7:00 (17 hours from 14:00), a long rest too.
+    let props = root.join("defs/props.ron");
+    let text = std::fs::read_to_string(&props).unwrap();
+    std::fs::write(&props, text.replace("sleep_until: 7.0,", "long_rest: false, sleep_until: 7.0,")).unwrap();
+    let mut game = below_the_bed(&root, &map, feet);
+    assert!(game.project.db.prop("bed").and_then(|d| d.use_spot.as_ref()).is_some_and(|s| !s.long_rest), "the bed is set to its hour");
+    game.world.hour = 14.0;
+    game.world.player_hp = Some(1);
+    game.world.last_long_rest = None;
+    let asked = go_to_bed(&mut game, uid, feet);
+    assert!(asked.contains("Sleep until 07:00?"), "the bed asks to sleep until its hour: {asked}");
+    let day = game.world.day;
+    assert!(wake(&mut game), "the hero wakes");
+    // (Its hours are counted when the bed asks: the minutes the question stood open come on top.)
+    assert!((game.world.hour - 7.0).abs() < 0.1 && game.world.day == day + 1, "woke at 7:00 the next day, not {} (day {} after {day})", game.world.hour, game.world.day);
+    let (now, max) = hp(&game);
+    assert_eq!(now, max, "sleeping until the hour is a long rest too");
+    assert!(game.status().contains("You slept 17 hours."), "the hero is told how long they slept: {}", field(&game, "toasts"));
 }

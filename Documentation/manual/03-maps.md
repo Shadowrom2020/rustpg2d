@@ -160,7 +160,14 @@ by clicking. Its left panel picks the mode, the wall and the rest:
 - **Room**: drag the floor. It is painted with the chosen *Floor* material and gets its back walls
   (north and west), open to the viewer like the example's interiors, or with *Walls on all four
   sides* all four, a doorway left in the middle of the south wall. *With a roof* puts a roof over
-  it (the *Roof* mode's kind and look).
+  it (the *Roof* mode's kind and look). **Round** (since 0.40) paints the floor in the **ellipse**
+  inside the dragged rectangle (a circle when it is square) and stands a **round room** on it: a
+  ring of the chosen wall's look, 16 px thick and as high as the wall's block, with a doorway
+  to the south and no roof (the two switches *Walls on all four sides* and *With a roof* are left
+  out). Rooms of one size and look share one prop (*Round room of Stone wall (12x12)* in the
+  Definitions; its form changes the wall's thickness, the doorways and the windows, see
+  [Definitions › Props](05-database.md#props)). In play the pieces of the ring in front of the
+  hero go down to a kerb as the straight walls do, and the doorway lets the hero through.
 - **House**: drag the footprint, pick a *Look* (any building prop) and the *Storeys* (1 to 3: each
   further one 48 px higher, with windows of its own). A new building prop is made in that look, as
   big as the rectangle (its door in the middle of the front, windows along the walls, a chimney
@@ -173,7 +180,11 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   props are *joined* (*Joined to* in their forms), and where a ridge points into the other house its
   roof runs on until it meets that one's: an L- or T-shaped house under one roof. Each is still a
   prop of its own (its own hitbox, drawn in front of or behind characters by it); a placed house
-  that others use as well gets a copy of its own first.
+  that others use as well gets a copy of its own first. **Round** (since 0.40) builds a **tower**
+  in the ellipse inside the dragged rectangle instead: a round wall in the look's walls, a
+  **Roof** of *Cone* (the default), *Dome* or *Flat*, a door to the south and windows about every
+  80 px of the wall (three to eight), no chimneys. A round house is never a wing and is never joined to
+  its neighbours; a **tower of two storeys** (*Storeys*) has two rows of windows.
 - **Roof**: a roof alone (building props with *Roof only*) over walls you built, in the chosen look
   and kind (gable, hip, shed, flat), as high as the tallest wall under or beside it (else the
   chosen wall). *Draw* says how: **Rectangle** (drag: a roof at once), **Paint** (paint its tiles
@@ -192,14 +203,31 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   is on, in its middle, turned to face east on a west wall; the piece stays. (A wall piece with a
   window painted in, where a project has one, takes the piece's place instead.)
   **Right-click** a house's door or window, a door put into a wall (the wall piece comes back) or a
-  window on a wall piece to take it away.
+  window on a wall piece to take it away. On a **round** house or room a click puts the door or
+  window where it was clicked **by its angle round the wall** (0 degrees is south, 90 east: *Angle
+  round the wall* in the prop's form); a round room's door is a doorway through the ring and its
+  windows go on the inside (a click on the roof of a tower says *that is the roof: click a wall*).
+  The doorway of a round room is 40 px wide at first (56 on an even width of the room); one that
+  is no whole tile wide and does not line up with a tile column is walked through with the keys but
+  not by a click on the other side, so make it two tiles (64 px) wide where the hero is to click
+  through. On a map whose ground outside the room is *Darkness* (the interiors' usual look) that
+  ground is solid: free the tiles outside the doorway with the Collision tool (*force walkable*)
+  where an exit portal stands, as the example's *Wizard's tower* does.
 
 Each wall, floor, house, roof and door is one step of the history, the building props it made or
 changed included. To keep what you built as a piece to place again, select it (a box with the Select
 tool, or **Alt+drag** a region) and use **Save as structure** in the Inspector. Editor scripts:
-`maptool build`, then `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] | house
-[LOOK|-] [STOREYS] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap
-[PROP] | make | clear`, then `mapdrag X1 Y1 X2 Y2` or `mapclick X Y [right]` (tiles).
+`maptool build`, then `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] [round] | house
+[LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap
+[PROP] | make | clear`, then `mapdrag X1 Y1 X2 Y2` or `mapclick X Y [right]` (tiles). The commands
+`map.house X Y W H LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`
+build the round ones without the pointer.
+
+![The Build tool's Room mode with its Round switch: a round room and a round house under a cone roof, dragged on a new map](../images/editor-round-build.webp)
+
+The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door leads through a portal to a round room on the ground floor and, up its stairs, to a second one (the maps `wizard_tower` and `wizard_tower_upper`; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
+
+![The wizard's tower in Emberbrook by day](../images/game-wizard-tower.webp)
 
 **Rooms** are drawn open to the viewer: a thin wall along the north and west sides of the floor,
 nothing in front. The starter library's thin walls (*Grey stone wall (thin)*, *Plaster panel
@@ -465,7 +493,9 @@ picture of it:
   a wall, hatched on the outside. Grass, meadows and forest floor are plain paper. The cells of the
   painted ground are followed, so a shore or a road curves as it was painted;
 - **the props** by their *On the map* ([Definitions › Props](05-database.md#props)): buildings
-  as their footprint with the roof hatched along its ridge, walls, fences, doors with their swing,
+  as their footprint with the roof hatched along its ridge (a round building, a tower, as the *Tower*
+  symbol of the legend, since 0.40: a round room stays off the map, being walls and a floor),
+  walls, fences, doors with their swing,
   furniture outlined, and symbols for trees, conifers, bushes, rocks, wells, signs, landmarks,
   graves, towers, windmills, campfires, stalls and caves. A dense wood is thinned to the trees a
   map maker would draw;

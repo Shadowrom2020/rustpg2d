@@ -18,6 +18,7 @@
 mod common;
 
 mod bad_data;
+mod barks;
 mod bestiary;
 mod click_walk;
 mod corpses;
@@ -40,6 +41,7 @@ mod map_key;
 mod on_top;
 mod own_language;
 mod plugin_keys;
+mod round_buildings;
 mod roadside;
 mod save_round_trip;
 mod save_while_loading;

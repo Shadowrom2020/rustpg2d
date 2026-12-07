@@ -131,7 +131,7 @@ pub fn dist(args: &[String]) -> Result<()> {
         categories: "Development;Game;".into(),
         app_id: APP_ID.into(),
         runtime: rustpg2d_packaging::FLATPAK_RUNTIMES[0].into(),
-        // Window, sound, devices (GPU, gamepads for play-tests); projects anywhere in home; network for the AppImage runtime of
+        // Window, sound, devices (the GPU); projects anywhere in home; network for the AppImage runtime of
         // game exports; the host's flatpak for Flatpak game exports.
         finish_args: ["--share=ipc", "--socket=x11", "--socket=pulseaudio", "--device=all", "--share=network", "--filesystem=home", "--talk-name=org.freedesktop.Flatpak"]
             .map(String::from)

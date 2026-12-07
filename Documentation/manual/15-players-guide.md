@@ -1,6 +1,6 @@
 # 15. The player's guide
 
-How a game made with R(ust)PG2D is played. Use it to write your game's own instructions, or point your
+How a game made with R(ust)PG is played. Use it to write your game's own instructions, or point your
 players here. The games are played with the mouse and the keyboard; controllers are not supported.
 
 The world is seen isometrically: from the south-east and from above, the ground's squares as
@@ -109,7 +109,7 @@ in feet, half from standing.
 
 ## Checks and locks
 
-Games made with R(ust)PG2D follow the SRD 5.1 rules: when something is uncertain (persuading a
+Games made with R(ust)PG follow the SRD 5.1 rules: when something is uncertain (persuading a
 merchant, reading old carvings, picking a lock), the game rolls a d20, adds your ability modifier
 and, if you are proficient in the skill or tool, your proficiency bonus, and compares the total
 with a difficulty (DC). A line at the top of the screen says how it went ("Persuasion: 14 vs DC 13
@@ -331,7 +331,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |
 
-Options are saved per game and kept between sessions and save games: in `~/.config/rustpg2d/<game>/settings.ron` on Linux, `%APPDATA%\rustpg2d\<game>` on Windows, `~/Library/Application Support/rustpg2d/<game>` on macOS, and in the browser for web games. Achievements are kept there too, not in save games.
+Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS, and in the browser for web games. Achievements are kept there too, not in save games.
 
 ## Photo mode
 

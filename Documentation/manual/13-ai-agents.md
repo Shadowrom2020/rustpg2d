@@ -14,13 +14,13 @@ set-ups for the agents' programs, each with *Copy the set-up*, and a first thing
 
 | Client | Configuration |
 |---|---|
-| Claude Code | `claude mcp add --transport http rustpg2d http://127.0.0.1:7743/mcp` |
-| Cursor, VS Code | `.cursor/mcp.json` / `.vscode/mcp.json`: `{"mcpServers": {"rustpg2d": {"url": "http://127.0.0.1:7743/mcp"}}}` |
-| Claude Desktop, other stdio-only clients | `{"mcpServers": {"rustpg2d": {"command": "npx", "args": ["-y", "mcp-remote", "http://127.0.0.1:7743/mcp"]}}}` (needs Node.js) |
+| Claude Code | `claude mcp add --transport http rustpg http://127.0.0.1:7743/mcp` |
+| Cursor, VS Code | `.cursor/mcp.json` / `.vscode/mcp.json`: `{"mcpServers": {"rustpg": {"url": "http://127.0.0.1:7743/mcp"}}}` |
+| Claude Desktop, other stdio-only clients | `{"mcpServers": {"rustpg": {"command": "npx", "args": ["-y", "mcp-remote", "http://127.0.0.1:7743/mcp"]}}}` (needs Node.js) |
 
 The page also lists every call the agents made (tool, time, ok / error, the parameters). The server
 keeps running when another project is opened in the window. Without a window (a server, a
-container): `rustpg2d-editor --headless PROJECT --mcp PORT`; without `PROJECT` (`rustpg2d-editor
+container): `rustpg-editor --headless PROJECT --mcp PORT`; without `PROJECT` (`rustpg-editor
 --headless --mcp PORT`) it starts with no project open and an agent makes one with
 `create_project`. Editor script words for tests: `agents
 start [PORT]`, `agents stop`, `agents autostart on|off`, `agents copy claude|cursor|desktop|ask`;
@@ -73,7 +73,7 @@ bats and a chest".
 ### Project and session
 | Tool | Does |
 |---|---|
-| `create_project {path, name, basics, map, creator, sex}` | Only while no project is open: a new project at `path` (absolute; a project file ending in `.r2dproject`, or a new or empty folder when the editor keeps projects as folders), set up as the home screen's *A new game*: with the basics from the asset library (ground, a hero who is the player's character, a few props and items, grass) unless `basics` is `false`, the first map `map` = `[w, h]` tiles (40 x 30), the character creator (`creator`), the hero's sex (`ask`, `male`, `female`). Opened at once (the window shows it). Refused when `path` exists and isn't empty; nothing is written outside it but the editor's own working copy of a project file. |
+| `create_project {path, name, basics, map, creator, sex}` | Only while no project is open: a new project at `path` (absolute; a project file ending in `.rpgproject`, or a new or empty folder when the editor keeps projects as folders), set up as the home screen's *A new game*: with the basics from the asset library (ground, a hero who is the player's character, a few props and items, grass) unless `basics` is `false`, the first map `map` = `[w, h]` tiles (40 x 30), the character creator (`creator`), the hero's sex (`ask`, `male`, `female`). Opened at once (the window shows it). Refused when `path` exists and isn't empty; nothing is written outside it but the editor's own working copy of a project file. |
 | `project_info` | Name, start map / spawn, player, languages, every map with size and spawns, definition counts, scripts, the editor's state, the project check. Start here. |
 | `editor_state` | Open map, selection, unsaved changes, undo / redo, open script, last status message, server state. |
 | `save` | Saves the open map, definitions and pixel art (writes already save). |
@@ -92,7 +92,7 @@ bats and a chest".
 | `model_info {model}` | A 3D model: triangles, bones, hands, its clips with their lengths, the clip each animation plays, its rig template, whether it glows (its emissive texture), and its texture's colours (the shades for colour features: `upsert_def` model `features`, each `{name, shades, colors, default}`). |
 | `model_sheet {model, anims, facings, moments, parts, worn, weapon, offhand, back, colors, zoom}` | A picture of a 3D model as the game draws it: a contact sheet with a row per animation (default `idle`, `walk`, `attack`) and `moments` moments of it per facing. `parts` (slot → a piece's id or style, `-` = none) changes what the figure wears, `worn` lists items whose *Shown as* style shows, `weapon` / `offhand` are held, `back` is a backpack, `colors` sets colour features (`RRGGBB`). A piece is shown on the first figure it fits. Look at it after building or changing a model. |
 | `model_check {model}` | Checks a 3D model: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with `!` are problems. |
-| `kit_build {ids}` | Builds models of the **figure kit** (the scripted figures of the starter library, sculpted in voxels and smoothed: bodies, outfits, hair, beards, headwear, cloaks, wings, and the creatures with their rig fits; none named = all) with the kit's `build.py` and puts them into the project: the files under `models/`, the figures' and pieces' definitions, and for the kit's item models (weapons, shields, tools, backpacks, and every other item by family: potions, food, coins, armour folded…) how the items that use them are held. Needs the kit's sources (`scripts/art/kit`: the editor started in the R(ust)PG2D repository, or `RUSTPG2D_KIT=<folder>`), `python3` with numpy and Blender (the smoothing of the figures: about eight seconds a model, so name the ids you changed). Saves. |
+| `kit_build {ids}` | Builds models of the **figure kit** (the scripted figures of the starter library, sculpted in voxels and smoothed: bodies, outfits, hair, beards, headwear, cloaks, wings, and the creatures with their rig fits; none named = all) with the kit's `build.py` and puts them into the project: the files under `models/`, the figures' and pieces' definitions, and for the kit's item models (weapons, shields, tools, backpacks, and every other item by family: potions, food, coins, armour folded…) how the items that use them are held. Needs the kit's sources (`scripts/art/kit`: the editor started in the R(ust)PG repository, or `RUSTPG_KIT=<folder>`), `python3` with numpy and Blender (the smoothing of the figures: about eight seconds a model, so name the ids you changed). Saves. |
 | `fit_rig {model, template, turn, joints}` | Animates an unrigged model (an animal, a monster) with a rig template (`rig_quadruped`, `rig_dragon`, `rig_bird`, `rig_flyer`, `rig_blob`, `rig_floating` or any rigged model; `-` removes it): its skeleton is stretched over the model and its walk, idle, attack and hurt play. `turn` (degrees) makes the model face the front first; `joints` (`[{joint, offset}]`, offsets in parts of the height, x right, y up, z front) moves single joints. Returns the fitted joints. Saves. |
 | `share_model_clips {model, from, anims, replace}` | Lets a rigged model play another rigged model's animations (same bone names, e.g. two Meshy figures): the clip files they come from become its shared clips, fitted to its bones when it loads, mapped with the same clips and hit points. `anims` = the names to copy (e.g. the weapon animations `attack_2h`, `block_shield`; omitted: every animation from the source's clip files); animations the model has keep their clips unless `replace`. Saves. |
 | `sheet_colors {sheet}` | The exact colours of a sprite sheet's image, most used first, with pixel counts (for `edit_frames` `replace_color`). |
@@ -146,7 +146,7 @@ bats and a chest".
 | `write_script {file, text, force}` | Writes a whole `.rhai` file (refuses to overwrite a dirty file open in the editor unless `force`), then checks it. |
 | `check_script {file}` | Compile errors, unknown ids (items, maps, quests, …), duplicate functions. |
 | `problems {severity, area}` | The editor's *Problems* list: everything broken in the project (unknown ids in definitions, maps and scripts, missing files, broken portals, script errors, unreachable maps, characters without a body, untranslated texts), each with its place; `severity` `error` / `warning`, `area` `project`, `definitions`, `maps`, `scripts` or `translations`. |
-| `scripting_api {filter}` | Every engine function with parameter kinds and description, plus the project's functions. The resource `rustpg2d://docs/scripting` is the full reference. |
+| `scripting_api {filter}` | Every engine function with parameter kinds and description, plus the project's functions. The resource `rustpg://docs/scripting` is the full reference. |
 
 ### Languages
 | Tool | Does |
@@ -157,9 +157,9 @@ bats and a chest".
 
 ### Play-testing
 `play_test {script, map, spawn, pos, from_start, title, lang, timeout_secs}` saves everything and
-runs the game (`rustpg2d-game … --dev`) with an autoplay script: commands separated by `;` such as
+runs the game (`rustpg-game … --dev`) with an autoplay script: commands separated by `;` such as
 `wait 2`, `press e`, `hold right 1`, `click 6 3`, `type Name`, `status`, `shot NAME` — see the
-resource `rustpg2d://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. The reply has the game's output lines
+resource `rustpg://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. The reply has the game's output lines
 (`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …: kept
 whole, other lines are cut at 600 characters; the newest lines when there are many) and the
 screenshots as images. The game opens a real window on the person's screen for the run.
@@ -170,14 +170,14 @@ screenshots as images. The game opens a real window on the person's screen for t
 | `library_list {kind, filter, filters, only_new, offset}` | Ready-made assets (materials, scatter sets, sheets, items, props, characters, sounds, fonts, UI skins, common events, structures, skills, spells, recipes) with what each needs and whether it is in the project. `filter` looks for words in ids, names and tags; with a `kind` the reply starts with the kind's own filters and the values its library assets have (`filter level (Level): 0 = 0 (a cantrip) (24), 1 (37), …`), and `filters` picks by them, all together: `{"kind": "spell", "filters": {"level": "3", "school": "evocation"}}`, the Library tab's filters ([Asset library › Taking assets into a project](11-asset-library.md#taking-assets-into-a-project)). |
 | `library_info {kind, id}` | One asset as JSON with its dependencies. |
 | `library_add {assets: [{kind, id}]}` or `{kind, filters, filter}` | Copies assets with everything they need (sheets, sounds, script functions, the translations of their texts into the languages the project has, never over one it has) into the project, as one step of the history: those named, or everything of the kind the filters pick that the project hasn't yet (`{"kind": "spell", "filters": {"level": "3"}}`: all the library's level 3 spells). What the project has under the same id stays as it is. |
-| `library_send {assets: [{kind, id}], replace, drop_script_triggers, replace_dependencies}` | Sends project assets with everything they need (and their texts' translations from every language file of the project) to the library. An id the library has already gets a numbered copy, or with `replace` its definition, files and script functions are updated. Only the assets named are sent over the library's: what they need that the library has already stays as the library has it (name it too to send it), unless `replace_dependencies` (it is then replaced, or copied, too: for a sheet the project extended with the frame a new item shows). `drop_script_triggers` leaves the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game). The library is `$RUSTPG2D_LIBRARY` or the user's own one. |
+| `library_send {assets: [{kind, id}], replace, drop_script_triggers, replace_dependencies}` | Sends project assets with everything they need (and their texts' translations from every language file of the project) to the library. An id the library has already gets a numbered copy, or with `replace` its definition, files and script functions are updated. Only the assets named are sent over the library's: what they need that the library has already stays as the library has it (name it too to send it), unless `replace_dependencies` (it is then replaced, or copied, too: for a sheet the project extended with the frame a new item shows). `drop_script_triggers` leaves the triggers of items, props and characters that run the project's script functions behind (story scripts stay with the game). The library is `$RUSTPG_LIBRARY` or the user's own one. |
 
 ### Packs and sources
 Packs are how assets travel between projects and people ([Asset library › Packs](11-asset-library.md)):
-a pack file (`.r2dpack`) holds definitions with their files and script functions, plugins and
+a pack file (`.rpgpack`) holds definitions with their files and script functions, plugins and
 preview pictures under a manifest (id, title, version, author, licence and its credit line, the
 packs it needs). Packs are installed into the asset library; a project takes assets from there. A
-source is a web address of an `index.ron` or a folder with one; the official source (R(ust)PG2D's
+source is a web address of an `index.ron` or a folder with one; the official source (R(ust)PG's
 release, with the starter library) is listed first unless it was removed.
 
 | Tool | Does |
@@ -212,10 +212,10 @@ bad step if you want, and adds it with `art_apply`, then places the new characte
 
 ## Resources and prompts
 
-Resources: `rustpg2d://docs/mcp` (this chapter), `rustpg2d://docs/scripting`
-([Scripting](08-scripting.md)), `rustpg2d://docs/events` ([Events](07-events.md)),
-`rustpg2d://docs/autoplay` ([Testing your game](17-testing.md)), `rustpg2d://docs/figure-kit` (the
-figure kit's style guide: how the library's voxel people are built), `rustpg2d://project` (the project
+Resources: `rustpg://docs/mcp` (this chapter), `rustpg://docs/scripting`
+([Scripting](08-scripting.md)), `rustpg://docs/events` ([Events](07-events.md)),
+`rustpg://docs/autoplay` ([Testing your game](17-testing.md)), `rustpg://docs/figure-kit` (the
+figure kit's style guide: how the library's voxel people are built), `rustpg://project` (the project
 summary). Prompts: `design_quest (theme, giver, reward)` and `build_map (name, setting, width,
 height, connect_to)` — step-by-step instructions over the tools above. `design_quest` describes the
 whole quest in its definition (`upsert_def quests`: giver, offer, steps, rewards; `def_template
@@ -238,7 +238,7 @@ mine* (saving later overwrites the file). The editor's own saves never trigger t
 - *Port in use*: pick another port on the page; clients then need the new URL.
 - *403*: the server accepts requests addressed to `127.0.0.1` / `localhost` only (Host header).
 - *play_test: game not found*: the game runner must sit next to the editor (packaged downloads do;
-  from source run `cargo build -p rustpg2d-game`). A warning about a different engine build means
+  from source run `cargo build -p rustpg-game`). A warning about a different engine build means
   the game was built from another engine version than the editor: rebuild it (the Play tab's
   *Own window* refuses such a game).
 - *screenshot_editor: no window*: an editor started with `--headless` has no window to take a
@@ -247,7 +247,7 @@ mine* (saving later overwrites the file). The editor's own saves never trigger t
   the game for play-tests runs inside the sandbox like F5 does.
 - *the editor did not answer within 120 s*: the editor's main thread was busy or blocked (a
   modal dialog, a long reload). The call is not cancelled; it may still run later. The limit is
-  `RUSTPG2D_MCP_TIMEOUT` seconds in the editor's environment.
+  `RUSTPG_MCP_TIMEOUT` seconds in the editor's environment.
 - *internal error in TOOL … panicked*: a bug in the tool (please report it with the call). The
   editor keeps running; the call's undo step is closed, so read the map or definition again.
 - Nothing works: is a project open? `project_info` says so.

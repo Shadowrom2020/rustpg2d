@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
+All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
 ## Unreleased
@@ -331,6 +331,32 @@ own, both are released as 0.40.0.
   *Wizard's tower, ground floor* / *upper floor* (`wizard_tower_room`, `wizard_tower_upper_room`:
   round rooms of 12 x 12 tiles in stone wall), with what they need, for a creator's own towers.
 
+### The engine is renamed R(ust)PG
+- **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no
+  longer says "2D". The technical name is `rustpg` (it was `rustpg2d`): the crates (`rustpg-engine`,
+  `rustpg-gfx`, `rustpg-editor-core`, `rustpg-editor`, `rustpg-game`, `rustpg-packaging`), the
+  binaries, the runner files (`rustpg-game-linux`, `-macos`, `.exe`, the web game's `rustpg-game.wasm`
+  and `.js`), the packages (AppImage, Flatpak, Windows zip, macOS app, the starter library's pack
+  `rustpg-starter-library-X.Y.Z.rpgpack`), the Flatpak id (`io.github.Shadowrom2020.rustpg`), the macOS
+  and Flatpak id of exported games (`org.rustpg.<game>`), the log prefixes, the test homes, the agent
+  server's resources (`rustpg://docs/…`), and the texts: the README, the manual, the built-in language
+  files, the example's and the starter library's credits, the editor's About. The repository itself
+  is renamed on GitHub by the maintainer; its links stay until then.
+- **What lies under the old name is taken over as a copy:** the first time the editor or a game finds
+  no `rustpg` folder in a config, data or cache place (`~/.config`, `~/.local/share`, `~/.cache`;
+  `%APPDATA%`, `%LOCALAPPDATA%`; `~/Library/Application Support`, `~/Library/Caches`) and a `rustpg2d` one,
+  it copies the old folder's contents (settings, recent projects, the asset library, the installed
+  starter library, working copies of project files) into the new one and says so in its log
+  (`[paths] …`); the old folder is left untouched, so an older version still works; a failed copy is
+  said and the program goes on with an empty folder. The folders of the name before (`rust2d`) are never
+  looked at. The web game reads its old `localStorage` keys (`rustpg2d:…`) once when a new one
+  (`rustpg:…`) is missing and keeps what it read under the new key.
+- **Files:** a project file is written as `.rpgproject`, a pack as `.rpgpack`, a working copy's record as
+  `.rpgwork`; files named `.r2dproject` and `.r2dpack` (and the 0.35 `.r2dlib` / `.r2dplugin`) are
+  still opened as before, working copies' old records are read, an old installed starter pack is found.
+  No format changed: the magic bytes inside the files, the maps and the saves are as they were.
+  The starter library's pack id stays `rustpg2d.starter` (it is stored in libraries).
+
 ### Development
 - **The tests' temporary homes are swept:** a test binary removes the homes of test runs that
   ended (`rustpg2d-under-test-PID` in the temp folder, about 240 MB when a library was installed
@@ -360,6 +386,13 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
+- **Renamed:** the environment variables `RUSTPG2D_*` are `RUSTPG_*` (`RUSTPG_AUTOPLAY`,
+  `RUSTPG_STUDIO_SCRIPT`, `RUSTPG_LIBRARY`, `RUSTPG_EDITOR_CONFIG`, `RUSTPG_SETTINGS_DIR`, `RUSTPG_MUTE`…:
+  the old names are not read any more), the binaries and packages are `rustpg-editor`, `rustpg-game`…
+  and `rustpg-X.Y.Z.*`, the Flatpak and the games' application ids end in `rustpg`, new project
+  files and packs get the extensions `.rpgproject` and `.rpgpack`, the default folder for new
+  projects is `~/rustpg` (the example's copy is made again there, `~/rustpg2d` stays as it is), the agent
+  server's MCP name is `rustpg` and its resources `rustpg://…`.
 - **Gamepads are gone** (mouse and keyboard only): the settings' `pad` (the player's buttons) and
   `pad_style` (*Options › Gameplay › Button style*) are ignored in an older `settings.ron` and not
   written again; autoplay's `pad` and `padhold` commands and the `status` fields `pad=`, `device=`

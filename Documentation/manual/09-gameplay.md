@@ -552,7 +552,7 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
 
 ![The character sheet: abilities, saving throws, the 18 skills, languages, proficiencies and traits](../images/game-sheet.webp)
 
-R(ust)PG2D's rules follow the **System Reference Document 5.1** (SRD 5.1, by Wizards of the Coast,
+R(ust)PG's rules follow the **System Reference Document 5.1** (SRD 5.1, by Wizards of the Coast,
 CC BY 4.0): every roll in the game is an SRD roll. [The SRD 5.1 rules](19-srd-rules.md) sums them up,
 with what is simplified and what the licence asks of your game.
 
@@ -606,7 +606,7 @@ success* or *On a failure* actions; the *Check passed* condition asks about the 
 *Roll dice* rolls `2d6+STR` into a variable; *Proficient in* and *Set proficiency* ([Events ›
 Actions](07-events.md#actions)). Scripts: `check`, `save`, `roll`, `modifier`, `ability`,
 `proficiency`, `is_proficient` ([Scripting › Rules](08-scripting.md#rules-srd-51-dice-abilities-and-checks)).
-Automated runs make the dice repeat with `seed N` (autoplay) or `RUSTPG2D_SEED`.
+Automated runs make the dice repeat with `seed N` (autoplay) or `RUSTPG_SEED`.
 
 **In the example** the hero has STR 15, DEX 14, CON 13, INT 10, WIS 12 and CHA 8, and is proficient
 in Athletics, Perception, Persuasion and Thieves' Tools. They can pick the locked chest by the
@@ -624,7 +624,7 @@ rules › What is simplified](19-srd-rules.md#what-is-simplified).
 
 ### Converting a project of 0.27 or older
 
-R(ust)PG2D 0.35 converts projects of 0.27 and older (a skill tree instead of the SRD's proficiencies), with a backup
+R(ust)PG 0.35 converts projects of 0.27 and older (a skill tree instead of the SRD's proficiencies), with a backup
 beside the project. This version refuses them and says so: open and save the project with 0.35 first.
 
 ## Spellcasting

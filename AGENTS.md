@@ -1,8 +1,8 @@
 # AGENTS.md
 
-Guidelines for anyone (people and coding agents) working on R(ust)PG2D: a Rust 2D isometric RPG
+Guidelines for anyone (people and coding agents) working on R(ust)PG: a Rust isometric RPG
 engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/studio`, the
-binary `rustpg2d-editor`, over `crates/editor-core`).
+binary `rustpg-editor`, over `crates/editor-core`).
 
 ## Branching concept
 
@@ -57,7 +57,7 @@ again.
    A patch release (fixes only) is an ordinary `release/X.Y.Z` that raises PATCH.
 5. **Merging a release pull request publishes it** (`.github/workflows/release.yml`, which runs on
    every push to master and acts only when the version in `Cargo.toml` has no tag yet): it takes
-   the R(ust)PG2D AppImage, Flatpak, Windows zip and macOS app that CI built for the merged pull
+   the R(ust)PG AppImage, Flatpak, Windows zip and macOS app that CI built for the merged pull
    request (master only takes up-to-date branches, so the merge commit has exactly that tree; it
    builds them again only when they can't be found, e.g. expired), tags the merge commit
    `vX.Y.Z` and publishes a GitHub Release (notes = the CHANGELOG section, with the packages and
@@ -97,9 +97,9 @@ git checkout master && git pull --ff-only
 git checkout -b release/0.2.0
 #   set [workspace.package] version = "0.2.0" in Cargo.toml (cargo build updates Cargo.lock),
 #   rename "## Unreleased" in CHANGELOG.md to "## 0.2.0 — YYYY-MM-DD", update "Current version" in README.md
-git commit -am "R(ust)PG2D 0.2.0"
+git commit -am "R(ust)PG 0.2.0"
 git push -u origin release/0.2.0
-gh pr create --base master --title "R(ust)PG2D 0.2.0" --fill
+gh pr create --base master --title "R(ust)PG 0.2.0" --fill
 gh pr merge --merge                          # after CI: the Release workflow tags and publishes
 ```
 
@@ -124,7 +124,7 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own, and the tests run in about three minutes), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg2d-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg2d-game`, no linking) | every PR (required) |
+| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own, and the tests run in about three minutes), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg-game`, no linking) | every PR (required) |
 | *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint, test* built (it compiles nothing; it runs after that job, also when a test there failed): the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, a game built by an agent client, the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), the web game, Windows editor + game (MinGW-w64) | release PRs, manual runs |
@@ -132,7 +132,7 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *Windows* | clippy and tests on `windows-latest` (MSVC) | release PRs, manual runs |
 | *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
-| *Windows package* | the Windows zip unpacked on `windows-latest`: `scripts/ci/package-smoke.sh` runs its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit; WARP (the runner has no graphics card) allowed with `RUSTPG2D_ALLOW_SOFTWARE=1` | release PRs, manual runs (advisory) |
+| *Windows package* | the Windows zip unpacked on `windows-latest`: `scripts/ci/package-smoke.sh` runs its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit; WARP (the runner has no graphics card) allowed with `RUSTPG_ALLOW_SOFTWARE=1` | release PRs, manual runs (advisory) |
 | *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then the same smoke run on its game and editor (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
 | *Web game* | the AppImage's editor exports the example for the web (Publishing page), a headless Chrome with SwiftShader's WebGL plays it from a local server with `?autoplay=` (title screen, its picture from the browser console) | release PRs, manual runs (advisory) |
 
@@ -164,10 +164,10 @@ first; refuses binaries that need glibc > 2.35).
 CI runs them on every pull request; run them locally before pushing:
 
 ```sh
-cargo build --workspace                      # also rebuilds rustpg2d-game for editor play-tests
+cargo build --workspace                      # also rebuilds rustpg-game for editor play-tests
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings  # the web game
-cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings   # the game for Windows
+cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings  # the web game
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows
 cargo test --workspace
 ```
 
@@ -182,7 +182,7 @@ cargo test --workspace
 ## Commit messages
 
 - A short summary line, then a blank line and bullet points for the notable changes.
-- Release commits on release branches: `R(ust)PG2D <version>`.
+- Release commits on release branches: `R(ust)PG <version>`.
 
 ## Project notes
 
@@ -200,8 +200,8 @@ cargo test --workspace
   fixtures are 0.35's files and an old `project.ron` for that refusal.
 - A tile is always 32 world pixels (`project::TILE_SIZE`); the screen shows it at the view's scale, which follows
   the window's size (0.37: no longer a fixed number of screen pixels).
-- Features are verified end to end with scripted runs: `RUSTPG2D_AUTOPLAY` for the game and
-  `RUSTPG2D_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
+- Features are verified end to end with scripted runs: `RUSTPG_AUTOPLAY` for the game and
+  `RUSTPG_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
   `crates/studio/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
-  copy of `example_project`, and set `RUSTPG2D_EDITOR_CONFIG` / `RUSTPG2D_LIBRARY` to scratch folders
+  copy of `example_project`, and set `RUSTPG_EDITOR_CONFIG` / `RUSTPG_LIBRARY` to scratch folders
   so the user's recent-projects list and asset library are not touched.

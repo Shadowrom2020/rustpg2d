@@ -399,7 +399,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   `{key:interact}` as E (pictures in `target/no-controllers/`). Not checked here: the packages in
   their containers (AppImage in Debian 12, the Flatpak), the web game in a browser, Windows, macOS.
 
-- [ ] The engine is renamed R(ust)PG — `feature/rename-rustpg`
+- [x] The engine is renamed R(ust)PG — `feature/rename-rustpg`
 
   **Decided (the user, 2026-12-06).** "We actually need a new name for the game engine... as
   it's not 2D anymore": "Change the name to R(ust)PG in the next version (0.40.0)". 0.39.0 is
@@ -437,6 +437,24 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   name started on a scratch home that holds 0.39's settings, library and a project: all found,
   the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
   the old name only where history is told (the changelog, architecture's decisions).
+
+  **Done (2026-12-07).** Decided by the maintainer: the technical name is `rustpg`, the display
+  names R(ust)PG and R(ust)PG Studio, and what lies under the old name is taken over as a copy.
+  Crates, binaries, `RUSTPG_*` variables (the old ones are not read), log prefixes, test homes,
+  packages, the Flatpak and games' application ids (`...rustpg`, `org.rustpg.<game>`), the
+  agent server's name and `rustpg://` resources, the texts and the example's and the starter
+  library's credits are renamed. `paths::own_folder` copies `<config|data|cache>/rustpg2d` into
+  `rustpg` once (the old folder untouched, said once as `[paths] …`; a failed copy: an empty
+  folder); project files are written `.rpgproject`, packs `.rpgpack`, working copies' records
+  `.rpgwork`, and `.r2dproject` / `.r2dpack` files open as before; the web game reads its old
+  `localStorage` keys once. The starter library's pack id stays `rustpg2d.starter` (stored in
+  libraries). **Stays for the maintainer:** renaming the repository on GitHub (every link to
+  `Shadowrom2020/rustpg2d` is as it was: README, the manual's download links, the editor's
+  *Download it* address in `starter.rs`, the changelog's compare links, the workflows' and
+  CLAUDE.md's `gh api` paths, the web page's comment, the Windows readme in `xtask`); and, in the
+  Flatpak's case, whether the id `io.github.Shadowrom2020.rustpg` is registered the way the old
+  one was. Not tried here: the packages in their containers, Windows, macOS, the web game in a
+  browser.
 
 - [x] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
 

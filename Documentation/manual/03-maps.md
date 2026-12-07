@@ -292,9 +292,9 @@ AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapt
 
 ## Maps from older versions
 
-This editor opens projects of R(ust)PG2D 0.35 and later. A project of an earlier version (tile maps
+This editor opens projects of R(ust)PG 0.35 and later. A project of an earlier version (tile maps
 of 0.20 and before, 16 px tiles, the skill tree of 0.27) is refused with a message: open and save it
-with R(ust)PG2D 0.35 first, which converts it once (tile maps become painted ground and scenery,
+with R(ust)PG 0.35 first, which converts it once (tile maps become painted ground and scenery,
 after a backup beside the project).
 
 ## Collision

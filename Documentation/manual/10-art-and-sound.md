@@ -244,7 +244,7 @@ one.
   healing or its school (the spell's *Sound*). They are made by
   `scripts/sounds/make_sounds.py` (`python3 make_sounds.py OUT_DIR [NAME…]`).
 - **Licences:** `sounds/CREDITS.txt` in the starter library and the example lists every sound and
-  where it comes from: all were made for R(ust)PG2D and come under its MIT License.
+  where it comes from: all were made for R(ust)PG and come under its MIT License.
 - Players set the volume of music, effects and ambience in *Options*.
 - **Captions**: a sound's *Caption* (its form) is written on screen when it plays for
   players who turned on *Captions* (Options › Accessibility), with the side it came from for sounds

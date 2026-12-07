@@ -340,7 +340,10 @@ own, both are released as 0.40.0.
   (slim, broad, tall, lopsided, crooked, dense, small) or one of the new species: birches at the lighter
   edges and in the village, willows by the water, young spruces among the pines, an autumn oak in the
   village and in the wilds, and a few dead trees (one in the forest, two in the wilds). Two apple trees of
-  the orchard are a slimmer and a broader one.
+  the orchard are a slimmer and a broader one. The weaker pictures were touched up (the young willow
+  greener and fuller, the dead trees darker with solid boughs, the young spruce fuller, the birches with
+  lighter trunks and no stray leaf pixels), and a dead oak stands by the village graveyard, off the
+  path.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,

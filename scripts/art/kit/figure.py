@@ -954,12 +954,14 @@ class Figure:
                             if ell(i + .5 - mid - .5, kk + .5 - (k - w / 2), 0, 0, r, r) <= 1.0:
                                 v.set(i, j, kk, TRIM if s_ >= length - max(2, u(.8)) else HAIR)
             if style == "bun":
+                # The ball sits on the back of the skull, its middle at the cap's surface (the dome falls away at the back, so a ball above
+                # the cap's top row hung in the air once the smoothing had rounded it).
                 b = u(3)
-                i0, j0, k0 = mid - b // 2, n - u(1), -TH - u(2)
+                i0, j0, k0 = mid - b // 2, n - u(1.75), -TH - u(1)
                 cb = (b - 1) / 2
                 for i in range(i0, i0 + b):
                     for j in range(j0, j0 + b):
-                        for k in range(k0, -TH + 2):
+                        for k in range(k0, k0 + b):
                             if ((i - i0 - cb) / (b / 2)) ** 2 + ((j - j0 - cb) / (b / 2)) ** 2 + ((k - k0 - cb) / (b / 2)) ** 2 <= 1.05:
                                 v.set(i, j, k, HAIR)
         m = Mesh(self.rig)

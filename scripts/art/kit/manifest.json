@@ -6447,19 +6447,19 @@
   },
   "models/kit_hair_bun_10.glb": {
    "colors": 1,
-   "sha256": "45acdbc5ad284c8b6effdb732b136a2f3fca0a7ce7021e0539c0417d37650064",
+   "sha256": "1d846a7f8f8abd3a10c3fbb1834ceccd936a0ae1e3f582ec526a41ae2d2d7085",
    "shape": "strong",
-   "smoothed_from": "382abe2c2bd2932b0610ae55dee6ca4047b65b88219fd2079e128e0cd8dc772d",
-   "triangles": 9999,
-   "vertices": 5129
+   "smoothed_from": "70489b85b529eeab03217fcaecbe9dd8fbf591b40b07ae63cd255672efe009fe",
+   "triangles": 10000,
+   "vertices": 5121
   },
   "models/kit_hair_bun_8.glb": {
    "colors": 1,
-   "sha256": "44c00b7788336a6d4090dd1d60b9f7a760a4d9a5ec2a88e770a2df1205f42378",
+   "sha256": "139d540ba1efb68e1729378daad2f5e2bd7b9a8c7b5979611d5f8fe5f5163d0d",
    "shape": "strong",
-   "smoothed_from": "7dd87c848eb040614ccc459d8eb6e0e6c06db6c95abe750ce7fbdae2ec26515f",
+   "smoothed_from": "2a809dd39ed3f97e5025c894babbc4a04a6783dcaf94f89e9ae406664a8c5812",
    "triangles": 9999,
-   "vertices": 5098
+   "vertices": 5104
   },
   "models/kit_hair_long_10.glb": {
    "colors": 1,
@@ -8741,5 +8741,5 @@
   "face.py",
   "rig/human.glb"
  ],
- "sources": "60c368c5aff8e031be99f6a809425f343d195724a58f8618723e4e32194fd33d"
+ "sources": "1af4d69aa1edf21c7e0ade177c266f819ad08a070eb6dc47311ad9d8a166fc0a"
 }

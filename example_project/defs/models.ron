@@ -4964,7 +4964,7 @@
                 shades: [
                     (90, 58, 34),
                 ],
-                default: Some((30, 22, 18)),
+                default: Some((93, 58, 26)),
             ),
             (
                 name: "clothing",

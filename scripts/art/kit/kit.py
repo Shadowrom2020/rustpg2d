@@ -118,7 +118,7 @@ CAST = {
     "miller": cast("Miller", "hero", "apron", "short", "short", hair_="#8a5a2e", clothing="#8a7a5c", kind="sturdy"),
     "fisher": cast("Fisher", "hero", "clothes", "short", headwear="straw_hat", hair_=BLACK, clothing=YELLOW),
     "town_crier": cast("Town crier", "hero", "doublet", "short", hair_=BLACK, clothing=RED),
-    "blacksmith": cast("Blacksmith", "hero", "smith_apron", None, "long", hair_=BLACK, clothing=GREY, kind="muscular"),
+    "blacksmith": cast("Blacksmith", "hero", "smith_apron", None, "long", hair_=BROWN, clothing=GREY, kind="muscular"),
     "blacksmith_f": cast("Blacksmith f", "heroine", "smith_apron", "ponytail", hair_=DARK, clothing=GREY),
     "farmer": cast("Farmer", "hero", "clothes", "short", headwear="straw_hat", hair_=BLOND, clothing=EARTH),
     "farmer_f": cast("Farmer f", "heroine", "dress", "ponytail", headwear="straw_hat", hair_=BLOND, clothing=YELLOW),

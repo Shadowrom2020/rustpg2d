@@ -516,6 +516,21 @@ impl Assets {
         }
     }
 
+    /// Draws sector `k` of round room `p` (a decoration standing at `feet`, turned `facing`,
+    /// mirrored when `flip`: [`crate::building::Placed::sectors`]) into the scene, whole or as a
+    /// kerb (`cut`, in front of the hero), tinted `tint`. False when nothing could be drawn (its
+    /// model isn't there, or the scene isn't being collected: a sector alone has no picture).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_room_sector(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, k: usize, cut: bool, tint: Color) -> bool {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) || !scene3d::capturing() || gl_current_material().is_some() {
+            return false;
+        }
+        let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+        scene3d::prop_part(&model, 2 * k + cut as usize, feet + off, model::facing_yaw(facing), flip, tint);
+        true
+    }
+
     /// Marks the windows of building prop `p` standing at `feet` (as [`Assets::draw_prop`] drew
     /// it, through the same upright camera) as lit from inside at `strength` (0..1,
     /// [`lighting::window_light`]; nothing at 0): each pane on a wall the view shows, `alpha` as
@@ -639,7 +654,8 @@ impl Assets {
     /// hitbox; faint beside the sun's shadows ([`scene3d::contact_share`]). None for a prop that
     /// casts no shadow ([`crate::defs::PropDef::shadow`]: a door in its wall, a window's glow).
     pub fn draw_prop_contact(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
-        if !p.shadow {
+        // (A round room's thin wall gets none: a patch would darken its floor.)
+        if !p.shadow || p.building.as_ref().is_some_and(|b| b.is_room()) {
             return;
         }
         let alpha = alpha * scene3d::contact_share();

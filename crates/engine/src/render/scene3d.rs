@@ -117,6 +117,8 @@ struct Solid {
     flip: bool,
     tint: Color,
     seq: u32,
+    /// Only this part of the model ([`model::StillMesh::parts`]: a round room's sector).
+    part: Option<usize>,
 }
 
 /// A block (a wall piece, a counter) as a box.
@@ -270,7 +272,16 @@ fn with_capture(f: impl FnOnce(&mut Capture)) {
 pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None });
+    });
+}
+
+/// [`prop`], only part `part` of the model ([`model::StillMesh::parts`]: a round room's sector,
+/// whole or as a kerb), standing in the depth order as a thing of its own.
+pub fn prop_part(model: &str, part: usize, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
+    with_capture(|c| {
+        let seq = c.seq();
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part) });
     });
 }
 
@@ -853,6 +864,8 @@ struct Entry {
     texture: Option<Texture2D>,
     bounds: Bounds,
     grounded: bool,
+    /// Its parts drawn apart: their indices and their own boxes.
+    parts: Vec<(std::ops::Range<u32>, Bounds)>,
 }
 
 /// What lives from frame to frame: the pass, the meshes made so far.
@@ -1001,7 +1014,17 @@ impl State {
             .or_insert_with(|| {
                 let m = models.still_mesh(id)?;
                 let bounds = Bounds::of(&m)?;
-                Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded }))
+                let parts = m
+                    .parts
+                    .iter()
+                    .map(|r| {
+                        let mut it = m.indices.get(r.start as usize..r.end as usize).unwrap_or(&[]).iter().map(|&i| m.vertices[i as usize].position);
+                        let first = it.next().unwrap_or(Vec3::ZERO);
+                        let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
+                        (r.clone(), Bounds { lo, hi, ..bounds })
+                    })
+                    .collect();
+                Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded, parts }))
             })
             .clone()
     }
@@ -1191,31 +1214,41 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // that cast no shadow). (In the list of what is see-through, `casts` is whether its depth
         // casts its shadow.)
         let quiet = |seq: u32| cap.quiet.contains(&seq);
-        let mut by_model: Vec<(String, bool, bool, Vec<&Solid>)> = Vec::new();
-        let mut at: HashMap<(&str, bool, bool), usize> = HashMap::new();
+        // (The model, its part, see-through, casting no shadow; its copies.)
+        #[allow(clippy::type_complexity)]
+        let mut by_model: Vec<(String, Option<usize>, bool, bool, Vec<&Solid>)> = Vec::new();
+        let mut at: HashMap<(&str, Option<usize>, bool, bool), usize> = HashMap::new();
         for s in &cap.solids {
-            let key = (s.model.as_str(), see_through(s.tint), quiet(s.seq));
+            let key = (s.model.as_str(), s.part, see_through(s.tint), quiet(s.seq));
             match at.get(&key) {
-                Some(&k) => by_model[k].3.push(s),
+                Some(&k) => by_model[k].4.push(s),
                 None => {
                     at.insert(key, by_model.len());
-                    by_model.push((s.model.clone(), key.1, key.2, vec![s]));
+                    by_model.push((s.model.clone(), s.part, key.2, key.3, vec![s]));
                 }
             }
         }
-        for (id, thin, still, list) in &by_model {
+        for (id, part, thin, still, list) in &by_model {
             let Some(e) = st.entry(&assets.models, id) else { continue };
+            // (A part: its own indices, standing in its own box; one the model hasn't: nothing.)
+            let (range, bounds, triangles) = match part {
+                Some(k) => match e.parts.get(*k) {
+                    Some((r, b)) => (Some(r.clone()), *b, (r.end - r.start) as u64 / 3),
+                    None => continue,
+                },
+                None => (None, e.bounds, e.triangles),
+            };
             let start = instances.len() as u32;
             for s in list {
                 let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
-                seen.push(seen_of(&e.bounds.corners(m), s.seq));
+                seen.push(seen_of(&bounds.corners(m), s.seq));
                 instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
             }
             stats.solids += list.len();
             stats.models += 1;
-            stats.triangles += e.triangles * list.len() as u64;
+            stats.triangles += triangles * list.len() as u64;
             stats.faded += if *thin { list.len() } else { 0 };
-            let g = Group { mesh: e.mesh.clone(), texture: e.texture.clone(), instances: start..instances.len() as u32, kind: Kind::Solid, casts: !still, part: None };
+            let g = Group { mesh: e.mesh.clone(), texture: e.texture.clone(), instances: start..instances.len() as u32, kind: Kind::Solid, casts: !still, part: range };
             if *thin { faded.push(g) } else { groups.push(g) }
         }
         // Blocks: a unit box per picture, sized by its instance.
@@ -1367,7 +1400,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // What is see-through, last: its depth (casting its shadow still), then itself over what it
         // hides (blended once).
         for g in &faded {
-            groups.push(Group { mesh: g.mesh.clone(), texture: g.texture.clone(), instances: g.instances.clone(), kind: Kind::FadedDepth, casts: g.casts, part: None });
+            groups.push(Group { mesh: g.mesh.clone(), texture: g.texture.clone(), instances: g.instances.clone(), kind: Kind::FadedDepth, casts: g.casts, part: g.part.clone() });
         }
         for g in faded {
             groups.push(Group { kind: Kind::Faded, casts: false, ..g });

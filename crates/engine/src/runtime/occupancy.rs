@@ -160,7 +160,18 @@ impl Occupancy {
     /// unless `low`; of a `round` building the ellipse inside it), and `OCC_DECOR` round it for
     /// the collision's broad phase.
     pub fn add_decor(&mut self, r: Rect, round: bool, low: bool, ts: f32) {
-        for (x, y) in crate::decor::covered_tiles(r, round, ts) {
+        self.add_decor_tiles(r, crate::decor::covered_tiles(r, round, ts), low, ts);
+    }
+
+    /// [`Self::add_decor`] for a round room: the tiles its ring of wall covers
+    /// ([`crate::grid::Ring::covered_tiles`]), its doorways and inside left free.
+    pub fn add_ring(&mut self, ring: &crate::grid::Ring, low: bool, ts: f32) {
+        self.add_decor_tiles(ring.outer, ring.covered_tiles(ts).into_iter(), low, ts);
+    }
+
+    /// Marks `tiles` as a solid decoration's within hitbox `r` ([`Self::add_decor`]).
+    fn add_decor_tiles(&mut self, r: Rect, tiles: impl Iterator<Item = (i32, i32)>, low: bool, ts: f32) {
+        for (x, y) in tiles {
             self.or(x, y, if low { OCC_PROP } else { OCC_PROP | OCC_HIGH });
         }
         let (x0, y0) = ((r.x / ts).floor() as i32 - 1, (r.y / ts).floor() as i32 - 1);

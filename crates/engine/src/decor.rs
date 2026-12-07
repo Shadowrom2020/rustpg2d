@@ -209,12 +209,15 @@ pub struct DecorLook {
     /// A round building ([`crate::defs::BuildingShape::round`]): what stops is the ellipse inside
     /// the hitbox, not its corners.
     pub round: bool,
+    /// A round room's shape ([`crate::defs::BuildingShape::room_wall`]): what stops is its ring
+    /// of wall, open at its doorways ([`DecorLook::ring_at`]).
+    pub room: Option<std::sync::Arc<crate::defs::BuildingShape>>,
 }
 
 impl DecorLook {
     pub fn of(db: &Database, id: &str, state: u8) -> DecorLook {
         match db.prop(id) {
-            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round) },
+            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round), room: d.building.as_ref().filter(|b| b.is_room()).map(|b| std::sync::Arc::new(b.clone())) },
             None => DecorLook::default(),
         }
     }
@@ -230,12 +233,21 @@ impl DecorLook {
         (d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
     }
 
-    /// Whether rectangle `r` overlaps what of decoration `d` stops: its hitbox, or for a round
-    /// building the ellipse inside it.
+    /// A round room's ring of wall where decoration `d` stands ([`crate::building::Placed::ring`]).
+    pub fn ring_at(&self, d: &Decor) -> Option<crate::grid::Ring> {
+        let shape = self.room.as_deref()?;
+        let facing = if self.turns { d.facing() } else { crate::entity::Facing::Down };
+        crate::building::Placed { shape, hitbox: self.hitbox, feet: gfx::prelude::vec2(d.x as f32, d.y as f32), facing }.ring(d.flip)
+    }
+
+    /// Whether rectangle `r` overlaps what of decoration `d` stops: its hitbox, for a round
+    /// building the ellipse inside it, for a round room its ring of wall.
     pub fn overlaps_at(&self, d: &Decor, r: gfx::prelude::Rect) -> bool {
         let (x, y, w, h) = self.rect_at(d);
         let hit = gfx::prelude::Rect::new(x, y, w, h);
-        if self.round {
+        if let Some(ring) = self.ring_at(d) {
+            ring.overlaps(r)
+        } else if self.round {
             crate::grid::ellipse_overlaps(hit, r)
         } else {
             hit.overlaps(&r)
@@ -243,11 +255,14 @@ impl DecorLook {
     }
 
     /// Whether the straight line from `a` to `b` passes through what of decoration `d` stops
-    /// ([`crate::grid::segment_crosses`], the ellipse for a round building).
+    /// ([`crate::grid::segment_crosses`], the ellipse for a round building, the ring for a round
+    /// room).
     pub fn crossed_at(&self, d: &Decor, a: gfx::prelude::Vec2, b: gfx::prelude::Vec2) -> bool {
         let (x, y, w, h) = self.rect_at(d);
         let hit = gfx::prelude::Rect::new(x, y, w, h);
-        if self.round {
+        if let Some(ring) = self.ring_at(d) {
+            ring.crossed(a, b)
+        } else if self.round {
             crate::grid::segment_crosses_ellipse(a, b, hit)
         } else {
             crate::grid::segment_crosses(a, b, hit)
@@ -277,6 +292,14 @@ pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]
     let looks: Vec<DecorLook> = map.decor_defs.iter().map(|id| DecorLook::of(db, id, 0)).collect();
     for d in &map.decor {
         let Some(l) = looks.get(d.def as usize).filter(|l| l.solid) else { continue };
+        if let Some(ring) = l.ring_at(d) {
+            for (tx, ty) in ring.covered_tiles(ts) {
+                if map.in_bounds(tx, ty) {
+                    solid[(ty as u32 * map.width + tx as u32) as usize] = true;
+                }
+            }
+            continue;
+        }
         let (x, y, w, h) = l.rect_at(d);
         for ty in (y / ts).floor() as i32..=((y + h) / ts).floor() as i32 {
             for tx in (x / ts).floor() as i32..=((x + w) / ts).floor() as i32 {

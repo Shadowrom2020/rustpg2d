@@ -1750,6 +1750,14 @@ pub struct BuildingShape {
     /// hip or shed roof is built as a cone).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub round: bool,
+    /// A round room instead of a tower: how thick its wall is (0 = a building). It has no roof:
+    /// a ring of wall, its *height* high, stands on the circle inside the hitbox, with a floor
+    /// painted under it on the map. Its doors are gaps in the wall to walk through (the wall goes
+    /// on above them), its windows show on the inside. Where the wall stands in front of the
+    /// hero it goes down to a low kerb, as wall blocks do. 16 with a height of 48 sits beside
+    /// the wall blocks of a house's rooms.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub room_wall: f32,
 }
 
 /// Another building prop a building is joined to ([`BuildingShape::joins`]).
@@ -1764,11 +1772,16 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
     }
 }
 
 impl BuildingShape {
+    /// Whether it is a round room ([`BuildingShape::room_wall`]): a ring of wall without a roof.
+    pub fn is_room(&self) -> bool {
+        self.round && self.walls && self.room_wall > 0.0
+    }
+
     /// Every picture it uses (empty ones too): renames and library exports go through them.
     pub fn pictures_mut(&mut self) -> Vec<&mut SpriteRef> {
         let mut out = vec![&mut self.wall, &mut self.roof_picture, &mut self.gable, &mut self.base, &mut self.trim];

@@ -373,6 +373,12 @@ pub type Neighbours<'a> = dyn Fn(&str) -> Option<(BuildingShape, [f32; 2])> + 'a
 /// theirs where they meet (the scene's depth buffer hides what of it lies inside the other).
 pub fn build_joined(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>, others: &Neighbours) -> Built {
     // (A round building joins nothing: its roof has no ridge to run on.)
+    if shape.is_room() {
+        let (Mesh { vertices, indices }, image, height, parts) = room_geometry(shape, hitbox, picture);
+        let mut model = Model::still(vertices, indices, Some(image));
+        model.parts = parts;
+        return Built { model, height };
+    }
     let (mesh, image, height) = if shape.round { round_geometry(shape, hitbox, picture) } else { geometry(shape, hitbox, picture, roof_ends(shape, hitbox, others)) };
     let Mesh { vertices, indices } = mesh;
     Built { model: Model::still(vertices, indices, Some(image)), height }
@@ -715,8 +721,10 @@ impl Builder<'_> {
     }
 
     /// Picture `cell` bent along the round wall of radii `rx`, `rz`: its middle at angle `a`
-    /// (radians), `size` wide and high (units) from height `y0`, a little out from the wall.
-    fn bent(&mut self, cell: usize, rx: f32, rz: f32, a: f32, y0: f32, size: Vec2) {
+    /// (radians), `size` wide and high (units) from height `y0`, a little out from the wall
+    /// (`side` 1), or in from it facing the middle (-1: a round room's inside, seen from there).
+    #[allow(clippy::too_many_arguments)]
+    fn bent(&mut self, cell: usize, rx: f32, rz: f32, a: f32, y0: f32, size: Vec2, side: f32) {
         let (s, c) = a.sin_cos();
         // (How fast the ellipse's point moves with the angle there: the half width as an angle.)
         let speed = (rx * c).hypot(rz * s).max(1e-4);
@@ -724,7 +732,8 @@ impl Builder<'_> {
         let n = ((size.x / (ARC_STEP / 2.0)).ceil() as usize).clamp(2, 16);
         let edge = |i: usize| {
             let (p, nn) = on_ring(rx, rz, a - half + 2.0 * half * i as f32 / n as f32);
-            (p + nn * PROUD, nn, i as f32 / n as f32)
+            let u = i as f32 / n as f32;
+            (p + nn * (PROUD * side), nn * side, if side < 0.0 { 1.0 - u } else { u })
         };
         for i in 0..n {
             let ((p0, n0, u0), (p1, n1, u1)) = (edge(i), edge(i + 1));
@@ -828,7 +837,7 @@ fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Spr
             let size = vec2(op.size[0].max(1.0), op.size[1].max(1.0)) / U;
             // (Over the plinth where it reaches down to it.)
             let (ox, oz) = if op.sill.max(0.0) / U < bh { (rx + PLINTH, rz + PLINTH) } else { (rx, rz) };
-            b.bent(first_opening + i, ox, oz, op.angle.to_radians(), op.sill.max(0.0) / U, size);
+            b.bent(first_opening + i, ox, oz, op.angle.to_radians(), op.sill.max(0.0) / U, size, 1.0);
         }
     }
 
@@ -860,6 +869,231 @@ fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Spr
     chimneys(&mut b, shape, &roof_dims, first_chimney);
     let height = b.mesh.vertices.iter().map(|v| v.pos.y).fold(h, f32::max) * U;
     (b.mesh, atlas.image, height)
+}
+
+/// How far a round room's kerb stands in from its wall on every side (units): the kerb hides in
+/// the whole wall where both are drawn (a picture of the whole model), and the two never meet face
+/// to face where one sector is cut down beside a whole one.
+const KERB_IN: f32 = 0.5 / U;
+
+/// The wall thickness and height a round room is made with (world pixels): beside the wall
+/// blocks of a house's rooms (a tile thick, 48 high), a ring half a tile thick leaves room inside.
+pub const ROOM_WALL: f32 = 16.0;
+pub const ROOM_HEIGHT: f32 = 48.0;
+
+/// Where a round room's sectors begin (radians from the south toward the east), the last one's
+/// end ([`std::f32::consts::TAU`]) after them: about a tile of its wall each, at least eight. Its
+/// model holds each sector whole and as a kerb ([`Model::parts`]: sector `k` whole is part
+/// `2k`, its kerb `2k + 1`), each drawn and cut down apart ([`Placed::sectors`]).
+pub fn room_sectors(hitbox: [f32; 2]) -> Vec<f32> {
+    let (rx, rz) = (hitbox[0].max(8.0) / 2.0, hitbox[1].max(8.0) / 2.0);
+    let length = std::f32::consts::PI * (3.0 * (rx + rz) - ((3.0 * rx + rz) * (rx + 3.0 * rz)).sqrt());
+    let n = ((length / U).round() as usize).clamp(8, 256);
+    (0..=n).map(|k| std::f32::consts::TAU * k as f32 / n as f32).collect()
+}
+
+/// How fast the point of the ellipse of radii `rx`, `rz` moves with the angle at `a` ([`on_ring`]).
+fn ring_speed(rx: f32, rz: f32, a: f32) -> f32 {
+    (rx * a.cos()).hypot(rz * a.sin()).max(1e-4)
+}
+
+/// How far along the ellipse of radii `rx`, `rz` angle `a` is from the south (units).
+fn arc_at(rx: f32, rz: f32, a: f32) -> f32 {
+    let n = ((a.abs() / std::f32::consts::TAU * 128.0).ceil() as usize).max(1);
+    let step = a / n as f32;
+    (0..n).map(|i| ring_speed(rx, rz, (i as f32 + 0.5) * step) * step).sum()
+}
+
+/// A round room's doorway: its middle (an angle), half its width there (an angle) and its height
+/// (units).
+type Gap = (f32, f32, f32);
+
+/// Whether angle `a` is in doorway `g`, `grow` (an angle) wider on each side.
+fn in_gap(a: f32, g: &Gap, grow: f32) -> bool {
+    let d = (a - g.0 + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    d.abs() < g.1 + grow
+}
+
+/// A round room's wall as [`room_geometry`] builds it: the ellipse of the outer face (radii,
+/// units), the thickness, the doorways, how wide one copy of the wall's picture is round the
+/// outer and the inner face.
+struct RoomWall<'g> {
+    outer: Vec2,
+    thick: f32,
+    gaps: &'g [Gap],
+    copies: (f32, f32),
+}
+
+impl Builder<'_> {
+    /// Picture `cell` upright on the flat face from ground points `p0` to `p1` (units), from
+    /// height `y0` to `y1`, facing `n`: `width` of the picture across it, its rows from the ground.
+    #[allow(clippy::too_many_arguments)]
+    fn upright(&mut self, cell: usize, p0: Vec3, p1: Vec3, y0: f32, y1: f32, n: Vec3, width: f32) {
+        let size = self.atlas.cells[cell].1;
+        let ch = size.y.max(1e-3);
+        let u1 = (width / size.x.max(1e-3)).min(1.0);
+        let mut y = y0;
+        while y < y1 - 1e-5 {
+            let row = ((y + 1e-5) / ch).floor();
+            let top = ((row + 1.0) * ch).min(y1);
+            let (va, vb) = (y / ch - row, top / ch - row);
+            let uv = |u: f32, v: f32| self.atlas.uv(cell, vec2(u, v));
+            self.mesh.push(&[(p0 + Vec3::Y * y, uv(0.0, va)), (p1 + Vec3::Y * y, uv(u1, va)), (p1 + Vec3::Y * top, uv(u1, vb)), (p0 + Vec3::Y * top, uv(0.0, vb))], n);
+            y = top;
+        }
+    }
+
+    /// One face of a round room's wall round the ellipse of radii `r` from angle `a0` to `a1`
+    /// (a short piece), from height `y0` to `y1`: its picture's copies `copy` long counted from
+    /// the south, its rows from the ground; facing out of the ring (`side` 1) or into the room
+    /// (-1).
+    #[allow(clippy::too_many_arguments)]
+    fn arc_face(&mut self, cell: usize, r: Vec2, a0: f32, a1: f32, y0: f32, y1: f32, side: f32, copy: f32) {
+        let size = self.atlas.cells[cell].1;
+        let ch = size.y.max(1e-3);
+        let (s0, s1) = (arc_at(r.x, r.y, a0), arc_at(r.x, r.y, a1));
+        let mut cuts = vec![s0];
+        let mut k = (s0 / copy).floor() + 1.0;
+        while k * copy < s1 - 1e-5 {
+            cuts.push(k * copy);
+            k += 1.0;
+        }
+        cuts.push(s1);
+        let at = |s: f32| {
+            let a = a0 + (a1 - a0) * ((s - s0) / (s1 - s0).max(1e-6)).clamp(0.0, 1.0);
+            let (p, n) = on_ring(r.x, r.y, a);
+            (p, n * side)
+        };
+        for c in cuts.windows(2) {
+            let (sa, sb) = (c[0], c[1]);
+            let piece = ((sa + 1e-5) / copy).floor();
+            let (ua, ub) = (sa / copy - piece, sb / copy - piece);
+            // (Seen from inside the picture runs the other way: mirrored, it reads as outside.)
+            let (ua, ub) = if side < 0.0 { (1.0 - ua, 1.0 - ub) } else { (ua, ub) };
+            let ((pa, na), (pb, nb)) = (at(sa), at(sb));
+            let mut y = y0;
+            while y < y1 - 1e-5 {
+                let row = ((y + 1e-5) / ch).floor();
+                let top = ((row + 1.0) * ch).min(y1);
+                let (va, vb) = (y / ch - row, top / ch - row);
+                let uv = |u: f32, v: f32| self.atlas.uv(cell, vec2(u, v));
+                self.mesh.push_each(&[(pa + Vec3::Y * y, uv(ua, va), na), (pb + Vec3::Y * y, uv(ub, va), nb), (pb + Vec3::Y * top, uv(ub, vb), nb), (pa + Vec3::Y * top, uv(ua, vb), na)]);
+                y = top;
+            }
+        }
+    }
+
+    /// A sector of round room wall `w` from angle `a0` to `a1`, `top` high, `inset` in from it on
+    /// every side (a kerb): its outer and inner faces, its top, the undersides over doorways, the
+    /// doorways' sides and its own two ends, all of cell `cell`.
+    fn room_sector(&mut self, cell: usize, w: &RoomWall, a0: f32, a1: f32, top: f32, inset: f32) {
+        let (outer, inner) = (w.outer - inset, w.outer - w.thick + inset);
+        let mid = (outer + inner) / 2.0;
+        let turn = |a: f32| inset / ring_speed(mid.x, mid.y, a);
+        let (a0, a1) = (a0 + turn(a0), a1 - turn(a1));
+        if a1 <= a0 {
+            return;
+        }
+        // Pieces short enough to look round, cut where a doorway begins or ends.
+        let mut stations = vec![a0, a1];
+        for g in w.gaps {
+            for e in [g.0 - g.1 - turn(g.0), g.0 + g.1 + turn(g.0)] {
+                for e in [e - std::f32::consts::TAU, e, e + std::f32::consts::TAU] {
+                    if a0 < e && e < a1 {
+                        stations.push(e);
+                    }
+                }
+            }
+        }
+        stations.sort_by(f32::total_cmp);
+        let mut cuts = vec![a0];
+        for s in stations.windows(2) {
+            let n = ((arc_at(w.outer.x, w.outer.y, s[1]) - arc_at(w.outer.x, w.outer.y, s[0])) / ARC_STEP).ceil().max(1.0) as usize;
+            cuts.extend((1..=n).map(|i| s[0] + (s[1] - s[0]) * i as f32 / n as f32));
+        }
+        // How high each piece's wall begins: over a doorway, at the doorway's top.
+        let low = |a: f32| w.gaps.iter().filter(|g| in_gap(a, g, turn(g.0))).map(|g| g.2).fold(0.0f32, f32::max);
+        let lows: Vec<f32> = cuts.windows(2).map(|c| low((c[0] + c[1]) / 2.0)).collect();
+        let tangent = |a: f32| vec3(mid.x * a.cos(), 0.0, -mid.y * a.sin()).normalize_or_zero();
+        let at = |r: Vec2, a: f32| on_ring(r.x, r.y, a).0;
+        // (The top: the picture's top band across it, a wall picture's coping, as on wall blocks.)
+        let top_uv = |f: f32| self.atlas.uv(cell, vec2(0.5, 1.0 - 0.125 * (1.0 - f)));
+        for (i, c) in cuts.windows(2).enumerate() {
+            let (p, q, y0) = (c[0], c[1], lows[i]);
+            if y0 >= top {
+                continue;
+            }
+            self.arc_face(cell, outer, p, q, y0, top, 1.0, w.copies.0);
+            self.arc_face(cell, inner, p, q, y0, top, -1.0, w.copies.1);
+            let y = Vec3::Y * top;
+            self.mesh.push(&[(at(inner, p) + y, top_uv(0.0)), (at(outer, p) + y, top_uv(1.0)), (at(outer, q) + y, top_uv(1.0)), (at(inner, q) + y, top_uv(0.0))], Vec3::Y);
+            if y0 > 0.0 {
+                let y = Vec3::Y * y0;
+                let uv = self.atlas.uv(cell, Vec2::splat(0.5));
+                self.mesh.push(&[(at(inner, p) + y, uv), (at(outer, p) + y, uv), (at(outer, q) + y, uv), (at(inner, q) + y, uv)], -Vec3::Y);
+            }
+        }
+        // A doorway's sides: where the wall's foot steps up to the doorway's top or down again.
+        for i in 1..lows.len() {
+            let (a, (l, r)) = (cuts[i], (lows[i - 1].min(top), lows[i].min(top)));
+            if (l - r).abs() > 1e-5 {
+                let n = if l < r { tangent(a) } else { -tangent(a) };
+                self.upright(cell, at(inner, a), at(outer, a), l.min(r), l.max(r), n, w.thick);
+            }
+        }
+        // Its ends (seen where the sector beside it is cut down).
+        if lows[0] < top {
+            self.upright(cell, at(outer, a0), at(inner, a0), lows[0], top, -tangent(a0), w.thick);
+        }
+        if lows[lows.len() - 1] < top {
+            self.upright(cell, at(inner, a1), at(outer, a1), lows[lows.len() - 1], top, tangent(a1), w.thick);
+        }
+    }
+}
+
+/// A round room's faces, its atlas, its height (world pixels) and its parts: a ring of wall
+/// [`BuildingShape::room_wall`] thick inside the hitbox, no roof, its doors gaps to walk through
+/// with the wall going on above them, its windows on the inside; built in sectors
+/// ([`room_sectors`]), each whole and as a kerb [`crate::render::iso::STUB`] high.
+fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&SpriteRef) -> Option<Picture>) -> (Mesh, Image, f32, Vec<std::ops::Range<u32>>) {
+    let (atlas, first_opening, _) = atlas_of(shape, picture);
+    let c_wall = CELLS.0;
+    let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
+    let outer = vec2(hitbox[0].max(8.0), hitbox[1].max(8.0)) / U / 2.0;
+    let thick = (shape.room_wall / U).clamp(1.0 / U, outer.min_element() - 1.0 / U);
+    let h = shape.height.max(8.0) / U;
+    let stub = (crate::render::iso::STUB / U).min(h);
+    let mid = outer - thick / 2.0;
+    let gaps: Vec<Gap> = shape.openings.iter().filter(|o| o.sill <= 0.0).map(|o| {
+        let a = o.angle.to_radians();
+        (a, o.size[0].max(1.0) / U / 2.0 / ring_speed(mid.x, mid.y, a), o.size[1].max(1.0) / U)
+    }).collect();
+    // (Whole copies of the picture round each face, as round a tower.)
+    let size = atlas.cells[c_wall].1;
+    let copy = |r: Vec2| {
+        let length = arc_at(r.x, r.y, std::f32::consts::TAU);
+        length / (length / size.x.max(1e-3)).round().max(1.0)
+    };
+    let wall = RoomWall { outer, thick, gaps: &gaps, copies: (copy(outer), copy(outer - thick)) };
+    let bounds = room_sectors(hitbox);
+    let mut parts = Vec::new();
+    for s in bounds.windows(2) {
+        let start = b.mesh.indices.len() as u32;
+        b.room_sector(c_wall, &wall, s[0], s[1], h, 0.0);
+        // The windows on the inside, with the sector their middle is in.
+        for (i, op) in shape.openings.iter().enumerate().filter(|(_, o)| o.sill > 0.0) {
+            let a = op.angle.to_radians().rem_euclid(std::f32::consts::TAU);
+            if s[0] <= a && a < s[1] {
+                let size = vec2(op.size[0].max(1.0), op.size[1].max(1.0)) / U;
+                b.bent(first_opening + i, outer.x - thick, outer.y - thick, a, op.sill / U, size, -1.0);
+            }
+        }
+        parts.push(start..b.mesh.indices.len() as u32);
+        let start = b.mesh.indices.len() as u32;
+        b.room_sector(c_wall, &wall, s[0], s[1], stub, KERB_IN);
+        parts.push(start..b.mesh.indices.len() as u32);
+    }
+    (b.mesh, atlas.image, h * U, parts)
 }
 
 /// The chimneys of `shape` on roof `roof`: each from inside the roof to its `rise` above the
@@ -1135,11 +1369,68 @@ impl Placed<'_> {
         (at, if self.shape.round { out.normalize_or_zero() } else { out.round() })
     }
 
+    /// A point of the building's own frame on the map ([`Self::to_map`]), mirrored about its
+    /// middle when `flip` (as the model of a decoration placed mirrored).
+    fn to_map_flipped(&self, local: Vec2, flip: bool) -> Vec2 {
+        let (p, m) = (self.to_map(local), self.middle());
+        if flip {
+            m + vec2(p.y - m.y, p.x - m.x)
+        } else {
+            p
+        }
+    }
+
+    /// A round room's wall on the map ([`BuildingShape::room_wall`]; mirrored when `flip`): the
+    /// ring inside its footprint and its doorways. None for anything else.
+    pub fn ring(&self, flip: bool) -> Option<crate::grid::Ring> {
+        let s = self.shape;
+        if !s.is_room() {
+            return None;
+        }
+        let size = self.size();
+        let size = if flip { vec2(size.y, size.x) } else { size };
+        let outer = gfx::math::Rect::new(self.middle().x - size.x / 2.0, self.middle().y - size.y / 2.0, size.x, size.y);
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        let doors = s
+            .openings
+            .iter()
+            .filter(|o| o.sill <= 0.0)
+            .map(|o| {
+                let (p, _) = on_ring(hw, hd, o.angle.to_radians());
+                let at = self.to_map_flipped(vec2(p.x, p.z), flip);
+                (at, (at - self.middle()).normalize_or_zero(), o.size[0].max(1.0))
+            })
+            .collect();
+        Some(crate::grid::Ring { outer, thick: s.room_wall.min(size.min_element() / 2.0 - 1.0).max(1.0), doors })
+    }
+
+    /// A round room's sectors on the map ([`room_sectors`]; mirrored when `flip`): the ground
+    /// each covers (a rectangle round its piece of wall), in the order of the model's parts.
+    pub fn sectors(&self, flip: bool) -> Vec<gfx::math::Rect> {
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        let t = self.shape.room_wall.clamp(1.0, hw.min(hd) - 1.0);
+        room_sectors(self.hitbox)
+            .windows(2)
+            .map(|s| {
+                let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+                for i in 0..=4 {
+                    let a = s[0] + (s[1] - s[0]) * i as f32 / 4.0;
+                    for (rx, rz) in [(hw, hd), (hw - t, hd - t)] {
+                        let (p, _) = on_ring(rx, rz, a);
+                        let g = self.to_map_flipped(vec2(p.x, p.z), flip);
+                        (lo, hi) = (lo.min(g), hi.max(g));
+                    }
+                }
+                gfx::math::Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
+            })
+            .collect()
+    }
+
     /// The doors (openings without a sill) on the walls the view shows: those facing south and
     /// east as the building stands turned (round: facing anywhere between south-west and
     /// north-east through the south-east).
     pub fn doors(&self) -> Vec<SeenDoor> {
-        if !self.shape.walls {
+        if !self.shape.walls || self.shape.is_room() {
             return Vec::new();
         }
         self.shape
@@ -1157,7 +1448,7 @@ impl Placed<'_> {
     /// the far ones. None for a roof alone, nor for a building whose windows stay dark
     /// ([`BuildingShape::lit_windows`]).
     pub fn windows(&self) -> impl Iterator<Item = SeenWindow<'_>> + '_ {
-        let lit = self.shape.walls && self.shape.lit_windows;
+        let lit = self.shape.walls && self.shape.lit_windows && !self.shape.is_room();
         self.shape.openings.iter().filter(move |o| lit && o.sill > 0.0).map(move |o| {
             let (foot, out) = self.opening_at(o);
             // (Seen from outside, the wall runs from left to right a quarter turn from the way
@@ -1207,6 +1498,10 @@ impl Placed<'_> {
     /// drawn there is the building, not the ground.
     pub fn hides(&self, g: Vec2) -> bool {
         let s = self.shape;
+        // (A round room is low and open: what lies inside it shows.)
+        if s.is_room() {
+            return false;
+        }
         let size = self.size();
         let reach = (s.height.max(8.0) + s.pitch.max(0.0) * size.x.max(size.y) / 2.0 + 2.0) * LIFT;
         let (lo, hi) = (self.middle() - size / 2.0 - s.overhang.max(0.0), self.middle() + size / 2.0 + s.overhang.max(0.0));
@@ -1222,6 +1517,11 @@ impl Placed<'_> {
     /// from above at the game's angle.
     pub fn sight(&self, g: Vec2) -> Option<SightHit> {
         let s = self.shape;
+        // (A round room has no door to pick: its doorways are gaps, and who stands inside is
+        // found, not its wall.)
+        if s.is_room() {
+            return None;
+        }
         let size = self.size();
         let highest = s.height.max(8.0) + s.pitch.max(0.0) * size.x.max(size.y) / 2.0 + 2.0;
         // From the top down (the viewer's side first), a world pixel at a time.
@@ -1642,5 +1942,97 @@ mod tests {
         assert!(b.b > 0.8 && b.b > b.r + 0.3 && b.b > b.g + 0.2, "{b:?}");
         assert!(r.r > 0.95 && r.r > r.g + 0.3 && r.r > r.b + 0.3, "{r:?}");
         assert!(s.r < stone.r * 0.5, "{s:?}");
+    }
+
+    /// A round room 192 by 160 px, its wall 16 thick and 48 high, a doorway 32 wide and 40 high
+    /// at 45 degrees (south-east, toward the view), a window inside at 200 degrees.
+    fn room() -> BuildingShape {
+        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: SpriteRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
+        BuildingShape { round: true, room_wall: ROOM_WALL, height: ROOM_HEIGHT, wall: SpriteRef::new("w", 0), openings: vec![opening(45.0, 0.0, [32.0, 40.0]), opening(200.0, 16.0, [24.0, 24.0])], ..Default::default() }
+    }
+
+    #[test]
+    fn a_round_room_is_a_ring_of_sectors_whole_and_as_kerbs() {
+        let s = room();
+        let hitbox = [192.0, 160.0];
+        let b = build_joined(&s, hitbox, &plain, &|_: &str| None);
+        let m = &b.model;
+        let sectors = room_sectors(hitbox).len() - 1;
+        // (About a tile of wall each: 176 px across on average, 553 px round.)
+        assert!((16..=19).contains(&sectors), "{sectors}");
+        assert_eq!(m.parts.len(), 2 * sectors);
+        assert_eq!(b.height, 48.0);
+        assert_eq!(m.parts.last().unwrap().end as usize, m.indices.len(), "every face is in a part");
+        let (rx, rz, t) = (96.0 / U, 80.0 / U, 16.0 / U);
+        let ring = |p: Vec3| ((p.x / rx).hypot(p.z / rz), (p.x / (rx - t)).hypot(p.z / (rz - t)));
+        for (k, part) in m.parts.iter().enumerate() {
+            let pts: Vec<Vec3> = m.indices[part.start as usize..part.end as usize].iter().map(|&i| m.vertices[i as usize].pos).collect();
+            assert!(!pts.is_empty(), "part {k}");
+            let top = pts.iter().map(|p| p.y).fold(0.0, f32::max);
+            for p in &pts {
+                // In the ring (a window a little in from its inner face), no roof over it.
+                let (out, inn) = ring(*p);
+                assert!(out <= 1.0 + 1e-3 && inn >= 1.0 - 0.02, "part {k}: {p} {out} {inn}");
+            }
+            if k % 2 == 0 {
+                assert!((top - 48.0 / U).abs() < 1e-4, "a whole sector: {top}");
+            } else {
+                assert!((top - crate::render::iso::STUB / U).abs() < 1e-4, "a kerb: {top}");
+                // (In from the whole wall on every side.)
+                assert!(pts.iter().all(|p| ring(*p).0 < 1.0 - 1e-4 && ring(*p).1 > 1.0 + 1e-4), "part {k}");
+            }
+        }
+        // The doorway: no wall under its top where it goes through (the wall above it stays).
+        let a = 45f32.to_radians();
+        let (mx, mz) = (rx - t / 2.0, rz - t / 2.0);
+        // (Along the line out through its middle, 12 px either side: the doorway is 32 wide on the
+        // wall's middle line, 28 on its inner face.)
+        let axis = vec2(a.sin() * mx, a.cos() * mz).normalize();
+        let gap: Vec<Vec3> = m.vertices.iter().map(|v| v.pos).filter(|p| vec2(p.x, p.z).perp_dot(axis).abs() < 12.0 / U && vec2(p.x, p.z).dot(axis) > 0.0).collect();
+        assert!(!gap.is_empty() && gap.iter().all(|p| p.y >= 40.0 / U - 1e-4), "the doorway is open below its top");
+        assert!(gap.iter().any(|p| (p.y - 48.0 / U).abs() < 1e-4), "the wall goes on above the doorway");
+    }
+
+    #[test]
+    fn a_round_rooms_ring_stops_at_its_wall_and_lets_through_its_doorway() {
+        let s = room();
+        let placed = Placed { shape: &s, hitbox: [192.0, 160.0], feet: vec2(320.0, 400.0), facing: crate::entity::Facing::Down };
+        let ring = placed.ring(false).unwrap();
+        // The middle at (320, 320); the wall from 96 to 80 px out east to west and north to south.
+        assert_eq!(ring.outer, gfx::math::Rect::new(224.0, 240.0, 192.0, 160.0));
+        let walker = |x: f32, y: f32| gfx::math::Rect::new(x - 10.0, y - 12.0, 20.0, 12.0);
+        assert!(ring.overlaps(walker(320.0 + 88.0, 326.0)), "the east wall stops");
+        assert!(!ring.overlaps(walker(320.0, 326.0)), "inside is free");
+        assert!(!ring.overlaps(walker(320.0 + 120.0, 326.0)), "outside is free");
+        // The doorway's middle, through the wall.
+        let (door, out, w) = ring.doors[0];
+        assert_eq!(w, 32.0);
+        assert!(out.x > 0.5 && out.y > 0.5, "{out}");
+        for step in [-24.0, -16.0, -8.0, 0.0, 8.0] {
+            let p = door + out * step;
+            assert!(!ring.overlaps(walker(p.x, p.y + 6.0)), "the doorway at {step}");
+        }
+        assert!(ring.overlaps(walker(door.x + out.y * 30.0 - out.x * 8.0, door.y - out.x * 30.0 - out.y * 8.0 + 6.0)), "beside the doorway is wall");
+        assert!(ring.crossed(vec2(320.0, 320.0), vec2(320.0, 420.0)) && !ring.crossed(vec2(320.0, 320.0), door + out * 20.0));
+        // Planning: the inside is free, the wall's tiles are not; this doorway, at a slant and
+        // narrow, lets no route through (the tiles beside a diagonal step through it are wall).
+        let tiles = ring.covered_tiles(32.0);
+        assert!(!tiles.contains(&(10, 10)) && tiles.contains(&(12, 10)) && tiles.contains(&(7, 10)), "{tiles:?}");
+        assert!(tiles.contains(&(11, 11)) || tiles.contains(&(12, 12)) || (tiles.contains(&(12, 11)) && tiles.contains(&(11, 12))), "{tiles:?}");
+        // One to the south on a column of tiles' middle does: its tiles from outside to inside.
+        let south = BuildingShape { openings: vec![Opening { angle: 0.0, size: [40.0, 40.0], ..Default::default() }], ..s.clone() };
+        let ring = Placed { shape: &south, feet: vec2(336.0, 400.0), ..placed }.ring(false).unwrap();
+        let tiles = ring.covered_tiles(32.0);
+        assert!([(10, 13), (10, 12), (10, 11)].iter().all(|t| !tiles.contains(t)) && tiles.contains(&(9, 12)) && tiles.contains(&(11, 12)), "{tiles:?}");
+        // Mirrored, the doorway is too (south-east stays south-east), and the sectors follow.
+        let mirrored = placed.ring(true).unwrap();
+        assert!((mirrored.doors[0].1 - vec2(out.y, out.x)).length() < 1e-4);
+        assert_eq!(mirrored.outer, gfx::math::Rect::new(240.0, 224.0, 160.0, 192.0));
+        let sectors = placed.sectors(false);
+        assert_eq!(sectors.len(), room_sectors([192.0, 160.0]).len() - 1);
+        // (The first runs east from the south: under the middle, along the south wall.)
+        assert!(sectors[0].x >= 319.0 && sectors[0].bottom() <= 400.5 && sectors[0].y >= 375.0, "{:?}", sectors[0]);
+        // Rooms pick no doors, light no windows, hide nothing.
+        assert!(placed.doors().is_empty() && placed.windows().next().is_none() && placed.sight(vec2(320.0, 320.0)).is_none() && !placed.hides(vec2(320.0, 300.0)));
     }
 }

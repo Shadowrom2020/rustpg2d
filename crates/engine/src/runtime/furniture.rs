@@ -121,16 +121,23 @@ impl Game {
             // Asks first; the answer's Long rest (as `long_rest()`'s) or Sleep action lies the
             // player down in this bed.
             self.bed = Some(uid);
+            // (The clock runs while the question stands open: the wake-up is fixed now, to the minute it names.)
+            let wake_in = |game: &Self, hours: f32| {
+                let at = game.world.total_hours() + hours as f64;
+                ((at * 60.0).round() / 60.0).max(game.world.total_hours())
+            };
             // (Texts the engine fills in go through the runtime translation: its templates know
             // "Sleep until {}?"; the content translation the dialog applies only knows whole texts.)
             let ui = |s: &str| crate::lang::tr_ui(s).into_owned();
             let (question, sleep) = if spot.long_rest {
                 let until = crate::entity::hour_text(self.world.hour + LONG_REST_HOURS);
+                self.bed_wake = Some(wake_in(self, LONG_REST_HOURS));
                 (ui(&format!("Sleep for 8 hours, until {until}?")), Action::LongRest { hours: LONG_REST_HOURS })
             } else {
                 let hours = (spot.sleep_until - self.world.hour).rem_euclid(24.0);
                 let hours = if hours < 0.5 { hours + 24.0 } else { hours };
                 let until = crate::entity::hour_text(spot.sleep_until);
+                self.bed_wake = Some(wake_in(self, hours));
                 (ui(&format!("Sleep until {until}?")), Action::Sleep { hours })
             };
             let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into() };
@@ -209,6 +216,9 @@ impl Game {
     /// Returns false if the player can't sleep now.
     pub(super) fn start_sleep(&mut self, hours: f32) -> bool {
         let bed = self.bed.take();
+        // A bed's question named the minute the hero wakes: sleep until then, however long it stood open.
+        let wake = self.bed_wake.take().filter(|_| bed.is_some());
+        let hours = wake.map_or(hours, |at| (at - self.world.total_hours()).max(0.0) as f32);
         if let Some(why) = self.cant_sleep() {
             self.ui.toast(why.into());
             return false;

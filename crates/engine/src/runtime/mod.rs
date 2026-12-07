@@ -822,6 +822,9 @@ pub struct Game {
     hud_parts: std::cell::RefCell<Vec<Rect>>,
     sleeping: Option<furniture::Sleeping>,
     bed: Option<u32>,
+    /// When the bed's question promised the hero would wake (the world's total hours, to the
+    /// minute the question printed): the minutes the question stood open don't come on top.
+    bed_wake: Option<f64>,
     /// The furniture question waiting for its answer, and furniture being used after it.
     furniture_ask: Option<housing::FurnitureAsk>,
     furniture_use: Option<u32>,
@@ -1118,6 +1121,7 @@ impl Game {
             hud_parts: Default::default(),
             sleeping: None,
             bed: None,
+            bed_wake: None,
             furniture_ask: None,
             furniture_use: None,
             npc_doors: Vec::new(),

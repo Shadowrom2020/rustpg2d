@@ -214,6 +214,10 @@ own, both are released as 0.40.0.
 - **A mirrored building's door is picked where it is drawn:** the pointer, a click and the drawing order
   still used the unmirrored shape of a building placed mirrored (its door was found on the wall that
   is no longer there); they, and the window lights hidden behind it, follow the mirror now.
+- **A bed wakes the hero at the minute it said:** *Sleep for 8 hours, until 06:10?* and *Sleep until
+  07:00?* counted their hours when the question was asked, and the minutes it stood open (the clock
+  runs meanwhile) came on top: the hero woke a few minutes late. The wake-up is fixed when the
+  bed asks, to the minute the question names.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

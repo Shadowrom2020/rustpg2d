@@ -146,6 +146,12 @@ fn wake(game: &mut Game) -> bool {
     until(game, 600, |g| field(g, "pose") == "-")
 }
 
+/// The minute a bed's question names (`until 22:10?`), as `HH:MM`.
+fn named_minute(asked: &str) -> String {
+    let at = asked.find("until ").expect("the question says until when") + "until ".len();
+    asked[at..at + 5].to_string()
+}
+
 /// `hp:NOW/MAX` of the `sheet=` field.
 fn hp(game: &Game) -> (i32, i32) {
     let sheet = field(game, "sheet");
@@ -190,10 +196,14 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     let asked = go_to_bed(&mut game, uid, feet);
     assert!(asked.contains("Sleep for 8 hours, until 22:"), "the bed asks for a long rest of 8 hours: {asked}");
     let lay = game.world.total_hours();
+    let named = named_minute(&asked);
     assert!(wake(&mut game), "the hero wakes: pose={}", field(&game, "pose"));
+    // The minute the question named, not the minutes it stood open on top.
+    assert_eq!(rustpg2d_engine::entity::hour_text(game.world.hour), named, "the hero wakes at the minute the bed said: {asked}");
     let slept = game.world.total_hours() - lay;
     eprintln!("[furniture] the bed #{uid} on {map} at {feet}: slept {slept:.2} hours, woke at {}; sheet={} rest={} effects={} toasts={}", field(&game, "time"), field(&game, "sheet"), field(&game, "rest"), field(&game, "effects"), field(&game, "toasts"));
-    assert!((slept - 8.0).abs() < 0.05, "8 hours pass from lying down, not {slept:.2}");
+    // (From lying down: the minutes the question stood open were part of the 8 hours.)
+    assert!((7.5..=8.001).contains(&slept), "up to 8 hours pass from lying down, not {slept:.2}");
     let (now, max) = hp(&game);
     assert!(now == max && max > 1, "the hit points are back: {now}/{max}");
     assert_eq!(game.world.slots_spent, [0; 9], "the spell slots are back");
@@ -205,11 +215,12 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     // Again within the day: 8 hours pass, the rest gives nothing (one long rest in 24 hours).
     game.world.player_hp = Some(1);
     frames(&mut game, 200);
-    go_to_bed(&mut game, uid, feet);
-    let lay = game.world.total_hours();
+    let asked = go_to_bed(&mut game, uid, feet);
+    let (lay, named) = (game.world.total_hours(), named_minute(&asked));
     assert!(wake(&mut game), "the hero wakes again");
     let slept = game.world.total_hours() - lay;
-    assert!((slept - 8.0).abs() < 0.05, "the second sleep passes 8 hours too, not {slept:.2}");
+    assert!((7.5..=8.001).contains(&slept), "the second sleep passes 8 hours too, not {slept:.2}");
+    assert_eq!(rustpg2d_engine::entity::hour_text(game.world.hour), named, "and wakes at the minute the bed said: {asked}");
     assert_eq!(hp(&game).0, 1, "a second long rest within the day heals nothing");
     let said = game.status();
     assert!(said.contains("You slept 8 hours.") && said.contains("You rested less than a day ago.") && !said.contains("You feel rested."), "the hero is told the rest gave nothing: {said}");
@@ -228,7 +239,8 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     assert!(asked.contains("Sleep until 07:00?"), "the bed asks to sleep until its hour: {asked}");
     let day = game.world.day;
     assert!(wake(&mut game), "the hero wakes");
-    // (Its hours are counted when the bed asks: the minutes the question stood open come on top.)
+    // (Its hours end at the minute it named, however long the question stood open.)
+    assert_eq!(rustpg2d_engine::entity::hour_text(game.world.hour), "07:00", "woke at the minute the bed said: {asked}");
     assert!((game.world.hour - 7.0).abs() < 0.1 && game.world.day == day + 1, "woke at 7:00 the next day, not {} (day {} after {day})", game.world.hour, game.world.day);
     let (now, max) = hp(&game);
     assert_eq!(now, max, "sleeping until the hour is a long rest too");

@@ -1,9 +1,10 @@
-//! Keys, the mouse and touches: what is down, and what went down or up this frame.
+//! Keys and the mouse (a finger on a touch screen counts as the left button): what is down, and
+//! what went down or up this frame.
 //!
 //! The window feeds an [`Input`]; an application that embeds the engine feeds its own and makes it
 //! the current one with [`crate::with_screen`]. The functions here answer from the current one.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 
 use glam::Vec2;
 
@@ -39,21 +40,12 @@ pub enum MouseButton {
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum TouchPhase {
     Started,
-    Stationary,
     Moved,
     Ended,
     Cancelled,
 }
 
-/// A finger on the screen; `position` in points.
-#[derive(Clone, Debug)]
-pub struct Touch {
-    pub id: u64,
-    pub phase: TouchPhase,
-    pub position: Vec2,
-}
-
-/// The state of keys, mouse and touches, fed with events and read through this module's functions.
+/// The state of keys and mouse, fed with events and read through this module's functions.
 /// Positions are fed in pixels of the screen and read in points.
 #[derive(Default)]
 pub struct Input {
@@ -69,14 +61,11 @@ pub struct Input {
     mouse_position: Vec2,
     last_mouse_position: Option<Vec2>,
     mouse_wheel: Vec2,
-    touches: HashMap<u64, Touch>,
-    /// Touches also act as the left mouse button (on by default, see [`Input::new`]).
-    simulate_mouse_with_touch: bool,
 }
 
 impl Input {
     pub fn new() -> Input {
-        Input { simulate_mouse_with_touch: true, ..Default::default() }
+        Input::default()
     }
 
     pub fn key_down(&mut self, key: KeyCode, repeat: bool) {
@@ -117,19 +106,16 @@ impl Input {
         self.mouse_wheel += Vec2::new(x, y);
     }
 
-    /// A finger's news; `x`, `y` in pixels of the screen.
-    pub fn touch(&mut self, id: u64, phase: TouchPhase, x: f32, y: f32) {
-        self.touches.insert(id, Touch { id, phase, position: Vec2::new(x, y) });
-        if self.simulate_mouse_with_touch {
-            match phase {
-                TouchPhase::Started => {
-                    self.mouse_move(x, y);
-                    self.mouse_button(MouseButton::Left, true);
-                }
-                TouchPhase::Moved => self.mouse_move(x, y),
-                TouchPhase::Ended | TouchPhase::Cancelled => self.mouse_button(MouseButton::Left, false),
-                TouchPhase::Stationary => {}
+    /// A finger's news, as the mouse (a tap on a touch screen is a click: the web game in a
+    /// browser); `x`, `y` in pixels of the screen.
+    pub fn touch(&mut self, phase: TouchPhase, x: f32, y: f32) {
+        match phase {
+            TouchPhase::Started => {
+                self.mouse_move(x, y);
+                self.mouse_button(MouseButton::Left, true);
             }
+            TouchPhase::Moved => self.mouse_move(x, y),
+            TouchPhase::Ended | TouchPhase::Cancelled => self.mouse_button(MouseButton::Left, false),
         }
     }
 
@@ -152,10 +138,6 @@ impl Input {
         self.mouse_released.clear();
         self.mouse_wheel = Vec2::ZERO;
         self.last_mouse_position = Some(self.mouse_position);
-        self.touches.retain(|_, t| !matches!(t.phase, TouchPhase::Ended | TouchPhase::Cancelled));
-        for t in self.touches.values_mut() {
-            t.phase = TouchPhase::Stationary;
-        }
     }
 }
 
@@ -195,20 +177,6 @@ pub fn mouse_delta_position() -> Vec2 {
 pub fn mouse_wheel() -> (f32, f32) {
     let w = input().mouse_wheel;
     (w.x, w.y)
-}
-
-/// The fingers on the screen, positions in points.
-pub fn touches() -> Vec<Touch> {
-    let d = dpi();
-    input().touches.values().map(|t| Touch { id: t.id, phase: t.phase, position: t.position / d }).collect()
-}
-
-pub fn simulate_mouse_with_touch(option: bool) {
-    input().simulate_mouse_with_touch = option;
-}
-
-pub fn is_simulating_mouse_with_touch() -> bool {
-    input().simulate_mouse_with_touch
 }
 
 /// Went down this frame.

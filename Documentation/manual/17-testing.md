@@ -38,10 +38,9 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | Command | Does |
 |---|---|
 | `wait SECS` | Waits (dialog text types out over ~2.5 s; wait before reading it). |
-| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `pad`, `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. `press KEY now` doesn't wait: what a player presses during the fade, e.g. `press f9; press f5 now` (a quick save while the loaded game fades in). |
+| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. `press KEY now` doesn't wait: what a player presses during the fade, e.g. `press f9; press f5 now` (a quick save while the loaded game fades in). |
 | `hold KEY SECS` | Holds keys (movement: `hold right 0.5` walks about one tile per 0.2 s). |
 | `keydown KEY[+KEY]` / `keyup [KEY]` | Holds keys while the next commands run (`keydown f; wait 0.3; shot …; keyup`); `keyup` without a key lets go of all. |
-| `pad BUTTON[+BUTTON]` / `padhold BUTTON SECS` | Gamepad: `a b x y lb rb lt rt select start ls rs up down left right`. |
 | `click X Y` / `rclick X Y` | Left / right click on tile (X, Y) of the map; right-click walks there. |
 | `hover X Y` | Moves the pointer over tile (X, Y) without a click; it rests there afterwards. `status` then says what it marks (`marked=NAME#UID@X,Y` a thing, `door@X,Y` a building's door drawn there (its doorway), `tile@X,Y`, `hud` over a part of the HUD; within three seconds: a resting pointer marks nothing, and nothing is marked while a window is open or a cut-scene plays). |
 | `hoverpx X Y` / `rclickpx X Y` | The pointer at screen point (X, Y), the pixels of a `shot`: rests there, or right-clicks there. For what is drawn upright at a place (a door on a wall), where `hover` and `rclick` take the ground's tile. |
@@ -51,7 +50,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `hud window\|map` | Clicks the HUD's character-window or map button. |
 | `wintab character\|sheet\|spells` | A tab of the open character window (`skills` = `sheet`; also `graphics`, `sound`, `gameplay`, `accessibility` on the Options page, and the journal's tabs). |
 | `slot N` / `slotdrag A B` / `slotdrag player N out` | Inventory slots: use / move / drop. |
-| `bar ENTRY` / `barpick K` | The action bar outside fights: activate an entry (`use`, `cast`, `class`, `search`, `rest`, `sneak`, `party`, a custom entry's function), pick row K of the open list. `press f` / `pad rb` focus the bar. |
+| `bar ENTRY` / `barpick K` | The action bar outside fights: activate an entry (`use`, `cast`, `class`, `search`, `rest`, `sneak`, `party`, a custom entry's function), pick row K of the open list. `press f` focuses the bar. |
 | `shop buy\|sell N` | Row N of the open shop (under its filter tab); `status` shows each list's trade buttons as `shop=… buttons=word@SIZE:WIDTH\|price@SIZE:WIDTH` (the merchant's, then the player's: with "Buy" / "Sell" or the prices alone, all rows alike, their font size and width). |
 | `filter TAB [sell]` | Clicks a filter tab (`all`, `weapons`, `armor`, `tools`, `gear`, `magic`) of the open shop's merchant list (with `sell` the player's) or of the character creator's store; `status` shows `shop=… tabs=all/WEAPONS/…:ROWS\|…` (the chosen tab in capitals, the rows it shows) and the creator's `tab:TAB/ROWS`. |
 | `opt ROW prev\|next\|row` | The Options page's arrows. |
@@ -126,7 +125,6 @@ npc_effects=[name:condition… …]
 ai=[def:hunting|fleeing|regroup|returning@x,y …]
 bestiary=[…]
 dialog_log=N
-pad=…
 time=HH:MM
 light=…
 sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
@@ -162,7 +160,7 @@ hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y
 pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
 timers=[name:seconds[+shown] …]
-input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`, `pad up` / `pad a`)
+input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`)
 texts={name: "value" …} (text variables)
 routes=[who:step/steps:summary[+repeat] …] (move routes)
 common=[parallel:ID autorun:ID …] (common events running by themselves: parallel ones with a running queue, autorun ones whose flag is set)
@@ -189,8 +187,6 @@ busy=true|false
 enemies=N
 sounds=[…]
 foes=[name:hp/max@x,y …]
-device=Keys|Pad
-pad_style=xbox|playstation|nintendo
 combat=off|ROUND:WHO:MOVED/SPEED:A|-B|-[:ai][:aim=attack|cast:SPELL@SLOT|class:ACT|…][:menu=cast|class|attack|finish|ready:SEL/ROWS]@X,Y[+player:12/12 -goblin:7/7 -giant-rat:0/7 …] (a fight: the round, whose turn, its feet moved of its speed, whether its action (A) and bonus action (B) are still free, `:ai` when the AI plays it, the aimed action and the cursor's tile; then the turn order: `+` the player's side, `-` the enemies, `x` out of the fight, `!` down at 0 HP; after the name `~` surprised in round 1, `^attack` / `^SPELL` readied, `>NAME` grappling NAME, `[2x2]` a big creature's space, `#squeezed`, `$1:4,2:3` a casting monster's spell slots left per level)
 death_saves=[name:SUCCESSES/FAILURES[:stable] …]
 bodies=-|who:dying@P|body|falling@P|lying|laid|down,… (who falls or lies: `dying@P` defeated, P per cent through its model's `die` clip; `body` defeated, the clip over, lying until it has faded; `falling@P` knocked out, a companion downed, prone, unconscious or down at 0 HP, the clip playing; `lying` its last frame held; `laid` lying without a `die` clip, its standing pose on its side; `down` at 0 HP without a `die` clip, standing; the hero as `player`)
@@ -261,8 +257,7 @@ with a behaviour of their own: `NAME:static|wander|chase@x,y`), `fx` (effects pl
 effects started, also when the game is muted: a bell or an animal's call), `climbing` (the
 player is on a ladder: `true`, `true:dc12` on a climbable wall with a check, `false`), `fall` (the last fall's
 height and damage, `20ft:7`, `-` without one; `:jump` while the hero is in the air), `survival` (food and water eaten and drunk today, the days without food and the hours of the march: `food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose rule is on; `-` with both off), `load` (pounds carried / capacity, `:encumbered`, `:heavy`, `:dragging` or `:over` when it slows the hero), `bar` (the action bar: `fight`, or `explore[use,cast,…]` with `:focus=ENTRY` and `:open=ENTRY[>0:Potion|1:Fire Bolt!Only in a fight]`: the open list's rows, `>` selected, `!why` greyed), `search` (the total of the last search, `-` before one), `objects` (damaged or broken props with object statistics: `name:hp/max@x,y`), `traps` (the trap zones and trapped props on the map: `name:armed|found|disarmed|sprung@x,y`, unnamed ones by their uid), `coating` (the poison on the hero's weapon or ammunition: `POISON>ITEM:SECONDSs`, without seconds when it lasts until delivered; `-` without), `diseases` (the hero's diseases: `id:onset@HOURS` incubating, `id:sick:DC/STAGE/-HP` sick; `-` without), `monster_fx` (the fighters with special abilities: `name:spent(Fire_Breath):legendary3:resist2:regen[:down][:stopped]`; `-` outside fights), `react` (the reactions the Reaction window asks for now, `shield|pass`, `protection|pass`; `-` when it is closed; `turn pick K` answers it, also on others' turns), `shape` (the hero's beast shape, `player>wolf:11/11:7199s`, and characters' `orc>owl:1/1`; `-` without; `turn pick K` / `barpick K` choose the beast in the window), `detect` (what the hero's Detect Magic / Poison / Evil and Good senses within 30 ft, `[locked_chest@16,33]`; `-` without such a boon), `areas` (lasting spell areas, `spirit-guardians:49:600s` = the spell, its tiles, seconds left; `-` without), `summons` (summoned creatures, `dire-wolf:37/37:3600s`, `owl:1/1:-` without a time limit; `-` without), `senses` (the light at the hero for checks by sight, `light:bright|dim|dark`, `:darkvision`; then who of the party helps with which skill, `help:survival=Fisher`, `help:-`; then the hero's special senses from spells and items, `see:truesight120,see_invisibility`), `foes` (the hostile characters on the map with their HP and tile:
-whether a shot hit), `device` (the device used last: hints show keys or pad buttons; `pad a`
-switches to the pad, `press` or a click back), `pad_style` (how buttons are drawn), `combat` (the fight going on: whose turn, the movement and
+whether a shot hit), `combat` (the fight going on: whose turn, the movement and
 action left, the turn order with hit points) and `death_saves` (who is down at 0 HP and how their
 death saving throws stand), `bodies` (who falls in its `die` clip or lies on the ground: a defeated
 figure is out of the fight, the foes and the occupied tiles at once, its body only drawn), `emotes` (emotions shown over heads now; `player:joy`), `ground` (the painted material under the

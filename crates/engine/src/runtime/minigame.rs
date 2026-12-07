@@ -1,5 +1,5 @@
 //! Minigames that pause the world: fishing (wait for a bite, strike in time, then reel: hold to
-//! pull in, let go before the line snaps). Keyboard, gamepad and autoplay play it with Confirm /
+//! pull in, let go before the line snaps). The keyboard and autoplay play it with Confirm /
 //! Interact and Cancel. (The lockpicking game of 0.27 and older became a DEX check: `locks.rs`.)
 
 use gfx::prelude::*;
@@ -277,7 +277,7 @@ impl Game {
                     bar(y + 46.0, f.tension, tc, "Tension");
                     bar(y + 70.0, f.progress, Color::new(0.35, 0.6, 0.95, 1.0), "Reeled");
                 }
-                super::glyphs::draw_hint_in(hint, x + 18.0, skin::hint_baseline(y + h), 16.0, w - 36.0, skin::disabled());
+                super::hints::draw_hint_in(hint, x + 18.0, skin::hint_baseline(y + h), 16.0, w - 36.0, skin::disabled());
             }
         }
         if let Some((won, _, msg)) = &m.done {

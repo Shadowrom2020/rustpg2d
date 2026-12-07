@@ -379,7 +379,7 @@ impl Game {
                 }
                 // Loot: at least wide enough for the help line.
                 Some(_) => {
-                    let w = (right - left).max(super::glyphs::measure_hint(self.hint(), 16.0) + 2.0 * PAD);
+                    let w = (right - left).max(super::hints::measure_hint(self.hint(), 16.0) + 2.0 * PAD);
                     Rect::new(((left + right) / 2.0 - w / 2.0).round(), bottom + 6.0, w, super::ui::detail_h())
                 }
             },

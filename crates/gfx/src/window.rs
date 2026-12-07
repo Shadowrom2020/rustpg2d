@@ -475,7 +475,7 @@ mod app {
                         winit::event::TouchPhase::Cancelled => TouchPhase::Cancelled,
                     };
                     crate::audio::user_gesture();
-                    input.touch(t.id, phase, t.location.x as f32, t.location.y as f32);
+                    input.touch(phase, t.location.x as f32, t.location.y as f32);
                 }
                 // The web: a frame per frame of the browser.
                 #[cfg(target_arch = "wasm32")]

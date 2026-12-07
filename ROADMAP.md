@@ -320,7 +320,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   limbs); the creator walked through by autoplay for each build with its picture; a fight with
   mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
 
-- [ ] Mouse and keyboard only: controllers leave — `feature/no-controllers`
+- [~] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;

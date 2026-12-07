@@ -383,7 +383,7 @@ impl Game {
             skin::cursor(done, Color::new(1.0, 0.86, 0.45, 1.0));
         }
         draw_text("Done", done.x + 20.0, done.y + 26.0, 22.0, skin::normal());
-        super::glyphs::draw_hint_in("{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done", panel.x + 24.0, skin::hint_baseline(panel.bottom()), 16.0, W - 48.0, skin::disabled());
+        super::hints::draw_hint_in("{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  {key:confirm}: next / done", panel.x + 24.0, skin::hint_baseline(panel.bottom()), 16.0, W - 48.0, skin::disabled());
     }
 }
 

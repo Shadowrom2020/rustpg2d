@@ -281,7 +281,7 @@ impl Game {
         let label = crate::lang::tr_ui(if escape { "Escape" } else { a.label() });
         match k {
             0..=7 => format!("{} {label}", k + 1),
-            _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::runtime::glyphs::key_text("end_turn").unwrap_or_default()),
+            _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::runtime::hints::key_text("end_turn").unwrap_or_default()),
             _ => label.into_owned(),
         }
     }

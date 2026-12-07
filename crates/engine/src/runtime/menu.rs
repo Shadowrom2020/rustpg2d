@@ -4,7 +4,7 @@
 
 use gfx::prelude::*;
 
-use super::input::{self, Act, Pad};
+use super::input::{self, Act};
 use super::{skin, ui::panel, Arrival, Fade, Game, FADE_TIME};
 use crate::settings::{Settings, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
 use super::text::{draw_text, measure_text};
@@ -72,8 +72,6 @@ enum Opt {
     QuestMarkers,
     /// The game's language (its own and its translations).
     Language,
-    /// How gamepad buttons are shown (Auto / Xbox / PlayStation / Nintendo).
-    ButtonStyle,
     /// Opens the Controls page.
     Controls,
     /// The open tab's options back to their defaults.
@@ -90,7 +88,7 @@ enum Opt {
 const TABS: [(&str, &[Opt]); 4] = [
     ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
-    ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::ButtonStyle, Opt::Controls, Opt::Reset, Opt::Back]),
+    ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
 ];
 
@@ -126,7 +124,6 @@ impl Opt {
             Opt::ScreenEffects => s.screen_effects = d.screen_effects,
             Opt::DamageNumbers => s.damage_numbers = d.damage_numbers,
             Opt::QuestMarkers => s.quest_markers = d.quest_markers,
-            Opt::ButtonStyle => s.pad_style = d.pad_style.clone(),
             Opt::TextSize => s.text_size = d.text_size,
             Opt::Captions => s.captions = d.captions,
             Opt::HighContrast => s.high_contrast = d.high_contrast,
@@ -716,7 +713,6 @@ impl Game {
             (_, Row::PluginBind(id)) => self.menu.capture_plugin = Some(id),
             (_, Row::ResetKeys) => {
                 self.set_keys(None, None);
-                self.set_pads(None, None);
                 self.set_plugin_key(None, None);
             }
             (_, Row::BackToOptions) => self.back(),
@@ -795,7 +791,6 @@ impl Game {
             Opt::DamageNumbers => "Damage numbers",
             Opt::QuestMarkers => "Quest markers",
             Opt::Language => "Language",
-            Opt::ButtonStyle => "Button style",
             Opt::Controls => "Controls...",
             Opt::Reset => "Reset tab to defaults",
             Opt::Back => "Back",
@@ -832,7 +827,6 @@ impl Game {
             Opt::Ambience => pct(s.ambience_volume),
             Opt::TextSpeed => TEXT_SPEEDS.iter().find(|t| t.0 == s.text_speed).map_or("Normal", |t| t.1).to_string(),
             Opt::Language => self.languages.iter().find(|(c, _)| *c == self.lang_code).map_or_else(|| self.lang_code.clone(), |(_, n)| n.clone()),
-            Opt::ButtonStyle => super::glyphs::PadStyle::from_id(&s.pad_style).label().to_string(),
             Opt::TextSize => TEXT_SIZES.get(s.text_size as usize).map_or("Normal", |t| t.1).to_string(),
             Opt::Captions => on(s.captions),
             Opt::HighContrast => on(s.high_contrast),
@@ -887,14 +881,7 @@ impl Game {
                 let j = if wrap { (i + dir).rem_euclid(n) } else { (i + dir).clamp(0, n - 1) };
                 s.language = self.languages.get(j as usize).map(|(c, _)| c.clone());
             }
-            Opt::ButtonStyle => {
-                use super::glyphs::PadStyle;
-                let n = PadStyle::ALL.len() as i32;
-                let i = PadStyle::ALL.iter().position(|p| *p == PadStyle::from_id(&s.pad_style)).unwrap_or(0) as i32;
-                let j = if wrap { (i + dir).rem_euclid(n) } else { (i + dir).clamp(0, n - 1) };
-                s.pad_style = PadStyle::ALL[j as usize].id().to_string();
-            }
-            // Only the open tab's options; the keys, the buttons and the language have their own ways back.
+            // Only the open tab's options; the keys and the language have their own ways back.
             Opt::Reset => {
                 let d = Settings::default();
                 for o in tab {
@@ -947,23 +934,6 @@ impl Game {
         }
     }
 
-    /// Sets the gamepad button of `act` (`None` clears it); `act` None resets every action.
-    /// Applies and saves.
-    fn set_pads(&mut self, act: Option<Act>, pad: Option<Pad>) {
-        let mut table: std::collections::HashMap<Act, Vec<Pad>> = Act::ALL.into_iter().map(|a| (a, input::pads_of(a))).collect();
-        match act {
-            None => table.clear(),
-            Some(a) => {
-                table.insert(a, pad.into_iter().collect());
-            }
-        }
-        self.settings.pad = input::pad_binding_names(&table);
-        input::set_pad_bindings(&self.settings.pad);
-        if let Err(e) = self.settings.save(&self.project.config.name) {
-            self.menu.message = Some(format!("Could not save the options: {e}"));
-        }
-    }
-
     /// Sets the key of plugin key `id` (`None` clears it); `id` None resets every plugin key to
     /// the game's defaults. Applies and saves.
     fn set_plugin_key(&mut self, id: Option<&str>, chord: Option<input::Chord>) {
@@ -981,7 +951,7 @@ impl Game {
         }
     }
 
-    /// Controls page: what the selected row's keys and button clash with (other actions and
+    /// Controls page: what the selected row's keys clash with (other actions and
     /// plugins' keys).
     fn conflict_text(&self, a: Act) -> Option<String> {
         let clashes: Vec<String> = input::keys_of(a)
@@ -990,7 +960,6 @@ impl Game {
                 let acts = input::conflicts(a, k).into_iter().map(move |b| ui_also(&input::key_label(k), b.label()));
                 acts.chain(input::act_plugin_conflicts(a, k).into_iter().map(move |p| ui_also(&input::key_label(k), &plugin_key_text(&p))))
             })
-            .chain(input::pads_of(a).into_iter().filter(|_| a.pad_rebindable()).flat_map(|p| input::pad_conflicts(a, p).into_iter().map(move |b| ui_also(super::glyphs::pad_label(p), b.label()))))
             .collect();
         (!clashes.is_empty()).then(|| clashes.join(" · "))
     }
@@ -1012,9 +981,7 @@ impl Game {
     /// Applies the options: volumes, fullscreen, keys (zoom, FPS and text speed are read where used).
     pub(super) fn apply_settings(&mut self) {
         input::set_bindings(&self.settings.keys);
-        input::set_pad_bindings(&self.settings.pad);
         input::set_plugin_bindings(&self.settings.plugin_keys);
-        super::glyphs::set_style(super::glyphs::PadStyle::from_id(&self.settings.pad_style));
         if let Some(code) = self.settings.language.clone() {
             if code != self.lang_code {
                 self.set_language(&code);
@@ -1201,10 +1168,10 @@ impl Game {
             if input::pressed(KeyCode::Backspace) {
                 self.menu.name.pop();
             }
-            // A text field: Enter / Escape (or the gamepad's A / B), not E or Space, which type.
+            // A text field: Enter / Escape, not E or Space, which type.
             if input::act_pressed(Act::Cancel) {
                 self.back();
-            } else if input::pressed(KeyCode::Enter) || input::pad_pressed(Pad::South) || (input::mouse_pressed(MouseButton::Left) && self.name_ok_rect().contains(m)) {
+            } else if input::pressed(KeyCode::Enter) || (input::mouse_pressed(MouseButton::Left) && self.name_ok_rect().contains(m)) {
                 let slot = sanitize(&self.menu.name);
                 if slot.is_empty() {
                     self.menu.message = Some("Please enter a name.".into());
@@ -1245,17 +1212,6 @@ impl Game {
                     return true;
                 }
                 self.set_keys(Some(a), Some(k));
-            } else if let Some(b) = input::last_pad_pressed() {
-                // B and Start keep the buttons; the d-pad moves.
-                self.menu.capture = None;
-                if matches!(b, Pad::East | Pad::Start) {
-                    return true;
-                }
-                if !a.pad_rebindable() || matches!(b, Pad::Up | Pad::Down | Pad::Left | Pad::Right) {
-                    self.menu.message = Some("That button can't be used for it.".into());
-                    return true;
-                }
-                self.set_pads(Some(a), Some(b));
             }
             return true;
         }
@@ -1264,7 +1220,7 @@ impl Game {
             self.back();
             return true;
         }
-        // Options: Tab / LB / RB or a click switch the tab.
+        // Options: Tab (or a key given to *Previous tab*) or a click switch the tab.
         if self.menu.page == Page::Options {
             let clicked = if input::mouse_pressed(MouseButton::Left) { self.options_tab_rects(panel_rect).iter().position(|r| r.contains(m)) } else { None };
             let step = if input::act_pressed(Act::NextTab) {
@@ -1279,15 +1235,11 @@ impl Game {
                 return true;
             }
         }
-        // Controls page: Del / Backspace clears the selected action's keys, the gamepad's X its button.
+        // Controls page: Del / Backspace clears the selected action's keys.
         if self.menu.page == Page::Controls {
             if let Some((Row::Bind(a), _, _)) = rows.get(self.menu.sel) {
                 if input::any_pressed(&[KeyCode::Delete, KeyCode::Backspace]) {
                     self.set_keys(Some(*a), None);
-                    return true;
-                }
-                if input::pad_pressed(Pad::West) && a.pad_rebindable() {
-                    self.set_pads(Some(*a), None);
                     return true;
                 }
             }
@@ -1364,7 +1316,7 @@ impl Game {
                 }
             }
             // Delete a save from the load list.
-            if self.menu.page == Page::Load && (input::pressed(KeyCode::Delete) || input::pad_pressed(Pad::West)) {
+            if self.menu.page == Page::Load && input::pressed(KeyCode::Delete) {
                 if let Row::Slot(s) = &rows[self.menu.sel.min(n - 1)].0 {
                     self.go(Page::ConfirmDelete(s.clone()));
                 }
@@ -1596,7 +1548,7 @@ impl Game {
                 draw_text(label, r.x + 14.0, r.y + 26.0, 22.0, c);
                 let Row::Bind(a) = rows[idx].0 else { continue };
                 let (text, col) = if self.menu.capture == Some(a) {
-                    ("Press a key or a button...".to_string(), skin::highlight())
+                    ("Press a key...".to_string(), skin::highlight())
                 } else if self.conflict_text(a).is_some() {
                     (detail.clone(), skin::text(skin::Text::Negative, Color::new(1.0, 0.65, 0.25, 1.0)))
                 } else {
@@ -1604,11 +1556,6 @@ impl Game {
                 };
                 let tw = measure_text(&text, None, 20, 1.0).width;
                 draw_text(&text, r.x + r.w - 14.0 - tw, r.y + 25.0, 20.0, col);
-                // Its gamepad button(s) in a column of their own.
-                let mut bx = r.x + r.w * 0.5;
-                for b in input::pads_of(a) {
-                    bx += super::glyphs::draw_pad(b, bx, r.y + 19.0, 20.0) + 4.0;
-                }
             } else if let Row::Achievement(id) = &rows[idx].0 {
                 // An achievement: its icon (dim while locked), name and description / date.
                 let unlocked = self.ach.progress.has(id);
@@ -1674,10 +1621,9 @@ impl Game {
             Page::Load => "{key:confirm} / click: load · Del: delete · {key:cancel}: back",
             Page::Name => "Type a name · Enter: save · Esc: back",
             Page::Options => "{key:next_tab}: next tab · {key:left}/{key:right} or click < >: change · {key:cancel}: back",
-            Page::Controls if self.menu.capture.is_some() => "Press a new key or button · Esc / {pad:b}: keep them",
+            Page::Controls if self.menu.capture.is_some() => "Press a new key · Esc: keep them",
             Page::Controls if self.menu.capture_plugin.is_some() => "Press a new key · Esc: keep it",
-            Page::Controls if input::device() == input::Device::Pad => "{pad:a}: set a button · {pad:x}: clear the button · saved right away · {pad:b}: back",
-            Page::Controls => "Enter: add a key or a button · Del: clear the keys · saved right away · Esc: back",
+            Page::Controls => "Enter: add a key · Del: clear the keys · saved right away · Esc: back",
             Page::Defeated => "{key:up}/{key:down}: choose · {key:confirm} / click: confirm",
             Page::Achievements => "{key:up}/{key:down} or wheel: browse · {key:cancel}: back",
             Page::Credits => "{key:up}/{key:down} or wheel: scroll · {key:cancel}: back",
@@ -1692,7 +1638,7 @@ impl Game {
         if let Some(msg) = self.menu.message.as_ref().or(clash.as_ref()) {
             draw_text(msg, p.x + 16.0, skin::hint_baseline(p.bottom()) - 18.0, 18.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.5, 0.5, 1.0)));
         }
-        super::glyphs::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0 - counter_w, skin::disabled());
+        super::hints::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0 - counter_w, skin::disabled());
     }
 }
 
@@ -1751,7 +1697,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 22, "every option has a tab");
+        assert_eq!(seen.len(), 21, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

@@ -6,7 +6,7 @@
 
 use std::fmt::{Debug, Display, Write};
 
-use super::{glyphs, input, skin, text, Game};
+use super::{skin, text, Game};
 use crate::render;
 
 /// The line being written: each part after a space (also when a part is empty, as `format!` did).
@@ -75,7 +75,6 @@ impl Game {
         out.debug("ai", self.ai_status());
         out.debug("bestiary", self.bestiary_status());
         out.put("dialog_log", self.world.dialog_log.len());
-        out.debug("pad", input::pad_name());
         out.put("shake", self.juice_status());
         out.put("time", self.clock_text());
         out.debug("light", self.loaded.map.lighting.mode);
@@ -161,8 +160,6 @@ impl Game {
         out.put("music_loop", self.audio.music_loop_status());
         out.debug("sounds", self.audio.recent());
         out.debug("foes", self.foes_status());
-        out.debug("device", input::device());
-        out.put("pad_style", glyphs::style().id());
         out.put("combat", self.combat_status());
         out.debug("death_saves", self.death_saves_status());
         out.put("bodies", self.bodies_status());

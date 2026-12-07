@@ -369,8 +369,6 @@ struct Autoplay {
     held: Vec<KeyCode>,
     /// Keys held down across commands (`keydown` / `keyup`).
     sticky: Vec<KeyCode>,
-    /// Gamepad buttons held by `padhold`.
-    held_pad: Vec<rustpg2d_engine::runtime::input::Pad>,
     /// Screenshot to take after the next frame is drawn.
     shot: Option<String>,
     mouse: Option<Vec2>,
@@ -405,7 +403,7 @@ const FADE_PATIENCE: f32 = 1.0;
 /// (`press KEY now` doesn't wait: what a player does during the fade, e.g. F5 right after F9.)
 fn taps(cmd: &[String]) -> bool {
     let now = cmd.first().is_some_and(|c| c == "press") && cmd.get(2).is_some_and(|w| w == "now");
-    !now && matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
+    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
 }
 
 /// A point given in screen pixels (a `shot`'s) as the game's pointer has it: in the interface's
@@ -434,12 +432,12 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), held_pad: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
     fn step(&mut self, game: &Game) -> bool {
-        use rustpg2d_engine::runtime::input::{inject, inject_mouse, inject_pad, key_from_name, MouseInject, Pad};
+        use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
         // Queued mouse frames (clicks, drags) play one per frame; afterwards the cursor rests.
         if let Some(f) = self.mouse_frames.pop_front() {
             self.mouse = Some(f.pos);
@@ -477,18 +475,15 @@ impl Autoplay {
         if self.timer > 0.0 {
             self.timer -= get_frame_time();
             inject(&[self.held.as_slice(), self.sticky.as_slice()].concat(), &[]);
-            inject_pad(&self.held_pad, &[]);
             return true;
         }
         self.held.clear();
-        self.held_pad.clear();
         if !self.mouse_held.is_empty() {
             let released = std::mem::take(&mut self.mouse_held);
             self.mouse_frames.push_back(MouseInject { pos: self.mouse.unwrap_or_default(), released, ..Default::default() });
             return true;
         }
         inject(&self.sticky, &[]);
-        inject_pad(&[], &[]);
         if self.cmds.front().is_some_and(|c| taps(c)) && fade_holds(&mut self.fade_wait, game.fading(), get_frame_time()) {
             return true;
         }
@@ -524,24 +519,6 @@ impl Autoplay {
                     inject(&down, &keys); // held too, so "shift+g" works
                     // Let one frame consume the press, then idle a little.
                     self.timer = 0.1;
-                    return true;
-                }
-                // pad BUTTON[+BUTTON]: press gamepad buttons (a b x y lb rb lt rt select start ls rs
-                // up down left right) · padhold BUTTON SECS: hold them
-                "pad" | "padhold" => {
-                    let buttons: Vec<Pad> = arg(1).split('+').filter_map(Pad::from_name).collect();
-                    if buttons.is_empty() {
-                        say!("[autoplay] pad: unknown button '{}'", arg(1));
-                        continue;
-                    }
-                    if arg(0) == "pad" {
-                        inject_pad(&buttons, &buttons);
-                        self.timer = 0.1;
-                    } else {
-                        inject_pad(&buttons, &[]);
-                        self.timer = secs(2);
-                        self.held_pad = buttons;
-                    }
                     return true;
                 }
                 // click X Y [right]: mouse click on a tile (tile coordinates)

@@ -1,5 +1,5 @@
-//! The browser's side of the web game: the clock, the console, storage, the page's address, the
-//! gamepad, downloads and fetching files. (What the JavaScript files beside the game did while it
+//! The browser's side of the web game: the clock, the console, storage, the page's address,
+//! downloads and fetching files. (What the JavaScript files beside the game did while it
 //! was loaded by macroquad's loader.)
 
 use wasm_bindgen::prelude::*;
@@ -86,34 +86,6 @@ pub fn query() -> String {
 /// The browser's language (`navigator.language`, e.g. "de-DE").
 pub fn language() -> String {
     window().navigator().language().unwrap_or_default()
-}
-
-fn gamepad() -> Option<web_sys::Gamepad> {
-    let pads = window().navigator().get_gamepads().ok()?;
-    pads.iter().filter_map(|p| p.dyn_into::<web_sys::Gamepad>().ok()).find(|p| p.connected())
-}
-
-/// The first connected gamepad (a pad shows up after its first button press): its buttons in the
-/// "standard" layout as bits 0-15 (A B X Y, LB RB LT RT, View Menu, stick clicks, d-pad) and its
-/// left stick (x, y; y grows downwards).
-pub fn pad_state() -> (u32, f32, f32) {
-    let Some(p) = gamepad() else { return (0, 0.0, 0.0) };
-    let mut bits = 0u32;
-    for (i, b) in p.buttons().iter().take(16).enumerate() {
-        if let Ok(b) = b.dyn_into::<web_sys::GamepadButton>() {
-            if b.pressed() || b.value() > 0.5 {
-                bits |= 1 << i;
-            }
-        }
-    }
-    let axes = p.axes();
-    let axis = |i: u32| axes.get(i).as_f64().unwrap_or(0.0) as f32;
-    (bits, axis(0), axis(1))
-}
-
-/// The first connected gamepad's name ("" = none).
-pub fn pad_id() -> String {
-    gamepad().map(|p| p.id()).unwrap_or_default()
 }
 
 /// Offers `data` as a download named `name` (photos): a link that is clicked at once.

@@ -55,7 +55,7 @@ pub fn unproject(s: Vec2) -> Vec2 {
     vec2(s.x * 0.5 + s.y, -s.x * 0.5 + s.y)
 }
 
-/// A direction on the screen (keys, the stick: x right, y down) as a direction in the world,
+/// A direction on the screen (the keys: x right, y down) as a direction in the world,
 /// normalized (zero stays zero).
 pub fn screen_dir_to_world(d: Vec2) -> Vec2 {
     unproject(d).normalize_or_zero()

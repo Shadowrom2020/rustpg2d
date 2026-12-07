@@ -1059,11 +1059,11 @@ mod tests {
                     assert!(v.matches("{}").count() == 0 && indexed.iter().all(|i| *i < values), "{code}: placeholders of {k:?} → {v:?}");
                 }
                 let keys = |s: &str| {
-                    let mut t: Vec<String> = s.match_indices("{key:").chain(s.match_indices("{pad:")).map(|(i, _)| s[i..].split_inclusive('}').next().unwrap_or("").to_string()).collect();
+                    let mut t: Vec<String> = s.match_indices("{key:").map(|(i, _)| s[i..].split_inclusive('}').next().unwrap_or("").to_string()).collect();
                     t.sort();
                     t
                 };
-                assert_eq!(keys(k), keys(v), "{code}: key glyphs of {k:?} → {v:?}");
+                assert_eq!(keys(k), keys(v), "{code}: key tokens of {k:?} → {v:?}");
             }
         }
         // The clock's line (`runtime/lights.rs`: "Day 08:37", "Night 22:10") is the time of day's

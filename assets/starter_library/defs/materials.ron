@@ -9,6 +9,11 @@
         priority: 10,
         walk: Walk,
         step: "step_grass",
+        second_texture: "materials/painted/grass_dry.png",
+        patch_size: 10.0,
+        second_share: 0.35,
+        detail: "materials/painted/ground_detail.png",
+        detail_size: 24.0,
     ),
     (
         id: "meadow",
@@ -20,6 +25,11 @@
         priority: 12,
         walk: Walk,
         step: "step_grass",
+        second_texture: "materials/painted/meadow_dry.png",
+        patch_size: 9.0,
+        second_share: 0.3,
+        detail: "materials/painted/ground_detail.png",
+        detail_size: 24.0,
     ),
     (
         id: "forest_floor",
@@ -43,6 +53,8 @@
         walk: Walk,
         step: "step_dirt",
         map_kind: Road,
+        detail: "materials/painted/ground_detail.png",
+        detail_size: 20.0,
     ),
     (
         id: "farmland",
@@ -67,6 +79,11 @@
         walk: Walk,
         step: "step_sand",
         map_kind: Sand,
+        second_texture: "materials/painted/sand_damp.png",
+        patch_size: 6.0,
+        second_share: 0.35,
+        detail: "materials/painted/ground_detail.png",
+        detail_size: 20.0,
     ),
     (
         id: "snow",
@@ -173,6 +190,11 @@
         walk: Low,
         frames: 4,
         fps: 3.0,
+        shore: Some((
+            color: (96, 152, 150),
+            width: 3.0,
+            strength: 0.35,
+        )),
     ),
     (
         id: "earth",

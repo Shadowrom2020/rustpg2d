@@ -50979,4 +50979,46 @@
         file: "models/frozen_bush_3d.glb",
         height: 25.2,
     ),
+    (
+        id: "pier_deck_3d",
+        name: "Pier deck (3D)",
+        file: "models/pier_deck_3d.glb",
+        height: 26.0,
+    ),
+    (
+        id: "pier_deck_end_3d",
+        name: "Pier end (3D)",
+        file: "models/pier_deck_end_3d.glb",
+        height: 26.2,
+    ),
+    (
+        id: "pier_ramp_3d",
+        name: "Pier ramp (3D)",
+        file: "models/pier_ramp_3d.glb",
+        height: 15.85,
+    ),
+    (
+        id: "pier_pile_3d",
+        name: "Pier pile (3D)",
+        file: "models/pier_pile_3d.glb",
+        height: 30.0,
+    ),
+    (
+        id: "pier_bollard_3d",
+        name: "Bollard (3D)",
+        file: "models/pier_bollard_3d.glb",
+        height: 43.5,
+    ),
+    (
+        id: "pier_railing_3d",
+        name: "Pier railing (3D)",
+        file: "models/pier_railing_3d.glb",
+        height: 16.8,
+    ),
+    (
+        id: "bridge_span_3d",
+        name: "Plank bridge (3D)",
+        file: "models/bridge_span_3d.glb",
+        height: 32.44,
+    ),
 ]

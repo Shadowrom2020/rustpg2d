@@ -20429,6 +20429,16 @@
                 ],
             },
         ),
+        "model:bridge_span_3d": (
+            defs: [
+                12786462651474508899,
+            ],
+            files: {
+                "models/bridge_span_3d.glb": [
+                    2866788272339766075,
+                ],
+            },
+        ),
         "model:broken_cart_3d": (
             defs: [
                 10456548195577734048,
@@ -28589,6 +28599,66 @@
                 ],
             },
         ),
+        "model:pier_bollard_3d": (
+            defs: [
+                17409111108161579821,
+            ],
+            files: {
+                "models/pier_bollard_3d.glb": [
+                    5217825635906811669,
+                ],
+            },
+        ),
+        "model:pier_deck_3d": (
+            defs: [
+                8877935672927305054,
+            ],
+            files: {
+                "models/pier_deck_3d.glb": [
+                    7857347167051563303,
+                ],
+            },
+        ),
+        "model:pier_deck_end_3d": (
+            defs: [
+                6815507167996171322,
+            ],
+            files: {
+                "models/pier_deck_end_3d.glb": [
+                    4316918245155722521,
+                ],
+            },
+        ),
+        "model:pier_pile_3d": (
+            defs: [
+                13955693898202908920,
+            ],
+            files: {
+                "models/pier_pile_3d.glb": [
+                    16015828927185467575,
+                ],
+            },
+        ),
+        "model:pier_railing_3d": (
+            defs: [
+                11721727689697304826,
+            ],
+            files: {
+                "models/pier_railing_3d.glb": [
+                    12282209205853790995,
+                ],
+            },
+        ),
+        "model:pier_ramp_3d": (
+            defs: [
+                6024076318839500958,
+            ],
+            files: {
+                "models/pier_ramp_3d.glb": [
+                    6139534075931275495,
+                ],
+            },
+        ),
         "model:pit_fiend": (
             defs: [
                 1893093975766799762,
@@ -32060,6 +32130,16 @@
                 ],
             },
         ),
+        "prop:bridge_span": (
+            defs: [
+                10101784260665192035,
+            ],
+            lang: {
+                "de": [
+                    2392340420383213488,
+                ],
+            },
+        ),
         "prop:broken_cart": (
             defs: [
                 1069152831222555435,
@@ -33681,6 +33761,66 @@
             lang: {
                 "de": [
                     1937112946665189757,
+                ],
+            },
+        ),
+        "prop:pier_bollard": (
+            defs: [
+                6063206132256784037,
+            ],
+            lang: {
+                "de": [
+                    889295188439352465,
+                ],
+            },
+        ),
+        "prop:pier_deck": (
+            defs: [
+                10291745768732266620,
+            ],
+            lang: {
+                "de": [
+                    3024223423953583436,
+                ],
+            },
+        ),
+        "prop:pier_deck_end": (
+            defs: [
+                15177379448545187808,
+            ],
+            lang: {
+                "de": [
+                    16788582188192241105,
+                ],
+            },
+        ),
+        "prop:pier_pile": (
+            defs: [
+                15303084258993390181,
+            ],
+            lang: {
+                "de": [
+                    7562102299352279329,
+                ],
+            },
+        ),
+        "prop:pier_railing": (
+            defs: [
+                4247881744198877936,
+            ],
+            lang: {
+                "de": [
+                    17315406663322432562,
+                ],
+            },
+        ),
+        "prop:pier_ramp": (
+            defs: [
+                9404217394032734427,
+            ],
+            lang: {
+                "de": [
+                    18154225438747773207,
                 ],
             },
         ),
@@ -36821,6 +36961,16 @@
                     7738673137252073745,
                     9987865024949397326,
                     10563369895432841431,
+                ],
+            },
+        ),
+        "sheet:bridge_span_picture": (
+            defs: [
+                14286113757079693336,
+            ],
+            files: {
+                "sprites/prop_pictures/bridge_span.png": [
+                    10315979968519232697,
                 ],
             },
         ),
@@ -42489,6 +42639,66 @@
                 "sprites/prop_pictures/pew.png": [
                     8380947253204054342,
                     17378309476651765811,
+                ],
+            },
+        ),
+        "sheet:pier_bollard_picture": (
+            defs: [
+                6284437927712302022,
+            ],
+            files: {
+                "sprites/prop_pictures/pier_bollard.png": [
+                    3329562844172246257,
+                ],
+            },
+        ),
+        "sheet:pier_deck_end_picture": (
+            defs: [
+                6495801515742731560,
+            ],
+            files: {
+                "sprites/prop_pictures/pier_deck_end.png": [
+                    9927244872962072141,
+                ],
+            },
+        ),
+        "sheet:pier_deck_picture": (
+            defs: [
+                13575089367360994858,
+            ],
+            files: {
+                "sprites/prop_pictures/pier_deck.png": [
+                    3116637649216055597,
+                ],
+            },
+        ),
+        "sheet:pier_pile_picture": (
+            defs: [
+                4031626984865583466,
+            ],
+            files: {
+                "sprites/prop_pictures/pier_pile.png": [
+                    9764082692168928070,
+                ],
+            },
+        ),
+        "sheet:pier_railing_picture": (
+            defs: [
+                10854972009727648238,
+            ],
+            files: {
+                "sprites/prop_pictures/pier_railing.png": [
+                    173400689258524406,
+                ],
+            },
+        ),
+        "sheet:pier_ramp_picture": (
+            defs: [
+                17116986008860464079,
+            ],
+            files: {
+                "sprites/prop_pictures/pier_ramp.png": [
+                    11505667819905894247,
                 ],
             },
         ),
@@ -50385,6 +50595,11 @@
                 9368278329173489573,
             ],
         ),
+        "structure:brook_bridge": (
+            defs: [
+                6234651476567087511,
+            ],
+        ),
         "structure:campsite": (
             defs: [
                 10272543617599420920,
@@ -50591,6 +50806,21 @@
             defs: [
                 1606716757733494420,
                 11029360273989868823,
+            ],
+        ),
+        "structure:pier_end": (
+            defs: [
+                17613720953462983277,
+            ],
+        ),
+        "structure:pier_section": (
+            defs: [
+                15731270766389835432,
+            ],
+        ),
+        "structure:pier_start": (
+            defs: [
+                17093628886045455036,
             ],
         ),
         "structure:pine_grove": (

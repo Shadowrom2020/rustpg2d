@@ -606,10 +606,10 @@ class Figure:
         # A neck sleeve: the top rows close round the neck (where the neck is, a little behind the chest's middle) so the shoulders' slope runs
         # up into it and the skin comes out of a collar, whatever the clothes: no step between neck and shoulders.
         nk = rig.p("neck")
-        nwd = (3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0) * 1.32
+        nwd = (3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0) * 1.45
         di, dk = rnd((nk[0] - t["ctr"][0]) / V), rnd((nk[2] + .02 - t["ctr"][2]) / V)
         for j in range(max(0, n - max(2, rnd(TRAP * V / h)) - 1), n + 2):
-            rj = nwd / 2 * (1 + .22 * max(0, n - 1 - j) / max(1, TRAP) - .06 * max(0, j - n + 1))      # (a collar rising two rows above the shoulders' slope)
+            rj = nwd / 2 * (1 + .22 * max(0, n - 1 - j) / max(1, TRAP))      # (a collar rising two rows above the shoulders' slope, the same width all the way up: an even rim)
             for i in range(di - int(nwd) - 3, di + int(nwd) + 4):
                 for k in range(dk - int(nwd) - 3, dk + int(nwd) + 4):
                     if ell(i + .5 - di, k + .5 - dk, 0, 0, rj, rj) <= 1.0:

@@ -2016,7 +2016,12 @@ pub struct UseSpot {
     /// (Up = at the top, an upright bed; Left / Right = a sideways bed; Down = at the bottom).
     #[serde(default)]
     pub facing: crate::entity::Facing,
-    /// Beds: the hour sleeping lasts until.
+    /// Beds: the sleeper takes a long rest: 8 hours pass from lying down, and they wake with
+    /// all a long rest gives (hit points, hit dice, spell slots, a level of exhaustion less).
+    /// Off: they sleep until *Sleep until*.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub long_rest: bool,
+    /// Beds without *Long rest*: the hour sleeping lasts until.
     #[serde(default = "default_wake")]
     pub sleep_until: f32,
     /// Drawn over the user while it is used (a bed's blanket); empty sheet = nothing.
@@ -2036,7 +2041,7 @@ fn default_wake() -> f32 {
 
 impl Default for UseSpot {
     fn default() -> Self {
-        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), sleep_until: default_wake(), cover: SpriteRef::default(), conditions: Vec::new(), refuse_text: String::new() }
+        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), long_rest: true, sleep_until: default_wake(), cover: SpriteRef::default(), conditions: Vec::new(), refuse_text: String::new() }
     }
 }
 
@@ -3634,6 +3639,13 @@ mod furniture_tests {
         let s: UseSpot = ron::from_str("(pose: Lie)").unwrap();
         assert_eq!((s.pose, s.sleep_until, s.cover.sheet.as_str()), (Pose::Lie, 7.0, ""));
         assert!(!ron::to_string(&p).unwrap().contains("use_spot"));
+        // A bed of before 0.40 (only its hour) is a long rest; the switch is written only when off.
+        let old: UseSpot = ron::from_str("(pose: Lie, sleep_until: 7.0)").unwrap();
+        assert!(old.long_rest && UseSpot::default().long_rest);
+        assert!(!ron::to_string(&old).unwrap().contains("long_rest"));
+        let until = UseSpot { long_rest: false, ..old };
+        let back: UseSpot = ron::from_str(&ron::to_string(&until).unwrap()).unwrap();
+        assert!(!back.long_rest && ron::to_string(&until).unwrap().contains("long_rest:false"));
     }
 }
 

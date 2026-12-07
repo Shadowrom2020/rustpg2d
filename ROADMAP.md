@@ -413,10 +413,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
   the old name only where history is told (the changelog, architecture's decisions).
 
-- [ ] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
+- [x] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
 
   **Decided (the user, 2026-12-06).** "Sleeping in a bed should count as a long rest, it should
-  take 8 hours instead of sleeping until 7:00".
+  take 8 hours instead of sleeping until 7:00". And (2026-12-07): "Let the sleep until as an
+  option, but make the long rest the default in the example".
 
   **Goal.** The hero lies down in a bed, 8 hours pass from that moment, and the hero wakes with
   everything a long rest gives by the rules (hit points, half the hit dice, spell slots and
@@ -429,15 +430,26 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   - **A bed's sleep is the long rest** (one code path with `long_rest()`), 8 hours long; the
     rules' limits hold for it as for any long rest (one in 24 hours, if the rules enforce it;
     hunger and thirst, upkeep, crops and schedules see 8 hours pass).
-  - **`sleep_until`:** ask the maintainer whether the field goes (a **Breaking:** line) or stays
-    as an option a creator may set, with the example's and the starter's beds on 8 hours.
+  - **`sleep_until` stays** (the maintainer, 2026-12-07) behind a switch of the bed's
+    *Furniture*: `UseSpot::long_rest` (*Long rest (8 hours)*), on by default (also for beds saved
+    before, written only when off); off, the bed sleeps until its *Sleep until* hour as before,
+    a long rest too when it lasts an hour or more. No **Breaking:** line: everything still loads.
   - The *Woke up* trigger, the fade and the companions' rest stay as they are; the text the
-    player reads says how long the hero slept.
+    player reads says how long the hero slept ("You slept 8 hours.", then "You feel rested." only
+    when the rest gave its benefits).
+
+  **Decided while building.** What a bed did before: its sleep already was the long rest (the
+  *Sleep* action, the same `pass_time` → `long_rest_effects` path as `long_rest()`, for any sleep
+  of an hour or more), only its length was "until 7:00" (from 6:00 an hour, from 14:00 seventeen).
+  Now the bed's question answers with the *Long rest* action of 8 hours, `long_rest()`'s own; the
+  rule of one long rest in 24 hours is the existing one (a long rest starting less than 16 hours
+  after the last one ended passes its time and gives nothing: "You rested less than a day ago.").
 
   **Engine.** Small: the bed's interaction in the runtime calls the long rest; the field's
-  default or removal; the built-in texts in every language.
+  default; the built-in texts in every language.
 
-  **Example.** The beds of the example and the starter library, sent to the library again.
+  **Example.** Nothing to change: the beds of the example and the starter library are long rests
+  by the field's default (none keeps an hour), so their files and the library stay as they are.
 
   **Verify.** Autoplay: a hurt hero without spell slots lies down at 14:00 and wakes at 22:00
   restored (`status`: the hour, hit points, `resources=`, `effects=`); a second sleep inside 24

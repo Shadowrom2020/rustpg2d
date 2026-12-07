@@ -84,6 +84,15 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **A bed gives a long rest of 8 hours:** lying down in a bed passes 8 hours from that moment,
+  whatever the hour, instead of sleeping until 7:00, and it is the same long rest as the *Long rest*
+  action and `long_rest()` (hit points, spell slots and class resources, half the hit dice, a level
+  of exhaustion less; one in 24 hours as before: a second sleep within the day passes its 8 hours
+  without them). The bed asks "Sleep for 8 hours, until 22:00?"; waking, the hero reads how long
+  they slept ("You slept 8 hours.", "You feel rested." only when the rest counted). A bed's
+  *Furniture* has the switch **Long rest (8 hours)** (`UseSpot::long_rest`, on by default, also for
+  beds saved before): off, the bed sleeps until its *Sleep until* hour as before. Every bed of the
+  example and the starter library is a long rest.
 - **A fallback font no longer redraws the Latin text:** a game that added a CJK font only as a
   fallback (for its Korean, say) drew every text in that font, since it has Latin letters too. A
   role without a font of the project now keeps its built-in font for what that has and takes the

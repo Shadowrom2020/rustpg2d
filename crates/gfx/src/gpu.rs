@@ -113,6 +113,10 @@ pub fn headless_device() -> Result<(wgpu::Device, wgpu::Queue), Error> {
 /// too: the editor's tests give egui's renderer the device the engine draws with).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue), Error> {
+    // One at a time: the Vulkan loader crashes (a segfault in `vkEnumerateInstanceExtensionProperties`) when several
+    // threads make their first instance at once, as the tests of one binary do.
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
     pollster::block_on(async {
         let adapter = adapter(&instance, None).await?;

@@ -233,7 +233,7 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   actions that are bonus actions. The
   line above the bar shows the movement left and whether the action, the bonus action and your
   **reaction** (an opportunity attack) are still free.
-- **End the turn** with Space or *End turn*. Esc or a right-click cancels an aimed action.
+- **End the turn** with Space or *End turn*. A right-click cancels an aimed action.
 
 The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) +5 = 19 vs AC 15:
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice

@@ -848,18 +848,16 @@ impl Bundle {
                 report.files.push(rel.clone());
             }
         }
-        let file_of = |a: &AssetRef| match a.0 {
-            RefKind::Sheet => self.db.sheet(&a.1).map(|d| d.image.clone()),
-            RefKind::Sound => self.db.sounds.iter().find(|d| d.id == a.1).map(|d| d.file.clone()),
-            RefKind::Model => self.db.model(&a.1).map(|d| d.file.clone()),
-            RefKind::Material => self.db.material(&a.1).map(|d| d.texture.clone()),
-            RefKind::Font => self.db.font(&a.1).map(|d| d.file.clone()),
-            _ => None,
+        // (An asset with a file of its own written here counts as replaced. Only the main file
+        // of a model, as before: its clips are its own business.)
+        let file_changed = |a: &AssetRef, written: &[String]| match a.0 {
+            RefKind::Model => self.db.model(&a.1).is_some_and(|d| written.contains(&d.file)),
+            _ => crate::starter_update::own_files(&self.db, a).iter().any(|f| written.contains(f)),
         };
         for a in all_assets(&self.db) {
             if !exists(db, &a) {
                 report.added.push(a.clone());
-            } else if same_def(db, &self.db, &a) && !file_of(&a).is_some_and(|f| report.files.contains(&f)) {
+            } else if same_def(db, &self.db, &a) && !file_changed(&a, &report.files) {
                 report.existing.push(a);
                 continue;
             } else {
@@ -937,7 +935,7 @@ impl Bundle {
         };
         self.db.sheets.iter_mut().for_each(|d| fix(&mut d.image));
         self.db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
-        self.db.materials.iter_mut().for_each(|d| fix(&mut d.texture));
+        self.db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
         self.db.models.iter_mut().for_each(|d| {
             fix(&mut d.file);
             d.clip_files.iter_mut().for_each(&fix);
@@ -1105,7 +1103,7 @@ fn files_of(db: &Database) -> BTreeSet<String> {
 /// Every file the assets of `db` use: sheet images, material textures, sound files,
 /// model files and their clip files, items' 3D models, font files and their licences.
 pub fn asset_files(db: &Database) -> Vec<String> {
-    let images = db.sheets.iter().map(|d| d.image.clone()).chain(db.materials.iter().map(|d| d.texture.clone()));
+    let images = db.sheets.iter().map(|d| d.image.clone()).chain(db.materials.iter().flat_map(|d| d.files().into_iter().cloned()));
     let models = db.models.iter().flat_map(|d| std::iter::once(d.file.clone()).chain(d.clip_paths().cloned()));
     let items = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| m.file.clone()));
     let fonts = db.fonts.iter().flat_map(|d| [d.file.clone(), d.license.clone()]).filter(|f| !f.is_empty());

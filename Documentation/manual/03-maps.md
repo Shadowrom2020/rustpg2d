@@ -54,7 +54,11 @@ edges:
   are round already, so this is for paved and woven ground;
 - the material with the higher **priority** is drawn over the other where they meet (water over
   sand over grass), and a **rim** draws a fringe just outside a material's edge (the band of wet
-  earth round the starter library's water);
+  earth round the starter library's water), and a **shore fade** turns a material toward a colour for a
+  few tiles inside its border (the water's shallows, lighter and greener toward the land);
+- a **second texture** in soft patches and a large **detail picture** of light and dark keep a big
+  meadow or beach from showing its texture's repeat (the starter library's grass, meadow, sand and
+  dirt, the example's village and harbour);
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.

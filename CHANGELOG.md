@@ -218,6 +218,18 @@ own, both are released as 0.40.0.
   07:00?* counted their hours when the question was asked, and the minutes it stood open (the clock
   runs meanwhile) came on top: the hero woke a few minutes late. The wake-up is fixed when the
   bed asks, to the minute the question names.
+- **Large grounds without a visible repeat, and shallows** (two new ground material options, both
+  optional, a material without them looks as before): a **second texture** mixed into the first in
+  soft patches that wander over the ground (*Patch size* in tiles, *Second texture's share*), and a
+  grey **detail picture** multiplied over it very large (*Detail size* in tiles; mid grey changes
+  nothing); and a **shore fade**: near its border with other ground a material turns toward a
+  colour, fading out over a width in tiles (*Strength* at the border), smoothly along the painted
+  shoreline, strongest at the border and falling off quickly (a narrow brook keeps a deep middle),
+  in the game, the web game and the editor's map view while painting. A material that **lies over
+  its neighbours** (a deck, a pier, a bridge) is no border for them: the water along a pier stays
+  deep. The starter library's and the example's grass, meadow and sand have slightly drier or
+  warmer patches and the detail picture (dirt the detail picture), their water lighter and greener
+  for two tiles toward the shore, and the plank deck lies over its neighbours.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
@@ -307,6 +319,21 @@ own, both are released as 0.40.0.
   bookshelf, windows, stairs down) and lived in by Aurelian (an elf, a new placed character with
   three lines about the tower). Its props are `wizard_tower`, `wizard_tower_room` and
   `wizard_tower_upper_room`; German complete.
+
+- **The painted world, adopted from the look study:** the village chapel's stained glass is more
+  saturated and glows in colour at dusk and at night (the window picture and the glass of
+  `window_stained_glass`, which now has glowing glass at dusk and night); water is lighter and bluer
+  with a teal rim (halfway to the study's strength); the plank deck of jetties and bridges is lighter
+  and warmer, told from the forest path; the old mine's depths (darkness 0.78 to 0.55) and the
+  forest (0.8 to 0.6) are readable at night; and about three of ten panels of the timber frame,
+  plaster and grey stone walls of the interiors and the village's east wall show their other picture
+  (the props `timber_frame_thin_b`, `timber_frame_thin_side_b`, `plaster_panel_thin_b`,
+  `plaster_panel_thin_side_b`, `grey_stone_wall_thin_b`, `grey_stone_wall_thin_side_b`,
+  `grey_stone_wall_b`), in the example and the starter library; German complete.
+- **A day lasts three hours:** the example's *Day length* is 180 real minutes (it was 24): a game hour
+  takes 7.5 real minutes, so the sun, the shops' hours and the villagers' day move slowly enough to
+  play through. A new game's default stays 24 minutes; the starter library's project is unchanged. The stalls that fill
+  up by the day hold more for it: Finn brings five trout a day (up to twelve), Bram bakes four apple pies (up to ten).
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,

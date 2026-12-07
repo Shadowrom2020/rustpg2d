@@ -131,10 +131,18 @@ lighting, fog, weather, parallax). The **painted ground** (`ground.rs`): `Map.gr
 32×32-tile chunks, one byte per
 8 px cell = a slot in `Map.materials` plus one (0 = none), a uniform chunk stored as one value;
 `MaterialDef`s (`defs/materials.ron`) say how a material looks and walks. `render/ground.rs` draws
-it every frame with a WGSL shader kept to what WebGL 2 can do (per chunk a 130 × 130 cell texture
-with a border of the neighbours' cells, the materials' textures in one atlas, no texture arrays,
-the per-material table in a 128 × 4 texture; edges from bilinear
-coverage of the cell centres, warped by noise and snapped to the art's pixels when crisp). The
+it every frame with a WGSL shader kept to what WebGL 2 can do (per chunk a 132 × 132 cell texture
+with a border of two of the neighbours' cells, the materials' textures, second textures and detail
+pictures in one atlas, no texture arrays, the per-material table in a 128 × 16 texture; edges from
+B-spline coverage of the cell centres, warped by noise). A material's *shore fade* needs each
+cell's distance to the material's border: it is found on the CPU when a chunk's cell texture is
+made (`ground::distances_inside`, an exact Euclidean distance transform over the cell texture and
+the shore's reach round it, so neighbouring chunks agree to the cell and no seam shows) and kept in
+the texture's green channel in quarter cells, smoothed in the shader by the same B-spline weights
+as the edges. Cells of a material that *lies over its neighbours* (a deck) count as inside for
+the transform and carry its distance, so a pier is no shore. A chunk's texture is made again when it or a neighbour is painted (the editor's
+strokes) and when a shore's reach or a material's *lies over* changes; no map data or format changed for it, and chunks of
+open water all round take the whole reach without the transform. The
 runtime collides hitboxes with the cells and plans routes on tiles blocked by half their cells
 (`MaterialTable`). A zone may be round (`Zone.shape`, 0.38: the ellipse in its rectangle, written
 into the map's RON part only when round, so no format changed): entering and leaving, spawners'

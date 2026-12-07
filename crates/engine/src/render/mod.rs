@@ -131,6 +131,9 @@ pub struct Assets {
     /// Animation frames of each material's texture (side by side; 1 = still): pictures of a
     /// material show the first.
     pub material_frames: HashMap<String, u32>,
+    /// The materials' second textures and detail pictures ([`crate::ground::MaterialDef::second_texture`],
+    /// `detail`), by their files (the ground renderer packs them into its atlas too).
+    pub ground_pictures: HashMap<String, Image>,
     /// Changes with every load (renderers rebuild what they made from the images).
     pub generation: u64,
     pub errors: Vec<String>,
@@ -248,7 +251,7 @@ impl Assets {
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
     }
 
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
@@ -300,6 +303,17 @@ impl Assets {
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             materials.insert(def.id.clone(), image);
         }
+        // Their second textures and detail pictures, each file once.
+        let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        let decoded = loading::run_side_by_side(&extra_files, threads, &|file| {
+            let mut errors = Vec::new();
+            (load_image(project, file, &mut errors), errors)
+        });
+        let mut ground_pictures = HashMap::new();
+        for (file, (image, errs)) in extra_files.into_iter().zip(decoded) {
+            errors.extend(errs);
+            ground_pictures.insert(file, image);
+        }
         watch.step("load", "materials", &format!("n={}", materials.len()));
         for e in &errors {
             eprintln!("[assets] {e}");
@@ -307,7 +321,7 @@ impl Assets {
         let generation = next_generation();
         let models = models();
         errors.extend(models.errors.iter().cloned());
-        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models, lit_sheets: Default::default() }
+        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, ground_pictures, generation, errors, models, lit_sheets: Default::default() }
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -334,6 +348,10 @@ impl Assets {
             self.material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
             self.material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             self.materials.insert(def.id.clone(), image);
+        }
+        for file in [&def.second_texture, &def.detail].into_iter().filter(|f| !f.is_empty()) {
+            let image = load_image(project, file, &mut errors);
+            self.ground_pictures.insert(file.clone(), image);
         }
         self.generation = next_generation();
         for e in &errors {

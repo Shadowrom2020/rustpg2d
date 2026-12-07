@@ -141,10 +141,13 @@ crates/engine/src/      library: everything shared by game and editor
                         poses_report; ModelDef in defs/models.ron, Appearance.model
   ground.rs             painted ground: MaterialDef (defs/materials.ron), Ground = chunked 8 px cells (a
                         map material slot + 1), brushes (paint_circle / line / flood_fill, paint_ellipse with rings, smooth), MaterialTable
-                        (walking per cell, tiles blocked when half their cells are, footsteps);
+                        (walking per cell, tiles blocked when half their cells are, footsteps), Shore and
+                        distances_inside (a cell's distance to its material's border, for the shore fade);
                         render/ground.rs draws it with a WGSL shader (cell textures with two cells of
                         border, an atlas of slots sized per material with mipmaps, the material table
-                        texture, MaterialDef::texels, filtered wrap sampling, anti-tiling, wide soft
+                        texture, MaterialDef::texels, filtered wrap sampling, anti-tiling, the second texture in
+                        patches and the detail picture (`Assets::ground_pictures`), the shore fade from the
+                        cell textures' green channel, wide soft
                         edges over 4 x 4 cells, straight edges, round hard edges over 5 x 5, rims, flow); its
                         functions are ground_wgsl!, shared with the 3D scene's terrain (scene_ground = the chunks
                         in view, the atlas, the table, the noise: SceneGround)

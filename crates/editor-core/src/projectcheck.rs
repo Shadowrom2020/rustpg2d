@@ -80,7 +80,7 @@ impl Workspace {
         let models = db.models.iter().flat_map(|d| std::iter::once(&d.file).chain(d.clip_paths()));
         let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| &m.file));
         let fonts = cfg.fonts.ids().filter_map(|id| db.font(id)).flat_map(|d| std::iter::once(&d.file).chain((!d.license.is_empty()).then_some(&d.license)));
-        let named = db.sheets.iter().map(|d| &d.image).chain(db.materials.iter().map(|d| &d.texture)).chain(db.sounds.iter().map(|d| &d.file)).chain(models).chain(item_models).chain(fonts);
+        let named = db.sheets.iter().map(|d| &d.image).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())))).chain(db.sounds.iter().map(|d| &d.file)).chain(models).chain(item_models).chain(fonts);
         CheckKey {
             config: ron::to_string(cfg).unwrap_or_default(),
             start,

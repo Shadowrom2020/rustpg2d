@@ -74,6 +74,31 @@ pub struct Rim {
     pub width: u8,
 }
 
+/// A colour a material turns toward near its border with other ground, fading out over a few
+/// tiles into the open (water lighter and greener in its shallows, lava cooler at its banks).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Shore {
+    /// The colour at the border.
+    pub color: [u8; 3],
+    /// How far from the border the colour fades out, in tiles (up to 15).
+    pub width: f32,
+    /// How far the material turns toward the colour right at the border: 0 = not at all, 1 = all
+    /// the way (its own picture no longer shows there).
+    pub strength: f32,
+}
+
+impl Default for Shore {
+    fn default() -> Self {
+        Shore { color: [128, 160, 150], width: 3.0, strength: 0.5 }
+    }
+}
+
+/// The farthest a [`Shore`] reaches, in tiles (the cell textures keep the distance to the border
+/// in quarter cells, a byte).
+pub const SHORE_MAX_TILES: f32 = 15.0;
+
 /// A ground material.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -119,6 +144,55 @@ pub struct MaterialDef {
     /// (nothing drawn), a floor laid along the cells; everything else is plain paper.
     #[serde(skip_serializing_if = "MapKind::is_auto")]
     pub map_kind: MapKind,
+    /// A second seamless picture mixed into the first in soft patches that wander over the ground
+    /// (dry grass among green, damp sand among dry), so a large area doesn't show the first
+    /// picture's repeat. It covers as much ground as one repeat of the first picture (a smaller
+    /// file is drawn coarser). Empty = none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub second_texture: String,
+    /// How large the second picture's patches are: about one patch and one gap across this many
+    /// tiles.
+    #[serde(skip_serializing_if = "is_patch_default")]
+    pub patch_size: f32,
+    /// How much of the ground the second picture takes: 0 = none, 0.5 = about half of it, in
+    /// patches, 1 = all of it.
+    #[serde(skip_serializing_if = "is_half")]
+    pub second_share: f32,
+    /// A grey picture laid over the ground very large and multiplied in: mid grey changes
+    /// nothing, lighter parts brighten the ground and darker ones darken it. Slow changes of light
+    /// and dark that hide the repeat (a soft, cloudy picture that joins itself at its edges).
+    /// Empty = none.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub detail: String,
+    /// How many tiles the detail picture covers along its side.
+    #[serde(skip_serializing_if = "is_detail_default")]
+    pub detail_size: f32,
+    /// A colour the material turns toward near its border with other ground, fading out into the
+    /// open (shallows: water lighter and greener toward the land, deep in the middle). Not drawn
+    /// over the rim, which stays a thin band outside the edge.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shore: Option<Shore>,
+    /// Lies over the ground beside it (a deck, a pier, a bridge): the shore fades of the materials
+    /// round it go on under it as if it weren't there, so water stays deep along a pier.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lies_over: bool,
+}
+
+/// [`MaterialDef::patch_size`]'s default.
+pub const PATCH_SIZE: f32 = 8.0;
+/// [`MaterialDef::detail_size`]'s default.
+pub const DETAIL_SIZE: f32 = 16.0;
+
+fn is_patch_default(n: &f32) -> bool {
+    *n == PATCH_SIZE
+}
+
+fn is_detail_default(n: &f32) -> bool {
+    *n == DETAIL_SIZE
+}
+
+fn is_half(n: &f32) -> bool {
+    *n == 0.5
 }
 
 /// What a ground material is on a map drawn in ink ([`MaterialDef::map_kind`]). New kinds go at the end.
@@ -237,6 +311,13 @@ impl Default for MaterialDef {
             fps: 0.0,
             difficult: false,
             map_kind: MapKind::Auto,
+            second_texture: String::new(),
+            patch_size: PATCH_SIZE,
+            second_share: 0.5,
+            detail: String::new(),
+            detail_size: DETAIL_SIZE,
+            shore: None,
+            lies_over: false,
         }
     }
 }
@@ -245,6 +326,117 @@ impl MaterialDef {
     /// The editor's "+ New" value.
     pub fn fresh(id: &str) -> Self {
         MaterialDef { id: id.to_string(), name: "New material".into(), ..Default::default() }
+    }
+
+    /// The files it names (its texture, the second texture, the detail picture), those given.
+    pub fn files(&self) -> Vec<&String> {
+        [&self.texture, &self.second_texture, &self.detail].into_iter().filter(|f| !f.is_empty()).collect()
+    }
+
+    /// [`MaterialDef::files`] to change (paths moved), empty ones too.
+    pub fn files_mut(&mut self) -> [&mut String; 3] {
+        [&mut self.texture, &mut self.second_texture, &mut self.detail]
+    }
+
+    /// How many cells from its border its [`Shore`] reaches (0 = none): the distances the
+    /// ground's cell textures keep for it.
+    pub fn shore_cells(&self) -> u8 {
+        match self.shore {
+            Some(s) if s.width > 0.0 && s.strength > 0.0 => ((s.width.min(SHORE_MAX_TILES) * CELLS as f32).ceil() as u8).saturating_add(1),
+            _ => 0,
+        }
+    }
+}
+
+/// How far each cell of the `w` x `h` cells from (`x0`, `y0`) lies inside material `v`: from its
+/// middle to the nearest edge of a cell of anything else, in cells, at most `reach` (0 for cells
+/// that aren't `v`). Cells whose value `over` says lies over its neighbours (a deck, a bridge:
+/// [`MaterialDef::lies_over`]) count as `v` going on under them, and get their distance too. Past
+/// the map's edge its edge cells go on (as the ground is drawn). Exact (Euclidean, over every cell
+/// within `reach`), so the same cell gets the same distance whichever part of the map it is asked
+/// with: the shore's fade has no seams where chunks meet.
+pub fn distances_inside(g: &Ground, v: u8, (x0, y0): (i32, i32), (w, h): (u32, u32), reach: u32, over: &dyn Fn(u8) -> bool) -> Vec<f32> {
+    let (gw, gh) = g.size();
+    if gw == 0 || gh == 0 {
+        return vec![0.0; (w * h) as usize];
+    }
+    let r = reach as i32;
+    let (ww, wh) = (w as i32 + 2 * r, h as i32 + 2 * r);
+    let at = |x: i32, y: i32| g.get((x0 - r + x).clamp(0, gw as i32 - 1), (y0 - r + y).clamp(0, gh as i32 - 1));
+    // Squared distances to the nearest other cell (Felzenszwalb and Huttenlocher's two passes of
+    // lower envelopes of parabolas): along the rows, then along the columns.
+    const FAR: f32 = 1e12;
+    let mut f = vec![FAR; (ww * wh) as usize];
+    for y in 0..wh {
+        for x in 0..ww {
+            let c = at(x, y);
+            if c != v && !over(c) {
+                f[(y * ww + x) as usize] = 0.0;
+            }
+        }
+    }
+    let n = ww.max(wh) as usize;
+    let (mut line, mut out, mut hull, mut cuts) = (vec![0f32; n], vec![0f32; n], vec![0usize; n], vec![0f32; n + 1]);
+    let mut pass = |f: &mut [f32], len: usize, idx: &dyn Fn(usize) -> usize| {
+        for i in 0..len {
+            line[i] = f[idx(i)];
+        }
+        envelope(&line[..len], &mut out[..len], &mut hull, &mut cuts);
+        for i in 0..len {
+            f[idx(i)] = out[i];
+        }
+    };
+    for y in 0..wh as usize {
+        pass(&mut f, ww as usize, &|x| y * ww as usize + x);
+    }
+    for x in 0..ww as usize {
+        pass(&mut f, wh as usize, &|y| y * ww as usize + x);
+    }
+    let mut d = vec![0f32; (w * h) as usize];
+    for y in 0..h as i32 {
+        for x in 0..w as i32 {
+            let i = ((y + r) * ww + x + r) as usize;
+            if f[i] > 0.0 {
+                d[(y * w as i32 + x) as usize] = (f[i].sqrt() - 0.5).clamp(0.0, reach as f32);
+            }
+        }
+    }
+    d
+}
+
+/// The one-dimensional squared distance transform of `f` into `d` (`hull`, `cuts`: room for the
+/// lower envelope, `f.len()` and one more).
+fn envelope(f: &[f32], d: &mut [f32], hull: &mut [usize], cuts: &mut [f32]) {
+    let n = f.len();
+    if n == 0 {
+        return;
+    }
+    let mut k = 0usize;
+    hull[0] = 0;
+    cuts[0] = f32::NEG_INFINITY;
+    cuts[1] = f32::INFINITY;
+    for q in 1..n {
+        let fq = f[q] + (q * q) as f32;
+        let cut = |p: usize| (fq - (f[p] + (p * p) as f32)) / (2.0 * (q - p) as f32);
+        let mut s = cut(hull[k]);
+        // (cuts[0] is minus infinity: this stops at the first parabola.)
+        while s <= cuts[k] {
+            k -= 1;
+            s = cut(hull[k]);
+        }
+        k += 1;
+        hull[k] = q;
+        cuts[k] = s;
+        cuts[k + 1] = f32::INFINITY;
+    }
+    let mut k = 0usize;
+    for (q, out) in d.iter_mut().enumerate() {
+        while cuts[k + 1] < q as f32 {
+            k += 1;
+        }
+        let p = hull[k];
+        let dq = q as f32 - p as f32;
+        *out = dq * dq + f[p];
     }
 }
 
@@ -842,6 +1034,100 @@ mod tests {
         }
         assert!(walls > CHUNK_SIZE * CHUNK_SIZE && walls < n as u32, "a mix of blocked and free tiles: {walls}");
         assert!(!solid[(map.width + 1) as usize], "painted walkable stays free");
+    }
+
+    /// The distance of a cell inside a material to its border is the one found by looking at every
+    /// other cell, capped at the reach, the same whichever window it is asked with (chunks meet
+    /// without seams), and none outside the material; past the map's edge the material goes on.
+    #[test]
+    fn distances_inside_are_exact_and_the_same_from_every_window() {
+        let mut g = Ground::new(24, 20);
+        g.fill(1);
+        g.paint_ellipse((380.0, 300.0), 260.0, 170.0, None, 2);
+        g.paint_circle((330.0, 260.0), 20.0, 1);
+        g.paint_rect((0.0, 0.0), (90.0, 639.0), 2);
+        let (gw, gh) = g.size();
+        let reach = 13u32;
+        let slowly = |x: i32, y: i32| -> f32 {
+            if g.get(x, y) != 2 {
+                return 0.0;
+            }
+            let mut best = f32::MAX;
+            for yy in y - reach as i32 - 1..=y + reach as i32 + 1 {
+                for xx in x - reach as i32 - 1..=x + reach as i32 + 1 {
+                    if g.get(xx.clamp(0, gw as i32 - 1), yy.clamp(0, gh as i32 - 1)) != 2 {
+                        best = best.min((((xx - x).pow(2) + (yy - y).pow(2)) as f32).sqrt());
+                    }
+                }
+            }
+            (best - 0.5).clamp(0.0, reach as f32)
+        };
+        let whole = distances_inside(&g, 2, (0, 0), (gw, gh), reach, &|_| false);
+        for y in 0..gh as i32 {
+            for x in 0..gw as i32 {
+                let d = whole[(y * gw as i32 + x) as usize];
+                assert!((d - slowly(x, y)).abs() < 1e-3, "cell {x},{y}: {d} against {}", slowly(x, y));
+            }
+        }
+        // A window elsewhere (reaching past the map's edge) finds the same distances.
+        let (x0, y0, w, h) = (-3, 37, 40u32, 30u32);
+        let part = distances_inside(&g, 2, (x0, y0), (w, h), reach, &|_| false);
+        for y in 0..h as i32 {
+            for x in 0..w as i32 {
+                let (cx, cy) = (x0 + x, y0 + y);
+                if cx < 0 || cy < 0 || cx >= gw as i32 || cy >= gh as i32 {
+                    continue;
+                }
+                assert!((part[(y * w as i32 + x) as usize] - whole[(cy * gw as i32 + cx) as usize]).abs() < 1e-3, "cell {cx},{cy}");
+            }
+        }
+        // The deep middle is capped at the reach; the cells along the left edge of the map, inside
+        // the band of material 2 there, see no border past the edge.
+        assert!(whole.contains(&(reach as f32)));
+        assert!(whole[(10 * gw) as usize] > 5.0, "no border at the map's edge");
+        assert_eq!(whole[(5 * gw + 60) as usize], 0.0, "grass has no distance");
+    }
+
+    /// A deck over water (a material that lies over its neighbours) is no border: the water beside
+    /// it is as far from the shore as without it, the deck's cells get the water's distance, and a
+    /// deck reaching the land still meets it there.
+    #[test]
+    fn a_deck_over_water_is_no_border() {
+        let mut g = Ground::new(12, 12);
+        g.fill(1);
+        g.paint_rect((0.0, 0.0), (383.0, 95.0), 2);
+        // Water below the shore (rows 12..), a deck strip from the shore into it (columns 20..24).
+        g.paint_rect((0.0, 96.0), (383.0, 383.0), 1);
+        g.paint_rect((160.0, 96.0), (199.0, 300.0), 3);
+        let (gw, gh) = g.size();
+        let reach = 20;
+        let plain = distances_inside(&g, 1, (0, 0), (gw, gh), reach, &|_| false);
+        let over = distances_inside(&g, 1, (0, 0), (gw, gh), reach, &|c| c == 3);
+        let at = |d: &[f32], x: u32, y: u32| d[(y * gw + x) as usize];
+        // Beside the deck: without the option the deck is a border, with it only the shore is.
+        assert!(at(&plain, 18, 30) < 2.0, "{}", at(&plain, 18, 30));
+        assert!((at(&over, 18, 30) - (30.0 - 12.0 + 0.5)).abs() < 1e-3, "{}", at(&over, 18, 30));
+        // Water far from both: the same.
+        assert_eq!(at(&plain, 5, 20), at(&over, 5, 20));
+        // The deck's cells take the water's distance; next to the shore it is near.
+        assert!((at(&over, 22, 30) - 18.5).abs() < 1e-3 && at(&over, 22, 12) < 1.0);
+        assert_eq!(at(&plain, 22, 30), 0.0, "a deck without the option has none");
+        // The same from another window (chunks agree).
+        let part = distances_inside(&g, 1, (10, 20), (20, 20), reach, &|c| c == 3);
+        assert!((0..20).all(|y| (0..20).all(|x| (part[(y * 20 + x) as usize] - at(&over, x + 10, y + 20)).abs() < 1e-3)));
+    }
+
+    /// A material's fade reaches its width in cells and a little more; none without a shore.
+    #[test]
+    fn a_shore_reaches_its_width() {
+        let mut m = MaterialDef::fresh("water");
+        assert_eq!(m.shore_cells(), 0);
+        m.shore = Some(Shore { width: 3.0, ..Default::default() });
+        assert_eq!(m.shore_cells(), 13);
+        m.shore = Some(Shore { width: 99.0, ..Default::default() });
+        assert!(m.shore_cells() as f32 * 4.0 <= 255.0, "the cell textures keep it in a byte");
+        m.shore = Some(Shore { strength: 0.0, ..Default::default() });
+        assert_eq!(m.shore_cells(), 0);
     }
 
     #[test]

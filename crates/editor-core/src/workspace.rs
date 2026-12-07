@@ -164,7 +164,7 @@ pub struct Workspace {
 
 /// Empty assets: no textures.
 fn no_assets() -> Assets {
-    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default() }
+    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default() }
 }
 
 impl Workspace {

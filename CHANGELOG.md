@@ -208,6 +208,9 @@ own, both are released as 0.40.0.
 - **Esc breaks the aim in a fight:** while choosing a target or a tile for an attack, a spell or a class
   action Esc cancels the aim and no longer opens the pause menu on top of it (the aim stayed); Esc with
   nothing aimed opens the menu as before.
+- **The fishing window's hint no longer overlaps its bars:** while reeling in, the hint line sat on the
+  *Reeled* bar; the panel is laid out from the frame's inset and the hint's measured lines (it grows
+  by a line when a translation wraps).
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

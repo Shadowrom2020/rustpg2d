@@ -12,7 +12,7 @@
 #           (--no-title --map house: map=house, hp=Some(), its picture (`shot`) not one colour;
 #   editor  the agent server without a window (--headless --mcp): initialize, the tools, a picture
 #           of the village drawn off screen (screenshot_map) not one colour; the editor's window
-#           (RUSTPG2D_STUDIO_SCRIPT) opening the village: status focus=map:village, its picture not
+#           (RUSTPG_STUDIO_SCRIPT) opening the village: status focus=map:village, its picture not
 #           one colour, a clean exit;
 #   web     the editor's Publishing page exports the example for the web, a local web server serves
 #           it, BROWSER (Chrome / Chromium / Brave, headless, SwiftShader's WebGL) opens it with
@@ -25,7 +25,7 @@
 #   server takes PORT+1), LIMIT (seconds per run, default 240), BROWSER (for CHECKS=web).
 # Needs curl and Python 3 (reads the pictures; standard library only). Prints PASS / FAIL lines as
 # smoke.sh does and exits with 1 when a check failed.
-# Without a graphics card set RUSTPG2D_ALLOW_SOFTWARE=1 (a software renderer is refused otherwise:
+# Without a graphics card set RUSTPG_ALLOW_SOFTWARE=1 (a software renderer is refused otherwise:
 # players get a message, never a slow game): Xvfb on Linux (set here), WARP on Windows' runners.
 # (Written for bash 3.2 too, macOS's own: an empty array is expanded as ${X[@]+"${X[@]}"}.)
 set -uo pipefail
@@ -35,7 +35,7 @@ EXAMPLE=${EXAMPLE:-}
 CHECKS=${CHECKS:-game editor}
 PORT=${PORT:-7745}
 LIMIT=${LIMIT:-240}
-WORK=${WORK:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rustpg2d-package-smoke}
+WORK=${WORK:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rustpg-package-smoke}
 
 win=
 case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) win=1 ;; esac
@@ -111,20 +111,20 @@ top = colours.most_common(1)[0][1] / total
 print('%dx%d, %d colours, the commonest on %.1f %% of the pixels' % (w, h, len(colours), top * 100))
 sys.exit(0 if len(colours) >= 8 and top <= 0.97 else 1)
 EOF
-# Scratch settings, editor configuration and asset library; RUSTPG2D_REPO=0: never the repository's
+# Scratch settings, editor configuration and asset library; RUSTPG_REPO=0: never the repository's
 # example or starter library. HOME too where the programs read it (not on Windows).
-export RUSTPG2D_MUTE=1 RUSTPG2D_SETTINGS_DIR=$WORK/settings RUSTPG2D_EDITOR_CONFIG=$WORK/cfg RUSTPG2D_LIBRARY=$WORK/lib RUSTPG2D_REPO=0 RUSTPG2D_FOLDER_PROJECTS=1
+export RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR=$WORK/settings RUSTPG_EDITOR_CONFIG=$WORK/cfg RUSTPG_LIBRARY=$WORK/lib RUSTPG_REPO=0 RUSTPG_FOLDER_PROJECTS=1
 # What the game draws with ([gfx] line in the logs).
-export RUSTPG2D_GFX_INFO=1
+export RUSTPG_GFX_INFO=1
 [ -z "$win" ] && export HOME=$WORK/home XDG_CONFIG_HOME=$WORK/home/.config XDG_DATA_HOME=$WORK/home/.local/share XDG_CACHE_HOME=$WORK/home/.cache
 
 X=()
 if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xvfb-run > /dev/null; then
   X=(xvfb-run -a -s "-screen 0 1280x720x24")
   # No graphics card under Xvfb: the software renderer (lavapipe) is fine for a test.
-  export RUSTPG2D_ALLOW_SOFTWARE=1
+  export RUSTPG_ALLOW_SOFTWARE=1
 fi
-echo "package smoke on $(uname -s) $(uname -m): checks [$CHECKS], work in $WORK${RUSTPG2D_ALLOW_SOFTWARE:+, software renderers allowed}"
+echo "package smoke on $(uname -s) $(uname -m): checks [$CHECKS], work in $WORK${RUSTPG_ALLOW_SOFTWARE:+, software renderers allowed}"
 
 # limit SECS COMMAND...: runs COMMAND, stopped after SECS (exit code 124 or above 128): GNU timeout
 # on Linux and in Git Bash, Perl's alarm on macOS (no timeout there), else a watchdog.
@@ -191,7 +191,7 @@ if want game; then
     game() {
       local log=$1 script=$2
       shift 2
-      (RUSTPG2D_AUTOPLAY="$script" limit "$LIMIT" ${X[@]+"${X[@]}"} "$GAME" "$WORK/proj" "$@" 2>&1; echo "[exit] $?") | tr -d '\r' > "$log"
+      (RUSTPG_AUTOPLAY="$script" limit "$LIMIT" ${X[@]+"${X[@]}"} "$GAME" "$WORK/proj" "$@" 2>&1; echo "[exit] $?") | tr -d '\r' > "$log"
     }
     game "$WORK/game-title.log" "wait 2; status; quit"
     grep '^\[gfx\]' "$WORK/game-title.log" | head -1
@@ -223,7 +223,7 @@ if want editor; then
         -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"package-smoke","version":"0"}}}' && break
       sleep 1
     done
-    if grep -q '"serverInfo":{"name":"rustpg2d-editor"' "$WORK/mcp-init.txt" 2> /dev/null; then
+    if grep -q '"serverInfo":{"name":"rustpg-editor"' "$WORK/mcp-init.txt" 2> /dev/null; then
       echo "PASS the editor's agent server answers"
       SID=$(grep -i '^mcp-session-id:' "$WORK/mcp-headers.txt" | tr -d '\r' | cut -d' ' -f2)
       mcp '{"jsonrpc":"2.0","method":"notifications/initialized"}' > /dev/null
@@ -262,7 +262,7 @@ EOF
 
     # The editor's window: the scratch project, the village's map, a picture of the window.
     # (The picture is taken with the next frame, which a software renderer may need seconds for: Windows' runner once quit before it.)
-    (RUSTPG2D_STUDIO_SCRIPT="wait 3; map.open village; wait 2; status; shot $WORK/editor-window.png; wait 10; quit" limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/editor-window.log"
+    (RUSTPG_STUDIO_SCRIPT="wait 3; map.open village; wait 2; status; shot $WORK/editor-window.png; wait 10; quit" limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/editor-window.log"
     expect "the editor's window opens a map" "$(grep '^\[status\]' "$WORK/editor-window.log" | tail -1)" "focus=map:village" "map=village" || tail -20 "$WORK/editor-window.log"
     picture "the editor's window" "$WORK/editor-window.png"
     expect "the editor quits cleanly" "$(grep '^\[exit\]' "$WORK/editor-window.log")" "[exit] 0"
@@ -283,7 +283,7 @@ if want web; then
     EDITOR=$(native "$EDITOR")
     # Exported by the editor's Publishing page: the web game alone.
     cp -R "$WORK/proj" "$WORK/web-proj"
-    (RUSTPG2D_STUDIO_SCRIPT="wait 2; publish linux off; publish windows off; publish macos off; publish zip off; publish pack off; publish appimage off; publish flatpak off; publish web on; publish out $WORK/web-out; publish go; publish wait; status; quit" \
+    (RUSTPG_STUDIO_SCRIPT="wait 2; publish linux off; publish windows off; publish macos off; publish zip off; publish pack off; publish appimage off; publish flatpak off; publish web on; publish out $WORK/web-out; publish go; publish wait; status; quit" \
       limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/web-proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/web-export.log"
     page=$(find "$WORK/web-out" -name index.html 2> /dev/null | head -1)
     if ! expect "the editor exports the web game" "$(grep '^\[publish\]' "$WORK/web-export.log" | tail -1)" "result=done"; then

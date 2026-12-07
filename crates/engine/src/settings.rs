@@ -1,6 +1,6 @@
 //! Player options (graphics, sound, text): chosen in the game's Options menu and kept between
-//! sessions per game in `$XDG_CONFIG_HOME/rustpg2d/<game>/settings.ron` (`~/.config/...`;
-//! `$RUSTPG2D_SETTINGS_DIR` overrides the folder).
+//! sessions per game in `$XDG_CONFIG_HOME/rustpg/<game>/settings.ron` (`~/.config/...`;
+//! `$RUSTPG_SETTINGS_DIR` overrides the folder).
 
 use std::path::PathBuf;
 
@@ -148,12 +148,12 @@ impl Settings {
         if cfg!(target_arch = "wasm32") {
             return Some(PathBuf::from("settings").join(crate::release::slug(game_name)));
         }
-        if let Some(d) = std::env::var_os("RUSTPG2D_SETTINGS_DIR") {
+        if let Some(d) = std::env::var_os("RUSTPG_SETTINGS_DIR") {
             return Some(PathBuf::from(d).join(crate::release::slug(game_name)));
         }
         let base = crate::paths::config_base()?;
         let slug = crate::release::slug(game_name);
-        Some(base.join("rustpg2d").join(slug))
+        Some(crate::paths::own_folder(&base).join(slug))
     }
 
     /// The saved settings of a game (defaults if there are none or they can't be read).
@@ -244,7 +244,7 @@ mod tests {
         assert_eq!((s.show_fps, s.text_speed, s.text_size, s.language.as_deref()), (true, 2.0, 1, Some("de")));
         assert_eq!(s.keys.get("attack"), Some(&vec!["z".to_string()]));
         assert_eq!(s.plugin_keys.get("minimap/toggle").map(String::as_str), Some("alt+n"));
-        let path = std::env::temp_dir().join(format!("rustpg2d_settings_pad_{}/settings.ron", std::process::id()));
+        let path = std::env::temp_dir().join(format!("rustpg_settings_pad_{}/settings.ron", std::process::id()));
         crate::project::write_ron(&path, &s).unwrap();
         let written = std::fs::read_to_string(&path).unwrap();
         assert!(!written.contains("pad") && written.contains("\"attack\""), "{written}");
@@ -276,8 +276,8 @@ mod tests {
 
     #[test]
     fn round_trip_and_defaults() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_settings_{}", std::process::id()));
-        std::env::set_var("RUSTPG2D_SETTINGS_DIR", &dir);
+        let dir = std::env::temp_dir().join(format!("rustpg_settings_{}", std::process::id()));
+        std::env::set_var("RUSTPG_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
         let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, ..Default::default() };
         let path = s.save("My Game").unwrap();

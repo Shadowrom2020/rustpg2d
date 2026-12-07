@@ -2,11 +2,11 @@
 //! where the plain building's door would be), as for the same building unmirrored. The example's
 //! tavern, not square, with its decoration flipped in a scratch copy.
 
-use rustpg2d_engine::building::{Placed, SeenDoor, LIFT};
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::building::{Placed, SeenDoor, LIFT};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 
@@ -47,7 +47,7 @@ fn a_mirrored_buildings_door_is_where_it_is_drawn() {
     let (k, plain, feet, hitbox) = found.expect("the tavern's door");
     assert!((hitbox[0] - hitbox[1]).abs() > 16.0, "the tavern is not square: {hitbox:?}");
     map.decor[k].flip = true;
-    rustpg2d_engine::map::io::save(&map, &root.join("maps/village.map")).unwrap();
+    rustpg_engine::map::io::save(&map, &root.join("maps/village.map")).unwrap();
     // Mirrored about the middle of its footprint: x and y swapped.
     let middle = feet - vec2(0.0, hitbox[1] / 2.0);
     let swap = |p: Vec2| middle + vec2(p.y - middle.y, p.x - middle.x);

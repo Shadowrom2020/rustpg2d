@@ -12,8 +12,8 @@ use std::cell::RefCell;
 
 use eframe::egui;
 use gfx::input::Input;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 /// The size the line is drawn at (the lower part of a game's screen): shown smaller.
 const SIZE: (u32, u32) = (960, 240);
@@ -145,16 +145,16 @@ mod tests {
     }
 
     /// The preview's picture: the game's dialog box with the line in it, over a plain ground.
-    /// Needs a graphics adapter (skipped without one, unless `RUSTPG2D_GPU_TESTS=1`).
+    /// Needs a graphics adapter (skipped without one, unless `RUSTPG_GPU_TESTS=1`).
     #[test]
     fn the_line_is_drawn_by_the_games_own_dialog_box() {
-        let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+        let required = std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1");
         if let Err(e) = gfx::init_headless(1280, 720) {
-            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
-        let dir = std::env::temp_dir().join(format!("rustpg2d-dialogpreview-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-dialogpreview-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let project = Project::load(&dir).unwrap();
@@ -174,9 +174,9 @@ mod tests {
         // A question has its answers under it; a colour code colours the text (no braces shown).
         let question = draw("Elder", "Will you help?", Some(&["Yes".to_string(), "No".to_string()]));
         assert_ne!(question, line);
-        // (`RUSTPG2D_DIALOG_SHOT=FILE.png`: the question's picture, to look at.)
-        if let Some(path) = std::env::var_os("RUSTPG2D_DIALOG_SHOT") {
-            let _ = std::fs::write(path, rustpg2d_engine::imageio::Rgba { w: SIZE.0, h: SIZE.1, px: question.clone() }.encode().unwrap());
+        // (`RUSTPG_DIALOG_SHOT=FILE.png`: the question's picture, to look at.)
+        if let Some(path) = std::env::var_os("RUSTPG_DIALOG_SHOT") {
+            let _ = std::fs::write(path, rustpg_engine::imageio::Rgba { w: SIZE.0, h: SIZE.1, px: question.clone() }.encode().unwrap());
         }
         let red = |px: &[u8]| px.as_chunks::<4>().0.iter().filter(|p| p[0] > 180 && p[1] < 90 && p[2] < 90).count();
         let coloured = draw("Elder", "Beware the {c:#ff2020}red{/c} door.", None);

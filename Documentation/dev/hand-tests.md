@@ -12,9 +12,9 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 - [ ] **DirectX 12, the game:** the Windows zip unpacked on a machine with a
   real graphics card; the example from the title screen to the village, a fight, a save and its load.
   Look for: the same picture as on Linux (lights, shadows, see-through cover, the HUD's fonts), no
-  `[gfx]` warnings in a console run, `RUSTPG2D_GFX_INFO=1` naming the card and `Dx12`.
+  `[gfx]` warnings in a console run, `RUSTPG_GFX_INFO=1` naming the card and `Dx12`.
 - [ ] **DirectX 12, the editor and its kept pictures:** the editor opening the example's village and
-  its Play tab; `cargo test --workspace` with `RUSTPG2D_GPU_TESTS=1` on that machine (the kept
+  its Play tab; `cargo test --workspace` with `RUSTPG_GPU_TESTS=1` on that machine (the kept
   pictures, `crates/studio/tests/golden/`, `tests/golden/house.png`, compared on DirectX 12).
   Look for: every `[golden]` line within its tolerance.
 - [ ] **The message boxes:** a project made before 0.35 opened (`crates/engine/tests/fixtures/` has
@@ -37,7 +37,7 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 - [ ] **The same on a Mac** (the test Mac, CLAUDE.md *macOS*): the file dialogs, the CJK font search,
   an exported `.app` unpacked with `ditto -xk` and started from Finder, the loading report
-  (`RUSTPG2D_PERF=1`) against the Linux baselines. Look for: what the Windows lines look for; the
+  (`RUSTPG_PERF=1`) against the Linux baselines. Look for: what the Windows lines look for; the
   `.app` passing `codesign --verify --deep --strict`; the loading steps within twice Linux's.
 
 ## Sound by ear
@@ -65,7 +65,7 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
   onto the second monitor (with a real mouse), drawn on, dragged back; a drag that begins in a
   torn-off window (an asset from a torn-off Library tab onto a map in the main window). Look for: the
   window where it was let go, its content drawn at that monitor's scale, the drop arriving.
-- [ ] **Under Wayland:** the same with `RUSTPG2D_WAYLAND=1` on a Wayland desktop. Look for: what the
+- [ ] **Under Wayland:** the same with `RUSTPG_WAYLAND=1` on a Wayland desktop. Look for: what the
   line above looks for; the windows' titles and the clipboard working.
 - [ ] **On Windows and macOS:** the same on both. Look for: what the first line looks for.
 

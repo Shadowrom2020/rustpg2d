@@ -397,7 +397,7 @@ thread_local! {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     /// Documents by name, as the window resolves them (here: any map or item).
     fn resolve(name: &str) -> Option<Tab> {

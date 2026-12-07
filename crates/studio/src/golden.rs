@@ -1,7 +1,7 @@
 //! Pictures compared with kept ones, `tests/golden/NAME.png` (the tests' own: the map canvas, the
 //! main screens of `snapshots.rs`).
 //!
-//! - `RUSTPG2D_BLESS=1` writes the kept picture anew (look at it before committing it).
+//! - `RUSTPG_BLESS=1` writes the kept picture anew (look at it before committing it).
 //! - A picture that differs too much is written beside the kept one as `NAME.new.png`, with
 //!   `NAME.diff.png` (the kept picture greyed, what differs in red); both are git-ignored and the
 //!   failure names them. A run that passes removes them.
@@ -9,12 +9,12 @@
 //!   little differently: a pixel counts as different when a channel is off by more than
 //!   [`Tolerance::channel`], and a picture fails when more than [`Tolerance::percent`] of its
 //!   pixels are. Every comparison prints what it measured (`[golden] NAME: …`).
-//! - Pictures need a graphics adapter: a test without one is skipped unless `RUSTPG2D_GPU_TESTS=1`
-//!   asks for one ([`gpu_required`]; CI sets it with `RUSTPG2D_ALLOW_SOFTWARE=1`).
+//! - Pictures need a graphics adapter: a test without one is skipped unless `RUSTPG_GPU_TESTS=1`
+//!   asks for one ([`gpu_required`]; CI sets it with `RUSTPG_ALLOW_SOFTWARE=1`).
 
 use std::path::PathBuf;
 
-use rustpg2d_engine::imageio::Rgba;
+use rustpg_engine::imageio::Rgba;
 
 /// How far a picture may be from the kept one.
 #[derive(Clone, Copy, Debug)]
@@ -25,15 +25,15 @@ pub struct Tolerance {
     pub percent: f32,
 }
 
-/// Whether a test that draws must have a graphics adapter (`RUSTPG2D_GPU_TESTS=1`): without one it
+/// Whether a test that draws must have a graphics adapter (`RUSTPG_GPU_TESTS=1`): without one it
 /// fails instead of being skipped.
 pub fn gpu_required() -> bool {
-    std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1")
+    std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1")
 }
 
-/// Whether the kept pictures are written anew (`RUSTPG2D_BLESS=1`).
+/// Whether the kept pictures are written anew (`RUSTPG_BLESS=1`).
 pub fn blessing() -> bool {
-    std::env::var("RUSTPG2D_BLESS").is_ok_and(|v| v == "1")
+    std::env::var("RUSTPG_BLESS").is_ok_and(|v| v == "1")
 }
 
 /// Where the kept picture `name` is.
@@ -83,7 +83,7 @@ pub fn compare(name: &str, shot: &Rgba, tolerance: Tolerance) -> Result<(), Stri
         Ok(k) => k,
         Err(e) => {
             write_new();
-            return Err(format!("{name}: no kept picture at {} ({e}; RUSTPG2D_BLESS=1 writes it). This run's picture: {}", kept_at.display(), new_at.display()));
+            return Err(format!("{name}: no kept picture at {} ({e}; RUSTPG_BLESS=1 writes it). This run's picture: {}", kept_at.display(), new_at.display()));
         }
     };
     if (kept.w, kept.h) != (shot.w, shot.h) {

@@ -18,12 +18,12 @@ use super::exec::{Call, Reply};
 use super::AgentRequest;
 
 /// What agents read first (`initialize` → `instructions`).
-const INSTRUCTIONS: &str = "You are connected to the R(ust)PG2D editor: a 2D top-down RPG engine. The project open in the editor is yours to read and build. \
+const INSTRUCTIONS: &str = "You are connected to the R(ust)PG editor: an isometric RPG engine. The project open in the editor is yours to read and build. \
 Start with `project_info`. Tiles are 32 px and every coordinate you give or get is in tiles (x right, y down, origin top-left; an entity's position is the tile its feet stand on). \
 Write tools save the project at once and each one is a single undo step in the editor (the person can press Ctrl+Z), so make deliberate, complete edits and read back with `get_map` afterwards. \
 `paint_grid` takes the same text grids `get_map` prints. Ids are strict (unknown ids are errors with suggestions); `events_reference` lists the JSON shapes of triggers, conditions and actions; \
 `def_template` gives a complete definition to fill in. `play_test` runs the game with an autoplay script and returns its status lines and screenshots; `screenshot_map` shows a map region. \
-Read the resources `rustpg2d://docs/*` for the scripting API, the event system and the autoplay commands.";
+Read the resources `rustpg://docs/*` for the scripting API, the event system and the autoplay commands.";
 
 /// The per-session handler (the service makes one for each client).
 pub struct Handler {
@@ -65,10 +65,10 @@ impl Handler {
 }
 
 /// How long a call may wait for the editor's main thread before the agent gets an error
-/// (`RUSTPG2D_MCP_TIMEOUT` seconds overrides the 120 s): a modal dialog or a long reload would
+/// (`RUSTPG_MCP_TIMEOUT` seconds overrides the 120 s): a modal dialog or a long reload would
 /// otherwise stall the agent for good. The call itself isn't cancelled.
 fn reply_timeout() -> Duration {
-    std::env::var("RUSTPG2D_MCP_TIMEOUT").ok().and_then(|s| s.parse::<u64>().ok()).map_or(Duration::from_secs(120), Duration::from_secs)
+    std::env::var("RUSTPG_MCP_TIMEOUT").ok().and_then(|s| s.parse::<u64>().ok()).map_or(Duration::from_secs(120), Duration::from_secs)
 }
 
 /// A reply as MCP content: text first, then any PNG screenshots.
@@ -77,7 +77,7 @@ pub fn to_result(reply: Reply) -> CallToolResult {
         Reply::Text(t) => CallToolResult::success(vec![ContentBlock::text(t)]),
         Reply::TextImages(t, images) => {
             let mut v = vec![ContentBlock::text(t)];
-            v.extend(images.iter().map(|png| ContentBlock::image(rustpg2d_engine::hash::base64(png), "image/png")));
+            v.extend(images.iter().map(|png| ContentBlock::image(rustpg_engine::hash::base64(png), "image/png")));
             CallToolResult::success(v)
         }
         Reply::PlayPlan(_) | Reply::Shot(_) => CallToolResult::error(vec![ContentBlock::text("internal: a deferred reply reached the client unresolved")]),
@@ -86,19 +86,19 @@ pub fn to_result(reply: Reply) -> CallToolResult {
 
 /// The documentation served as MCP resources.
 pub const DOCS: &[(&str, &str, &str, &str)] = &[
-    ("rustpg2d://docs/mcp", "mcp", "How to work with this server: tools, conventions, the file watcher", include_str!("../../../../Documentation/manual/13-ai-agents.md")),
-    ("rustpg2d://docs/scripting", "scripting", "The Rhai scripting API of games (functions, events, examples)", include_str!("../../../../Documentation/manual/08-scripting.md")),
-    ("rustpg2d://docs/events", "events", "Triggers, conditions and actions: events, owners, patterns (the events_reference tool prints the JSON shapes)", include_str!("../../../../Documentation/manual/07-events.md")),
-    ("rustpg2d://docs/autoplay", "autoplay", "The autoplay commands play_test accepts and the status fields it prints", include_str!("../../../../Documentation/manual/17-testing.md")),
-    ("rustpg2d://docs/figure-kit", "figure-kit", "The figure kit's style guide and build manual: voxel figures from pieces on one skeleton (kit_build, model_sheet, model_check)", include_str!("../../../../scripts/art/kit/README.md")),
+    ("rustpg://docs/mcp", "mcp", "How to work with this server: tools, conventions, the file watcher", include_str!("../../../../Documentation/manual/13-ai-agents.md")),
+    ("rustpg://docs/scripting", "scripting", "The Rhai scripting API of games (functions, events, examples)", include_str!("../../../../Documentation/manual/08-scripting.md")),
+    ("rustpg://docs/events", "events", "Triggers, conditions and actions: events, owners, patterns (the events_reference tool prints the JSON shapes)", include_str!("../../../../Documentation/manual/07-events.md")),
+    ("rustpg://docs/autoplay", "autoplay", "The autoplay commands play_test accepts and the status fields it prints", include_str!("../../../../Documentation/manual/17-testing.md")),
+    ("rustpg://docs/figure-kit", "figure-kit", "The figure kit's style guide and build manual: voxel figures from pieces on one skeleton (kit_build, model_sheet, model_check)", include_str!("../../../../scripts/art/kit/README.md")),
 ];
-const PROJECT_URI: &str = "rustpg2d://project";
+const PROJECT_URI: &str = "rustpg://project";
 
 #[tool_handler(router = self.tool_router)]
 impl ServerHandler for Handler {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().enable_resources().enable_prompts().build())
-            .with_server_info(Implementation::new("rustpg2d-editor", env!("CARGO_PKG_VERSION")))
+            .with_server_info(Implementation::new("rustpg-editor", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS)
     }
 
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn the_server_is_named_with_the_workspace_version() {
         let info = Handler::new(mpsc::channel().0).get_info();
-        assert_eq!(info.server_info.name, "rustpg2d-editor");
+        assert_eq!(info.server_info.name, "rustpg-editor");
         let cargo = include_str!("../../../../Cargo.toml");
         let version = cargo.split("[workspace.package]").nth(1).and_then(|s| s.lines().find_map(|l| l.strip_prefix("version = "))).expect("the workspace's version");
         assert_eq!(info.server_info.version, version.trim_matches('"'));

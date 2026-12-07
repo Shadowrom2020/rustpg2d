@@ -65,7 +65,7 @@ translation as a change of the asset, and keeps a translation you changed as you
 
 ## The engine's own texts
 
-R(ust)PG2D's menus, windows, HUD and messages come translated for **German** (`de`), **French**
+R(ust)PG's menus, windows, HUD and messages come translated for **German** (`de`), **French**
 (`fr`), **Spanish** (`es`), **Brazilian Portuguese** (`pt-br`, also used for `pt`), **Italian**
 (`it`), **Polish** (`pl`), **Russian** (`ru`), **Japanese** (`ja`) and **Simplified Chinese**
 (`zh-hans`, also used for `zh` and `zh-cn`). A project that offers one of these languages only

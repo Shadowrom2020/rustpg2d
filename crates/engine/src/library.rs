@@ -3,12 +3,12 @@
 //! A [`Bundle`] is a set of definitions (materials, sprite sheets, sounds, items, props,
 //! characters) together with the image / sound files they need. Bundles are
 //! - collected from a project with all their dependencies ([`Bundle::collect`]),
-//! - stored as `.r2dpack` packages (a zip with `manifest.ron` and `files/…`),
+//! - stored as `.rpgpack` packages (a zip with `manifest.ron` and `files/…`),
 //! - merged into a project or the library: identical assets are reused, clashing ids and
 //!   file names get a numeric suffix and every reference inside the bundle follows.
 //!
 //! The library itself is an ordinary project folder (without maps) under
-//! `~/.local/share/rustpg2d/library`, so it is loaded and saved like any project.
+//! `~/.local/share/rustpg/library`, so it is loaded and saved like any project.
 //!
 //! Script functions travel with the assets that need them (a spell or skill with a *Script*
 //! effect, triggers that run scripts): bundles carry whole functions by name, and merging
@@ -27,7 +27,7 @@ use crate::project::{Project, ProjectConfig, TILE_SIZE};
 use crate::refactor::{self, RefKind};
 use crate::script_refs::ScriptFn;
 
-pub const PACK_EXT: &str = "r2dpack";
+pub const PACK_EXT: &str = "rpgpack";
 const PACK_VERSION: u32 = 1;
 
 /// Kind and id of one asset.
@@ -41,7 +41,7 @@ pub const KINDS: [RefKind; 21] = [RefKind::Font, RefKind::Sound, RefKind::Diseas
 fn tile_size(t: u32) -> Result<u32> {
     match t {
         0 | TILE_SIZE => Ok(TILE_SIZE),
-        t => bail!("made with {t} px tiles, before R(ust)PG2D 0.35: open it with 0.35 first"),
+        t => bail!("made with {t} px tiles, before R(ust)PG 0.35: open it with 0.35 first"),
     }
 }
 
@@ -605,7 +605,7 @@ impl Bundle {
         Ok(zw.finish()?.into_inner())
     }
 
-    /// Reads a `.r2dpack` package.
+    /// Reads a `.rpgpack` package.
     pub fn from_pack(bytes: &[u8]) -> Result<Bundle> {
         let mut za = zip::ZipArchive::new(Cursor::new(bytes)).context("not an asset package")?;
         let mut manifest = String::new();
@@ -636,7 +636,7 @@ impl Bundle {
         }
         let db = Database { sheets: m.sheets, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, ..Default::default() };
         if !m.tilesets.is_empty() {
-            bail!("a package of tiles, made before R(ust)PG2D 0.21: open it with 0.35 first");
+            bail!("a package of tiles, made before R(ust)PG 0.21: open it with 0.35 first");
         }
         let mut b = Bundle { name: m.name, tile_size: tile_size(m.tile_size)?, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
         b.prune_lang();
@@ -661,7 +661,7 @@ impl Bundle {
         db.quests.clear();
         db.achievements.clear();
         if files.iter().any(|(p, _)| *p == "defs/tilesets.ron") {
-            bail!("a library of tiles, made before R(ust)PG2D 0.21: open it with 0.35 first");
+            bail!("a library of tiles, made before R(ust)PG 0.21: open it with 0.35 first");
         }
         let wanted: BTreeSet<String> = files_of(&db).into_iter().collect();
         let mut out = BTreeMap::new();
@@ -1112,15 +1112,15 @@ pub fn asset_files(db: &Database) -> Vec<String> {
     images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).collect()
 }
 
-/// Folder of the shared asset library: `$RUSTPG2D_LIBRARY`, else
-/// `$XDG_DATA_HOME/rustpg2d/library`, else `~/.local/share/rustpg2d/library` (Windows:
-/// `%LOCALAPPDATA%\rustpg2d\library`).
+/// Folder of the shared asset library: `$RUSTPG_LIBRARY`, else
+/// `$XDG_DATA_HOME/rustpg/library`, else `~/.local/share/rustpg/library` (Windows:
+/// `%LOCALAPPDATA%\rustpg\library`).
 pub fn library_dir() -> PathBuf {
-    if let Some(p) = std::env::var_os("RUSTPG2D_LIBRARY") {
+    if let Some(p) = std::env::var_os("RUSTPG_LIBRARY") {
         return PathBuf::from(p);
     }
     let data = crate::paths::data_base().unwrap_or_else(|| PathBuf::from("."));
-    data.join("rustpg2d/library")
+    crate::paths::own_folder(&data).join("library")
 }
 
 /// The files of a library folder: paths relative to the folder (`/` separators) and contents
@@ -1169,7 +1169,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let p = std::env::temp_dir().join(format!("rustpg2d_lib_test_{name}_{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("rustpg_lib_test_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&p);
         std::fs::create_dir_all(&p).unwrap();
         p

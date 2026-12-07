@@ -6,7 +6,7 @@
 //! (Agent tools are a list of their own, `mcp/tools.rs`: they describe themselves to a model
 //! and take structured parameters. They change the project through the same workspace.)
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -263,7 +263,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, a| {
             need_project(ws)?;
             let out = std::path::PathBuf::from(arg(a, 0, "folder")?);
-            let mut manifest = rustpg2d_engine::packs::PackManifest::new(&arg(a, 1, "title")?.replace('_', " "));
+            let mut manifest = rustpg_engine::packs::PackManifest::new(&arg(a, 1, "title")?.replace('_', " "));
             manifest.version = arg(a, 2, "version")?.to_string();
             let (mut assets, mut plugins) = (Vec::new(), Vec::new());
             for w in &a[3.min(a.len())..] {

@@ -1,12 +1,12 @@
 //! The starter asset library: not built into the editor, but a pack of its own
-//! (`rustpg2d.starter`, the release's `rustpg2d-starter-library-X.Y.Z.r2dpack`; 0.35's
+//! (`rustpg2d.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`; 0.35's
 //! `.r2dlib` file is read as that pack too).
 //!
 //! Where it comes from, in this order:
-//! 1. `RUSTPG2D_STARTER_PACK=<file>` (tests; `installed` = only the installed pack, to test
+//! 1. `RUSTPG_STARTER_PACK=<file>` (tests; `installed` = only the installed pack, to test
 //!    installing);
 //! 2. repository mode: the folder `assets/starter_library` of the checkout;
-//! 3. the pack installed in `<data>/rustpg2d/starter/` (the folder beside the asset library);
+//! 3. the pack installed in `<data>/rustpg/starter/` (the folder beside the asset library);
 //! 4. a development build: the folder in the source tree it was built from, when it is there.
 //!
 //! A new asset library is filled with it once, as an install of the pack ([`open_library`]);
@@ -22,25 +22,26 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{bail, Context, Result};
-use rustpg2d_engine::library;
-use rustpg2d_engine::packs::{self, Pack, PackManifest};
-use rustpg2d_engine::project::Project;
+use rustpg_engine::library;
+use rustpg_engine::packs::{self, Pack, PackManifest};
+use rustpg_engine::project::Project;
 
 /// The folder the starter library is made from, in the source tree.
 const SOURCE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_library");
 /// Its history beside it.
 const SOURCE_HISTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_history.ron");
-/// The installed pack's file name (one pack: installing replaces it), and 0.35's.
-const INSTALLED: &str = "starter-library.r2dpack";
+/// The installed pack's file name (one pack: installing replaces it), 0.39's (`.r2dpack`) and 0.35's.
+const INSTALLED: &str = "starter-library.rpgpack";
+const INSTALLED_039: &str = "starter-library.r2dpack";
 const INSTALLED_035: &str = "starter-library.r2dlib";
-/// Where releases are downloaded from (`RUSTPG2D_STARTER_URL` replaces it, without the trailing
+/// Where releases are downloaded from (`RUSTPG_STARTER_URL` replaces it, without the trailing
 /// `/v<version>`… : the folder that holds `SHA256SUMS` and the pack).
 const RELEASES: &str = "https://github.com/Shadowrom2020/rustpg2d/releases/download";
 
 /// Where a starter library came from.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Source {
-    /// `RUSTPG2D_STARTER_PACK`.
+    /// `RUSTPG_STARTER_PACK`.
     Env(PathBuf),
     /// The checkout's folder (repository mode, or a development build).
     Folder(PathBuf),
@@ -94,7 +95,7 @@ pub fn install_dir() -> PathBuf {
 
 /// The installed starter file: this version's name, else 0.35's.
 fn installed_path() -> Option<PathBuf> {
-    [INSTALLED, INSTALLED_035].iter().map(|n| install_dir().join(n)).find(|p| p.is_file())
+    [INSTALLED, INSTALLED_039, INSTALLED_035].iter().map(|n| install_dir().join(n)).find(|p| p.is_file())
 }
 
 /// The starter pack in the file at `path` (a pack, or 0.35's starter library file).
@@ -131,13 +132,13 @@ fn read_folder(dir: &Path, history: &Path) -> Result<Pack> {
 
 /// Where the starter library is, in the order above (nothing is read but a file's manifest).
 fn locate() -> Option<(Source, String)> {
-    let env = std::env::var_os("RUSTPG2D_STARTER_PACK").map(PathBuf::from);
+    let env = std::env::var_os("RUSTPG_STARTER_PACK").map(PathBuf::from);
     let only_installed = env.as_deref() == Some(Path::new("installed"));
     if let Some(p) = env.filter(|_| !only_installed) {
         return match read_manifest(&p) {
             Ok(m) => Some((Source::Env(p), m.version)),
             Err(e) => {
-                eprintln!("[starter] RUSTPG2D_STARTER_PACK: {e:#}");
+                eprintln!("[starter] RUSTPG_STARTER_PACK: {e:#}");
                 None
             }
         };
@@ -245,7 +246,7 @@ pub fn news(dir: &Path) -> Option<String> {
 }
 
 /// The official source of packs: the index the release of this editor's version publishes
-/// beside its starter library (`xtask dist` writes it). `RUSTPG2D_STARTER_URL` moves it with the
+/// beside its starter library (`xtask dist` writes it). `RUSTPG_STARTER_URL` moves it with the
 /// starter download (a folder works too).
 pub fn official_index() -> String {
     let base = release_url(env!("CARGO_PKG_VERSION"));
@@ -258,7 +259,7 @@ pub fn official_index() -> String {
 
 /// The base address of the release downloads of `version`.
 fn release_url(version: &str) -> String {
-    match std::env::var("RUSTPG2D_STARTER_URL") {
+    match std::env::var("RUSTPG_STARTER_URL") {
         Ok(u) if !u.is_empty() => u.trim_end_matches('/').to_string(),
         _ => format!("{RELEASES}/v{version}"),
     }
@@ -283,12 +284,12 @@ fn download(version: &str, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>> {
         let resp = agent().get(url).call().map_err(|e| anyhow::anyhow!("can't reach {url}: {e}"))?;
         match resp.status().as_u16() {
             200 => Ok(resp),
-            404 => bail!("R(ust)PG2D {version} has no starter library download ({url} doesn't exist): load the file instead"),
+            404 => bail!("R(ust)PG {version} has no starter library download ({url} doesn't exist): load the file instead"),
             s => bail!("{url} answered {s}"),
         }
     };
     let sums = get(&format!("{base}/SHA256SUMS"))?.body_mut().with_config().limit(1 << 20).read_to_string().context("reading SHA256SUMS")?;
-    let Some(want) = rustpg2d_engine::starter_pack::sum_for(&sums, &name) else { bail!("SHA256SUMS of R(ust)PG2D {version} lists no {name}") };
+    let Some(want) = rustpg_engine::starter_pack::sum_for(&sums, &name) else { bail!("SHA256SUMS of R(ust)PG {version} lists no {name}") };
     let mut resp = get(&format!("{base}/{name}"))?;
     let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0u64);
     let mut reader = resp.body_mut().with_config().limit(1 << 30).reader();
@@ -302,7 +303,7 @@ fn download(version: &str, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>> {
         bytes.extend_from_slice(&buf[..n]);
         progress(bytes.len() as u64, total);
     }
-    let got = rustpg2d_engine::hash::hex(&rustpg2d_engine::hash::sha256(&bytes));
+    let got = rustpg_engine::hash::hex(&rustpg_engine::hash::sha256(&bytes));
     if got != want {
         bail!("the downloaded starter library is damaged (its SHA-256 doesn't match the release's): try again");
     }
@@ -325,19 +326,19 @@ mod tests {
 
     #[test]
     fn starter_history_covers_the_starter() {
-        use rustpg2d_engine::starter_update::StarterHistory;
+        use rustpg_engine::starter_update::StarterHistory;
         let s = current().expect("the starter library (the source folder)");
         let h = StarterHistory::parse(s.pack.history.as_deref().unwrap_or_default()).unwrap();
         let missing = h.missing(&s.pack.assets);
-        assert!(missing.is_empty(), "assets/starter_history.ron lacks {missing:?}: run `cargo run -p rustpg2d-editor-core --example starter_history`");
+        assert!(missing.is_empty(), "assets/starter_history.ron lacks {missing:?}: run `cargo run -p rustpg-editor-core --example starter_history`");
     }
 
     #[test]
     fn every_file_of_the_starter_belongs_to_an_asset() {
         // An update writes an asset's own files: a file an asset uses without owning it
         // would never reach a library that takes the starter as a pack.
-        use rustpg2d_engine::library::{all_assets, asset_files};
-        use rustpg2d_engine::starter_update::own_files;
+        use rustpg_engine::library::{all_assets, asset_files};
+        use rustpg_engine::starter_update::own_files;
         let s = current().expect("the starter library (the source folder)");
         let b = &s.pack.assets;
         let owned: std::collections::BTreeSet<String> = all_assets(&b.db).iter().flat_map(|a| own_files(&b.db, a)).collect();

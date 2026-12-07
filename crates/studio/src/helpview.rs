@@ -510,7 +510,7 @@ mod ui_tests {
         let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(|ui, v: &mut HelpView| v.show(ui), HelpView::default());
         h.run();
         // It opens on the contents; a chapter is a click away.
-        h.get_by_label("The R(ust)PG2D Creator's Manual");
+        h.get_by_label("The R(ust)PG Creator's Manual");
         h.get_by_label("3. Maps").click();
         h.run();
         assert_eq!(manual::chapters()[h.state().chapter].file, "03-maps.md");
@@ -602,7 +602,7 @@ mod ui_tests {
 
     #[test]
     fn the_help_tab_opens_where_it_was_left() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-helpat-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-helpat-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::config_dir_here(Some(dir.clone()));
         // Never opened: the first chapter.

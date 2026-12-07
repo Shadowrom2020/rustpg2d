@@ -2,8 +2,8 @@
 //! the example's hero (10 hit points, no class) a wizard (a d6 a level) left them at 10 of 6. On a
 //! scratch copy of the example, a save in the house.
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 

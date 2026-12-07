@@ -446,15 +446,15 @@ pub(crate) mod tests {
     fn signs_thin_and_universal() {
         let (info, res) = (sha256(b"info"), sha256(b"res"));
         // With a linker signature: replaced in place.
-        let a = sign_macho(&tiny_macho(true), "org.rustpg2d.t", &info, &res).unwrap();
-        verify(&a, "org.rustpg2d.t", &info, &res);
+        let a = sign_macho(&tiny_macho(true), "org.rustpg.t", &info, &res).unwrap();
+        verify(&a, "org.rustpg.t", &info, &res);
         assert_eq!(le32(&a, 16), 3, "no extra load command");
         // Without (x86_64 builds): the load command is added.
-        let b = sign_macho(&tiny_macho(false), "org.rustpg2d.t", &info, &res).unwrap();
-        verify(&b, "org.rustpg2d.t", &info, &res);
+        let b = sign_macho(&tiny_macho(false), "org.rustpg.t", &info, &res).unwrap();
+        verify(&b, "org.rustpg.t", &info, &res);
         assert_eq!(le32(&b, 16), 3);
         // Signing again gives the same bytes.
-        assert_eq!(sign_macho(&b, "org.rustpg2d.t", &info, &res).unwrap(), b);
+        assert_eq!(sign_macho(&b, "org.rustpg.t", &info, &res).unwrap(), b);
         // Universal: each slice signed, offsets aligned to 2^14.
         let (s1, s2) = (tiny_macho(false), tiny_macho(true));
         let mut fat = vec![0u8; 0x4000];
@@ -478,7 +478,7 @@ pub(crate) mod tests {
 
     #[test]
     fn seals_the_bundle() {
-        let tmp = std::env::temp_dir().join(format!("rustpg2d-macsign-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("rustpg-macsign-{}", std::process::id()));
         let c = tmp.join("A.app/Contents");
         std::fs::create_dir_all(c.join("MacOS")).unwrap();
         std::fs::create_dir_all(c.join("Resources/data/maps")).unwrap();
@@ -486,16 +486,16 @@ pub(crate) mod tests {
         std::fs::write(c.join("PkgInfo"), "APPL????").unwrap();
         std::fs::write(c.join("Resources/data/maps/a&b.map"), "abc").unwrap();
         std::fs::write(c.join("MacOS/a"), tiny_macho(true)).unwrap();
-        sign_app(&tmp.join("A.app"), "org.rustpg2d.a", "a").unwrap();
+        sign_app(&tmp.join("A.app"), "org.rustpg.a", "a").unwrap();
         let cr = std::fs::read(c.join("_CodeSignature/CodeResources")).unwrap();
         let text = String::from_utf8(cr.clone()).unwrap();
         assert!(text.contains("<key>Resources/data/maps/a&amp;b.map</key>\n\t\t<data>\n\t\tqZk+NkcGgWq6PiVxeFDCbJzQ2J0=\n"), "SHA-1 of abc");
         assert!(text.contains("<key>hash2</key>\n\t\t\t<data>\n\t\t\tungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=\n"), "SHA-256 of abc");
         assert!(!text.contains("PkgInfo</key>") && !text.contains("Info.plist</key>") && !text.contains("MacOS/a"));
-        verify(&std::fs::read(c.join("MacOS/a")).unwrap(), "org.rustpg2d.a", &sha256(b"<plist/>"), &sha256(&cr));
+        verify(&std::fs::read(c.join("MacOS/a")).unwrap(), "org.rustpg.a", &sha256(b"<plist/>"), &sha256(&cr));
         // Anything outside Resources would be nested code.
         std::fs::write(c.join("stray.txt"), "x").unwrap();
-        assert!(sign_app(&tmp.join("A.app"), "org.rustpg2d.a", "a").is_err());
+        assert!(sign_app(&tmp.join("A.app"), "org.rustpg.a", "a").is_err());
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

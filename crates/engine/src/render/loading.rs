@@ -190,7 +190,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
             drop(s);
             for _ in 0..more {
                 let inner = self.inner.clone();
-                let spawned = std::thread::Builder::new().name("rustpg2d-loading".into()).spawn(move || {
+                let spawned = std::thread::Builder::new().name("rustpg-loading".into()).spawn(move || {
                     loop {
                         let mut s = inner.lock();
                         let next = if s.stop { None } else { s.todo.pop_front() };

@@ -9,8 +9,8 @@
 
 use std::path::PathBuf;
 
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::map::Map;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 use crate::history::Extra;
@@ -220,7 +220,7 @@ fn rename_in(node: Node, value: &mut Value, kind: NameKind, old: &str, new: &str
 
 /// What a script function's argument `arg` does with which kind of name.
 fn of_call(func: &str, arg: usize) -> Option<(NameKind, How)> {
-    use rustpg2d_engine::script_api::{arg_kinds, Arg};
+    use rustpg_engine::script_api::{arg_kinds, Arg};
     match (func, arg) {
         ("get_text", 0) => return Some((NameKind::Text, How::Read)),
         ("set_text", 0) | ("input_text", 1) => return Some((NameKind::Text, How::Set)),
@@ -241,14 +241,14 @@ type InScript = (NameKind, How, String, (usize, usize), usize);
 
 /// The names in a script.
 fn names_in_script(src: &str) -> Vec<InScript> {
-    rustpg2d_engine::script_refs::string_args(src).into_iter().filter(|a| !a.value.is_empty()).filter_map(|a| of_call(&a.func, a.arg).map(|(k, h)| (k, h, a.value, a.span, a.line))).collect()
+    rustpg_engine::script_refs::string_args(src).into_iter().filter(|a| !a.value.is_empty()).filter_map(|a| of_call(&a.func, a.arg).map(|(k, h)| (k, h, a.value, a.span, a.line))).collect()
 }
 
 /// The placeholders in a script's string arguments (a line `say` shows): (name, the
 /// placeholder's bytes in the script, line).
 fn placeholders_in_script(src: &str) -> Vec<(String, (usize, usize), usize)> {
     let mut out = Vec::new();
-    for a in rustpg2d_engine::script_refs::string_args(src).into_iter().filter(|a| a.value.contains('{')) {
+    for a in rustpg_engine::script_refs::string_args(src).into_iter().filter(|a| a.value.contains('{')) {
         // (The literal's text starts after its quote: its placeholders are where they are in it.)
         let Some(raw) = src.get(a.span.0 + 1..a.span.1.saturating_sub(1)) else { continue };
         out.extend(placeholders(raw).into_iter().map(|(name, (x, y))| (name, (a.span.0 + 1 + x, a.span.0 + 1 + y), a.line)));
@@ -290,7 +290,7 @@ fn found_in(node: Node, value: &Value, place: &str, target: &Target) -> Vec<Foun
 fn names_on_map(map: &Map) -> Vec<Found> {
     let mut out = Vec::new();
     let name = &map.name;
-    if let Ok(v) = serde_json::to_value(rustpg2d_engine::map::MapSettings::of(map)) {
+    if let Ok(v) = serde_json::to_value(rustpg_engine::map::MapSettings::of(map)) {
         out.extend(found_in(schema::map_settings(), &v, &format!("{name}: the map's own events"), &Target::MapTriggers(name.clone())));
     }
     for e in &map.entities {
@@ -308,9 +308,9 @@ fn names_on_map(map: &Map) -> Vec<Found> {
 /// Renames on a map. Returns how many places changed.
 fn rename_on_map(map: &mut Map, kind: NameKind, old: &str, new: &str, texts: &TextNames) -> usize {
     let mut n = 0;
-    if let Ok(mut v) = serde_json::to_value(rustpg2d_engine::map::MapSettings::of(map)) {
+    if let Ok(mut v) = serde_json::to_value(rustpg_engine::map::MapSettings::of(map)) {
         let k = rename_in(schema::map_settings(), &mut v, kind, old, new, texts);
-        if let (true, Ok(settings)) = (k > 0, serde_json::from_value::<rustpg2d_engine::map::MapSettings>(v)) {
+        if let (true, Ok(settings)) = (k > 0, serde_json::from_value::<rustpg_engine::map::MapSettings>(v)) {
             settings.apply(map);
             n += k;
         }
@@ -421,17 +421,17 @@ impl Workspace {
     /// in words, where it is.)
     fn names_in_plugins(&self) -> Vec<(NameKind, How, String, String, Target)> {
         let mut out = Vec::new();
-        let (plugins, _) = rustpg2d_engine::plugins::enabled(&self.project);
+        let (plugins, _) = rustpg_engine::plugins::enabled(&self.project);
         for (id, _) in plugins {
-            let dir = rustpg2d_engine::plugins::plugin_dir(&self.project.root, &id);
-            for f in rustpg2d_engine::project::script_files_in(&dir.join("scripts")) {
+            let dir = rustpg_engine::plugins::plugin_dir(&self.project.root, &id);
+            for f in rustpg_engine::project::script_files_in(&dir.join("scripts")) {
                 let Ok(src) = std::fs::read_to_string(&f) else { continue };
                 let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
                 for (k, how, name, span, line) in names_in_script(&src) {
                     out.push((k, how, name, format!("plugin {id}: {file}:{line}"), Target::Script(f.clone(), src[..span.0.min(src.len())].chars().count())));
                 }
             }
-            let Ok(db) = rustpg2d_engine::plugins::plugin_defs(&dir, &format!("{}/{id}", rustpg2d_engine::plugins::PLUGINS_DIR)) else { continue };
+            let Ok(db) = rustpg_engine::plugins::plugin_defs(&dir, &format!("{}/{id}", rustpg_engine::plugins::PLUGINS_DIR)) else { continue };
             for kind in RefKind::ALL.iter().copied() {
                 let Some(node) = schema::of_kind(kind) else { continue };
                 for (def, _) in crate::defs::list(&db, kind) {
@@ -655,7 +655,7 @@ mod tests {
 
     #[test]
     fn a_placeholder_counts_as_reading_in_the_survey() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-names-placeholders-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-names-placeholders-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -675,7 +675,7 @@ mod tests {
 
     #[test]
     fn an_enabled_plugin_sets_and_reads_names_too() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-names-plugins-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-names-plugins-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -691,7 +691,7 @@ mod tests {
         let of = |ws: &Workspace| ws.survey_names().into_iter().find(|n| n.kind == NameKind::Flag && n.name == "cal_on").unwrap();
         // Not enabled: read, and nothing sets it.
         assert_eq!(of(&ws).warning(), Some("read, but nothing sets it"));
-        ws.project.config.plugins.push(rustpg2d_engine::plugins::PluginRef::new("cal"));
+        ws.project.config.plugins.push(rustpg_engine::plugins::PluginRef::new("cal"));
         let named = of(&ws);
         assert_eq!((named.count(How::Set), named.count(How::Read), named.warning()), (1, 2, None), "{:?}", named.uses);
         assert!(named.uses.iter().any(|u| u.place == "plugin cal: cal.rhai:2"), "{:?}", named.uses);

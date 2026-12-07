@@ -2,7 +2,7 @@
 listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
 
 - the editor builds the kit itself (its `kit_build` tool: it must find the kit's sources, so start
-  it in the repository or with RUSTPG2D_KIT) and takes the model files, the figures' and pieces'
+  it in the repository or with RUSTPG_KIT) and takes the model files, the figures' and pieces'
   definitions and how each item model is held;
 - the project's armour, clothing, cloaks, helmets and hoods get the style they show when worn
   (`wear`), by the kit's table and, for items without a style, by their slot and name;

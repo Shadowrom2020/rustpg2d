@@ -8,7 +8,7 @@
 //! `starter_history_covers_the_starter` fails until then):
 //!
 //! ```sh
-//! cargo run -p rustpg2d-editor-core --example starter_history
+//! cargo run -p rustpg-editor-core --example starter_history
 //! ```
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{bail, Context, Result};
-use rustpg2d_engine::library::Bundle;
-use rustpg2d_engine::starter_update::{starter_bundle, StarterHistory};
+use rustpg_engine::library::Bundle;
+use rustpg_engine::starter_update::{starter_bundle, StarterHistory};
 
 const FOLDER: &str = "assets/starter_library";
 /// Where the starter folder was until 0.36 (beside the 0.35 editor): older commits have it there.
@@ -75,7 +75,7 @@ fn starter_at(repo: &Path, blobs: &mut Blobs, rev: &str) -> Result<Option<Bundle
             return starter_bundle(&refs).map(Some);
         }
     }
-    // (Before 0.11.0 the starter set was a package, `crates/editor/assets/starter.r2dpack`: tiles,
+    // (Before 0.11.0 the starter set was a package, `crates/editor/assets/starter.rpgpack`: tiles,
     // which this engine no longer reads. Their fingerprints are kept in the file.)
     Ok(None)
 }
@@ -127,7 +127,7 @@ fn main() -> Result<()> {
     }
     history.record(&starter_now(&repo)?);
     let text = history.to_ron()?;
-    std::fs::write(repo.join(OUT), format!("// Written by `cargo run -p rustpg2d-editor-core --example starter_history`: every version of every\n// starter asset ever shipped (Update asset library). Don't edit by hand.\n{text}"))?;
+    std::fs::write(repo.join(OUT), format!("// Written by `cargo run -p rustpg-editor-core --example starter_history`: every version of every\n// starter asset ever shipped (Update asset library). Don't edit by hand.\n{text}"))?;
     let versions: usize = history.assets.values().map(|h| h.defs.len()).sum();
     println!("{OUT}: {} assets ({versions} definition versions), {} script functions, from {read} starter sets + the working tree ({skipped} skipped)", history.assets.len(), history.functions.len());
     Ok(())

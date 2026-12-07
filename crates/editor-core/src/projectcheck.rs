@@ -1,4 +1,4 @@
-//! The export's project check (`rustpg2d_engine::release::check`) as the editor asks it after
+//! The export's project check (`rustpg_engine::release::check`) as the editor asks it after
 //! every write of an agent, every refresh of *Problems* and every `project_info`: answered again
 //! only when something it reads changed. The check reads the project's settings, the files the
 //! definitions name, the translations and plugins it offers, the list of maps, and loads the
@@ -11,11 +11,11 @@
 
 use std::time::SystemTime;
 
-use rustpg2d_engine::release::Check;
+use rustpg_engine::release::Check;
 
 use crate::workspace::Workspace;
 
-/// Everything [`rustpg2d_engine::release::check`]'s errors and warnings depend on.
+/// Everything [`rustpg_engine::release::check`]'s errors and warnings depend on.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct CheckKey {
     /// `project.ron` as it is in the editor (start map and spawn, player, tile size, languages,
@@ -90,7 +90,7 @@ impl Workspace {
             fonts: cfg.fonts.ids().map(|id| db.font(id).is_some()).collect(),
             langs: cfg.languages.iter().map(|code| root.join(format!("lang/{code}.ron")).exists()).collect(),
             plugins: cfg.plugins.iter().filter(|r| r.enabled).map(|r| {
-                let dir = root.join(rustpg2d_engine::plugins::PLUGINS_DIR).join(&r.id);
+                let dir = root.join(rustpg_engine::plugins::PLUGINS_DIR).join(&r.id);
                 (stamp(&dir), stamp(&dir.join("plugin.ron")))
             }).collect(),
         }
@@ -106,7 +106,7 @@ impl Workspace {
                 return Check { errors: errors.clone(), warnings: warnings.clone() };
             }
         }
-        let (_, check) = rustpg2d_engine::release::check(&self.project);
+        let (_, check) = rustpg_engine::release::check(&self.project);
         self.problems.check_memo.runs += 1;
         self.problems.check_memo.last = Some((key, check.errors.clone(), check.warnings.clone()));
         check
@@ -126,11 +126,11 @@ mod tests {
     /// the settings; and it answers from memory when nothing changed.
     #[test]
     fn the_memo_answers_what_the_check_answers() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_projectcheck_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_projectcheck_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let fresh = |ws: &Workspace| said(&rustpg2d_engine::release::check(&ws.project).1);
+        let fresh = |ws: &Workspace| said(&rustpg_engine::release::check(&ws.project).1);
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!((ws.problems.check_memo.runs, ws.problems.check_memo.reused), (1, 1), "nothing changed: answered from memory");

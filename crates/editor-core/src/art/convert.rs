@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 
-use rustpg2d_engine::imageio::Rgba;
+use rustpg_engine::imageio::Rgba;
 
 /// 4-connected shapes of a mask: (labels, sizes) with sizes[0] = 0.
 fn label(mask: &[bool], w: usize, h: usize) -> (Vec<usize>, Vec<usize>) {

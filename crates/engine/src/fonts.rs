@@ -223,7 +223,7 @@ pub enum Cjk {
 }
 
 /// The fonts built into the game, all under the SIL Open Font License 1.1 (each licence beside
-/// its file in `crates/engine/fonts/`, all of them in exported games' `rustpg2d-LICENSE.txt`:
+/// its file in `crates/engine/fonts/`, all of them in exported games' `rustpg-LICENSE.txt`:
 /// [`crate::release::ENGINE_LICENSE`]). Made by `scripts/fonts/build.py`.
 pub const BUILTIN: [Builtin; 8] = [
     Builtin { id: "sans", name: "Alegreya Sans", bytes: include_bytes!("../fonts/AlegreyaSans-Regular.ttf"), scale: 1.0, cjk: None },

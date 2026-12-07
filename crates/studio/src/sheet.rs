@@ -11,7 +11,7 @@
 use eframe::egui;
 use editor_core::events;
 use editor_core::schema::{Node, Shape};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 use crate::form::{self, Cx, Row};
@@ -955,7 +955,7 @@ fn add_menu(ui: &mut egui::Ui, inner: Node, site: &str, kind: Kind, speaker: Opt
                     for value in new_events(ui.ctx(), site) {
                         let when = format!("When {}", events::trigger_summary(value.get("on").unwrap_or(&Value::Null), &none));
                         // (Searched by its words and by the name the manual's table gives it.)
-                        let name = serde_json::from_value::<rustpg2d_engine::events::TriggerOn>(value["on"].clone()).map(|t| t.label().to_lowercase()).unwrap_or_default();
+                        let name = serde_json::from_value::<rustpg_engine::events::TriggerOn>(value["on"].clone()).map(|t| t.label().to_lowercase()).unwrap_or_default();
                         if !f.is_empty() && !when.to_lowercase().contains(&f) && !name.contains(&f) {
                             continue;
                         }
@@ -1430,7 +1430,7 @@ mod ui_tests {
     fn the_kind_of_an_event_offers_what_reaches_it_and_keeps_what_is_set() {
         let none = |_: RefKind, _: &str| None;
         // The words of an event of a zone that never comes to a character: the player stepping in.
-        let zone_only = events::trigger_templates(Some(rustpg2d_engine::events::TriggerOwner::Zone)).into_iter().map(|t| t["on"].clone()).find(|on| !events::trigger_templates(Some(rustpg2d_engine::events::TriggerOwner::Character)).iter().any(|t| t["on"] == *on)).unwrap();
+        let zone_only = events::trigger_templates(Some(rustpg_engine::events::TriggerOwner::Zone)).into_iter().map(|t| t["on"].clone()).find(|on| !events::trigger_templates(Some(rustpg_engine::events::TriggerOwner::Character)).iter().any(|t| t["on"] == *on)).unwrap();
         let zone_words = events::trigger_summary(&zone_only, &none);
         let mut h = sheet();
         h.state_mut().elder = vec![serde_json::json!({"on": "Interact", "conditions": [], "actions": [], "once": false})];

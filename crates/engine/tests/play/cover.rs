@@ -4,9 +4,9 @@
 //! picture and not at all on the screen, in a fight and out of it. Where a model is drawn is now
 //! asked of its mesh as the scene draws it (`Assets::prop_drawn_rect`, `Assets::prop_cover`).
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::gfx;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, Scratch};
 

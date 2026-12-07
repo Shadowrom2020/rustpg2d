@@ -2,11 +2,11 @@
 //! example project) or draw with the engine's renderer. Until 0.37 each was a test binary of its
 //! own, linked on its own and run by cargo after the one before; here they are linked once, and
 //! each test runs in a process of its own beside the others (`common::start`: at most four at
-//! once, `RUSTPG2D_PLAY_TESTS=N` changes that).
+//! once, `RUSTPG_PLAY_TESTS=N` changes that).
 //!
 //! They need a graphics adapter (the game loads its pictures and models). Without one they are
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for them (CI does, with Vulkan's software
-//! renderer: `RUSTPG2D_ALLOW_SOFTWARE=1`). One of them alone: `cargo test -p rustpg2d-engine
+//! skipped, unless `RUSTPG_GPU_TESTS=1` asks for them (CI does, with Vulkan's software
+//! renderer: `RUSTPG_ALLOW_SOFTWARE=1`). One of them alone: `cargo test -p rustpg-engine
 //! --test play doors`.
 //!
 //! On a software renderer (CI) a frame's time is mostly its pixels: a test draws at 640 x 360

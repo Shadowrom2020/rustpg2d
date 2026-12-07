@@ -6,8 +6,8 @@ waits, takes screenshots and prints its state. That is how the editor's AI agent
 a change without playing it through by hand. From a terminal:
 
 ```sh
-RUSTPG2D_AUTOPLAY="wait 1; talkto tilda; wait 3; status; shot /tmp/tilda.png; quit" \
-  rustpg2d-game path/to/project --no-title --map shop --spawn entrance
+RUSTPG_AUTOPLAY="wait 1; talkto tilda; wait 3; status; shot /tmp/tilda.png; quit" \
+  rustpg-game path/to/project --no-title --map shop --spawn entrance
 ```
 
 `--no-title` skips the title screen; `--map` / `--spawn` (or `--pos X,Y` in pixels) start
@@ -27,7 +27,7 @@ makes a good list for a game before its release too.
 
 ## How a script runs
 
-The game runner plays a script when it is started with `RUSTPG2D_AUTOPLAY="cmd; cmd; …"` —
+The game runner plays a script when it is started with `RUSTPG_AUTOPLAY="cmd; cmd; …"` —
 the editor's play-tests from agents (`play_test`) and the project's own test runs use it. Commands
 are separated by `;`, words by spaces; they run in order, each `wait` and `hold` taking its time,
 everything else one frame. Output goes to stdout: `[autoplay] …` lines from `status`, the game's
@@ -62,7 +62,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
-| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG2D_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
+| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
 | `encounters always\|never\|rolled` | Encounters on the way of a world map's journeys: every stretch of a route with an encounter table meets one, none ever does, or the dice decide again (with `seed N` the same each run; `road_encounters=`). *(0.38)* |
 | `attune ITEM` / `unattune ITEM` | The hero attunes to a magic item they carry (an hour passes; outside fights, at most three) / ends it; prints `[autoplay] attune ITEM: ok` or why not. *(0.31)* |
@@ -129,7 +129,7 @@ time=HH:MM
 light=…
 sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
 shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
-smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG2D_3D_AA=ss`)
+smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG_3D_AA=ss`)
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"
@@ -269,12 +269,12 @@ For performance checks: `fps`, `frame_ms` (average / worst frame), `update_ms` a
 (average time of the two halves of a frame), `gpu` (the last frame's draw calls and render
 passes, and the milliseconds it took to hand them to the graphics card) and `astar` (path
 searches and the nodes they expanded), all since the previous `status`, so `wait 10; status`
-measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
-`RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
-a scripted run draws the same frames every time (for comparing pictures). `RUSTPG2D_OFFSCREEN=WxH`
+measures ten seconds. `RUSTPG_VSYNC=0` lets frames come as fast as they can, and
+`RUSTPG_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
+a scripted run draws the same frames every time (for comparing pictures). `RUSTPG_OFFSCREEN=WxH`
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
 desktop can't open: `shot` works as usual; since 0.37). With
-`RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
+`RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script
 functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`
@@ -282,7 +282,7 @@ functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:call
 
 ## Measuring loading and frames
 
-`RUSTPG2D_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
+`RUSTPG_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
 console) makes the game say what loading took and where a frame's time goes, as lines starting
 with `[perf]`, one fact a line in `key=value` words (on the terminal's error output). Nothing is
 measured or printed without it.
@@ -298,7 +298,7 @@ measured or printed without it.
 | `load poses_settled ms=N frames=N made=N` | when the first second began in which at most three new poses had to be made: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
 | `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled and on entering each map (`at=map:NAME`); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
 | `held at=WHEN sheets=N sheets_mb=N materials_mb=N models=N items=N cpu_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates): the sheets' pictures, the ground materials', the models and item models loaded now, their meshes, clips and pictures, the textures made from them |
-| `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG2D_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
+| `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
 | `poses live=N live_made=N live_kb=N pictures=N pictures_mb=N dropped=N` | once the poses settled: the live poses of 3D models kept (their bones skinned on the graphics card each frame), how many were made in all, what their bones take; the still pictures of poses kept (windows, portraits), what they take and how many were let go of to stay under 96 MB |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
 | `map first_second map=NAME frames=N worst_ms=N made=N` | the first second on a map: its frames, the slowest of them, the poses made |
@@ -332,7 +332,7 @@ Two scripts of the repository take the same numbers every time:
 
 - `scripts/perf/measure.sh PROJECT OUT.md` plays PROJECT (a copy) three times in each of five
   ways (loading and standing on the start map, walking, a fight's round, a map change there and
-  back with its autosave) with `RUSTPG2D_PERF=1 RUSTPG2D_VSYNC=0 RUSTPG2D_MUTE=1` and writes the medians into
+  back with its autosave) with `RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1` and writes the medians into
   OUT.md (the least of the runs and each run's value beside them, the slowest models, the parts of a frame), the logs into
   `OUT.md.d/`. `BIN=target/release` takes the release build; `RENDERER=igpu` the integrated
   graphics and `RENDERER=lavapipe` the software renderer, both in a container

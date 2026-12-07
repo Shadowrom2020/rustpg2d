@@ -1,8 +1,8 @@
 //! Renaming ids: a definition, a map or a prop's state, with every reference in the definitions,
 //! the project settings, every map and the scripts following.
 
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::refactor::{self, RefKind};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::refactor::{self, RefKind};
 
 use crate::history::{Extra, Written};
 use crate::workspace::Workspace;
@@ -13,16 +13,16 @@ pub fn valid_name(s: &str) -> bool {
 }
 
 /// Renames a prop state in "Set prop state" actions and "Prop state" conditions aimed at "self".
-pub fn rename_state_in_triggers(ts: &mut [rustpg2d_engine::events::Trigger], old: &str, new: &str) {
-    use rustpg2d_engine::events::{Action, Cond};
+pub fn rename_state_in_triggers(ts: &mut [rustpg_engine::events::Trigger], old: &str, new: &str) {
+    use rustpg_engine::events::{Action, Cond};
     fn actions(acts: &mut [Action], old: &str, new: &str) {
-        rustpg2d_engine::events::walk_actions_mut(acts, &mut |a| match a {
+        rustpg_engine::events::walk_actions_mut(acts, &mut |a| match a {
             Action::SetState { target, state } if (target == "self" || target.is_empty()) && state == old => *state = new.to_string(),
             Action::If { conditions, .. } => conds(conditions, old, new),
             _ => {}
         });
     }
-    fn conds(cs: &mut [rustpg2d_engine::events::Condition], old: &str, new: &str) {
+    fn conds(cs: &mut [rustpg_engine::events::Condition], old: &str, new: &str) {
         for c in cs {
             if let Cond::PropState { target, state } = &mut c.cond {
                 if (target == "self" || target.is_empty()) && state == old {
@@ -51,7 +51,7 @@ impl Workspace {
                 e.state = new.to_string();
             }
             if let Some(l) = &mut e.lock {
-                if let rustpg2d_engine::defs::OnUnlock::ToState { state } = &mut l.on_unlock {
+                if let rustpg_engine::defs::OnUnlock::ToState { state } = &mut l.on_unlock {
                     if state == old {
                         *state = new.to_string();
                     }
@@ -207,7 +207,7 @@ impl Workspace {
             if let Err(e) = res {
                 eprintln!("[editor] putting back {}: {e}", path.display());
             }
-            rustpg2d_engine::render::shared::forget(path);
+            rustpg_engine::render::shared::forget(path);
             *bytes = now;
         }
         for (name, map, dirty) in &mut was.docs {
@@ -283,7 +283,7 @@ impl Workspace {
         let mut changed = Vec::new();
         for f in self.project.script_files() {
             let Ok(disk) = std::fs::read_to_string(&f) else { continue };
-            let (text, lines) = rustpg2d_engine::script_refs::rename_in_script(&disk, kind, old, new);
+            let (text, lines) = rustpg_engine::script_refs::rename_in_script(&disk, kind, old, new);
             if lines.is_empty() {
                 continue;
             }
@@ -313,7 +313,7 @@ mod tests {
     /// disk, so the definitions must too), it says so, and undo writes everything back.
     #[test]
     fn a_rename_is_written_at_once_and_undo_writes_it_back() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-rename-written-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-rename-written-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -326,7 +326,7 @@ mod tests {
         // (The map isn't open: it is renamed on disk.)
         ws.close_map("start");
         let on_disk = |dir: &std::path::Path| {
-            let p = rustpg2d_engine::project::Project::load(dir).unwrap();
+            let p = rustpg_engine::project::Project::load(dir).unwrap();
             let placed = p.load_map("start").unwrap().entities.iter().map(|e| e.def.clone()).collect::<Vec<_>>();
             (p.db.item("sword").is_some(), p.db.item("blade").is_some(), placed)
         };

@@ -67,7 +67,7 @@ pieces of the kit fit the kit's bodies only), the character creator doesn't offe
 have **no colour features** (a full-colour texture has no few shades to swap). Items **held** in
 the hands show (the guard's spear). Each is two files: the figure (its texture at 1024 pixels, the
 size the game loads) and a file with its clips only (about 180 KB; Meshy writes the whole figure
-into every clip file). `scripts/art/meshy_figures.py` in the R(ust)PG2D repository made them from
+into every clip file). `scripts/art/meshy_figures.py` in the R(ust)PG repository made them from
 Meshy's files; any rigged Meshy figure and its bought clips can be made ready the same way, or
 imported in the model workshop.
 
@@ -184,7 +184,7 @@ flat colours that colour features change):
 The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
 a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
-prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG2D repository (`scripts/art/kit`, with a
+prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.
 
 **Creatures.** The library's animals and monsters come from the same kit:

@@ -227,7 +227,7 @@ mod ui_tests {
 
     #[test]
     fn a_flag_is_found_noted_followed_and_renamed_from_its_page() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-names-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-names-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

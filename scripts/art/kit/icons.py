@@ -3,8 +3,8 @@
     python3 scripts/art/kit/icons.py plan LIBRARY > script.txt
         The editor script that renders the icons: one `assets.render_icons SHEET ITEM…` line a
         family sheet. Run it in the editor's window on the starter library (it renders with the
-        graphics device): RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_STUDIO_SCRIPT="$(cat script.txt);
-        file.save_all; quit" rustpg2d-editor assets/starter_library
+        graphics device): RUSTPG_FOLDER_PROJECTS=1 RUSTPG_STUDIO_SCRIPT="$(cat script.txt);
+        file.save_all; quit" rustpg-editor assets/starter_library
     python3 scripts/art/kit/icons.py sync PORT LIBRARY
         Gives the project open in an editor whose agent server listens on PORT (the example) the
         library's icon sheets and the icons of the items it has, so both show the same pictures.

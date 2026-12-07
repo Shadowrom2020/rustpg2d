@@ -3,11 +3,11 @@
 //! Layout of a bundle folder (Linux; a Windows bundle is `<slug>-windows/` with `<slug>.exe`):
 //! ```text
 //! <slug>/
-//!   <slug>        the game executable (a copy of rustpg2d-game)
+//!   <slug>        the game executable (a copy of rustpg-game)
 //!   data/         project.ron, defs/, maps/, scripts/ and the images / sounds in use
 //!   README.txt
 //!   SRD-5.1-ATTRIBUTION.txt the SRD 5.1's attribution (CC BY 4.0): the runner's rules include it
-//!   rustpg2d-LICENSE.txt   the engine's license (MIT): the game executable is R(ust)PG2D's game
+//!   rustpg-LICENSE.txt   the engine's license (MIT): the game executable is R(ust)PG's game
 //!                        runner; the game itself is licensed as its creator decides
 //! ```
 //! Started without arguments, the game binary looks for `data/` next to itself (see
@@ -29,7 +29,7 @@ use crate::project::Project;
 /// Folder next to the executable that holds the project in a bundle.
 pub const DATA_DIR: &str = "data";
 
-/// R(ust)PG2D's license (the repository's LICENSE file), shipped with every exported game for the
+/// R(ust)PG's license (the repository's LICENSE file), shipped with every exported game for the
 /// engine inside it, followed by the licences of the fonts built into it (`fonts::BUILTIN`).
 pub const ENGINE_LICENSE: &str = concat!(
     include_str!("../../../LICENSE"),
@@ -48,7 +48,7 @@ pub const ENGINE_LICENSE: &str = concat!(
     include_str!("../fonts/NotoSerifCJK-OFL.txt")
 );
 /// Its file name in exports and game packages.
-pub const ENGINE_LICENSE_FILE: &str = "rustpg2d-LICENSE.txt";
+pub const ENGINE_LICENSE_FILE: &str = "rustpg-LICENSE.txt";
 
 /// A game's `data.pack` (the format of [`crate::pack`]): every file of the game in one file. The
 /// files are mostly compressed already (PNG, Ogg, maps); web servers compress the rest on the way.
@@ -64,11 +64,11 @@ pub fn read_web_pack(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
 /// The platform an exported game runs on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
-    /// x86_64 Linux (the `rustpg2d-game` executable).
+    /// x86_64 Linux (the `rustpg-game` executable).
     Linux,
-    /// x86_64 Windows (`rustpg2d-game.exe`).
+    /// x86_64 Windows (`rustpg-game.exe`).
     Windows,
-    /// macOS 11 or newer, Apple Silicon and Intel (`rustpg2d-game-macos`, a universal binary):
+    /// macOS 11 or newer, Apple Silicon and Intel (`rustpg-game-macos`, a universal binary):
     /// the game is an application bundle `<Name>.app`.
     MacOS,
 }
@@ -95,15 +95,15 @@ impl Platform {
         }
     }
 
-    /// File name of R(ust)PG2D's game runner for this platform next to the editor: the host's own
-    /// is `rustpg2d-game` (`.exe` on Windows; the editor's play-tests run it), the others are
-    /// shipped as `rustpg2d-game-linux`, `rustpg2d-game.exe`, `rustpg2d-game-macos` (universal).
+    /// File name of R(ust)PG's game runner for this platform next to the editor: the host's own
+    /// is `rustpg-game` (`.exe` on Windows; the editor's play-tests run it), the others are
+    /// shipped as `rustpg-game-linux`, `rustpg-game.exe`, `rustpg-game-macos` (universal).
     pub fn game_runner(self) -> &'static str {
         match (self, self == Platform::host()) {
-            (Platform::Windows, _) => "rustpg2d-game.exe",
-            (_, true) => "rustpg2d-game",
-            (Platform::Linux, false) => "rustpg2d-game-linux",
-            (Platform::MacOS, false) => "rustpg2d-game-macos",
+            (Platform::Windows, _) => "rustpg-game.exe",
+            (_, true) => "rustpg-game",
+            (Platform::Linux, false) => "rustpg-game-linux",
+            (Platform::MacOS, false) => "rustpg-game-macos",
         }
     }
 
@@ -165,7 +165,7 @@ impl Platform {
             }
         };
         let line_end = if self == Platform::Windows { "\r\n" } else { "\n" };
-        format!("{name}\n\n{how}\n\nMade with R(ust)PG2D. The game executable is R(ust)PG2D's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n").replace('\n', line_end)
+        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n").replace('\n', line_end)
     }
 }
 
@@ -177,11 +177,11 @@ pub fn app_bundle(name: &str, slug: &str) -> String {
     format!("{}.app", if clean.is_empty() { slug } else { clean })
 }
 
-/// The macOS bundle identifier of a game (`org.rustpg2d.<slug>`).
+/// The macOS bundle identifier of a game (`org.rustpg.<slug>`).
 #[cfg(not(target_arch = "wasm32"))]
 fn bundle_id(slug: &str) -> String {
     let id: String = slug.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-    format!("org.rustpg2d.{id}")
+    format!("org.rustpg.{id}")
 }
 
 /// `Contents/Info.plist` of a game's macOS bundle.
@@ -350,7 +350,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
         if root.join(&rel).exists() {
             files.insert(rel);
         } else {
-            c.warnings.push(format!("The project offers the language '{code}' but has no {rel}; only R(ust)PG2D's own texts will be translated."));
+            c.warnings.push(format!("The project offers the language '{code}' but has no {rel}; only R(ust)PG's own texts will be translated."));
         }
     }
     for f in project.script_files() {
@@ -359,7 +359,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     // The enabled plugins: their whole folders (the game adds them when it starts).
     for r in cfg.plugins.iter().filter(|r| r.enabled) {
         match crate::plugins::read_def(root, &r.id) {
-            Ok(d) if !crate::plugins::api_fits(&d.api) => c.errors.push(format!("The plugin '{}' needs script API {} (this engine has {}); update R(ust)PG2D or switch the plugin off.", r.id, d.api, crate::script_api::API_VERSION)),
+            Ok(d) if !crate::plugins::api_fits(&d.api) => c.errors.push(format!("The plugin '{}' needs script API {} (this engine has {}); update R(ust)PG or switch the plugin off.", r.id, d.api, crate::script_api::API_VERSION)),
             Ok(_) => match crate::plugins::folder_files(root, &r.id) {
                 Ok(list) => files.extend(list.into_iter().map(|f| format!("{}/{}/{f}", crate::plugins::PLUGINS_DIR, r.id))),
                 Err(e) => c.warnings.push(format!("The plugin '{}' can't be read: {e:#}", r.id)),
@@ -458,7 +458,7 @@ pub struct Exported {
 /// The engine build a game runner binary was made from ([`crate::ENGINE_BUILD_TAG`] in its
 /// bytes); None for runners older than the tag.
 pub fn runner_build(bytes: &[u8]) -> Option<&str> {
-    const MARK: &[u8] = b"rustpg2d-engine-build:";
+    const MARK: &[u8] = b"rustpg-engine-build:";
     let mut from = 0;
     while let Some(k) = bytes[from..].windows(MARK.len()).position(|w| w == MARK) {
         let start = from + k + MARK.len();
@@ -488,7 +488,7 @@ fn check_runner(bytes: &[u8], runner: &Path, rebuild: &str) -> Result<()> {
 }
 
 /// Writes a bundle of `project` named `name` for `platform` into `out_dir/<slug>/` (Windows:
-/// `<slug>-windows/`), using `game_binary` (R(ust)PG2D's game runner for that platform) as the
+/// `<slug>-windows/`), using `game_binary` (R(ust)PG's game runner for that platform) as the
 /// executable; with `zip`, also `out_dir/<slug>-linux.zip` / `<slug>-windows.zip`. An earlier
 /// export in the same place is replaced; any other existing folder of that name is left alone
 /// (error). `icon` (a PNG) goes into the data as `icon.png` (the game window's icon) and, for
@@ -516,9 +516,9 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
         _ => {}
     }
     let rebuild = match platform {
-        Platform::Windows => "`cargo build --release --target x86_64-pc-windows-gnu -p rustpg2d-game`",
-        Platform::MacOS => "build rustpg2d-game on a Mac (README, Exporting for macOS)",
-        Platform::Linux => "`cargo build --release -p rustpg2d-game`",
+        Platform::Windows => "`cargo build --release --target x86_64-pc-windows-gnu -p rustpg-game`",
+        Platform::MacOS => "build rustpg-game on a Mac (README, Exporting for macOS)",
+        Platform::Linux => "`cargo build --release -p rustpg-game`",
     };
     check_runner(&std::fs::read(game_binary).context("reading the game executable")?, game_binary, rebuild)?;
     let folder = out_dir.join(platform.folder(&slug));
@@ -620,11 +620,11 @@ pub fn is_earlier_export(folder: &std::path::Path) -> bool {
 pub const WEB_INDEX: &str = include_str!("../web/index.html");
 /// The game compiled to WebAssembly, as the page loads it, and its loader (wasm-bindgen's
 /// JavaScript, written beside the module by `cargo xtask-web`).
-pub const WEB_WASM: &str = "rustpg2d-game.wasm";
-pub const WEB_JS: &str = "rustpg2d-game.js";
+pub const WEB_WASM: &str = "rustpg-game.wasm";
+pub const WEB_JS: &str = "rustpg-game.js";
 
 /// Writes the web version of `project` named `name` into `out_dir/<slug>-web/`: `index.html`,
-/// `game_wasm` (R(ust)PG2D's game runner for browsers, as `cargo xtask-web` writes it) with its
+/// `game_wasm` (R(ust)PG's game runner for browsers, as `cargo xtask-web` writes it) with its
 /// loader (the `.js` file beside it) and `data.pack` with the game's files; with `zip`, also
 /// `out_dir/<slug>-web.zip` with those files at its root (as itch.io wants HTML games). An
 /// earlier web export in the same place is replaced; any other folder of that name is left alone.
@@ -638,7 +638,7 @@ pub fn export_web(project: &Project, name: &str, game_wasm: &Path, out_dir: &Pat
     if !wasm.starts_with(b"\0asm") {
         bail!("{} is not a WebAssembly file", game_wasm.display());
     }
-    const HOW: &str = "`cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game && cargo xtask-web`";
+    const HOW: &str = "`cargo build --release --target wasm32-unknown-unknown -p rustpg-game && cargo xtask-web`";
     check_runner(&wasm, game_wasm, HOW)?;
     let loader_path = game_wasm.with_extension("js");
     let loader = std::fs::read(&loader_path).with_context(|| format!("the web game runner's loader {} (written by {HOW})", loader_path.display()))?;
@@ -669,7 +669,7 @@ pub fn export_web(project: &Project, name: &str, game_wasm: &Path, out_dir: &Pat
     packed.push(("project.ron".into(), crate::project::ron_text(&cfg)?.into_bytes()));
     let title = name.trim().replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
     let readme = format!(
-        "{name}\n\nThe web version: open index.html through a web server (browsers don't run WebAssembly from file:// pages), e.g. `python3 -m http.server` in this folder and http://localhost:8000, or upload {slug}-web.zip to itch.io as an HTML game.\nSave games and settings stay in the player's browser (local storage of the page's site).\n\nMade with R(ust)PG2D. The game ({WEB_WASM}) is R(ust)PG2D's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n",
+        "{name}\n\nThe web version: open index.html through a web server (browsers don't run WebAssembly from file:// pages), e.g. `python3 -m http.server` in this folder and http://localhost:8000, or upload {slug}-web.zip to itch.io as an HTML game.\nSave games and settings stay in the player's browser (local storage of the page's site).\n\nMade with R(ust)PG. The game ({WEB_WASM}) is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.1 (CC BY 4.0): see SRD-5.1-ATTRIBUTION.txt.\n",
         name = name.trim()
     );
     let out: Vec<(&str, Vec<u8>)> = vec![
@@ -761,10 +761,10 @@ mod tests {
         assert_eq!(runner_build(&tagged(b"\0asm")), Some(crate::ENGINE_BUILD));
         assert_eq!(runner_build(b"\0asm no tag here"), None);
         // A bare marker (the scanner's own constant in a debug binary) is skipped.
-        assert_eq!(runner_build(b"rustpg2d-engine-build:xyz rustpg2d-engine-build:0123456789abcdef;"), Some("0123456789abcdef"));
+        assert_eq!(runner_build(b"rustpg-engine-build:xyz rustpg-engine-build:0123456789abcdef;"), Some("0123456789abcdef"));
         let old = check_runner(b"\0asm", Path::new("old.wasm"), "rebuild").unwrap_err().to_string();
         assert!(old.contains("an older engine") && old.contains("rebuild"), "{old}");
-        let other = check_runner(b"rustpg2d-engine-build:0000000000000000;", Path::new("x"), "r").unwrap_err().to_string();
+        let other = check_runner(b"rustpg-engine-build:0000000000000000;", Path::new("x"), "r").unwrap_err().to_string();
         assert!(crate::ENGINE_BUILD == "0000000000000000" || other.contains("another engine"), "{other}");
         assert!(check_runner(&tagged(b"MZ"), Path::new("x"), "r").is_ok());
     }
@@ -778,22 +778,22 @@ mod tests {
 
     #[test]
     fn runner_names_depend_on_the_host() {
-        // The host's runner is the play-test runner `rustpg2d-game`; the others carry their platform.
+        // The host's runner is the play-test runner `rustpg-game`; the others carry their platform.
         let host = Platform::host();
         for p in Platform::ALL {
             let name = p.game_runner();
             match p {
-                Platform::Windows => assert_eq!(name, "rustpg2d-game.exe"),
-                _ if p == host => assert_eq!(name, "rustpg2d-game"),
-                Platform::Linux => assert_eq!(name, "rustpg2d-game-linux"),
-                Platform::MacOS => assert_eq!(name, "rustpg2d-game-macos"),
+                Platform::Windows => assert_eq!(name, "rustpg-game.exe"),
+                _ if p == host => assert_eq!(name, "rustpg-game"),
+                Platform::Linux => assert_eq!(name, "rustpg-game-linux"),
+                Platform::MacOS => assert_eq!(name, "rustpg-game-macos"),
             }
         }
     }
 
     #[test]
     fn export_bundle() {
-        let tmp = std::env::temp_dir().join(format!("rustpg2d_release_test_{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("rustpg_release_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let root = tmp.join("proj");
         std::fs::create_dir_all(root.join("sprites")).unwrap();
@@ -826,7 +826,7 @@ mod tests {
         p.config.languages = vec!["de".into(), "fr".into()];
         std::fs::create_dir_all(root.join("lang")).unwrap();
         std::fs::write(root.join("lang/de.ron"), "(name: \"Deutsch\")").unwrap();
-        let bin = tmp.join("rustpg2d-game");
+        let bin = tmp.join("rustpg-game");
         std::fs::write(&bin, tagged(b"#!/bin/sh\n")).unwrap();
         let out = tmp.join("out");
         let r = export(&p, "Test Quest", Platform::Linux, &bin, &out, true, None, false).unwrap();
@@ -851,7 +851,7 @@ mod tests {
         assert!(r.warnings.iter().any(|w| w.contains("player")));
         let zip_path = r.archive.unwrap();
         let mut za = zip::ZipArchive::new(std::fs::File::open(&zip_path).unwrap()).unwrap();
-        assert!(za.by_name("test-quest/rustpg2d-LICENSE.txt").is_ok());
+        assert!(za.by_name("test-quest/rustpg-LICENSE.txt").is_ok());
         assert!(za.by_name("test-quest/SRD-5.1-ATTRIBUTION.txt").is_ok());
         let exe = za.by_name("test-quest/test-quest").unwrap();
         assert_eq!(exe.unix_mode().map(|m| m & 0o777), Some(0o755));
@@ -873,16 +873,16 @@ mod tests {
         std::fs::create_dir_all(out.join("other")).unwrap();
         assert!(export(&p, "Other", Platform::Linux, &bin, &out, false, None, false).is_err());
         // The web version: one pack with the game's files, the page and the loader.
-        let wasm = tmp.join("rustpg2d-game.wasm");
+        let wasm = tmp.join("rustpg-game.wasm");
         std::fs::write(&wasm, tagged(b"\0asm\x01\0\0\0")).unwrap();
         assert!(export_web(&p, "Test Quest", &bin, &out, false).is_err(), "not WebAssembly");
         assert!(export_web(&p, "Test Quest", &wasm, &out, false).is_err(), "no loader beside the module");
-        std::fs::write(tmp.join("rustpg2d-game.js"), "export default function init() {}").unwrap();
+        std::fs::write(tmp.join("rustpg-game.js"), "export default function init() {}").unwrap();
         let r = export_web(&p, "Test Quest", &wasm, &out, true).unwrap();
         let w = out.join("test-quest-web");
         assert_eq!(r.folder, w);
         let html = std::fs::read_to_string(w.join("index.html")).unwrap();
-        assert!(html.contains("<title>Test Quest</title>") && html.contains("\"rustpg2d-game.wasm\"") && html.contains("./rustpg2d-game.js"));
+        assert!(html.contains("<title>Test Quest</title>") && html.contains("\"rustpg-game.wasm\"") && html.contains("./rustpg-game.js"));
         assert!(html.contains("oncontextmenu=\"return false\"") && html.contains("\"contextmenu\""), "right-click is game input, not the browser's menu");
         assert!(w.join(WEB_JS).is_file() && w.join(WEB_WASM).is_file());
         let packed = read_web_pack(&std::fs::read(w.join("data.pack")).unwrap()).unwrap();
@@ -898,7 +898,7 @@ mod tests {
         assert!(export(&p, "Test Quest", Platform::Linux, &bin, &root, false, None, false).is_err());
         // Windows: needs a Windows program; its own folder, exe, zip and README next to Linux's.
         assert!(export(&p, "Test Quest", Platform::Windows, &bin, &out, false, None, false).is_err(), "not an exe");
-        let win = tmp.join("rustpg2d-game.exe");
+        let win = tmp.join("rustpg-game.exe");
         std::fs::write(&win, tagged(b"MZ\x90\0fake")).unwrap();
         let r = export(&p, "Test Quest", Platform::Windows, &win, &out, true, None, false).unwrap();
         let w = out.join("test-quest-windows");
@@ -911,7 +911,7 @@ mod tests {
         assert!(za.by_name("test-quest/test-quest.exe").is_ok() && za.by_name("test-quest/data/project.ron").is_ok());
         // macOS: an application bundle named after the game, data in Contents/Resources, an icon.
         assert!(export(&p, "Test Quest", Platform::MacOS, &win, &out, false, None, false).is_err(), "not a Mach-O program");
-        let mac = tmp.join("rustpg2d-game-macos");
+        let mac = tmp.join("rustpg-game-macos");
         std::fs::write(&mac, tagged(&crate::macsign::tests::tiny_macho(true))).unwrap();
         let icon = crate::imageio::Rgba::new(20, 32).encode().unwrap();
         let r = export(&p, "Test: Quest", Platform::MacOS, &mac, &out, true, Some(&icon), false).unwrap();

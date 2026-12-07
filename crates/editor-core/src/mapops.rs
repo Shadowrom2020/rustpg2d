@@ -1,9 +1,9 @@
 //! Edits of maps that tools and agents share: transitions, lines of props, strokes of ground.
 
 use gfx::math::{vec2, Vec2};
-use rustpg2d_engine::decor::{Decor, DecorLayer};
-use rustpg2d_engine::ground::Ground;
-use rustpg2d_engine::map::{Map, Zone, ZoneKind};
+use rustpg_engine::decor::{Decor, DecorLayer};
+use rustpg_engine::ground::Ground;
+use rustpg_engine::map::{Map, Zone, ZoneKind};
 
 /// Points the transition zone `zone` on `map` at `target_map`:`target_zone`.
 pub fn set_target(map: &mut Map, zone: &str, target_map: &str, target_zone: &str) -> bool {
@@ -37,7 +37,7 @@ pub fn add_transition(map: &mut Map, rect: (u32, u32, u32, u32), target_map: &st
 
 /// A zone name not used on `map` yet.
 pub fn unique_zone_name(map: &Map, base: &str) -> String {
-    rustpg2d_engine::refactor::unique_id(base, |c| map.zones.iter().any(|z| z.name == c))
+    rustpg_engine::refactor::unique_id(base, |c| map.zones.iter().any(|z| z.name == c))
 }
 
 /// The grid point (feet) of a spot for a prop that snaps to `s` pixels: the middle of the cell's
@@ -48,7 +48,7 @@ pub fn snap_point(p: Vec2, s: f32) -> Vec2 {
 
 /// Places a line of prop `prop` from `a` to `b` (along the longer axis) on its grid (its *Snap
 /// to*, else a tile), skipping spots it stands on already; returns (added, removed).
-pub fn wall_line(map: &mut Map, db: &rustpg2d_engine::defs::Database, prop: &str, a: Vec2, b: Vec2, layer: DecorLayer) -> (Vec<Decor>, Vec<Decor>) {
+pub fn wall_line(map: &mut Map, db: &rustpg_engine::defs::Database, prop: &str, a: Vec2, b: Vec2, layer: DecorLayer) -> (Vec<Decor>, Vec<Decor>) {
     let s = db.prop(prop).map_or(32, |d| if d.snap == 0 { 32 } else { d.snap }) as f32;
     let (a, b) = (snap_point(a, s), snap_point(b, s));
     let b = if (b.x - a.x).abs() >= (b.y - a.y).abs() { vec2(b.x, a.y) } else { vec2(a.x, b.y) };

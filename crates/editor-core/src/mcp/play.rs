@@ -66,10 +66,10 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     ed.mcp_writable()?;
     ed.save_all();
     ed.watch_resnapshot();
-    let runner = rustpg2d_engine::release::Platform::host().game_runner();
-    let exe = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()).ok_or_else(|| format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg2d-game`"))?;
+    let runner = rustpg_engine::release::Platform::host().game_runner();
+    let exe = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()).ok_or_else(|| format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg-game`"))?;
     let n = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
-    let dir = std::env::temp_dir().join(format!("rustpg2d-mcp-{}-{n}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustpg-mcp-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let (script, shots) = rewrite_autoplay(&p.script, &dir)?;
     let mut warnings = Vec::new();
@@ -116,7 +116,7 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
             }
         }
     }
-    cmd.env("RUSTPG2D_AUTOPLAY", script).env("RUSTPG2D_MUTE", "1");
+    cmd.env("RUSTPG_AUTOPLAY", script).env("RUSTPG_MUTE", "1");
     cmd.current_dir(&dir);
     let timeout = Duration::from_secs(p.timeout_secs.unwrap_or(60).clamp(5, 300) as u64);
     Ok(PlayPlan { cmd, dir, shots, timeout, warnings, finish: None })
@@ -222,7 +222,7 @@ pub const MAX_STATUS: usize = 16_000;
 
 /// A PNG no larger than [`MAX_IMAGE_SIDE`] on either side (nearest neighbour: pixel art).
 pub fn downscale(png: &[u8]) -> Result<Vec<u8>, String> {
-    let img = rustpg2d_engine::imageio::Rgba::decode(png).map_err(|e| e.to_string())?;
+    let img = rustpg_engine::imageio::Rgba::decode(png).map_err(|e| e.to_string())?;
     let side = img.w.max(img.h);
     if side <= MAX_IMAGE_SIDE {
         return Ok(png.to_vec());

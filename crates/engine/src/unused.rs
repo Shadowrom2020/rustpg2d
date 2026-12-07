@@ -398,7 +398,7 @@ mod tests {
     }
 
     fn project(name: &str) -> Project {
-        let root = std::env::temp_dir().join(format!("rustpg2d_unused_{name}_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rustpg_unused_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for f in ["models/used.glb", "models/unused.glb", "models/rig.glb", "models/hair.glb", "models/stray.glb", "sprites/coin.png", "sprites/spare.png", "sounds/drum.ogg", "sounds/script.ogg", "models/shared.glb"] {
             std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();

@@ -1,6 +1,6 @@
 //! Prints what the engine reads from a `.glb`: mesh, bones, clips (with the direction each faces),
-//! texture. `cargo run -p rustpg2d-engine --example model_info -- MODEL.glb [CLIPS.glb…]`
-use rustpg2d_engine::model::Model;
+//! texture. `cargo run -p rustpg-engine --example model_info -- MODEL.glb [CLIPS.glb…]`
+use rustpg_engine::model::Model;
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();

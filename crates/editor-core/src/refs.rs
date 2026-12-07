@@ -3,9 +3,9 @@
 
 use std::collections::HashMap;
 
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::script::ScriptHost;
-use rustpg2d_engine::map::{Map, ZoneKind};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::script::ScriptHost;
+use rustpg_engine::map::{Map, ZoneKind};
 
 use crate::workspace::Workspace;
 
@@ -69,7 +69,7 @@ pub struct Refs {
     /// Sprite sheet ids (effects).
     pub sheets: Vec<String>,
     /// Named animations of sprite sheets (their tags).
-    pub sheet_tags: HashMap<String, Vec<rustpg2d_engine::defs::SheetTag>>,
+    pub sheet_tags: HashMap<String, Vec<rustpg_engine::defs::SheetTag>>,
     /// Emotion names (the tags of Emotions sprite sheets).
     pub emotions: Vec<String>,
     /// The kinds of tool the project's items are (`ItemDef::tool`: "pickaxe", "fishing rod").
@@ -99,7 +99,7 @@ impl MapRefs {
         let mut r = MapRefs { stamp, ..Default::default() };
         r.names.extend(map.entities.iter().filter(|e| !e.name.is_empty()).map(|e| e.name.clone()));
         r.zones.extend(map.zones.iter().filter(|z| !z.name.is_empty()).map(|z| z.name.clone()));
-        r.people.extend(map.entities.iter().filter(|e| !e.name.is_empty() && e.kind == rustpg2d_engine::entity::EntityKind::Character).map(|e| (e.name.clone(), e.def.clone())));
+        r.people.extend(map.entities.iter().filter(|e| !e.name.is_empty() && e.kind == rustpg_engine::entity::EntityKind::Character).map(|e| (e.name.clone(), e.def.clone())));
         collect_map_names(map, &mut r.flags, &mut r.vars);
         r.spawns = map.zones.iter().filter(|z| z.kind == ZoneKind::Spawn).map(|z| z.name.clone()).collect();
         r.transitions = map
@@ -123,8 +123,8 @@ pub fn file_stamp(path: &std::path::Path) -> (u64, u64) {
 
 /// Flag names used anywhere on a map (for suggestions).
 /// Flag and variable names used by triggers (conditions and actions, also nested in "If").
-pub fn collect_names(ts: &[rustpg2d_engine::events::Trigger], flags: &mut Vec<String>, vars: &mut Vec<String>) {
-    use rustpg2d_engine::events::{Action, Cond, Condition};
+pub fn collect_names(ts: &[rustpg_engine::events::Trigger], flags: &mut Vec<String>, vars: &mut Vec<String>) {
+    use rustpg_engine::events::{Action, Cond, Condition};
     fn conds(cs: &[Condition], flags: &mut Vec<String>, vars: &mut Vec<String>) {
         for c in cs {
             match &c.cond {
@@ -135,7 +135,7 @@ pub fn collect_names(ts: &[rustpg2d_engine::events::Trigger], flags: &mut Vec<St
         }
     }
     fn actions(a: &[Action], flags: &mut Vec<String>, vars: &mut Vec<String>) {
-        rustpg2d_engine::events::walk_actions(a, &mut |a| match a {
+        rustpg_engine::events::walk_actions(a, &mut |a| match a {
             Action::SetFlag { name, .. } => flags.push(name.clone()),
             Action::SetVar { name, .. } => vars.push(name.clone()),
             Action::Choice { var, .. } | Action::InputNumber { var, .. } => vars.push(var.clone()),
@@ -156,13 +156,13 @@ fn collect_flags(map: &Map, out: &mut Vec<String>) {
 
 /// Flags and variables used by a map's triggers (map, entities, zones).
 fn collect_map_names(map: &Map, flags: &mut Vec<String>, vars: &mut Vec<String>) {
-    rustpg2d_engine::events::walk_map_triggers(&map.name, map, &mut |_, ts| collect_names(ts, flags, vars));
+    rustpg_engine::events::walk_map_triggers(&map.name, map, &mut |_, ts| collect_names(ts, flags, vars));
 }
 
 /// Dialog speakers to offer for a map: placeholders, the characters on it (definition
 /// names and named instances) and speakers its dialogs already use.
-pub fn speakers_of(map: &Map, db: &rustpg2d_engine::defs::Database) -> Vec<(String, String)> {
-    use rustpg2d_engine::events::Action;
+pub fn speakers_of(map: &Map, db: &rustpg_engine::defs::Database) -> Vec<(String, String)> {
+    use rustpg_engine::events::Action;
     let mut out: Vec<(String, String)> = vec![("{self}".into(), "name of the trigger's owner".into()), ("{player}".into(), "the player's name".into())];
     let mut add = |v: String, hint: String| {
         if !v.trim().is_empty() && !out.iter().any(|(o, _)| *o == v) {
@@ -180,13 +180,13 @@ pub fn speakers_of(map: &Map, db: &rustpg2d_engine::defs::Database) -> Vec<(Stri
         }
     }
     fn used(acts: &[Action], out: &mut Vec<String>) {
-        rustpg2d_engine::events::walk_actions(acts, &mut |a| match a {
+        rustpg_engine::events::walk_actions(acts, &mut |a| match a {
             Action::Dialog { speaker, .. } | Action::Choice { speaker, .. } => out.push(speaker.clone()),
             _ => {}
         });
     }
     let mut names = Vec::new();
-    rustpg2d_engine::events::walk_map_triggers(&map.name, map, &mut |_, ts| ts.iter().for_each(|t| used(&t.actions, &mut names)));
+    rustpg_engine::events::walk_map_triggers(&map.name, map, &mut |_, ts| ts.iter().for_each(|t| used(&t.actions, &mut names)));
     names.sort();
     for n in names {
         add(n, "used in a dialog here".into());
@@ -231,7 +231,7 @@ impl Workspace {
             spawns.insert(m.clone(), refs.spawns);
             transitions.insert(m.clone(), refs.transitions);
         }
-        rustpg2d_engine::events::walk_db_triggers(&self.project.db, &mut |_, ts| collect_names(ts, &mut all_flags, &mut all_vars));
+        rustpg_engine::events::walk_db_triggers(&self.project.db, &mut |_, ts| collect_names(ts, &mut all_flags, &mut all_vars));
         for v in [&mut all_names, &mut zone_names, &mut all_flags, &mut all_vars] {
             v.retain(|s| !s.is_empty());
             v.sort();
@@ -239,7 +239,7 @@ impl Workspace {
         }
         let mut scripts = ScriptHost::new();
         // (The enabled plugins' functions count too: hooks and menu entries may name them.)
-        scripts.set_extra_dirs(rustpg2d_engine::plugins::enabled(&self.project).0.iter().map(|(id, _)| rustpg2d_engine::plugins::plugin_dir(&self.project.root, id).join("scripts")).collect());
+        scripts.set_extra_dirs(rustpg_engine::plugins::enabled(&self.project).0.iter().map(|(id, _)| rustpg_engine::plugins::plugin_dir(&self.project.root, id).join("scripts")).collect());
         scripts.load_dir(&self.project.scripts_dir());
         let mut targets = vec!["self".to_string(), "player".to_string()];
         let mut flags = Vec::new();
@@ -287,7 +287,7 @@ impl Workspace {
             },
             quest_stages: self.project.db.quests.iter().map(|q| (q.id.clone(), q.stages.clone())).collect(),
             // Proficiency ids (SRD skills, tools, saving throws) for skill fields.
-            skills: rustpg2d_engine::srd::abilities::proficiency_choices(),
+            skills: rustpg_engine::srd::abilities::proficiency_choices(),
             races: self.project.db.races.iter().map(|r| r.id.clone()).collect(),
             classes: self.project.db.classes.iter().flat_map(|c| std::iter::once(c.id.clone()).chain(c.subclasses.iter().map(|s| s.id.clone()))).collect(),
             common_events: self.project.db.common_events.iter().map(|r| r.id.clone()).collect(),
@@ -305,7 +305,7 @@ impl Workspace {
             },
             sheets: self.project.db.sheets.iter().map(|q| q.id.clone()).collect(),
             sheet_tags: self.project.db.sheets.iter().filter(|q| !q.tags.is_empty()).map(|q| (q.id.clone(), q.tags.clone())).collect(),
-            emotions: self.project.db.sheets.iter().filter(|q| q.kind == rustpg2d_engine::defs::SheetKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
+            emotions: self.project.db.sheets.iter().filter(|q| q.kind == rustpg_engine::defs::SheetKind::Emotions).flat_map(|q| q.tags.iter().map(|t| t.name.clone())).collect(),
             tools: {
                 let mut v: Vec<String> = self.project.db.items.iter().map(|i| i.tool.clone()).filter(|t| !t.is_empty()).collect();
                 v.sort_by_key(|t| t.to_lowercase());

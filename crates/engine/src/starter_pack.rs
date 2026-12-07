@@ -1,6 +1,6 @@
-//! The starter asset library's file of 0.35 (`rustpg2d-starter-library-X.Y.Z.r2dlib`), read
+//! The starter asset library's file of 0.35 (`rustpg-starter-library-X.Y.Z.r2dlib`), read
 //! only: since 0.36 the starter library is a pack like any other (`crate::packs`,
-//! `packs::starter_from_dir`, `rustpg2d-starter-library-X.Y.Z.r2dpack`), and a file of 0.35 is
+//! `packs::starter_from_dir`, `rustpg-starter-library-X.Y.Z.rpgpack`), and a file of 0.35 is
 //! read as that pack (`packs::Pack::from_bytes`).
 //!
 //! The file is a zip: `starter.ron` ([`Manifest`]: the editor version that made it and the
@@ -25,7 +25,7 @@ pub const FORMAT: u32 = 1;
 /// `starter.ron`: what made the pack.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// The R(ust)PG2D version it was made for ("0.24.0").
+    /// The R(ust)PG version it was made for ("0.24.0").
     pub version: String,
     /// [`FORMAT`] of the editor that made it.
     pub format: u32,
@@ -149,7 +149,7 @@ impl StarterPack {
     pub fn check_format(&self) -> Result<()> {
         if self.format != FORMAT {
             bail!(
-                "this starter library is for R(ust)PG2D {} (format {}), this editor reads format {FORMAT}: use the starter library of the editor's own version",
+                "this starter library is for R(ust)PG {} (format {}), this editor reads format {FORMAT}: use the starter library of the editor's own version",
                 self.version,
                 self.format
             );
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     fn a_pack_round_trips() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_starter_pack_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_starter_pack_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("lib/defs")).unwrap();
         std::fs::write(dir.join("lib/project.ron"), "(name: \"Asset library\")").unwrap();
@@ -195,7 +195,7 @@ mod tests {
 
     #[test]
     fn sums_are_found_by_file_name() {
-        let sums = "abc123  rustpg2d-0.24.0.flatpak\nDEF456 *rustpg2d-starter-library-0.24.0.r2dpack\n";
+        let sums = "abc123  rustpg-0.24.0.flatpak\nDEF456 *rustpg-starter-library-0.24.0.rpgpack\n";
         assert_eq!(sum_for(sums, &crate::packs::starter_file_name("0.24.0")).as_deref(), Some("def456"));
         assert_eq!(sum_for(sums, "other"), None);
     }

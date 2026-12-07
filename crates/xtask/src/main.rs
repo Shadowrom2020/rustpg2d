@@ -1,12 +1,12 @@
 //! Project tasks for development and CI (`cargo xtask <task>`, see `.cargo/config.toml`):
 //!
-//! - `dist [--out DIR] [--bin-dir DIR] …` (`cargo xtask-dist`, feature `dist`) — the R(ust)PG2D
-//!   downloads (editor, game runners, example project): `rustpg2d-X.Y.Z-x86_64.AppImage`,
-//!   `rustpg2d-X.Y.Z.flatpak`, the Windows zip and the macOS app (see `dist.rs`), plus
+//! - `dist [--out DIR] [--bin-dir DIR] …` (`cargo xtask-dist`, feature `dist`) — the R(ust)PG
+//!   downloads (editor, game runners, example project): `rustpg-X.Y.Z-x86_64.AppImage`,
+//!   `rustpg-X.Y.Z.flatpak`, the Windows zip and the macOS app (see `dist.rs`), plus
 //!   `SHA256SUMS`. Expects `cargo build --release` first (binaries in `target/release`).
 //! - `web [--wasm FILE] [--out DIR]` (`cargo xtask-web`, feature `web`) — the game runner for
-//!   browsers: wasm-bindgen's step on `target/wasm32-unknown-unknown/release/rustpg2d-game.wasm`,
-//!   writing `rustpg2d-game.wasm` and `rustpg2d-game.js` into `target/web` (what web exports and
+//!   browsers: wasm-bindgen's step on `target/wasm32-unknown-unknown/release/rustpg-game.wasm`,
+//!   writing `rustpg-game.wasm` and `rustpg-game.js` into `target/web` (what web exports and
 //!   the packages take).
 //! - `check-version BRANCH` — a release branch (`release/X.Y.Z`) names a valid SemVer version
 //!   above the newest `v*` tag that matches Cargo.toml and the CHANGELOG.

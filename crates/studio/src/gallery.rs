@@ -5,7 +5,7 @@
 //! its job is started there).
 
 use eframe::egui;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::form::Pictures;
 
@@ -69,7 +69,7 @@ pub enum Outcome {
 
 /// A new map: its name, its size, its ground. Returns what was asked for.
 fn new_map(ui: &mut egui::Ui, state: &mut NewAsset, lists: &[(RefKind, Vec<(String, String)>)]) -> Option<Outcome> {
-    use rustpg2d_engine::map::MAX_MAP_SIZE;
+    use rustpg_engine::map::MAX_MAP_SIZE;
     if state.map_size.0 == 0 {
         state.map_size = MAP_SIZE;
     }
@@ -227,7 +227,7 @@ pub fn show(ctx: &egui::Context, state: &mut NewAsset, groups: &[(&str, &[RefKin
                 ui.add_space(6.0);
                 ui.label("It starts");
                 if !state.in_library.as_ref().is_some_and(|(k, _)| *k == kind) {
-                    state.in_library = Some((kind, if rustpg2d_engine::library::KINDS.contains(&kind) { library(kind) } else { Vec::new() }));
+                    state.in_library = Some((kind, if rustpg_engine::library::KINDS.contains(&kind) { library(kind) } else { Vec::new() }));
                 }
                 let offered: Vec<(String, String)> = state.in_library.as_ref().map(|(_, l)| l.clone()).unwrap_or_default();
                 let takes_files = [RefKind::Prop, RefKind::Sheet, RefKind::Sound, RefKind::Model, RefKind::Material, RefKind::Font].contains(&kind);
@@ -490,7 +490,7 @@ mod ui_tests {
     struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 
     impl Pictures for LibAsked {
-        fn sprite(&mut self, _: &rustpg2d_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+        fn sprite(&mut self, _: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
             None
         }
         fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {

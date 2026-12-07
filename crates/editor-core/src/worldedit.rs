@@ -11,8 +11,8 @@
 
 use std::collections::BTreeSet;
 
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::worldmaps::{Place, Point, Route, WorldMapDef};
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::worldmaps::{Place, Point, Route, WorldMapDef};
 use serde_json::Value;
 
 use crate::workspace::Workspace;
@@ -508,7 +508,7 @@ mod tests {
     use super::*;
 
     fn project(test: &str) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-worldedit-{}-{test}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-worldedit-{}-{test}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -639,7 +639,7 @@ mod tests {
         ws.open_map("start");
         let map = &mut ws.doc.as_mut().unwrap().map;
         let uid = map.alloc_uid();
-        map.zones.push(rustpg2d_engine::map::Zone { uid, name: "out".into(), x: 1, y: 1, w: 1, h: 1, kind: rustpg2d_engine::map::ZoneKind::WorldExit { world: "region".into(), place: "harbour".into() }, triggers: vec![], loot: None, shape: Default::default() });
+        map.zones.push(rustpg_engine::map::Zone { uid, name: "out".into(), x: 1, y: 1, w: 1, h: 1, kind: rustpg_engine::map::ZoneKind::WorldExit { world: "region".into(), place: "harbour".into() }, triggers: vec![], loot: None, shape: Default::default() });
         ws.save_map();
         assert_eq!(ws.world_place_users("region", "harbour"), vec!["map start".to_string()]);
         assert!(ws.run_line("world.place_rename region harbour port").unwrap_err().contains("named by map start"));

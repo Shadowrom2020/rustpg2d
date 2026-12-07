@@ -352,7 +352,7 @@ pub struct CreateMapParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct CreateProjectParams {
-    /// Where the project goes, an absolute path: a new or empty folder when the editor keeps projects as folders (RUSTPG2D_FOLDER_PROJECTS=1), else the project file, ending in `.r2dproject`. Nothing is written outside it (but the editor's own working copy of a project file, in its data folder).
+    /// Where the project goes, an absolute path: a new or empty folder when the editor keeps projects as folders (RUSTPG_FOLDER_PROJECTS=1), else the project file, ending in `.rpgproject`. Nothing is written outside it (but the editor's own working copy of a project file, in its data folder).
     pub path: String,
     /// What the game is called (default: after the folder or file).
     pub name: Option<String>,
@@ -765,7 +765,7 @@ pub struct PackListParams {
 /// Which pack: a file, or a pack a source offers.
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct PackParams {
-    /// A pack file on this computer (`.r2dpack`; asset packages `.r2dpack`, plugin files `.r2dplugin` and starter library files `.r2dlib` of 0.35 are read as packs too). Give this, or source and pack.
+    /// A pack file on this computer (`.rpgpack`; `.r2dpack` files of before, asset packages, plugin files `.r2dplugin` and starter library files `.r2dlib` of 0.35 are read as packs too). Give this, or source and pack.
     pub file: Option<String>,
     /// A source as pack_list lists it: a web address of an index.ron, or a folder with one.
     pub source: Option<String>,
@@ -953,7 +953,7 @@ with_params {
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
     #[tool(annotations(read_only_hint = true))]
     model_check: ModelCheck(p: ModelCheckParams) => ed.mcp_model_check(p);
-    /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG2D repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG2D_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). Saves.
+    /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). Saves.
     #[tool]
     kit_build: KitBuild(p: KitBuildParams) => ed.mcp_kit_build(p);
     /// Animates an unrigged model (an animal, a monster: Meshy rigs only people) with a rig template: the template's skeleton is stretched over the model and its walk, idle, attack and hurt clips play. Also turns the model to face the front and moves single joints. Returns the fitted joints; check the result with a play test or the Models tab. Saves.
@@ -1115,7 +1115,7 @@ with_params {
     /// Sends project assets (and everything they need) to the shared asset library; with replace, the library's versions of the same ids are updated.
     #[tool]
     library_send: LibrarySend(p: LibrarySendParams) => ed.mcp_library_send(p);
-    /// Packs are how assets travel between projects and people: a pack file (`.r2dpack`) holds definitions (props, characters, items, sounds, structures…) with their files and script functions, plugins and preview pictures, under a manifest (id, title, version, author, licence and its credit line, the packs it needs). Packs are installed into the shared asset library (not into a project: library_add / pack_to_project take assets from there). A source is a place packs are offered at: a web address of an index.ron, or a folder with one; the official source is R(ust)PG2D's release, with the starter library. This lists the installed packs (id, title, version, what they hold, where they came from) and the sources with what each offers (the newest version of each pack this editor can use, its size, whether it is installed).
+    /// Packs are how assets travel between projects and people: a pack file (`.rpgpack`) holds definitions (props, characters, items, sounds, structures…) with their files and script functions, plugins and preview pictures, under a manifest (id, title, version, author, licence and its credit line, the packs it needs). Packs are installed into the shared asset library (not into a project: library_add / pack_to_project take assets from there). A source is a place packs are offered at: a web address of an index.ron, or a folder with one; the official source is R(ust)PG's release, with the starter library. This lists the installed packs (id, title, version, what they hold, where they came from) and the sources with what each offers (the newest version of each pack this editor can use, its size, whether it is installed).
     #[tool(annotations(read_only_hint = true))]
     pack_list: PackList(p: PackListParams) => ed.mcp_pack_list(p);
     /// What a pack is and what installing it into the asset library would do, before anything changes: its manifest (id, title, version, author, licence, credit line, description, tags, the packs it needs and which of them are missing), what it holds by kind, what in it runs (script functions, plugins), and its assets in three lists: new to the library, the same as the library's, and differing (the library has that id with other content: pack_install's `same` decides). For a pack that is installed already: what this version changes asset by asset. Give a pack file, or a source and a pack id (downloaded and checked).
@@ -1175,7 +1175,7 @@ pub fn prompts() -> Vec<Prompt> {
 pub fn prompt_text(name: &str, arg: &dyn Fn(&str) -> String) -> Option<String> {
     match name {
         "design_quest" => Some(format!(
-            "Design and build a quest for this R(ust)PG2D project.\nTheme: {theme}\nQuest giver: {giver}\nReward: {reward}\n\n\
+            "Design and build a quest for this R(ust)PG project.\nTheme: {theme}\nQuest giver: {giver}\nReward: {reward}\n\n\
 Work in these steps, reading before writing:\n\
 1. `project_info`, then `list_defs characters`, `list_defs items`, `list_defs quests` to see what exists and the naming style.\n\
 2. `def_template quests`, then `upsert_def quests` with the whole quest described in it: title, description, 2-4 stages (the journal lines), xp; `giver` (the placed character's name, or a character definition) and `giver_name` (its name in the dialogs); `requires` (conditions for the offer, e.g. another quest completed for a follow-up); `offer` (lines, question, accept / decline, the lines after each answer); `steps` (per stage how it is done: {{Talk:{{character, lines, when, speaker}}}} (\"\" = back to the giver; `when` e.g. HasItem for a hand-in, then TakeItem in `on_done`), {{Conditions:[..]}} (has items, defeated count, a variable, a flag), \"Reach\" (the stage's target), \"Manual\"; `giver_line`, `on_start` / `on_done` actions, e.g. {{RunScript:{{function}}}}); `rewards` (items, skill_points, actions); `targets` for the quest markers. The game plays all of it: no triggers on the giver are needed.\n\
@@ -1188,7 +1188,7 @@ Keep every id lowercase with underscores; use {{player}} in dialog texts for the
             reward = if arg("reward").is_empty() { "something modest that fits the theme".to_string() } else { arg("reward") },
         )),
         "build_map" => Some(format!(
-            "Build a new map in this R(ust)PG2D project.\nName: {name}\nSetting: {setting}\nSize: {w} x {h} tiles\nConnect to: {connect}\n\n\
+            "Build a new map in this R(ust)PG project.\nName: {name}\nSetting: {setting}\nSize: {w} x {h} tiles\nConnect to: {connect}\n\n\
 Steps:\n\
 1. `project_info` and `list_maps`; `list_defs materials`, `list_defs scatter`, `list_defs structures` and `list_defs props`.\n\
 2. `create_map` with a base material as `fill`, then the painted ground: `paint_ground` lines for roads and streams, polygons for fields, ellipses for lakes, clearings and round plazas, rings for paths round them, circles for patches (natural edges; water blocks walking).\n\

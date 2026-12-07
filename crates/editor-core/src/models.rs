@@ -1,9 +1,9 @@
 //! 3D models: importing `.glb` files as models (their clips matched to the animations by name),
 //! extra clip files, replacing a model's file, rig templates, item models and their icons.
 
-use rustpg2d_engine::defs::{ClipMap, Database, JointNudge, ModelDef, RigFit};
+use rustpg_engine::defs::{ClipMap, Database, JointNudge, ModelDef, RigFit};
 use gfx::math::Vec3;
-use rustpg2d_engine::model::{guess_clips, Model};
+use rustpg_engine::model::{guess_clips, Model};
 
 use crate::workspace::Workspace;
 
@@ -47,10 +47,10 @@ impl Workspace {
     pub fn compact_file(&self, rel: &str, keep_mesh: bool) -> anyhow::Result<Vec<u8>> {
         let path = self.project.root.join(rel);
         let bytes = std::fs::read(&path)?;
-        match rustpg2d_engine::model::compact(&bytes, keep_mesh) {
+        match rustpg_engine::model::compact(&bytes, keep_mesh) {
             Ok(small) if small.len() < bytes.len() => {
                 std::fs::write(&path, &small)?;
-                rustpg2d_engine::render::shared::forget(&path);
+                rustpg_engine::render::shared::forget(&path);
                 Ok(small)
             }
             Ok(_) => Ok(bytes),
@@ -107,7 +107,7 @@ impl Workspace {
         let mut files: Vec<(String, Vec<String>, bool)> = Vec::new();
         for f in src.clip_paths() {
             let bytes = read(f)?;
-            let names = rustpg2d_engine::model::clip_names(&bytes).map_err(|e| format!("{f}: {e:#}"))?;
+            let names = rustpg_engine::model::clip_names(&bytes).map_err(|e| format!("{f}: {e:#}"))?;
             let (hit, of) = model.bones_matched(&bytes).map_err(|e| format!("{f}: {e:#}"))?;
             files.push((f.clone(), names, of > 0 && hit * 10 >= of * 9));
         }
@@ -247,7 +247,7 @@ impl Workspace {
             Ok(b) => b,
             Err(e) => return format!("{rel} can't be used as a model: {e:#}"),
         };
-        let names = match rustpg2d_engine::model::clip_names(&bytes) {
+        let names = match rustpg_engine::model::clip_names(&bytes) {
             Ok(n) => n,
             Err(e) => return format!("{rel} can't be used as a model: {e:#}"),
         };
@@ -263,7 +263,7 @@ impl Workspace {
         let msg = if id.is_empty() {
             let stem = std::path::Path::new(rel).file_stem().unwrap_or_default().to_string_lossy().to_lowercase().replace([' ', '-'], "_");
             let base: String = stem.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
-            let new_id = rustpg2d_engine::refactor::unique_id(if base.is_empty() { "model" } else { &base }, |c| db.model(c).is_some());
+            let new_id = rustpg_engine::refactor::unique_id(if base.is_empty() { "model" } else { &base }, |c| db.model(c).is_some());
             let mut name = new_id.replace('_', " ");
             if let Some(f) = name.get_mut(0..1) {
                 f.make_ascii_uppercase();
@@ -322,7 +322,7 @@ impl Workspace {
         let height = (size.y * fit).max(4.0).round();
         let depth = ((size.z * fit) / 2.0).round() * 2.0;
         let db = &mut self.project.db;
-        let id = rustpg2d_engine::refactor::unique_id(&format!("{prop}_3d"), |c| db.model(c).is_some());
+        let id = rustpg_engine::refactor::unique_id(&format!("{prop}_3d"), |c| db.model(c).is_some());
         let name = db.prop(prop).map_or(prop.to_string(), |p| p.name.clone());
         db.models.push(ModelDef { name: format!("{name} (3D)"), height, ..ModelDef::new(&id, rel) });
         if let Some(p) = db.props.iter_mut().find(|p| p.id == prop) {
@@ -354,9 +354,9 @@ impl Workspace {
         let points: Vec<_> = pts.into_iter().map(|p| p.0).collect();
         let Some(item) = self.project.db.items.iter_mut().find(|d| d.id == id) else { return format!("No item {id}") };
         // A new model is held by the item's kind; a replaced one keeps its style and length.
-        let (kind_hold, kind_size, at) = item.hold_by_kind(rustpg2d_engine::model::extents(&points));
+        let (kind_hold, kind_size, at) = item.hold_by_kind(rustpg_engine::model::extents(&points));
         let (hold, size) = item.model.as_ref().map_or((kind_hold, kind_size), |m| (m.hold, m.size));
-        let mut m = rustpg2d_engine::defs::ItemModel { hold, size, ..rustpg2d_engine::defs::ItemModel::new(rel) };
+        let mut m = rustpg_engine::defs::ItemModel { hold, size, ..rustpg_engine::defs::ItemModel::new(rel) };
         hold_op(&mut m, &HoldOp::Estimate, &points, &model.indices, at);
         item.model = Some(m);
         self.defs_dirty = true;
@@ -368,8 +368,8 @@ impl Workspace {
     /// Renders item `id`'s inventory icon from its 3D model into the next free 32 x 32 cell of
     /// `sprites/icons_3d.png` (sheet `icons_3d`, made when missing) and makes it the item's icon.
     pub fn render_item_icon(&mut self, id: &str) -> String {
-        use rustpg2d_engine::defs::{SheetDef, SpriteRef};
-        use rustpg2d_engine::imageio::Rgba;
+        use rustpg_engine::defs::{SheetDef, SpriteRef};
+        use rustpg_engine::imageio::Rgba;
         const CELL: u32 = 32;
         const COLS: u32 = 8;
         let Some(spec) = self.project.db.item(id).and_then(|d| d.model.clone()) else { return format!("{id} has no 3D model") };
@@ -408,7 +408,7 @@ impl Workspace {
         if let Err(e) = std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)) {
             return format!("Writing {rel} failed: {e}");
         }
-        rustpg2d_engine::render::shared::forget(&path);
+        rustpg_engine::render::shared::forget(&path);
         let db = &mut self.project.db;
         if db.sheet("icons_3d").is_none() {
             db.sheets.push(SheetDef::new("icons_3d", rel, CELL, CELL));
@@ -428,8 +428,8 @@ impl Workspace {
     /// alike (the same file, handle and front: a +1 dagger and a dagger) share a frame. Items
     /// without a loaded model are left as they are and named.
     pub fn render_item_icons(&mut self, sheet: &str, ids: &[String]) -> Result<String, String> {
-        use rustpg2d_engine::defs::{SheetDef, SpriteRef};
-        use rustpg2d_engine::imageio::Rgba;
+        use rustpg_engine::defs::{SheetDef, SpriteRef};
+        use rustpg_engine::imageio::Rgba;
         const CELL: u32 = 32;
         const COLS: u32 = 16;
         const MAX: usize = (2048 / CELL * COLS) as usize;
@@ -487,7 +487,7 @@ impl Workspace {
         let path = self.project.root.join(&rel);
         let png = img.encode().map_err(|e| format!("Writing the icons failed: {e:#}"))?;
         std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
-        rustpg2d_engine::render::shared::forget(&path);
+        rustpg_engine::render::shared::forget(&path);
         let db = &mut self.project.db;
         if db.sheet(sheet).is_none() {
             db.sheets.push(SheetDef::new(sheet, &rel, CELL, CELL));
@@ -512,13 +512,13 @@ impl Workspace {
         let icon = &self.project.db.item(id)?.icon;
         let sheet = self.project.db.sheet("icons_3d")?;
         let ours = icon.sheet == "icons_3d" && icon.frame < cells && icon.w <= 1 && icon.h <= 1 && sheet.image == "sprites/icons_3d.png" && (sheet.frame_w, sheet.frame_h) == (32, 32);
-        (ours && !self.frame_shown_elsewhere("icons_3d", icon.frame, (rustpg2d_engine::refactor::RefKind::Item, id))).then_some(icon.frame)
+        (ours && !self.frame_shown_elsewhere("icons_3d", icon.frame, (rustpg_engine::refactor::RefKind::Item, id))).then_some(icon.frame)
     }
 
     /// Whether a definition other than `except`, or the game's settings, shows frame `frame` of
     /// sheet `sheet` (any picture field naming them: icons, pictures, portraits).
-    fn frame_shown_elsewhere(&self, sheet: &str, frame: u32, except: (rustpg2d_engine::refactor::RefKind, &str)) -> bool {
-        use rustpg2d_engine::defs::Def;
+    fn frame_shown_elsewhere(&self, sheet: &str, frame: u32, except: (rustpg_engine::refactor::RefKind, &str)) -> bool {
+        use rustpg_engine::defs::Def;
         fn shows(v: &serde_json::Value, sheet: &str, frame: u32) -> bool {
             match v {
                 serde_json::Value::Object(m) => (m.get("sheet").and_then(|s| s.as_str()) == Some(sheet) && m.get("frame").and_then(|f| f.as_u64()) == Some(frame as u64)) || m.values().any(|x| shows(x, sheet, frame)),
@@ -527,8 +527,8 @@ impl Workspace {
             }
         }
         let db = &self.project.db;
-        let in_defs = rustpg2d_engine::refactor::RefKind::DEFS.iter().any(|kind| {
-            rustpg2d_engine::with_def_kind!(*kind, |T| T::list(db).iter().filter(|d| !(*kind == except.0 && d.id() == except.1)).any(|d| serde_json::to_value(d).is_ok_and(|v| shows(&v, sheet, frame))), else => false)
+        let in_defs = rustpg_engine::refactor::RefKind::DEFS.iter().any(|kind| {
+            rustpg_engine::with_def_kind!(*kind, |T| T::list(db).iter().filter(|d| !(*kind == except.0 && d.id() == except.1)).any(|d| serde_json::to_value(d).is_ok_and(|v| shows(&v, sheet, frame))), else => false)
         });
         in_defs || serde_json::to_value(&self.project.config).is_ok_and(|v| shows(&v, sheet, frame))
     }
@@ -568,9 +568,9 @@ impl Workspace {
     /// and read, the props show them (a change like any other, undone with what made it).
     /// Returns the props done.
     pub fn prop_pictures(&mut self, only: Option<&str>) -> Vec<String> {
-        use rustpg2d_engine::defs::{Appearance, SheetDef, SpriteRef};
-        use rustpg2d_engine::entity::Facing;
-        use rustpg2d_engine::imageio::Rgba;
+        use rustpg_engine::defs::{Appearance, SheetDef, SpriteRef};
+        use rustpg_engine::entity::Facing;
+        use rustpg_engine::imageio::Rgba;
         let db = self.project.db.clone();
         let mut done = Vec::new();
         for p in db.props.iter().filter(|p| only.is_none_or(|o| o == p.id)) {
@@ -583,7 +583,7 @@ impl Workspace {
             let mut pics: Vec<(Rgba, u32, u32)> = Vec::new();
             for m in &models {
                 let look = Appearance { model: m.clone(), ..Default::default() };
-                let gear = rustpg2d_engine::render::model::Gear::default();
+                let gear = rustpg_engine::render::model::Gear::default();
                 let Some((img, (cw, ch))) = self.assets.models.sheet(&db, &look, &gear, &["idle".to_string()], &[Facing::Down], 1, gfx::color::Color::new(0.0, 0.0, 0.0, 0.0)) else { break };
                 let (fx, fy) = (cw / 2, ch * 3 / 4);
                 // (Its solid pixels: the half-clear ground shadow doesn't widen it. A building's front
@@ -629,13 +629,13 @@ impl Workspace {
             let rel = format!("sprites/prop_pictures/{}.png", p.id);
             let path = self.project.root.join(&rel);
             let written = sheet.encode().map_err(|e| format!("{e:#}")).and_then(|png| std::fs::create_dir_all(path.parent().unwrap()).and_then(|_| std::fs::write(&path, png)).map_err(|e| e.to_string()));
-            rustpg2d_engine::render::shared::forget(&path);
+            rustpg_engine::render::shared::forget(&path);
             if let Err(e) = written {
                 self.set_status(format!("Writing {rel} failed: {e}"));
                 break;
             }
             let sid = format!("{}_picture", p.id);
-            let def = SheetDef { scale: rustpg2d_engine::render::model::PX as u32, ..SheetDef::new(&sid, &rel, fw, fh) };
+            let def = SheetDef { scale: rustpg_engine::render::model::PX as u32, ..SheetDef::new(&sid, &rel, fw, fh) };
             self.assets.load_sheet(&self.project, &def);
             let db = &mut self.project.db;
             match db.sheets.iter_mut().find(|s| s.id == sid) {
@@ -675,12 +675,12 @@ pub enum HoldOp {
     /// Held this far along its length (0 = the handle's end, 1 = the far end).
     At(f32),
     /// Another hold style (estimated again for it).
-    Style(rustpg2d_engine::defs::HoldStyle),
+    Style(rustpg_engine::defs::HoldStyle),
 }
 
 /// How far along its length (from the handle's end) an item model is held, and its extent
 /// along the handle: `(fraction, min, max)` of the points projected on the axis.
-pub fn hold_fraction(m: &rustpg2d_engine::defs::ItemModel, pts: &[Vec3]) -> (f32, f32, f32) {
+pub fn hold_fraction(m: &rustpg_engine::defs::ItemModel, pts: &[Vec3]) -> (f32, f32, f32) {
     let a = Vec3::from(m.axis).normalize_or(Vec3::Y);
     let (lo, hi) = pts.iter().map(|p| p.dot(a)).fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(v), h.max(v)));
     if lo > hi {
@@ -690,23 +690,23 @@ pub fn hold_fraction(m: &rustpg2d_engine::defs::ItemModel, pts: &[Vec3]) -> (f32
 }
 
 /// The front an item model shows: its own, else the automatic one.
-pub fn front_of(m: &rustpg2d_engine::defs::ItemModel, pts: &[Vec3]) -> Vec3 {
+pub fn front_of(m: &rustpg_engine::defs::ItemModel, pts: &[Vec3]) -> Vec3 {
     if m.front != [0.0; 3] {
         return Vec3::from(m.front);
     }
-    Vec3::from(rustpg2d_engine::model::auto_front(m.axis, rustpg2d_engine::model::spread(pts).1))
+    Vec3::from(rustpg_engine::model::auto_front(m.axis, rustpg_engine::model::spread(pts).1))
 }
 
 /// How far along its length an item is held by its kind when its shape can't tell (bows: the
-/// middle; [`rustpg2d_engine::defs::ItemDef::hold_by_kind`]), for these model points.
-pub fn kind_at(d: &rustpg2d_engine::defs::ItemDef, pts: &[Vec3]) -> Option<f32> {
-    d.hold_by_kind(rustpg2d_engine::model::extents(pts)).2
+/// middle; [`rustpg_engine::defs::ItemDef::hold_by_kind`]), for these model points.
+pub fn kind_at(d: &rustpg_engine::defs::ItemDef, pts: &[Vec3]) -> Option<f32> {
+    d.hold_by_kind(rustpg_engine::model::extents(pts)).2
 }
 
 /// Applies `op` to an item model with these points and triangles; estimates hold it `at` this
 /// far along when given (the item's kind says so, [`kind_at`]).
-pub fn hold_op(m: &mut rustpg2d_engine::defs::ItemModel, op: &HoldOp, pts: &[Vec3], indices: &[u16], at: Option<f32>) {
-    use rustpg2d_engine::model::estimate_hold;
+pub fn hold_op(m: &mut rustpg_engine::defs::ItemModel, op: &HoldOp, pts: &[Vec3], indices: &[u16], at: Option<f32>) {
+    use rustpg_engine::model::estimate_hold;
     // Rounded to an axis when it is one (no -0.0000001 noise in the file).
     let snap = |v: Vec3| {
         let v = v.normalize_or(Vec3::Y);
@@ -724,7 +724,7 @@ pub fn hold_op(m: &mut rustpg2d_engine::defs::ItemModel, op: &HoldOp, pts: &[Vec
         }
         HoldOp::TurnHandle => {
             // The model's main directions (its length first) and their opposites.
-            let [d0, d1, d2] = rustpg2d_engine::model::main_axes(pts);
+            let [d0, d1, d2] = rustpg_engine::model::main_axes(pts);
             let dirs = [d0, -d0, d1, -d1, d2, -d2];
             let a = Vec3::from(m.axis).normalize_or(Vec3::Y);
             let now = dirs.iter().position(|d| d.dot(a) > 0.999);
@@ -732,9 +732,9 @@ pub fn hold_op(m: &mut rustpg2d_engine::defs::ItemModel, op: &HoldOp, pts: &[Vec
             let (t, _, _) = hold_fraction(m, pts);
             let front = front_of(m, pts);
             m.axis = snap(next);
-            if m.hold != rustpg2d_engine::defs::HoldStyle::Strap {
+            if m.hold != rustpg_engine::defs::HoldStyle::Strap {
                 // On the line through the middle, as far along as before.
-                let mid = rustpg2d_engine::model::spread(pts).0;
+                let mid = rustpg_engine::model::spread(pts).0;
                 let (_, plo, phi) = hold_fraction(m, pts);
                 m.grip = (mid - next * mid.dot(next) + next * (plo + t * (phi - plo))).to_array();
             }
@@ -765,7 +765,7 @@ impl Workspace {
     /// `itemhold ITEM OP [ARG]`: what the item form's buttons do (`estimate`, `turnhandle`,
     /// `turnfront`, `flip`, `at FRACTION`, `style grip|upright|hang|strap`, `size PX`), saved.
     pub fn item_hold(&mut self, id: &str, op: &str, arg: &str) -> String {
-        use rustpg2d_engine::defs::HoldStyle;
+        use rustpg_engine::defs::HoldStyle;
         let Some(file) = self.project.db.item(id).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()) else { return format!("{id} has no 3D model") };
         let Some((pts, _)) = self.assets.models.item_points(&file) else { return format!("{file} isn't loaded") };
         let indices = self.assets.models.item_indices(&file);
@@ -807,8 +807,8 @@ impl Workspace {
 
 /// How an item model is held, in a creator's words: "held in the fist, 37 % along from the
 /// handle's end, the handle along its length, its wider side to the front; 22 pixels long".
-pub fn hold_words(m: &rustpg2d_engine::defs::ItemModel, pts: &[Vec3]) -> String {
-    use rustpg2d_engine::defs::HoldStyle;
+pub fn hold_words(m: &rustpg_engine::defs::ItemModel, pts: &[Vec3]) -> String {
+    use rustpg_engine::defs::HoldStyle;
     let how = match m.hold {
         HoldStyle::Grip => "held in the fist",
         HoldStyle::Upright => "held upright",
@@ -820,7 +820,7 @@ pub fn hold_words(m: &rustpg2d_engine::defs::ItemModel, pts: &[Vec3]) -> String 
     if !pts.is_empty() {
         let (at, _, _) = hold_fraction(m, pts);
         out += &format!(", {:.0} % along from the handle's end", at * 100.0);
-        let length = rustpg2d_engine::model::main_axes(pts)[0];
+        let length = rustpg_engine::model::main_axes(pts)[0];
         let axis = Vec3::from(m.axis).normalize_or(Vec3::Y);
         out += if axis.dot(length).abs() > 0.9 { ", the handle along its length" } else { ", the handle across its length" };
     }
@@ -836,7 +836,7 @@ mod hold_word_tests {
     fn a_hold_is_said_in_words_not_numbers() {
         // A stick 10 long along y, held a quarter of the way up, as a grip.
         let pts: Vec<Vec3> = (0..=10).flat_map(|k| [Vec3::new(0.0, k as f32, 0.0), Vec3::new(0.5, k as f32, 0.0)]).collect();
-        let m = rustpg2d_engine::defs::ItemModel { file: "stick.glb".into(), grip: [0.25, 2.5, 0.0], axis: [0.0, 1.0, 0.0], size: 22.0, front: [0.0; 3], hold: Default::default() };
+        let m = rustpg_engine::defs::ItemModel { file: "stick.glb".into(), grip: [0.25, 2.5, 0.0], axis: [0.0, 1.0, 0.0], size: 22.0, front: [0.0; 3], hold: Default::default() };
         let said = hold_words(&m, &pts);
         assert_eq!(said, "held in the fist, 25 % along from the handle's end, the handle along its length, its wider side to the front; 22 pixels long");
         assert!(!said.contains('['), "no raw numbers: {said}");
@@ -846,15 +846,15 @@ mod hold_word_tests {
 #[cfg(test)]
 mod tests {
     use crate::workspace::Workspace;
-    use rustpg2d_engine::defs::{ItemDef, SheetDef, SpriteRef};
+    use rustpg_engine::defs::{ItemDef, SheetDef, SpriteRef};
 
     /// *Render its icon* again draws into the frame it rendered into before, while nothing else shows it.
     /// A building has no model file, yet it is drawn as a model (built from its measurements):
     /// *Render its pictures* takes it, where a painted prop is refused.
     #[test]
     fn a_buildings_pictures_can_be_asked_for() {
-        use rustpg2d_engine::defs::PropDef;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-render-building-{}", std::process::id()));
+        use rustpg_engine::defs::PropDef;
+        let dir = std::env::temp_dir().join(format!("rustpg-render-building-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -869,7 +869,7 @@ mod tests {
 
     #[test]
     fn a_rendered_icon_is_rendered_again_into_its_own_frame() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-icon-frame-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-icon-frame-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

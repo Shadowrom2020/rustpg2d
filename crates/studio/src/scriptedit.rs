@@ -212,12 +212,12 @@ impl ScriptTab {
 
     /// Where function `name` is defined in this text (a char index).
     pub fn function_at(&self, name: &str) -> Option<usize> {
-        rustpg2d_engine::script_refs::functions(&self.text).into_iter().find(|f| f.name == name).and_then(|_| self.text.find(&format!("fn {name}"))).map(|b| self.text[..b].chars().count())
+        rustpg_engine::script_refs::functions(&self.text).into_iter().find(|f| f.name == name).and_then(|_| self.text.find(&format!("fn {name}"))).map(|b| self.text[..b].chars().count())
     }
 
     /// `script=main.rhai:saved|changed:problems N:functions N[:suggestions a,b,c]` for the script's `status`.
     pub fn status(&self) -> String {
-        let mut s = format!("{}:{}:problems{}:functions{}", self.name(), if self.dirty() { "changed" } else { "saved" }, self.issues.len(), rustpg2d_engine::script_refs::functions(&self.text).len());
+        let mut s = format!("{}:{}:problems{}:functions{}", self.name(), if self.dirty() { "changed" } else { "saved" }, self.issues.len(), rustpg_engine::script_refs::functions(&self.text).len());
         if let Some(c) = &self.comp {
             s += &format!(":suggestions {}", c.cands.iter().take(5).map(|c| c.insert.as_str()).collect::<Vec<_>>().join(","));
         }
@@ -653,7 +653,7 @@ impl ScriptTab {
         ui.separator();
 
         // The outline: the file's functions.
-        let outline: Vec<(String, usize)> = rustpg2d_engine::script_refs::functions(&self.text).into_iter().filter_map(|f| self.text.find(&format!("fn {}", f.name)).map(|b| (f.name, self.text[..b].chars().count()))).collect();
+        let outline: Vec<(String, usize)> = rustpg_engine::script_refs::functions(&self.text).into_iter().filter_map(|f| self.text.find(&format!("fn {}", f.name)).map(|b| (f.name, self.text[..b].chars().count()))).collect();
         let mut run: Option<String> = None;
         egui::Panel::left(egui::Id::unique(("script outline", &self.path))).default_size(170.0).resizable(true).show(ui, |ui| {
             ui.weak(editor_core::words::count_of(outline.len(), "function"));
@@ -920,7 +920,7 @@ mod ui_tests {
 
     /// A script of its own in a scratch copy of the example.
     fn script(test: &str, text: &str) -> Harness<'static, State> {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-script-{}-{test}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-script-{}-{test}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let path = dir.join("scripts/test.rhai");

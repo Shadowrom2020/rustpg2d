@@ -130,7 +130,7 @@ pub fn decode_picture(name: &str) -> Result<(u32, u32, Vec<u8>), String> {
 /// The editor's version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// What changed in a version of R(ust)PG2D: its part of the changelog (built into the editor
+/// What changed in a version of R(ust)PG: its part of the changelog (built into the editor
 /// like the manual).
 pub struct Release {
     /// Its heading (`0.36.0 — 2026-12-01`, `Unreleased`).

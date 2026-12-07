@@ -1,6 +1,6 @@
 //! Encounters and events on the way (0.38): what happens during a journey on a world map's travel
 //! screen (`travel.rs`). A route's encounter table (its own, else its terrain's: `worldmaps.rs`) is
-//! rolled stretch by stretch with the dice (`srd::dice`: autoplay `seed`, `RUSTPG2D_SEED`); an
+//! rolled stretch by stretch with the dice (`srd::dice`: autoplay `seed`, `RUSTPG_SEED`); an
 //! encounter that comes up stops the journey and puts the party on the terrain's battle map with the
 //! monsters picked as an encounter zone's are, and the fight starts. Won, the party takes the road on
 //! by the battle map's *World exit* zone (loot first); leaving by it while foes stand, or getting

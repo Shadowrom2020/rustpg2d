@@ -1,4 +1,4 @@
-// Made by R(ust)PG2D from the visual scripts (the editor's Nodes tab, defs/visual_scripts.ron).
+// Made by R(ust)PG from the visual scripts (the editor's Nodes tab, defs/visual_scripts.ron).
 // Don't edit it: it is written again whenever the definitions are saved.
 
 // Brother Ansel's blessing

@@ -316,7 +316,7 @@ debugging*),
 *Test setup…* and *Own window* (the same start in the
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't
-rebuilt): the message line says so, and `cargo build -p rustpg2d-game` mends it.
+rebuilt): the message line says so, and `cargo build -p rustpg-game` mends it.
 
 **Closing the Play tab stops the game**: its music and sounds end with it, and opening the tab
 again starts a new game. The same happens when the tab goes with a window of its own (closed by
@@ -379,7 +379,7 @@ file (a sheet's picture, a sound, a material's texture, a font) have a *Browse�
 from outside the project is copied into the project's `sprites/`, `materials/`, `sounds/` or
 `fonts/` folder.
 
-A project is one file, `<name>.r2dproject` (see [Getting started › Projects are one
+A project is one file, `<name>.rpgproject` (see [Getting started › Projects are one
 file](01-getting-started.md#projects-are-one-file)). The Overview shows where it is. While it is
 open the editor works on a copy of its files, laid out like this. You rarely need to touch them directly; the editor writes them, and the project file follows
 within two seconds.
@@ -399,20 +399,20 @@ saves/                save games of play-tests (never exported)
 ```
 
 All text files are plain RON. To keep a project in version control as files, develop it as a
-folder: with the environment variable `RUSTPG2D_FOLDER_PROJECTS=1` the editor opens project
+folder: with the environment variable `RUSTPG_FOLDER_PROJECTS=1` the editor opens project
 folders as they are instead of converting them (that is how the example game is kept in
-R(ust)PG2D's own repository).
+R(ust)PG's own repository).
 
-**Repository mode** (for working on R(ust)PG2D itself): the editor started with a checkout of the
-R(ust)PG2D repository as its current folder (e.g. `cargo run -p rustpg2d-editor` in the
+**Repository mode** (for working on R(ust)PG itself): the editor started with a checkout of the
+R(ust)PG repository as its current folder (e.g. `cargo run -p rustpg-editor` in the
 repository) opens the repository's `example_project/` directly, as a folder, and uses the starter
 library (`assets/starter_library/`) as its asset library: *Send to library*, the
 Library tab and the agent server's `library_send` change the repository's files. A project given
-on the command line opens instead of the example; `RUSTPG2D_LIBRARY` still picks another library,
-and `RUSTPG2D_REPO=0` turns the mode off. The starter library isn't filled from a starter set in
+on the command line opens instead of the example; `RUSTPG_LIBRARY` still picks another library,
+and `RUSTPG_REPO=0` turns the mode off. The starter library isn't filled from a starter set in
 this mode (it is the starter set), so assets deleted there stay deleted; after changing it, run
-`cargo run -p rustpg2d-editor-core --example starter_history`. Releases publish it as
-the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` with the `index.ron` that offers it
+`cargo run -p rustpg-editor-core --example starter_history`. Releases publish it as
+the pack `rustpg-starter-library-X.Y.Z.rpgpack` with the `index.ron` that offers it
 (`cargo xtask-dist` writes them, or `cargo run -p xtask --features dist -- starter-pack DIR` alone).
 
 ### Cleaning up unused files

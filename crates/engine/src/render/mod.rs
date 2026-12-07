@@ -236,7 +236,7 @@ pub const ITEM_LIFT: f32 = 0.375;
 const PANE_OUT: f32 = 1.5;
 
 impl Assets {
-    /// What the loaded pictures and models hold, for `RUSTPG2D_PERF`'s memory lines: `sheets=N
+    /// What the loaded pictures and models hold, for `RUSTPG_PERF`'s memory lines: `sheets=N
     /// sheets_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a sheet's picture is
     /// kept as an image and as a texture).
     pub fn held(&self) -> String {

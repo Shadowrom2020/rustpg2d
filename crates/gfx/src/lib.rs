@@ -1,4 +1,4 @@
-//! R(ust)PG2D's platform layer: the window, drawing (wgpu), text, input and time.
+//! R(ust)PG's platform layer: the window, drawing (wgpu), text, input and time.
 //!
 //! The drawing API keeps the names and the behaviour of macroquad 0.4 (`draw_rectangle`,
 //! `draw_texture_ex`, `set_camera`, `render_target`, `Material`…), which the engine was written
@@ -286,7 +286,7 @@ mod tests {
     /// A thread that drew gives its graphics device back as it ends (a test's thread: the tests of a
     /// binary each kept theirs until the binary ended, and the last one's was still there when the
     /// process exited, where a driver compiling on a thread of its own crashed). Skipped without a
-    /// graphics adapter, unless `RUSTPG2D_GPU_TESTS=1` asks for it.
+    /// graphics adapter, unless `RUSTPG_GPU_TESTS=1` asks for it.
     #[test]
     fn a_threads_context_goes_with_its_thread() {
         let made = std::thread::Builder::new()
@@ -305,7 +305,7 @@ mod tests {
         match made {
             Ok(device) => assert!(device.upgrade().is_none(), "the thread ended, its device is still held"),
             Err(e) => {
-                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");
             }
         }

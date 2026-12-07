@@ -1,7 +1,7 @@
 //! Small things about definitions that tools and agents share.
 
-use rustpg2d_engine::defs::{Appearance, CharacterDef, Database, SpriteRef};
-use rustpg2d_engine::entity::EntityKind;
+use rustpg_engine::defs::{Appearance, CharacterDef, Database, SpriteRef};
+use rustpg_engine::entity::EntityKind;
 
 use crate::workspace::Workspace;
 
@@ -12,7 +12,7 @@ pub const CHAR_PREFIX: &str = "@char:";
 /// walking speed and hitbox of a person.
 pub fn default_character(db: &Database, id: &str, name: &str) -> CharacterDef {
     let model = db.models.iter().find(|m| m.playable).map(|m| m.id.clone()).unwrap_or_default();
-    let u = rustpg2d_engine::project::TILE_SIZE as f32 / 16.0;
+    let u = rustpg_engine::project::TILE_SIZE as f32 / 16.0;
     CharacterDef {
         name: name.into(),
         speed: 50.0 * u,
@@ -24,15 +24,15 @@ pub fn default_character(db: &Database, id: &str, name: &str) -> CharacterDef {
 
 /// The thumbnail sprite of a character definition: a `@char:` marker that [`paint_sprite`]
 /// paints from its layers.
-pub fn character_sprite(d: &rustpg2d_engine::defs::CharacterDef) -> SpriteRef {
+pub fn character_sprite(d: &rustpg_engine::defs::CharacterDef) -> SpriteRef {
     SpriteRef::new(&format!("{CHAR_PREFIX}{}", d.id), 0)
 }
 
 /// Id and name of every definition of `kind`, in the order of its file (the name is the id for
 /// kinds without names).
-pub fn list(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Vec<(String, String)> {
-    use rustpg2d_engine::defs::Def;
-    rustpg2d_engine::with_def_kind!(kind, |T| T::list(db)
+pub fn list(db: &Database, kind: rustpg_engine::refactor::RefKind) -> Vec<(String, String)> {
+    use rustpg_engine::defs::Def;
+    rustpg_engine::with_def_kind!(kind, |T| T::list(db)
         .iter()
         .map(|d| {
             // (A quest is called by its title.)
@@ -43,8 +43,8 @@ pub fn list(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Vec<(Str
 }
 
 /// What a kind of definition is, in a sentence (the *New…* gallery, hover texts).
-pub fn about(kind: rustpg2d_engine::refactor::RefKind) -> &'static str {
-    use rustpg2d_engine::refactor::RefKind::*;
+pub fn about(kind: rustpg_engine::refactor::RefKind) -> &'static str {
+    use rustpg_engine::refactor::RefKind::*;
     match kind {
         Sheet => "A picture file cut into frames: icons, portraits, effects, a prop's picture.",
         Item => "Something carried: a weapon, armour, a potion, a key, a tool, money.",
@@ -99,9 +99,9 @@ pub fn id_from_name(name: &str) -> String {
 /// rank for the order categories are listed in. Empty for kinds without categories. (Lists use
 /// it to group and filter: items by the SRD's categories, props by what they do, characters by
 /// creature type, spells by level; the creator's own tags come on top.)
-pub fn categories(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Vec<(String, u32, String)> {
-    use rustpg2d_engine::item_category::{self, ItemCat};
-    use rustpg2d_engine::refactor::RefKind;
+pub fn categories(db: &Database, kind: rustpg_engine::refactor::RefKind) -> Vec<(String, u32, String)> {
+    use rustpg_engine::item_category::{self, ItemCat};
+    use rustpg_engine::refactor::RefKind;
     let row = |id: &str, rank: usize, label: &str| (id.to_string(), rank as u32, label.to_string());
     match kind {
         RefKind::Item => {
@@ -180,27 +180,27 @@ pub fn categories(db: &Database, kind: rustpg2d_engine::refactor::RefKind) -> Ve
 }
 
 /// A definition of `db` as JSON (how forms see it).
-pub fn value_of(db: &Database, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<serde_json::Value> {
-    use rustpg2d_engine::defs::Def;
-    rustpg2d_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| serde_json::to_value(d).ok()), else => None)
+pub fn value_of(db: &Database, kind: rustpg_engine::refactor::RefKind, id: &str) -> Option<serde_json::Value> {
+    use rustpg_engine::defs::Def;
+    rustpg_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| serde_json::to_value(d).ok()), else => None)
 }
 
 /// A definition as the text of its file entry (RON).
-pub fn ron_of(db: &Database, kind: rustpg2d_engine::refactor::RefKind, id: &str) -> Option<String> {
-    use rustpg2d_engine::defs::Def;
-    rustpg2d_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| rustpg2d_engine::project::ron_text(d).ok()), else => None)
+pub fn ron_of(db: &Database, kind: rustpg_engine::refactor::RefKind, id: &str) -> Option<String> {
+    use rustpg_engine::defs::Def;
+    rustpg_engine::with_def_kind!(kind, |T| T::list(db).iter().find(|d| d.id() == id).and_then(|d| rustpg_engine::project::ron_text(d).ok()), else => None)
 }
 
 impl Workspace {
     /// Makes a new definition from its name: the id is made from the name (and a number when
     /// it is taken), the definition starts blank or, with `from`, as a copy of that one, and
     /// gets the name. One step of the history. Returns the id.
-    pub fn make_def(&mut self, kind: rustpg2d_engine::refactor::RefKind, name: &str, from: Option<&str>) -> Result<String, String> {
+    pub fn make_def(&mut self, kind: rustpg_engine::refactor::RefKind, name: &str, from: Option<&str>) -> Result<String, String> {
         let name = name.trim();
         if name.is_empty() {
             return Err("it needs a name".into());
         }
-        let id = rustpg2d_engine::refactor::unique_id(&id_from_name(name), |c| self.project.db.has(kind, c));
+        let id = rustpg_engine::refactor::unique_id(&id_from_name(name), |c| self.project.db.has(kind, c));
         self.begin(&format!("New {}: {name}", kind.label().to_lowercase()));
         match from {
             Some(from) => self.duplicate_def(kind, from, &id)?,
@@ -221,7 +221,7 @@ impl Workspace {
 
     /// Sprite of an entity definition (props / items; characters a `@char:` marker that
     /// `widgets::paint_sprite` paints from their figure).
-    pub fn def_sprite(&self, kind: EntityKind, def: &str) -> Option<rustpg2d_engine::defs::SpriteRef> {
+    pub fn def_sprite(&self, kind: EntityKind, def: &str) -> Option<rustpg_engine::defs::SpriteRef> {
         let db = &self.project.db;
         match kind {
             EntityKind::Prop => db.prop(def).map(|d| d.sprite.clone()),
@@ -256,12 +256,12 @@ impl Workspace {
             self.defs_dirty = true;
         }
         self.save_all();
-        let existing = rustpg2d_engine::lang::load_file(&self.project.root, &code);
-        let (mut file, unused) = rustpg2d_engine::lang::template(&self.project, &code, existing);
+        let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
+        let (mut file, unused) = rustpg_engine::lang::template(&self.project, &code, existing);
         // (What the asset library has translated of the assets the project took from it.)
         let filled = self.fill_from_library(&code, &mut file);
         let path = self.project.root.join("lang").join(format!("{code}.ron"));
-        rustpg2d_engine::project::write_ron(&path, &file).map_err(|e| format!("{e:#}"))?;
+        rustpg_engine::project::write_ron(&path, &file).map_err(|e| format!("{e:#}"))?;
         self.watch_note(&path);
         let open = file.texts.values().filter(|v| v.is_empty()).count();
         let mut msg = format!("lang/{code}.ron: {}, {open} not translated yet", crate::words::count_of(file.texts.len(), "text"));
@@ -278,11 +278,11 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     #[test]
     fn a_new_definition_keeps_the_name_it_was_made_with() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-make-def-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-make-def-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn definitions_are_put_into_categories_by_what_they_are() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let db = rustpg2d_engine::project::Project::load(&dir).unwrap().db;
+        let db = rustpg_engine::project::Project::load(&dir).unwrap().db;
         let of = |kind: RefKind, id: &str| super::categories(&db, kind).into_iter().find(|(i, ..)| i == id).map(|(_, _, label)| label);
         assert_eq!(of(RefKind::Item, "iron_sword").as_deref(), Some("Martial melee weapons"));
         assert_eq!(of(RefKind::Prop, "chest").as_deref(), Some("Containers"));

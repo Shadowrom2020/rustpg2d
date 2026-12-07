@@ -7,10 +7,10 @@
 //! plot with wheat that is a few minutes from its second stage, rain, a minute before
 //! midnight, the food rule on and the hero long unfed.
 
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -44,7 +44,7 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     let tmp = Scratch::new("long_fight");
     let root = tmp.join("proj");
     example_copy(&root);
-    rustpg2d_engine::srd::dice::seed(7);
+    rustpg_engine::srd::dice::seed(7);
     let mut m = Map::new("longfight", 16, 12);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
@@ -55,7 +55,7 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     let plot = m.alloc_uid();
     let (px, py) = (2.0 * 32.0 + 16.0, 3.0 * 32.0 + 31.0);
     m.entities.push(EntityInstance::new(plot, EntityKind::Prop, "soil_plot", px, py));
-    rustpg2d_engine::map::io::save(&m, &root.join("maps/longfight.map")).unwrap();
+    rustpg_engine::map::io::save(&m, &root.join("maps/longfight.map")).unwrap();
     // Day 1 at 23:57.6; the wheat planted 7.92 hours ago (its second stage comes at 8 hours). 40
     // rounds are 0.0667 hours: past midnight, and with the rain's half again the wheat's second
     // stage (7.92 + 0.0667 + 0.0333 = 8.02; without the rain 7.99, still the first).
@@ -81,7 +81,7 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     game.console_command("set_weather(\"rain\", 0.8)");
     assert!(until(&mut game, 100, |g| field(g, "weather").starts_with("rain")), "rain: {}", field(&game, "weather"));
     assert_eq!(field(&game, "crops"), "[\"wheat_seeds:1/3@2,3\"]");
-    let exhaustion = |g: &Game| rustpg2d_engine::srd::conditions::exhaustion(&g.world.effects);
+    let exhaustion = |g: &Game| rustpg_engine::srd::conditions::exhaustion(&g.world.effects);
     assert_eq!(exhaustion(&game), 0);
 
     game.console_command("start_combat()");

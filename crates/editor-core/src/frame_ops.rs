@@ -1,7 +1,7 @@
 //! Operations on the frames of a sprite sheet image: the sprite editor's buttons and the
 //! `edit_frames` agent tool use them. Frames are numbered row by row.
 
-use rustpg2d_engine::imageio::Rgba;
+use rustpg_engine::imageio::Rgba;
 
 /// An image cut into frames.
 pub struct Frames<'a> {

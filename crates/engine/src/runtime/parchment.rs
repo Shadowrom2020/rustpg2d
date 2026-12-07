@@ -1356,10 +1356,10 @@ pub(super) fn worn_edge(r: Rect, inks: Inks, depth: f32) {
     }
 }
 
-/// With `RUSTPG2D_MAP_PICTURES=DIR`: writes a finished picture as `DIR/<map>_<what>.png` (to look
+/// With `RUSTPG_MAP_PICTURES=DIR`: writes a finished picture as `DIR/<map>_<what>.png` (to look
 /// at the whole picture, not only what the screen shows).
 fn dump(pic: &InkPicture, what: &str) {
-    if let Ok(dir) = std::env::var("RUSTPG2D_MAP_PICTURES") {
+    if let Ok(dir) = std::env::var("RUSTPG_MAP_PICTURES") {
         let path = format!("{dir}/{}_{what}.png", pic.map);
         // (Render targets come back upside down.)
         pic.rt.texture.get_texture_data().export_png(&path);

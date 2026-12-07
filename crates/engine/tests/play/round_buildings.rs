@@ -10,15 +10,15 @@
 //! would hide them (its sectors cut to kerbs, counted in `walls=`), and someone standing inside is
 //! reached by a click from outside: the hero walks round and in, and talks to them.
 
-use rustpg2d_engine::decor::{Decor, DecorLayer};
-use rustpg2d_engine::defs::{Behavior, BuildingShape, Opening, PropDef, RoofKind, SpriteRef};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::events::{Action, Trigger, TriggerOn};
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::decor::{Decor, DecorLayer};
+use rustpg_engine::defs::{Behavior, BuildingShape, Opening, PropDef, RoofKind, SpriteRef};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::events::{Action, Trigger, TriggerOn};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -97,7 +97,7 @@ fn a_round_tower_stops_the_hero_at_its_round_wall() {
     let tmp = Scratch::new("round-buildings");
     let root = tmp.join("proj");
     example_copy(&root);
-    rustpg2d_engine::map::io::save(&test_map(), &root.join("maps").join("towers.map")).unwrap();
+    rustpg_engine::map::io::save(&test_map(), &root.join("maps").join("towers.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     let shape = BuildingShape { round: true, roof: RoofKind::Cone, height: 96.0, pitch: 1.5, ..Default::default() };
@@ -185,7 +185,7 @@ fn a_round_room_is_walked_into_through_its_doorway() {
     let tmp = Scratch::new("round-room");
     let root = tmp.join("proj");
     example_copy(&root);
-    rustpg2d_engine::map::io::save(&room_map(), &root.join("maps").join("ringroom.map")).unwrap();
+    rustpg_engine::map::io::save(&room_map(), &root.join("maps").join("ringroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // Doorways 40 wide and 40 high to the south-east (45 degrees: walked through by keys; route

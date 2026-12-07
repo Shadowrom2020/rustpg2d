@@ -8,10 +8,10 @@
 use eframe::egui::{self, Color32, Sense};
 use eframe::egui_wgpu::RenderState;
 use editor_core::Workspace;
-use rustpg2d_engine::defs::{EquipSlot, HoldStyle};
-use rustpg2d_engine::entity::Facing;
-use rustpg2d_engine::render::character::{Anim, LAYOUT_FRAMES};
-use rustpg2d_engine::render::model::{anim_req, Gear};
+use rustpg_engine::defs::{EquipSlot, HoldStyle};
+use rustpg_engine::entity::Facing;
+use rustpg_engine::render::character::{Anim, LAYOUT_FRAMES};
+use rustpg_engine::render::model::{anim_req, Gear};
 
 const PREVIEW: egui::Vec2 = egui::vec2(210.0, 230.0);
 const SIDES: [(Facing, &str); 4] = [(Facing::Down, "Front"), (Facing::Left, "Left"), (Facing::Up, "Back"), (Facing::Right, "Right")];
@@ -249,13 +249,13 @@ mod ui_tests {
     #[test]
     fn an_item_takes_a_model_file_and_its_hold_is_set_by_the_buttons() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-itemshop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-itemshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
         // An item without a model of its own, and a model file from outside the project.
-        ws.make_def(rustpg2d_engine::refactor::RefKind::Item, "Old blade", None).unwrap();
+        ws.make_def(rustpg_engine::refactor::RefKind::Item, "Old blade", None).unwrap();
         ws.history_frame(None);
         let outside = dir.join("old_blade.glb");
         std::fs::copy(root.join("example_project/models/iron_sword.glb"), &outside).unwrap();
@@ -294,17 +294,17 @@ mod ui_tests {
 
     /// Icons rendered from items' models onto a sheet of their own (`assets.render_icons`): a
     /// frame each, versions of one thing (the same model) sharing one, the sheet 16 frames wide.
-    /// Needs a graphics adapter: skipped without one, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// Needs a graphics adapter: skipped without one, unless `RUSTPG_GPU_TESTS=1`.
     #[test]
     fn items_icons_are_rendered_onto_a_sheet_of_their_own() {
         let required = crate::golden::gpu_required();
         if let Err(e) = gfx::init_headless(640, 480) {
-            assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-itemshop-{}-icons", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-itemshop-{}-icons", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::Yes).unwrap();
@@ -321,7 +321,7 @@ mod ui_tests {
         assert_eq!(icon("potion"), ("icons_test".into(), 0));
         assert_eq!(icon("dagger"), icon("dagger_two"));
         assert_ne!(icon("coin"), icon("key"));
-        let png = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(dir.join("game/sprites/icons_test.png")).unwrap()).unwrap();
+        let png = rustpg_engine::imageio::Rgba::decode(&std::fs::read(dir.join("game/sprites/icons_test.png")).unwrap()).unwrap();
         assert_eq!((png.w, png.h), (16 * 32, 32));
         // Every picture drawn, the rest of the row empty.
         let drawn = |k: i32| (0..32).any(|y| (0..32).any(|x| png.get(k * 32 + x, y)[3] > 0));

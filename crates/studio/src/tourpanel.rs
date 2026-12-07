@@ -336,7 +336,7 @@ mod ui_tests {
 
     #[test]
     fn a_tour_shows_its_steps_points_at_the_control_and_ticks_what_is_done() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-tourpanel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-tourpanel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -425,7 +425,7 @@ mod ui_tests {
 
     #[test]
     fn a_step_played_in_the_games_own_window_is_ticked_by_hand_and_tours_are_kept_after_a_restart() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-tourpanel-kept-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-tourpanel-kept-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

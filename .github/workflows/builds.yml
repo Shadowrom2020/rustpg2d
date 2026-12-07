@@ -1,13 +1,13 @@
-# The release builds of R(ust)PG2D, each platform on its own runner at the same time (they used to
+# The release builds of R(ust)PG, each platform on its own runner at the same time (they used to
 # run one after the other): the packages (.github/actions/packages) only assemble them.
 #   macos   (a Mac, one job per architecture): editor + game for Apple Silicon and Intel; the
 #           Packages job joins them into universal binaries (llvm-lipo)
 #   linux:   editor + game, plus the packaging tool (xtask with feature dist)
 #   web:     the game for browsers (wasm32)
 #   windows: editor + game cross-compiled with MinGW-w64
-# The editor is the package and binary rustpg2d-editor (crates/studio; the name is EDITOR in
+# The editor is the package and binary rustpg-editor (crates/studio; the name is EDITOR in
 # crates/xtask/src/dist.rs, and actions/packages names it too).
-# Each uploads its binaries as an artifact (rustpg2d-<platform>-build). Called by ci.yml (pull
+# Each uploads its binaries as an artifact (rustpg-<platform>-build). Called by ci.yml (pull
 # requests into master, manual runs) and release.yml (only when the pull request's packages
 # can't be reused).
 name: Builds
@@ -40,13 +40,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: macos-${{ matrix.target }}
-      - run: cargo build --release --locked -p rustpg2d-editor -p rustpg2d-game --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p rustpg-editor -p rustpg-game --target ${{ matrix.target }}
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-macos-${{ matrix.target }}
+          name: rustpg-macos-${{ matrix.target }}
           path: |
-            target/${{ matrix.target }}/release/rustpg2d-editor
-            target/${{ matrix.target }}/release/rustpg2d-game
+            target/${{ matrix.target }}/release/rustpg-editor
+            target/${{ matrix.target }}/release/rustpg-game
           retention-days: 7
 
   linux:
@@ -63,16 +63,16 @@ jobs:
       # ALSA (kira's cpal) is linked; wgpu loads Vulkan / EGL and winit X11 / Wayland / xkbcommon
       # at run time, so they need no -dev packages.
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev
-      - run: cargo build --release --locked -p rustpg2d-editor -p rustpg2d-game
+      - run: cargo build --release --locked -p rustpg-editor -p rustpg-game
       # The packaging tool, so the Packages job needs no Rust toolchain. A separate build: the
       # dist feature must not change the features the editor and the game are built with.
       - run: cargo build --release --locked -p xtask --features dist
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-linux-build
+          name: rustpg-linux-build
           path: |
-            target/release/rustpg2d-editor
-            target/release/rustpg2d-game
+            target/release/rustpg-editor
+            target/release/rustpg-game
             target/release/xtask
           retention-days: 7
 
@@ -88,15 +88,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: web-build
-      - run: cargo build --release --locked --target wasm32-unknown-unknown -p rustpg2d-game
+      - run: cargo build --release --locked --target wasm32-unknown-unknown -p rustpg-game
       # wasm-bindgen's second step: the module and its loader, as web exports copy them.
       - run: cargo run --release --locked -p xtask --features web -- web
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-web-build
+          name: rustpg-web-build
           path: |
-            target/web/rustpg2d-game.wasm
-            target/web/rustpg2d-game.js
+            target/web/rustpg-game.wasm
+            target/web/rustpg-game.js
           retention-days: 7
 
   windows:
@@ -112,11 +112,11 @@ jobs:
         with:
           shared-key: windows-build
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64
-      - run: cargo build --release --locked --target x86_64-pc-windows-gnu -p rustpg2d-editor -p rustpg2d-game
+      - run: cargo build --release --locked --target x86_64-pc-windows-gnu -p rustpg-editor -p rustpg-game
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-windows-build
+          name: rustpg-windows-build
           path: |
-            target/x86_64-pc-windows-gnu/release/rustpg2d-editor.exe
-            target/x86_64-pc-windows-gnu/release/rustpg2d-game.exe
+            target/x86_64-pc-windows-gnu/release/rustpg-editor.exe
+            target/x86_64-pc-windows-gnu/release/rustpg-game.exe
           retention-days: 7

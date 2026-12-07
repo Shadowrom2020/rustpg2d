@@ -2,7 +2,7 @@
 
 Every field of every kind of definition, of a placed thing, a zone, a map's settings and the game's settings, as the editor's forms show them: its label, the section of the form it is in, what it holds (with its unit) and what it is for. The other chapters tell how the fields work together; this one is the list to look a field up in.
 
-This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: a test fails when the two differ (`RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter` writes it again).
+This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: a test fails when the two differ (`RUSTPG_BLESS=1 cargo test -p rustpg-editor-core reference_chapter` writes it again).
 
 *(advanced)* fields show with *Show all fields*.
 

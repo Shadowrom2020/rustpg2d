@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
-use rustpg2d_engine::defs::Def;
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::Def;
+use rustpg_engine::map::Map;
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -279,7 +279,7 @@ fn names_id(v: &serde_json::Value, id: &str) -> usize {
 
 /// `fn name(` definitions in a script, with the character index where each starts.
 pub fn script_functions(text: &str) -> Vec<(String, usize)> {
-    rustpg2d_engine::script_refs::functions(text).into_iter().map(|f| (f.name, text[..f.at].chars().count())).collect()
+    rustpg_engine::script_refs::functions(text).into_iter().map(|f| (f.name, text[..f.at].chars().count())).collect()
 }
 
 impl Workspace {
@@ -322,7 +322,7 @@ impl Workspace {
             RefKind::Skin,
         ];
         for k in kinds {
-            let defs: Vec<serde_json::Value> = rustpg2d_engine::with_def_kind!(k, |T| T::list(db).iter().filter_map(|d| serde_json::to_value(d).ok()).collect(), else => Vec::new());
+            let defs: Vec<serde_json::Value> = rustpg_engine::with_def_kind!(k, |T| T::list(db).iter().filter_map(|d| serde_json::to_value(d).ok()).collect(), else => Vec::new());
             for v in defs {
                 let id = v.get("id").and_then(|i| i.as_str()).unwrap_or_default().to_string();
                 let name = def_name(&v);
@@ -386,12 +386,12 @@ impl Workspace {
         let mut out = Vec::new();
         let db = &self.project.db;
         if kind != RefKind::Map {
-            for (k, dep) in rustpg2d_engine::library::dependents(db, &(kind, id.to_string())) {
+            for (k, dep) in rustpg_engine::library::dependents(db, &(kind, id.to_string())) {
                 out.push(Entry::new(What::Def(k), dep.clone(), format!("{} uses it", k.label()), Target::Def(k, dep)));
             }
             // Quests and achievements aren't library assets: their triggers / texts can still name it.
             for k in [RefKind::Quest, RefKind::Achievement] {
-                let defs: Vec<serde_json::Value> = rustpg2d_engine::with_def_kind!(k, |T| T::list(db).iter().filter_map(|d| serde_json::to_value(d).ok()).collect(), else => Vec::new());
+                let defs: Vec<serde_json::Value> = rustpg_engine::with_def_kind!(k, |T| T::list(db).iter().filter_map(|d| serde_json::to_value(d).ok()).collect(), else => Vec::new());
                 for v in defs {
                     let did = v.get("id").and_then(|i| i.as_str()).unwrap_or_default().to_string();
                     let listed = out.iter().any(|e: &Entry| e.target == Target::Def(k, did.clone()));
@@ -402,9 +402,9 @@ impl Workspace {
             }
         }
         let ek = match kind {
-            RefKind::Item => Some(rustpg2d_engine::entity::EntityKind::Item),
-            RefKind::Prop => Some(rustpg2d_engine::entity::EntityKind::Prop),
-            RefKind::Character => Some(rustpg2d_engine::entity::EntityKind::Character),
+            RefKind::Item => Some(rustpg_engine::entity::EntityKind::Item),
+            RefKind::Prop => Some(rustpg_engine::entity::EntityKind::Prop),
+            RefKind::Character => Some(rustpg_engine::entity::EntityKind::Character),
             _ => None,
         };
         for name in &self.maps {
@@ -443,29 +443,29 @@ impl Workspace {
         }
         // Scripts: string arguments of API calls that take this kind of id.
         let id_kind = match kind {
-            RefKind::Item => Some(rustpg2d_engine::script_refs::IdKind::Item),
-            RefKind::Sound => Some(rustpg2d_engine::script_refs::IdKind::Sound),
-            RefKind::Quest => Some(rustpg2d_engine::script_refs::IdKind::Quest),
-            RefKind::Skill => Some(rustpg2d_engine::script_refs::IdKind::Skill),
-            RefKind::Spell => Some(rustpg2d_engine::script_refs::IdKind::Spell),
-            RefKind::Sheet => Some(rustpg2d_engine::script_refs::IdKind::Sheet),
-            RefKind::Character => Some(rustpg2d_engine::script_refs::IdKind::Character),
-            RefKind::Recipe => Some(rustpg2d_engine::script_refs::IdKind::Recipe),
-            RefKind::Achievement => Some(rustpg2d_engine::script_refs::IdKind::Achievement),
-            RefKind::Prop => Some(rustpg2d_engine::script_refs::IdKind::Prop),
-            RefKind::CommonEvent => Some(rustpg2d_engine::script_refs::IdKind::CommonEvent),
-            RefKind::Class => Some(rustpg2d_engine::script_refs::IdKind::Class),
-            RefKind::Disease => Some(rustpg2d_engine::script_refs::IdKind::Disease),
-            RefKind::Map => Some(rustpg2d_engine::script_refs::IdKind::Map),
-            RefKind::WorldMap => Some(rustpg2d_engine::script_refs::IdKind::WorldMap),
-            RefKind::Vehicle => Some(rustpg2d_engine::script_refs::IdKind::Vehicle),
+            RefKind::Item => Some(rustpg_engine::script_refs::IdKind::Item),
+            RefKind::Sound => Some(rustpg_engine::script_refs::IdKind::Sound),
+            RefKind::Quest => Some(rustpg_engine::script_refs::IdKind::Quest),
+            RefKind::Skill => Some(rustpg_engine::script_refs::IdKind::Skill),
+            RefKind::Spell => Some(rustpg_engine::script_refs::IdKind::Spell),
+            RefKind::Sheet => Some(rustpg_engine::script_refs::IdKind::Sheet),
+            RefKind::Character => Some(rustpg_engine::script_refs::IdKind::Character),
+            RefKind::Recipe => Some(rustpg_engine::script_refs::IdKind::Recipe),
+            RefKind::Achievement => Some(rustpg_engine::script_refs::IdKind::Achievement),
+            RefKind::Prop => Some(rustpg_engine::script_refs::IdKind::Prop),
+            RefKind::CommonEvent => Some(rustpg_engine::script_refs::IdKind::CommonEvent),
+            RefKind::Class => Some(rustpg_engine::script_refs::IdKind::Class),
+            RefKind::Disease => Some(rustpg_engine::script_refs::IdKind::Disease),
+            RefKind::Map => Some(rustpg_engine::script_refs::IdKind::Map),
+            RefKind::WorldMap => Some(rustpg_engine::script_refs::IdKind::WorldMap),
+            RefKind::Vehicle => Some(rustpg_engine::script_refs::IdKind::Vehicle),
             _ => None,
         };
         if let Some(ik) = id_kind {
             for f in self.project.script_files() {
                 let Ok(src) = std::fs::read_to_string(&f) else { continue };
                 let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
-                for (a, _) in rustpg2d_engine::script_refs::id_refs(&src).into_iter().filter(|(a, k)| *k == ik && a.value == id) {
+                for (a, _) in rustpg_engine::script_refs::id_refs(&src).into_iter().filter(|(a, k)| *k == ik && a.value == id) {
                     let line = src.lines().nth(a.line.saturating_sub(1)).unwrap_or_default().trim().to_string();
                     let at = src[..a.span.0.min(src.len())].chars().count();
                     out.push(Entry::new(What::Function, format!("{file}:{}", a.line), short(&line), Target::Script(f.clone(), at)));
@@ -493,20 +493,20 @@ impl Workspace {
     fn defs_naming_map(&self, id: &str) -> Vec<Entry> {
         let (db, config) = (&self.project.db, &self.project.config);
         let (mut db2, mut config2) = (db.clone(), config.clone());
-        if rustpg2d_engine::refactor::rename_in_db(&mut db2, &mut config2, RefKind::Map, id, "\u{1}") == 0 {
+        if rustpg_engine::refactor::rename_in_db(&mut db2, &mut config2, RefKind::Map, id, "\u{1}") == 0 {
             return Vec::new();
         }
         let mut out = Vec::new();
         for k in RefKind::DEFS {
-            let ids: Vec<String> = rustpg2d_engine::with_def_kind!(k, |T| {
-                use rustpg2d_engine::defs::Def as _;
+            let ids: Vec<String> = rustpg_engine::with_def_kind!(k, |T| {
+                use rustpg_engine::defs::Def as _;
                 T::list(db).iter().zip(T::list(&db2)).filter(|(a, b)| a != b).map(|(a, _)| a.id().to_string()).collect()
             }, else => Vec::new());
             for did in ids {
                 out.push(Entry::new(What::Def(k), did.clone(), format!("{} names it", k.label()), Target::Def(k, did)));
             }
         }
-        if matches!(&config.title.background, rustpg2d_engine::menus::TitleBackground::Map { map, .. } if map == id) {
+        if matches!(&config.title.background, rustpg_engine::menus::TitleBackground::Map { map, .. } if map == id) {
             out.push(Entry::new(What::Project, "Project", "the title screen's background", Target::Setting("/title/background".into())));
         }
         out

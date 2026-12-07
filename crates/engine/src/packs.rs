@@ -4,7 +4,7 @@
 //! which other packs it needs. A source (a web address, or a folder) offers packs through an
 //! index file with each pack's manifest, size and SHA-256.
 //!
-//! A pack file (`.r2dpack`) is a zip:
+//! A pack file (`.rpgpack`) is a zip:
 //!
 //! ```text
 //! pack.ron                 the manifest (PackManifest)
@@ -18,10 +18,10 @@
 //! Everything that travels is written as a pack: what *Share…* puts together, a plugin on its
 //! own ([`Pack::of_plugin`], tagged [`PLUGIN_TAG`], id `plugin.<id>`) and the starter library
 //! ([`starter_from_dir`], id [`STARTER_ID`], tagged [`STARTER_TAG`]; the release's
-//! `rustpg2d-starter-library-X.Y.Z.r2dpack`, [`starter_file_name`]).
+//! `rustpg-starter-library-X.Y.Z.rpgpack`, [`starter_file_name`]).
 //!
 //! The three file kinds of 0.35 are still read ([`Pack::from_bytes`] tells them apart): an
-//! asset package (`.r2dpack` with `manifest.ron` at its top), a plugin file (`.r2dplugin`) and
+//! asset package (`.rpgpack` with `manifest.ron` at its top), a plugin file (`.r2dplugin`) and
 //! the starter library file (`.r2dlib`). Each comes back as a pack with a manifest made up
 //! from what the file says about itself, marked [`PackManifest::legacy`]. Nothing writes them
 //! any more.
@@ -35,7 +35,7 @@ use serde::{Deserialize, Serialize};
 use crate::library::Bundle;
 
 /// The file extension of packs.
-pub const EXT: &str = "r2dpack";
+pub const EXT: &str = "rpgpack";
 
 /// The version of the pack format itself (what the zip holds and how). A reader refuses packs
 /// of a newer format instead of half-reading them.
@@ -81,9 +81,9 @@ fn asset_tags_of(text: &str) -> BTreeMap<String, Vec<String>> {
     }
 }
 
-/// The starter library's file of R(ust)PG2D `version`, as the release publishes it.
+/// The starter library's file of R(ust)PG `version`, as the release publishes it.
 pub fn starter_file_name(version: &str) -> String {
-    format!("rustpg2d-starter-library-{version}.{EXT}")
+    format!("rustpg-starter-library-{version}.{EXT}")
 }
 
 /// The starter library's folder `dir` (as `assets/starter_library` is: `project.ron`, `defs/`,
@@ -135,7 +135,7 @@ pub struct PackManifest {
     /// `placeholder` marks, taken from its folder's `editor/meta.ron` ([`ASSET_TAGS_FILE`]).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub asset_tags: BTreeMap<String, Vec<String>>,
-    /// The oldest R(ust)PG2D that can use it ("0.36"; "" = any).
+    /// The oldest R(ust)PG that can use it ("0.36"; "" = any).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub engine: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -204,16 +204,16 @@ impl PackManifest {
     /// Whether this editor's engine can use it; else why not.
     pub fn fits(&self) -> Result<()> {
         if self.format > FORMAT {
-            bail!("{} is a pack of a newer R(ust)PG2D (pack format {}, this one reads {FORMAT})", self.title, self.format);
+            bail!("{} is a pack of a newer R(ust)PG (pack format {}, this one reads {FORMAT})", self.title, self.format);
         }
         let ours = env!("CARGO_PKG_VERSION").split('-').next().unwrap_or_default();
         if !self.engine.is_empty() && compare_versions(ours, &self.engine) == std::cmp::Ordering::Less {
-            bail!("{} needs R(ust)PG2D {} or newer (this is {ours})", self.title, self.engine);
+            bail!("{} needs R(ust)PG {} or newer (this is {ours})", self.title, self.engine);
         }
         Ok(())
     }
 
-    /// `<id>-<version>.r2dpack`.
+    /// `<id>-<version>.rpgpack`.
     pub fn file_name(&self) -> String {
         format!("{}-{}.{EXT}", self.id, self.version)
     }
@@ -409,10 +409,10 @@ impl Pack {
             format: FORMAT,
             id: STARTER_ID.into(),
             title: "Starter asset library".into(),
-            author: "R(ust)PG2D".into(),
+            author: "R(ust)PG".into(),
             version: version.to_string(),
             licence: "MIT".into(),
-            description: "Characters, props, items, ground, sounds and music to start from: the assets that come with R(ust)PG2D. The ground, buildings, interiors and nature are drawn in the new look; the characters, creatures and people, held and worn items, many props, the item, spell and status icons and the effects are placeholders (tagged placeholder), replaced in a later release.".into(),
+            description: "Characters, props, items, ground, sounds and music to start from: the assets that come with R(ust)PG. The ground, buildings, interiors and nature are drawn in the new look; the characters, creatures and people, held and worn items, many props, the item, spell and status icons and the effects are placeholders (tagged placeholder), replaced in a later release.".into(),
             tags: vec![STARTER_TAG.into()],
             asset_tags: files.iter().find(|(p, _)| p == ASSET_TAGS_FILE).map(|(_, b)| asset_tags_of(&String::from_utf8_lossy(b))).unwrap_or_default(),
             legacy,
@@ -606,7 +606,7 @@ mod tests {
     #[test]
     fn a_pack_is_written_and_read_again_as_it_was() {
         let pack = sample();
-        assert_eq!((pack.manifest.id.as_str(), pack.manifest.version.as_str(), pack.manifest.file_name().as_str()), ("annas-moon-charms", "1.0", "annas-moon-charms-1.0.r2dpack"));
+        assert_eq!((pack.manifest.id.as_str(), pack.manifest.version.as_str(), pack.manifest.file_name().as_str()), ("annas-moon-charms", "1.0", "annas-moon-charms-1.0.rpgpack"));
         let bytes = pack.to_bytes().unwrap();
         assert_eq!(kind_of(&bytes).unwrap(), FileKind::Pack);
         // Its manifest alone, then everything.
@@ -638,7 +638,7 @@ mod tests {
         let newer = PackManifest { format: FORMAT + 1, ..sample().manifest };
         assert!(newer.fits().unwrap_err().to_string().contains("newer"));
         let later = PackManifest { engine: "99.0".into(), ..sample().manifest };
-        assert!(later.fits().unwrap_err().to_string().contains("needs R(ust)PG2D 99.0"));
+        assert!(later.fits().unwrap_err().to_string().contains("needs R(ust)PG 99.0"));
         assert!(PackManifest { engine: "0.1".into(), ..sample().manifest }.fits().is_ok());
         // A file an asset names that isn't in the pack; bytes that are nothing at all.
         let mut broken = sample();
@@ -686,7 +686,7 @@ mod tests {
         let back = Pack::from_bytes(&written).unwrap();
         assert!(back.assets.db == old.assets.db && back.assets.files == old.assets.files && back.assets.scripts == old.assets.scripts);
         assert_eq!((back.plugins, back.history), (old.plugins, old.history));
-        assert_eq!(starter_file_name("0.36.0"), "rustpg2d-starter-library-0.36.0.r2dpack");
+        assert_eq!(starter_file_name("0.36.0"), "rustpg-starter-library-0.36.0.rpgpack");
     }
 
     #[test]
@@ -733,8 +733,8 @@ mod tests {
         let newest = back.newest();
         assert_eq!((newest.len(), newest[0].manifest.version.as_str(), newest[0].holds.as_slice()), (1, "1.10", &["1 sprite sheet".to_string(), "1 item".to_string(), "1 plugin".to_string()][..]));
         // Where its file is: beside the index, or where the entry says.
-        assert_eq!(newest[0].url("https://example.org/packs/index.ron"), "https://example.org/packs/annas-moon-charms-1.10.r2dpack");
-        assert_eq!(IndexEntry { file: "https://cdn.example.org/a.r2dpack".into(), ..newest[0].clone() }.url("https://example.org/packs/index.ron"), "https://cdn.example.org/a.r2dpack");
+        assert_eq!(newest[0].url("https://example.org/packs/index.ron"), "https://example.org/packs/annas-moon-charms-1.10.rpgpack");
+        assert_eq!(IndexEntry { file: "https://cdn.example.org/a.rpgpack".into(), ..newest[0].clone() }.url("https://example.org/packs/index.ron"), "https://cdn.example.org/a.rpgpack");
         // The download is the file the index names, or it is refused: another file, a changed byte.
         assert!(newest[0].check(&b2).is_ok());
         assert!(newest[0].check(&b1).is_err());

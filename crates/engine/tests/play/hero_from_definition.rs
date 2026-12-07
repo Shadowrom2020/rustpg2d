@@ -8,12 +8,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rustpg2d_engine::classes::HeroClass;
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
-use rustpg2d_engine::srd::{Abilities, StatBlock};
-use rustpg2d_engine::state::WorldState;
+use rustpg_engine::classes::HeroClass;
+use rustpg_engine::gfx;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::srd::{Abilities, StatBlock};
+use rustpg_engine::state::WorldState;
 
 use crate::common::{copy, Scratch};
 

@@ -1,6 +1,6 @@
 # The editor's script words
 
-Reference for driving the editor's window from a script (`RUSTPG2D_STUDIO_SCRIPT`), for sessions
+Reference for driving the editor's window from a script (`RUSTPG_STUDIO_SCRIPT`), for sessions
 and people verifying editor features. CLAUDE.md holds the rules (scratch folders, verification);
 this file holds the words. Every word `run_script` knows has its own entry here: the test
 `every_script_word_is_in_the_reference` in `main.rs` fails and names the word until it has one.
@@ -14,17 +14,17 @@ tabs, the map view, the Play tab) and those that print more than an answer are t
 ## Running a script
 
 ```sh
-RUSTPG2D_STUDIO_SCRIPT="wait 2; status; tab def:item:potion; goto elder; pick 0; palette rename; map.open house; edit.undo; tab play; shot /path/a.png; quit" \
-  target/debug/rustpg2d-editor <project> [--map M --spawn S]
+RUSTPG_STUDIO_SCRIPT="wait 2; status; tab def:item:potion; goto elder; pick 0; palette rename; map.open house; edit.undo; tab play; shot /path/a.png; quit" \
+  target/debug/rustpg-editor <project> [--map M --spawn S]
 ```
 
 - Words are separated by `;`. A line that is no script word is a **command of the editor**
   (`crates/editor-core/src/commands.rs`; a word with spaces in double quotes:
   `defs.make prop file:"/a b/c.png" Name`, `commands::words`).
-- Set the scratch `RUSTPG2D_EDITOR_CONFIG` / `RUSTPG2D_LIBRARY` / `RUSTPG2D_SETTINGS_DIR`,
-  `RUSTPG2D_REPO=0` and `RUSTPG2D_FOLDER_PROJECTS=1` (and `HOME`, `RUSTPG2D_MUTE=1`) for test runs.
+- Set the scratch `RUSTPG_EDITOR_CONFIG` / `RUSTPG_LIBRARY` / `RUSTPG_SETTINGS_DIR`,
+  `RUSTPG_REPO=0` and `RUSTPG_FOLDER_PROJECTS=1` (and `HOME`, `RUSTPG_MUTE=1`) for test runs.
 - A window a script drives keeps the keyboard whatever window has the system's focus.
-- Build first (`cargo build -p rustpg2d-editor`): the script runs the binary, not the sources.
+- Build first (`cargo build -p rustpg-editor`): the script runs the binary, not the sources.
 - Words that want something not given say so and do nothing: no word panics on what is left out
   (`every_script_word_survives_missing_words`).
 - Find a control's place in a screenshot (crop it with PIL when small), or better, by its name
@@ -158,7 +158,7 @@ Controls are found by their names in egui's accessibility tree of the running wi
 - `layout [use|save|delete NAME]` prints `[Standard,Maps,Writing,Wide] own=[…]`.
 - `prefs` prints `theme= scale= keys=`; `prefs theme dark|light|system`, `prefs scale N` (percent).
 - `keys` prints the changed shortcuts; `keys set COMMAND SHORTCUT|-`, `keys reset [COMMAND]`.
-  Theme, size, shortcuts and layout are written into the scratch `RUSTPG2D_EDITOR_CONFIG`'s
+  Theme, size, shortcuts and layout are written into the scratch `RUSTPG_EDITOR_CONFIG`'s
   `editor.ron`. Commands only the window does: `view.back`, `view.forward`, `view.commands`,
   `view.zoom_in|zoom_out|zoom_reset`, `view.reset_layout`, `edit.preferences`, `play.title`,
   `play.here`, `help.topic`.
@@ -175,8 +175,8 @@ Controls are found by their names in egui's accessibility tree of the running wi
 - `project empty PATH [same words]` an empty project.
 - `project open PATH`, `project close`.
 - `project example` = the home screen's *The example game*: the bundled example's copy in
-  `~/rustpg2d` (a build from source has none: it says so). Set `HOME` to a scratch folder: new
-  projects default to `~/rustpg2d`.
+  `~/rustpg` (a build from source has none: it says so). Set `HOME` to a scratch folder: new
+  projects default to `~/rustpg`.
 
 ## The map view
 
@@ -314,18 +314,18 @@ with the tab not shown these say so and do nothing.
   `tour did` = *I did it* for a step the game's own window can't show; prints
   `ID done/steps [x - .] now=STEP at=X,Y (CONTROL) [wait=TAB]` (the place and name of the control it
   points at: `click` it; the tab the step is done in while that isn't in view), may end
-  `[outside] [finished=ID,…]`; tours are kept per project in the scratch `RUSTPG2D_EDITOR_CONFIG`.
+  `[outside] [finished=ID,…]`; tours are kept per project in the scratch `RUSTPG_EDITOR_CONFIG`.
 - `help` the Help tab (the manual): `help topic` = F1 (the part for the tab in front),
   `help open FILE [ANCHOR]`, `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
   *What's new* (alone: as its button, the news then count as seen in the scratch
-  `RUSTPG2D_EDITOR_CONFIG`); prints `chapter=FILE|news:VERSION at=ANCHOR hits=N [field=LABEL] pictures=N [zoom=FILE]`;
+  `RUSTPG_EDITOR_CONFIG`); prints `chapter=FILE|news:VERSION at=ANCHOR hits=N [field=LABEL] pictures=N [zoom=FILE]`;
   F1 with the pointer on a field's label (`hover X Y; press F1`) is about that field.
 - `art` the Generate art page: prints `kind= id= cost= left= key=yes|no jobs=N` and a line a job;
   `art kind icon|portrait|image|model|creature|gear|prop|clips`, `art id ID`,
   `art describe TEXT…`, `art for CHARACTER`, `art attack NAME`, `art extras A,B`, `art draw` =
   the job started with its cost confirmed, `art redo JOB PICTURE`, `art add JOB [ID]`,
   `art from SHEET|-` (*Model it from* a figure sheet), `art turn JOB DEG` (a finished 3D result
-  turned; status `from=`, `turned=JOB@DEG:N`). **Only with `RUSTPG2D_MESHY_FAKE=<dir>`**
+  turned; status `from=`, `turned=JOB@DEG:N`). **Only with `RUSTPG_MESHY_FAKE=<dir>`**
   (`picture.png`, 3D: `views.png`, `model.glb`, `rig.glb`, `clips.glb`), or a real key spends
   credits.
 - `testsetup` what a test-play starts with: prints it; `testsetup open|close` = its window
@@ -337,7 +337,7 @@ with the tab not shown these say so and do nothing.
 
 The Library tab opens with the command `assets.library [KIND]` (= *Assets › Asset library*,
 Ctrl+L, the Project browser's *From the library…*, a kind's page's *Add from the library…*). Set
-`RUSTPG2D_LIBRARY` to a scratch folder.
+`RUSTPG_LIBRARY` to a scratch folder.
 
 - `library` prints `[library] assets=N kind=KIND|- shown=N ticked=N detail=KIND:ID|- filters= facets=level:3,…|- figures=N said=… asking=`.
   `library tick KIND ID`, `library tick all` (what is shown that the project hasn't: *Tick all
@@ -366,8 +366,8 @@ Ctrl+L, the Project browser's *From the library…*, a kind's page's *Add from t
   The commands `packs.share FOLDER TITLE VERSION kind:id… [author:… licence:…]` (without words: opens
   the window), `packs.look FILE`, `packs.install FILE [keep|replace|copy]`, `packs.source ADDRESS`,
   `packs.get ADDRESS ID [keep|replace|copy]`, `packs.list` do the same without the page. Sources and
-  what *Share…* remembers are in the editor's settings: a scratch `RUSTPG2D_EDITOR_CONFIG`; the
-  official source, first in the list, is the release's `index.ron`: `RUSTPG2D_STARTER_URL=<folder>`
+  what *Share…* remembers are in the editor's settings: a scratch `RUSTPG_EDITOR_CONFIG`; the
+  official source, first in the list, is the release's `index.ron`: `RUSTPG_STARTER_URL=<folder>`
   (a folder `xtask starter-pack` wrote) moves it there for tests.
 
 ## Workshops and tabs of one kind

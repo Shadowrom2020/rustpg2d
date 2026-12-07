@@ -1,4 +1,4 @@
-// German texts of the R(ust)PG2D runtime (menus, windows, HUD, messages): English → German.
+// German texts of the R(ust)PG runtime (menus, windows, HUD, messages): English → German.
 // `{}` stands for a value (in order), `{0}`, `{1}` reorder them. Keys are the exact English
 // texts the game draws (engine/src/lang.rs), or the English with its place where one English word
 // is said two ways ("Light (weapon)", "None (piece)", "badge:PSN", "unit:m": `lang::tr_ui_in`).

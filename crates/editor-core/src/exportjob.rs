@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::release::{self, Platform};
+use rustpg_engine::project::Project;
+use rustpg_engine::release::{self, Platform};
 
 use crate::export::{game_binary, missing_runner, web_binary, ExportOpts, NO_WEB_RUNNER};
 use crate::package;
@@ -196,7 +196,7 @@ impl ExportJob {
         }
         progress(Progress { step: None, done: total, total });
         if debug {
-            lines.push("Note: this used a debug build of the game. For full speed run `cargo build --release -p rustpg2d-game` and export again.".into());
+            lines.push("Note: this used a debug build of the game. For full speed run `cargo build --release -p rustpg-game` and export again.".into());
         }
         for w in warnings {
             lines.push(format!("Warning: {w}"));
@@ -343,7 +343,7 @@ mod tests {
     /// the export checks).
     fn runner(path: &std::path::Path, head: &[u8]) -> PathBuf {
         let mut bytes = head.to_vec();
-        bytes.extend_from_slice(rustpg2d_engine::ENGINE_BUILD_TAG.as_bytes());
+        bytes.extend_from_slice(rustpg_engine::ENGINE_BUILD_TAG.as_bytes());
         std::fs::write(path, bytes).unwrap();
         path.to_path_buf()
     }
@@ -364,21 +364,21 @@ mod tests {
 
     #[test]
     fn the_export_runs_on_its_thread_and_says_its_steps() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-exportjob-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-{}", std::process::id()));
         let (_ws, job) = job(&dir, &[Platform::Linux, Platform::Windows]);
         assert_eq!(job.steps, [Step::Platform(Platform::Linux), Step::Platform(Platform::Windows)]);
         let running = job.spawn();
         let r = running.wait().unwrap();
         assert!(r.contains("Linux export: ") && r.contains("Windows export: "), "{r}");
         let linux = dir.join("out/thread-test");
-        assert!(linux.join("thread-test").is_file() && linux.join(rustpg2d_engine::pack::PACK_FILE).is_file());
+        assert!(linux.join("thread-test").is_file() && linux.join(rustpg_engine::pack::PACK_FILE).is_file());
         assert!(dir.join("out").join(Platform::Windows.folder("thread-test")).join("thread-test.exe").is_file());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn a_cancelled_export_stops_between_steps_and_leaves_nothing_half_written() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-exportjob-cancel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-cancel-{}", std::process::id()));
         let (_ws, first) = job(&dir, &[Platform::Linux, Platform::Windows]);
         // Cancelled while Linux is written: Linux is finished, Windows never started.
         let cancel = AtomicBool::new(false);
@@ -399,7 +399,7 @@ mod tests {
         assert_eq!(seen.last(), Some(&Progress { step: None, done: 1, total: 2 }));
         // What was written is whole (the program and its data); what wasn't is not there at all.
         let linux = dir.join("out/thread-test");
-        assert!(linux.join("thread-test").is_file() && linux.join(rustpg2d_engine::pack::PACK_FILE).is_file());
+        assert!(linux.join("thread-test").is_file() && linux.join(rustpg_engine::pack::PACK_FILE).is_file());
         assert!(!dir.join("out").join(Platform::Windows.folder("thread-test")).exists());
         // Cancelled before it began: nothing at all.
         let (_ws, again) = job(&dir, &[Platform::Linux]);
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn a_step_is_written_beside_the_target_and_moved_in_whole() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-exportjob-staging-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-staging-{}", std::process::id()));
         let (_ws, first) = job(&dir, &[Platform::Linux]);
         first.run(&|_| {}, &AtomicBool::new(false)).unwrap();
         let out = dir.join("out");
@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn saving_waits_while_the_game_is_exported() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-exportjob-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-save-{}", std::process::id()));
         let (mut ws, _) = job(&dir, &[]);
         ws.project.config.name = "Changed".into();
         ws.defs_dirty = true;

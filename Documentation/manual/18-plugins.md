@@ -11,7 +11,7 @@ replaces the old one, keeping your settings.
 The **Scripts & plugins** page (under *Game* in the Project browser) lists the project's plugins at
 its top, in the order the game loads them.
 
-- **Add a plugin**: *From a file…* adds the plugins of a pack someone shared (`.r2dpack`), or a
+- **Add a plugin**: *From a file…* adds the plugins of a pack someone shared (`.rpgpack`), or a
   plugin file of 0.35 (`.r2dplugin`); below it the plugins of
   your asset library are offered (*Add*, or *Update to …* when the library has a newer version). A
   plugin the project already has is replaced when the new one has the same or a newer version; an
@@ -32,7 +32,7 @@ its top, in the order the game loads them.
 - **Remove** takes it out of the project (its files are kept under `editor/backup`).
 
 Every change is saved at once. The project check (Problems) lists plugins whose folder is missing, that
-need a newer R(ust)PG2D (their **script API** is newer than this version's: the game leaves them
+need a newer R(ust)PG (their **script API** is newer than this version's: the game leaves them
 out), hooks, menu entries and keys that run a function nobody has, keys whose default clashes with
 the game's own keys or another plugin's key (*The plugin key 'quest_glance/glance' (j) clashes
 with the game's 'Journal'*), and keys that aren't keys.

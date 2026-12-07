@@ -8,8 +8,8 @@
 
 use eframe::egui::{self, RichText};
 use editor_core::Workspace;
-use rustpg2d_engine::factions::Attitude;
-use rustpg2d_engine::hooks::HOOKS;
+use rustpg_engine::factions::Attitude;
+use rustpg_engine::hooks::HOOKS;
 
 /// A control named for screen readers and tests when several share their text.
 trait Named: Sized {
@@ -320,7 +320,7 @@ pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace, unsaved: &[std::path::PathBu
         });
     }
     // Entries of hooks this engine doesn't call (from an older or newer project).
-    for (k, d) in entries.iter().enumerate().filter(|(_, d)| !rustpg2d_engine::hooks::known(&d.hook)) {
+    for (k, d) in entries.iter().enumerate().filter(|(_, d)| !rustpg_engine::hooks::known(&d.hook)) {
         ui.horizontal(|ui| {
             ui.colored_label(ui.visuals().warn_fg_color, format!("\"{}\" isn't a hook this engine calls ({} is never run)", d.hook, d.function));
             if ui.small_button("Take out").named(egui::Role::Button, format!("Take {} out of {}", d.function, d.hook)).clicked() {
@@ -399,7 +399,7 @@ mod ui_tests {
     use egui_kittest::Harness;
 
     fn project(name: &str) -> (Workspace, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_gamepages_{name}_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_gamepages_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         (Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap(), dir)

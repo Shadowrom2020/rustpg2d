@@ -2,13 +2,13 @@
 //! model and of the pieces it wears, the slots that model can wear a piece in and what fits,
 //! what choosing another model does.
 
-use rustpg2d_engine::defs::{Appearance, ColorFeature, Database, NO_PART};
+use rustpg_engine::defs::{Appearance, ColorFeature, Database, NO_PART};
 
 /// The colour features of a look: its model's, then those of the pieces it wears (a feature
 /// counts once; the first colours offered for it are its swatches).
 pub fn look_features(db: &Database, a: &Appearance) -> Vec<ColorFeature> {
     let mut out: Vec<ColorFeature> = db.model(&a.model).map(|m| m.features.clone()).unwrap_or_default();
-    for id in rustpg2d_engine::render::model::parts_of(db, &a.model, a, &Default::default()) {
+    for id in rustpg_engine::render::model::parts_of(db, &a.model, a, &Default::default()) {
         for f in db.model(&id).map_or(&[][..], |m| &m.features[..]) {
             match out.iter_mut().find(|o| o.name == f.name) {
                 Some(o) if o.colors.is_empty() => o.colors = f.colors.clone(),
@@ -109,18 +109,18 @@ pub fn random_colors(a: &mut Appearance, db: &Database, seed: u64) {
 
 /// The items that can be worn or held in `slot`: (id, name), by name. A second ring is a ring;
 /// the left hand takes a light melee weapon too (a second weapon: `hands::left_hand_refusal`).
-pub fn items_for(db: &Database, slot: rustpg2d_engine::defs::EquipSlot) -> Vec<(String, String)> {
-    use rustpg2d_engine::defs::EquipSlot;
+pub fn items_for(db: &Database, slot: rustpg_engine::defs::EquipSlot) -> Vec<(String, String)> {
+    use rustpg_engine::defs::EquipSlot;
     let fits = if slot == EquipSlot::Ring2 { EquipSlot::Ring } else { slot };
-    let second = |d: &rustpg2d_engine::defs::ItemDef| slot == EquipSlot::Offhand && d.equip_slot() == Some(EquipSlot::Weapon) && rustpg2d_engine::hands::left_hand_refusal(d).is_none();
+    let second = |d: &rustpg_engine::defs::ItemDef| slot == EquipSlot::Offhand && d.equip_slot() == Some(EquipSlot::Weapon) && rustpg_engine::hands::left_hand_refusal(d).is_none();
     let mut v: Vec<(String, String)> = db.items.iter().filter(|d| d.equip_slot() == Some(fits) || second(d)).map(|d| (d.id.clone(), if d.name.is_empty() { d.id.clone() } else { d.name.clone() })).collect();
     v.sort_by_key(|a| a.1.to_lowercase());
     v
 }
 
 /// Puts an item into a slot of what a character wears and holds (`None`: nothing there).
-pub fn wear(eq: &mut rustpg2d_engine::state::Equipment, slot: rustpg2d_engine::defs::EquipSlot, item: Option<&str>) {
-    *eq.slot_mut(slot) = item.map(|i| rustpg2d_engine::inventory::ItemStack::new(i, 1));
+pub fn wear(eq: &mut rustpg_engine::state::Equipment, slot: rustpg_engine::defs::EquipSlot, item: Option<&str>) {
+    *eq.slot_mut(slot) = item.map(|i| rustpg_engine::inventory::ItemStack::new(i, 1));
 }
 
 /// The models a character can be shown as: figures, not the pieces figures wear nor the rig
@@ -132,7 +132,7 @@ pub fn figures(db: &Database) -> Vec<(String, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::project::Project;
+    use rustpg_engine::project::Project;
 
     fn example() -> Database {
         Project::load(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project")).unwrap().db
@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn slots_offer_the_items_that_fit_them() {
-        use rustpg2d_engine::defs::EquipSlot;
+        use rustpg_engine::defs::EquipSlot;
         let db = example();
         let weapons = items_for(&db, EquipSlot::Weapon);
         assert!(weapons.len() > 3 && weapons.iter().all(|(id, _)| db.item(id).is_some_and(|d| d.weapon.is_some())));
@@ -192,7 +192,7 @@ mod tests {
         let left = items_for(&db, EquipSlot::Offhand);
         assert!(left.iter().any(|(id, _)| id == "wooden_shield") && left.iter().any(|(id, _)| id == "dagger"));
         assert!(!left.iter().any(|(id, _)| id == "iron_sword" || id == "greataxe" || id == "bow"));
-        let mut eq = rustpg2d_engine::state::Equipment::default();
+        let mut eq = rustpg_engine::state::Equipment::default();
         wear(&mut eq, EquipSlot::Weapon, Some(&weapons[0].0));
         assert_eq!(eq.item(EquipSlot::Weapon), Some(weapons[0].0.as_str()));
         wear(&mut eq, EquipSlot::Weapon, None);

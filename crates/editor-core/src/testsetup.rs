@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::inventory::{Inventory, ItemStack};
-use rustpg2d_engine::project::{Project, TILE_SIZE};
-use rustpg2d_engine::quest::{QuestProgress, QuestStatus};
-use rustpg2d_engine::state::{Companion, WorldState};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::inventory::{Inventory, ItemStack};
+use rustpg_engine::project::{Project, TILE_SIZE};
+use rustpg_engine::quest::{QuestProgress, QuestStatus};
+use rustpg_engine::state::{Companion, WorldState};
 use serde::{Deserialize, Serialize};
 
 use crate::workspace::Workspace;
@@ -101,15 +101,15 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
         hour: setup.hour.unwrap_or(cfg.start_hour),
         day: setup.day,
         abilities: cfg.rules.abilities,
-        proficiencies: cfg.rules.proficiencies.iter().map(|p| rustpg2d_engine::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect(),
+        proficiencies: cfg.rules.proficiencies.iter().map(|p| rustpg_engine::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect(),
         // (Written as the current version: not converted as a save from before the SRD rules.)
-        version: rustpg2d_engine::state::SAVE_VERSION,
+        version: rustpg_engine::state::SAVE_VERSION,
         ..Default::default()
     };
     let mut problems = Vec::new();
     if !setup.class.is_empty() {
         if project.db.classes.iter().any(|c| c.id == setup.class) {
-            w.class = Some(rustpg2d_engine::classes::HeroClass { class: setup.class.clone(), ..Default::default() });
+            w.class = Some(rustpg_engine::classes::HeroClass { class: setup.class.clone(), ..Default::default() });
         } else {
             problems.push(format!("no class '{}'", setup.class));
         }
@@ -200,7 +200,7 @@ impl Workspace {
         let (world, problems) = crafted_save(&self.project, &self.test_setup(), map, tile);
         let path = crate::files::config_dir().unwrap_or_else(std::env::temp_dir).join("testplay.ron");
         let text = world.to_ron().map_err(|e| format!("{e:#}"))?;
-        rustpg2d_engine::sys::write(&path, text.as_bytes()).map_err(|e| format!("{e:#}"))?;
+        rustpg_engine::sys::write(&path, text.as_bytes()).map_err(|e| format!("{e:#}"))?;
         Ok((path, problems))
     }
 }
@@ -252,7 +252,7 @@ mod tests {
         assert_eq!(problems, vec!["no item 'nonsense'".to_string()]);
         // It reads back as a save, and a running game's state gives the setup back.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.version, rustpg2d_engine::state::SAVE_VERSION);
+        assert_eq!(back.version, rustpg_engine::state::SAVE_VERSION);
         assert_eq!(back.inventory.count("bread"), 3);
         let again = TestSetup::of(&back);
         assert_eq!((again.level, again.class.as_str(), again.hour, again.day), (3, setup.class.as_str(), Some(21.5), 3));

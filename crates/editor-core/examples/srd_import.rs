@@ -5,7 +5,7 @@
 //! ```sh
 //! git clone https://github.com/5e-bits/5e-database /tmp/5e-database
 //! git -C /tmp/5e-database checkout a6212beb4b278917c2cff41c2b04c4ef4f3e0d6f
-//! cargo run -p rustpg2d-editor-core --example srd_import -- /tmp/5e-database
+//! cargo run -p rustpg-editor-core --example srd_import -- /tmp/5e-database
 //! ```
 
 #[path = "../src/srd_import.rs"]

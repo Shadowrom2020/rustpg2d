@@ -111,14 +111,14 @@ How it tells your edits from older versions: the library keeps what each version
 `assets/starter_history.ron`); an asset that matches one of them was never changed by
 you.
 
-The library lives in `~/.local/share/rustpg2d/library` (Windows: `%LOCALAPPDATA%\rustpg2d\library`;
-macOS: `~/Library/Application Support/rustpg2d/library`). `RUSTPG2D_LIBRARY` moves it. An installed
-starter library file is `starter/starter-library.r2dpack` beside it (0.35's
+The library lives in `~/.local/share/rustpg/library` (Windows: `%LOCALAPPDATA%\rustpg\library`;
+macOS: `~/Library/Application Support/rustpg/library`). `RUSTPG_LIBRARY` moves it. An installed
+starter library file is `starter/starter-library.rpgpack` beside it (0.35's
 `starter/starter-library.r2dlib` is read too).
 
 ## Placeholders
 
-Since 0.37 R(ust)PG2D draws a painted, realistic world in the manner of the classic isometric
+Since 0.37 R(ust)PG draws a painted, realistic world in the manner of the classic isometric
 role-playing games, and the starter library's **ground, buildings, interiors and nature** are
 painted for it. The rest of the starter library is not in that look yet. These assets are
 **placeholders**, stand-ins kept as they were until their art comes **in a later release**:
@@ -243,7 +243,7 @@ last saved. To work on the library's own assets, open its folder as a project (*
 
 ## Packs
 
-A **pack** (`.r2dpack`) is the one way to share assets with other creators: a file with a title, a
+A **pack** (`.rpgpack`) is the one way to share assets with other creators: a file with a title, a
 version, who made it, a licence and a credit line, pictures of what it holds, and its assets,
 script functions and plugins. The Library tab's **Packs and sources** side:
 
@@ -259,7 +259,7 @@ script functions and plugins. The Library tab's **Packs and sources** side:
 - **Installed packs** are listed with what they brought and where from.
 - **Sources**: a web address or a folder of packs with its index (*Add source*); each pack it offers
   can be installed or updated (downloaded, checked against its size and SHA-256, then shown as
-  above). The first one is the **official source**, *R(ust)PG2D's own packs*: the downloads of this
+  above). The first one is the **official source**, *R(ust)PG's own packs*: the downloads of this
   editor's release, whose `index.ron` offers the starter library of that version. It can be
   removed like any other; adding its address again brings it back.
 - **Share…** in a definition's header (or *Packs › Share as a pack…* for several: the same window with
@@ -275,8 +275,8 @@ An asset taken from a pack remembers it, and the Publishing page lists the packs
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
 
 There is one file kind: a plugin shared on its own and the starter library are packs too (the
-release's `rustpg2d-starter-library-X.Y.Z.r2dpack`). The files of 0.35, asset packages
-(`.r2dpack`), plugin files (`.r2dplugin`) and starter library files (`.r2dlib`), are read as packs;
+release's `rustpg-starter-library-X.Y.Z.rpgpack`). The files of 0.35, asset packages
+(`.rpgpack`), plugin files (`.r2dplugin`) and starter library files (`.r2dlib`), are read as packs;
 nothing writes them any more.
 
 ## Plugins
@@ -332,7 +332,7 @@ The starter library is marked *Uses SRD 5.1 content* and carries `SRD-5.1-ATTRIB
 ```sh
 git clone https://github.com/5e-bits/5e-database /tmp/5e-database
 git -C /tmp/5e-database checkout a6212beb4b278917c2cff41c2b04c4ef4f3e0d6f
-cargo run -p rustpg2d-editor-core --example srd_import -- /tmp/5e-database [library or project folder]
+cargo run -p rustpg-editor-core --example srd_import -- /tmp/5e-database [library or project folder]
 ```
 
 ## Scripted assets

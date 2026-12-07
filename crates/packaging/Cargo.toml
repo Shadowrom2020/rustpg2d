@@ -1,12 +1,12 @@
 [package]
-name = "rustpg2d-packaging"
+name = "rustpg-packaging"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-rustpg2d-engine.workspace = true
+rustpg-engine.workspace = true
 anyhow.workspace = true
 # Writes the squashfs image of AppImages.
 backhand = { version = "0.25", default-features = false, features = ["gzip"] }

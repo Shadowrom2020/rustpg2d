@@ -429,7 +429,7 @@ music, the game's built-in sounds (the *Sound* page) and scripts. See
 Fonts the game can draw its texts with (TTF or OTF, copied into `fonts/` by *Browse…*). Choose
 which texts use which font on the *Look & feel* page. Without fonts of its own a game draws with
 the **fonts built into it** (since 0.37), smooth fonts under the SIL Open Font License 1.1 whose
-licences exported games carry in `rustpg2d-LICENSE.txt`:
+licences exported games carry in `rustpg-LICENSE.txt`:
 
 | Built-in font | For |
 |---|---|

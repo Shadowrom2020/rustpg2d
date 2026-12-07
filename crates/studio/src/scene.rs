@@ -3,11 +3,11 @@
 //! renderer onto whatever is the screen (`gfx::with_screen`).
 
 use gfx::prelude::*;
-use rustpg2d_engine::defs::{Appearance, Database};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind, Facing};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::render::model::{Gear, PoseReq};
-use rustpg2d_engine::render::{self, iso, Assets};
+use rustpg_engine::defs::{Appearance, Database};
+use rustpg_engine::entity::{EntityInstance, EntityKind, Facing};
+use rustpg_engine::map::Map;
+use rustpg_engine::render::model::{Gear, PoseReq};
+use rustpg_engine::render::{self, iso, Assets};
 
 /// Where a view looks and how: the camera of one frame.
 #[derive(Clone, Copy)]
@@ -82,7 +82,7 @@ pub struct Scene<'a> {
     pub assets: &'a Assets,
     pub look: Look,
     /// The hour shown (the view's light and darkness on): props with states by the hour show
-    /// the one it is in ([`rustpg2d_engine::defs::PropState::hours`]). `None`: as chosen.
+    /// the one it is in ([`rustpg_engine::defs::PropState::hours`]). `None`: as chosen.
     pub hour: Option<f32>,
     /// How soft the shadows are in three dimensions (`ProjectConfig::shadow_softness`).
     pub softness: f32,
@@ -94,12 +94,12 @@ impl Scene<'_> {
     }
 
     /// The state scenery `d` of prop `p` shows (at the hour shown, unless chosen).
-    fn decor_state(&self, p: &rustpg2d_engine::defs::PropDef, d: &rustpg2d_engine::decor::Decor) -> usize {
+    fn decor_state(&self, p: &rustpg_engine::defs::PropDef, d: &rustpg_engine::decor::Decor) -> usize {
         p.shown_state(d.state_index(), self.hour)
     }
 
     /// The state placed prop `e` of definition `p` shows (at the hour shown, unless chosen).
-    fn placed_state(&self, p: &rustpg2d_engine::defs::PropDef, e: &EntityInstance) -> usize {
+    fn placed_state(&self, p: &rustpg_engine::defs::PropDef, e: &EntityInstance) -> usize {
         p.shown_state(p.state_index(&e.state).unwrap_or(0), self.hour)
     }
 
@@ -114,7 +114,7 @@ impl Scene<'_> {
     }
 
     fn char_look(&self, def: &str, inst: Option<&EntityInstance>) -> Option<(Appearance, Gear)> {
-        use rustpg2d_engine::render::character;
+        use rustpg_engine::render::character;
         let d = self.db.character(def)?;
         let a = self.assets.models.look_of(character::appearance_of(d, inst));
         let gear = Gear::of(character::equipment_of(d, inst), "", None);
@@ -196,11 +196,11 @@ impl Scene<'_> {
 
     /// The frame a piece of scenery is drawn in (world pixels around its feet, upright), and
     /// whether it lies flat on the ground.
-    pub fn decor_rect(&self, map: &Map, d: &rustpg2d_engine::decor::Decor) -> (Rect, bool) {
+    pub fn decor_rect(&self, map: &Map, d: &rustpg_engine::decor::Decor) -> (Rect, bool) {
         let ts = self.ts();
         let feet = vec2(d.x as f32, d.y as f32);
         match map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)) {
-            Some(p) => (self.assets.prop_rect(p, self.decor_state(p, d), d.facing(), feet, ts), p.flat || d.layer == rustpg2d_engine::decor::DecorLayer::Flat),
+            Some(p) => (self.assets.prop_rect(p, self.decor_state(p, d), d.facing(), feet, ts), p.flat || d.layer == rustpg_engine::decor::DecorLayer::Flat),
             None => (Rect::new(feet.x - 8.0, feet.y - 16.0, 16.0, 16.0), false),
         }
     }
@@ -240,11 +240,11 @@ impl Scene<'_> {
     }
 
     /// The scenery of `map` whose picture covers pixel `at`, the one in front first.
-    pub fn scenery_at(&self, map: &Map, at: Vec2) -> Vec<rustpg2d_engine::decor::Decor> {
+    pub fn scenery_at(&self, map: &Map, at: Vec2) -> Vec<rustpg_engine::decor::Decor> {
         let p = self.look.to_world(at);
         // (Pictures reach a few tiles from their feet at most.)
-        let reach = rustpg2d_engine::decor::REACH + 8.0 * self.ts();
-        let mut hits: Vec<&rustpg2d_engine::decor::Decor> = map
+        let reach = rustpg_engine::decor::REACH + 8.0 * self.ts();
+        let mut hits: Vec<&rustpg_engine::decor::Decor> = map
             .decor
             .iter()
             .filter(|d| (d.x as f32 - p.x).abs() < reach && (d.y as f32 - p.y).abs() < reach)
@@ -256,7 +256,7 @@ impl Scene<'_> {
             .collect();
         // What hangs above everyone first (it is drawn over all: a window's glow on a house),
         // then what stands in front; what lies on the ground last.
-        use rustpg2d_engine::decor::DecorLayer::{Above, Flat};
+        use rustpg_engine::decor::DecorLayer::{Above, Flat};
         hits.sort_by(|a, b| (b.layer == Above).cmp(&(a.layer == Above)).then((a.layer == Flat).cmp(&(b.layer == Flat))).then((b.x + b.y).cmp(&(a.x + a.y))));
         hits.into_iter().copied().collect()
     }
@@ -287,8 +287,8 @@ impl Scene<'_> {
     /// `hide`: what is left out (layers switched off, things hidden in the Outliner).
     pub fn draw_objects(&self, map: &Map, view: Rect, overview: bool, tint: Color, faint: bool, hide: &Hide) {
         let ts = self.ts();
-        use rustpg2d_engine::decor::DecorLayer;
-        let reach = rustpg2d_engine::decor::REACH;
+        use rustpg_engine::decor::DecorLayer;
+        let reach = rustpg_engine::decor::REACH;
         let near_view = |x: f32, y: f32| x > view.x - reach && x < view.x + view.w + reach && y > view.y - reach && y < view.y + view.h + reach;
         let decor_in = |layer: DecorLayer| {
             let mut v: Vec<usize> = map.decor.iter().enumerate().filter(|(_, d)| !hide.scenery && !hide.slots.contains(&d.def) && d.layer == layer && near_view(d.x as f32, d.y as f32)).map(|(i, _)| i).collect();
@@ -350,7 +350,7 @@ impl Scene<'_> {
                     // is inside it.)
                     if let Some((p, shape)) = prop.and_then(|p| Some((p, p.building.as_ref().filter(|b| b.is_room())?))) {
                         let facing = if p.turns() { d.facing() } else { Facing::Down };
-                        let placed = rustpg2d_engine::building::Placed { shape, hitbox: p.hitbox, feet, facing };
+                        let placed = rustpg_engine::building::Placed { shape, hitbox: p.hitbox, feet, facing };
                         for (k, r) in placed.sectors(d.flip).into_iter().enumerate() {
                             let at = vec2(r.center().x, r.bottom());
                             items.push((Drawn::Sector(i, k), at, iso::Footprint::at_feet(at, r.w, r.h)));
@@ -414,7 +414,7 @@ impl Scene<'_> {
             }
         }
         // Walls and counters drawn as blocks: boxes on their hitbox, at full height.
-        let block = |p: &rustpg2d_engine::defs::PropDef, state: usize, facing, feet: Vec2| -> bool {
+        let block = |p: &rustpg_engine::defs::PropDef, state: usize, facing, feet: Vec2| -> bool {
             if p.block <= 0.0 {
                 return false;
             }
@@ -508,13 +508,13 @@ impl Scene<'_> {
         }
         let strength = self.window_strength(map);
         if strength > 0.0 {
-            self.each_window(map, hide, |w, _| out.extend(w.map(|w| Light { spec: rustpg2d_engine::defs::LightSpec { intensity: w.spec.intensity * strength, ..w.spec.clone() }, ..w })));
+            self.each_window(map, hide, |w, _| out.extend(w.map(|w| Light { spec: rustpg_engine::defs::LightSpec { intensity: w.spec.intensity * strength, ..w.spec.clone() }, ..w })));
         }
         out
     }
 
     /// The panes of `map`'s lit windows the view shows at the hour shown, for the light pass (as
-    /// the game: [`rustpg2d_engine::building::glows`]).
+    /// the game: [`rustpg_engine::building::glows`]).
     pub fn window_panes(&self, map: &Map, hide: &Hide) -> Vec<render::lighting::LitPane> {
         let mut out = Vec::new();
         if self.window_strength(map) > 0.0 {
@@ -525,8 +525,8 @@ impl Scene<'_> {
 
     /// Every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full
     /// strength: its light and, on a wall the view shows, its pane.
-    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg2d_engine::defs::SpriteRef)>)) {
-        use rustpg2d_engine::building::{glows, map_glows};
+    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg_engine::defs::SpriteRef)>)) {
+        use rustpg_engine::building::{glows, map_glows};
         // (The scenery's as the game finds them when the map is entered.)
         if !hide.scenery {
             for (l, pane) in map_glows(map, self.db, |d| !hide.slots.contains(&d.def)) {
@@ -543,8 +543,8 @@ impl Scene<'_> {
 }
 
 /// The colour a kind of zone is shown in.
-pub fn zone_color(k: &rustpg2d_engine::map::ZoneKind) -> Color {
-    use rustpg2d_engine::map::ZoneKind;
+pub fn zone_color(k: &rustpg_engine::map::ZoneKind) -> Color {
+    use rustpg_engine::map::ZoneKind;
     match k {
         ZoneKind::Spawn => Color::new(0.3, 0.8, 1.0, 1.0),
         ZoneKind::Portal { .. } => Color::new(0.8, 0.4, 1.0, 1.0),

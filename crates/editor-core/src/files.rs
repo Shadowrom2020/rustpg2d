@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use rustpg2d_engine::defs::Database;
-use rustpg2d_engine::map::{Map, Zone, ZoneKind};
-use rustpg2d_engine::project::{Project, ProjectConfig};
+use rustpg_engine::defs::Database;
+use rustpg_engine::map::{Map, Zone, ZoneKind};
+use rustpg_engine::project::{Project, ProjectConfig};
 
 fn to_slash(p: &Path) -> String {
     p.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
@@ -35,7 +35,7 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
     if !dest.exists() {
         std::fs::write(&dest, &data)?;
         // (By the path the project reads it at.)
-        rustpg2d_engine::render::shared::forget(&root.join(&rel));
+        rustpg_engine::render::shared::forget(&root.join(&rel));
     }
     Ok(rel)
 }
@@ -73,11 +73,11 @@ pub fn create_project(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Creates a project file at `path` (`.r2dproject` is added when missing) with an empty project
+/// Creates a project file at `path` (`.rpgproject` is added when missing) with an empty project
 /// (see [`create_project`]) named after the file. Returns the file's path.
 pub fn create_project_file(path: &Path) -> Result<PathBuf> {
     let ext = crate::project_file::EXT;
-    let path = if path.extension().is_some_and(|e| e == ext) { path.to_path_buf() } else { path.with_file_name(format!("{}.{ext}", path.file_name().context("no file name")?.to_string_lossy())) };
+    let path = if crate::project_file::has_project_ext(path) { path.to_path_buf() } else { path.with_file_name(format!("{}.{ext}", path.file_name().context("no file name")?.to_string_lossy())) };
     let mut pf = crate::project_file::ProjectFile::create(&path)?;
     create_project(&pf.work)?;
     // The working copy's folder name isn't the game's.
@@ -103,21 +103,21 @@ pub fn config_dir_here(dir: Option<PathBuf>) {
     CONFIG_HERE.with_borrow_mut(|c| *c = dir);
 }
 
-/// `$RUSTPG2D_EDITOR_CONFIG`, else `$XDG_CONFIG_HOME/rustpg2d`, else `~/.config/rustpg2d`
-/// (Windows: `%APPDATA%\rustpg2d`).
+/// `$RUSTPG_EDITOR_CONFIG`, else `$XDG_CONFIG_HOME/rustpg`, else `~/.config/rustpg`
+/// (Windows: `%APPDATA%\rustpg`).
 pub(crate) fn config_dir() -> Option<PathBuf> {
     if let Some(p) = CONFIG_HERE.with_borrow(|c| c.clone()) {
         return Some(p);
     }
-    if let Some(p) = std::env::var_os("RUSTPG2D_EDITOR_CONFIG") {
+    if let Some(p) = std::env::var_os("RUSTPG_EDITOR_CONFIG") {
         return Some(PathBuf::from(p));
     }
     // (This crate's own tests never read or write the settings of whoever runs them.)
     if cfg!(test) {
         return None;
     }
-    let base = rustpg2d_engine::paths::config_base()?;
-    Some(base.join("rustpg2d"))
+    let base = rustpg_engine::paths::config_base()?;
+    Some(rustpg_engine::paths::own_folder(&base))
 }
 
 /// Where the home screen's pictures of the projects are kept: `<config dir>/pictures` (`None`:
@@ -200,9 +200,9 @@ pub fn load_settings() -> EditorSettings {
 
 pub fn save_settings(s: &EditorSettings) {
     let Some(dir) = config_dir() else { return };
-    match rustpg2d_engine::project::ron_text(s) {
+    match rustpg_engine::project::ron_text(s) {
         Ok(text) => {
-            if let Err(e) = rustpg2d_engine::sys::write(&dir.join("editor.ron"), text.as_bytes()) {
+            if let Err(e) = rustpg_engine::sys::write(&dir.join("editor.ron"), text.as_bytes()) {
                 eprintln!("[editor] cannot save the editor settings: {e}");
             }
         }
@@ -243,8 +243,8 @@ pub fn forget_recent(path: &Path) {
     let before = list.len();
     list.retain(|p| *p != path);
     if list.len() != before {
-        if let Ok(s) = rustpg2d_engine::project::ron_text(&list) {
-            let _ = rustpg2d_engine::sys::write(&dir.join("recent.ron"), s.as_bytes());
+        if let Ok(s) = rustpg_engine::project::ron_text(&list) {
+            let _ = rustpg_engine::sys::write(&dir.join("recent.ron"), s.as_bytes());
         }
     }
 }
@@ -257,38 +257,38 @@ pub fn remember_recent(root: &Path) {
     list.retain(|p| *p != root);
     list.insert(0, root);
     list.truncate(RECENT_MAX);
-    if let Ok(s) = rustpg2d_engine::project::ron_text(&list) {
-        if let Err(e) = rustpg2d_engine::sys::write(&dir.join("recent.ron"), s.as_bytes()) {
+    if let Ok(s) = rustpg_engine::project::ron_text(&list) {
+        if let Err(e) = rustpg_engine::sys::write(&dir.join("recent.ron"), s.as_bytes()) {
             eprintln!("[editor] cannot save the recent projects list: {e}");
         }
     }
 }
 
-/// The example project shipped with a packaged R(ust)PG2D: AppImage / Flatpak
-/// `<prefix>/share/rustpg2d/example_project` (the editor being
-/// `<prefix>/lib/rustpg2d/rustpg2d-editor`), the Windows zip `example_project` next to the editor,
+/// The example project shipped with a packaged R(ust)PG: AppImage / Flatpak
+/// `<prefix>/share/rustpg/example_project` (the editor being
+/// `<prefix>/lib/rustpg/rustpg-editor`), the Windows zip `example_project` next to the editor,
 /// the macOS app `Contents/Resources/example_project`.
 pub fn bundled_example() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
-    let packaged = dir.parent().and_then(|p| p.parent()).map(|p| p.join("share").join("rustpg2d").join("example_project"));
+    let packaged = dir.parent().and_then(|p| p.parent()).map(|p| p.join("share").join("rustpg").join("example_project"));
     let mac_app = dir.join("..").join("Resources").join("example_project");
     [Some(dir.join("example_project")), packaged, Some(mac_app)].into_iter().flatten().find(|p| p.join("project.ron").is_file())
 }
 
 /// The user's own copy of the bundled example: the project file
-/// `~/rustpg2d/example_project.r2dproject` (Windows: `%USERPROFILE%\rustpg2d\…`), packed from
-/// the bundled folder on first use. A folder copy made by an older R(ust)PG2D (maybe edited) is
+/// `~/rustpg/example_project.rpgproject` (Windows: `%USERPROFILE%\rustpg\…`), packed from
+/// the bundled folder on first use. A folder copy made by an older R(ust)PG (maybe edited) is
 /// returned instead: opening it converts it into that same project file.
 pub fn example_copy() -> Result<PathBuf> {
-    let src = bundled_example().context("This R(ust)PG2D has no bundled example game: only the downloaded editor carries one (built from source, open example_project in the checkout instead).")?;
-    let home = rustpg2d_engine::paths::home().context("no home folder (HOME / USERPROFILE is not set)")?;
+    let src = bundled_example().context("This R(ust)PG has no bundled example game: only the downloaded editor carries one (built from source, open example_project in the checkout instead).")?;
+    let home = rustpg_engine::paths::home().context("no home folder (HOME / USERPROFILE is not set)")?;
     copy_example(&src, &home)
 }
 
 /// [`example_copy`] of the example in `src` for the home folder `home`.
 fn copy_example(src: &Path, home: &Path) -> Result<PathBuf> {
-    let folder = home.join("rustpg2d").join("example_project");
+    let folder = home.join("rustpg").join("example_project");
     let file = crate::project_file::converted_name(&folder);
     if crate::project_file::is_project_file(&file) {
         return Ok(file);
@@ -296,18 +296,18 @@ fn copy_example(src: &Path, home: &Path) -> Result<PathBuf> {
     if folder.join("project.ron").exists() {
         return Ok(folder);
     }
-    std::fs::create_dir_all(home.join("rustpg2d"))?;
-    rustpg2d_engine::pack::pack_dir(src, &file).with_context(|| format!("copying the example project to {}", file.display()))?;
+    std::fs::create_dir_all(home.join("rustpg"))?;
+    rustpg_engine::pack::pack_dir(src, &file).with_context(|| format!("copying the example project to {}", file.display()))?;
     Ok(file)
 }
 
 /// The home folder as the editor writes it (`None` on Windows, where `~` means nothing to
 /// people, and without one).
 fn said_home() -> Option<PathBuf> {
-    rustpg2d_engine::paths::home().filter(|h| !cfg!(windows) && h.parent().is_some())
+    rustpg_engine::paths::home().filter(|h| !cfg!(windows) && h.parent().is_some())
 }
 
-/// How the editor writes a path: the home folder as `~` (`~/rustpg2d/my-game.r2dproject`),
+/// How the editor writes a path: the home folder as `~` (`~/rustpg/my-game.rpgproject`),
 /// everything else as it is.
 pub fn said_path(path: &Path) -> String {
     match said_home().and_then(|h| path.strip_prefix(&h).ok().map(Path::to_path_buf)) {
@@ -340,7 +340,7 @@ pub fn said_text(text: &str) -> String {
 /// A path typed or shown in a field: `~` at its start is the home folder again.
 pub fn typed_path(text: &str) -> PathBuf {
     let text = text.trim();
-    let home = || rustpg2d_engine::paths::home().unwrap_or_default();
+    let home = || rustpg_engine::paths::home().unwrap_or_default();
     match text.strip_prefix('~') {
         Some("") => home(),
         Some(rest) if rest.starts_with('/') || rest.starts_with('\\') => home().join(&rest[1..]),
@@ -356,25 +356,25 @@ mod tests {
     /// field that shows one.
     #[test]
     fn paths_say_the_home_folder_as_a_tilde() {
-        let home = rustpg2d_engine::paths::home().unwrap();
+        let home = rustpg_engine::paths::home().unwrap();
         if cfg!(windows) {
             return;
         }
-        let game = home.join("rustpg2d").join("my-game.r2dproject");
-        assert_eq!(said_path(&game), "~/rustpg2d/my-game.r2dproject");
+        let game = home.join("rustpg").join("my-game.rpgproject");
+        assert_eq!(said_path(&game), "~/rustpg/my-game.rpgproject");
         assert_eq!(said_path(&home), "~");
         assert_eq!(said_path(Path::new("/opt/games/x")), "/opt/games/x");
         let h = home.display().to_string();
-        assert_eq!(said_text(&format!("Opened {h}/rustpg2d/a.r2dproject; backup in {h}/b")), "Opened ~/rustpg2d/a.r2dproject; backup in ~/b");
+        assert_eq!(said_text(&format!("Opened {h}/rustpg/a.rpgproject; backup in {h}/b")), "Opened ~/rustpg/a.rpgproject; backup in ~/b");
         assert_eq!(said_text(&format!("{h}x/other")), format!("{h}x/other"), "another folder that starts the same isn't home");
-        assert_eq!(typed_path("~/rustpg2d/my-game.r2dproject"), game);
+        assert_eq!(typed_path("~/rustpg/my-game.rpgproject"), game);
         assert_eq!(typed_path(" ~ "), home);
         assert_eq!(typed_path("/opt/x"), PathBuf::from("/opt/x"));
         assert_eq!(typed_path(&said_path(&game)), game, "what a field shows reads back as the same place");
     }
 
     fn temp_dir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustpg2d-test-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("rustpg-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -411,7 +411,7 @@ mod tests {
     }
 
     /// The home screen's *The example game* (script `project example`): the bundled example
-    /// packed once into `~/rustpg2d`, the same file again after that; a build without a bundled
+    /// packed once into `~/rustpg`, the same file again after that; a build without a bundled
     /// example says so.
     #[test]
     fn the_example_is_copied_into_the_home_folder_once() {
@@ -419,7 +419,7 @@ mod tests {
         create_project(&src).unwrap();
         let home = temp_dir("example-home");
         let copy = copy_example(&src, &home).unwrap();
-        assert_eq!(copy, home.join("rustpg2d").join("example_project.r2dproject"));
+        assert_eq!(copy, home.join("rustpg").join("example_project.rpgproject"));
         assert!(crate::project_file::is_project_file(&copy));
         let written = std::fs::metadata(&copy).unwrap().modified().unwrap();
         assert_eq!(copy_example(&src, &home).unwrap(), copy);

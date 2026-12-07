@@ -7,11 +7,11 @@
 
 use std::collections::BTreeMap;
 
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
-use rustpg2d_engine::map::{Map, ZoneKind};
-use rustpg2d_engine::quest::{QuestCheck, QuestDef, QuestOp, QuestStep, QuestTarget, StepGoal};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
+use rustpg_engine::map::{Map, ZoneKind};
+use rustpg_engine::quest::{QuestCheck, QuestDef, QuestOp, QuestStep, QuestTarget, StepGoal};
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 use crate::search::Target;
@@ -157,7 +157,7 @@ fn defeat_functions(ts: &[Trigger]) -> Vec<String> {
 /// Every action of a trigger list, nested ones included.
 fn actions_of(ts: &[Trigger], out: &mut Vec<Action>) {
     for t in ts {
-        rustpg2d_engine::events::walk_actions(&t.actions, &mut |a| out.push(a.clone()));
+        rustpg_engine::events::walk_actions(&t.actions, &mut |a| out.push(a.clone()));
     }
 }
 
@@ -293,11 +293,11 @@ impl Workspace {
         let db = &self.project.db;
         let title = |q: &str| db.quest(q).map(|d| d.title.clone()).filter(|t| !t.is_empty()).unwrap_or_else(|| q.to_string());
         let mut actions: Vec<(Target, String, Action)> = places.actions.clone();
-        rustpg2d_engine::events::walk_db_triggers(db, &mut |site, ts| {
+        rustpg_engine::events::walk_db_triggers(db, &mut |site, ts| {
             let (target, place) = match site {
-                rustpg2d_engine::events::TriggerSite::Item(d) => (Target::Def(RefKind::Item, d.id.clone()), format!("item {}", if d.name.is_empty() { &d.id } else { &d.name })),
-                rustpg2d_engine::events::TriggerSite::Prop(d) => (Target::Def(RefKind::Prop, d.id.clone()), format!("prop {}", d.id)),
-                rustpg2d_engine::events::TriggerSite::Character(d) => (Target::Def(RefKind::Character, d.id.clone()), format!("character {}", if d.name.is_empty() { &d.id } else { &d.name })),
+                rustpg_engine::events::TriggerSite::Item(d) => (Target::Def(RefKind::Item, d.id.clone()), format!("item {}", if d.name.is_empty() { &d.id } else { &d.name })),
+                rustpg_engine::events::TriggerSite::Prop(d) => (Target::Def(RefKind::Prop, d.id.clone()), format!("prop {}", d.id)),
+                rustpg_engine::events::TriggerSite::Character(d) => (Target::Def(RefKind::Character, d.id.clone()), format!("character {}", if d.name.is_empty() { &d.id } else { &d.name })),
                 _ => return,
             };
             let mut acts = Vec::new();
@@ -308,7 +308,7 @@ impl Workspace {
             let mut acts: Vec<Action> = Vec::new();
             let lists = other.steps.iter().flat_map(|s| [&s.on_start, &s.on_done]).chain([&other.rewards.actions]);
             for l in lists {
-                rustpg2d_engine::events::walk_actions(l, &mut |a| acts.push(a.clone()));
+                rustpg_engine::events::walk_actions(l, &mut |a| acts.push(a.clone()));
             }
             actions.extend(acts.into_iter().map(|a| (Target::Def(RefKind::Quest, other.id.clone()), format!("the quest {}", title(&other.id)), a)));
         }
@@ -316,8 +316,8 @@ impl Workspace {
         for f in self.project.script_files() {
             let Ok(src) = std::fs::read_to_string(&f) else { continue };
             let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
-            for (a, kind) in rustpg2d_engine::script_refs::id_refs(&src) {
-                if kind == rustpg2d_engine::script_refs::IdKind::Quest {
+            for (a, kind) in rustpg_engine::script_refs::id_refs(&src) {
+                if kind == rustpg_engine::script_refs::IdKind::Quest {
                     let at = src[..a.span.0.min(src.len())].chars().count();
                     script_quests.push((a.value.clone(), a.func.clone(), format!("{file}:{}", a.line), Target::Script(f.clone(), at)));
                 }
@@ -441,7 +441,7 @@ impl Workspace {
             .collect();
         let mut own: Vec<Action> = Vec::new();
         for l in q.steps.iter().flat_map(|s| [&s.on_start, &s.on_done]).chain([&q.rewards.actions]) {
-            rustpg2d_engine::events::walk_actions(l, &mut |a| own.push(a.clone()));
+            rustpg_engine::events::walk_actions(l, &mut |a| own.push(a.clone()));
         }
         for a in &own {
             if let Action::Quest { quest, op: QuestOp::Start, .. } = a {
@@ -628,7 +628,7 @@ impl Workspace {
                     found += 1;
                 }
                 // (Given by a script or another quest is a way too; not listed one by one.)
-                let given = self.project.script_files().iter().any(|f| std::fs::read_to_string(f).is_ok_and(|s| rustpg2d_engine::script_refs::id_refs(&s).iter().any(|(a, _)| a.func == "give_item" && a.value == *item)))
+                let given = self.project.script_files().iter().any(|f| std::fs::read_to_string(f).is_ok_and(|s| rustpg_engine::script_refs::id_refs(&s).iter().any(|(a, _)| a.func == "give_item" && a.value == *item)))
                     || db.quests.iter().any(|q| q.rewards.items.iter().any(|r| r.item == *item));
                 if found == 0 && given {
                     lines.push(Line::plain(format!("{name} is given by an event or a script")));
@@ -793,7 +793,7 @@ fn align(q: &mut QuestDef) {
     q.steps.resize(n, QuestStep::default());
 }
 
-fn names_or(db: &rustpg2d_engine::defs::Database, def: &str) -> String {
+fn names_or(db: &rustpg_engine::defs::Database, def: &str) -> String {
     db.character(def).map(|d| d.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| def.to_string())
 }
 
@@ -847,11 +847,11 @@ fn marker_place(places: &Places, t: &QuestTarget) -> Option<Target> {
 /// The script function whose text holds char `at` of `src`.
 fn function_around(src: &str, at: usize) -> Option<String> {
     let byte = crate::scripts::byte_of(src, at);
-    rustpg2d_engine::script_refs::functions(src).into_iter().rfind(|f| f.at <= byte).map(|f| f.name)
+    rustpg_engine::script_refs::functions(src).into_iter().rfind(|f| f.at <= byte).map(|f| f.name)
 }
 
 /// The 0.35 designer's line: "Given by Elder Rowan  ·  after The Strange Lights  ·  3 steps  ·  25 Coin, 300 XP".
-fn summary(q: &QuestDef, giver: &str, before: &[Line], db: &rustpg2d_engine::defs::Database) -> String {
+fn summary(q: &QuestDef, giver: &str, before: &[Line], db: &rustpg_engine::defs::Database) -> String {
     let mut parts = Vec::new();
     if q.has_giver() {
         parts.push(format!("Given by {giver}"));
@@ -960,7 +960,7 @@ mod tests {
     /// a quest without one is an error in both, once each (not doubled after the check).
     #[test]
     fn the_check_lists_what_the_quests_tab_worries_about() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-quests-check-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-quests-check-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1006,7 +1006,7 @@ mod tests {
 
     #[test]
     fn steps_are_added_moved_and_removed_with_their_markers_each_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-quests-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-quests-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1040,7 +1040,7 @@ mod tests {
         assert_eq!(ws.project.db.quest("ashes").unwrap().stages, ["Bring them back", "Find the ashes"]);
         // Step 2 done when the player has two of an item: its conditions, told in the story; one step.
         ws.history_frame(None);
-        ws.project.db.items.push(rustpg2d_engine::defs::ItemDef { name: "Ash urn".into(), ..rustpg2d_engine::defs::ItemDef::fresh("ash_urn") });
+        ws.project.db.items.push(rustpg_engine::defs::ItemDef { name: "Ash urn".into(), ..rustpg_engine::defs::ItemDef::fresh("ash_urn") });
         ws.project.db.reindex();
         let item = ("ash_urn".to_string(), "Ash urn".to_string());
         let before = ws.timeline.done.len();

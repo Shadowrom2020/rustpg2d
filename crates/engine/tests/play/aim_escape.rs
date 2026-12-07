@@ -1,11 +1,11 @@
 //! Esc while the hero aims an attack in a fight (choosing a target) cancels the aim and does not
 //! open the pause menu; Esc with nothing aimed opens it (`status`: `combat=` `:aim=`, `menu=`).
 
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, key_from_name};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::Map;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, key_from_name};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -26,7 +26,7 @@ fn escape_cancels_the_aim_and_does_not_open_the_menu() {
     let tmp = Scratch::new("aim_escape");
     let root = tmp.join("proj");
     example_copy(&root);
-    rustpg2d_engine::srd::dice::seed(5);
+    rustpg_engine::srd::dice::seed(5);
     let mut m = Map::new("esctest", 16, 12);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
@@ -34,7 +34,7 @@ fn escape_cancels_the_aim_and_does_not_open_the_menu() {
     let mut foe = EntityInstance::new(uid, EntityKind::Character, "cursor_foe", 9.0 * 32.0 + 16.0, 6.0 * 32.0 + 31.0);
     foe.name = "Foe".into();
     m.entities.push(foe);
-    rustpg2d_engine::map::io::save(&m, &root.join("maps/esctest.map")).unwrap();
+    rustpg_engine::map::io::save(&m, &root.join("maps/esctest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
     let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"esctest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");

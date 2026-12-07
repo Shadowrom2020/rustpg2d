@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::imageio::Rgba;
+use rustpg_engine::imageio::Rgba;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PxTool {
@@ -105,7 +105,7 @@ impl PixelDoc {
         let bytes = self.img.encode().map_err(|e| format!("{}: {e:#}", self.rel))?;
         std::fs::write(root.join(&self.rel), bytes).map_err(|e| format!("writing {}: {e}", self.rel))?;
         // (The game in the Play tab reads the new picture, not the one loaded before.)
-        rustpg2d_engine::render::shared::forget(&root.join(&self.rel));
+        rustpg_engine::render::shared::forget(&root.join(&self.rel));
         self.saved = self.img.clone();
         self.dirty_at.set(None);
         Ok(())
@@ -731,7 +731,7 @@ mod tests {
         d.clear();
         assert!(d.frame_pixels().px.iter().all(|b| *b == 0));
         // Saved, the file holds the picture and nothing waits any more.
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pixels-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pixels-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sprites")).unwrap();
         d.save(&dir).unwrap();
         assert!(!d.is_dirty());
@@ -809,7 +809,7 @@ mod tests {
 
     #[test]
     fn floating_pixels_count_as_a_change_until_saved() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pixels-float-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pixels-float-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sprites")).unwrap();
         let mut d = doc();
         d.shape(PxTool::Rect, (1, 1), (2, 2), RED);

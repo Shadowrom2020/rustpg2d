@@ -1,9 +1,9 @@
-//! Repository mode: the editor started in a checkout of R(ust)PG2D (the working folder is the
+//! Repository mode: the editor started in a checkout of R(ust)PG (the working folder is the
 //! repository's root) works on the repository itself. Without a project argument it opens
 //! `example_project/` as a folder (not converted into a project file), and the asset library is
 //! the starter library `assets/starter_library/`, so *Send to library*, the Library
 //! tab and the agent server's `library_send` change the repository's files.
-//! `RUSTPG2D_LIBRARY` still picks another library, `RUSTPG2D_REPO=0` turns the mode off.
+//! `RUSTPG_LIBRARY` still picks another library, `RUSTPG_REPO=0` turns the mode off.
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -17,7 +17,7 @@ pub const STARTER: &str = "assets/starter_library";
 pub fn root() -> Option<&'static Path> {
     static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
     ROOT.get_or_init(|| {
-        if std::env::var("RUSTPG2D_REPO").is_ok_and(|v| v == "0") {
+        if std::env::var("RUSTPG_REPO").is_ok_and(|v| v == "0") {
             return None;
         }
         std::env::current_dir().ok().filter(|d| is_repository(d)).map(|d| d.canonicalize().unwrap_or(d))
@@ -25,21 +25,21 @@ pub fn root() -> Option<&'static Path> {
     .as_deref()
 }
 
-/// Whether `dir` is a checkout of R(ust)PG2D: the workspace with the example project and the
+/// Whether `dir` is a checkout of R(ust)PG: the workspace with the example project and the
 /// starter library.
 pub fn is_repository(dir: &Path) -> bool {
     dir.join("Cargo.toml").is_file() && dir.join(EXAMPLE).join("project.ron").is_file() && dir.join(STARTER).join("project.ron").is_file()
 }
 
 /// Turns the mode on for this process and the programs it starts (a play-test's game): the
-/// starter library becomes the asset library unless `RUSTPG2D_LIBRARY` names one. Call before
+/// starter library becomes the asset library unless `RUSTPG_LIBRARY` names one. Call before
 /// anything opens the library (at the start of `main`); later calls do nothing.
 pub fn init() {
     static DONE: std::sync::Once = std::sync::Once::new();
     DONE.call_once(|| {
         let Some(root) = root() else { return };
-        if std::env::var_os("RUSTPG2D_LIBRARY").is_none() {
-            std::env::set_var("RUSTPG2D_LIBRARY", root.join(STARTER));
+        if std::env::var_os("RUSTPG_LIBRARY").is_none() {
+            std::env::set_var("RUSTPG_LIBRARY", root.join(STARTER));
         }
         println!("[editor] repository mode: {} (example project and starter library of this checkout)", root.display());
     });
@@ -69,7 +69,7 @@ pub fn is_example(path: &Path) -> bool {
 
 /// Whether the asset library in use is the repository's starter library.
 pub fn library_is_starter() -> bool {
-    root().is_some_and(|r| same(&rustpg2d_engine::library::library_dir(), &r.join(STARTER)))
+    root().is_some_and(|r| same(&rustpg_engine::library::library_dir(), &r.join(STARTER)))
 }
 
 /// Whether `dir` is the editor's own starter library source: the folder the starter set is
@@ -103,7 +103,7 @@ mod tests {
     /// `example_project` in the current folder (the Windows zip's layout).
     #[test]
     fn without_a_project_only_a_checkout_opens_its_example() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-start-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-start-{}", std::process::id()));
         std::fs::create_dir_all(dir.join(EXAMPLE)).unwrap();
         std::fs::write(dir.join(EXAMPLE).join("project.ron"), "()").unwrap();
         assert_eq!(pick_project(None, None), None);

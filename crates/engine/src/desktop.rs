@@ -92,12 +92,12 @@ mod windows {
         format!("{app} needs a graphics driver with DirectX 12 or Vulkan, and this PC (or virtual machine) has none it can use (a software renderer is too slow to play on). Installing the graphics card's driver (or turning on 3D acceleration in the virtual machine) helps.\n\n({msg})")
     }
 
-    /// An error box titled R(ust)PG2D.
+    /// An error box titled R(ust)PG.
     pub fn message_box(text: &str) {
         let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
         // SAFETY: null-terminated UTF-16 strings that outlive the call.
         unsafe {
-            MessageBoxW(0, wide(text).as_ptr(), wide("R(ust)PG2D").as_ptr(), MB_ICONERROR);
+            MessageBoxW(0, wide(text).as_ptr(), wide("R(ust)PG").as_ptr(), MB_ICONERROR);
         }
     }
 }

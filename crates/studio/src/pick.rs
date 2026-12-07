@@ -59,7 +59,7 @@ thread_local! {
 
 /// Whether real dialogs open: not in tests, not while a script drives the editor.
 fn real() -> bool {
-    !cfg!(test) && std::env::var_os("RUSTPG2D_STUDIO_SCRIPT").is_none()
+    !cfg!(test) && std::env::var_os("RUSTPG_STUDIO_SCRIPT").is_none()
 }
 
 /// The next dialog answers `path` at once, without opening.

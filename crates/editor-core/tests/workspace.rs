@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rustpg2d_editor_core::{Gpu, Workspace};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_editor_core::{Gpu, Workspace};
+use rustpg_engine::refactor::RefKind;
 
 /// A scratch copy of the example project (without save games), as a folder project.
 fn example_copy(name: &str) -> PathBuf {
@@ -21,7 +21,7 @@ fn example_copy(name: &str) -> PathBuf {
             }
         }
     }
-    let to = std::env::temp_dir().join(format!("rustpg2d-core-{}-{name}", std::process::id()));
+    let to = std::env::temp_dir().join(format!("rustpg-core-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&to);
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &to);
     to
@@ -144,7 +144,7 @@ fn one_history_over_maps_and_definitions() {
     assert_eq!(labels, ["Edit map@map house", "Rename the first item@definitions", "Edit map@map village"]);
 
     // A document's own undo leaves the later changes elsewhere alone.
-    use rustpg2d_editor_core::timeline::Where;
+    use rustpg_editor_core::timeline::Where;
     assert!(ws.undo_at(&Where::Map("house".into())).is_some());
     assert!(!ws.parked["house"].is_dirty() && ws.doc.as_ref().unwrap().is_dirty());
     assert_eq!(ws.project.db.items[0].name, "Other");
@@ -186,7 +186,7 @@ fn commands_run_by_name_and_name_their_changes() {
 
 #[test]
 fn tags_and_folders_are_written_follow_renames_and_undo() {
-    use rustpg2d_editor_core::meta::{Meta, FILE};
+    use rustpg_editor_core::meta::{Meta, FILE};
     let dir = example_copy("meta");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -288,8 +288,8 @@ fn settings_change_as_data_are_saved_and_undone() {
 
 #[test]
 fn things_are_placed_changed_and_removed_on_a_map_step_by_step() {
-    use rustpg2d_editor_core::workspace::Selection;
-    use rustpg2d_engine::entity::EntityKind;
+    use rustpg_editor_core::workspace::Selection;
+    use rustpg_engine::entity::EntityKind;
     let dir = example_copy("mapedit");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -315,7 +315,7 @@ fn things_are_placed_changed_and_removed_on_a_map_step_by_step() {
     assert!(ws.set_entity_value(uid, value).is_err());
 
     // A zone, cut to the map; its name must stay its own.
-    let kind = rustpg2d_engine::map::ZoneKind::Spawn;
+    let kind = rustpg_engine::map::ZoneKind::Spawn;
     let zone = ws.add_zone(kind, (78, 58, 5, 5)).unwrap();
     ws.history_frame(None);
     let z = ws.doc.as_ref().unwrap().map.zones.iter().find(|z| z.uid == zone).unwrap().clone();
@@ -346,8 +346,8 @@ fn things_are_placed_changed_and_removed_on_a_map_step_by_step() {
 
 #[test]
 fn scenery_ground_scatter_and_structures_are_steps_of_a_map() {
-    use rustpg2d_editor_core::mapedit::Brush;
-    use rustpg2d_editor_core::workspace::Selection;
+    use rustpg_editor_core::mapedit::Brush;
+    use rustpg_editor_core::workspace::Selection;
     use gfx::math::vec2;
     let dir = example_copy("scenery");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
@@ -388,7 +388,7 @@ fn scenery_ground_scatter_and_structures_are_steps_of_a_map() {
     let brush = Brush { size: 16.0, square: false, snap: true };
     let value = ws.ground_value("cobblestone").unwrap();
     let cells = ws.ground_rect(brush, vec2(20.1 * ts, 50.2 * ts), vec2(21.9 * ts, 51.8 * ts), value);
-    let per_tile = (rustpg2d_engine::ground::CELLS * rustpg2d_engine::ground::CELLS) as usize;
+    let per_tile = (rustpg_engine::ground::CELLS * rustpg_engine::ground::CELLS) as usize;
     let painted = ws.ground_commit(cells, value);
     ws.history_frame(None);
     assert!(painted > 0 && painted <= 4 * per_tile, "{painted}");
@@ -419,8 +419,8 @@ fn scenery_ground_scatter_and_structures_are_steps_of_a_map() {
 
 #[test]
 fn the_world_is_surveyed_and_two_maps_are_linked() {
-    use rustpg2d_editor_core::world::Way;
-    use rustpg2d_engine::map::ZoneKind;
+    use rustpg_editor_core::world::Way;
+    use rustpg_engine::map::ZoneKind;
     let dir = example_copy("world");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -441,10 +441,10 @@ fn the_world_is_surveyed_and_two_maps_are_linked() {
     let blank = ZoneKind::Transition { target_map: String::new(), target_zone: String::new() };
     ws.open_map("house");
     let a = ws.add_zone(blank.clone(), (3, 3, 2, 1)).unwrap();
-    let a = ws.describe_object(rustpg2d_editor_core::workspace::Selection::Zone(a));
+    let a = ws.describe_object(rustpg_editor_core::workspace::Selection::Zone(a));
     ws.open_map("village");
     let b = ws.add_zone(blank, (22, 50, 2, 1)).unwrap();
-    let b = ws.describe_object(rustpg2d_editor_core::workspace::Selection::Zone(b));
+    let b = ws.describe_object(rustpg_editor_core::workspace::Selection::Zone(b));
     ws.history_frame(None);
     let world = ws.survey_world();
     assert_eq!(world.iter().flat_map(|m| &m.links).filter(|l| l.problem.contains("nowhere")).count(), 2);
@@ -466,15 +466,15 @@ fn the_world_is_surveyed_and_two_maps_are_linked() {
 #[test]
 fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     use gfx::prelude::{vec2, Rect, Vec2};
-    use rustpg2d_editor_core::build::{self, Put};
-    use rustpg2d_engine::defs::RoofKind;
+    use rustpg_editor_core::build::{self, Put};
+    use rustpg_engine::defs::RoofKind;
     let dir = example_copy("build");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
     ws.open_map("village");
     let ts = ws.ts();
     let db = &ws.project.db;
-    let pick = |keep: &dyn Fn(&rustpg2d_engine::defs::PropDef) -> bool| db.props.iter().find(|p| keep(p)).map(|p| p.id.clone()).unwrap();
+    let pick = |keep: &dyn Fn(&rustpg_engine::defs::PropDef) -> bool| db.props.iter().find(|p| keep(p)).map(|p| p.id.clone()).unwrap();
     let thin = pick(&|p| build::is_wall(p) && build::thin(p));
     let thick = pick(&|p| build::is_wall(p) && !build::thin(p));
     let house = pick(&build::is_house);
@@ -495,7 +495,7 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     assert!(ws.build_walls("small_rock", &[(1, 1), (2, 1)]).is_err());
     // A piece taken away where the pointer shows it: in the game's view, the middle of its top is
     // seen over the ground point up and to the left of it (`build::LIFT` per pixel of height).
-    let seen = |ws: &Workspace, d: &rustpg2d_engine::decor::Decor| {
+    let seen = |ws: &Workspace, d: &rustpg_engine::decor::Decor| {
         let (p, r) = ws.build_footprint(d).unwrap();
         r.center() - Vec2::splat(build::pick_height(&p)) * build::LIFT
     };
@@ -594,7 +594,7 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
     assert!(ws.put_opening(south, Put::Door, "").unwrap().contains("Put a door into"));
     ws.history_frame(None);
     let front = ws.project.db.prop(&built.id).unwrap().building.clone().unwrap().openings;
-    assert!(front.iter().any(|o| o.side == rustpg2d_engine::defs::WallSide::South && o.sill <= 0.0 && (o.at - 2.5 * ts).abs() < 1.0), "{front:?}");
+    assert!(front.iter().any(|o| o.side == rustpg_engine::defs::WallSide::South && o.sill <= 0.0 && (o.at - 2.5 * ts).abs() < 1.0), "{front:?}");
 
     // A roof over an L of tiles: two parts, joined; over the room: as high as its walls.
     let l: std::collections::BTreeSet<(i32, i32)> = build::tiles_in(Rect::new(30.0 * ts, 50.0 * ts, 6.0 * ts, 3.0 * ts), ts).into_iter().chain(build::tiles_in(Rect::new(33.0 * ts, 53.0 * ts, 3.0 * ts, 3.0 * ts), ts)).collect();
@@ -619,7 +619,7 @@ fn walls_rooms_houses_and_roofs_are_built_as_one_step_each() {
 
 #[test]
 fn things_are_copied_to_another_map_replaced_and_put_in_a_row() {
-    use rustpg2d_editor_core::workspace::Selection;
+    use rustpg_editor_core::workspace::Selection;
     let dir = example_copy("clip");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -696,7 +696,7 @@ fn things_are_copied_to_another_map_replaced_and_put_in_a_row() {
 
 #[test]
 fn a_characters_route_and_day_are_changed_on_the_map() {
-    use rustpg2d_editor_core::mapedit::Spot;
+    use rustpg_editor_core::mapedit::Spot;
     let dir = example_copy("route");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -739,7 +739,7 @@ fn a_characters_route_and_day_are_changed_on_the_map() {
     assert!(ws.doc.as_ref().unwrap().map.entity(elder.uid).unwrap().patrol.is_none());
     assert!(!ws.remove_waypoint(elder.uid));
     // A prop walks no route.
-    let prop = ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.kind == rustpg2d_engine::entity::EntityKind::Prop).unwrap().uid;
+    let prop = ws.doc.as_ref().unwrap().map.entities.iter().find(|e| e.kind == rustpg_engine::entity::EntityKind::Prop).unwrap().uid;
     assert!(ws.add_waypoint(prop, (30, 30)).is_err());
 
     while ws.undo().is_some() {}
@@ -750,7 +750,7 @@ fn a_characters_route_and_day_are_changed_on_the_map() {
 
 #[test]
 fn schedule_stops_are_added_on_the_map_one_step_each() {
-    use rustpg2d_engine::entity::EntityKind;
+    use rustpg_engine::entity::EntityKind;
     let dir = example_copy("stops");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -813,7 +813,7 @@ fn a_maps_card_place_is_noted_with_the_creators_order() {
 
 #[test]
 fn flags_and_variables_are_surveyed_and_renamed_everywhere() {
-    use rustpg2d_editor_core::names::{How, NameKind};
+    use rustpg_editor_core::names::{How, NameKind};
     let dir = example_copy("names");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.refresh_refs();
@@ -821,7 +821,7 @@ fn flags_and_variables_are_surveyed_and_renamed_everywhere() {
     let started = std::time::Instant::now();
     let all = ws.survey_names();
     println!("surveyed {} names in {:?}", all.len(), started.elapsed());
-    let get = |all: &[rustpg2d_editor_core::names::Named], kind: NameKind, name: &str| all.iter().find(|n| n.kind == kind && n.name == name).cloned();
+    let get = |all: &[rustpg_editor_core::names::Named], kind: NameKind, name: &str| all.iter().find(|n| n.kind == kind && n.name == name).cloned();
     // The example's shrine: its flag is set and read, in scripts and beyond them.
     let shrine = get(&all, NameKind::Flag, "shrine_lit").expect("the example has the flag shrine_lit");
     assert!(shrine.count(How::Set) > 0 && shrine.count(How::Read) > 0, "{shrine:?}");
@@ -873,8 +873,8 @@ fn flags_and_variables_are_surveyed_and_renamed_everywhere() {
 
 #[test]
 fn the_preflight_says_what_stands_in_the_way_of_an_export() {
-    use rustpg2d_editor_core::export::{game_binary, ExportOpts};
-    use rustpg2d_engine::release::Platform;
+    use rustpg_editor_core::export::{game_binary, ExportOpts};
+    use rustpg_engine::release::Platform;
     let dir = example_copy("export");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);
@@ -883,7 +883,7 @@ fn the_preflight_says_what_stands_in_the_way_of_an_export() {
     let host = Platform::host();
     let mut opts = ws.default_export_opts();
     assert!(opts.zip && opts.pack && opts.platforms() == [host]);
-    assert!(opts.app_id.starts_with("org.rustpg2d."), "{}", opts.app_id);
+    assert!(opts.app_id.starts_with("org.rustpg."), "{}", opts.app_id);
     assert!(ws.default_export_dir().ends_with("releases"));
 
     // Nothing ticked, no name: said, and nothing would be written.
@@ -916,7 +916,7 @@ fn the_preflight_says_what_stands_in_the_way_of_an_export() {
 
 #[test]
 fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
-    use rustpg2d_editor_core::schema::{self, Shape};
+    use rustpg_editor_core::schema::{self, Shape};
     use serde_json::Value;
     let dir = example_copy("roundtrip");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
@@ -995,7 +995,7 @@ fn every_kind_keeps_a_changed_field_through_saving_and_nothing_else_changes() {
 fn the_0_35_fixtures_open_as_a_project_are_checked_saved_and_read_again() {
     use serde_json::Value;
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/fixtures");
-    let dir = std::env::temp_dir().join(format!("rustpg2d-core-{}-fixtures-0.35", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("rustpg-core-{}-fixtures-0.35", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("defs")).unwrap();
     std::fs::create_dir_all(dir.join("maps")).unwrap();

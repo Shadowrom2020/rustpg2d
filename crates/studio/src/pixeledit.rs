@@ -448,7 +448,7 @@ impl PixelEdit {
         }
         let Some((t, ..)) = &self.ground_tex else { return };
         // Four tiles a side, the game's diamond (x - y, (x + y) / 2), as large as fits.
-        let side = 4.0 * rustpg2d_engine::project::TILE_SIZE as f32;
+        let side = 4.0 * rustpg_engine::project::TILE_SIZE as f32;
         let (rect, resp) = ui.allocate_exact_size(vec2(320.0, 170.0), Sense::hover());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The texture on the ground"));
         let painter = ui.painter_at(rect);
@@ -693,7 +693,7 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::imageio::Rgba;
+    use rustpg_engine::imageio::Rgba;
 
     struct State {
         ws: Workspace,
@@ -703,14 +703,14 @@ mod ui_tests {
 
     /// A new project with a sheet of 2 x 1 frames of 16 x 16 pixels, empty.
     fn harness(tag: &str) -> (Harness<'static, State>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pixeledit-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pixeledit-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         std::fs::create_dir_all(dir.join("sprites")).unwrap();
         std::fs::write(dir.join("sprites/icons.png"), Rgba::new(32, 16).encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.project.db.sheets.push(rustpg2d_engine::defs::SheetDef { image: "sprites/icons.png".into(), frame_w: 16, frame_h: 16, ..rustpg2d_engine::defs::SheetDef::fresh("icons") });
+        ws.project.db.sheets.push(rustpg_engine::defs::SheetDef { image: "sprites/icons.png".into(), frame_w: 16, frame_h: 16, ..rustpg_engine::defs::SheetDef::fresh("icons") });
         ws.project.db.reindex();
         ws.history_frame(None);
         let h = Harness::builder().with_size(egui::vec2(900.0, 700.0)).build_ui_state(|ui, s: &mut State| s.edit.show(ui, &mut s.ws, "icons", s.frame), State { ws, edit: PixelEdit::default(), frame: None });
@@ -781,14 +781,14 @@ mod ui_tests {
     }
     #[test]
     fn the_wheel_zooms_at_the_pointer_and_a_ground_texture_shows_on_ground() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pixeledit-wheel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pixeledit-wheel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         std::fs::create_dir_all(dir.join("materials")).unwrap();
         std::fs::write(dir.join("materials/moss.png"), Rgba::new(32, 32).encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.project.db.materials.push(rustpg2d_engine::ground::MaterialDef { id: "moss".into(), name: "Moss".into(), texture: "materials/moss.png".into(), frames: 1, ..Default::default() });
+        ws.project.db.materials.push(rustpg_engine::ground::MaterialDef { id: "moss".into(), name: "Moss".into(), texture: "materials/moss.png".into(), frames: 1, ..Default::default() });
         ws.project.db.reindex();
         ws.history_frame(None);
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 1000.0)).build_ui_state(|ui, s: &mut State| s.edit.show(ui, &mut s.ws, "moss", None), State { ws, edit: PixelEdit::of_material(), frame: None });
@@ -823,14 +823,14 @@ mod ui_tests {
     #[test]
     fn a_materials_texture_is_painted_across_its_seam() {
         // A ground material whose texture is two frames of 16 x 16 side by side.
-        let dir = std::env::temp_dir().join(format!("rustpg2d-pixeledit-seam-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-pixeledit-seam-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         std::fs::create_dir_all(dir.join("materials")).unwrap();
         std::fs::write(dir.join("materials/moss.png"), Rgba::new(32, 16).encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.project.db.materials.push(rustpg2d_engine::ground::MaterialDef { id: "moss".into(), name: "Moss".into(), texture: "materials/moss.png".into(), frames: 2, ..Default::default() });
+        ws.project.db.materials.push(rustpg_engine::ground::MaterialDef { id: "moss".into(), name: "Moss".into(), texture: "materials/moss.png".into(), frames: 2, ..Default::default() });
         ws.project.db.reindex();
         ws.history_frame(None);
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 800.0)).build_ui_state(|ui, s: &mut State| s.edit.show(ui, &mut s.ws, "moss", None), State { ws, edit: PixelEdit::of_material(), frame: None });

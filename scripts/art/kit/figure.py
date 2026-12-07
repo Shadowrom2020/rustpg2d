@@ -40,7 +40,7 @@ W_M = [(0, 6.0), (.12, 7.0), (.28, 6.6), (.42, 5.8), (.58, 6.6), (.75, 8.0), (.8
 W_F = [(0, 6.0), (.12, 7.2), (.28, 6.6), (.44, 4.6), (.58, 5.6), (.75, 6.8), (.84, 6.8), (.90, 6.2), (.95, 5.2), (1, 4.2)]
 D_M = [(0, 3.4), (.14, 4.0), (.42, 3.2), (.75, 4.2), (.9, 4.3), (1, 3.9)]
 D_F = [(0, 3.4), (.14, 4.0), (.42, 3.0), (.68, 4.4), (.8, 4.3), (.92, 4.0), (1, 3.7)]
-TRAP = 3.0
+TRAP = 4.0
 
 
 def rnd(x):
@@ -504,7 +504,7 @@ class Figure:
             for sg in (-1, 1):
                 i, j = rnd(c + sg * (3.2 if tusks else 3.6) * s_), rnd(3.5 * s_)
                 k0 = front.get((i, j), rnd(c))
-                self.horn(hd, cones, (i, j, k0 - 1.6), (sg * .30, .22, .95), (7.5 if tusks else 6.0) * s_, (1.9 if tusks else 2.1) * s_, color=IVORY, bend=(sg * .015, .15, -.07))
+                self.horn(hd, cones, (i, j, k0 - 1.6), (sg * .30, .22, .95), (8.5 if tusks else 6.0) * s_, (2.0 if tusks else 2.1) * s_, color=IVORY, bend=(sg * .02, .20, -.07))
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)
@@ -570,6 +570,18 @@ class Figure:
                     if inside(i, k, fw, fd):
                         vox[z].set(i, j, k, col)
 
+        # A neck sleeve: the top rows close round the neck (where the neck is, a little behind the chest's middle) so the shoulders' slope runs
+        # up into it and the skin comes out of a collar, whatever the clothes: no step between neck and shoulders.
+        nk = rig.p("neck")
+        nwd = (3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0) * 1.32
+        di, dk = rnd((nk[0] - t["ctr"][0]) / V), rnd((nk[2] + .02 - t["ctr"][2]) / V)
+        for j in range(max(0, n - max(2, rnd(TRAP * V / h)) - 1), n + 2):
+            rj = nwd / 2 * (1 + .22 * max(0, n - 1 - j) / max(1, TRAP) - .06 * max(0, j - n + 1))      # (a collar rising two rows above the shoulders' slope)
+            for i in range(di - int(nwd) - 3, di + int(nwd) + 4):
+                for k in range(dk - int(nwd) - 3, dk + int(nwd) + 4):
+                    if ell(i + .5 - di, k + .5 - dk, 0, 0, rj, rj) <= 1.0:
+                        vox[2].set(i, j, k, zcol[2])
+
         def front(j, i, color, back=False):
             ks = [k for (a, b, k) in vox[dims[j][2]].cells if a == i and b == j]
             if not ks:
@@ -592,10 +604,7 @@ class Figure:
                 for (i, jj, k) in list(vox[2].cells):
                     if jj == j and abs(i + .5) < u(1.5):
                         vox[2].set(i, jj, k, o["collar"])
-        elif o.get("neckline"):
-            for step, j in enumerate(range(n - 1, n - 1 - u(1), -1)):
-                for i in range(-u(.5) + step, u(.5) - step):
-                    front(j, i, SKIN)
+        # (a neckline of skin on the collar's front would float on it: the sleeve closes round the neck)
         if o.get("buttons"):
             for j in range(belt0 + u(1), n - u(1), u(.75)):
                 for i in (-1, 0):

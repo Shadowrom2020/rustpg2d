@@ -122,7 +122,8 @@ What you'll find in it:
 - **Emberbrook**, an 80 × 60 village that lives by the clock: a market square with three stalls
   whose sellers come and go, the *Copper Kettle* tavern with guest rooms up its stairs, a bakery, a
   smithy, an apothecary, a chapel with a bell tower and a graveyard, a windmill and a mill, fields,
-  an orchard, animals and two watchtowers you can climb. Every house can be entered; about twenty
+  an orchard, animals, two watchtowers you can climb and a round wizard's tower at the southern edge
+  with two round floors. Every house can be entered; about twenty
   villagers follow daily routines and go to bed in their own homes at night.
 - **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp, a shrine at its heart and
   Mother Sorrel, an old herb woman who picks toadstools by the mine path;

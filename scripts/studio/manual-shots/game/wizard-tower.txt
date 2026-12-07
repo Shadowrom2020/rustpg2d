@@ -1,0 +1,11 @@
+# The wizard's tower at the village's edge by day, the hero before its door
+#args --no-title
+#save fighter.ron
+#set player_pos (1296.0, 1872.0)
+#set hour 12.0
+wait 1
+press f9
+wait 4
+status
+shot $S/out/game-wizard-tower.png
+quit

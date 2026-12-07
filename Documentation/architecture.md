@@ -1302,7 +1302,29 @@ building on until it meets that one's roof (`roof_ends`), no wider than the othe
 scene's depth buffer hides what of it lies inside the other, so the pair looks like one building
 (before 0.39 each picture carried the other's shape as a depth-only occluder). A building's atlas (`building::Atlas::pack`)
 gives each picture a border of `PAD` (4) pixels, the tiled pictures' (walls, roofs, gables, bases,
-trim) continuing from their other side, so filtered drawing shows no seams. Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
+trim) continuing from their other side, so filtered drawing shows no seams. **Round buildings**
+(0.40, `BuildingShape.round`): the walls stand on the ellipse inside the hitbox (`round_geometry`:
+bands of curved wall, the pictures tiled in whole copies round it), the roof a cone or a dome
+(`roof_of`: a gable, hip or shed roof is built as a cone, a box building with a round kind gets a hip),
+openings by `Opening.angle` (degrees from the south toward the east; `side` and `at` unused), bent on
+the curve; never joined. Collision and planning take the ellipse, not the hitbox's corners
+(`DecorLook::round`, `grid::ellipse_overlaps`, `decor::covered_tiles`: a tile is blocked where its
+inner square overlaps the ellipse), the contact shadow is the ellipse too. **Round rooms**
+(`room_wall` > 0 with `round`): no roof, a ring of wall that thick (`room_geometry`; the editor's
+defaults `ROOM_WALL` 16 and `ROOM_HEIGHT` 48 sit beside the 48 px wall blocks), its doors (sill 0)
+gaps with the wall above, its windows on the inner face. The model is built in sectors of about a
+tile of arc (`room_sectors`), each twice, whole and as a kerb (`Model::parts`: part 2k and 2k+1;
+the scene draws a part with `scene3d::prop_part`, its own bounds for depth): the game and the
+editor's map view draw a room as its sectors (`Drawn::Sector`), each sorted by its own piece of
+ground (`Placed::sectors`), and a sector covering the hero goes down to its kerb with its ring
+neighbours like a run of wall blocks (`Game::block_cuts`, counted in `walls=`). What stops is the
+ring (`grid::Ring`: `holds`, `overlaps`, `crossed`, `covered_tiles`; a doorway tile is free only
+where a walker of `DOORWAY_FIT` fits, so a narrow doorway at a slant is walked by keys but not
+planned through); rooms have no fade, no door picking, no lit windows, no contact shadow, and stay
+off the ink map (a round building is drawn there as its ellipse, *Auto* a tower). A building placed
+mirrored is drawn with width and depth swapped about its middle, and its hitbox is too
+(`DecorLook::rect_at`, `Placed::footprint`; before 0.40 the hitbox wasn't, and the hero walked into
+a mirrored house's wall). Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
 pose's scene, turned so their handle lies on the hand's grip axis. Unrigged models with a rig
 template (`ModelDef.rig`) are fitted when they load (`Model::fit_rig`): the mesh is turned, the
 template's joints are stretched from the template mesh's bounds over the model's (per axis) plus
@@ -1554,7 +1576,12 @@ the ways are, by drawing a Transition zone on each (`Workspace::link_transitions
 World view card onto another couldn't say where on either map the way is). The Build tool builds
 wherever it is dragged (where a building stands is the creator's choice); a room of thick walls
 stands around the floor dragged, and for a roof found *Inside walls* a door closes a room, an open
-doorway doesn't.
+doorway doesn't. *Round* (Room and House modes, 0.40) takes the ellipse inside the dragged rectangle:
+a round house (`build_round_house`, `round_house_shape`: a door to the south, windows round it, never
+a wing) or a round room (`build_round_room`: the floor by `Ground::paint_ellipse`, one prop
+`round_room_N` a size and look shared by the rooms built like it). The Doors mode and the prop
+workshop put a round building's openings in by angle (`build::round_hit` = the line of sight meeting
+the round wall or a room's ring, `Placed::angle_of`, `building_opening_angle`).
 Building models follow their definitions (`Workspace::sync_buildings`), and after an undo or redo
 the loaded models follow theirs (`sync_models`).
 

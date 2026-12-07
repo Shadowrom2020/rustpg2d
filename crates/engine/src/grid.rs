@@ -84,6 +84,119 @@ pub fn tiles_of_rect(r: Rect, ts: f32) -> impl Iterator<Item = TilePos> {
     (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y)))
 }
 
+/// Whether rectangle `r` overlaps the ellipse inscribed in rectangle `e` (a round building's
+/// footprint in its hitbox): the point of `r` nearest the ellipse's middle, measured in the
+/// ellipse's own radii, lies inside it (scaling both axes keeps a rectangle one, so the nearest
+/// point stays the clamped one).
+pub fn ellipse_overlaps(e: Rect, r: Rect) -> bool {
+    let (c, radii) = (e.center(), vec2(e.w, e.h) / 2.0);
+    if radii.x <= 0.0 || radii.y <= 0.0 {
+        return false;
+    }
+    let near = vec2(c.x.clamp(r.x, r.x + r.w), c.y.clamp(r.y, r.y + r.h));
+    ((near - c) / radii).length_squared() <= 1.0
+}
+
+/// Whether the straight line from `a` to `b` passes through the ellipse inscribed in `e` (half a
+/// pixel in, as [`segment_crosses`] grazes a rectangle).
+pub fn segment_crosses_ellipse(a: Vec2, b: Vec2, e: Rect) -> bool {
+    let (c, radii) = (e.center(), (vec2(e.w, e.h) / 2.0 - 0.5).max(Vec2::ZERO));
+    if radii.x <= 0.0 || radii.y <= 0.0 {
+        return false;
+    }
+    // In the ellipse's radii it is the unit circle: the segment's nearest point to its middle.
+    let (p, q) = ((a - c) / radii, (b - c) / radii);
+    let d = q - p;
+    let t = if d.length_squared() > 0.0 { (-p.dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
+    (p + d * t).length_squared() < 1.0
+}
+
+/// Who must fit in a round room's doorway, round a tile's middle, for route planning to go
+/// through it (world pixels): the hero's hitbox.
+pub const DOORWAY_FIT: Vec2 = vec2(20.0, 12.0);
+
+/// A round room's wall on the ground (world pixels): the ring between the ellipse inscribed in
+/// `outer` and the one `thick` in from it, open where a doorway goes through
+/// ([`crate::defs::BuildingShape::room_wall`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ring {
+    pub outer: Rect,
+    pub thick: f32,
+    /// Its doorways: the middle of each one's foot on the outer face, the way out through it (a
+    /// unit step) and its width.
+    pub doors: Vec<(Vec2, Vec2, f32)>,
+}
+
+impl Ring {
+    /// The rectangle round the ellipse of the wall's inner face.
+    pub fn inner(&self) -> Rect {
+        let t = self.thick.clamp(0.0, self.outer.w.min(self.outer.h) / 2.0);
+        Rect::new(self.outer.x + t, self.outer.y + t, self.outer.w - 2.0 * t, self.outer.h - 2.0 * t)
+    }
+
+    /// Whether point `p` is inside the ellipse inscribed in `e`.
+    fn within(e: Rect, p: Vec2) -> bool {
+        let radii = vec2(e.w, e.h) / 2.0;
+        radii.x > 0.0 && radii.y > 0.0 && ((p - e.center()) / radii).length_squared() < 1.0
+    }
+
+    /// Whether point `p` is in one of its doorways: across the wall there, as wide as the door.
+    pub fn in_doorway(&self, p: Vec2) -> bool {
+        self.doors.iter().any(|&(at, out, w)| {
+            let d = p - at;
+            d.dot(out.perp()).abs() < w / 2.0 && d.dot(out) > -(self.thick + 8.0) && d.dot(out) < 8.0
+        })
+    }
+
+    /// Whether point `p` is in the wall.
+    pub fn holds(&self, p: Vec2) -> bool {
+        Self::within(self.outer, p) && !Self::within(self.inner(), p) && !self.in_doorway(p)
+    }
+
+    /// Whether rectangle `r` overlaps the wall: points of it a few pixels apart (its corners and
+    /// edges among them, closer than the wall is thick) are tested.
+    pub fn overlaps(&self, r: Rect) -> bool {
+        if !ellipse_overlaps(self.outer, r) {
+            return false;
+        }
+        let inner = self.inner();
+        if [vec2(r.x, r.y), vec2(r.right(), r.y), vec2(r.x, r.bottom()), vec2(r.right(), r.bottom())].into_iter().all(|p| Self::within(inner, p)) {
+            return false;
+        }
+        let step = (self.thick / 2.0).clamp(1.0, 4.0);
+        let (nx, ny) = ((r.w / step).ceil().max(1.0) as usize, (r.h / step).ceil().max(1.0) as usize);
+        (0..=ny).any(|j| (0..=nx).any(|i| self.holds(vec2(r.x + r.w * i as f32 / nx as f32, r.y + r.h * j as f32 / ny as f32))))
+    }
+
+    /// Whether the straight line from `a` to `b` passes through the wall (tested every pixel).
+    pub fn crossed(&self, a: Vec2, b: Vec2) -> bool {
+        if !segment_crosses_ellipse(a, b, self.outer) {
+            return false;
+        }
+        let n = (a.distance(b).ceil() as usize).max(1);
+        (0..=n).any(|i| self.holds(a.lerp(b, i as f32 / n as f32)))
+    }
+
+    /// The tiles route planning counts the wall on: those whose inner square (2 px in) it
+    /// overlaps, but not a doorway's where someone fits ([`DOORWAY_FIT`] round the tile's middle,
+    /// in the doorway, clear of the wall), nor what lies inside. (A doorway square to the tiles
+    /// lets a route through when it is a little wider than a walker; one at a slant only when
+    /// the tiles beside the diagonal step through it are clear too, about two tiles wide.)
+    pub fn covered_tiles(&self, ts: f32) -> Vec<(i32, i32)> {
+        let r = self.outer;
+        let (x0, y0) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32);
+        let (x1, y1) = (((r.x + r.w) / ts).floor() as i32, ((r.y + r.h) / ts).floor() as i32);
+        (y0..=y1)
+            .flat_map(|y| (x0..=x1).map(move |x| (x, y)))
+            .filter(|&(x, y)| {
+                let inner = Rect::new(x as f32 * ts + 2.0, y as f32 * ts + 2.0, ts - 4.0, ts - 4.0);
+                let (c, fit) = (inner.center(), DOORWAY_FIT);
+                self.overlaps(inner) && !(self.in_doorway(c) && !self.overlaps(Rect::new(c.x - fit.x / 2.0, c.y - fit.y / 2.0, fit.x, fit.y)))
+            })
+            .collect()
+    }
+}
+
 /// Whether the straight line from `a` to `b` passes through the inside of `r` (a line that only
 /// grazes its edge doesn't): a thin wall between two places that a walk over tiles can't see.
 pub fn segment_crosses(a: Vec2, b: Vec2, r: Rect) -> bool {
@@ -126,6 +239,23 @@ mod tests {
         assert!(!segment_crosses(vec2(48.0, 50.0), vec2(59.0, 50.0), wall), "stops before it");
         assert!(!segment_crosses(vec2(60.0, 20.0), vec2(60.0, 80.0), wall), "along its edge");
         assert!(segment_crosses(vec2(64.0, 40.0), vec2(64.0, 40.0), wall), "a point inside");
+    }
+
+    #[test]
+    fn a_round_footprint_leaves_its_hitbox_corners_free() {
+        // A tower 96 px round in a hitbox from (100, 100).
+        let e = Rect::new(100.0, 100.0, 96.0, 96.0);
+        assert!(ellipse_overlaps(e, Rect::new(140.0, 90.0, 16.0, 12.0)), "its north edge");
+        assert!(!ellipse_overlaps(e, Rect::new(96.0, 96.0, 12.0, 12.0)), "the hitbox's corner");
+        assert!(ellipse_overlaps(e, Rect::new(108.0, 108.0, 12.0, 12.0)), "inside, near the corner");
+        assert!(ellipse_overlaps(e, Rect::new(0.0, 0.0, 400.0, 400.0)), "all around it");
+        // An ellipse twice as wide as deep.
+        let wide = Rect::new(0.0, 0.0, 128.0, 64.0);
+        assert!(ellipse_overlaps(wide, Rect::new(120.0, 28.0, 20.0, 8.0)) && !ellipse_overlaps(wide, Rect::new(110.0, 0.0, 8.0, 6.0)));
+        // A line through it, one past it beside the corner, one ending before it.
+        assert!(segment_crosses_ellipse(vec2(80.0, 148.0), vec2(220.0, 148.0), e));
+        assert!(!segment_crosses_ellipse(vec2(90.0, 120.0), vec2(120.0, 90.0), e), "across the corner");
+        assert!(!segment_crosses_ellipse(vec2(60.0, 148.0), vec2(99.0, 148.0), e));
     }
 
     #[test]

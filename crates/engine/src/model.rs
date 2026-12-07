@@ -81,6 +81,9 @@ pub struct Model {
     /// What glows, read with the same texture coordinates as `texture` ([`Model::load`]: glTF's
     /// emissive): the 3D scene adds it after the light. None when nothing glows.
     pub emissive: Option<Image>,
+    /// Ranges of `indices` drawn apart from the rest (a round room's sectors, each whole and as a
+    /// kerb: [`crate::building`]); empty for most.
+    pub parts: Vec<std::ops::Range<u32>>,
 }
 
 /// Textures are downsized to this (in full colour): a person is drawn up to a few hundred pixels
@@ -105,7 +108,7 @@ impl Model {
     /// A model that never moves (a building made by [`crate::building`]): one joint, no clips.
     pub fn still(vertices: Vec<SkinVertex>, indices: Vec<u16>, texture: Option<Image>) -> Model {
         let root = Node { name: String::new(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE };
-        Model { vertices, indices, nodes: vec![root], order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture, emissive: None }
+        Model { vertices, indices, nodes: vec![root], order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture, emissive: None, parts: Vec::new() }
     }
 
     /// Reads a `.glb` (one skinned mesh; several primitives are merged, the first textured
@@ -202,7 +205,7 @@ impl Model {
             // Unrigged: one joint, the mesh's own node (rig templates add bones later).
             None => (vec![mesh_node.index()], vec![Mat4::IDENTITY]),
         };
-        let mut m = Model { vertices, indices, nodes, order, joints, inverse_bind, clips: Vec::new(), texture, emissive };
+        let mut m = Model { vertices, indices, nodes, order, joints, inverse_bind, clips: Vec::new(), texture, emissive, parts: Vec::new() };
         m.clips = read_clips(&g.document, blob, &|i| Some(i));
         Ok(m)
     }
@@ -574,7 +577,7 @@ impl Model {
                 }
             }
         }
-        Ok(Model { vertices, indices: self.indices.clone(), nodes, order: tpl.order.clone(), joints: tpl.joints.clone(), inverse_bind, clips, texture: self.texture.clone(), emissive: self.emissive.clone() })
+        Ok(Model { vertices, indices: self.indices.clone(), nodes, order: tpl.order.clone(), joints: tpl.joints.clone(), inverse_bind, clips, texture: self.texture.clone(), emissive: self.emissive.clone(), parts: self.parts.clone() })
     }
 
     /// The rest pose's height (model units) and the lowest point: for framing.
@@ -1574,7 +1577,7 @@ mod tests {
     fn column() -> Model {
         let vertices: Vec<SkinVertex> = (0..=8).map(|i| SkinVertex { pos: Vec3::new(if i % 2 == 0 { 0.5 } else { -0.5 }, i as f32 * 0.5, 0.0), normal: Vec3::Z, uv: Vec2::ZERO, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: WHITE }).collect();
         let nodes = vec![Node { name: "Column".into(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE }];
-        Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, emissive: None }
+        Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, emissive: None, parts: Vec::new() }
     }
 
     #[test]

@@ -487,7 +487,7 @@ pub fn plugin_defs(dir: &Path, prefix: &str) -> Result<crate::defs::Database> {
     };
     db.sheets.iter_mut().for_each(|d| fix(&mut d.image));
     db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
-    db.materials.iter_mut().for_each(|d| fix(&mut d.texture));
+    db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
     for d in &mut db.fonts {
         fix(&mut d.file);
         fix(&mut d.license);

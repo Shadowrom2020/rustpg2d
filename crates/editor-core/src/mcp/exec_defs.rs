@@ -794,6 +794,11 @@ impl Workspace {
             RefKind::Sound => db.sound(id).map(|d| d.file.clone()),
             _ => None,
         };
+        // (A material's second texture and detail picture too.)
+        let extras = db.material(id).filter(|_| kind == RefKind::Material).map(|m| [m.second_texture.clone(), m.detail.clone()]).unwrap_or_default();
+        if let Some(f) = extras.into_iter().find(|f| !f.is_empty() && !self.project.root.join(f).is_file()) {
+            return Err(format!("the file {f} doesn't exist under the project; put the image there first (write_asset)"));
+        }
         if let Some(f) = file {
             if !self.project.root.join(&f).is_file() {
                 return Err(format!("the file {f} doesn't exist under the project; put the image / sound there first (or pick one from the library: library_list)"));
@@ -1554,7 +1559,7 @@ impl Workspace {
         let users: Vec<String> = db
             .materials
             .iter()
-            .filter(|d| d.texture == rel)
+            .filter(|d| d.files().contains(&&rel))
             .map(|d| format!("material {}", d.id))
             .chain(db.models.iter().filter(|d| d.file == rel || d.clip_paths().any(|f| *f == rel)).map(|d| format!("model {}", d.id)))
             .chain(db.items.iter().filter(|d| d.model.as_ref().is_some_and(|m| m.file == rel)).map(|d| format!("item {}", d.id)))

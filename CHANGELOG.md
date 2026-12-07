@@ -218,6 +218,15 @@ own, both are released as 0.40.0.
   07:00?* counted their hours when the question was asked, and the minutes it stood open (the clock
   runs meanwhile) came on top: the hero woke a few minutes late. The wake-up is fixed when the
   bed asks, to the minute the question names.
+- **Large grounds without a visible repeat, and shallows** (two new ground material options, both
+  optional, a material without them looks as before): a **second texture** mixed into the first in
+  soft patches that wander over the ground (*Patch size* in tiles, *Second texture's share*), and a
+  grey **detail picture** multiplied over it very large (*Detail size* in tiles; mid grey changes
+  nothing); and a **shore fade**: near its border with other ground a material turns toward a
+  colour, fading out over a width in tiles (*Strength* at the border), smoothly along the painted
+  shoreline, in the game, the web game and the editor's map view while painting. The starter
+  library's and the example's grass, meadow and sand have dry or golden patches and the detail
+  picture (dirt the detail picture), their water lighter and greener toward the shore.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

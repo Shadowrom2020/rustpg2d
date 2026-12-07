@@ -43,7 +43,9 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
         // (An item's 3D model is a file of the item's own, not a model definition.)
         RefKind::Item => db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()),
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
-        RefKind::Material => db.material(&a.1).map(|d| d.texture.clone()),
+        RefKind::Material => {
+            return db.material(&a.1).map(|d| d.files().into_iter().cloned().collect()).unwrap_or_default();
+        }
         RefKind::Font => {
             return db.font(&a.1).map(|d| [d.file.clone(), d.license.clone()].into_iter().filter(|f| !f.is_empty()).collect()).unwrap_or_default();
         }

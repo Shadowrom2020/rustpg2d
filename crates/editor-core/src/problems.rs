@@ -724,6 +724,14 @@ impl Workspace {
                         out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: if f.is_empty() { "has no file".into() } else { format!("its file {f} is missing") }, target: target.clone() });
                     }
                 }
+                // A material's second texture and detail picture.
+                if let Some(m) = db.material(&id).filter(|_| k == RefKind::Material) {
+                    for (what, f) in [("second texture", &m.second_texture), ("detail picture", &m.detail)] {
+                        if !f.is_empty() && !self.project.root.join(f).is_file() {
+                            out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: format!("its {what} {f} is missing"), target: target.clone() });
+                        }
+                    }
+                }
                 if let Some(a) = db.character(&id).filter(|_| k == RefKind::Character).map(|c| &c.appearance) {
                     // Characters are 3D models; without one the mannequin stands in.
                     if !a.model.is_empty() && db.model(&a.model).is_none() {

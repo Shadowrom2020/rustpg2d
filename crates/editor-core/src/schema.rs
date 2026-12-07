@@ -87,6 +87,9 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("StatBlock", "size", Defaulted::Str("Medium")),
     ("MaterialDef", "frames", Defaulted::Int(1)),
     ("MaterialDef", "texels", Defaulted::Float(1.0)),
+    ("MaterialDef", "patch_size", Defaulted::Float(8.0)),
+    ("MaterialDef", "second_share", Defaulted::Float(0.5)),
+    ("MaterialDef", "detail_size", Defaulted::Float(16.0)),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -588,6 +591,9 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.map_symbol", "On the map"),
     ("MaterialDef.map_kind", "On the map"),
     ("MaterialDef.texels", "Texture pixels per world pixel"),
+    ("MaterialDef.second_share", "Second texture's share"),
+    ("MaterialDef.detail", "Detail picture"),
+    ("MaterialDef.shore", "Shore fade"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("FontRoles.number", "Numbers"),
@@ -828,7 +834,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ),
     (
         "MaterialDef",
-        &[("Basics", "id name texture texels priority map_kind"), ("Edges", "edge edge_noise rim"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
+        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
     ),
     ("ScatterDef", &[("Scatter set", "id name props density spacing flip layer")]),
     ("FontDef", &[("Font", "id name file pixel scale offset_y"), ("Licence", "license credit")]),
@@ -1172,6 +1178,8 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
     ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
     ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.texels", "per px", 0.25, 8.0), ("Rim.width", "px", 1.0, 8.0),
+    ("MaterialDef.patch_size", "tiles", 0.5, 60.0), ("MaterialDef.second_share", "", 0.0, 1.0), ("MaterialDef.detail_size", "tiles", 1.0, 255.0),
+    ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0),
     ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
     ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("PropState.hours", "h", 0.0, 24.0), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
     ("NineSlice.corner", "px", 0.0, f64::NAN),
@@ -1221,6 +1229,8 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("SheetDef.image", "sprites", "Pictures", &["png"]),
     ("SoundDef.file", "sounds", "Sounds", &["ogg", "wav"]),
     ("MaterialDef.texture", "materials", "Pictures", &["png"]),
+    ("MaterialDef.second_texture", "materials", "Pictures", &["png"]),
+    ("MaterialDef.detail", "materials", "Pictures", &["png"]),
     ("FontDef.file", "fonts", "Fonts", &["ttf", "otf"]),
     ("FontDef.license", "fonts", "Texts", &["txt", "md"]),
     ("ModelDef.file", "models", "3D models", &["glb"]),

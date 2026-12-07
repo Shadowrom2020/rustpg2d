@@ -6,7 +6,10 @@
 //! filtered at its own density ([`MaterialDef::texels`]), wrapping inside its slot of the atlas,
 //! at the mipmap level the view's scale asks for, and its repetition is broken up by a second,
 //! shifted copy blended in by large-scale noise and a slow variation of its brightness. No big
-//! pictures are baked: editing a cell re-uploads one 132 x 132 texture.
+//! pictures are baked: editing a cell re-uploads one 132 x 132 texture. A material may add a second
+//! texture in soft patches and a detail picture multiplied over it at a large scale (both in the
+//! atlas), and a shore fade toward a colour near its border: the cell textures then hold each
+//! cell's distance to its material's border in green ([`crate::ground::distances_inside`]).
 //!
 //! WGSL, kept to what WebGL 2 can do (the web build): no texture arrays; the material table is a
 //! texture.
@@ -30,7 +33,7 @@ const SLOT_UNIT: u32 = 32;
 const LEVELS: u32 = 4;
 /// Width of the material table texture (cell values 0..=MAX_MATERIALS) and its rows.
 const INFO_W: u32 = 128;
-const INFO_ROWS: u32 = 8;
+const INFO_ROWS: u32 = 16;
 /// Cell textures kept (least recently drawn ones go first).
 const MAX_CHUNKS: usize = 256;
 
@@ -56,15 +59,20 @@ fn fmod2(x: vec2<f32>, y: vec2<f32>) -> vec2<f32> {
     return x - y * floor(x / y);
 }
 
-// The cell value at chunk cell `c0` (-2..=CELLS + 1: the texture has two cells of the neighbours
-// round the chunk's own).
-fn cellAt(c0: vec2<f32>) -> f32 {
+// The cell at chunk cell `c0` (-2..=CELLS + 1: the texture has two cells of the neighbours round
+// the chunk's own): its value in red, its distance to its material's border in green (quarter
+// cells, a byte; materials with a shore only).
+fn cellTex(c0: vec2<f32>) -> vec4<f32> {
     let c = clamp(c0, vec2<f32>(-2.0), vec2<f32>(CELLS + 1.0));
-    return floor(textureSampleLevel(Texture, TextureSampler, (c + 2.5) / SIDE, 0.0).r * 255.0 + 0.5);
+    return textureSampleLevel(Texture, TextureSampler, (c + 2.5) / SIDE, 0.0);
+}
+
+fn cellAt(c0: vec2<f32>) -> f32 {
+    return floor(cellTex(c0).r * 255.0 + 0.5);
 }
 
 fn info(v: f32, row: f32) -> vec4<f32> {
-    return textureSampleLevel(Info, InfoSampler, vec2<f32>((v + 0.5) / 128.0, (row + 0.5) / 8.0), 0.0);
+    return textureSampleLevel(Info, InfoSampler, vec2<f32>((v + 0.5) / 128.0, (row + 0.5) / 16.0), 0.0);
 }
 
 fn byte8(x: f32) -> f32 {
@@ -147,7 +155,52 @@ fn texel(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
         }
         col = vec4<f32>(col.rgb * (1.0 + noise(world / 230.0).y * 0.16), col.a);
     }
+    // A second picture in soft patches (row 5: its place; row 7: the patches' size in quarter
+    // tiles and the share it takes), covering what a repeat of the first covers.
+    let i5 = info(v, 5.0);
+    if (i5.z > 0.0) {
+        let i7 = info(v, 7.0);
+        let share = i7.y;
+        let spot = max(byte8(i7.x), 1.0) * 8.0;
+        let pn = noise(world / spot + vec2<f32>(23.17, 41.53)).x + noise(world / (spot * 0.37) + vec2<f32>(7.31, 3.97)).y * 0.4;
+        let t = (0.5 - share) * 0.8;
+        var m = smoothstep(t - 0.12, t + 0.12, pn);
+        if (share > 0.996) {
+            m = 1.0;
+        }
+        if (m > 0.002) {
+            let size2 = vec2<f32>(byte8(i5.z), byte8(i5.w)) * 8.0;
+            let base2 = vec2<f32>(byte8(i5.x), byte8(i5.y)) * 32.0;
+            let r = size2 / size;
+            let lvl2 = clamp(floor(log2(max(fw * density * max(r.x, r.y), 1e-4)) + 0.5), 0.0, LEVELS - 1.0);
+            col = mix(col, filtered(base2, p * r + size2 * vec2<f32>(0.37, 0.61), size2, lvl2), m);
+        }
+    }
+    // A detail picture multiplied over it, mid grey changing nothing (row 6: its place; row 7:
+    // the tiles it covers).
+    let i6 = info(v, 6.0);
+    if (i6.z > 0.0) {
+        let size3 = vec2<f32>(byte8(i6.z), byte8(i6.w)) * 8.0;
+        let base3 = vec2<f32>(byte8(i6.x), byte8(i6.y)) * 32.0;
+        let dd = size3.x / (max(byte8(info(v, 7.0).z), 1.0) * 32.0);
+        let lvl3 = clamp(floor(log2(max(fw * dd, 1e-4)) + 0.5), 0.0, LEVELS - 1.0);
+        let grey = filtered(base3, world * dd, size3, lvl3).rgb;
+        col = vec4<f32>(col.rgb * grey * 2.0, col.a);
+    }
     return col;
+}
+
+// Material `v`'s colour `col` turned toward its shore's colour (row 8: the colour and how far it
+// reaches in sixteenths of a tile; row 9: its strength) by how close its border is (`d`, world
+// pixels): fully at the border, nothing at the shore's width and beyond.
+fn shore(v: f32, col: vec4<f32>, d: f32) -> vec4<f32> {
+    let s = info(v, 8.0);
+    if (s.a <= 0.0) {
+        return col;
+    }
+    let reach = byte8(s.a) / 16.0 * 32.0;
+    let k = (1.0 - smoothstep(0.0, 1.0, d / reach)) * info(v, 9.0).x;
+    return vec4<f32>(mix(col.rgb, s.rgb, k), col.a);
 }
 
 // Cubic B-spline weights of the four cells around a point `t` (0..1) of the way from one cell's
@@ -199,12 +252,16 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
     let c = floor(g);
     let wx = bspline(g.x - c.x);
     let wy = bspline(g.y - c.y);
-    // The 4 x 4 cells around: one material everywhere draws it plainly.
+    // The 4 x 4 cells around: one material everywhere draws it plainly. The distances to the
+    // border of materials with a shore, smoothed by the same weights (world pixels).
     var vals: array<f32, 16>;
     var same = true;
+    var depth = 0.0;
     for (var j = 0; j < 4; j++) {
         for (var i = 0; i < 4; i++) {
-            let v = cellAt(c + vec2<f32>(f32(i - 1), f32(j - 1)));
+            let ct = cellTex(c + vec2<f32>(f32(i - 1), f32(j - 1)));
+            let v = floor(ct.r * 255.0 + 0.5);
+            depth += wx[i] * wy[j] * ct.g * 510.0;
             vals[j * 4 + i] = v;
             if (v != vals[0]) {
                 same = false;
@@ -215,7 +272,7 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
         if (vals[0] == 0.0) {
             return vec4<f32>(0.0);
         }
-        return texel(vals[0], world, fw);
+        return shore(vals[0], texel(vals[0], world, fw), depth);
     }
     // The materials there with how much of the area round the point each covers (smoothly: the
     // cells' B-spline weights, so the fade between two runs half a tile wide), up to six.
@@ -268,7 +325,7 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
         let bv = mv[bi];
         var tex = vec4<f32>(0.0);
         if (bv != 0.0) {
-            tex = texel(bv, world, fw);
+            tex = shore(bv, texel(bv, world, fw), depth);
         }
         // (Mixed premultiplied: a clear texture's colour doesn't show at its edge.)
         tex = vec4<f32>(tex.rgb * tex.a, tex.a);
@@ -404,6 +461,9 @@ pub struct GroundRenderer {
     map_key: (String, u32, u32),
     chunks: HashMap<(u32, u32), Chunk>,
     frame: u64,
+    /// How many cells from its border each cell value's shore reaches (0 = none), as the cell
+    /// textures were made with.
+    shores: Vec<u8>,
 }
 
 struct Chunk {
@@ -522,40 +582,55 @@ impl GroundRenderer {
     }
 
     /// Builds the atlas and the material table for the map's materials when they changed.
-    fn prepare(&mut self, map: &Map, db: &Database, images: &HashMap<String, Image>, generation: u64) {
+    /// `images`: each material's texture by its id; `extras`: the second textures and detail
+    /// pictures by their files.
+    fn prepare(&mut self, map: &Map, db: &Database, images: &HashMap<String, Image>, extras: &HashMap<String, Image>, generation: u64) {
         let defs: Vec<Option<MaterialDef>> = map.materials.iter().map(|id| db.material(id).cloned()).collect();
         if self.built.as_ref().is_some_and(|(m, d, g)| *m == map.materials && *d == defs && *g == generation) && self.atlas.is_some() {
             return;
         }
         let n = map.materials.len().min(MAX_MATERIALS);
         let fallback = super::placeholder(64, 64);
-        let mut pictures: Vec<(MaterialDef, std::borrow::Cow<Image>)> = (0..n)
-            .map(|k| {
-                let id = &map.materials[k];
-                let def = defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(id));
-                let img = images.get(id).or_else(|| images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), std::borrow::Cow::Borrowed);
-                (def, img)
+        let materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map.materials[k]))).collect();
+        // The pictures: each material's texture (its frames side by side), then the second
+        // textures and detail pictures that are loaded (`owner`: whose, and which of the two).
+        let mut pictures: Vec<(std::borrow::Cow<Image>, u32)> = materials
+            .iter()
+            .enumerate()
+            .map(|(k, def)| {
+                let img = images.get(&map.materials[k]).or_else(|| images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), std::borrow::Cow::Borrowed);
+                (img, def.frames.max(1) as u32)
             })
             .collect();
+        let mut owner: Vec<(usize, u32)> = Vec::new();
+        for (k, def) in materials.iter().enumerate() {
+            for (row, file) in [(5, &def.second_texture), (6, &def.detail)] {
+                if let Some(img) = extras.get(file).filter(|i| !file.is_empty() && i.width >= 8 && i.height >= 8) {
+                    pictures.push((std::borrow::Cow::Borrowed(img), 1));
+                    owner.push((k, row));
+                }
+            }
+        }
         // The slots, packed; textures halved (and their density with them) until they fit the
         // device's largest texture.
         let limit = gfx::device().0.limits().max_texture_dimension_2d.clamp(2048, 8192);
-        let mut halved = vec![0u32; n];
+        let mut halved = vec![0u32; pictures.len()];
+        let frame_of = |img: &Image, frames: u32| (img.width as u32 / frames.max(1), img.height as u32);
         let (mut slots, (aw, ah)) = loop {
-            let mut slots: Vec<Slot> = pictures.iter().map(|(def, img)| {
-                let (fw, fh) = def.frame_size(img.width as u32, img.height as u32);
-                slot_for(fw, fh, def.frames as u32)
+            let mut slots: Vec<Slot> = pictures.iter().map(|(img, frames)| {
+                let (fw, fh) = frame_of(img, *frames);
+                slot_for(fw, fh, *frames)
             }).collect();
             if let Some(size) = pack(&mut slots, limit) {
                 break (slots, size);
             }
             // The largest picture of all at half its size.
-            let Some(k) = (0..n).filter(|&k| pictures[k].1.width > 16).max_by_key(|&k| pictures[k].1.width as u32 * pictures[k].1.height as u32) else {
-                let mut slots: Vec<Slot> = (0..n).map(|_| slot_for(8, 8, 1)).collect();
+            let Some(k) = (0..pictures.len()).filter(|&k| pictures[k].0.width > 16).max_by_key(|&k| pictures[k].0.width as u32 * pictures[k].0.height as u32) else {
+                let mut slots: Vec<Slot> = (0..pictures.len()).map(|_| slot_for(8, 8, 1)).collect();
                 let size = pack(&mut slots, limit).unwrap_or((SLOT_UNIT, SLOT_UNIT));
                 break (slots, size);
             };
-            pictures[k].1 = std::borrow::Cow::Owned(pictures[k].1.half());
+            pictures[k].0 = std::borrow::Cow::Owned(pictures[k].0.half());
             halved[k] += 1;
         };
         let mut atlas = Image::gen_image_color(aw as u16, ah as u16, Color::new(0.0, 0.0, 0.0, 0.0));
@@ -564,8 +639,8 @@ impl GroundRenderer {
             let i = ((row * INFO_W + v as u32) * 4) as usize;
             info[i..i + 4].copy_from_slice(&px);
         };
-        for (k, ((def, img), slot)) in pictures.iter().zip(slots.iter_mut()).enumerate() {
-            let (fw, _) = def.frame_size(img.width as u32, img.height as u32);
+        for ((img, frames), slot) in pictures.iter().zip(slots.iter_mut()) {
+            let (fw, _) = frame_of(img, *frames);
             let cols = slot.side / slot.w;
             for f in 0..slot.frames {
                 let (ox, oy) = (slot.at.0 + f % cols * slot.w, slot.at.1 + f / cols * slot.h);
@@ -576,8 +651,11 @@ impl GroundRenderer {
                     atlas.bytes[dst..dst + len].copy_from_slice(&img.bytes[src..src + len]);
                 }
             }
-            let v = k + 1;
-            put(v, 0, [(slot.at.0 / SLOT_UNIT) as u8, (slot.at.1 / SLOT_UNIT) as u8, (slot.w / 8) as u8, (slot.h / 8) as u8]);
+        }
+        let place = |slot: &Slot| [(slot.at.0 / SLOT_UNIT) as u8, (slot.at.1 / SLOT_UNIT) as u8, (slot.w / 8) as u8, (slot.h / 8) as u8];
+        for (k, def) in materials.iter().enumerate() {
+            let (slot, v) = (&slots[k], k + 1);
+            put(v, 0, place(slot));
             let soft = match def.edge {
                 Edge::Straight => 128,
                 Edge::Soft => 255,
@@ -593,6 +671,26 @@ impl GroundRenderer {
             // (eighths), whether its repetition is broken up (not on floors laid along the cells).
             let texels = def.texels.clamp(0.0625, 15.9) / (1u32 << halved[k]) as f32;
             put(v, 4, [(texels * 16.0).round().clamp(1.0, 255.0) as u8, (slot.side / 8).min(255) as u8, u8::from(def.edge == Edge::Soft), 0]);
+            // The second texture's patches (quarter tiles) and share, the detail picture's size
+            // (tiles); rows 5 and 6 hold the two pictures' places when they are loaded.
+            put(v, 7, [(def.patch_size.clamp(0.25, 63.0) * 4.0).round() as u8, (def.second_share.clamp(0.0, 1.0) * 255.0).round() as u8, def.detail_size.clamp(1.0, 255.0).round() as u8, 0]);
+            if let Some(s) = def.shore.filter(|_| def.shore_cells() > 0) {
+                put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
+                put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
+            }
+        }
+        for (i, &(k, row)) in owner.iter().enumerate() {
+            put(k + 1, row, place(&slots[n + i]));
+        }
+        // The cells keep their distances to the border of the materials with a shore: when those
+        // change, every cell texture is made again.
+        let mut shores = vec![0u8; 256];
+        for (k, def) in materials.iter().enumerate() {
+            shores[k + 1] = def.shore_cells();
+        }
+        if shores != self.shores {
+            self.chunks.clear();
+            self.shores = shores;
         }
         let atlas_tex = Texture2D::from_image_mipmapped(&atlas, LEVELS);
         atlas_tex.set_filter(FilterMode::Nearest);
@@ -605,13 +703,6 @@ impl GroundRenderer {
     /// Draws the ground of `map` inside `view` (world pixels) with the current camera; `tint`
     /// multiplies it (the editor dims inactive layers).
     pub fn draw(&mut self, map: &Map, db: &Database, assets: &super::Assets, view: Rect, tint: Color) {
-        self.draw_with(map, db, &assets.materials, assets.generation, view, tint);
-    }
-
-    /// [`GroundRenderer::draw`] with the materials' texture images given (material id -> image;
-    /// the editor's material preview passes a texture still being drawn); `generation` changes
-    /// whenever an image does.
-    pub fn draw_with(&mut self, map: &Map, db: &Database, images: &HashMap<String, Image>, generation: u64, view: Rect, tint: Color) {
         if map.ground.is_empty() {
             return;
         }
@@ -621,7 +712,7 @@ impl GroundRenderer {
             self.chunks.clear();
             self.map_key = key;
         }
-        self.prepare(map, db, images, generation);
+        self.prepare(map, db, &assets.materials, &assets.ground_pictures, assets.generation);
         let noise = self.noise();
         let Some((atlas, info, atlas_px)) = self.atlas.clone() else { return };
         let chunks = self.chunks_in(map, view);
@@ -652,7 +743,7 @@ impl GroundRenderer {
             self.chunks.clear();
             self.map_key = key;
         }
-        self.prepare(map, db, &assets.materials, assets.generation);
+        self.prepare(map, db, &assets.materials, &assets.ground_pictures, assets.generation);
         let noise = self.noise();
         let (atlas, info, atlas_px) = self.atlas.clone()?;
         let chunks = self.chunks_in(map, view);
@@ -717,7 +808,7 @@ impl GroundRenderer {
                 return c.texture.clone();
             }
         }
-        let bytes = cell_bytes(g, cx, cy);
+        let bytes = cell_bytes(g, cx, cy, &self.shores);
         let texture = Texture2D::from_rgba8(SIDE as u16, SIDE as u16, &bytes);
         texture.set_filter(FilterMode::Nearest);
         self.chunks.insert((cx, cy), Chunk { texture: texture.clone(), revs, used: frame });
@@ -730,8 +821,10 @@ impl GroundRenderer {
 /// neighbours, a cell's value in red (alpha 255); past the map's edge the edge cells go on (no
 /// ragged border against the background). The chunk's own cells are copied a row at a time (a
 /// chunk of one value at once): the whole 1,024 x 1,024 Wilds is 1,024 chunks, which the map's
-/// picture for a minimap builds in the frame the map is entered.
-fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32) -> Vec<u8> {
+/// picture for a minimap builds in the frame the map is entered. A cell of a material with a
+/// shore (`shores`: how many cells it reaches, by cell value; 0 = none) holds in green how far it
+/// lies from the material's border, in quarter cells ([`crate::ground::distances_inside`]).
+fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32, shores: &[u8]) -> Vec<u8> {
     use crate::ground::GroundChunk;
     let (ox, oy) = ((cx * CHUNK_CELLS) as i32 - 2, (cy * CHUNK_CELLS) as i32 - 2);
     let (gw, gh) = g.size();
@@ -778,6 +871,31 @@ fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32) -> Vec<u8> {
             }
         }
     }
+    // The distances inside materials with a shore, each found once over the texture's cells.
+    let mut seen = [false; 256];
+    for i in (0..bytes.len()).step_by(4) {
+        seen[bytes[i] as usize] = true;
+    }
+    for (v, _) in seen.iter().enumerate().skip(1).filter(|(_, s)| **s) {
+        let reach = shores.get(v).copied().unwrap_or(0);
+        if reach == 0 {
+            continue;
+        }
+        // (Open water all round: the whole reach everywhere, nothing to look for.)
+        let (cw, ch) = g.chunks_size();
+        let open = (-1i64..=1).all(|dy| {
+            (-1i64..=1).all(|dx| {
+                let (x, y) = ((cx as i64 + dx).clamp(0, cw as i64 - 1), (cy as i64 + dy).clamp(0, ch as i64 - 1));
+                g.chunk(x as u32, y as u32) == Some(&GroundChunk::Fill(v as u8))
+            })
+        });
+        let d = if open { vec![reach as f32; (SIDE * SIDE) as usize] } else { crate::ground::distances_inside(g, v as u8, (ox, oy), (SIDE, SIDE), reach as u32) };
+        for (i, d) in d.into_iter().enumerate() {
+            if bytes[i * 4] as usize == v {
+                bytes[i * 4 + 1] = (d * 4.0).round().min(255.0) as u8;
+            }
+        }
+    }
     bytes
 }
 
@@ -819,7 +937,7 @@ mod tests {
         let (cw, ch) = g.chunks_size();
         for cy in 0..ch {
             for cx in 0..cw {
-                assert!(cell_bytes(&g, cx, cy) == cell_bytes_slowly(&g, cx, cy), "chunk {cx},{cy}");
+                assert!(cell_bytes(&g, cx, cy, &[]) == cell_bytes_slowly(&g, cx, cy), "chunk {cx},{cy}");
             }
         }
     }

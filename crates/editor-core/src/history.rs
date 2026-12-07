@@ -452,7 +452,7 @@ impl Workspace {
 /// textures; edges and the rest are read while drawing).
 type AssetDefs = (Vec<(String, String)>, Vec<rustpg_engine::defs::SheetDef>, Vec<rustpg_engine::defs::SoundDef>);
 fn asset_defs(db: &Database) -> AssetDefs {
-    (db.materials.iter().map(|m| (m.id.clone(), m.texture.clone())).collect(), db.sheets.clone(), db.sounds.clone())
+    (db.materials.iter().map(|m| (m.id.clone(), [&m.texture, &m.second_texture, &m.detail].map(|f| f.as_str()).join("\n"))).collect(), db.sheets.clone(), db.sounds.clone())
 }
 
 #[cfg(test)]

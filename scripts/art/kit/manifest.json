@@ -8345,19 +8345,19 @@
   },
   "models/orc.glb": {
    "colors": 8,
-   "sha256": "72ebcc4c3abda8be56aab05780e3afa3b644dfdab7e5a19b2619b5944d91e8de",
+   "sha256": "301ad55fe4290e668a69fd6a28ef7a37c71b02591972ee497b7ba4b26802e1f9",
    "shape": "strong",
-   "smoothed_from": "a398e7f4b3c996c2e1f2d2b3cf87bbff2a61a102a060b299643091906595de3e",
-   "triangles": 9462,
-   "vertices": 5744
+   "smoothed_from": "ee88b767c8ed1879d1eb346eb4df7c05fd5ad25e0ba0bdacbb1fcd20db8eb29e",
+   "triangles": 9342,
+   "vertices": 5684
   },
   "models/orc_f.glb": {
    "colors": 8,
-   "sha256": "a9a2a417c14a7aeac66a5e89cc57e36189b4052c46e3a92b6877a0b076423f15",
+   "sha256": "edf1ac79e8c0d81c8bcf11dec92e79c7ea44fdb4eee282542882c45e52d1c811",
    "shape": "strong",
-   "smoothed_from": "470e70bf61cbb54862166015383bba97e804845992d4516ac55221497c8d5faa",
-   "triangles": 9442,
-   "vertices": 5727
+   "smoothed_from": "38eb2b87899c0b31834d0aa905eaff52bba44df3fd1662b316063395b82ca5d5",
+   "triangles": 9322,
+   "vertices": 5667
   },
   "models/owlbear.glb": {
    "colors": 8,
@@ -8563,9 +8563,9 @@
   },
   "models/troll.glb": {
    "colors": 6,
-   "sha256": "2e0ddce0557c5fd4daefcaf70866114f90ee4e1f6a58a6add384dc984dfe32bd",
+   "sha256": "651f063cae9714fe62638f453d39e1ea28fa345fb6ba9c5d4edef86d6e568ba2",
    "shape": "strong",
-   "smoothed_from": "7f65ddf76564443779e416014d8012cf47abc443832055e391fe24d73e10e53a",
+   "smoothed_from": "e1326566069bdb6489fc3b18a1dfd61b94c120e22a3424ed38ca709c09404328",
    "triangles": 10640,
    "vertices": 6382
   },
@@ -8741,5 +8741,5 @@
   "face.py",
   "rig/human.glb"
  ],
- "sources": "125c829b39e476ffa118c204044c117c793ac1ddffd70b06ca8758509d51798f"
+ "sources": "f8f9fef66078bda365e4a50939f859d0408b5b3adf772751aaf36d22f8cedfbf"
 }

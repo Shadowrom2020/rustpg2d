@@ -1,7 +1,8 @@
 //! Furniture the player uses (`PropDef::use_spot`): sitting on chairs and benches (a short
-//! rest: HP and mana come back faster), standing at counters, and sleeping in beds (the night
-//! passes: the clock jumps, HP and mana are restored, the world moves on). Moving, attacking or
-//! E stands the player up again. The Sleep action / `sleep(hours)` sleeps without a bed.
+//! rest: HP and mana come back faster), standing at counters, and sleeping in beds (a long rest
+//! of 8 hours, or until the bed's hour: the clock jumps, HP and spell slots are restored, the
+//! world moves on). Moving, attacking or E stands the player up again. The Sleep action /
+//! `sleep(hours)` sleeps without a bed.
 
 use gfx::prelude::*;
 
@@ -22,6 +23,8 @@ const SIT_REGEN: f32 = 4.0;
 const UNSAFE: f32 = 8.0;
 /// The variable the bed's "Sleep until …?" choice answers into.
 const SLEEP_ANSWER: &str = "_sleep_answer";
+/// Hours a bed's long rest lasts (as `long_rest()`'s).
+const LONG_REST_HOURS: f32 = 8.0;
 
 /// The player using a piece of furniture.
 #[derive(Clone, Debug)]
@@ -68,6 +71,8 @@ pub(super) struct Sleeping {
     /// The bed slept in (its Woke up triggers run too).
     bed: Option<u32>,
     applied: bool,
+    /// Whether the sleep was a long rest with its benefits (not one within a day of the last).
+    rested: bool,
 }
 
 impl Game {
@@ -113,20 +118,23 @@ impl Game {
                 self.ui.toast(why.into());
                 return;
             }
-            // Asks first; the answer's Sleep action lies the player down in this bed.
-            let hours = (spot.sleep_until - self.world.hour).rem_euclid(24.0);
-            let hours = if hours < 0.5 { hours + 24.0 } else { hours };
-            let until = crate::entity::hour_text(spot.sleep_until);
+            // Asks first; the answer's Long rest (as `long_rest()`'s) or Sleep action lies the
+            // player down in this bed.
             self.bed = Some(uid);
             // (Texts the engine fills in go through the runtime translation: its templates know
             // "Sleep until {}?"; the content translation the dialog applies only knows whole texts.)
             let ui = |s: &str| crate::lang::tr_ui(s).into_owned();
-            let ask = Action::Choice { speaker: String::new(), text: ui(&format!("Sleep until {until}?")), options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into() };
-            let then = Action::If {
-                conditions: vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: 0 })],
-                then: vec![Action::Sleep { hours }],
-                otherwise: vec![],
+            let (question, sleep) = if spot.long_rest {
+                let until = crate::entity::hour_text(self.world.hour + LONG_REST_HOURS);
+                (ui(&format!("Sleep for 8 hours, until {until}?")), Action::LongRest { hours: LONG_REST_HOURS })
+            } else {
+                let hours = (spot.sleep_until - self.world.hour).rem_euclid(24.0);
+                let hours = if hours < 0.5 { hours + 24.0 } else { hours };
+                let until = crate::entity::hour_text(spot.sleep_until);
+                (ui(&format!("Sleep until {until}?")), Action::Sleep { hours })
             };
+            let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into() };
+            let then = Action::If { conditions: vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: 0 })], then: vec![sleep], otherwise: vec![] };
             self.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
             return;
         }
@@ -214,7 +222,7 @@ impl Game {
                 self.take_seat(uid, &spot, turned, feet);
             }
         }
-        self.sleeping = Some(Sleeping { t: 0.0, hours: hours.clamp(0.0, 48.0), bed, applied: false });
+        self.sleeping = Some(Sleeping { t: 0.0, hours: hours.clamp(0.0, 48.0), bed, applied: false, rested: false });
         true
     }
 
@@ -229,12 +237,22 @@ impl Game {
         let (t, hours, bed) = (s.t, s.hours, s.bed);
         if t >= FADE_OUT && !s.applied {
             s.applied = true;
-            self.pass_time(hours);
+            let rested = self.pass_time(hours);
+            if let Some(s) = &mut self.sleeping {
+                s.rested = rested;
+            }
         }
         if t >= FADE_OUT + DARK + FADE_IN {
-            self.sleeping = None;
+            let rested = self.sleeping.take().is_some_and(|s| s.rested);
             self.stand_up();
-            self.ui.toast("You feel rested.".into());
+            // How long the hero slept; rested only when the long rest gave its benefits (not
+            // within a day of the last one: `long_rest_effects` said so in a toast of its own).
+            let slept = hours.round().max(1.0) as u32;
+            let msg = if slept == 1 { crate::lang::tr_ui("You slept an hour.").into_owned() } else { crate::lang::tr_ui("You slept {} hours.").replacen("{}", &slept.to_string(), 1) };
+            self.ui.toast(msg);
+            if rested {
+                self.ui.toast("You feel rested.".into());
+            }
             self.fire(GameEvent::Sleep, Source::Map);
             if let Some(uid) = bed {
                 self.fire(GameEvent::Sleep, Source::Entity(uid));
@@ -246,13 +264,11 @@ impl Game {
 
     /// What a night's sleep does: the clock moves on, a long rest (an hour or more: HP and mana,
     /// hit dice, exhaustion, timed conditions; `rest.rs`), enemies due to respawn are back,
-    /// scheduled characters are where the hour wants.
-    fn pass_time(&mut self, hours: f32) {
+    /// scheduled characters are where the hour wants. True when the long rest gave its benefits.
+    fn pass_time(&mut self, hours: f32) -> bool {
         self.world.advance_hours(hours);
         self.water_crops(hours);
-        if hours >= 1.0 {
-            self.long_rest_effects(hours);
-        }
+        let rested = hours >= 1.0 && self.long_rest_effects(hours);
         self.spawners_catch_up();
         for i in 0..self.loaded.entities.len() {
             let e = &mut self.loaded.entities[i];
@@ -264,6 +280,7 @@ impl Game {
             }
             self.place_on_schedule(i);
         }
+        rested
     }
 
     /// The darkness of the sleep sequence (0..1), drawn over everything but the menus.

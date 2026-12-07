@@ -434,9 +434,9 @@ class Figure:
             # A muzzle: a tapering box, rounded in section, its top sloping down from the brow to a nose pad with nostrils, its lower jaw
             # lighter; brow ridges over the eyes and a heavy cheek.
             a, b = u(1), n - u(1)
-            long = u(3.5)
+            long = u(2.7)
             k0, k1 = rnd(c) - 1, n + long
-            top0, top1, bot0, bot1 = u(3.1), u(2.55), u(.7), u(1.0)
+            top0, top1, bot0, bot1 = u(3.2), u(2.7), u(.45), u(.7)
             for k in range(k0, k1):
                 t = (k - k0) / max(1, k1 - 1 - k0)
                 hw = (b - a) / 2 * (1 - .30 * t ** 1.4)

@@ -1744,6 +1744,20 @@ pub struct BuildingShape {
     /// maps whose light isn't *Bright*). Off for a house nobody lives in.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub lit_windows: bool,
+    /// Whether it is round: its walls stand on the circle (an ellipse when the hitbox isn't
+    /// square) inside its hitbox, a tower. It is walked around by that round shape; its doors and
+    /// windows are placed by their *angle* around it, and its roof is a cone or a dome (a gable,
+    /// hip or shed roof is built as a cone).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub round: bool,
+    /// A round room instead of a tower: how thick its wall is (0 = a building). It has no roof:
+    /// a ring of wall, its *height* high, stands on the circle inside the hitbox, with a floor
+    /// painted under it on the map. Its doors are gaps in the wall to walk through (the wall goes
+    /// on above them), its windows show on the inside. Where the wall stands in front of the
+    /// hero it goes down to a low kerb, as wall blocks do. 16 with a height of 48 sits beside
+    /// the wall blocks of a house's rooms.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub room_wall: f32,
 }
 
 /// Another building prop a building is joined to ([`BuildingShape::joins`]).
@@ -1758,11 +1772,16 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
     }
 }
 
 impl BuildingShape {
+    /// Whether it is a round room ([`BuildingShape::room_wall`]): a ring of wall without a roof.
+    pub fn is_room(&self) -> bool {
+        self.round && self.walls && self.room_wall > 0.0
+    }
+
     /// Every picture it uses (empty ones too): renames and library exports go through them.
     pub fn pictures_mut(&mut self) -> Vec<&mut SpriteRef> {
         let mut out = vec![&mut self.wall, &mut self.roof_picture, &mut self.gable, &mut self.base, &mut self.trim];
@@ -1795,6 +1814,10 @@ pub enum RoofKind {
     Shed,
     /// Flat, with a low edge around it.
     Flat,
+    /// A cone rising to a point (round buildings; a box one gets a hip roof).
+    Cone,
+    /// A dome, round over the walls (round buildings; a box one gets a hip roof).
+    Dome,
 }
 
 /// Which way a roof's ridge runs.
@@ -1823,6 +1846,8 @@ pub enum WallSide {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Opening {
+    /// The wall it is in (south when not given; a round building's go by *angle* instead).
+    #[serde(default)]
     pub side: WallSide,
     /// Where its middle is along the wall: world pixels from the wall's west end (south and north
     /// walls) or north end (east and west walls).
@@ -1834,6 +1859,17 @@ pub struct Opening {
     /// How high its bottom is above the ground (0 = a door).
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub sill: f32,
+    /// On a round building, where its middle is around the wall instead of *side* and *at*:
+    /// degrees from the south, turning toward the east (90 = east, 180 = north, 270 = west).
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub angle: f32,
+}
+
+/// The serde defaults: a door 24 x 32 px in the south wall's west end.
+impl Default for Opening {
+    fn default() -> Self {
+        Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
+    }
 }
 
 fn opening_size() -> [f32; 2] {
@@ -2099,7 +2135,8 @@ impl PropDef {
     }
 
     /// What it is on a map drawn in ink: [`PropDef::map_symbol`], or for *Auto* what the prop
-    /// says of itself: a building; a door; a block that isn't low (a wall piece); a thin, low,
+    /// says of itself: a building (a round one a tower; a round room nothing: its floor is the
+    /// map's ground); a door; a block that isn't low (a wall piece); a thin, low,
     /// solid piece placed on the grid (a fence piece); something gathered with an axe (a tree) or
     /// a pickaxe (a rock); something that hides who stands in it (a bush); furniture, a counter,
     /// a container, a farm plot or a low block (a counter); else nothing.
@@ -2110,8 +2147,12 @@ impl PropDef {
         let tool = self.gather.as_ref().map(|g| g.tool.to_ascii_lowercase());
         let [w, h] = self.hitbox;
         let thin = w.min(h) <= 8.0 && w.max(h) >= 2.0 * w.min(h);
-        if self.building.is_some() {
-            MapSymbol::Building
+        if let Some(b) = &self.building {
+            match (b.round, b.is_room()) {
+                (_, true) => MapSymbol::None,
+                (true, false) => MapSymbol::Tower,
+                _ => MapSymbol::Building,
+            }
         } else if self.door {
             MapSymbol::Door
         } else if self.block > 0.0 && !self.low {

@@ -2727,7 +2727,9 @@ impl MapView {
                     let r = build::drag_rect(from, world, ts);
                     let b = &self.build;
                     let done = match b.mode {
+                        BuildMode::Room if b.round => p.ws.build_round_room(r, &b.wall, &b.floor),
                         BuildMode::Room => p.ws.build_room(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof))),
+                        BuildMode::House if b.round => p.ws.build_round_house(r, &b.style, b.storeys, b.round_roof),
                         BuildMode::House => p.ws.build_house(r, &b.style, b.storeys),
                         _ => p.ws.build_roof(&build::tiles_in(r, ts), &b.style, b.roof, &b.wall),
                     };
@@ -3509,10 +3511,18 @@ impl MapView {
                     let wall = scene.db.prop(&b.wall).filter(|d| build::is_wall(d));
                     match (&self.drag, b.mode) {
                         // The rectangle a room, a house or a roof will stand on.
-                        (Some(Drag::BuildRect { from }), _) => {
+                        (Some(Drag::BuildRect { from }), mode) => {
                             let r = build::drag_rect(*from, w, ts);
-                            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 0.85, 0.2, 0.15));
-                            draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0 * px, col);
+                            if b.round && matches!(mode, BuildMode::Room | BuildMode::House) {
+                                // (The rectangle faintly, the round room or house in it.)
+                                let c = r.center();
+                                draw_rectangle_lines(r.x, r.y, r.w, r.h, px, Color::new(1.0, 0.85, 0.2, 0.5));
+                                draw_ellipse(c.x, c.y, r.w / 2.0, r.h / 2.0, 0.0, Color::new(1.0, 0.85, 0.2, 0.15));
+                                draw_ellipse_lines(c.x, c.y, r.w / 2.0, r.h / 2.0, 0.0, 3.0 * px, col);
+                            } else {
+                                draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 0.85, 0.2, 0.15));
+                                draw_rectangle_lines(r.x, r.y, r.w, r.h, 3.0 * px, col);
+                            }
                         }
                         // A straight wall (Shift) from where the drag began.
                         (Some(Drag::Wall { last: None, from, .. }), _) => {
@@ -3524,7 +3534,12 @@ impl MapView {
                         (_, BuildMode::Doors) => {
                             // What a click would change.
                             if let Some(hit) = ws.build_pick(w, |d| build::is_wall(d) || build::is_house(d)) {
-                                draw_rectangle_lines(hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h, 3.0 * px, col);
+                                if hit.prop.building.as_ref().is_some_and(|b| b.round) {
+                                    let c = hit.rect.center();
+                                    draw_ellipse_lines(c.x, c.y, hit.rect.w / 2.0, hit.rect.h / 2.0, 0.0, 3.0 * px, col);
+                                } else {
+                                    draw_rectangle_lines(hit.rect.x, hit.rect.y, hit.rect.w, hit.rect.h, 3.0 * px, col);
+                                }
                             }
                         }
                         (_, BuildMode::Walls) => match wall {

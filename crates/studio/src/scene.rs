@@ -316,6 +316,8 @@ impl Scene<'_> {
         enum Drawn<'a> {
             Ent(&'a EntityInstance),
             Decor(usize),
+            /// A sector of a round room (the decoration, the sector): drawn apart, as the game does.
+            Sector(usize, usize),
         }
         let mut flats: Vec<&EntityInstance> = ents.iter().copied().filter(|e| flat(e)).collect();
         flats.sort_by(|a, b| a.y.total_cmp(&b.y));
@@ -344,6 +346,17 @@ impl Scene<'_> {
                     self.draw_decor(map, i, tint);
                 } else {
                     let hitbox = prop.map(|p| if p.turns() { p.hitbox_facing(d.facing()) } else { p.hitbox });
+                    // (A round room stands as its sectors: whole, it would stand in front of what
+                    // is inside it.)
+                    if let Some((p, shape)) = prop.and_then(|p| Some((p, p.building.as_ref().filter(|b| b.is_room())?))) {
+                        let facing = if p.turns() { d.facing() } else { Facing::Down };
+                        let placed = rustpg2d_engine::building::Placed { shape, hitbox: p.hitbox, feet, facing };
+                        for (k, r) in placed.sectors(d.flip).into_iter().enumerate() {
+                            let at = vec2(r.center().x, r.bottom());
+                            items.push((Drawn::Sector(i, k), at, iso::Footprint::at_feet(at, r.w, r.h)));
+                        }
+                        continue;
+                    }
                     let print = match (prop, hitbox) {
                         (Some(p), Some(hb)) if p.block > 0.0 => iso::Footprint::at_feet(feet, hb[0], hb[1]),
                         _ => footprint(feet, hitbox),
@@ -420,7 +433,7 @@ impl Scene<'_> {
             render::scene3d::set_anchor(*feet);
             let shadowless = match what {
                 Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|p| !p.shadow),
-                Drawn::Decor(i) => map.decor_defs.get(map.decor[*i].def as usize).and_then(|id| db.prop(id)).is_some_and(|p| !p.shadow),
+                Drawn::Decor(i) | Drawn::Sector(i, _) => map.decor_defs.get(map.decor[*i].def as usize).and_then(|id| db.prop(id)).is_some_and(|p| !p.shadow),
             };
             if shadowless {
                 render::scene3d::casts_no_shadow();
@@ -431,6 +444,14 @@ impl Scene<'_> {
                     let d = &map.decor[*i];
                     map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| block(p, self.decor_state(p, d), if p.turns() { d.facing() } else { Facing::Down }, *feet))
                 }
+                Drawn::Sector(i, k) => {
+                    let d = &map.decor[*i];
+                    if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
+                        let facing = if p.turns() { d.facing() } else { Facing::Down };
+                        self.assets.draw_room_sector(p, self.decor_state(p, d), facing, vec2(d.x as f32, d.y as f32), d.flip, *k, false, tint);
+                    }
+                    true
+                }
             };
             if blocked {
                 continue;
@@ -438,6 +459,7 @@ impl Scene<'_> {
             self.standing(*feet, || match what {
                 Drawn::Ent(e) => draw_ent(e),
                 Drawn::Decor(i) => self.draw_decor(map, *i, tint),
+                Drawn::Sector(..) => {}
             });
         }
         if render::scene3d::capturing() {

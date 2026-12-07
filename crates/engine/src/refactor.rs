@@ -1208,7 +1208,7 @@ mod tests {
     fn building_pictures_travel_and_follow_renames() {
         use crate::defs::{BuildingShape, Opening, PropDef, SpriteRef};
         let mut db = Database::default();
-        let shape = BuildingShape { wall: SpriteRef::new("walls", 1), roof_picture: SpriteRef::new("roofs", 0), openings: vec![Opening { side: Default::default(), at: 40.0, picture: SpriteRef::new("doors", 2), size: [24.0, 40.0], sill: 0.0 }], ..Default::default() };
+        let shape = BuildingShape { wall: SpriteRef::new("walls", 1), roof_picture: SpriteRef::new("roofs", 0), openings: vec![Opening { side: Default::default(), at: 40.0, picture: SpriteRef::new("doors", 2), size: [24.0, 40.0], sill: 0.0, ..Default::default() }], ..Default::default() };
         db.props.push(PropDef { id: "house".into(), sprite: SpriteRef::new("icons", 0), building: Some(shape), ..Default::default() });
         db.reindex();
         let refs = db.refs_of(RefKind::Prop, "house");

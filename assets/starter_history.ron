@@ -35303,6 +35303,37 @@
                 10420999234387569760,
             ],
         ),
+        "prop:wizard_tower": (
+            defs: [
+                11910057697960672453,
+            ],
+            lang: {
+                "de": [
+                    8737777569591474230,
+                ],
+            },
+        ),
+        "prop:wizard_tower_room": (
+            defs: [
+                398422319180078316,
+                18147800754342189443,
+            ],
+            lang: {
+                "de": [
+                    802388482744419737,
+                ],
+            },
+        ),
+        "prop:wizard_tower_upper_room": (
+            defs: [
+                10721777551511620817,
+            ],
+            lang: {
+                "de": [
+                    3709753586597795363,
+                ],
+            },
+        ),
         "prop:wood_fence": (
             defs: [
                 3605467429846155827,
@@ -40616,6 +40647,16 @@
                 ],
             },
         ),
+        "sheet:house_stone_built_1_picture": (
+            defs: [
+                2288701157839663048,
+            ],
+            files: {
+                "sprites/prop_pictures/house_stone_built_1.png": [
+                    991083265979604701,
+                ],
+            },
+        ),
         "sheet:house_stone_picture": (
             defs: [
                 1896114385679936521,
@@ -42528,6 +42569,26 @@
             files: {
                 "sprites/buildings/roof_thatch.png": [
                     13313973572524528916,
+                ],
+            },
+        ),
+        "sheet:round_room_1_picture": (
+            defs: [
+                3708481820516186345,
+            ],
+            files: {
+                "sprites/prop_pictures/round_room_1.png": [
+                    2013283014153610905,
+                ],
+            },
+        ),
+        "sheet:round_room_2_picture": (
+            defs: [
+                10761142875419138067,
+            ],
+            files: {
+                "sprites/prop_pictures/round_room_2.png": [
+                    2013283014153610905,
                 ],
             },
         ),

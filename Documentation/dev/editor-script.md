@@ -200,10 +200,14 @@ nothing.
   painted, its MATERIAL word is not used). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
-- `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] | house [LOOK|-] [STOREYS] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | make | clear | save [house=PROP] NAME`
+- `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] [round] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
-  so drag them along one axis; `save` = the *House* panel's house built last, or `house=PROP`,
-  saved as a structure with its wings.
+  so drag them along one axis; `round`: the *Round* switch of the Room and House modes (the
+  ellipse inside the dragged rectangle: a round room, a round house under a cone unless `dome` or
+  `flat`); `doors` on a round building puts the door or window in by the angle clicked; `save` =
+  the *House* panel's house built last, or `house=PROP`, saved as a structure with its wings.
+  The `[mapview]` status line's `build=` says `room:WALL:FLOOR:round` and
+  `house:WALL:LOOK:storeysN:round:cone:house=…` for round ones.
 - `mapselect NAME` selects a placed thing by name.
 - `mapact delete|duplicate|turn|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
   on the selection. `try K`: event K of the selected thing alone, played at once
@@ -390,7 +394,8 @@ Each of these works while its tab is in front.
   `ID state= facing= dark= hitbox=WxH [spot=X,Y] [light=R] [building=Roof:WxD:doors/windows/chimneys]`
   and where each handle is in the window, `nw@X,Y ne@ se@ sw@ spot@ reach@`, for `drag`;
   `prop state NAME`, `prop turn`, `prop dark on|off`, `prop usual light|picture`,
-  `prop add door|window|chimney` (a building's *Add a door* / *Add a window* / *Add a chimney*;
+  `prop add door|window|chimney [ANGLE]` (a building's *Add a door* / *Add a window* / *Add a chimney*;
+  a round building's door or window at ANGLE degrees round it when given, else where most room is;
   *Render its pictures* = the command `assets.render_prop ID`, the prop's icon from its model; its
   measures and openings by number: `field prop ID /building/ridge "NorthSouth"`,
   `/building/openings/K/at`…), `prop user on|off` (*Someone using it* at the use spot),

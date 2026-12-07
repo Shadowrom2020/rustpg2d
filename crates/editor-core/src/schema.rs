@@ -551,6 +551,9 @@ const LABELS: &[(&str, &str)] = &[
     ("MapLighting.night_color", "Night colour"),
     ("MapLighting.fixed_sun", "The sun stands still"),
     ("BuildingShape.lit_windows", "Windows lit at night"),
+    ("BuildingShape.round", "Round (a tower)"),
+    ("BuildingShape.room_wall", "Round room's wall thickness"),
+    ("Opening.angle", "Angle round the wall"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),
@@ -1164,7 +1167,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // World (and image) pixels.
     ("*.frame_w", "px", 1.0, f64::NAN), ("*.frame_h", "px", 1.0, f64::NAN), ("PropDef.hitbox", "px", 0.0, f64::NAN), ("CharacterDef.hitbox", "px", 0.0, f64::NAN),
     ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
-    ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN),
+    ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
     ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
@@ -1180,7 +1183,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.opacity", "", 0.0, 1.0), ("*.intensity", "", 0.0, 1.0), ("*.alpha", "", 0.0, 1.0), ("MapLighting.darkness", "", 0.0, 1.0), ("TitleScreen.dim", "", 0.0, 1.0),
     ("Weapon.crit", "", 0.0, 1.0), ("ClipMap.hit", "", 0.0, 1.0),
     // Angles.
-    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN),
+    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
     // Difficulties, scores, levels.
     ("*.dc", "DC", 0.0, 40.0), ("*.pick_dc", "DC", 0.0, 40.0), ("*.detect_dc", "DC", 0.0, 40.0), ("*.disarm_dc", "DC", 0.0, 40.0),
     ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),

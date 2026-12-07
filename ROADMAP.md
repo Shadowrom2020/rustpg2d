@@ -197,39 +197,48 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] Round buildings: towers and round rooms — `feature/round-buildings`
+- [x] Round buildings: towers and round rooms — `feature/round-buildings`
 
   **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
   around inside its round room.
 
-  **After *In three dimensions* (0.39.0).** The item was written for the renderer of pictures;
-  read it again when it starts: with the world as a 3D scene the round wall, the cone roof and
-  the cut-away are meshes and the depth buffer's work, and what *Engine* names below is smaller.
+  **Design (as built).**
+  - **Round is a property of a building** (`BuildingShape.round`): the footprint is the ellipse
+    inside the hitbox (a circle when square); the walls are a ring of segments drawn round, the
+    roof `Cone` or `Dome` (appended to `RoofKind`; a round building shows a box roof as a cone, a
+    box building shows Cone and Dome as a hip roof), openings by `Opening.angle` (degrees, 0 =
+    south, 90 = east) instead of side and place; a round building is never joined to another and
+    has no chimneys by default.
+  - **A round room is a round building with a wall thickness** (`BuildingShape.room_wall`, px; 0 =
+    a tower): no roof, a ring of sectors about a tile of arc each, doorways as gaps in the ring,
+    windows on the inside. Its cut-away goes by sectors: the ones in front of the hero (and their
+    neighbours) go down to a kerb as wall blocks do (`walls=N/C`). It is placed as scenery; no new
+    prop kind, no map format change. Doors in a room are doorway gaps (no door props on curves);
+    torches and candles on a curved wall are ordinary props placed beside it.
+  - **Collision follows the round wall** for scenery (planning and walking test the ellipse, or
+    the ring with its gaps); a round building placed as an object keeps its box. A tower fades when
+    the hero is behind it and its windows light at night as a house's do; the ink map draws it as
+    a tower (legend *Tower*) and leaves rooms off it.
+  - **The editor:** the Build tool's *Room* and *House* modes have *Round* (the ellipse in the
+    dragged rectangle; a tower's roof is Cone, Dome or Flat), the *Doors* mode places by the angle
+    clicked, the prop's workshop drags openings round the ring and draws the ellipse; commands
+    `map.house … round [cone|dome|flat]` and `map.room … round`.
+  - **Left out:** free rotation of props (a torch on a curved wall turns to the nearest quarter),
+    round stairs, string courses and bands along the curve, click routes through a slanted narrow
+    doorway (a doorway two tiles wide always works; a narrower one is walked with the keys),
+    collision of a round building placed as an object.
 
-  **Design.**
-  - **A look study first:** one tower outside (round wall, cone roof, a door, two windows) and
-    its interior (a round room with a curved wall that is cut away in front of the hero), as
-    pictures in the village, before anything else is built.
-  - **Outside:** a building's footprint may be round or an ellipse (`BuildingShape`: a shape
-    beside its rectangle; walls as a ring of segments, a cone or dome roof, openings placed by
-    angle); its collision is the round footprint; lit windows, the fade when the hero is behind
-    it and doors work as for box buildings.
-  - **Inside:** curved interior walls (block walls are squares on the tile grid today): a wall
-    drawn along a curve with the room's material, cut away like straight walls, with windows and
-    torches put on it; the floor painted with the Terrain tool's circles and ellipses.
-  - **Other round things** fall out of it or are noted for later: a round well house, a
-    lighthouse, an arena; round stairs are not part of it.
+  **Engine.** `building.rs` (round shape, mesh, openings, sectors, sight and hiding),
+  `grid::Ring` and the occupancy grid for the round footprint, the sectors' cut-away
+  (`iso::hides`), the Build tool and the prop workshop. Formats: new fields with defaults.
 
-  **Engine.** `building.rs` (shape, mesh, openings, sight and hiding), collision and the occupancy
-  grid for a round footprint, the interior walls' drawing and cut-away (`iso::hides`), the Build
-  tool. Formats: new fields with defaults; decide with the user when the item starts whether
-  curved interior walls are a new prop kind or a property of block walls.
+  **Example.** *Done:* the wizard's tower at the village's southern edge (tile 39, 53) with two
+  round floors (`wizard_tower`, `wizard_tower_upper`), its owner Aurelian, and its props in the
+  starter library.
 
-  **Example.** A wizard's tower at the village's edge with two round floors.
-
-  **Verify.** Pictures of the tower from outside by day and night and of both floors inside with
-  the hero in front of and behind the wall; collision walked around the tower by autoplay; the
-  kept pictures of box buildings unchanged.
+  **Verify.** *Done:* pictures of the tower from outside by day and night and of both floors with
+  the hero in front of and behind the wall (`target/round-buildings/`), collision walked around the
+  tower by the play tests (`round_buildings.rs`), the kept pictures of box buildings unchanged.
 
 - [ ] Better heads: faces and the shape of the head — `feature/better-heads`
 

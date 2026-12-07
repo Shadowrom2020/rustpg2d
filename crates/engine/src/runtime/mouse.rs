@@ -291,7 +291,7 @@ impl Game {
         let t = self.entity_tile(&self.loaded.entities[i]);
         let (dx, dy) = (t.0 - end.0, t.1 - end.1);
         let mid = (end.0 + dx / 2, end.1 + dy / 2);
-        self.keeps_counter(i) && ((dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0)) && (self.tile_solid(mid.0, mid.1) || self.prop_blocks(mid.0, mid.1))
+        self.keeps_counter(i) && ((dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0)) && self.counter_between(mid.0, mid.1)
     }
 
     fn face_towards(&mut self, p: Vec2) {
@@ -351,7 +351,7 @@ impl Game {
                 let counter = |p: TilePos| {
                     let (dx, dy) = (t.0 - p.0, t.1 - p.1);
                     let mid = (p.0 + dx / 2, p.1 + dy / 2);
-                    ((dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0)) && (self.tile_solid(mid.0, mid.1) || self.prop_blocks(mid.0, mid.1))
+                    ((dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0)) && self.counter_between(mid.0, mid.1)
                 };
                 let talk = tried_all && matches!(goal, Goal::Interact(_)) && self.loaded.entities[i].kind == EntityKind::Character;
                 let across = if talk { find_path(start, t, counter, blocked, MAX_NODES) } else { None };

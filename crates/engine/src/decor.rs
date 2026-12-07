@@ -206,12 +206,21 @@ pub struct DecorLook {
     /// The prop turns in quarters ([`crate::defs::PropDef::turns`]): turned decorations swap the
     /// hitbox's sides.
     pub turns: bool,
+    /// A round building ([`crate::defs::BuildingShape::round`]): what stops is the ellipse inside
+    /// the hitbox, not its corners.
+    pub round: bool,
+    /// A round room's shape ([`crate::defs::BuildingShape::room_wall`]): what stops is its ring
+    /// of wall, open at its doorways ([`DecorLook::ring_at`]).
+    pub room: Option<std::sync::Arc<crate::defs::BuildingShape>>,
+    /// A building: placed mirrored, its model is drawn with width and depth swapped about its
+    /// middle, and so is its hitbox ([`DecorLook::rect_at`]).
+    pub building: bool,
 }
 
 impl DecorLook {
     pub fn of(db: &Database, id: &str, state: u8) -> DecorLook {
         match db.prop(id) {
-            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns() },
+            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round), room: d.building.as_ref().filter(|b| b.is_room()).map(|b| std::sync::Arc::new(b.clone())), building: d.building.is_some() },
             None => DecorLook::default(),
         }
     }
@@ -221,11 +230,66 @@ impl DecorLook {
         (x - self.hitbox[0] / 2.0, y - self.hitbox[1], self.hitbox[0], self.hitbox[1])
     }
 
-    /// The hitbox of decoration `d` (turned a quarter: its sides swapped), as (x, y, w, h).
+    /// The hitbox of decoration `d` (turned a quarter: its sides swapped; a building placed
+    /// mirrored: its sides swapped about its middle, as its model is drawn), as (x, y, w, h).
     pub fn rect_at(&self, d: &Decor) -> (f32, f32, f32, f32) {
         let [w, h] = if self.turns && d.turn() % 2 == 1 { [self.hitbox[1], self.hitbox[0]] } else { self.hitbox };
+        if self.building && d.flip {
+            return (d.x as f32 - h / 2.0, d.y as f32 - h / 2.0 - w / 2.0, h, w);
+        }
         (d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
     }
+
+    /// A round room's ring of wall where decoration `d` stands ([`crate::building::Placed::ring`]).
+    pub fn ring_at(&self, d: &Decor) -> Option<crate::grid::Ring> {
+        let shape = self.room.as_deref()?;
+        let facing = if self.turns { d.facing() } else { crate::entity::Facing::Down };
+        crate::building::Placed { shape, hitbox: self.hitbox, feet: gfx::prelude::vec2(d.x as f32, d.y as f32), facing }.ring(d.flip)
+    }
+
+    /// Whether rectangle `r` overlaps what of decoration `d` stops: its hitbox, for a round
+    /// building the ellipse inside it, for a round room its ring of wall.
+    pub fn overlaps_at(&self, d: &Decor, r: gfx::prelude::Rect) -> bool {
+        let (x, y, w, h) = self.rect_at(d);
+        let hit = gfx::prelude::Rect::new(x, y, w, h);
+        if let Some(ring) = self.ring_at(d) {
+            ring.overlaps(r)
+        } else if self.round {
+            crate::grid::ellipse_overlaps(hit, r)
+        } else {
+            hit.overlaps(&r)
+        }
+    }
+
+    /// Whether the straight line from `a` to `b` passes through what of decoration `d` stops
+    /// ([`crate::grid::segment_crosses`], the ellipse for a round building, the ring for a round
+    /// room).
+    pub fn crossed_at(&self, d: &Decor, a: gfx::prelude::Vec2, b: gfx::prelude::Vec2) -> bool {
+        let (x, y, w, h) = self.rect_at(d);
+        let hit = gfx::prelude::Rect::new(x, y, w, h);
+        if let Some(ring) = self.ring_at(d) {
+            ring.crossed(a, b)
+        } else if self.round {
+            crate::grid::segment_crosses_ellipse(a, b, hit)
+        } else {
+            crate::grid::segment_crosses(a, b, hit)
+        }
+    }
+}
+
+/// The tiles a solid hitbox `r` (world pixels) covers as route planning counts them: those whose
+/// inner square (2 px in) it overlaps, or for a round one (`round`) the ellipse inside it.
+pub fn covered_tiles(r: gfx::prelude::Rect, round: bool, ts: f32) -> impl Iterator<Item = (i32, i32)> {
+    let (x0, y0) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32);
+    let (x1, y1) = (((r.x + r.w) / ts).floor() as i32, ((r.y + r.h) / ts).floor() as i32);
+    (y0..=y1).flat_map(move |y| (x0..=x1).map(move |x| (x, y))).filter(move |&(x, y)| {
+        let inner = gfx::prelude::Rect::new(x as f32 * ts + 2.0, y as f32 * ts + 2.0, ts - 4.0, ts - 4.0);
+        if round {
+            crate::grid::ellipse_overlaps(r, inner)
+        } else {
+            r.overlaps(&inner)
+        }
+    })
 }
 
 /// Marks the tiles solid decorations of `map` cover in `solid` (one entry per tile): those whose
@@ -235,11 +299,23 @@ pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]
     let looks: Vec<DecorLook> = map.decor_defs.iter().map(|id| DecorLook::of(db, id, 0)).collect();
     for d in &map.decor {
         let Some(l) = looks.get(d.def as usize).filter(|l| l.solid) else { continue };
+        if let Some(ring) = l.ring_at(d) {
+            for (tx, ty) in ring.covered_tiles(ts) {
+                if map.in_bounds(tx, ty) {
+                    solid[(ty as u32 * map.width + tx as u32) as usize] = true;
+                }
+            }
+            continue;
+        }
         let (x, y, w, h) = l.rect_at(d);
         for ty in (y / ts).floor() as i32..=((y + h) / ts).floor() as i32 {
             for tx in (x / ts).floor() as i32..=((x + w) / ts).floor() as i32 {
                 let (ix, iy) = (tx as f32 * ts + 2.0, ty as f32 * ts + 2.0);
-                let overlaps = x < ix + ts - 4.0 && x + w > ix && y < iy + ts - 4.0 && y + h > iy;
+                let overlaps = if l.round {
+                    crate::grid::ellipse_overlaps(gfx::prelude::Rect::new(x, y, w, h), gfx::prelude::Rect::new(ix, iy, ts - 4.0, ts - 4.0))
+                } else {
+                    x < ix + ts - 4.0 && x + w > ix && y < iy + ts - 4.0 && y + h > iy
+                };
                 if overlaps && map.in_bounds(tx, ty) {
                     solid[(ty as u32 * map.width + tx as u32) as usize] = true;
                 }
@@ -306,6 +382,23 @@ mod tests {
         for t in 0..4 {
             assert_eq!(facing_turn(turn_facing(t)), t);
         }
+    }
+
+    /// A building placed mirrored is drawn with its width and depth swapped about its middle
+    /// (the scene's mirror swaps x and z): its hitbox is too, as `Placed::footprint` says; other
+    /// props mirrored keep theirs.
+    #[test]
+    fn a_mirrored_building_has_its_hitbox_swapped_about_its_middle() {
+        let mut d = Decor { def: 0, x: 480, y: 256, flip: true, state: 0, layer: DecorLayer::Sorted };
+        let house = DecorLook { hitbox: [224.0, 160.0], turns: true, building: true, ..Default::default() };
+        assert_eq!(house.rect_at(&d), (400.0, 64.0, 160.0, 224.0));
+        let shape = crate::defs::BuildingShape::default();
+        let placed = crate::building::Placed { shape: &shape, hitbox: [224.0, 160.0], feet: gfx::prelude::vec2(480.0, 256.0), facing: crate::entity::Facing::Down };
+        let r = placed.footprint(true);
+        assert_eq!(house.rect_at(&d), (r.x, r.y, r.w, r.h));
+        assert_eq!(DecorLook { building: false, ..house.clone() }.rect_at(&d), (368.0, 96.0, 224.0, 160.0));
+        d.flip = false;
+        assert_eq!(house.rect_at(&d), (368.0, 96.0, 224.0, 160.0));
     }
 
     #[test]

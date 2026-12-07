@@ -1706,6 +1706,7 @@ impl Models {
             scale: l.def.height.max(4.0) / l.height,
             yaw: clip.and_then(|n| l.align.get(&n).copied()).unwrap_or(0.0),
             grounded: l.lowest < l.height * 0.1,
+            parts: l.model.parts.clone(),
         })
     }
 
@@ -2271,6 +2272,8 @@ pub struct StillMesh {
     pub scale: f32,
     pub yaw: f32,
     pub grounded: bool,
+    /// Ranges of `indices` drawn apart ([`Model::parts`]).
+    pub parts: Vec<std::ops::Range<u32>>,
 }
 
 /// A pose rendered for a still picture ([`Models::still`]): its colours without light (alpha:

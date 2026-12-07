@@ -1837,7 +1837,7 @@ buildings, walls and symbols for trees, rocks and the like, the player as a red 
 quests as red flags with their titles, the doors and ways out named after the maps they lead to
 (map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Under the
 cartouche a **legend** (since 0.39) names the symbols this map shows where it is explored (trees,
-conifers, bushes, rocks, wells, signposts, landmarks, graves, towers, windmills, campfires, market
+conifers, bushes, rocks, wells, signposts, landmarks, graves, towers (round buildings too), windmills, campfires, market
 stalls, caves), the player's pin and, when a quest leads somewhere here, its flag; it is left out
 where it would crowd the map (a view too low or too narrow for it). Names keep off each other and
 off the legend; one without room shows under the pointer. The game pauses meanwhile. Large maps

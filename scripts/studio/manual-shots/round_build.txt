@@ -1,0 +1,21 @@
+#head headc.txt
+# The Build tool's round shapes on a new map: a round house (a tower under a cone roof) and a round
+# room, each dragged as the rectangle round it; the panel with the Room mode and its Round switch
+map.new round_study 36 22 grass
+wait 1
+map.open round_study
+mapview 18 11 0.8
+wait 1
+maptool build
+mapbuild house house_stone 2 round cone
+wait 1
+mapdrag 5 8 8 11
+wait 1
+mapbuild room stone_wall wood_floor round
+wait 1
+mapdrag 14 5 25 16
+wait 2
+status
+hover 1000 860
+shot $S/out/round-build.png
+quit

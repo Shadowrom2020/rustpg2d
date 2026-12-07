@@ -158,6 +158,24 @@ own, both are released as 0.40.0.
   words for their place: the Options' switches in Spanish and Italian, an action's *Free* in
   Russian, Japanese and Chinese, a spell's range *Sight* in Polish, Russian, Japanese and Chinese,
   the weapon property *Reach* in Japanese, the tabs in Chinese.
+- **Round buildings: towers and round rooms:** a building may be round (`round` in its *Building*
+  section: the ellipse inside its hitbox, a circle when square), with a *Cone* or *Dome* roof beside
+  Gable, Hip, Shed and Flat (a round building shows a box roof as a cone, a box building shows
+  *Cone* and *Dome* as a hip roof) and doors and windows by their *Angle round the wall* (0 = south,
+  90 = east). The walls are a ring drawn round, the collision follows the round wall (scenery; a
+  round building placed as an object keeps its box), the tower fades when the hero is behind it,
+  its windows light at night, and the ink map draws it as a tower (legend *Tower*). With *Round
+  room's wall thickness* above 0 the building is an open **round room** without a roof: a ring of
+  pieces about a tile of arc each, a doorway a walker passes where it fits (two tiles, 64 px, always),
+  windows on its inside, and the pieces in front of the hero go down to a kerb as wall blocks do.
+  Rooms stay off the ink map. A narrow doorway that is no tile wide and does not line up with a tile
+  column is walked through with the keys, not by a click.
+- **A mirrored building's collision turns with it:** the hitbox of a non-square building placed
+  mirrored was not mirrored, so the hero could walk into its drawn wall and stood outside a wall
+  that was not drawn; it, and the building's outline on the ink map, are swapped about the middle.
+- **Nobody is talked to through a wall:** *E* reaches across a counter or a stall (a solid that is
+  not marked high) but no longer through a wall; someone behind a round room's wall is reached
+  through its doorway.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
@@ -202,6 +220,16 @@ own, both are released as 0.40.0.
   the library with the library's.
 - **Classes are translated:** a class's name, description, subclass title, subclasses and features
   are among the texts a language file collects (*Update from the game* adds them).
+- **The Build tool builds round:** the *Room* mode has a **Round** switch (a round room: the floor
+  painted in the ellipse inside the dragged rectangle, a ring of the wall's look on it, a doorway to
+  the south, no roof), the *House* mode a **Round** switch and a *Roof* of *Cone* (the default),
+  *Dome* or *Flat* (a tower: a door to the south, windows about every 80 px of the wall, no
+  chimneys, never a wing); the *Doors* mode puts a door or window into a round house or room by the
+  angle clicked (a room's door is a doorway, its windows go inside). Commands `map.house X Y W H
+  LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`, editor
+  script `mapbuild room WALL FLOOR round`, `mapbuild house LOOK N round [cone|dome|flat]` and
+  `prop add door|window [ANGLE]`. A prop's workshop drags the openings round the ring, has an apex
+  handle for a cone or dome roof and draws a round building's outline as its ellipse.
 
 ### Example
 - **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the
@@ -225,6 +253,13 @@ own, both are released as 0.40.0.
   spear upright at the hip at his post and walking (`rest_spear`, `walk_spear`, made on his own
   skeleton), where it lay level; carrying a prop he holds it in both arms (`carry`, `walk_carry`).
   The chickens, bats and owls fall and lie as corpses when defeated (their templates' *Die*).
+- **The wizard's tower:** a round stone tower of two storeys at the southern edge of Emberbrook (tile
+  39, 53, its door to the south) with a cone roof and lit windows at night, entered through the new
+  maps `wizard_tower` (a round room: bookshelves, a table on a rug, an alchemy table, a cauldron,
+  candle stands, a chest, stairs up) and `wizard_tower_upper` (a round bedroom with a bed, a chest, a
+  bookshelf, windows, stairs down) and lived in by Aurelian (an elf, a new placed character with
+  three lines about the tower). Its props are `wizard_tower`, `wizard_tower_room` and
+  `wizard_tower_upper_room`; German complete.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
@@ -245,6 +280,9 @@ own, both are released as 0.40.0.
   the official Noto Serif CJK 2.003 under the same licence. A game's own Korean or Traditional
   Chinese texts take them as a fallback on the *Look & feel* page (first, for the game's main CJK
   language); the pixel fonts Fusion Pixel KR / TC stay.
+- **Round props:** *Wizard's tower* (`wizard_tower`, a round stone house under a cone roof) and
+  *Wizard's tower, ground floor* / *upper floor* (`wizard_tower_room`, `wizard_tower_upper_room`:
+  round rooms of 12 x 12 tiles in stone wall), with what they need, for a creator's own towers.
 
 ### Development
 - **The tests' temporary homes are swept:** a test binary removes the homes of test runs that

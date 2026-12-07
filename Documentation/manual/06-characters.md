@@ -48,6 +48,13 @@ replaces them with its own today: a figure imported (*New…* › *3D model* ›
 made with *Generate art*, set as the character's *Model*; what the art's licence must allow is in
 [The asset library › Placeholders](11-asset-library.md#placeholders).
 
+**Builds.** Every playable body of the kit comes in four builds on one skeleton and height: the
+family's average, *slim*, *sturdy* and *muscular* (library content, since 0.40). A race lists them
+in its *Bodies* (average first) and the character creator's *Body* row offers them by the models'
+names; the outfits and the cloak are built for each build, so worn armour and clothes fit every one.
+A character of a project gets a build by a model of that build (`blacksmith`, `guard`: the kit's
+`cast(kind=...)`). A build is a look only.
+
 ### Demo figures
 
 Since 0.37 the starter library has four realistic figures made with Meshy (a modelled, textured

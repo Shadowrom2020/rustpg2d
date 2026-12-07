@@ -199,6 +199,14 @@ GARMENT = {CLOTH, CLOTH_DARK, LEATHER, LEATHER_DARK, METAL, METAL_DARK, MAIL, MA
 SOLE = LEATHER_DARK
 
 
+# (PILOT, a build's `forms`: limbs that are no tubes. A limb's radius along its length (0 = its root), as a share of its width: the upper
+# arm swells at the deltoid and narrows to the elbow, the forearm is thick under the elbow and thin at the wrist, the thigh narrows to the
+# knee, the calf swells and the ankle is slim; the hands are larger, `FORMS_HAND`.)
+FORMS = dict(Arm=[(0, 1.08), (.18, 1.16), (.5, 1.0), (1, .9)], ForeArm=[(0, .98), (.2, 1.06), (1, .76)], UpLeg=[(0, 1.06), (.15, 1.08), (1, .84)],
+             Leg=[(0, .86), (.25, 1.02), (.45, .96), (.8, .72), (1, .8)])
+FORMS_HAND = 1.18
+
+
 class Figure:
     """One build (proportions and sex) of the kit. Each method returns a piece's `Mesh`."""
     P = 2.8          # the head's superellipse: between a circle (2) and a box
@@ -235,15 +243,18 @@ class Figure:
                 if j >= rnd(start * rows):
                     col = cc
             cols.append(col)
+        prof = FORMS.get(bone.replace("Left", "").replace("Right", "")) if self.b.get("forms") else None
+        sp = 3 if prof else 0
         for j in range(rows):
-            for i in range(w):
-                for k in range(w):
+            rj = r * interp(prof, (j + .5) / rows) if prof else r      # (PILOT `forms`: a muscle's swell, a wrist, a knee, an ankle)
+            for i in range(-sp, w + sp):
+                for k in range(-sp, w + sp):
                     if hand:
                         if ell(i, k, c, c, r * .62, r) > 1.1:
                             continue
                         if j >= rows - u(.75) and k in (rnd(w * .3) - 1, rnd(w * .62) - 1):
                             continue                      # between the fingers
-                    elif ell(i, k, c, c, r, r) > 1.1:
+                    elif ell(i, k, c, c, rj, rj) > 1.1:
                         continue
                     v.set(i, j, k, cols[j])
         if hand:
@@ -808,7 +819,8 @@ class Figure:
             a, b, hnd, end = (rig.p(f"{s}{nm}") for nm in ("Arm", "ForeArm", "Hand", "Hand_End"))
             self.limb(blocks, a, b, self.aw, f"{s}Arm", o["upper"], o.get("pauldron"))
             self.limb(blocks, b, hnd, self.aw, f"{s}ForeArm", o["fore"], o.get("cuff"))
-            self.limb(blocks, hnd, hnd + norm(end - hnd) * .09, self.aw, f"{s}Hand", [(0, o.get("hand", SKIN))])
+            hw_ = rnd(self.aw * FORMS_HAND) if self.b.get("forms") else self.aw
+            self.limb(blocks, hnd, hnd + norm(end - hnd) * (.09 * (FORMS_HAND if self.b.get("forms") else 1)), hw_, f"{s}Hand", [(0, o.get("hand", SKIN))])
             a, b, f = (rig.p(f"{s}{nm}") for nm in ("UpLeg", "Leg", "Foot"))
             thigh = self.limb(blocks, a, b, self.lw, f"{s}UpLeg", o["thigh"], o.get("thigh_shell"))
             if panel and not o.get("skirt"):

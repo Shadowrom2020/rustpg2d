@@ -1063,7 +1063,9 @@ Trees are gathered the same way, with an axe: the starter library's **Woodcutter
 `axe`; the *Battle Axe* is a weapon and doesn't chop) fells the **Big Oak** and **Big Pine** in five
 strokes (2 to 4 **Logs**, sometimes an apple from the oak) and the smaller **Young Oak** and **Young
 Pine** in three (1 or 2 logs). A felled tree leaves a stump you can walk over, which grows back into
-a tree after four days (three for the young ones). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
+a tree after four days (three for the young ones). The other trees of the starter library are felled the
+same way: each shape variant of an oak or pine (slim, broad, tall, lopsided, crooked, dense, small) like the tree it comes from, and the
+birches, willows, spruces, the autumn oak and the dead trees like the oak or pine they resemble (a dead tree gives one to three logs). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
 wooden shield, a fishing rod and, at the anvil with an iron ingot, a new woodcutter's axe. All of it
 is library content: give your own tree props a *Gathering* section with the tool kind `axe` and a
 *stump* state to make them choppable.

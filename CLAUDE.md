@@ -136,14 +136,20 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
 - Pick sensible defaults instead of asking (Rust changes excepted, see *Content first*), and
   mention them in the summary. Ask only when a
   decision really is the user's (e.g. which of two incompatible behaviours they want).
-- **Branches:** follow AGENTS.md (GitHub Flow: `master` is the only long-lived branch). Before any
+- **Branches:** follow AGENTS.md (`master` is the only long-lived branch and holds what was
+  playtested; a version's features are collected on `develop`). Before any
   change: `git branch --show-current` and `git status`. Work on `feature/<name>` or
-  `bugfix/<name>` created from an up-to-date `master`; never commit to `master` directly — it is
-  protected on GitHub, so pushes to it are refused and everything goes through pull requests. The
+  `bugfix/<name>` created from an up-to-date `develop` (none yet: create it from `master` and push
+  it); never commit to `master` or `develop` directly — `master` is
+  protected on GitHub, so pushes to it are refused and it takes pull requests only. The
   user also commits and opens pull requests themselves, so fetch first and expect branches to
   have moved.
-- **Commit, push, open / merge pull requests only when asked.** "Merge" = push the branch,
-  `gh pr create --base master`, wait for CI (`gh pr checks --watch`), `gh pr merge --merge`, then
+- **Commit, push, open / merge pull requests only when asked.** "Merge" (a feature or fix) = run
+  the checks of *Verification* locally (CI does not run for it), `git checkout develop && git merge
+  --no-ff <branch> && git push`, delete the branch. `develop` itself goes into `master` only when
+  the user has playtested it and says so: `gh pr create --base master --head develop`, wait for CI
+  (a background loop over `gh pr view --json statusCheckRollup`: `gh pr checks --watch` returns at
+  once while no check is registered), `gh pr merge --merge`, then
   `git checkout master && git pull`. A release = `release/X.Y.Z` from `master` (SemVer: MINOR for
   features, PATCH for fixes) with the version bump + dated CHANGELOG section, PR into `master`,
   merge; the Release workflow tags and publishes the AppImage / Flatpak / Windows / macOS

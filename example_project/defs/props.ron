@@ -8071,4 +8071,26 @@
             step: "step_wood",
         )),
     ),
+    (
+        id: "bridge_span_long",
+        name: "Long plank bridge",
+        sprite: (
+            sheet: "bridge_span_long_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "bridge_span_long_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 14.0,
+            shape: Arch,
+            step: "step_wood",
+        )),
+    ),
 ]

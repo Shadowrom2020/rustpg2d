@@ -228,9 +228,10 @@ def railing(b, x0, x1, gy, prof, every=24.0, height=15.0, end_posts=True):
         if not end_posts and k in (0, n):
             continue
         x = x0 + (x1 - x0) * k / n
-        b.box(B(x - 1.4, gy - 1.4, prof(x) - 1.0), B(x + 1.4, gy + 1.4, prof(x) + height), grain="z", region=BEAM)
-    beam_along(b, x0, x1, gy, 2.2, 2.0, lambda x: prof(x) + height + 0.8)
-    beam_along(b, x0, x1, gy, 1.6, 1.6, lambda x: prof(x) + height * 0.5)
+        b.box(B(x - 2.0, gy - 2.0, prof(x) - 1.0), B(x + 2.0, gy + 2.0, prof(x) + height), grain="z", region=BEAM)
+    # (Rails thick enough to cast a shadow the sun's map keeps: thinner ones blurred away.)
+    beam_along(b, x0, x1, gy, 3.6, 3.2, lambda x: prof(x) + height + 1.2)
+    beam_along(b, x0, x1, gy, 2.8, 2.6, lambda x: prof(x) + height * 0.5)
 
 
 # ---- the pieces (running east; the footprint's middle at the origin) ----
@@ -260,9 +261,11 @@ def piece_deck_end(b):
 def piece_ramp(b):
     """The way up from the quay: planks rising from the ground at its back (-x) to the deck's top at its front,
     on a sill."""
-    prof = lambda x: max(0.5, TOP * (x + 16) / 32.0)
+    prof = lambda x: max(0.15, TOP * (x + 16) / 32.0)
     deck_run(b, -16, 16, -32, 32, prof, beam_h=3.0)
-    b.box(B(-19.0, -33.0, -1.0), B(-13.0, 33.0, 1.6), grain="y", region=BEAM)
+    # The lip at the foot: a bevelled board whose top rises out of the ground to the first plank (no hard edge on
+    # the paving).
+    b.box(B(-23.0, -33.0, -3.0), B(-15.0, 33.0, 0.5), grain="y", region=BEAM, tilt=(-15.0, 0.5, math.atan2(1.1, 8.0)))
     for y in (-32.8, 32.8):
         beam_along(b, -16, 16, y, 1.6, 3.0, prof, under=0.2, pieces=4)
 
@@ -298,6 +301,11 @@ def piece_span(b):
     span(b, 96.0, 10.0)
 
 
+def piece_span_long(b):
+    """The same bridge five tiles long over a stream of three or four: 160 px long, 14 px high in the middle."""
+    span(b, 160.0, 14.0)
+
+
 PIECES = {
     "pier_deck_3d": piece_deck,
     "pier_deck_end_3d": piece_deck_end,
@@ -306,6 +314,7 @@ PIECES = {
     "pier_bollard_3d": piece_bollard,
     "pier_railing_3d": piece_railing,
     "bridge_span_3d": piece_span,
+    "bridge_span_long_3d": piece_span_long,
 }
 
 

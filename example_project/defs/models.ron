@@ -31851,7 +31851,7 @@
         id: "pier_ramp_3d",
         name: "Pier ramp (3D)",
         file: "models/pier_ramp_3d.glb",
-        height: 15.85,
+        height: 15.98,
     ),
     (
         id: "pier_pile_3d",
@@ -31869,12 +31869,18 @@
         id: "pier_railing_3d",
         name: "Pier railing (3D)",
         file: "models/pier_railing_3d.glb",
-        height: 16.8,
+        height: 17.2,
     ),
     (
         id: "bridge_span_3d",
         name: "Plank bridge (3D)",
         file: "models/bridge_span_3d.glb",
-        height: 32.44,
+        height: 32.84,
+    ),
+    (
+        id: "bridge_span_long_3d",
+        name: "Long plank bridge (3D)",
+        file: "models/bridge_span_long_3d.glb",
+        height: 36.76,
     ),
 ]

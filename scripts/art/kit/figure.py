@@ -504,7 +504,7 @@ class Figure:
             for sg in (-1, 1):
                 i, j = rnd(c + sg * (3.2 if tusks else 3.6) * s_), rnd(3.5 * s_)
                 k0 = front.get((i, j), rnd(c))
-                self.horn(hd, cones, (i, j, k0 - 1.6), (sg * .30, .22, .95), (8.5 if tusks else 6.0) * s_, (2.0 if tusks else 2.1) * s_, color=IVORY, bend=(sg * .02, .20, -.07))
+                self.horn(hd, cones, (i, j, k0 - 1.6), (sg * .30, .22, .95), (6.4 if tusks else 6.0) * s_, (2.0 if tusks else 2.1) * s_, color=IVORY, bend=(sg * .03, .13, -.05))
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)

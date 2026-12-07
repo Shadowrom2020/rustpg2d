@@ -1938,9 +1938,11 @@ impl Game {
                 Some(i) => self.loaded.entities[i].body.facing = f,
             }
         }
+        // (From the hand that shoots or throws to the target's chest; past it on a miss.)
         if let Some(p) = &spec.projectile {
-            let h = self.ts() * 0.5;
-            self.fly_visual(from - vec2(0.0, h), to - vec2(0.0, h), p.clone());
+            let (hand, _) = self.body_points(who, spec.offhand);
+            let (_, chest) = self.body_points(target, false);
+            self.fly_visual(hand, chest, roll.hit, p.clone());
         }
         self.audio.play(&self.project.config.sfx.attack);
         // A thrown weapon leaves the hand and lands next to the target (hit or miss).

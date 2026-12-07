@@ -60,6 +60,7 @@ impl Game {
         out.put("journal", self.journal_status());
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
+        out.put("shots", self.shots_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
         out.put("minimap", self.minimap_status());
         out.put("travel", self.travel_status());

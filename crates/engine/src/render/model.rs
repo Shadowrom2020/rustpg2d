@@ -247,6 +247,13 @@ pub struct Cell {
     /// The head bone (the base of the head) in the cell, for portraits.
     pub head: Option<Vec2>,
     pub tips: Vec<(String, Vec2)>,
+    /// Where its hands are (right, left: a little past the wrist, where a grip is), a figure without hands at its
+    /// front at the chest's height (a rat's snout): world pixels from its feet at size 1 (x east, y up, z south).
+    /// What it shoots or casts leaves from there.
+    pub hands: [Vec3; 2],
+    /// Its chest (the spine's upper bone; without one the middle of its body at three fifths of its height), as
+    /// [`Cell::hands`]: where a shot at it goes.
+    pub chest: Vec3,
     /// The part of the cell the figure covers with what it wears and holds (cell pixels): a
     /// person stands in the middle of a roomy frame, a cow fills hers. Thumbnails show this part.
     pub drawn: Rect,
@@ -2362,6 +2369,9 @@ struct Posed {
     vertices: Vec<Vertex>,
     pieces: Vec<Mesh>,
     held: Vec<(Mesh, String, Vec3)>,
+    /// The hands (right, left) and the chest in the pose's space ([`Cell::hands`], [`Cell::chest`]).
+    hands: [Vec3; 2],
+    chest: Vec3,
     turn: Mat4,
     world: Vec<Mat4>,
     target: Vec3,
@@ -2554,7 +2564,24 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone] });
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
-    Posed { vertices, pieces, held, turn, world, target, parts: live }
+    let (hands, chest) = body_points(l, &world, turn, &vertices, &hands3);
+    Posed { vertices, pieces, held, hands, chest, turn, world, target, parts: live }
+}
+
+/// The hands and the chest of a pose ([`Cell::hands`], [`Cell::chest`]) in its space: `vertices` its body turned,
+/// `hands` the grips found.
+fn body_points(l: &Loaded, world: &[Mat4], turn: Mat4, vertices: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2]) -> ([Vec3; 2], Vec3) {
+    let (lo, hi) = vertices.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), v| (lo.min(v.position), hi.max(v.position)));
+    let (lo, hi) = if lo.x <= hi.x { (lo, hi) } else { (Vec3::ZERO, Vec3::Y * l.height) };
+    let chest = match l.back.and_then(|b| world.get(b.node)) {
+        Some(m) => turn.transform_point3(m.w_axis.truncate()),
+        None => vec3((lo.x + hi.x) / 2.0, lo.y + (hi.y - lo.y) * 0.6, (lo.z + hi.z) / 2.0),
+    };
+    // (No hands: in front of the chest, as far as the body reaches that way.)
+    let front = turn.transform_vector3(Vec3::Z).with_y(0.0).normalize_or(Vec3::Z);
+    let reach = vertices.iter().map(|v| (v.position - chest).dot(front)).fold(0.0f32, f32::max);
+    let ahead = chest + front * reach;
+    (hands.map(|h| h.map_or(ahead, |h| h.0)), chest)
 }
 
 /// The screen's right, its down and the direction back toward the camera, for a view `e`
@@ -2701,7 +2728,11 @@ fn cell_of(l: &Loaded, p: &Posed, s: &Shot) -> Cell {
     let (dlo, dhi) = ((s.flo + at).floor().max(Vec2::ZERO), (s.fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
     let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x - crop.x, dlo.y - crop.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, crop.w, crop.h) };
     let tips = p.held.iter().map(|(_, id, tip)| (id.clone(), to_px(*tip) + vec2(1.0, 1.0) - off)).collect();
-    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, drawn, px: PX * s.k, live: None }
+    // (The pose's space turned back to the world's, as the scene draws it, in world pixels.)
+    let world = Mat4::from_scale(Vec3::splat(l.def.height.max(4.0) / l.height)) * Mat4::from_rotation_y(-ISO_TURN);
+    let hands = p.hands.map(|h| world.transform_point3(h));
+    let chest = world.transform_point3(p.chest);
+    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, hands, chest, drawn, px: PX * s.k, live: None }
 }
 
 /// A camera drawing into a picture in its texture's own pixels (y down as sampled).
@@ -3067,7 +3098,7 @@ mod tests {
     fn pictures_go_oldest_first_past_their_memory() {
         let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32 };
         // A picture of 1024 x 1024 takes 4 MB.
-        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), drawn: Rect::default(), px: PX, live: None };
+        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
         let mut c = Cache::default();
         let most = PICTURES_MB / 4;
         for n in 0..most as u32 {

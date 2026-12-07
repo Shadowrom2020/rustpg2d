@@ -247,9 +247,6 @@ impl Body {
     }
 }
 
-/// Height above the ground (in tiles) that arrows and flying spell sprites travel at: they are
-/// drawn in depth order by the ground point below them.
-const FLIGHT_HEIGHT: f32 = 0.3;
 /// How see-through a prop is while it covers the hero, a companion or a foe (see `update_cover`).
 const COVER_ALPHA: f32 = 0.35;
 /// Seconds a prop takes to fade to see-through and back.
@@ -4387,13 +4384,12 @@ impl Game {
             let p = self.player.pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
-        let above_ground = ts * FLIGHT_HEIGHT;
+        // (What flies: in depth order by the ground point under it.)
         for (k, p) in self.projectiles.iter().enumerate() {
-            let g = p.ground_point(above_ground);
+            let g = p.ground_point();
             items.push((Drawn::Projectile(k), g, footprint(g, None)));
         }
-        for (k, pos) in self.flying_fx() {
-            let g = pos + vec2(0.0, above_ground);
+        for (k, g) in self.flying_fx() {
             items.push((Drawn::Fly(k), g, footprint(g, None)));
         }
         // Decorations sorted with everyone (those near the screen); flat ones lie on the ground.

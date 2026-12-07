@@ -170,10 +170,19 @@ impl Game {
         self.fight_log(format!("{name}: {}{slot_text}{dc}", crate::lang::tr(&d.name)));
         // The look: a projectile to the point, the impact there.
         let ts = self.ts();
-        let (from, to) = (self.who_pos(who) - vec2(0.0, ts * 0.5), feet_spot(point, ts) - vec2(0.0, ts * 0.5));
+        // (From the caster's hand to the chest of the one it is cast at, or to the ground, a deck's top, where an
+        // area's middle is.)
         let attack = d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. }));
         if let (Some(p), false) = (&d.visual.projectile, attack) {
-            self.fly_visual(from, to, p.clone());
+            let (hand, _) = self.body_points(who, false);
+            let to = match targets.first().filter(|t| d.area.is_none() && **t != who) {
+                Some(&t) => self.body_points(t, false).1,
+                None => {
+                    let g = feet_spot(point, ts);
+                    crate::runtime::combat::Aloft { ground: g, height: self.deck_height(g) }
+                }
+            };
+            self.fly_visual(hand, to, true, p.clone());
         }
         self.spell_impact(&d, feet_spot(point, ts));
         if !scroll {

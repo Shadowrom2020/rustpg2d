@@ -48,10 +48,10 @@ HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "ki
 REFERENCE_HEADS = {"10": "hero", "8": "halfling"}
 # The plain head of each build and sex (no race's ears, horns or tusks where there is one), that
 # its outfits, cloaks and wings are shaded against.
-PLAIN_HEADS = dict(dwarf_slim_m="dwarf", dwarf_slim_f="dwarf_f", dwarf_muscular_m="dwarf", dwarf_muscular_f="dwarf_f", slim_m="hero", slim_f="heroine", sturdy_m="hero", sturdy_f="heroine", muscular_m="hero", muscular_f="heroine", medium_m="hero", medium_f="heroine", dwarf_m="dwarf", dwarf_f="dwarf_f", small_m="halfling", small_f="halfling_f", large_m="giant", large_f="orc_f")
+PLAIN_HEADS = {f"{build}_{s}": plain for build in kit.BUILDS for s, plain in zip("mf", dict(medium=("hero", "heroine"), dwarf=("dwarf", "dwarf_f"), small=("halfling", "halfling_f"), large=("giant", "orc_f"))[kit.family(build)])}
 # How many faces each kind of smoothed model keeps, and a creature's; how far a creature's vertex
 # looks for its shade (its voxels; a figure's is smooth.REACH).
-FACES = dict(head=int(os.environ.get("KIT_HEAD_FACES", 6000)), outfit=8000, head_piece=5000, cloak=5000)
+FACES = dict(head=int(os.environ.get("KIT_HEAD_FACES", 1800)), outfit=8000, head_piece=5000, cloak=5000)
 CREATURE_FACES = 8000
 CREATURE_REACH = 7.0
 
@@ -105,6 +105,13 @@ def faces_of(name, creature):
     if name.startswith(("kit_cloak_", "kit_wings_")):
         return FACES["cloak"]
     return FACES["outfit"]
+
+
+def face_colours(face):
+    """The colours face.py draws on a head (smooth.py `face_paint`): a person's eyes, brows and lips; a goblin's, a troll's, a skull's and a dragon's own."""
+    F = kit.F
+    return {"goblin": [F.EYE, F.MOUTH, F.DRAGON_EYE, F.IVORY], "troll": [F.EYE, F.EYE_WHITE, F.MOUTH], "skull": [F.EYE], "dragon": [F.EYE, F.MOUTH, F.DRAGON_EYE]}.get(
+        face.get("race"), [F.MOUTH, F.LIP, F.EYE, F.EYE_WHITE, F.HAIR]) + [c["color"] for c in face.get("cones", [])]
 
 
 def tag_of(name):
@@ -203,7 +210,7 @@ def smooth(out, files, models, previous=None, full=False):
                 del job["reach"]
             if os.path.exists(f"{out}/.face/{name}.json"):
                 job["face"] = json.load(open(f"{out}/.face/{name}.json"))
-                job["face_min"] = float(os.environ.get("KIT_FACE_MIN", 0.16))
+                job["face_min"] = float(os.environ.get("KIT_FACE_MIN", 0.22))
             inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach"), "face": job.get("face"), "face_min": job.get("face_min")}, sort_keys=True), sha(f"{HERE}/face.py")]
             key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
@@ -287,12 +294,13 @@ def build(out, only=None, voxel=False, previous=None, full=False):
             os.makedirs(f"{out}/.face", exist_ok=True)
             if face:
                 json.dump(face, open(f"{out}/.face/{base}.json", "w"))
-                used = used + [kit.F.MOUTH, kit.F.LIP, kit.F.EYE, kit.F.EYE_WHITE, kit.F.HAIR]     # (what face.py draws on the smoothed head)
+                used = used + face_colours(face)     # (what face.py draws on the smoothed head)
             files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(used), **({"creature": True} if beast else {}))
         elif head:
             # A figure of the cast: it reuses a head's file, so that head's colours are its own.
             b, female, race = head
-            used = ["#%02x%02x%02x" % c for c in fig(b, female).body(**race).prims]
+            body = fig(b, female).body(**race)
+            used = ["#%02x%02x%02x" % c for c in body.prims] + face_colours(body.face)
         if beast:
             # A creature: its sculpt's rig fit, its size, and its colour as the feature's default.
             file, size, colors = beast

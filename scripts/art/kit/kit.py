@@ -9,17 +9,39 @@ FEMALE = dict(bulk=.88, rig=dict(legs=.97, torso=.96, arms=.95, shoulders=.86))
 # Proportions. Heads are 10 voxels except the small build's 8, so head pieces come in two sizes.
 BUILDS = {
     "medium": dict(),
-    # (STUDY, round 2) builds of the same skeleton and the same height: separate meshes, widths only. Pushed apart so they read at the game's size.
-    "slim": dict(bulk=.74, wide=.8, deep=.8, neckw=.9, bust=.85),
-    "sturdy": dict(bulk=1.18, wide=1.22, deep=1.3, belly=1.4, neckw=1.1, bust=1.1),
-    "muscular": dict(bulk=1.32, wide=.94, deep=1.12, chest=1.55, neckw=1.25, bust=.95),
     "dwarf": dict(face="dwarf", bulk=1.32, wide=1.24, deep=1.28, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
-    # (STUDY) builds on the dwarf's proportions
-    "dwarf_slim": dict(face="dwarf", bulk=1.12, wide=1.04, deep=1.06, bust=.85, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
-    "dwarf_muscular": dict(face="dwarf", bulk=1.5, wide=1.1, deep=1.28, chest=1.4, bust=.95, rig=dict(legs=.6, torso=.86, arms=.8, shoulders=1.14, hips=1.15)),
     "small": dict(bulk=.8, wide=.76, deep=.82, head=.8, rig=dict(legs=.54, torso=.6, arms=.57, shoulders=.7, hips=.72, neck=.7)),
     "large": dict(bulk=1.2, wide=1.16, deep=1.15, rig=dict(legs=1.06, torso=1.07, arms=1.05, shoulders=1.14, hips=1.06)),
 }
+# The proportions of a race's body (a skeleton and a height), and its builds on them: the same skeleton and height, separate meshes, widths
+# only. A build is `<family>_<kind>`; the family's own (average) build keeps its name (`medium`), so nothing built before is renamed.
+FAMILIES = list(BUILDS)
+KINDS = ("slim", "sturdy", "muscular")
+# What a kind changes (factors on the family's widths, so a dwarf's stocky frame stays stocky: `STRENGTH` softens them there), `chest` and
+# `belly` shape the torso, `neckw` the neck, `bust` a woman's.
+KIND_MODS = dict(slim=dict(bulk=.76, wide=.82, deep=.82, neckw=.9, bust=.85),
+                 sturdy=dict(bulk=1.18, wide=1.2, deep=1.28, belly=1.4, neckw=1.1, bust=1.1),
+                 muscular=dict(bulk=1.28, wide=.96, deep=1.1, chest=1.5, neckw=1.25, bust=.95))
+STRENGTH = dict(medium=1.0, dwarf=.6, small=1.0, large=.8)
+for _fam in FAMILIES:
+    for _kind in KINDS:
+        _b = {k: (dict(v) if isinstance(v, dict) else v) for k, v in BUILDS[_fam].items()}
+        for _k, _v in KIND_MODS[_kind].items():
+            if _k in ("bulk", "wide", "deep"):
+                _b[_k] = _b.get(_k, 1.0) * _v ** (1.0 if _kind == "slim" else STRENGTH[_fam])
+            elif _k in ("chest", "belly"):
+                _b[_k] = 1 + (_v - 1) * STRENGTH[_fam]
+            else:
+                _b[_k] = _v
+        _b["family"] = _fam
+        BUILDS[f"{_fam}_{_kind}"] = _b
+
+
+def family(build):
+    """The proportions a build is made on (`medium_slim` -> `medium`): its skeleton, so the clips and the head file are the family's."""
+    return BUILDS[build].get("family", build)
+
+
 SKINS = ["#f6d0b0", "#f2c49b", "#e8b88a", "#d09068", "#b5794c", "#8d5a3b", "#5a3a24"]
 HAIRS = ["#1e1612", "#3a2418", "#5d3a1a", "#8a5a2e", "#e0c060", "#d35400", "#c0392b", "#dedede", "#3b3b9e", "#2e8b57"]
 CLOTHS = ["#2f4f8f", "#8f2f2f", "#2f6f3f", "#6f4f2f", "#5f2f6f", "#c8a030", "#303038", "#d8d0c0", "#2f7f8f", "#b05a20"]
@@ -60,6 +82,11 @@ HEADS = {
     "imp": head("Imp", "small", race=dict(horns=True, tail=True), skins=[], skin="#a83a32", outfit="rags", playable=False),
     "kobold": head("Kobold", "small", race=dict(dragon=True, tail=True), skins=[], skin="#a8573a", outfit="rags", playable=False),
 }
+
+
+# The bodies the playable races use (their definitions' `bodies_male` / `bodies_female`: human, elf and half-elf, tiefling, dwarf, halfling and
+# gnome, half-orc, dragonborn): each also in the other builds, a figure `<body>_<kind>` on the same head file.
+PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "orc", "orc_f", "dragonborn", "dragonborn_f"]
 
 
 def cast(name, base, outfit="clothes", hair=None, beard=None, headwear=None, cloak=False, scale=1.0, **colors):
@@ -223,6 +250,8 @@ CLIP_FILE = "models/kit_clips.glb"
 OUTFIT_NAMES = dict(clothes="Clothes", leather_armor="Leather armour", chain_mail="Chain mail", plate_armor="Plate armour", robe="Robe", apron="Apron", smith_apron="Smith's apron", dress="Dress",
                     tabard="Tabard", doublet="Doublet", rags="Rags", loincloth="Loincloth", bones="Bones")
 # Outfits not built for every build and sex: style -> (builds or None = all, sexes or None = both).
+ONLY_AVERAGE = ("loincloth", "bones")           # (not built in the other builds: they are the monsters' and the skeletons')
+VARIANTS = [b for b in BUILDS if b not in FAMILIES]
 OUTFIT_ONLY = dict(dress=(None, (True,)), loincloth=(("medium", "large"), None), bones=(("medium",), None))
 HEADWEAR_NAMES = dict(helmet="Helmet", hood="Hood", straw_hat="Straw hat", chef_hat="Baker's hat", wizard_hat="Wizard's hat")
 
@@ -408,6 +437,10 @@ def figures():
     out = {}
     for fid, h in HEADS.items():
         out[fid] = dict(h, base=fid)
+    for fid in PLAYABLE_BODIES:
+        for kind in KINDS:
+            h = HEADS[fid]
+            out[f"{fid}_{kind}"] = dict(h, name=f"{h['name']} ({kind})", base=fid, build=f"{family(h['build'])}_{kind}")
     for fid, c in CAST.items():
         h = HEADS[c["base"]]
         colors = {k.rstrip("_"): v for k, v in c["colors"].items()}
@@ -440,7 +473,7 @@ def everything():
             parts += [f"kit_{f['headwear']}_{n}"] if f["headwear"] else []
         parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
-        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(build, female), clips.SWEEP_FPS), ("die", clips.die_name(build, female, bool(f["race"].get("tail"))), clips.DIE_FPS)]], parts=parts,
+        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(family(build), female), clips.SWEEP_FPS), ("die", clips.die_name(family(build), female, bool(f["race"].get("tail"))), clips.DIE_FPS)]], parts=parts,
                  _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY, F.LIP], f["skins"] if f["base"] == fid else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))
@@ -455,7 +488,7 @@ def everything():
             fits = [fid for fid, f in people.items() if f["build"] == build and f["female"] == female]
             for style, label in OUTFIT_NAMES.items():
                 builds, sexes = OUTFIT_ONLY.get(style, (None, None))
-                if (builds and build not in builds) or (sexes and female not in sexes):
+                if (builds and family(build) not in builds) or (sexes and female not in sexes) or (build in VARIANTS and style in ONLY_AVERAGE):
                     continue
                 d = dict(id=f"kit_{style}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="outfit", style=style, fits=fits),
                          _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)])
@@ -463,7 +496,7 @@ def everything():
                 out.append((d["id"], make, d))
             d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=fits), _features=[])
             out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))
-            for kind, label in (("feather", "Feathered wings"), ("bat", "Bat wings")):
+            for kind, label in (("feather", "Feathered wings"), ("bat", "Bat wings")) if build not in VARIANTS else ():
                 d = dict(id=f"kit_wings_{kind}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="cloak", style=f"wings_{kind}", fits=fits), _features=[("wings", [F.WING, F.WING_DARK], None, None)])
                 out.append((d["id"], (lambda b=build, s=female, k=kind: fig(b, s).wings(k)), d))
     for n, fits in sorted(heads.items()):

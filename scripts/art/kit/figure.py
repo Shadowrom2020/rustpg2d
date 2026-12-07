@@ -7,8 +7,6 @@ voxels to a pixel of the drawn figure at the game's usual size, so a face, hands
 (see README.md). The shapes are round: limbs, the neck and the torso's rows are circles and
 ellipses of unrounded widths, the head a rounded box with a dome and a narrower jaw; hair, beards
 and hats are shells grown from the head's own shape."""
-import os
-
 import numpy as np
 
 from kitlib import X, Y, Z, Mesh, Rig, Vox, frame, norm, rgb
@@ -70,34 +68,21 @@ def ell(i, k, ci, ck, ri, rk, p=2.0):
 
 TH = R                            # how thick shells are (hair, pauldrons, cuffs): 0.045 units
 
-# ---------------------------------------------------------------- the head styles (STUDY): half widths and front / back reach by height
-# (0 = chin, 1 = crown), in half heads; "0" is today's head.
+# ---------------------------------------------------------------- the head: half widths and front / back reach by height
+# (0 = chin, 1 = crown), in half heads. The cranium (above the cheekbones) is the same for every sex and race, so hair and hats fit all.
 _HW_B = [(0, .22), (.05, .32), (.12, .48), (.20, .62), (.30, .73), (.40, .79), (.50, .81), (.60, .82), (.75, .80), (.88, .70), (.96, .48), (1, .18)]
 _ZF_B = [(0, .28), (.04, .52), (.10, .70), (.16, .76), (.24, .79), (.34, .83), (.44, .86), (.54, .88), (.62, .89), (.72, .88), (.82, .83), (.91, .70), (.97, .45), (1, .2)]
 _ZB_B = [(0, .0), (.10, -.12), (.18, -.30), (.28, -.55), (.40, -.74), (.52, -.85), (.62, -.88), (.72, -.85), (.84, -.74), (.93, -.52), (1, -.18)]
-
-STYLES = {
-    # A: today's wide skull, with a jaw, a chin and the face made again.
-    "A": dict(hw=[(t, v * (1.22 if t > .3 else 1.22 - (.3 - t) * .5)) for t, v in _HW_B], zf=_ZF_B, zb=_ZB_B, face=.9),
-    # B: a longer, narrower skull: cheekbones, a brow ridge, a jaw and a chin.
-    "B": dict(hw=_HW_B, zf=_ZF_B, zb=_ZB_B, face=1.0),
-    # C: B a little fuller, the face bigger and simpler so it reads at the game's size.
-    "C": dict(hw=[(t, v * 1.07) for t, v in _HW_B], zf=_ZF_B, zb=_ZB_B, face=1.15),
-}
-# D (round 2): C's cranium (everything above the cheekbones is the same), a wider and rounder jaw that carries down to a broad chin.
-_HW_D = [(0, .20), (.04, .38), (.10, .55), (.18, .70), (.28, .82), (.40, .86)] + [(t, v * 1.07) for t, v in _HW_B if t >= .5]
-_ZF_D = [(0, .30), (.04, .58), (.10, .76), (.16, .81), (.24, .83), (.34, .86), (.44, .88)] + [(t, v) for t, v in _ZF_B if t >= .54]
-STYLES["D"] = dict(hw=_HW_D, zf=_ZF_D, zb=_ZB_B, face=1.15)
-# E (round 3): D's skull, nose, jaw and chin; no painted voxels: the eyes, brows and mouth are drawn on the finished mesh (face.py, smooth.py).
-STYLES["E"] = STYLES["D"]
+HEAD = dict(hw=[(0, .23), (.04, .37), (.10, .52), (.18, .66), (.28, .78), (.40, .85)] + [(.5, .89), (.6, .90), (.7, .88), (.78, .83), (.85, .75), (.91, .64), (.95, .52), (.98, .36), (1, .2)],
+            zf=[(0, .36), (.03, .60), (.07, .73), (.12, .79), (.18, .82), (.26, .84), (.36, .86), (.46, .88)] + [(t, v) for t, v in _ZF_B if t >= .54],
+            zb=_ZB_B, face=1.15)
+BUST = 1.22                          # (a woman's bust: a fifth larger than the study's, so the difference shows at the game's size)
 LIP = "#d99a78"                        # (a lip's shade, with MOUTH and BELLY one of the skin feature's shades)
-SEX_F_D = dict(jaw=.95, chin=.95, nose=.85, brow=.5, lips=1.1, cheek=1.1, ear=.8)
-SEX_F = dict(jaw=.93, chin=.88, nose=.8, brow=.45, lips=1.25, cheek=1.1, ear=.8)
-RACE_FACE = dict(elf=dict(jaw=.92, chin=.9, nose=.85, brow=.7, cheek=1.2), orc=dict(jaw=1.2, chin=1.25, nose=.9, nosew=1.5, brow=1.7),
-                 dwarf=dict(jaw=1.15, chin=1.3, nose=1.25, nosew=1.4, brow=1.5))
-RACE_FACE_D = dict(elf=dict(jaw=.93, chin=.92, nose=.9, brow=.75, cheek=1.15), orc=dict(jaw=1.2, chin=1.2, nose=1.15, nosew=1.6, brow=1.6, cheek=1.1),
-                   dwarf=dict(jaw=1.12, chin=1.15, nose=1.2, nosew=1.3, brow=1.6, cheek=1.1))
-HEAD_STYLE = os.environ.get("KIT_HEAD", "0")
+SEX_F = dict(jaw=.95, chin=.95, nose=.85, brow=.5, lips=1.1, cheek=1.1, ear=.8)
+RACE_FACE = dict(elf=dict(jaw=.93, chin=.92, nose=.9, brow=.75, cheek=1.15), orc=dict(jaw=1.2, chin=1.2, nose=1.15, nosew=1.6, brow=1.6, cheek=1.1),
+                 dwarf=dict(jaw=1.12, chin=1.15, nose=1.2, nosew=1.3, brow=1.6, cheek=1.1),
+                 goblin=dict(jaw=.9, chin=.9, nose=1.7, nosew=1.1, brow=1.4, cheek=1.0), troll=dict(jaw=1.3, chin=1.35, nose=1.5, nosew=1.5, brow=2.0, cheek=1.0),
+                 skull=dict(jaw=.85, chin=.8, nose=.5, brow=1.2, cheek=.7))
 
 # ---------------------------------------------------------------- outfits: colours by zone
 
@@ -190,7 +175,6 @@ class Figure:
         self.lw = rnd(3 * bulk * R)
         self.hn = rnd(5.5 * build.get("head", 1.0) * R)        # (round heads a little larger than the first boxy ones)
         self._heads = {}
-        self.style = HEAD_STYLE
         self._torso = None
 
     # ---------------------------------------------------------------- shared layout
@@ -282,8 +266,7 @@ class Figure:
     def mods(self, shape=None):
         """How much a face differs from the plain human man's (STUDY): by sex, by the build's own `face` and by a race's `shape`."""
         m = dict(jaw=1.0, chin=1.0, nose=1.0, nosew=1.0, brow=1.0, lips=1.0, cheek=1.0, ear=1.0, eye=1.0)
-        rf = RACE_FACE_D if self.style in ("D", "E") else RACE_FACE
-        for part in ((SEX_F_D if self.style in ("D", "E") else SEX_F) if self.b.get("female") else {}, rf.get(self.b.get("face"), {}), rf.get(shape, {})):
+        for part in (SEX_F if self.b.get("female") else {}, RACE_FACE.get(self.b.get("face"), {}), RACE_FACE.get(shape, {})):
             for kk, vv in part.items():
                 m[kk] *= vv
         return m
@@ -291,8 +274,7 @@ class Figure:
     def profile(self, y, shape=None, straight=False):
         """The head's cross-section at height y (0 = chin, 1 = crown): half width, front and back reach (in half heads) and the
         corner exponent. The cranium (above the cheekbones) is the same for every sex and race, so hair and hats made on one fit all."""
-        st = STYLES[self.style]
-        hw, zf, zb = interp(st["hw"], y), interp(st["zf"], y), interp(st["zb"], y)
+        hw, zf, zb = interp(HEAD["hw"], y), interp(HEAD["zf"], y), interp(HEAD["zb"], y)
         low = max(0.0, min(1.0, (.46 - y) / .26))
         low = low * low * (3 - 2 * low)
         if not straight:
@@ -300,18 +282,14 @@ class Figure:
             hw *= 1 + (m["jaw"] - 1) * low
             lowc = max(0.0, min(1.0, (.26 - y) / .2))
             zf += (m["chin"] - 1) * .12 * lowc * lowc * (3 - 2 * lowc)
-        if self.style in ("D", "E"):
-            # (a rounder corner towards the chin, so the jaw carries down to it without a point or a box)
-            rd = max(0.0, min(1.0, (y - .03) / .2))
-            return hw, zf, zb, 2.3 + .45 * low * rd * rd * (3 - 2 * rd)
-        return hw, zf, zb, 2.3 + .8 * low
+        # (a rounder corner towards the chin, so the jaw carries down to it without a point or a box)
+        rd = max(0.0, min(1.0, (y - .03) / .2))
+        return hw, zf, zb, 2.3 - .3 * low * rd * rd * (3 - 2 * rd)
 
     def head_inside(self, i, j, k, grow=0.0, straight=False, shape=None):
         """Is cell (i, j, k) of the head's block inside the head grown by `grow` voxels? `straight`: no jaw (hair hanging at the
         back and sides)."""
         n = self.hn
-        if self.style == "0":
-            return self.old_inside(i, j, k, grow, straight)
         c = (n - 1) / 2
         y = (j + .5) / n
         shrink = 1.0
@@ -325,7 +303,7 @@ class Figure:
         hw, zf, zb, p = self.profile(min(1.0, max(0.0, y)) if not straight else min(1.0, max(.5, y)), shape, straight)
         h = n / 2
         u, w = i - c, k - c
-        if straight and self.style in ("D", "E"):
+        if straight:
             hw *= .8 + .2 * min(1.0, max(0.0, y) / .5)             # hair hangs a little in towards the jaw: no dark wedge beside the cheek
         r = (zf if w >= 0 else -zb) * h + grow
         ru = (hw * h + grow) * shrink
@@ -333,26 +311,6 @@ class Figure:
         if ru <= 0 or r <= 0:
             return False
         return abs(u / ru) ** p + abs(w / r) ** p <= 1.0
-
-    def old_inside(self, i, j, k, grow=0.0, straight=False):
-        """Today's head: a rounded box with a dome above 58 % of its height and a jaw narrowing below 42 %."""
-        n = self.hn
-        c = (n - 1) / 2
-        h = n / 2 + grow
-        y = (j + .5) / (n + grow)
-        a = b = 1.0
-        if y > .58:
-            s = max(0.0, 1 - ((y - .58) / .44) ** 2)
-            if s <= 0:
-                return False
-            a = b = s ** .5
-        if y < .42 and not straight:
-            t = (.42 - y) / .42
-            if t > 1:
-                return False
-            a *= 1 - .32 * t ** 1.4
-            b *= 1 - .12 * t
-        return abs((i - c) / (h * a)) ** self.P + abs((k - c) / (h * b)) ** self.P <= 1.0
 
     def blob(self, v, cu, jf, wf, ru, rj, rw, add=True, col=SKIN, mirror=True):
         """An ellipsoid added to (or cut from) the head's cells: centre `cu` cells off the middle, row `jf`, depth `wf` (cell units
@@ -371,91 +329,12 @@ class Figure:
                                 v.cells.pop((i, j, k), None)
 
     def relief(self, v, shape):
-        if self.style == "E":
-            return self.relief_e(v, shape)
-        if self.style in ("D", "E"):
-            return self.relief_d(v, shape)
-        return self.relief_c(v, shape)
-
-    def relief_c(self, v, shape):
-        """The face's shape on the skull: nose, lips, chin, brow ridge, cheekbones, eye sockets (cells added and cut)."""
-        n = self.hn
-        s = n / 22
-        c = (n - 1) / 2
-        m = self.mods(shape)
-        fm = STYLES[self.style].get("face", 1.0)
-
-        def zfm(jf):
-            return self.profile(min(1.0, max(0.0, (jf * s + .5) / n)), shape)[1] * n / 2
-
-        def zs(cu, jf):
-            # the front of the skull `cu` cells off the middle at row `jf`: where the surface is, so a feature sits on it
-            hw, zf, _, p = self.profile(min(1.0, max(0.0, (jf * s + .5) / n)), shape)
-            hw, zf = hw * n / 2, zf * n / 2
-            return zf * max(0.0, 1 - (abs(cu * s) / hw) ** p) ** (1 / p) if hw > 0 else 0.0
-
-        def B(cu, jf, off, ru, rj, rw, add=True):
-            self.blob(v, cu * s, jf * s, zs(cu, jf) + off * s, max(.6, ru * s), max(.6, rj * s), max(.6, rw * s), add)
-        nose, nw, brow, lips, chin = m["nose"] * fm * .9, m["nosew"], m["brow"] * fm, m["lips"], m["chin"]
-        cw = m["jaw"] ** .8
-        B(0, 9.4, .2, 1.4 * nw ** .5, 3.4, 1.7 * nose + .3)                      # the bridge
-        B(0, 7.3, .8 * nose, 1.9 * nw, 1.5, 1.8 * nose)                        # the tip
-        B(2.1 * nw, 7.0, .1, 1.4, 1.5, 1.6 * nose ** .5)                        # the wings
-        B(0, 5.5, .1, 3.1, .9, 1.1 * lips)                                      # the upper lip
-        B(0, 3.6, .1, 2.6, 1.1, 1.2 * lips)                                     # the lower lip
-        B(0, 1.9, .0, 2.8 * cw, 1.6, 1.5 * chin)                                # the chin
-        B(3.4, 13.0, .0, 3.4, 1.3, 1.4 * brow)                                  # the brow ridge
-        B(0, 13.1, .0, 2.0, 1.4, 1.3 * brow)
-        B(6.2, 8.6, -2.6, 2.4, 2.0, 2.6 * m["cheek"])                           # the cheekbones
-        B(4.0, 10.7, 1.0, 3.0, 2.1, 2.1, add=False)                             # the eye sockets
-
-    def paint_face(self, v, hd, shape):
-        if self.style == "E":
-            return                                                  # (drawn after the smoothing: face.py)
-        if self.style in ("D", "E"):
-            return self.paint_face_d(v, hd, shape)
-        return self.paint_face_c(v, hd, shape)
-
-    def paint_face_c(self, v, hd, shape):
-        """Eyes, brows and the mouth, painted on the shape (colours only: they survive the smoothing)."""
-        n, front, e, ew = hd["n"], hd["front"], hd["eye"], hd["ew"]
-        s = n / 22
-        m = self.mods(shape)
-
-        def paint(i, j, color, d=0):
-            k = front.get((i, j))
-            if k is not None:
-                v.set(i, j, k - d, color)
-        for i0 in (hd["l0"], hd["r0"]):
-            for x in range(ew):
-                iris = 0 < x < ew - 1
-                paint(i0 + x, e + 2, EYE if self.b.get("female") else MOUTH)    # the lid (a woman's: a dark lash line)
-                paint(i0 + x, e + 1, EYE if iris else EYE_WHITE)
-                if iris:
-                    paint(i0 + x, e, EYE)
-            # the brow: a band in the hair's colour on the ridge, from over the eye's inner corner outwards
-            rb = rnd(13 * s)
-            inner = (1 if i0 == hd["l0"] else -1)
-            for x in range(ew):
-                i = i0 + x
-                paint(i, rb, HAIR)
-                if m["brow"] > 1.3:
-                    paint(i, rb + 1, HAIR)
-        mid = n // 2
-        mo = hd["mouth"]
-        for i in range(mid - rnd(3 * s), n - (mid - rnd(3 * s))):
-            k = front.get((i, mo))
-            if k is not None:
-                v.cells.pop((i, mo, k), None)                    # a crease (the shade baked into it draws the mouth)
-
-
-    def relief_d(self, v, shape):
-        """Round 2's face: broad, shallow forms (the smoothing takes 1-voxel details away) and paint on them. A nose narrower than the gap
+        """The face's shape (no painted voxels: the eyes, brows and mouth are drawn on the finished mesh, face.py): broad, shallow forms (the smoothing takes 1-voxel details away) and paint on them. A nose narrower than the gap
         between the eyes, calm lips flush with the face, a broad round chin the jaw carries down to, a soft brow and cheeks."""
         n = self.hn
         s = n / 22
         m = self.mods(shape)
-        fm = STYLES[self.style].get("face", 1.0)
+        fm = HEAD["face"]
 
         def zs(cu, jf):
             hw, zf, _, p = self.profile(min(1.0, max(0.0, (jf * s + .5) / n)), shape)
@@ -469,80 +348,18 @@ class Figure:
         B(0, 10.0, .3, 1.2 * nw ** .5, 2.8, 1.9 * nose + .2)                     # the bridge: a narrow ridge
         B(0, 7.4, 1.6 * nose, 1.6 * nw ** .7, 1.7, 2.1 * nose)                   # the tip
         B(1.2 * nw ** .5, 6.9, .6, .8, 1.2, 1.4 * nose ** .5)                    # the wings (the nostrils' sides)
-        B(0, 4.2, .1, 4.6, 2.4, 1.0 * lips)                                     # the mouth's pad: both lips as one broad, shallow form
-        B(0, 5.8, .6, 2.6, .8, 1.0 * lips)                                       # a soft upper lip
-        B(0, 2.7, .8, 2.8, 1.0, 1.2 * lips)                                      # a soft lower lip (calm, not a pout)
-        B(0, 1.9, .9, 4.0 * cw, 2.0, 1.6 * chin)                                 # the chin: broad and round
-        B(3.6, 12.9, .0, 3.4, 1.3, 1.3 * brow)                                   # the brow ridge
-        B(0, 13.0, .0, 2.0, 1.3, 1.2 * brow)
-        B(6.4, 8.4, -2.4, 2.4, 2.0, 2.4 * m["cheek"])                            # the cheekbones
-        B(4.4, 10.7, 1.0, 3.2, 2.1, 2.0, add=False)                              # the eye sockets
-
-
-    def relief_e(self, v, shape):
-        """Round 3's face (no painted voxels: the eyes, brows and mouth are drawn on the finished mesh, face.py). Round 2's forms: broad, shallow forms (the smoothing takes 1-voxel details away) and paint on them. A nose narrower than the gap
-        between the eyes, calm lips flush with the face, a broad round chin the jaw carries down to, a soft brow and cheeks."""
-        n = self.hn
-        s = n / 22
-        m = self.mods(shape)
-        fm = STYLES[self.style].get("face", 1.0)
-
-        def zs(cu, jf):
-            hw, zf, _, p = self.profile(min(1.0, max(0.0, (jf * s + .5) / n)), shape)
-            hw, zf = hw * n / 2, zf * n / 2
-            return zf * max(0.0, 1 - (abs(cu * s) / hw) ** p) ** (1 / p) if hw > 0 else 0.0
-
-        def B(cu, jf, off, ru, rj, rw, add=True):
-            self.blob(v, cu * s, jf * s, zs(cu, jf) + off * s, max(.6, ru * s), max(.6, rj * s), max(.6, rw * s), add)
-        nose, nw, brow, lips, chin = m["nose"] * fm * .9, m["nosew"], m["brow"] * fm, m["lips"], m["chin"]
-        cw = m["jaw"] ** .8
-        B(0, 10.0, .3, 1.2 * nw ** .5, 2.8, 1.9 * nose + .2)                     # the bridge: a narrow ridge
-        B(0, 7.4, 1.6 * nose, 1.6 * nw ** .7, 1.7, 2.1 * nose)                   # the tip
-        B(1.2 * nw ** .5, 6.9, .6, .8, 1.2, 1.4 * nose ** .5)                    # the wings (the nostrils' sides)
-        B(0, 4.3, -.1, 4.4, 2.6, .5 * lips)                                     # a shallow swell under the nose, where the mouth is drawn
-        B(0, 5.3, .9, 3.4, 1.2, 1.0 * lips)                                      # the upper lip: a gentle mound, a little over the lower
-        B(0, 3.4, .7, 3.3, 1.3, .9 * lips)                                      # the lower lip, a little behind it
+        if shape != "skull":
+            B(0, 4.3, -.1, 4.4, 2.6, .5 * lips)                                 # a shallow swell under the nose, where the mouth is drawn
+            B(0, 5.3, 1.2, 3.4, 1.3, 1.3 * lips)                                  # the upper lip: a gentle mound, a little over the lower
+            B(0, 3.4, 1.0, 3.3, 1.4, 1.2 * lips)                                  # the lower lip, a little behind it
         B(0, 2.3, .1, 3.8 * cw, 2.6, 1.3 * chin)                                # the chin: broad and round
         B(3.4, 12.9, .0, 3.0, 1.3, 1.05 * brow)                                  # the brow ridge
         B(0, 13.0, .0, 2.2, 1.3, 1.0 * brow)
         B(6.4, 8.4, -2.4, 2.4, 2.0, 2.4 * m["cheek"])                            # the cheekbones
         B(4.4, 10.7, 1.0, 3.2, 2.1, 2.0, add=False)                              # the eye sockets
-
-    def paint_face_d(self, v, hd, shape):
-        """Eyes (a lid line, whites at both ends, a dark iris), brows, nostrils and a calm closed mouth, painted on the shape."""
-        n, front, e, ew = hd["n"], hd["front"], hd["eye"], hd["ew"]
-        s = n / 22
-        m = self.mods(shape)
-        fem = self.b.get("female")
-
-        def paint(i, j, color):
-            # (two layers deep: a stair in the surface would show the neighbour's unpainted side)
-            k = front.get((i, j))
-            if k is not None:
-                v.set(i, j, k, color)
-                if (i, j, k - 1) in v.cells:
-                    v.set(i, j, k - 1, color)
-        for i0 in (hd["l0"], hd["r0"]):
-            for x in range(ew):
-                iris = 0 < x < ew - 1
-                paint(i0 + x, e + 2, EYE if fem else MOUTH)                      # the lid (a woman's: a dark lash line)
-                paint(i0 + x, e + 1, EYE if iris else EYE_WHITE)
-                if iris:
-                    paint(i0 + x, e, EYE)
-            if fem:
-                paint(i0 + (0 if i0 == hd["r0"] else ew - 1), e + 2, EYE)            # a lash flick at the outer corner
-            rb = rnd(13 * s)
-            for x in range(ew):
-                paint(i0 + x, rb, HAIR)
-                if m["brow"] > 1.3:
-                    paint(i0 + x, rb + 1, HAIR)
-        mid = n // 2
-        c = (n - 1) / 2
-        # the mouth: a closed line (shorter on a woman) with a shade of the lower lip under its middle
-        half = (2.6 if fem else 3.0) * s
-        mj = hd["mouth"]
-        for i in range(rnd(c - half + .5), rnd(c + half + .5)):
-            paint(i, mj, MOUTH)
+        if shape == "skull":
+            B(4.4, 11.0, .6, 3.5, 3.0, 3.4, add=False)                           # deeper sockets,
+            B(0, 7.4, .2, 1.3, 1.7, 2.8, add=False)                              # a nose hole
 
     def face_spec(self, hd, shape):
         """What face.py needs to draw this head's face on the finished mesh: the head's block in model units and the places of the
@@ -550,7 +367,7 @@ class Figure:
         H = self.rig.p("Head")
         n = hd["n"]
         return dict(n=n, V=V, o=[float(H[0] - n * V / 2), float(H[1] - .03)], fem=bool(self.b.get("female")), race=shape or self.b.get("face"),
-                    brow=float(self.mods(shape)["brow"]), lips=float(self.mods(shape)["lips"]), eye_u=n / 2 - (hd["l0"] + hd["ew"] / 2), eye_v=hd["eye"] + 1.4, mouth_v=hd["mouth"] + .35)
+                    brow=float(self.mods(shape)["brow"]), lips=float(self.mods(shape)["lips"]), eye_u=(n / 2 - (hd["l0"] + hd["ew"] / 2)) * (.9 if self.b.get("female") else 1.0), eye_v=hd["eye"] + 1.4, mouth_v=hd["mouth"] + .35)
 
     def head(self, shape=None, plain=False):
         """The head's own voxels (a block on the Head bone) and its face's measures. `plain`: no face relief (a dragon's, whose snout is its face)."""
@@ -564,51 +381,41 @@ class Figure:
                     for k in range(n):
                         if self.head_inside(i, j, k, shape=shape):
                             v.set(i, j, k, SKIN)
-            if self.style != "0" and not plain:
+            if not plain:
                 self.relief(v, shape)
             front = {}
             for (i, j, k) in v.cells:
                 front[(i, j)] = max(k, front.get((i, j), k))
-            if self.style == "0":
-                e = rnd(n * .5)
-                ew, eh, gap = max(1, rnd(R * .9)), max(1, rnd(R * .75)), u(1)
-                l0 = n // 2 - (gap + 1) // 2 - ew if n % 2 else n // 2 - gap // 2 - ew
-                mouth = e - u(1.25)
-            else:
-                s = n / 22
-                e, ew, eh = rnd(10 * s), max(2, rnd(4 * s)), 3
-                l0 = rnd((n - 1) / 2 - 5.5 * s)
-                mouth = rnd(5 * s)
-                if self.style in ("D", "E") and not plain:
-                    ew = max(3, rnd(5 * s))
-                    l0 = rnd((n - 2 * ew - 4 * s) / 2)
-                    e, mouth = rnd(10 * s), rnd(4.2 * s)
+            s = n / 22
+            e, ew, eh = rnd(10 * s), max(2, rnd(4 * s)), 3
+            l0 = rnd((n - 1) / 2 - 5.5 * s)
+            mouth = rnd(5 * s)
+            if not plain:
+                ew = max(3, rnd(5 * s))
+                l0 = rnd((n - 2 * ew - 4 * s) / 2)
+                e, mouth = rnd(10 * s), rnd(4.2 * s)
             self._heads[key] = dict(v=v, n=n, cc=max(1, n // 5), eye=e, ew=ew, eh=eh, l0=l0, r0=n - l0 - ew, mouth=mouth, front=front)
         return self._heads[key]
 
-    def horn(self, v, start, d, length, r0, color=HORN, bend=(0.0, 0.0, 0.0)):
-        """A horn from cell `start` along direction `d` (bending by `bend` a voxel), `length`
-        voxels long, `r0` thick at its root and pointed."""
+    def horn(self, hd, cones, start, d, length, r0, color=HORN, bend=(0.0, 0.0, 0.0)):
+        """A horn (or a tusk, a spike) as a tube for the finished mesh (smooth.py `add_cones`: voxels this thin would be melted): from cell
+        `start` along direction `d` (bending by `bend` a voxel at a time), `length` voxels long, `r0` thick at its root and pointed."""
         p, d = np.array(start, float), norm(np.asarray(d, float))
-        steps = max(1, rnd(length))
-        for s in range(steps):
-            r = max(.6, r0 * (1 - s / steps))
-            lo, hi = np.floor(p - r).astype(int), np.ceil(p + r).astype(int)
-            for i in range(lo[0], hi[0] + 1):
-                for j in range(lo[1], hi[1] + 1):
-                    for k in range(lo[2], hi[2] + 1):
-                        if (i - p[0]) ** 2 + (j - p[1]) ** 2 + (k - p[2]) ** 2 <= r * r:
-                            v.set(i, j, k, color)
+        steps = max(2, rnd(length))
+        path, radii = [], []
+        for s in range(steps + 1):
+            path.append([float(x) for x in hd["v"].o + V * (p + .5)])
+            radii.append(float(r0 * (1 - s / steps) * V))
             p = p + d
             d = norm(d + np.asarray(bend, float))
+        cones.append(dict(path=path, radii=radii, color=color))
 
     # ---------------------------------------------------------------- pieces
     def body(self, ears=False, tusks=False, dragon=False, tail=False, horns=False, goblin=False, troll=False, skull=False):
-        """The head and neck, with what a race adds to them: a face (brows, eyes set in with their
-        whites, a nose, a mouth, ears), a goblin's big yellow eyes and long ears, a dragon's snout,
-        a skull."""
+        """The head and neck, with what a race adds to them: the face's shape (a nose, lips, a chin, brows, ears; its eyes, brows and mouth are
+        drawn on the finished mesh, face.py), a goblin's long ears, tusks, a dragon's snout and horns, a skull."""
         m = Mesh(self.rig)
-        shape = "elf" if ears else "orc" if tusks else None
+        shape = "elf" if ears else "orc" if tusks else "goblin" if goblin else "troll" if troll else "skull" if skull else "dragon" if dragon else None
         hd = self.head(shape, plain=dragon)
         v, n, e, ew, eh, mo = Vox.like(hd["v"]), hd["n"], hd["eye"], hd["ew"], hd["eh"], hd["mouth"]
         v.cells = dict(hd["v"].cells)
@@ -617,29 +424,10 @@ class Figure:
         mid = n // 2
         c = (n - 1) / 2
 
-        def sink(i, j, color, d=1):
-            # The front cell taken away (`d` deep), the one behind coloured: an eye or a mouth set in.
-            k = front.get((i, j))
-            if k is None:
-                return
-            for s in range(d):
-                v.cells.pop((i, j, k - s), None)
-            v.set(i, j, k - d, color)
-
-        def out(i, j, color, d=1):
-            k = front.get((i, j))
-            if k is None:
-                return
-            for s in range(1, d + 1):
-                v.set(i, j, k + s, color)
-
-        def paint(i, j, color):
-            k = front.get((i, j))
-            if k is not None:
-                v.set(i, j, k, color)
         nose = [mid - 1, mid] if n % 2 == 0 else [mid]
+        cones = []
         if dragon:
-            # A snout from the lower face, its lower jaw lighter; eyes at the sides above it; horns
+            # A snout from the lower face, its lower jaw lighter (the eyes, nostrils and the mouth's seam are drawn on the finished mesh, face.py); horns
             # swept back from the brow and a ridge over the skull.
             a, b = u(1), n - u(1)
             long = u(3.5)
@@ -649,94 +437,27 @@ class Figure:
                     for k in range(rnd(c), n + long - (1 if edge < u(.5) else 0) - (1 if j >= u(3) - u(.5) else 0)):
                         if (i, j, k) not in v.cells:
                             v.set(i, j, k, BELLY if j < u(1) + u(.75) else SKIN)
-            for i0 in (u(.5), n - u(.5) - ew):
-                for i in range(i0, i0 + ew):
-                    for j in range(u(3), u(3) + eh):
-                        paint(i, j, DRAGON_EYE)
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1.5)), rnd(c))
-                self.horn(v, (i0, n - u(1.5), k0 - u(1)), (d * .25, .45, -1), u(3.5), u(.7), bend=(0, .04, 0))
-            for k in range(0, n - u(1)):
+                self.horn(hd, cones, (i0, n - u(1.5), k0 - u(1)), (d * .25, .45, -1), u(3.5), u(.7), bend=(0, .04, 0))
+            for k in range(rnd(c) - u(2.5), n - u(1.5), u(1.6)):                    # a row of spikes along the skull's top
                 tops = [j for (i, j, kk) in base if kk == k and i in nose]
                 if tops:
-                    for i in nose:
-                        for jj in range(max(tops) + 1, max(tops) + 1 + max(1, u(.4))):
-                            v.set(i, jj, k, HORN)
+                    self.horn(hd, cones, (c, max(tops) - 1, k), (0, 1, -.35), u(1.1), u(.45))
         elif skull:
-            # Eye sockets and a nose hole set deep, teeth; hollow cheeks.
-            for i0 in (hd["l0"], hd["r0"]):
-                for i in range(i0 - 1, i0 + ew + 1):
-                    for j in range(e - 1, e + eh):
-                        sink(i, j, EYE, 2)
-            for i in nose:
-                for j in range(e - u(1), e - 1):
-                    sink(i, j, EYE, 2)
-            for i in range(u(.75), n - u(.75)):
-                if (i // max(1, u(.4))) % 2 == 0:
-                    sink(i, mo - 1, EYE)
-                    sink(i, mo, EYE)
+            # Hollow cheeks (the sockets, the nose hole and the teeth are drawn on the finished mesh, face.py, over the relief's deep cuts).
             for (i, j, k) in list(v.cells):
                 if 1 <= j < e - 1 and k >= c and (i - c) * (i - c) > (n / 2 - u(.6)) ** 2:
                     v.cells.pop((i, j, k), None)
-        elif self.style != "0" and not (goblin or troll):
-            self.paint_face(v, hd, shape)
-        else:
-            lid = MOUTH
-            for i0 in (hd["l0"], hd["r0"]):
-                if goblin:
-                    # Big yellow eyes, a dark pupil low and toward the nose: they must read at
-                    # the game's size.
-                    gw, gh = ew + u(.5), eh + u(.5)
-                    gi = i0 - (u(.5) if i0 == hd["l0"] else 0)
-                    for x in range(gw):
-                        for j in range(e - u(.25), e - u(.25) + gh):
-                            if x in (0, gw - 1) and j in (e - u(.25), e - u(.25) + gh - 1):
-                                continue                  # rounded corners
-                            inner = x >= gw - u(.5) if i0 == hd["l0"] else x < u(.5)
-                            pupil = inner and j < e - u(.25) + u(.5)
-                            paint(gi + x, j, EYE if pupil else DRAGON_EYE)
-                    for x in range(-1, gw + 1):
-                        out(gi + x, e - u(.25) + gh, SKIN, 1)
-                    continue
-                for x in range(ew):
-                    iris = 0 < x < ew - 1 if ew >= 3 else True
-                    for j in range(e, e + max(1, eh - 1)):
-                        sink(i0 + x, j, EYE if iris else EYE_WHITE)
-                    if eh >= 2:
-                        sink(i0 + x, e + eh - 1, lid)
-                # The brow: a ridge over the eye, in the hair's colour (skin on trolls).
-                for x in range(-1, ew + 1):
-                    out(i0 + x, e + eh, SKIN if troll else HAIR, 2 if troll else 1)
-            # The nose: a ridge between the eyes down to its tip, the tip wider.
-            for j in range(mo + 2, e + 1):
-                for i in nose:
-                    out(i, j, SKIN, 2 if j <= mo + 3 or goblin else 1)
-            for i in (nose[0] - 1, nose[-1] + 1):
-                out(i, mo + 2, SKIN)
-            if goblin or troll:
-                for i in nose:
-                    for j in range(mo + 2, e):
-                        out(i, j, SKIN, u(.75))
-            # The mouth: a line set in.
-            for i in range(mid - u(.6), n - (mid - u(.6))):
-                sink(i, mo, MOUTH)
         # Ears: a human's small, at the eyes' height; an elf's long and pointed; a goblin's longer.
         rows = {}
         for (i, j, k) in base:
             rows.setdefault(j, []).append((i, k))
-        if not (ears or goblin or dragon or skull) and self.style != "0":
+        if not (ears or goblin or dragon or skull):
             # A human's ears: a ridge of skin at the side of the head, behind the cheek, at the eyes' height.
             s = n / 22
             hw = self.profile(.47, shape)[0] * n / 2
             self.blob(v, hw - .2 * s, 10.2 * s, -1.5 * s, 1.2 * s, 2.4 * s * self.mods(shape)["ear"], 1.9 * s)
-        elif not (ears or goblin or dragon or skull):
-            for j in range(e - u(1), e + u(.5)):
-                row = [i for (i, k) in rows.get(j, []) if abs(k - c) <= 1]
-                if not row:
-                    continue
-                for i in (min(row) - 1, max(row) + 1):
-                    for k in range(rnd(c) - u(.4), rnd(c) + u(.4)):
-                        v.set(i, j, k, SKIN)
         if goblin:
             row = [i for (i, k) in rows.get(e, [])]
             lo, hi = min(row), max(row)
@@ -761,23 +482,26 @@ class Figure:
                         for w in range(max(1, u(.5))):
                             v.set(i0 + d * (step // 2) + d * w * 0, e - u(.25) + step, n // 2 - step // 2 - kk + w, SKIN)
         if tusks or troll:
-            for i in (hd["l0"] + ew - 1, hd["r0"]):
-                for j in range(mo - u(.5), mo + u(.75 if troll else .5)):
-                    for ii in (i, i + (1 if i == hd["r0"] else -1)):
-                        out(ii, j, IVORY, u(.5))
+            # Tusks: a pair of cones rising from the lower jaw beside the mouth, a little forward and out. They are real geometry, added to the finished
+            # mesh (smooth.py: the smoothing would melt them as voxels).
+            s_ = n / 22
+            for sg in (-1, 1):
+                i, j = rnd(c + sg * (3.1 if tusks else 3.4) * s_), rnd(2.4 * s_)
+                k0 = front.get((i, j), rnd(c))
+                self.horn(hd, cones, (i, j, k0 - 1.0), (sg * .14, 1.0, .38), (5.5 if tusks else 4.5) * s_, (1.5 if tusks else 1.9) * s_, color=IVORY)
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)
-                self.horn(v, (i0, n - u(1.25), k0), (d * .35, 1, -.2), u(2.5), u(.55), bend=(0, -.04, -.08))
+                self.horn(hd, cones, (i0, n - u(1.25), k0), (d * .35, 1, -.2), u(2.5), u(.55), bend=(0, -.04, -.08))
         v.emit(m)
-        if self.style == "E" and not (dragon or goblin or troll or skull):
-            m.face = self.face_spec(hd, shape)
+        m.face = self.face_spec(hd, shape)
+        m.face["cones"] = cones
         # The neck: round.
         rig = self.rig
         neck, head = rig.p("neck"), rig.p("Head")
-        nw = ev(2 * R) if self.style == "0" else ev(((3.0 if self.b.get("female") else 3.3) if self.style == "E" else (2.2 if self.b.get("female") else 2.5)) * R * self.b.get("neckw", 1.0))
+        nw = ev((3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0))
         nrows = max(1, rnd((head[1] - .03 - neck[1]) / V))
-        nv = Vox(np.array([neck[0], neck[1], neck[2] + (.005 if self.style == "0" else .02)]), X, Y, Z, (V, (head[1] - .03 - neck[1]) / nrows, V), "neck")
+        nv = Vox(np.array([neck[0], neck[1], neck[2] + .02]), X, Y, Z, (V, (head[1] - .03 - neck[1]) / nrows, V), "neck")
         for j in range(nrows):
             for i in range(-nw // 2, nw // 2):
                 for k in range(-nw // 2, nw // 2):
@@ -872,7 +596,7 @@ class Figure:
         if o.get("ragged"):
             for (i, j, k) in [c for c in vox[0].cells if c[1] < u(.5) and ((c[0] // u(.5)) * 7 + (c[2] // u(.5)) * 3) % 4 == 0]:
                 vox[0].cells.pop((i, j, k))
-        if self.b.get("female") and self.style in ("D", "E"):
+        if self.b.get("female"):
             self.bust(vox[2], dims, fdims, bands=o.get("bands"), zcol=zcol)
         blocks = list(vox)
         if o.get("skirt"):
@@ -919,7 +643,7 @@ class Figure:
         """A woman's bust (study round 2): two rounded forms on the front of the upper chest, in the garment's colour of their row (the
         outfit is the body, so nothing can show through). Its size follows the build's `bust`."""
         n = len(dims)
-        k = self.b.get("bust", 1.0)
+        k = self.b.get("bust", 1.0) * BUST
         j0 = rnd(.66 * n)
         fw, fd = fdims[j0]
         front = fd / 2
@@ -1022,13 +746,13 @@ class Figure:
                         if not top:
                             continue
                         thin = not front and z > .35
-                        ok = self.head_inside(i, j, k, grow=(min(1.8 if self.style in ("D", "E") else 1, t)) if thin else t)
+                        ok = self.head_inside(i, j, k, grow=(min(1.8, t)) if thin else t)
                     else:
                         straight = self.head_inside(i, j, k, grow=t, straight=True)
                         ok = straight and ((back is not None and j >= back and z < -.3) or (sides is not None and j >= sides and abs(x) > .5 and k < n - u(2)))
                     if ok:
                         v.set(i, j, k, color)
-        if self.style in ("D", "E") and top:
+        if top:
             # The shell may not leave a hole over the dome (a steep surface grows less than a cell upwards): every head cell with an
             # open cell above it, from the hair line up, gets a hair cell there (these holes were the black specks of study round 1).
             for (i, j, k) in list(head):
@@ -1043,7 +767,7 @@ class Figure:
         c = (n - 1) / 2
         if style == "mohawk":
             # A crest over the middle of the skull from the nape to the brow, standing up.
-            w = max(2, u(.75))
+            w = max(3, u(1.0))
             for i in range(mid - w // 2, mid - w // 2 + w):
                 for k in range(-TH, n):
                     for j in range(rnd(n * .45), n + u(2.5)):
@@ -1127,10 +851,10 @@ class Figure:
             return out
         if kind == "helmet":
             self.cap(v, METAL, 0, front=True)
-            # The eye slit across the face, a nose guard left in the middle.
+            # An open face: the shell stops at the brow, and cheek plates stay at the sides.
             for (i, j, k) in list(v.cells):
-                if e - 1 <= j < e + eh + 1 and (k - c) / (n / 2) > .3 and abs(i - c) > max(.6, R * .4):
-                    v.cells.pop((i, j, k))
+                if (k - c) / (n / 2) > .1 and j < e + eh + 1 and abs(i - c) < n * .34:
+                    v.cells.pop((i, j, k))                  # (open below the brow: the face shows between the cheek plates)
             # A rim round the lower edge.
             for (i, j, k) in list(v.cells):
                 if j < u(.5):

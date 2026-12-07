@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 # Colour names of the map (0 = skin: the face keeps the colour it has).
-SKIN_, EYE, WHITE, BROW, MOUTH, LIP = range(6)
+SKIN_, EYE, WHITE, BROW, MOUTH, LIP, YELLOW, IVORY = range(8)
 PPU = 24                      # pixels of the map to one voxel (of the 22-voxel head)
 U_MAX, V_MAX = 10.0, 17.0     # the map covers u in [-U_MAX, U_MAX], v in [0, V_MAX] (units of s)
 
@@ -44,8 +44,73 @@ def curve(f, a, b, n=24):
     return [(x, f(x)) for x in xs]
 
 
+def ellipse(U, V, cu, cv, ru, rv):
+    return ((U - cu) / ru) ** 2 + ((V - cv) / rv) ** 2 < 1
+
+
+def make_map_special(spec):
+    """The face map of the heads that are no people's: a goblin (big yellow eyes, thick brows, a wide grin with two fangs), a troll (small
+    deep eyes under a heavy brow, a wide mouth), a skull (sockets, a nose hole, teeth) and a dragon's or a kobold's (slit eyes at the sides of the
+    head, nostrils and the mouth's seam on the snout's end)."""
+    nx, ny = int(2 * U_MAX * PPU), int(V_MAX * PPU)
+    us = (np.arange(nx) + .5) / PPU - U_MAX
+    vs = V_MAX - (np.arange(ny) + .5) / PPU
+    U, V = np.meshgrid(us, vs)
+    lab = np.zeros(U.shape, np.uint8)
+    race = spec["race"]
+    s = spec["n"] / 22.0
+    eu, ev_, mv = spec["eye_u"] / s, spec["eye_v"] / s, spec["mouth_v"] / s
+    cu = np.abs(U)
+
+    def put(mask, colour):
+        lab[mask] = colour
+    if race == "goblin":
+        for sg in (-1, 1):
+            lu, lv = (U - sg * eu) * sg, V - ev_
+            eye = ((lu / 3.0) ** 2 + (lv / 2.1) ** 2 < 1) & (lv < 2.1 - .35 * np.clip(lu / 3.0, -1, 1) * 1.0)
+            put(eye, YELLOW)
+            put(eye & (((lu + .9) / .62) ** 2 + (lv / 1.5) ** 2 < 1), EYE)                  # the pupil: a slit towards the nose
+            put(~eye & (np.abs(lu) < 3.4) & (lv > 1.55 + .25 * lu) & (lv < 2.55 + .25 * lu) & (np.abs(lu) < 3.1), MOUTH)     # the lid: a thick slanted line
+            bu = np.abs(lu + .2) < 3.8
+            put(bu & (lv > 2.6 + .45 * lu) & (lv < 3.7 + .45 * lu) & (lu > -2.6), MOUTH)               # the brow: slanting down to the nose
+        grin = np.abs(V - (mv + .25 * (cu / 4.2) ** 2 * -1)) < .34
+        put(grin & (cu < 4.6), MOUTH)
+        for sg in (-1, 1):
+            put(ellipse(U, V, sg * 2.4, mv - .25, .55, .95) & (V < mv + .05), IVORY)                                 # the fangs, pointing up
+    elif race == "troll":
+        for sg in (-1, 1):
+            lu, lv = (U - sg * eu) * sg, V - ev_
+            eye = ((lu / 1.9) ** 2 + (lv / 1.0) ** 2 < 1)
+            put(eye, WHITE)
+            put(eye & (lu ** 2 + lv ** 2 < .8 ** 2), EYE)
+            put(stroke(lu, lv, [(3.4, 2.7), (1.2, 2.1), (-2.6, 1.3)], [.9, 1.15, .8]) < 0, MOUTH)                  # a heavy brow slanting down to the nose
+        xs = np.linspace(-4.7, 4.7, 20)
+        put(stroke(U, V, [(x, mv - .5 * (x / 4.7) ** 2 + .25) for x in xs], [.7 - .35 * abs(x) / 4.7 for x in xs]) < 0, MOUTH)    # a wide mouth, its corners down
+        put(stroke(U, V, [(x, mv - .95) for x in (-2.4, 2.4)], [.35, .35]) < 0, MOUTH)                          # the lower lip's crease
+    elif race == "skull":
+        for sg in (-1, 1):
+            lu, lv = (U - sg * eu) * sg, V - ev_
+            put(((lu / 2.9) ** 2 + ((lv - .1) / 2.3) ** 2 < 1) & (lv < 2.0 + .35 * lu), EYE)                    # the sockets
+        put((np.abs(U) < 1.3 * (1 - (V - (mv + 2.3)) / 2.6 * .6)) & (V > mv + 1.0) & (V < mv + 3.1), EYE)            # the nose hole
+        teeth = (np.abs(V - mv) < 1.15) & (cu < 4.4)
+        put(teeth & (np.abs(((U + 20) % 1.45) - .72) < .24), EYE)                                                # the gaps between the teeth
+        put((np.abs(V - mv) < .17) & (cu < 4.4), EYE)
+    else:                                                                                                             # dragon, kobold
+        for sg in (-1, 1):
+            lu, lv = (U - sg * 7.0) * sg, V - 13.0
+            eye = ((lu / 2.3) ** 2 + (lv / 1.45) ** 2 < 1) & (lv < 1.45 - .5 * (lu / 2.3))
+            put(eye, YELLOW)
+            put(eye & ((lu / .5) ** 2 + (lv / 1.5) ** 2 < 1), EYE)                                                   # a slit pupil
+            put(stroke(lu, lv, [(3.0, 2.3), (0.5, 2.1), (-2.6, 1.5)], [.5, .8, .6]) < 0, MOUTH)                     # the brow, slanting down to the nose
+            put(ellipse(U, V, sg * 2.0, 9.4, .6, .45), EYE)                                                           # the nostrils on the snout's end
+        put((np.abs(V - 7.0) < .28) & (cu < 6.6), MOUTH)                                                              # the mouth's seam
+    return lab, us, vs
+
+
 def make_map(spec):
     """The face map: an int array [rows (v from the top), columns (u from the left)] of colour names, drawn for `spec`."""
+    if spec.get("race") in ("goblin", "troll", "skull", "dragon"):
+        return make_map_special(spec)
     nx, ny = int(2 * U_MAX * PPU), int(V_MAX * PPU)
     us = (np.arange(nx) + .5) / PPU - U_MAX
     vs = V_MAX - (np.arange(ny) + .5) / PPU
@@ -60,10 +125,10 @@ def make_map(spec):
 
     # in the map's own units (one unit = a voxel of the 22-voxel head): the spec's cell numbers are divided by s
     eu, ev_ = spec["eye_u"] / s, spec["eye_v"] / s
-    ek = {"elf": 1.14, "dwarf": .92, "orc": .88}.get(race, 1.0) * (1.04 if fem else 1.0)
+    ek = {"elf": 1.14, "dwarf": .92, "orc": .88}.get(race, 1.0) * (.95 if fem else 1.0)
     slant = {"elf": .30, "orc": -.05, "dwarf": .04}.get(race, .06)           # outer corner higher by this share of the half width
     a = 2.15 * ek                                                           # the eye's half width
-    top, low = 1.18 * ek * (1.05 if fem else 1.0), .62 * ek
+    top, low = 1.18 * ek * (1.0 if fem else 1.0), .62 * ek
     if race == "orc":
         top *= .9
     # --- lips: a gentle shade round the mouth line (a woman's fuller and redder, calm)

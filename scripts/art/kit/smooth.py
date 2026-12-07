@@ -127,7 +127,7 @@ def load(path, scale=1.0):
     return arm, mesh
 
 
-def shape(m, head, vox, strength, faces, coarse=1.0):
+def shape(m, head, vox, strength, faces, coarse=1.0, keep=None, heavy=True):
     """A smoothed copy of mesh object `m` (with `head` for head pieces) at `strength` 1 (strong) or 0
     (gentle); None when nothing is left."""
     s = m.copy()
@@ -153,8 +153,8 @@ def shape(m, head, vox, strength, faces, coarse=1.0):
         apply(s, "SMOOTH", factor=1.0, iterations=20)
     elif strength == 1:
         apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.36 * coarse)
-        apply(s, "LAPLACIANSMOOTH", lambda_factor=1.5, iterations=30, use_volume_preserve=True, use_normalized=True)
-        apply(s, "SMOOTH", factor=1.0, iterations=20)
+        apply(s, "LAPLACIANSMOOTH", lambda_factor=1.5, iterations=80 if keep is not None and heavy else 30, use_volume_preserve=True, use_normalized=True)
+        apply(s, "SMOOTH", factor=1.0, iterations=50 if keep is not None and heavy else 20)
     else:
         apply(s, "REMESH", mode="VOXEL", voxel_size=vox * 0.2 * coarse)
         apply(s, "LAPLACIANSMOOTH", lambda_factor=0.6, iterations=10, use_volume_preserve=True, use_normalized=True)
@@ -168,13 +168,40 @@ def shape(m, head, vox, strength, faces, coarse=1.0):
         bmesh.ops.delete(bm, geom=far, context="FACES")
         for v in bm.verts:
             v.co += v.normal * vox * 0.18
+        relax_edge(bm)
         bm.to_mesh(s.data)
         bm.free()
     if len(s.data.polygons) == 0:
         bpy.data.objects.remove(s, do_unlink=True)
         return None
+    if keep is not None:
+        # (the dense, smooth surface before the decimation: the face's new vertices are put back on it, see face_split)
+        d = s.copy()
+        d.data = s.data.copy()
+        keep[:] = [d]
     apply(s, "DECIMATE", ratio=min(1.0, faces / max(1, len(s.data.polygons))))
     return s
+
+
+def relax_edge(bm, rounds=40):
+    """The cut edge of a piece (a hair line, a hat's or a hood's rim) follows the voxels it was cut along, in steps; relaxed along itself
+    (alternately shrinking and growing, so the rim keeps its length) it runs as a smooth line."""
+    edges = [e for e in bm.edges if e.is_boundary]
+    if not edges:
+        return
+    nb = {}
+    for e in edges:
+        a, b = e.verts
+        nb.setdefault(a, []).append(b)
+        nb.setdefault(b, []).append(a)
+    for r in range(rounds):
+        f = .5 if r % 2 == 0 else -.53
+        new = {}
+        for v, ns in nb.items():
+            c = sum((n.co for n in ns), Vector()) / len(ns)
+            new[v] = v.co + (c - v.co) * f
+        for v, p in new.items():
+            v.co = p
 
 
 def strays(m, s, vox):
@@ -228,7 +255,7 @@ def face_uv(job, k, mw, co, up=None):
     return (w.x - f["o"][0] * k) / V - f["n"] / 2, (w.z - f["o"][1] * k) / V
 
 
-def face_split(s, job, k, m):
+def face_split(s, job, k, m, dense=None):
     """Style E: the face's triangles are split where the face map (face.py) has an edge, until they are `face_min` cells across: the
     shape does not change, only the number of triangles where the map needs them (red-green: a triangle with its three edges split
     becomes four, with two three, with one two; no triangle gets a crack or no area). Returns how many triangles it added."""
@@ -255,7 +282,7 @@ def face_split(s, job, k, m):
         mats.append(src[hit[2]] if hit[2] is not None else 0)
     parent = list(range(len(tris)))
     before = len(tris)
-    tusks = job["face"].get("race") == "orc"
+    tusks = False
 
     def odd_colours(a, b, c):
         """Does the voxel model's colour change inside the triangle (a tusk's edge)? Only for heads with tusks."""
@@ -275,15 +302,28 @@ def face_split(s, job, k, m):
         m = mid.get(key)
         if m is None:
             m = mid[key] = len(verts)
-            verts.append((verts[i] + verts[j]) / 2)
+            p = (verts[i] + verts[j]) / 2
+            if onto is not None:
+                loc, _, _, dist = onto.find_nearest(p)
+                if loc is not None and dist < cell * .8:
+                    p = loc                              # (back on the smooth surface the decimation took the curve from)
+            verts.append(p)
         return m
     min_edge = job.get("face_min", .16) * cell
-    for _ in range(9):
+    sub = job.get("sub", 0)
+    onto = None
+    if dense is not None:
+        dmw = dense.matrix_world
+        onto = BVHTree.FromPolygons([dmw @ v.co for v in dense.data.vertices], [list(p.vertices) for p in dense.data.polygons])
+    for it in range(9 + sub):
         want = set()
         for (a, b, c) in tris:
+            if it < sub:
+                want |= {(i, j) if i < j else (j, i) for i, j in ((a, b), (b, c), (c, a))}       # (the first rounds split every triangle)
+                continue
             pa, pb, pc = verts[a], verts[b], verts[c]
             n = (pb - pa).cross(pc - pa)
-            if n.y > -0.15 * n.length:
+            if n.y > -0.02 * n.length:
                 continue
             uv = [uv_of(a), uv_of(b), uv_of(c)]
             us, vs = [p[0] for p in uv], [p[1] for p in uv]
@@ -344,13 +384,61 @@ def face_split(s, job, k, m):
     return len(tris) - before
 
 
+def add_cones(s, job, k):
+    """The face spec's `cones` (tusks, horns, spikes: a path of model-unit points with a radius at each, and a colour) joined to the mesh as
+    tubes ending in a point: real geometry that the voxel smoothing would have melted. Their faces take the cone's colour (face_paint), their
+    weights those of the head under them. Returns [(first polygon, polygons, colour)]."""
+    spec = job["face"].get("cones") or []
+    me = s.data
+    inv = s.matrix_world.inverted()
+
+    def world(p):
+        """A point of the model (units) as a vertex of the mesh (Blender's axes: the model's x, y, z are Blender's x, z, -y)."""
+        return inv @ (Vector((p.x, -p.z, p.y)) * k)
+    made = []
+    if not spec:
+        return made
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    seg = 10
+    for t in spec:
+        before = len(bm.faces)
+        pts = [Vector(p) for p in t["path"]]
+        rings = []
+        for q, (p, r) in enumerate(zip(pts, t["radii"])):
+            tan = (pts[min(q + 1, len(pts) - 1)] - pts[max(q - 1, 0)]).normalized()
+            ref = Vector((0, 0, 1)) if abs(tan.z) < .9 else Vector((1, 0, 0))
+            e1 = tan.cross(ref).normalized()
+            e2 = tan.cross(e1).normalized()
+            r = max(r, 1e-6) if q < len(pts) - 1 else 0.0
+            rings.append([bm.verts.new(world(p + e1 * (r * math.cos(2 * math.pi * i / seg)) + e2 * (r * math.sin(2 * math.pi * i / seg)))) for i in range(seg)])
+        for q in range(len(rings) - 2):
+            for i in range(seg):
+                a, b = rings[q][i], rings[q][(i + 1) % seg]
+                c, d = rings[q + 1][(i + 1) % seg], rings[q + 1][i]
+                bm.faces.new((a, b, c))
+                bm.faces.new((a, c, d))
+        tip = bm.verts.new(world(pts[-1] + (pts[-1] - pts[-2]) * .15))
+        for i in range(seg):
+            bm.faces.new((rings[-2][i], rings[-2][(i + 1) % seg], tip))
+        made.append((before, len(bm.faces) - before, t["color"]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    pm = s.get("pm")
+    if pm is not None:
+        s["pm"] = list(pm) + [0] * (len(me.polygons) - len(pm))
+    return made
+
+
 def face_uv_w(job, k, w):
     f = job["face"]
     V = f["V"] * k
     return (w.x - f["o"][0] * k) / V - f["n"] / 2, (w.z - f["o"][1] * k) / V
 
 
-def face_paint(s, job, k):
+def face_paint(s, job, k, cones=()):
     """Style E, after the colours and weights are carried over: every face of the face region takes the colour the face map has at
     its centre (the kit's exact EYE, EYE_WHITE, HAIR, MOUTH and LIP colours; a material of each is made when the head has none)."""
     import face as FM
@@ -358,12 +446,19 @@ def face_paint(s, job, k):
     f = job["face"]
     sc = f["n"] / 22.0
     lab = FM.face_map(f)
-    colours = {FM.EYE: EYE, FM.WHITE: EYE_WHITE, FM.BROW: HAIR, FM.MOUTH: MOUTH, FM.LIP: LIP}
+    from figure import DRAGON_EYE, IVORY
+    colours = {FM.EYE: EYE, FM.WHITE: EYE_WHITE, FM.BROW: HAIR, FM.MOUTH: MOUTH, FM.LIP: LIP, FM.YELLOW: DRAGON_EYE, FM.IVORY: IVORY}
+    spec = job["face"]
+    race = spec.get("race")
+    # (only the colours this head's map draws get a material: the hair's brows, a person's lips, a goblin's yellow, a troll's ivory)
+    wanted = {"goblin": (FM.EYE, FM.MOUTH, FM.YELLOW, FM.IVORY), "troll": (FM.EYE, FM.WHITE, FM.MOUTH), "skull": (FM.EYE,), "dragon": (FM.EYE, FM.MOUTH, FM.YELLOW)}.get(race, (FM.EYE, FM.WHITE, FM.BROW, FM.MOUTH, FM.LIP))
+    colours = {l: c for l, c in colours.items() if l in wanted}
+    extra = sorted({c["color"] for c in spec.get("cones", [])})
     me = s.data
     index = {}
     for i, mt in enumerate(me.materials):
         index[mt.name.split(".")[0]] = i
-    for name in colours.values():
+    for name in list(colours.values()) + extra:
         if name not in index:
             mt = me.materials[0].copy()
             mt.name = name
@@ -382,7 +477,7 @@ def face_paint(s, job, k):
         for p in me.polygons:
             p.material_index = pm[p.index]
     for p in me.polygons:
-        if p.normal.y > -0.15:
+        if p.normal.y > -0.02:
             continue
         pts = [me.vertices[i].co for i in p.vertices]
         c = p.center
@@ -398,6 +493,10 @@ def face_paint(s, job, k):
         if l:
             p.material_index = index[colours[l]]
             count[l] = count.get(l, 0) + 1
+    for first, n, name in cones:
+        for p in me.polygons:
+            if first <= p.index < first + n:
+                p.material_index = index[name]
     return count
 
 
@@ -473,8 +572,12 @@ def smooth(job):
         # (The head's rest pose: the same skeleton, so model space matches.)
         head.parent = None
     got, how = None, "voxel"
-    for strength, label in ((1, "strong"), (0, "gentle")):
-        s = shape(m, head, vox, strength, faces, job.get("coarse", 1.0))
+    keep = [] if job.get("face") else None
+    # (a head is rounded the most; one with a thin tail or ears the smoothing would melt is rounded less, then gently)
+    for strength, label, heavy in ((1, "strong", True), (1, "strong", False), (0, "gentle", False)):
+        if not heavy and label == "strong" and not job.get("face"):       # (nothing lighter to try for what has no face)
+            continue
+        s = shape(m, head, vox, strength, faces, job.get("coarse", 1.0), keep, heavy)
         if s is not None and strays(m, s, vox) < 0.02:
             got, how = s, label
             break
@@ -482,10 +585,11 @@ def smooth(job):
             bpy.data.objects.remove(s, do_unlink=True)
     if got is None:
         return "voxel", len(m.data.vertices), sum(len(p.vertices) - 2 for p in m.data.polygons)
-    added = face_split(got, job, k, m) if job.get("face") else 0
+    added = face_split(got, job, k, m, keep[0] if keep else None) if job.get("face") else 0
+    cones = add_cones(got, job, k) if job.get("face") else ()
     finish(m, got, arm)
     if job.get("face"):
-        print("FACE", job["file"], "added", added, face_paint(got, job, k), flush=True)
+        print("FACE", job["file"], "added", added, face_paint(got, job, k, cones), flush=True)
     # The shade, against the pieces it is worn with (the head of a head piece).
     others = [head] if head is not None else []
     for c in job.get("context", []):

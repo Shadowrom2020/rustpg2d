@@ -163,6 +163,9 @@ crates/engine/src/      library: everything shared by game and editor
                         angle; Placed::angle_of, Placed::footprint) and round rooms (room_wall: room_geometry in
                         sectors whole and as kerbs = Model::parts, room_sectors, Placed::ring / sectors,
                         ROOM_WALL / ROOM_HEIGHT)
+  decks.rs              props walked on (PropDef.walk_on: piers, bridges, ramps): Deck::of (its footprint and length by facing),
+                        profile (Flat / Ramp / Arch / Sag), Decks (of_map, of_placed, height_at, seen_at = the ground point whose top the
+                        pointer sees), lift (a height as a step on the ground), raised_light; drawn by scene3d::raise
   decor.rs              decorations: Decor (a prop's picture at a pixel position; Flat / Sorted / Above),
                         Map.decor_defs + Map.decor, DecorIndex (by chunk), DecorLook (rect_at: turned, a building
                         mirrored; a round building's ellipse and a round room's ring: overlaps_at / crossed_at /
@@ -338,7 +341,7 @@ crates/engine/src/      library: everything shared by game and editor
                         worldmap (M map screen, fog of war; the minimap hidden by its HUD element's hide_flag, the Minimap plugin's key N), parchment (the map screen's and the minimap's
                         picture drawn in ink: ink and fog shaders, symbols (the skin's or made), names, pin, flags, cartouche,
                         compass; RUSTPG_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
-                        npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse,
+                        npc_items (NPC equipment / carried items: combat, drops, saved changes), mouse (the pointer: `mouse_world_at` / `seen_on_screen` find a deck's top), decks (what is walked on in play: refresh_decks, drawn_lift / entity_lift = how high a thing is drawn, on_deck / deck_shift / above = marks lifted, deck_step, status deck=),
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
                         status encounters=), ui (dialogs, toasts), input (keys and mouse, + injection for autoplay), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:

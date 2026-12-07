@@ -164,7 +164,7 @@ fn texel(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
         let spot = max(byte8(i7.x), 1.0) * 8.0;
         let pn = noise(world / spot + vec2<f32>(23.17, 41.53)).x + noise(world / (spot * 0.37) + vec2<f32>(7.31, 3.97)).y * 0.4;
         let t = (0.5 - share) * 0.8;
-        var m = smoothstep(t - 0.12, t + 0.12, pn);
+        var m = smoothstep(t - 0.2, t + 0.2, pn);
         if (share > 0.996) {
             m = 1.0;
         }
@@ -199,7 +199,10 @@ fn shore(v: f32, col: vec4<f32>, d: f32) -> vec4<f32> {
         return col;
     }
     let reach = byte8(s.a) / 16.0 * 32.0;
-    let k = (1.0 - smoothstep(0.0, 1.0, d / reach)) * info(v, 9.0).x;
+    // (Falling off fast near the border and slowly at the width's end: a narrow brook keeps
+    // its own colour in the middle, and the fade has no edge where it ends.)
+    let x = 1.0 - clamp(d / reach, 0.0, 1.0);
+    let k = x * x * info(v, 9.0).x;
     return vec4<f32>(mix(col.rgb, s.rgb, k), col.a);
 }
 
@@ -464,6 +467,9 @@ pub struct GroundRenderer {
     /// How many cells from its border each cell value's shore reaches (0 = none), as the cell
     /// textures were made with.
     shores: Vec<u8>,
+    /// Which cell values lie over their neighbours ([`MaterialDef::lies_over`]), as the cell
+    /// textures were made with.
+    overs: Vec<bool>,
 }
 
 struct Chunk {
@@ -684,13 +690,15 @@ impl GroundRenderer {
         }
         // The cells keep their distances to the border of the materials with a shore: when those
         // change, every cell texture is made again.
-        let mut shores = vec![0u8; 256];
+        let (mut shores, mut overs) = (vec![0u8; 256], vec![false; 256]);
         for (k, def) in materials.iter().enumerate() {
             shores[k + 1] = def.shore_cells();
+            overs[k + 1] = def.lies_over;
         }
-        if shores != self.shores {
+        if shores != self.shores || overs != self.overs {
             self.chunks.clear();
             self.shores = shores;
+            self.overs = overs;
         }
         let atlas_tex = Texture2D::from_image_mipmapped(&atlas, LEVELS);
         atlas_tex.set_filter(FilterMode::Nearest);
@@ -808,7 +816,7 @@ impl GroundRenderer {
                 return c.texture.clone();
             }
         }
-        let bytes = cell_bytes(g, cx, cy, &self.shores);
+        let bytes = cell_bytes(g, cx, cy, &self.shores, &self.overs);
         let texture = Texture2D::from_rgba8(SIDE as u16, SIDE as u16, &bytes);
         texture.set_filter(FilterMode::Nearest);
         self.chunks.insert((cx, cy), Chunk { texture: texture.clone(), revs, used: frame });
@@ -823,8 +831,10 @@ impl GroundRenderer {
 /// chunk of one value at once): the whole 1,024 x 1,024 Wilds is 1,024 chunks, which the map's
 /// picture for a minimap builds in the frame the map is entered. A cell of a material with a
 /// shore (`shores`: how many cells it reaches, by cell value; 0 = none) holds in green how far it
-/// lies from the material's border, in quarter cells ([`crate::ground::distances_inside`]).
-fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32, shores: &[u8]) -> Vec<u8> {
+/// lies from the material's border, in quarter cells ([`crate::ground::distances_inside`]); a cell
+/// of a material that lies over its neighbours (`over`, by cell value: a deck) counts as inside
+/// and holds the largest such distance.
+fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32, shores: &[u8], over: &[bool]) -> Vec<u8> {
     use crate::ground::GroundChunk;
     let (ox, oy) = ((cx * CHUNK_CELLS) as i32 - 2, (cy * CHUNK_CELLS) as i32 - 2);
     let (gw, gh) = g.size();
@@ -889,10 +899,15 @@ fn cell_bytes(g: &crate::ground::Ground, cx: u32, cy: u32, shores: &[u8]) -> Vec
                 g.chunk(x as u32, y as u32) == Some(&GroundChunk::Fill(v as u8))
             })
         });
-        let d = if open { vec![reach as f32; (SIDE * SIDE) as usize] } else { crate::ground::distances_inside(g, v as u8, (ox, oy), (SIDE, SIDE), reach as u32) };
+        let d = if open {
+            vec![reach as f32; (SIDE * SIDE) as usize]
+        } else {
+            crate::ground::distances_inside(g, v as u8, (ox, oy), (SIDE, SIDE), reach as u32, &|c| over.get(c as usize).copied().unwrap_or(false))
+        };
         for (i, d) in d.into_iter().enumerate() {
-            if bytes[i * 4] as usize == v {
-                bytes[i * 4 + 1] = (d * 4.0).round().min(255.0) as u8;
+            let c = bytes[i * 4] as usize;
+            if c == v || over.get(c).copied().unwrap_or(false) {
+                bytes[i * 4 + 1] = bytes[i * 4 + 1].max((d * 4.0).round().min(255.0) as u8);
             }
         }
     }
@@ -937,7 +952,7 @@ mod tests {
         let (cw, ch) = g.chunks_size();
         for cy in 0..ch {
             for cx in 0..cw {
-                assert!(cell_bytes(&g, cx, cy, &[]) == cell_bytes_slowly(&g, cx, cy), "chunk {cx},{cy}");
+                assert!(cell_bytes(&g, cx, cy, &[], &[]) == cell_bytes_slowly(&g, cx, cy), "chunk {cx},{cy}");
             }
         }
     }

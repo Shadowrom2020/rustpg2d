@@ -224,9 +224,12 @@ own, both are released as 0.40.0.
   grey **detail picture** multiplied over it very large (*Detail size* in tiles; mid grey changes
   nothing); and a **shore fade**: near its border with other ground a material turns toward a
   colour, fading out over a width in tiles (*Strength* at the border), smoothly along the painted
-  shoreline, in the game, the web game and the editor's map view while painting. The starter
-  library's and the example's grass, meadow and sand have dry or golden patches and the detail
-  picture (dirt the detail picture), their water lighter and greener toward the shore.
+  shoreline, strongest at the border and falling off quickly (a narrow brook keeps a deep middle),
+  in the game, the web game and the editor's map view while painting. A material that **lies over
+  its neighbours** (a deck, a pier, a bridge) is no border for them: the water along a pier stays
+  deep. The starter library's and the example's grass, meadow and sand have slightly drier or
+  warmer patches and the detail picture (dirt the detail picture), their water lighter and greener
+  for two tiles toward the shore, and the plank deck lies over its neighbours.
 
 ### Editor
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the

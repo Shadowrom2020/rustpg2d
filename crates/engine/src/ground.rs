@@ -172,6 +172,10 @@ pub struct MaterialDef {
     /// over the rim, which stays a thin band outside the edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shore: Option<Shore>,
+    /// Lies over the ground beside it (a deck, a pier, a bridge): the shore fades of the materials
+    /// round it go on under it as if it weren't there, so water stays deep along a pier.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub lies_over: bool,
 }
 
 /// [`MaterialDef::patch_size`]'s default.
@@ -313,6 +317,7 @@ impl Default for MaterialDef {
             detail: String::new(),
             detail_size: DETAIL_SIZE,
             shore: None,
+            lies_over: false,
         }
     }
 }
@@ -345,10 +350,12 @@ impl MaterialDef {
 
 /// How far each cell of the `w` x `h` cells from (`x0`, `y0`) lies inside material `v`: from its
 /// middle to the nearest edge of a cell of anything else, in cells, at most `reach` (0 for cells
-/// that aren't `v`). Past the map's edge its edge cells go on (as the ground is drawn). Exact
-/// (Euclidean, over every cell within `reach`), so the same cell gets the same distance whichever
-/// part of the map it is asked with: the shore's fade has no seams where chunks meet.
-pub fn distances_inside(g: &Ground, v: u8, (x0, y0): (i32, i32), (w, h): (u32, u32), reach: u32) -> Vec<f32> {
+/// that aren't `v`). Cells whose value `over` says lies over its neighbours (a deck, a bridge:
+/// [`MaterialDef::lies_over`]) count as `v` going on under them, and get their distance too. Past
+/// the map's edge its edge cells go on (as the ground is drawn). Exact (Euclidean, over every cell
+/// within `reach`), so the same cell gets the same distance whichever part of the map it is asked
+/// with: the shore's fade has no seams where chunks meet.
+pub fn distances_inside(g: &Ground, v: u8, (x0, y0): (i32, i32), (w, h): (u32, u32), reach: u32, over: &dyn Fn(u8) -> bool) -> Vec<f32> {
     let (gw, gh) = g.size();
     if gw == 0 || gh == 0 {
         return vec![0.0; (w * h) as usize];
@@ -362,7 +369,8 @@ pub fn distances_inside(g: &Ground, v: u8, (x0, y0): (i32, i32), (w, h): (u32, u
     let mut f = vec![FAR; (ww * wh) as usize];
     for y in 0..wh {
         for x in 0..ww {
-            if at(x, y) != v {
+            let c = at(x, y);
+            if c != v && !over(c) {
                 f[(y * ww + x) as usize] = 0.0;
             }
         }
@@ -1054,7 +1062,7 @@ mod tests {
             }
             (best - 0.5).clamp(0.0, reach as f32)
         };
-        let whole = distances_inside(&g, 2, (0, 0), (gw, gh), reach);
+        let whole = distances_inside(&g, 2, (0, 0), (gw, gh), reach, &|_| false);
         for y in 0..gh as i32 {
             for x in 0..gw as i32 {
                 let d = whole[(y * gw as i32 + x) as usize];
@@ -1063,7 +1071,7 @@ mod tests {
         }
         // A window elsewhere (reaching past the map's edge) finds the same distances.
         let (x0, y0, w, h) = (-3, 37, 40u32, 30u32);
-        let part = distances_inside(&g, 2, (x0, y0), (w, h), reach);
+        let part = distances_inside(&g, 2, (x0, y0), (w, h), reach, &|_| false);
         for y in 0..h as i32 {
             for x in 0..w as i32 {
                 let (cx, cy) = (x0 + x, y0 + y);
@@ -1078,6 +1086,35 @@ mod tests {
         assert!(whole.contains(&(reach as f32)));
         assert!(whole[(10 * gw) as usize] > 5.0, "no border at the map's edge");
         assert_eq!(whole[(5 * gw + 60) as usize], 0.0, "grass has no distance");
+    }
+
+    /// A deck over water (a material that lies over its neighbours) is no border: the water beside
+    /// it is as far from the shore as without it, the deck's cells get the water's distance, and a
+    /// deck reaching the land still meets it there.
+    #[test]
+    fn a_deck_over_water_is_no_border() {
+        let mut g = Ground::new(12, 12);
+        g.fill(1);
+        g.paint_rect((0.0, 0.0), (383.0, 95.0), 2);
+        // Water below the shore (rows 12..), a deck strip from the shore into it (columns 20..24).
+        g.paint_rect((0.0, 96.0), (383.0, 383.0), 1);
+        g.paint_rect((160.0, 96.0), (199.0, 300.0), 3);
+        let (gw, gh) = g.size();
+        let reach = 20;
+        let plain = distances_inside(&g, 1, (0, 0), (gw, gh), reach, &|_| false);
+        let over = distances_inside(&g, 1, (0, 0), (gw, gh), reach, &|c| c == 3);
+        let at = |d: &[f32], x: u32, y: u32| d[(y * gw + x) as usize];
+        // Beside the deck: without the option the deck is a border, with it only the shore is.
+        assert!(at(&plain, 18, 30) < 2.0, "{}", at(&plain, 18, 30));
+        assert!((at(&over, 18, 30) - (30.0 - 12.0 + 0.5)).abs() < 1e-3, "{}", at(&over, 18, 30));
+        // Water far from both: the same.
+        assert_eq!(at(&plain, 5, 20), at(&over, 5, 20));
+        // The deck's cells take the water's distance; next to the shore it is near.
+        assert!((at(&over, 22, 30) - 18.5).abs() < 1e-3 && at(&over, 22, 12) < 1.0);
+        assert_eq!(at(&plain, 22, 30), 0.0, "a deck without the option has none");
+        // The same from another window (chunks agree).
+        let part = distances_inside(&g, 1, (10, 20), (20, 20), reach, &|c| c == 3);
+        assert!((0..20).all(|y| (0..20).all(|x| (part[(y * 20 + x) as usize] - at(&over, x + 10, y + 20)).abs() < 1e-3)));
     }
 
     /// A material's fade reaches its width in cells and a little more; none without a shore.

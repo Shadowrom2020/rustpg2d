@@ -139,8 +139,9 @@ cell's distance to the material's border: it is found on the CPU when a chunk's 
 made (`ground::distances_inside`, an exact Euclidean distance transform over the cell texture and
 the shore's reach round it, so neighbouring chunks agree to the cell and no seam shows) and kept in
 the texture's green channel in quarter cells, smoothed in the shader by the same B-spline weights
-as the edges. A chunk's texture is made again when it or a neighbour is painted (the editor's
-strokes) and when a shore's reach changes; no map data or format changed for it, and chunks of
+as the edges. Cells of a material that *lies over its neighbours* (a deck) count as inside for
+the transform and carry its distance, so a pier is no shore. A chunk's texture is made again when it or a neighbour is painted (the editor's
+strokes) and when a shore's reach or a material's *lies over* changes; no map data or format changed for it, and chunks of
 open water all round take the whole reach without the transform. The
 runtime collides hitboxes with the cells and plans routes on tiles blocked by half their cells
 (`MaterialTable`). A zone may be round (`Zone.shape`, 0.38: the ellipse in its rectangle, written

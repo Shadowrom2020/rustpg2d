@@ -227,6 +227,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Edge noise** `edge_noise` | Edges | a number in px, 0 to 4 | How ragged the edge is: how far noise moves it, in pixels (0..4). Default: 3.0. |
 | **Rim** `rim` | Edges | a Rim or null | A fringe outside the edge. |
 | **Shore fade** `shore` | Edges | a Shore or null | A colour the material turns toward near its border with other ground, fading out into the open (shallows: water lighter and greener toward the land, deep in the middle). Not drawn over the rim, which stays a thin band outside the edge. |
+| **Lies over its neighbours** `lies_over` | Edges | true or false | Lies over the ground beside it (a deck, a pier, a bridge): the shore fades of the materials round it go on under it as if it weren't there, so water stays deep along a pier. |
 | **Walk** `walk` | Walking | one of Walk, Solid, Low | What a material does to things moving over it. Default: "Walk". |
 | **Step** `step` | Walking | the id of a sound | Footstep sound (sound id; "" = the tiles' or none). |
 | **Difficult** `difficult` | Walking | true or false | Difficult terrain in fights: a step onto it costs double movement (mud, deep snow, shallow water, rubble). |

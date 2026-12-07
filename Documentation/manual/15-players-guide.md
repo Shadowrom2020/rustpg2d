@@ -29,7 +29,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
 | G | Companion orders (with companions along; also the action bar's *Party*) |
-| H | Hide or show the interface |
+| H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows |

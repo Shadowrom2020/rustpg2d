@@ -84,6 +84,10 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Speech bubbles go with the hidden interface:** with the interface hidden by H a character's
+  speech bubble stayed on screen; it is hidden now and back when H shows the interface again. A
+  script's `hide_ui()` and a cut-scene keep the bubbles: the scene's people still speak (`status`:
+  `barks_shown=`).
 - **A bed gives a long rest of 8 hours:** lying down in a bed passes 8 hours from that moment,
   whatever the hour, instead of sleeping until 7:00, and it is the same long rest as the *Long rest*
   action and `long_rest()` (hit points, spell slots and class resources, half the hit dice, a level

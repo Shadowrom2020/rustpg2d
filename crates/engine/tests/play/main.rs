@@ -18,6 +18,7 @@
 mod common;
 
 mod bad_data;
+mod barks;
 mod bestiary;
 mod click_walk;
 mod corpses;

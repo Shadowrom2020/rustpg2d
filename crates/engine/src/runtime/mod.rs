@@ -892,6 +892,9 @@ pub struct Game {
     slot: Option<String>,
     /// The HUD is hidden (H, or a script / action); not saved.
     ui_hidden: bool,
+    /// The player hid the interface themselves (H): the speech bubbles go with it then. Hidden by a
+    /// script or a cut-scene, the scene's people still speak.
+    ui_hidden_by_key: bool,
     cutscene: cutscene::CutsceneState,
     /// Quests described in the quest editor: the next check of Conditions steps, the next
     /// refresh of the offers, and the characters offering a quest now (uid, quest).
@@ -1145,6 +1148,7 @@ impl Game {
             pending_events: Vec::new(),
             slot: None,
             ui_hidden: false,
+            ui_hidden_by_key: false,
             cutscene: Default::default(),
             quest_check_timer: 0.0,
             offer_check_timer: 0.0,
@@ -2936,6 +2940,7 @@ impl Game {
         let hide_key = allow_windows && !input.consumed && !shop_key && input::act_pressed(Act::HideUi);
         if hide_key {
             self.ui_hidden = !self.ui_hidden;
+            self.ui_hidden_by_key = self.ui_hidden;
             if self.ui_hidden {
                 self.ui.toast("Interface hidden - press H to show it".into());
             }
@@ -5414,6 +5419,7 @@ impl ActionHost for Game {
             }
             Action::SetUiVisible { visible } => {
                 self.ui_hidden = !*visible;
+                self.ui_hidden_by_key = false;
                 Step::Continue
             }
             Action::Cutscene { function } => {

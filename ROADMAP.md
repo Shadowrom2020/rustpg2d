@@ -456,7 +456,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
   gameplay chapter.
 
-- [ ] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
+- [~] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
 
   **Decided (the user, 2026-12-06).** "add the weak spots to 0.40.0 too. also add a fix for the
   speech bubble". What 0.39.0's item *The weak spots* left open, and what the 3D work found.
@@ -470,6 +470,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     character's bark is still drawn, half see-through (seen on the town crier at 18:00 while the
     manual's pictures were taken). Find first whether master before the 3D work did the same;
     the maintainer asked for a fix: hidden with the HUD, whole when shown. `runtime/barks.rs`.
+    *Done* (`feature/weak-spots-bubble`): bubbles were never asked whether the interface is
+    hidden, before the 3D work too; the half see-through look was a bubble's fade at its end.
+    Hidden by the player (H) the bubbles go and come back with the interface; hidden by a script
+    (`hide_ui()`) or a cut-scene they stay, since the scene's people still speak (`barks_shown=`,
+    the play test `barks`).
   - **The painted world:** a material's second texture and detail map (the ground's `_b`
     variants, the water's ripple maps); the stained-glass window lighting at night with its
     colours (a glowing part now: `mark_glow.py`); open water lighter, the mine's depths not

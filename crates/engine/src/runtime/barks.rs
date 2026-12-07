@@ -110,8 +110,17 @@ impl Game {
         }
     }
 
+    /// Whether the speech bubbles are drawn: not while the player has hidden the interface (H). A
+    /// script or a cut-scene that hides it keeps them: the scene's people still speak.
+    pub(super) fn barks_shown(&self) -> bool {
+        !(self.ui_hidden && self.ui_hidden_by_key) || self.cutscene_active()
+    }
+
     /// The speech bubbles (screen space, over the world; `cam` = the world's camera).
     pub(super) fn draw_barks(&self, cam: &Camera2D) {
+        if !self.barks_shown() {
+            return;
+        }
         let _font = super::text::role(super::text::Role::Dialog);
         let ts = self.ts();
         // Screen pixels per world pixel.

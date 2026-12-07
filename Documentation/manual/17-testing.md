@@ -198,6 +198,7 @@ corpses=-|NAME#UID@X,Y:ITEMS:MIN[:open],… (the corpses on this map, `runtime/c
 ground_loot=-|ITEMxN@X,Y:LEFT,… (loot left behind on this map's ground by corpses that went and knocked-out characters: LEFT the game hours before it goes, one decimal; `stays` for a quest item, `never` when the project keeps it; what the player dropped isn't listed)
 emotes=[who:emotion …]
 barks=[who:line …]
+barks_shown=true|false (the speech bubbles are drawn: false while the player has hidden the interface with H; a script's hide_ui() and a cut-scene keep them)
 ambience=[sound:loudness …]
 friends=[Name:points …]
 markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in

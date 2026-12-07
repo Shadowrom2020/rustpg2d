@@ -105,7 +105,7 @@ jobs:
           shared-key: ci
       - if: steps.go.outputs.compile == 'true'
         # (mesa-vulkan-drivers: Vulkan's software renderer, for the tests that draw.)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev mesa-vulkan-drivers libvulkan1
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev mesa-vulkan-drivers libvulkan1
       # clippy checks every target (all features, so xtask's dist too).
       - if: steps.go.outputs.compile == 'true'
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
@@ -153,7 +153,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Vulkan's software renderer (lavapipe) draws under Xvfb; smoke.sh allows it.
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 libudev1 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
       - uses: actions/download-artifact@v8
         with:
           name: smoke-binaries
@@ -341,7 +341,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 libudev1 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
       - uses: actions/download-artifact@v8
         with:
           name: rustpg2d-packages

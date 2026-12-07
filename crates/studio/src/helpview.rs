@@ -555,7 +555,7 @@ mod ui_tests {
             h.run_steps(2);
         }
         // Searching shows lines of any chapter.
-        for words in ["the", "choose", "language", "pad"] {
+        for words in ["the", "choose", "language", "key"] {
             h.state_mut().search(words);
             h.run_steps(2);
         }

@@ -60,9 +60,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: linux-build
-      # ALSA (kira's cpal) and udev (gilrs' gamepads) are linked; wgpu loads Vulkan / EGL and winit
-      # X11 / Wayland / xkbcommon at run time, so they need no -dev packages.
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev libudev-dev
+      # ALSA (kira's cpal) is linked; wgpu loads Vulkan / EGL and winit X11 / Wayland / xkbcommon
+      # at run time, so they need no -dev packages.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2-dev
       - run: cargo build --release --locked -p rustpg2d-editor -p rustpg2d-game
       # The packaging tool, so the Packages job needs no Rust toolchain. A separate build: the
       # dist feature must not change the features the editor and the game are built with.

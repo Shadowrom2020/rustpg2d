@@ -12,7 +12,7 @@ use super::Game;
 
 /// Seconds a scrolling picture rests at the top and the bottom.
 const END_PAUSE: f32 = 1.0;
-/// Hand scrolling (arrow keys, stick): screen pixels per second; the wheel moves 60 per notch.
+/// Hand scrolling (arrow keys): screen pixels per second; the wheel moves 60 per notch.
 const HAND_SPEED: f32 = 420.0;
 const WHEEL_STEP: f32 = 60.0;
 

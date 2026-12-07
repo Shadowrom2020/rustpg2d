@@ -84,10 +84,10 @@ Instructions for every session (people and coding agents) that implements roadma
    (`drag 2 2 2 2` as the first command), or the real pointer over the test window changes
    the selection. Start from a crafted `saves/quick.ron` (`press f9`) to skip arrival
    cut-scenes; a pending dialog blocks autosaves and queued actions (`press e` twice). Add a
-   `status()` field for every new state (`attacking=`, `shake=`, `pad=`, …) rather than
+   `status()` field for every new state (`attacking=`, `shake=`, `sneak=`, …) rather than
    reading screenshots for it; use screenshots for looks. Never delete with a relative path
    after `cd`; use a fresh scratch folder instead.
-11. **Dependencies and packages.** A new crate that links a system library (gilrs → libudev)
+11. **Dependencies and packages.** A new crate that links a system library (as gilrs did libudev until 0.40.0)
     means: the CI apt lines (`ci.yml`, `release.yml`), the README's build prerequisites, a
     check that the release game still needs glibc ≤ 2.35 (`objdump -T target/release/
     rustpg2d-game | grep GLIBC_`), the Debian 12 container (`ldd`), and the Flatpak permissions
@@ -329,7 +329,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   limbs); the creator walked through by autoplay for each build with its picture; a fight with
   mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
 
-- [ ] Mouse and keyboard only: controllers leave — `feature/no-controllers`
+- [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
@@ -351,7 +351,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     with its keyboard replacement, so a script that calls it is told what to use); dialog codes
     that show a button's glyph show the key's instead.
   - **Touch:** the platform layer's touch events have no reader after this; they are removed with
-    it unless something of the mouse path uses them.
+    it unless something of the mouse path uses them (it does: see below).
   - **Texts:** the nine language files lose the controller lines; the manual (`15-players-guide.md`,
     `09-gameplay.md`, `14-publishing.md`, `06-characters.md`, `07-events.md`, `08-scripting.md`,
     `17-testing.md`), the README and the autoplay reference lose every mention; autoplay's pad
@@ -363,6 +363,21 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.42.0)
     sets nothing up for it.
 
+  **Decided while building.**
+  - **Touch:** a finger on a touch screen is the mouse's left button in gfx (`Input::touch`: a tap
+    is a click, the web game in a phone's or a tablet's browser can still be clicked through); that
+    stays. What had no reader goes: the list of fingers (`gfx::input::touches`, `Touch`) and the
+    switch that turned the mouse's part off.
+  - **`glyphs.rs` became `hints.rs`:** without the button pictures what is left are the hint
+    lines that name the keys (`draw_hint`, `draw_hint_in`, `key_text`, `expand_keys`).
+  - **Nothing in the script API, the events, the plugins or the content named a pad:**
+    `script_api::REMOVED` gains nothing; `{key:ACTION}` (dialogs, item descriptions) already said
+    the key without a pad, and the `{pad:BUTTON}` token of hints is no token any more. The example
+    and the starter library are unchanged.
+  - ***Previous tab*** had only the gamepad's LB: it keeps its row on the Controls page without a
+    default key (Tab goes round; players may give it one). The manual's "Tab / Shift+Tab" in the
+    shop, the creator's store and the fight's bar is older than this item: Shift+Tab is Tab there.
+
   **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
   `actionbar.rs`, `creator.rs`, `input_box.rs`, `skills.rs`, `minigame.rs`, `sys.rs`,
   `crates/gfx` (web), `crates/game`, `editor-core/src/package.rs`, `xtask`'s packaging, the
@@ -373,6 +388,16 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   Flatpak); every control still works by mouse and keyboard (the smoke run, the autoplay runs of
   menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
   settings file with pad entries loads.
+  Checked on 2026-12-07: the grep finds the CHANGELOG's older releases, this block, the settings
+  test and unrelated words (crumbles, vibrations, rumble); `cargo tree -i gilrs` / `-i libudev-sys`
+  find nothing and `ldd` of the game and the editor names no libudev; the smoke run passes; autoplay
+  in the example: the title and Options by keys and by clicks, Options › Gameplay without *Button
+  style*, every row of Controls with its keys (none empty but *Previous tab*), a key's capture prompt,
+  a 0.36 `settings.ron` with `pad` / `pad_style` loading with its keys and written again without
+  them, the creator through its five steps to the game, a fight's turn ended by Space and an attack,
+  fishing cast, struck and reeled by E, photo mode's line, a dialog, an item description's
+  `{key:interact}` as E (pictures in `target/no-controllers/`). Not checked here: the packages in
+  their containers (AppImage in Debian 12, the Flatpak), the web game in a browser, Windows, macOS.
 
 - [ ] The engine is renamed R(ust)PG — `feature/rename-rustpg`
 
@@ -630,6 +655,8 @@ engine is mouse and keyboard only).
   - **Runner:** a separate variant, `rustpg2d-game-steam` (cargo feature `steam`, the
     `steamworks` crate, with the redistributable `steam_api` library beside the exe), so other
     exports don't carry it.
+  - **Not set up:** controller support, Steam Input and the Steam Deck: the engine is mouse and
+    keyboard only, the Deck counts as a console (the user, 2026-12-01).
 
   **Engine.** Needs the user's go-ahead for the dependency. Test with Steam's development app
   (480); test exports on Linux and Windows.
@@ -794,7 +821,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   stored number of maps, definitions and saves, and 0.35's files in
   `crates/engine/tests/fixtures/` would load with wrong sizes: it needs the user's word on the
   fixtures, and would have to come before 1.0.0's format freeze.
-- **Consoles:** need publisher programmes; not planned.
+- **Consoles:** not supported (the Steam Deck counts as one): the engine is mouse and keyboard only (the user, 2026-12-01).
 - **Visible quivers** (what is left of *Visible helmets, hats, backpacks and quivers*, moved from
   0.20.0): helmets, hats and armour show as the figure's pieces (`ItemDef.wear`), backpacks on the
   back (`HoldStyle::Back`); equipped ammunition isn't shown.

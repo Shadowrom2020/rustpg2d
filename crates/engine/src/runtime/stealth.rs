@@ -1,4 +1,4 @@
-//! Sneaking: the player toggles it (Act::Sneak: Left Ctrl / V, the left stick) and walks at half
+//! Sneaking: the player toggles it (Act::Sneak: Left Ctrl / V) and walks at half
 //! speed (a model's "sneak" clip, else the walk slowed down). Starting to sneak rolls the hero's
 //! Stealth once (the SRD's hiding). Enemies (`ai.rs`) notice the player within [`Game::player_sight`]
 //! of their sight, less in the dark (the map's light by the clock and the light sources near the

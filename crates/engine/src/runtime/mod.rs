@@ -61,7 +61,7 @@ mod photo;
 mod writer;
 mod mapread;
 pub mod input;
-pub mod glyphs;
+pub mod hints;
 pub mod skin;
 mod script_hud;
 mod pictures;
@@ -2684,13 +2684,11 @@ impl Game {
         self.perf_sample(real, (t1 - t0) as f32, (t2 - t1) as f32);
     }
 
-    /// Looks at the devices and moves the game on by `real` seconds (at most a twentieth of a
-    /// second at once): what [`Game::frame`] does before it draws. Whoever shows the game
-    /// itself (an editor's Play panel) calls it by hand: more than once a frame to fast-forward,
-    /// with a part of the time for slow motion, once for a single step.
+    /// Moves the game on by `real` seconds (at most a twentieth of a second at once): what
+    /// [`Game::frame`] does before it draws. Whoever shows the game itself (an editor's Play
+    /// panel) calls it by hand: more than once a frame to fast-forward, with a part of the time
+    /// for slow motion, once for a single step.
     pub fn step(&mut self, real: f32) {
-        input::poll_pad();
-        input::update_device();
         self.update(real.min(0.05));
     }
 
@@ -2950,7 +2948,7 @@ impl Game {
             self.start_photo();
             return;
         }
-        // G / LB: the companions' orders (only while nothing else is open).
+        // G: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
         // A click on a companion's HUD row opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
@@ -3095,7 +3093,7 @@ impl Game {
             return;
         }
 
-        // Keys and the stick move along the screen: up is up the screen (the map's north-west).
+        // The keys move along the screen: up is up the screen (the map's north-west).
         let mut keys = Vec2::ZERO;
         if input::act_down(Act::Left) {
             keys.x -= 1.0;

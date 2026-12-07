@@ -1,4 +1,4 @@
-//! The companions' orders menu (G / pad LB): a bar at the bottom that pauses the game, with the
+//! The companions' orders menu (G): a bar at the bottom that pauses the game, with the
 //! companion to address (or all of them, when there are several) and the orders: who plays its
 //! turns in fights (AI fights / I command), Stay here, Follow me, Gear. A click on an order gives it at once;
 //! keys: Up / Down between the rows, Left / Right in a row, E gives the order, Esc / G close.
@@ -69,7 +69,7 @@ impl Game {
         self.order_menu.is_some()
     }
 
-    /// G / LB while playing opens the menu (`allow`: no window, dialog or event running).
+    /// G while playing opens the menu (`allow`: no window, dialog or event running).
     pub(super) fn maybe_open_order_menu(&mut self, allow: bool) -> bool {
         if !allow || !input::act_pressed(Act::Command) {
             return false;
@@ -78,7 +78,7 @@ impl Game {
         true
     }
 
-    /// Opens the orders menu (G / LB, the action bar's Party), or says why it can't.
+    /// Opens the orders menu (G, the action bar's Party), or says why it can't.
     pub(super) fn open_order_menu(&mut self) {
         if self.order_targets().is_empty() {
             self.ui.toast(if self.healable_companions().is_empty() { "No companions to give orders to.".into() } else { "Your companions can't hear you now.".into() });
@@ -190,7 +190,7 @@ impl Game {
             }
         }
         let who_w: Vec<f32> = names.iter().map(|n| bw(n)).collect();
-        let w = row(&orders_w).max(if names.is_empty() { 0.0 } else { row(&who_w) }).max(super::glyphs::measure_hint(HINT_MANY, 16.0)).max(measure_text(self.order_title(m, targets).as_str(), None, 22, 1.0).width) + 32.0;
+        let w = row(&orders_w).max(if names.is_empty() { 0.0 } else { row(&who_w) }).max(super::hints::measure_hint(HINT_MANY, 16.0)).max(measure_text(self.order_title(m, targets).as_str(), None, 22, 1.0).width) + 32.0;
         let h = if names.is_empty() { 96.0 } else { 132.0 };
         let panel = Rect::new((screen_width() - w) / 2.0, screen_height() - h - 24.0, w, h);
         let mut y = panel.y + 36.0;
@@ -267,8 +267,8 @@ impl Game {
             button(r, CHOICES[k].label(), k == m.sel, !m.on_who, has(CHOICES[k]));
         }
         let hint = if lay.who.is_empty() { HINT } else { HINT_MANY };
-        let hw = super::glyphs::measure_hint(hint, 16.0);
-        super::glyphs::draw_hint(hint, p.x + (p.w - hw) / 2.0, skin::hint_baseline(p.bottom()), 16.0, skin::dim());
+        let hw = super::hints::measure_hint(hint, 16.0);
+        super::hints::draw_hint(hint, p.x + (p.w - hw) / 2.0, skin::hint_baseline(p.bottom()), 16.0, skin::dim());
     }
 
     /// `status()`: the open menu's choice (`orders=<who>:<order>`), else `-`.

@@ -92,7 +92,7 @@ for how to use it all.
   armor table, tools, packs and money in five coins with change.
 - Inventory, shops, chests, keys and locks to pick (a DEX check with thieves' tools).
 - Crafting, cooking and blacksmithing, gathering and mining, farming, fishing.
-- Keyboard, mouse and gamepad, named save games with pictures, autosave.
+- Played with mouse and keyboard only (no controllers; consoles and the Steam Deck are not supported), named save games with pictures, autosave.
 
 **Shipping**
 - Export a standalone game for **Windows, macOS, Linux and the web** from the editor on any of these systems; its files ship packed in one data file.
@@ -188,8 +188,8 @@ publishing on itch.io.
 ## Building from source
 
 R(ust)PG2D builds with the Rust version named in `rust-toolchain.toml` (rustup installs it on first
-use). On Linux it also needs the ALSA and udev headers (Debian / Ubuntu: `sudo apt install
-libasound2-dev libudev-dev`; Fedora: `alsa-lib-devel systemd-devel`); on Windows the MSVC
+use). On Linux it also needs the ALSA headers (Debian / Ubuntu: `sudo apt install
+libasound2-dev`; Fedora: `alsa-lib-devel`); on Windows the MSVC
 toolchain (Visual Studio Build Tools); on macOS the Xcode command line tools
 (`xcode-select --install`).
 

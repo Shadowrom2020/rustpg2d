@@ -240,7 +240,7 @@ pub(super) struct Combat {
     pub over: bool,
     /// Shove pushes a tile away instead of knocking prone.
     pub shove_push: bool,
-    /// The action bar's selected entry (keys, pad).
+    /// The action bar's selected entry (the keys).
     pub selected: usize,
     /// An attack to make once the walk there ends (a click on a foe out of reach).
     pub then_attack: Option<Who>,

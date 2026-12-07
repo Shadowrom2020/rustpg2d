@@ -84,6 +84,15 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Mouse and keyboard only:** games made with R(ust)PG2D are played with the mouse and the
+  keyboard, as the computer role-playing games the engine is made for (the user's decision of
+  2026-12-01); controllers, consoles and the Steam Deck are not supported. Every piece of gamepad
+  code is gone: the gamepad's buttons, sticks and their bindings, the button pictures in hints
+  (hints name the keys), the controller column and the *Button style* option of *Options*, the
+  photo mode's controller line, the web game's Gamepad API, and the `gilrs` dependency with the
+  `libudev` it linked on Linux (the packages, CI and building from source no longer need it). A tap
+  on a touch screen still counts as a click (the web game in a browser); nothing more is made for
+  touch.
 - **Speech bubbles go with the hidden interface:** with the interface hidden by H a character's
   speech bubble stayed on screen; it is hidden now and back when H shows the interface again. A
   script's `hide_ui()` and a cut-scene keep the bubbles: the scene's people still speak (`status`:
@@ -326,6 +335,12 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
+- **Gamepads are gone** (mouse and keyboard only): the settings' `pad` (the player's buttons) and
+  `pad_style` (*Options › Gameplay › Button style*) are ignored in an older `settings.ron` and not
+  written again; autoplay's `pad` and `padhold` commands and the `status` fields `pad=`, `device=`
+  and `pad_style=` are gone; the hint token `{pad:BUTTON}` is no token any more. No script
+  function, event or plugin parameter named a gamepad; `{key:ACTION}` says the action's key as
+  before.
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps
   its own copy; taking a dwarf trader from the library now means `dwarf`, whose name, description
   and shop are the trader's (it was a plain villager).

@@ -1,13 +1,13 @@
 //! Photo mode (P, or *Photo mode* in the pause menu): the world stands still (nothing is updated),
-//! the HUD hides and the camera moves freely over the map: arrows / the left stick or a mouse
-//! drag, the wheel or + / − to zoom. H hides the player, [ / ] (LT / RT) show another hour's light.
-//! E / Enter / Space (A) takes a picture of the world alone, saved as a PNG in the player's
-//! Pictures folder (`<Pictures>/<game>/`; the web game offers it as a download); Esc / P (B)
+//! the HUD hides and the camera moves freely over the map: arrows or a mouse drag, the wheel
+//! or + / − to zoom. H hides the player, [ / ] show another hour's light.
+//! E / Enter / Space takes a picture of the world alone, saved as a PNG in the player's
+//! Pictures folder (`<Pictures>/<game>/`; the web game offers it as a download); Esc / P
 //! leaves, back to the clock as it was.
 
 use gfx::prelude::*;
 
-use super::input::{self, Act, Device, Pad};
+use super::input::{self, Act};
 use super::text::{draw_text, measure_text};
 use super::Game;
 
@@ -69,14 +69,14 @@ impl Game {
             return;
         }
         let scale = self.view_scale() * self.photo.zoom;
-        // Moving: keys and the stick, faster with Run; a mouse drag pulls the world along.
+        // Moving: keys, faster with Run; a mouse drag pulls the world along.
         let mut dir = Vec2::ZERO;
         for (a, d) in [(Act::Left, vec2(-1.0, 0.0)), (Act::Right, vec2(1.0, 0.0)), (Act::Up, vec2(0.0, -1.0)), (Act::Down, vec2(0.0, 1.0))] {
             if input::act_down(a) {
                 dir += d;
             }
         }
-        let fast = if input::act_down(Act::Run) && input::device() != Device::Pad { 2.0 } else { 1.0 };
+        let fast = if input::act_down(Act::Run) { 2.0 } else { 1.0 };
         // (Screen pixels as world pixels of the isometric view.)
         self.photo.center += crate::render::iso::unproject(dir.normalize_or_zero() * PAN * fast * real.max(dt) / scale);
         let m = input::mouse_pos();
@@ -89,20 +89,20 @@ impl Game {
                 self.photo.drag = None;
             }
         }
-        // Zoom: the wheel, + / −, LB / RB.
+        // Zoom: the wheel, + / −.
         let wheel = input::wheel();
         if wheel > 0.0 || input::act_pressed(Act::ZoomIn) {
             self.photo.zoom = (self.photo.zoom * ZOOM_STEP).min(ZOOM_MAX);
         } else if wheel < 0.0 || input::act_pressed(Act::ZoomOut) {
             self.photo.zoom = (self.photo.zoom / ZOOM_STEP).max(ZOOM_MIN);
         }
-        if input::act_pressed(Act::HideUi) || input::pad_pressed(Pad::North) {
+        if input::act_pressed(Act::HideUi) {
             self.photo.hide_player = !self.photo.hide_player;
         }
         // Another hour's light (the clock comes back when photo mode ends).
-        let step = if input::pressed(KeyCode::RightBracket) || input::pad_pressed(Pad::Rt) {
+        let step = if input::pressed(KeyCode::RightBracket) {
             1.0
-        } else if input::pressed(KeyCode::LeftBracket) || input::pad_pressed(Pad::Lt) {
+        } else if input::pressed(KeyCode::LeftBracket) {
             -1.0
         } else {
             0.0
@@ -147,14 +147,9 @@ impl Game {
         if flash > 0.0 {
             draw_rectangle(0.0, 0.0, sw, sh, Color::new(1.0, 1.0, 1.0, flash * 0.6));
         }
-        let pad = input::device() == Device::Pad;
         let hour = format!("{:02}:00", self.world.hour.floor() as u32 % 24);
         let lines = [
-            if pad {
-                format!("Photo mode   Stick: move   LB / RB: zoom {}x   LT / RT: time {hour}   Y: hide yourself   A: take picture   B: back", crate::lang::number(self.photo.zoom, 1))
-            } else {
-                format!("Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {hour}   H: hide yourself   E / Space: take picture   Esc: back", crate::lang::number(self.photo.zoom, 1))
-            },
+            format!("Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {hour}   H: hide yourself   E / Space: take picture   Esc: back", crate::lang::number(self.photo.zoom, 1)),
             if self.photo.since < SAVED_LINE && !self.photo.last.is_empty() { format!("Photo: {}", self.photo.last) } else { String::new() },
         ];
         let size = 16.0;

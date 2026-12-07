@@ -1,8 +1,8 @@
 //! The action bar (0.32): one bar at the bottom of the screen in two modes. In a fight it is the
 //! turn's bar (`turns/ui.rs`); outside fights it shows the project's entries (`BarEntry`: Use,
 //! Cast, Class, Rest, Sneak, Party, custom script entries), each opening a list of what can be
-//! done now or acting at once. It replaced the quick bar of 0.31 and older. F / RB focuses the bar
-//! for keys and gamepads; a list pauses the world like the inventory.
+//! done now or acting at once. It replaced the quick bar of 0.31 and older. F focuses the bar for
+//! the keys; a list pauses the world like the inventory.
 
 use gfx::prelude::*;
 
@@ -20,7 +20,7 @@ const ROW_H: f32 = 24.0;
 /// The key help under a list.
 const LIST_HINT: &str = "{key:confirm}: use   {key:cancel}: close";
 
-/// Where the keyboard / gamepad focus is: an entry of the bar.
+/// Where the keyboard focus is: an entry of the bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Focus {
     Bar(usize),
@@ -283,7 +283,7 @@ impl Game {
         let _font = text::role(Role::Hud);
         let title = self.entry_text(&list.entry);
         let inset = skin::inset();
-        let width = list.rows.iter().map(|r| measure_plain(&format!("{}    {}", r.label, row_tail(r)), FONT).width).fold(measure_plain(&title, FONT).width, f32::max).max(super::glyphs::measure_hint(LIST_HINT, 14.0)) + 2.0 * inset + 12.0;
+        let width = list.rows.iter().map(|r| measure_plain(&format!("{}    {}", r.label, row_tail(r)), FONT).width).fold(measure_plain(&title, FONT).width, f32::max).max(super::hints::measure_hint(LIST_HINT, 14.0)) + 2.0 * inset + 12.0;
         let w = width.min(screen_width() - 32.0);
         // (Title, rows, the hint line; the frame's border around them.)
         let head = (inset + 22.0).max(34.0);
@@ -438,7 +438,7 @@ impl Game {
                 }
             }
             // The key that focuses the bar, left of it.
-            if let (Some(first), Some(key)) = (rects.first(), super::glyphs::key_text("actions")) {
+            if let (Some(first), Some(key)) = (rects.first(), super::hints::key_text("actions")) {
                 let t = format!("[{key}]");
                 let w = measure_text(&t, None, 15, 1.0).width;
                 let d = draw_text(&t, first.x - w - 6.0, first.y + 19.0, 15.0, skin::dim());
@@ -471,7 +471,7 @@ impl Game {
                 draw_plain(&tail, r.right() - tw - 8.0, r.y + 17.0, FONT - 2.0, if row.why.is_some() { skin::disabled() } else { skin::dim() });
             }
             let x = panel.x + skin::inset().max(14.0);
-            super::glyphs::draw_hint_in(LIST_HINT, x, panel.bottom() - skin::inset() - 4.0, 14.0, panel.right() - skin::inset().max(14.0) - x, skin::dim());
+            super::hints::draw_hint_in(LIST_HINT, x, panel.bottom() - skin::inset() - 4.0, 14.0, panel.right() - skin::inset().max(14.0) - x, skin::dim());
         }
     }
 

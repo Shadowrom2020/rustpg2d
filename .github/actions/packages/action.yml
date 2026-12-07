@@ -7,9 +7,9 @@ runs:
       shell: bash
       run: |
         sudo apt-get update -qq
-        # The binaries link ALSA and udev; wgpu loads Vulkan (lavapipe, the software driver, draws
+        # The binaries link ALSA; wgpu loads Vulkan (lavapipe, the software driver, draws
         # under Xvfb) and winit the X11 / xkbcommon libraries at run time.
-        sudo apt-get install -y -qq --no-install-recommends libasound2 libudev1 flatpak xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
+        sudo apt-get install -y -qq --no-install-recommends libasound2 flatpak xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
     - name: Linux build and the packaging tool
       uses: actions/download-artifact@v8
       with:

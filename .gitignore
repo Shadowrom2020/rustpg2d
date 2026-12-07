@@ -15,3 +15,6 @@ example_project/saves-backup-*/
 /scripts/art/meshy/work/
 /scripts/art/meshy/work_*/
 __pycache__/
+
+# Claude Code: worktrees of agents (the agent files in .claude/agents are kept)
+.claude/worktrees/

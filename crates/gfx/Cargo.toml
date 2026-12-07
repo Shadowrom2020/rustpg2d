@@ -35,4 +35,4 @@ js-sys = "0.3"
 # Reading a texture back at once goes straight to WebGL (the same glow as wgpu's GL backend):
 # wgpu's own read-back needs a turn of the browser's event loop.
 glow = "0.17"
-web-sys = { version = "0.3", features = ["Window", "Document", "Location", "Navigator", "Storage", "Performance", "console", "Gamepad", "GamepadButton", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "HtmlElement", "Element", "Node", "HtmlCanvasElement", "Response"] }
+web-sys = { version = "0.3", features = ["Window", "Document", "Location", "Navigator", "Storage", "Performance", "console", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "HtmlElement", "Element", "Node", "HtmlCanvasElement", "Response"] }

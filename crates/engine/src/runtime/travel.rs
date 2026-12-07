@@ -652,7 +652,7 @@ impl Game {
         parchment::worn_edge(v, inks, 22.0);
         self.draw_travel_side(w, t);
         if let Some(hint) = self.travel_hint() {
-            super::glyphs::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0, skin::disabled());
+            super::hints::draw_hint_in(hint, p.x + 16.0, skin::hint_baseline(p.bottom()), 16.0, p.w - 32.0, skin::disabled());
         }
     }
 

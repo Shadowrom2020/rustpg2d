@@ -10,5 +10,5 @@ Written by *File › Export game › Web* (`release::export_web`):
 - `data.pack` — the game's files.
 
 The browser's services the game uses (storage for save games, the clock, the page's address,
-gamepads, downloads, fetching `data.pack`) are Rust code in `crates/gfx/src/web.rs`; until 0.35
+downloads, fetching `data.pack`) are Rust code in `crates/gfx/src/web.rs`; until 0.35
 they were JavaScript files of this folder, loaded by macroquad's loader.

@@ -84,6 +84,10 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Speech bubbles go with the hidden interface:** with the interface hidden by H a character's
+  speech bubble stayed on screen; it is hidden now and back when H shows the interface again. A
+  script's `hide_ui()` and a cut-scene keep the bubbles: the scene's people still speak (`status`:
+  `barks_shown=`).
 - **A fallback font no longer redraws the Latin text:** a game that added a CJK font only as a
   fallback (for its Korean, say) drew every text in that font, since it has Latin letters too. A
   role without a font of the project now keeps its built-in font for what that has and takes the

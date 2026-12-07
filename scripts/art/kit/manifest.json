@@ -6479,19 +6479,19 @@
   },
   "models/kit_hair_mohawk_10.glb": {
    "colors": 1,
-   "sha256": "49d6b882957678f7d271f2a151728e642881c3501208614a37c9d0671937c237",
+   "sha256": "e7e1fdf645ce61d2606bea2a98627530df37e587febc798c02984bac88a23c59",
    "shape": "strong",
-   "smoothed_from": "c4b0a08e29a910564bd931dca486cd978e90878aaeddcf81a8ea8ebf9f39a438",
-   "triangles": 4930,
-   "vertices": 2550
+   "smoothed_from": "8e0a466c27f3687f0599973319e558066799de0216a7d89e477a3b18e13dc0ad",
+   "triangles": 5788,
+   "vertices": 3023
   },
   "models/kit_hair_mohawk_8.glb": {
    "colors": 1,
-   "sha256": "cc3eda0b9d96669c7961fdaf2125682a272fa45abd2e12e303e17420733f9603",
+   "sha256": "e6b4f8386e6be28e0aa3dfc120700382cad9f2bf526ddb002cd21ea8a6148692",
    "shape": "strong",
-   "smoothed_from": "f797ac6c173e5e5bb27c1b54711d2ba8b8eae54ff4f2d26597166e41aef50dad",
-   "triangles": 4290,
-   "vertices": 2224
+   "smoothed_from": "2997ad292375af43ec04216a42e175b5e4b523b8104746bfaa65a71506719623",
+   "triangles": 4712,
+   "vertices": 2475
   },
   "models/kit_hair_ponytail_10.glb": {
    "colors": 2,
@@ -8741,5 +8741,5 @@
   "face.py",
   "rig/human.glb"
  ],
- "sources": "1af4d69aa1edf21c7e0ade177c266f819ad08a070eb6dc47311ad9d8a166fc0a"
+ "sources": "39ed67f1463a5018263130edb78a446fb926a52cf11c44853dcf42f908d0066d"
 }

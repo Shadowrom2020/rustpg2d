@@ -912,15 +912,20 @@ class Figure:
         mid = n // 2
         c = (n - 1) / 2
         if style == "mohawk":
-            # A crest over the middle of the skull from the nape to the brow, standing up.
+            # A crest over the middle of the skull from just above the brow over the crown to the nape: highest in the middle and
+            # tapering at both ends (a version that stopped at three quarters of the skull looked like a tuft pinned to its back).
             w = max(3, u(1.0))
+            brow = hd["eye"] + hd["eh"]
             for i in range(mid - w // 2, mid - w // 2 + w):
-                for k in range(-TH, n):
+                for k in range(-TH, n + TH // 2):
+                    z = (k - c) / (n / 2)
+                    if abs(z) > 1.12:
+                        continue
+                    grow = u(1.0) + u(1.8) * max(0.0, 1 - z * z)
                     for j in range(rnd(n * .45), n + u(2.5)):
-                        z = (k - c) / (n / 2)
-                        if (i, j, k) in head.cells or z > .55:
+                        if (i, j, k) in head.cells or (z > .1 and j < brow + u(.75)):
                             continue
-                        if self.head_inside(i, j, k, grow=u(2) * (1 - max(0.0, z) * .8)) and (j > n * .6 or z < -.2):
+                        if self.head_inside(i, j, k, grow=grow) and (j > n * .6 or z < -.2):
                             v.set(i, j, k, HAIR)
         else:
             long = style == "long"

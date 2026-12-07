@@ -229,6 +229,17 @@ MONSTER_CAST = {cid: model for model, ids in _MONSTER_CAST.items() for cid in id
 # Races whose figures are the kit's bodies under other ids than the race's own: (men, women).
 # Their bodies have the race's size already, so the race's own size factor goes back to 1.
 RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("halfling", "halfling_f"), "tiefling": ("tiefling", "tiefling_f")}
+# The playable races' bodies with their builds: (men, women) -> `bodies_male` / `bodies_female` are [the average body, then `<body>_slim`, `_sturdy`,
+# `_muscular`]: the creator offers them beside race and sex (a build is a figure of its own on the average one's head file).
+RACE_BUILDS = {"human": ("hero", "heroine"), "half-elf": ("elf", "elf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
+               "gnome": ("halfling", "halfling_f"), "orc": ("orc", "orc_f"), "half-orc": ("orc", "orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
+
+
+def with_builds(body):
+    """A body and its builds' figures, the average one first."""
+    return [body] + [f"{body}_{k}" for k in KINDS]
+
+
 # Clothing whose look isn't told by its slot and name: item id -> the style it shows.
 ITEM_WEAR = dict(guard_uniform="tabard", outfit_guard="tabard", baker_whites="apron", miller_smock="apron", smith_apron="smith_apron", outfit_blacksmith_f="smith_apron",
                  villager_dress="dress", farm_dress="dress", innkeeper_dress="dress", merchant_dress="dress", outfit_merchant_f="dress", outfit_elder_f="dress", outfit_noble="dress",

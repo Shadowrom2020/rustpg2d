@@ -208,10 +208,12 @@ def smooth(out, files, models, previous=None, full=False):
                        reach=CREATURE_REACH if creature else None, coarse=float(C.GRAIN) if creature else 1.0)
             if job["reach"] is None:
                 del job["reach"]
+            if os.environ.get("KIT_LOD") == "1":
+                job["lod"] = 1 / 8                               # (an option, off by default: a second, lighter mesh `<name>.lod` in the same file)
             if os.path.exists(f"{out}/.face/{name}.json"):
                 job["face"] = json.load(open(f"{out}/.face/{name}.json"))
                 job["face_min"] = float(os.environ.get("KIT_FACE_MIN", 0.22))
-            inputs = [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach"), "face": job.get("face"), "face_min": job.get("face_min")}, sort_keys=True), sha(f"{HERE}/face.py")]
+            inputs = ([sha(f"{HERE}/face.py")] if job.get("face") else []) + [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach"), "face": job.get("face"), "face_min": job.get("face_min"), "lod": job.get("lod")}, sort_keys=True)]
             key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
             was = previous.get(f, {})

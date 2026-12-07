@@ -500,6 +500,29 @@ def face_paint(s, job, k, cones=()):
     return count
 
 
+def lighter_copy(got, arm, share):
+    """A copy of the smoothed mesh with about `share` of its triangles, as a second mesh object named `<name>.lod` (an option: KIT_LOD=1 in
+    build.py): the same armature, the weights carried over by the decimation, the same materials and shade."""
+    lod = got.copy()
+    lod.data = got.data.copy()
+    lod.name = got.name + ".lod"
+    lod.data.name = got.data.name + ".lod"
+    bpy.context.scene.collection.objects.link(lod)
+    for md in list(lod.modifiers):
+        lod.modifiers.remove(md)                          # (the armature goes back on after the decimation)
+    tris = sum(len(p.vertices) - 2 for p in lod.data.polygons)
+    bpy.context.view_layer.objects.active = lod
+    bpy.ops.object.mode_set(mode="OBJECT")
+    md = lod.modifiers.new("lod", "DECIMATE")
+    md.ratio = max(.02, min(1.0, share * (tris / max(1, len(lod.data.polygons)))))
+    bpy.ops.object.modifier_apply(modifier=md.name)
+    if arm is not None:
+        lod.parent = arm
+        am = lod.modifiers.new("Armature", "ARMATURE")
+        am.object = arm
+    return lod
+
+
 def directions(n=RAYS):
     """Fixed directions over the sphere (a Fibonacci spiral): the same rays for every vertex."""
     g = math.pi * (3 - math.sqrt(5))
@@ -613,6 +636,9 @@ def smooth(job):
     got.select_set(True)
     if arm is not None:
         arm.select_set(True)
+    if job.get("lod"):
+        lod = lighter_copy(got, arm, job["lod"])
+        lod.select_set(True)
     bpy.ops.export_scene.gltf(filepath=job["file"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_apply=False,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=False, export_tangents=False)
     return how, len(got.data.vertices), sum(len(p.vertices) - 2 for p in got.data.polygons)

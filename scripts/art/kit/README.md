@@ -48,7 +48,7 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 | What | Where it comes from | Engine |
 |---|---|---|
 | The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
-| A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
+| A **build**: proportions and widths | `BUILDS` in `kit.py`: four families of proportions (medium, dwarf, small, large) and in each the average build (the family's own name) and `slim`, `sturdy`, `muscular` (`medium_slim`, `dwarf_muscular`…), each for men and women | bone lengths of the body and of its outfits; a build is a figure of its own (`hero_slim`) |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
 | A **piece**: an outfit, hair, a beard, headwear, a cloak | `Figure.outfit`, `hair`, `beard`, `headwear`, `cloak` | a 3D model with `part` (its slot, its style, the bodies it fits) |
@@ -56,10 +56,10 @@ agent server serves it as `rustpg2d://docs/figure-kit`).
 A piece is bound to the same bones as the body, so it moves with every clip. The engine draws the
 body and its pieces in one pose and recolours them together.
 
-- **Outfits fit one build** (they follow its bone lengths), so there is one per build and sex.
+- **Outfits fit one build** (they follow its bone lengths and its widths: the outfit is the body below the neck), so there is one per build and sex, named `kit_<style>_<build>_<m|f>` (`kit_clothes_medium_muscular_f`; the average builds keep the names they always had).
 - **Head pieces fit a head size.** Heads are 22 voxels, the small build's 18, so hair, beards and
   headwear come in two sizes and fit every body with that head. They are named by the first
-  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to.
+  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to. Their cut edges (a hair line, a hat's rim) are relaxed along themselves (`smooth.relax_edge`).
 - **Slots:** `outfit`, `hair`, `beard`, `headwear`, `cloak`. A figure wears one piece per slot.
 - **Styles** name a piece across bodies: `clothes`, `leather_armor`, `chain_mail`, `plate_armor`,
   `robe`, `apron`, `smith_apron`, `dress`, `tabard`, `doublet`, `rags`, `loincloth`, `bones`,
@@ -120,6 +120,37 @@ clips already there keep theirs (a new clip only adds to the file).
   fists). A Meshy figure plays them from its own clip file, made on its own skeleton (a shared clip
   turns its hands by the kit rig's rest, and the thumb no longer points up): `python3 clips.py held
   models/demo_guard_clips.glb Idle_3 walking_2` adds them to the demo guard's.
+
+### Builds
+
+A race's body comes in four builds on one skeleton and height: *average* (the family's own: today's figures keep their names), *slim*, *sturdy* and
+*muscular*. They differ in widths only (`KIND_MODS` in `kit.py`: bulk, shoulders and hips, depth, chest, belly, neck; a dwarf's and a large body's
+are softened, `STRENGTH`), so every shared clip fits all of them and `kit_clips.glb` holds one `Sweep_`/`Die_` clip per family and sex (`family()`).
+
+- **Figures:** the playable bodies (`PLAYABLE_BODIES`: hero, heroine, elf, elf_f, tiefling, tiefling_f, dwarf, dwarf_f, halfling, halfling_f, orc, orc_f,
+  dragonborn, dragonborn_f) each also exist as `<body>_slim`, `<body>_sturdy` and `<body>_muscular`: a model definition on the same head file
+  (`models/hero.glb`, neck included), wearing `kit_<style>_<family>_<kind>_<m|f>` and the same hair, beards and hats (one per head size).
+  `apply.py` lists them in the races' `bodies_male` / `bodies_female`, the average body first (`kit.RACE_BUILDS`, `kit.with_builds`).
+- **Pieces:** every outfit style, and the cloak, is built for every build and sex; not the loincloth, the bones and the wings (the monsters' and
+  skeletons' own: `ONLY_AVERAGE`; wings only for the average build).
+- **A woman's bust** is part of the outfit (`Figure.bust`, a fifth larger than the first study's: `BUST`), so clothes and armour cover it by construction.
+
+### Heads
+
+The head is one style (`HEAD`, `RACE_FACE`, `SEX_F` in `figure.py`): a cranium and a jaw from tables, a nose, lips, a chin, a brow and cheeks as
+shallow forms, ears. Eyes, brows and mouth are **drawn on the finished mesh** (`face.py`, called by `smooth.py`): the front triangles are split where the
+face map has an edge and take the map's exact kit colours (`EYE`, `EYE_WHITE`, `HAIR` for brows, `MOUTH`, `LIP`; a goblin's, dragon's and kobold's
+yellow `DRAGON_EYE`; `IVORY` fangs), so the skin and hair colour features still find theirs. The map is per race: people (elf, dwarf, orc,
+halfling, tiefling… with the sex's own eyes), `goblin`, `troll`, `skull` (sockets, nose hole, teeth) and `dragon` (dragonborn and kobold: slit eyes at the
+sides, nostrils and a seam on the snout's end). Horns, tusks and spikes are tubes joined to the finished mesh (`Figure.horn`, `smooth.add_cones`):
+the smoothing would melt them as voxels. A head has about 8,000 to 10,000 triangles (`KIT_HEAD_FACES` 1800 before the face is split,
+`KIT_FACE_MIN` 0.22 voxel). The head is rounded harder than other pieces (80 Laplacian and 50 smoothing rounds; a head with thin parts it would melt, a tail,
+is rounded less, then gently).
+
+### A lighter second mesh (option)
+
+`KIT_LOD=1 python3 build.py --out DIR NAME…` also writes into each smoothed file a copy with about an eighth of the triangles as a second mesh object named
+`<mesh name>.lod` (same armature, weights and materials). Off by default: the engine does not know it yet and would draw both.
 
 ## Gear
 

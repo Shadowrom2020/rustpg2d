@@ -35,10 +35,12 @@ def shade(h, k):
 MOUTH, BELLY = shade(SKIN, .74), shade(SKIN, 1.12)
 
 # Torso outline by height (0 = crotch, 1 = shoulders), in first-study voxels.
-W_M = [(0, 6.0), (.12, 7.0), (.3, 6.6), (.45, 5.8), (.62, 6.6), (.8, 8.0), (.93, 8.0), (1, 6.8)]
-W_F = [(0, 6.0), (.12, 7.2), (.3, 6.6), (.47, 4.6), (.62, 5.6), (.8, 6.8), (.93, 6.6), (1, 5.6)]
-D_M = [(0, 3.4), (.15, 4.0), (.45, 3.2), (.8, 4.2), (1, 3.4)]
-D_F = [(0, 3.4), (.15, 4.0), (.45, 3.0), (.72, 4.4), (.85, 4.2), (1, 3.2)]
+# (the top of each runs on over the shoulders, a trapezius slope up to the neck: the torso is TRAP voxels taller than the neck bone's height)
+W_M = [(0, 6.0), (.12, 7.0), (.28, 6.6), (.42, 5.8), (.58, 6.6), (.75, 8.0), (.84, 8.0), (.90, 7.3), (.95, 5.9), (1, 4.5)]
+W_F = [(0, 6.0), (.12, 7.2), (.28, 6.6), (.44, 4.6), (.58, 5.6), (.75, 6.8), (.84, 6.8), (.90, 6.2), (.95, 5.2), (1, 4.2)]
+D_M = [(0, 3.4), (.14, 4.0), (.42, 3.2), (.75, 4.2), (.9, 4.3), (1, 3.9)]
+D_F = [(0, 3.4), (.14, 4.0), (.42, 3.0), (.68, 4.4), (.8, 4.3), (.92, 4.0), (1, 3.7)]
+TRAP = 3.0
 
 
 def rnd(x):
@@ -244,7 +246,7 @@ class Figure:
             rig = self.rig
             hips, neck = rig.p("Hips"), rig.p("neck")
             up = (rig.p("LeftUpLeg")[1] + rig.p("RightUpLeg")[1]) / 2
-            y0, y1 = up - .045, neck[1]
+            y0, y1 = up - .045, neck[1] + TRAP * V
             n = max(4, rnd((y1 - y0) / V))
             female = self.b.get("female")
             dims, fdims = [], []
@@ -252,13 +254,13 @@ class Figure:
                 t = (j + .5) / n
                 fw, fd = interp(W_F if female else W_M, t) * self.TW * R, interp(D_F if female else D_M, t) * self.TD * R
                 # (STUDY) a build's chest (shoulders and ribs, above 45 % of the torso) and belly (around 38 %) on top of its widths
-                ch = max(0.0, min(1.0, (t - .45) / .3))
-                bl = max(0.0, 1 - abs(t - .38) / .22)
+                ch = max(0.0, min(1.0, (t - .42) / .28))
+                bl = max(0.0, 1 - abs(t - .36) / .22)
                 fw *= 1 + (self.b.get("chest", 1.0) - 1) * ch * ch * (3 - 2 * ch) + (self.b.get("belly", 1.0) - 1) * bl * .6
                 fd *= 1 + (self.b.get("chest", 1.0) - 1) * ch * .6 + (self.b.get("belly", 1.0) - 1) * bl
-                dims.append((ev(fw), ev(fd), 0 if t < .3 else 1 if t < .62 else 2))
+                dims.append((ev(fw), ev(fd), 0 if t < .28 else 1 if t < .58 else 2))
                 fdims.append((fw, fd))
-            self._torso = dict(n=n, y=(y0, y1), h=(y1 - y0) / n, ctr=np.array([hips[0], y0, (hips[2] + rig.p("Spine")[2]) / 2]), dims=dims, fdims=fdims, belt=rnd(.3 * n),
+            self._torso = dict(n=n, y=(y0, y1), h=(y1 - y0) / n, ctr=np.array([hips[0], y0, (hips[2] + rig.p("Spine")[2]) / 2]), dims=dims, fdims=fdims, belt=rnd(.28 * n),
                                chest=next(j for j in range(n) if dims[j][2] == 2))
         return self._torso
 
@@ -429,14 +431,28 @@ class Figure:
         if dragon:
             # A snout from the lower face, its lower jaw lighter (the eyes, nostrils and the mouth's seam are drawn on the finished mesh, face.py); horns
             # swept back from the brow and a ridge over the skull.
+            # A muzzle: a tapering box, rounded in section, its top sloping down from the brow to a nose pad with nostrils, its lower jaw
+            # lighter; brow ridges over the eyes and a heavy cheek.
             a, b = u(1), n - u(1)
             long = u(3.5)
-            for i in range(a, b):
-                for j in range(u(.75), u(3)):
-                    edge = min(i - a, b - 1 - i)
-                    for k in range(rnd(c), n + long - (1 if edge < u(.5) else 0) - (1 if j >= u(3) - u(.5) else 0)):
-                        if (i, j, k) not in v.cells:
-                            v.set(i, j, k, BELLY if j < u(1) + u(.75) else SKIN)
+            k0, k1 = rnd(c) - 1, n + long
+            top0, top1, bot0, bot1 = u(3.1), u(2.55), u(.7), u(1.0)
+            for k in range(k0, k1):
+                t = (k - k0) / max(1, k1 - 1 - k0)
+                hw = (b - a) / 2 * (1 - .30 * t ** 1.4)
+                jt, jb = top0 + (top1 - top0) * t, bot0 + (bot1 - bot0) * t
+                cj, hj = (jt + jb) / 2, (jt - jb) / 2
+                for i in range(a, b):
+                    for j in range(int(jb) - 1, int(jt) + 2):
+                        if ell(i - c, j + .5 - cj, 0, 0, hw + .3, hj, 2.6) <= 1.0 and (i, j, k) not in v.cells:
+                            v.set(i, j, k, BELLY if j < jb + (jt - jb) * .42 else SKIN)
+            # the nose pad at the muzzle's end, a little proud, with the nostrils drawn on it (face.py)
+            self.blob(v, 0, top1 - 1.2, k1 - c - 2.2, 3.4, 1.9, 3.0)
+            # brow ridges over the eyes, and cheeks
+            f = n / 22
+            for sg in (-1, 1):
+                self.blob(v, 6.6 * f * sg, 14.4 * f, 5.4 * f, 3.4 * f, 1.5 * f, 2.2 * f)
+                self.blob(v, 7.6 * f * sg, 9.6 * f, 3.2 * f, 2.4 * f, 2.2 * f, 2.8 * f)
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1.5)), rnd(c))
                 self.horn(hd, cones, (i0, n - u(1.5), k0 - u(1)), (d * .25, .45, -1), u(3.5), u(.7), bend=(0, .04, 0))
@@ -482,13 +498,13 @@ class Figure:
                         for w in range(max(1, u(.5))):
                             v.set(i0 + d * (step // 2) + d * w * 0, e - u(.25) + step, n // 2 - step // 2 - kk + w, SKIN)
         if tusks or troll:
-            # Tusks: a pair of cones rising from the lower jaw beside the mouth, a little forward and out. They are real geometry, added to the finished
-            # mesh (smooth.py: the smoothing would melt them as voxels).
+            # Tusks: grow out of the mouth's corners, from under the lower lip, forward and out and then up, tapering to a point. They are real
+            # geometry, added to the finished mesh (smooth.py: the smoothing would melt them as voxels).
             s_ = n / 22
             for sg in (-1, 1):
-                i, j = rnd(c + sg * (3.1 if tusks else 3.4) * s_), rnd(2.4 * s_)
+                i, j = rnd(c + sg * (3.2 if tusks else 3.6) * s_), rnd(3.5 * s_)
                 k0 = front.get((i, j), rnd(c))
-                self.horn(hd, cones, (i, j, k0 - 1.0), (sg * .14, 1.0, .38), (5.5 if tusks else 4.5) * s_, (1.5 if tusks else 1.9) * s_, color=IVORY)
+                self.horn(hd, cones, (i, j, k0 - 1.6), (sg * .30, .22, .95), (7.5 if tusks else 6.0) * s_, (1.9 if tusks else 2.1) * s_, color=IVORY, bend=(sg * .015, .15, -.07))
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)
@@ -503,9 +519,10 @@ class Figure:
         nrows = max(1, rnd((head[1] - .03 - neck[1]) / V))
         nv = Vox(np.array([neck[0], neck[1], neck[2] + .02]), X, Y, Z, (V, (head[1] - .03 - neck[1]) / nrows, V), "neck")
         for j in range(nrows):
-            for i in range(-nw // 2, nw // 2):
-                for k in range(-nw // 2, nw // 2):
-                    if ell(i + .5, k + .5, 0, 0, nw / 2, nw / 2) <= 1.08:
+            wj = nw * (1 + .12 * max(0.0, 1 - j / (.5 * nrows)) ** 1.6)                 # (flaring at its foot, where the shoulders' slope meets it)
+            for i in range(-int(wj) // 2 - 1, int(wj) // 2 + 1):
+                for k in range(-int(wj) // 2 - 1, int(wj) // 2 + 1):
+                    if ell(i + .5, k + .5, 0, 0, wj / 2, wj / 2) <= 1.08:
                         nv.set(i, j, k, SKIN)
         nv.emit(m)
         if tail:
@@ -644,7 +661,7 @@ class Figure:
         outfit is the body, so nothing can show through). Its size follows the build's `bust`."""
         n = len(dims)
         k = self.b.get("bust", 1.0) * BUST
-        j0 = rnd(.66 * n)
+        j0 = rnd(.62 * n)
         fw, fd = fdims[j0]
         front = fd / 2
         rx, ry, rz = 5.4 * k, 4.8 * k, 5.8 * k

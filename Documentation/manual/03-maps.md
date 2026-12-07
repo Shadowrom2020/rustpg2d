@@ -207,12 +207,13 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   window where it was clicked **by its angle round the wall** (0 degrees is south, 90 east: *Angle
   round the wall* in the prop's form); a round room's door is a doorway through the ring and its
   windows go on the inside (a click on the roof of a tower says *that is the roof: click a wall*).
-  The doorway of a round room is 40 px wide at first (56 on an even width of the room); one that
+  The doorway of a round room is 48 px wide at first (64 on an even width of the room: a hero standing in the middle of the tile on either side walks through it straight); one that
   is no whole tile wide and does not line up with a tile column is walked through with the keys but
   not by a click on the other side, so make it two tiles (64 px) wide where the hero is to click
-  through. On a map whose ground outside the room is *Darkness* (the interiors' usual look) that
-  ground is solid: free the tiles outside the doorway with the Collision tool (*force walkable*)
-  where an exit portal stands, as the example's *Wizard's tower* does.
+  through. With a floor, the room's tiles at the doorway and the one in front of it outside are
+  floored whole, so on a map whose ground is *Darkness* (the interiors' usual look, solid) the
+  hero can walk out through it. The ground further out stays solid: free the tiles where an exit
+  portal stands with the Collision tool (*force walkable*), as the example's *Wizard's tower* does.
 
 Each wall, floor, house, roof and door is one step of the history, the building props it made or
 changed included. To keep what you built as a piece to place again, select it (a box with the Select

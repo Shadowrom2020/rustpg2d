@@ -268,6 +268,11 @@ own, both are released as 0.40.0.
   script `mapbuild room WALL FLOOR round`, `mapbuild house LOOK N round [cone|dome|flat]` and
   `prop add door|window [ANGLE]`. A prop's workshop drags the openings round the ring, has an apex
   handle for a cone or dome roof and draws a round building's outline as its ellipse.
+- **A round room's doorway lets the hero through:** the Build tool's (and `map.room … round`'s) round
+  room floors the tiles at its doorway and the one in front of it, which the ellipse left bare (on a
+  map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
+  is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
+  a tile caught on its posts).
 
 ### Example
 - **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the

@@ -58,7 +58,8 @@ fn a_plugins_key_is_listed_rebound_saved_and_pressed() {
     frames(&mut game, 1);
     inject_mouse(None);
     frames(&mut game, 2);
-    for _ in 0..6 {
+    // (Controls... is the tab's sixth row.)
+    for _ in 0..5 {
         press(&mut game, "down");
     }
     press(&mut game, "enter");

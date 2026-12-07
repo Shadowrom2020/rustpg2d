@@ -166,8 +166,8 @@
         edge: Soft,
         edge_noise: 3.0,
         rim: Some((
-            color: (86, 72, 50),
-            width: 4,
+            color: (87, 120, 105),
+            width: 5,
         )),
         priority: 80,
         walk: Low,

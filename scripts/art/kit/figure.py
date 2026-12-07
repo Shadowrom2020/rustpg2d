@@ -35,10 +35,12 @@ def shade(h, k):
 MOUTH, BELLY = shade(SKIN, .74), shade(SKIN, 1.12)
 
 # Torso outline by height (0 = crotch, 1 = shoulders), in first-study voxels.
-W_M = [(0, 6.0), (.12, 7.0), (.3, 6.6), (.45, 5.8), (.62, 6.6), (.8, 8.0), (.93, 8.0), (1, 6.8)]
-W_F = [(0, 6.0), (.12, 7.2), (.3, 6.6), (.47, 4.6), (.62, 5.6), (.8, 6.8), (.93, 6.6), (1, 5.6)]
-D_M = [(0, 3.4), (.15, 4.0), (.45, 3.2), (.8, 4.2), (1, 3.4)]
-D_F = [(0, 3.4), (.15, 4.0), (.45, 3.0), (.72, 4.4), (.85, 4.2), (1, 3.2)]
+# (the top of each runs on over the shoulders, a trapezius slope up to the neck: the torso is TRAP voxels taller than the neck bone's height)
+W_M = [(0, 6.0), (.12, 7.0), (.28, 6.6), (.42, 5.8), (.58, 6.6), (.75, 8.0), (.84, 8.0), (.90, 7.3), (.95, 5.9), (1, 4.5)]
+W_F = [(0, 6.0), (.12, 7.2), (.28, 6.6), (.44, 4.6), (.58, 5.6), (.75, 6.8), (.84, 6.8), (.90, 6.2), (.95, 5.2), (1, 4.2)]
+D_M = [(0, 3.4), (.14, 4.0), (.42, 3.2), (.75, 4.2), (.9, 4.3), (1, 3.9)]
+D_F = [(0, 3.4), (.14, 4.0), (.42, 3.0), (.68, 4.4), (.8, 4.3), (.92, 4.0), (1, 3.7)]
+TRAP = 4.0
 
 
 def rnd(x):
@@ -67,6 +69,50 @@ def ell(i, k, ci, ck, ri, rk, p=2.0):
 
 
 TH = R                            # how thick shells are (hair, pauldrons, cuffs): 0.045 units
+
+# ---------------------------------------------------------------- the head: half widths and front / back reach by height
+# (0 = chin, 1 = crown), in half heads. The cranium (above the cheekbones) is the same for every sex and race, so hair and hats fit all.
+_HW_B = [(0, .22), (.05, .32), (.12, .48), (.20, .62), (.30, .73), (.40, .79), (.50, .81), (.60, .82), (.75, .80), (.88, .70), (.96, .48), (1, .18)]
+_ZF_B = [(0, .28), (.04, .52), (.10, .70), (.16, .76), (.24, .79), (.34, .83), (.44, .86), (.54, .88), (.62, .89), (.72, .88), (.82, .83), (.91, .70), (.97, .45), (1, .2)]
+_ZB_B = [(0, .0), (.10, -.12), (.18, -.30), (.28, -.55), (.40, -.74), (.52, -.85), (.62, -.88), (.72, -.85), (.84, -.74), (.93, -.52), (1, -.18)]
+HEAD = dict(hw=[(0, .23), (.04, .37), (.10, .52), (.18, .66), (.28, .78), (.40, .85)] + [(.5, .89), (.6, .90), (.7, .88), (.78, .83), (.85, .75), (.91, .64), (.95, .52), (.98, .36), (1, .2)],
+            zf=[(0, .36), (.03, .60), (.07, .73), (.12, .79), (.18, .82), (.26, .84), (.36, .86), (.46, .88)] + [(t, v) for t, v in _ZF_B if t >= .54],
+            zb=_ZB_B, face=1.15)
+BUST = 1.22                          # (a woman's bust: a fifth larger than the study's, so the difference shows at the game's size)
+LIP = "#d99a78"                        # (a lip's shade, with MOUTH and BELLY one of the skin feature's shades)
+SEX_F = dict(jaw=.95, chin=.95, nose=.85, brow=.5, lips=1.1, cheek=1.1, ear=.8)
+RACE_FACE = dict(elf=dict(jaw=.93, chin=.92, nose=.9, brow=.75, cheek=1.15), orc=dict(jaw=1.2, chin=1.2, nose=1.15, nosew=1.6, brow=1.6, cheek=1.1),
+                 dwarf=dict(jaw=1.12, chin=1.15, nose=1.2, nosew=1.3, brow=1.6, cheek=1.1),
+                 goblin=dict(jaw=.9, chin=.9, nose=1.7, nosew=1.1, brow=1.4, cheek=1.0), troll=dict(jaw=1.3, chin=1.35, nose=1.5, nosew=1.5, brow=2.0, cheek=1.0),
+                 skull=dict(jaw=.85, chin=.8, nose=.5, brow=1.2, cheek=.7), dragon=dict(jaw=1.15))         # (a dragon's: a broad jaw under its snout)
+
+# A dragon's snout (Figure.dragon_snout), in cells of the 22-cell head: rows by depth z from the cranium's front at the eyes' height (+ in
+# front), each the snout's top, the mouth's seam, the lower jaw's underside and the half width at the seam. Skull and snout are one wedge:
+# the top starts at the brow (no step down from the forehead), tall at its base and tapering to a blunt, squared-off tip; the lower jaw runs
+# back under the eye to the jaw's corner.
+SNOUT = [(-9.0, 15.0, 7.0, 0.3, 7.6),      # the jaw's back, under the ear (inside the cranium but for the jaw's corner)
+         (-4.0, 15.8, 6.9, 0.7, 7.4),      # under the eye: the mouth's corner
+         (0.0, 15.8, 6.8, 1.3, 7.0),       # the face's front: the brow runs into the snout's top here
+         (5.0, 13.7, 6.6, 2.2, 6.0),
+         (10.0, 11.7, 6.4, 3.0, 5.0),
+         (13.0, 10.8, 6.3, 3.3, 4.6)]      # the tip, rounded off over the last SNOUT_CAP
+SNOUT_CAP = 3.0
+# A half-orc's tusk (Figure.tusks), in cells of the 22-cell head: x from the middle (the right one; mirrored), y up from the chin, z from the face's
+# front at the root's place (+ in front). The path is a cubic curve: the root inside the mouth at the lower jaw's corner, out forward over the
+# lower lip, then up in front of the upper lip to a point level with the nostrils. `r` is the radius at the root; `lip` the lower lip pushed out
+# round the root and `jaw` the lower jaw a little undershot (blobs: x, y, z, radii).
+TUSK = dict(path=[(3.2, 3.4, -1.5), (3.4, 4.6, 1.2), (3.9, 6.0, 1.8), (4.3, 7.5, 1.2)], r=1.05,
+            lip=(3.2, 3.3, -.4, 1.9, 1.2, 1.5), jaw=(0, 2.6, -.9, 4.4, 1.9, 1.7))
+TUSK_SIZE = (1.0, .85, 1.3)             # a man's, a woman's, a troll's
+SNOUT_FEMALE = (.94, .94)                  # a woman's snout a little shorter and narrower
+LOWER_JAW = .9                             # the lower jaw's width to the upper's: the upper overhangs it along the seam
+SEAM_FROM, SEAM_R = -4.6, .6               # where the mouth's seam starts (under the eye), its tube's radius (voxels)
+# ridges as chains of blobs (x, y, z as SNOUT's, the right side; mirrored), each with its blobs' radii: a heavy brow ridge from the snout's top
+# out and back over the eye, a crest from its outer end back to the horn's root, a low ridge along the snout's top from the nostril to the brow
+DRAGON_RIDGES = [((2.4, 16.2, 1.0), (9.3, 15.1, -4.2), (2.0, 1.6, 2.9)),
+                 ((8.4, 15.8, -4.0), (6.2, 18.6, -9.5), (1.4, 1.4, 1.8)),
+                 ((1.9, 10.4, 10.6), (2.5, 15.6, 0.6), (1.1, .9, 1.6))]
+DRAGON_EYE_AT = (7.6, 12.8, -2.5)          # the eye (face.py draws it there) and its shallow socket
 
 # ---------------------------------------------------------------- outfits: colours by zone
 
@@ -158,7 +204,7 @@ class Figure:
         self.aw = rnd((2 * bulk + 0.2) * R)
         self.lw = rnd(3 * bulk * R)
         self.hn = rnd(5.5 * build.get("head", 1.0) * R)        # (round heads a little larger than the first boxy ones)
-        self._head = None
+        self._heads = {}
         self._torso = None
 
     # ---------------------------------------------------------------- shared layout
@@ -228,85 +274,295 @@ class Figure:
             rig = self.rig
             hips, neck = rig.p("Hips"), rig.p("neck")
             up = (rig.p("LeftUpLeg")[1] + rig.p("RightUpLeg")[1]) / 2
-            y0, y1 = up - .045, neck[1]
+            y0, y1 = up - .045, neck[1] + TRAP * V
             n = max(4, rnd((y1 - y0) / V))
             female = self.b.get("female")
             dims, fdims = [], []
             for j in range(n):
                 t = (j + .5) / n
                 fw, fd = interp(W_F if female else W_M, t) * self.TW * R, interp(D_F if female else D_M, t) * self.TD * R
-                dims.append((ev(fw), ev(fd), 0 if t < .3 else 1 if t < .62 else 2))
+                # (STUDY) a build's chest (shoulders and ribs, above 45 % of the torso) and belly (around 38 %) on top of its widths
+                ch = max(0.0, min(1.0, (t - .42) / .28))
+                bl = max(0.0, 1 - abs(t - .36) / .22)
+                fw *= 1 + (self.b.get("chest", 1.0) - 1) * ch * ch * (3 - 2 * ch) + (self.b.get("belly", 1.0) - 1) * bl * .6
+                fd *= 1 + (self.b.get("chest", 1.0) - 1) * ch * .6 + (self.b.get("belly", 1.0) - 1) * bl
+                dims.append((ev(fw), ev(fd), 0 if t < .28 else 1 if t < .58 else 2))
                 fdims.append((fw, fd))
-            self._torso = dict(n=n, y=(y0, y1), h=(y1 - y0) / n, ctr=np.array([hips[0], y0, (hips[2] + rig.p("Spine")[2]) / 2]), dims=dims, fdims=fdims, belt=rnd(.3 * n),
+            self._torso = dict(n=n, y=(y0, y1), h=(y1 - y0) / n, ctr=np.array([hips[0], y0, (hips[2] + rig.p("Spine")[2]) / 2]), dims=dims, fdims=fdims, belt=rnd(.28 * n),
                                chest=next(j for j in range(n) if dims[j][2] == 2))
         return self._torso
 
     # ---------------------------------------------------------------- the head's shape
-    def head_inside(self, i, j, k, grow=0.0, straight=False):
-        """Is cell (i, j, k) of the head's block inside the head grown by `grow` voxels? A rounded
-        box with a dome above 58 % of its height and a jaw narrowing below 42 %; `straight`: no
-        jaw (hair hanging at the back and sides)."""
+    def mods(self, shape=None):
+        """How much a face differs from the plain human man's (STUDY): by sex, by the build's own `face` and by a race's `shape`."""
+        m = dict(jaw=1.0, chin=1.0, nose=1.0, nosew=1.0, brow=1.0, lips=1.0, cheek=1.0, ear=1.0, eye=1.0)
+        for part in (SEX_F if self.b.get("female") else {}, RACE_FACE.get(self.b.get("face"), {}), RACE_FACE.get(shape, {})):
+            for kk, vv in part.items():
+                m[kk] *= vv
+        return m
+
+    def profile(self, y, shape=None, straight=False):
+        """The head's cross-section at height y (0 = chin, 1 = crown): half width, front and back reach (in half heads) and the
+        corner exponent. The cranium (above the cheekbones) is the same for every sex and race, so hair and hats made on one fit all."""
+        hw, zf, zb = interp(HEAD["hw"], y), interp(HEAD["zf"], y), interp(HEAD["zb"], y)
+        low = max(0.0, min(1.0, (.46 - y) / .26))
+        low = low * low * (3 - 2 * low)
+        if not straight:
+            m = self.mods(shape)
+            hw *= 1 + (m["jaw"] - 1) * low
+            lowc = max(0.0, min(1.0, (.26 - y) / .2))
+            zf += (m["chin"] - 1) * .12 * lowc * lowc * (3 - 2 * lowc)
+        # (a rounder corner towards the chin, so the jaw carries down to it without a point or a box)
+        rd = max(0.0, min(1.0, (y - .03) / .2))
+        return hw, zf, zb, 2.3 - .3 * low * rd * rd * (3 - 2 * rd)
+
+    def head_inside(self, i, j, k, grow=0.0, straight=False, shape=None):
+        """Is cell (i, j, k) of the head's block inside the head grown by `grow` voxels? `straight`: no jaw (hair hanging at the
+        back and sides)."""
         n = self.hn
         c = (n - 1) / 2
-        h = n / 2 + grow
-        y = (j + .5) / (n + grow)
-        a = b = 1.0
-        if y > .58:
-            s = max(0.0, 1 - ((y - .58) / .44) ** 2)
-            if s <= 0:
+        y = (j + .5) / n
+        shrink = 1.0
+        if y > 1 or y < 0:
+            if grow <= 0:
                 return False
-            a = b = s ** .5
-        if y < .42 and not straight:
-            t = (.42 - y) / .42
-            if t > 1:
+            d = ((y - 1) if y > 1 else -y) * n / grow
+            if d > 1:
                 return False
-            a *= 1 - .32 * t ** 1.4
-            b *= 1 - .12 * t
-        return abs((i - c) / (h * a)) ** self.P + abs((k - c) / (h * b)) ** self.P <= 1.0
+            shrink = (1 - d * d) ** .5
+        hw, zf, zb, p = self.profile(min(1.0, max(0.0, y)) if not straight else min(1.0, max(.5, y)), shape, straight)
+        h = n / 2
+        u, w = i - c, k - c
+        if straight:
+            hw *= .8 + .2 * min(1.0, max(0.0, y) / .5)             # hair hangs a little in towards the jaw: no dark wedge beside the cheek
+        r = (zf if w >= 0 else -zb) * h + grow
+        ru = (hw * h + grow) * shrink
+        r *= shrink
+        if ru <= 0 or r <= 0:
+            return False
+        return abs(u / ru) ** p + abs(w / r) ** p <= 1.0
 
-    def head(self):
-        """The head's own voxels (a block on the Head bone) and its face's measures."""
-        if self._head is None:
+    def blob(self, v, cu, jf, wf, ru, rj, rw, add=True, col=SKIN, mirror=True):
+        """An ellipsoid added to (or cut from) the head's cells: centre `cu` cells off the middle, row `jf`, depth `wf` (cell units
+        from the middle), radii; mirrored left and right."""
+        c = (self.hn - 1) / 2
+        for sg in ((-1, 1) if mirror and cu else (1,)):
+            ci = c + sg * cu
+            for i in range(int(ci - ru) - 1, int(ci + ru) + 2):
+                for j in range(int(jf - rj) - 1, int(jf + rj) + 2):
+                    for k in range(int(c + wf - rw) - 1, int(c + wf + rw) + 2):
+                        if ((i - ci) / ru) ** 2 + ((j - jf) / rj) ** 2 + ((k - c - wf) / rw) ** 2 <= 1.0:
+                            if add:
+                                if (i, j, k) not in v.cells:
+                                    v.set(i, j, k, col)
+                            else:
+                                v.cells.pop((i, j, k), None)
+
+    def relief(self, v, shape):
+        """The face's shape (no painted voxels: the eyes, brows and mouth are drawn on the finished mesh, face.py): broad, shallow forms (the smoothing takes 1-voxel details away) and paint on them. A nose narrower than the gap
+        between the eyes, calm lips flush with the face, a broad round chin the jaw carries down to, a soft brow and cheeks."""
+        n = self.hn
+        s = n / 22
+        m = self.mods(shape)
+        fm = HEAD["face"]
+
+        def zs(cu, jf):
+            hw, zf, _, p = self.profile(min(1.0, max(0.0, (jf * s + .5) / n)), shape)
+            hw, zf = hw * n / 2, zf * n / 2
+            return zf * max(0.0, 1 - (abs(cu * s) / hw) ** p) ** (1 / p) if hw > 0 else 0.0
+
+        def B(cu, jf, off, ru, rj, rw, add=True):
+            self.blob(v, cu * s, jf * s, zs(cu, jf) + off * s, max(.6, ru * s), max(.6, rj * s), max(.6, rw * s), add)
+        nose, nw, brow, lips, chin = m["nose"] * fm * .9, m["nosew"], m["brow"] * fm, m["lips"], m["chin"]
+        cw = m["jaw"] ** .8
+        B(0, 10.0, .3, 1.2 * nw ** .5, 2.8, 1.9 * nose + .2)                     # the bridge: a narrow ridge
+        B(0, 7.4, 1.6 * nose, 1.6 * nw ** .7, 1.7, 2.1 * nose)                   # the tip
+        B(1.2 * nw ** .5, 6.9, .6, .8, 1.2, 1.4 * nose ** .5)                    # the wings (the nostrils' sides)
+        if shape != "skull":
+            B(0, 4.3, -.1, 4.4, 2.6, .5 * lips)                                 # a shallow swell under the nose, where the mouth is drawn
+            B(0, 5.3, 1.2, 3.4, 1.3, 1.3 * lips)                                  # the upper lip: a gentle mound, a little over the lower
+            B(0, 3.4, 1.0, 3.3, 1.4, 1.2 * lips)                                  # the lower lip, a little behind it
+        B(0, 2.3, .1, 3.8 * cw, 2.6, 1.3 * chin)                                # the chin: broad and round
+        B(3.4, 12.9, .0, 3.0, 1.3, 1.05 * brow)                                  # the brow ridge
+        B(0, 13.0, .0, 2.2, 1.3, 1.0 * brow)
+        B(6.4, 8.4, -2.4, 2.4, 2.0, 2.4 * m["cheek"])                            # the cheekbones
+        B(4.4, 10.7, 1.0, 3.2, 2.1, 2.0, add=False)                              # the eye sockets
+        if shape == "skull":
+            B(4.4, 11.0, .6, 3.5, 3.0, 3.4, add=False)                           # deeper sockets,
+            B(0, 7.4, .2, 1.3, 1.7, 2.8, add=False)                              # a nose hole
+
+    def face_spec(self, hd, shape):
+        """What face.py needs to draw this head's face on the finished mesh: the head's block in model units and the places of the
+        features in cells (u sideways from the middle, v up from the chin's row)."""
+        H = self.rig.p("Head")
+        n = hd["n"]
+        return dict(n=n, V=V, o=[float(H[0] - n * V / 2), float(H[1] - .03)], fem=bool(self.b.get("female")), race=shape or self.b.get("face"),
+                    brow=float(self.mods(shape)["brow"]), lips=float(self.mods(shape)["lips"]), eye_u=(n / 2 - (hd["l0"] + hd["ew"] / 2)) * (.9 if self.b.get("female") else 1.0), eye_v=hd["eye"] + 1.4, mouth_v=hd["mouth"] + .35)
+
+    def head(self, shape=None, plain=False):
+        """The head's own voxels (a block on the Head bone) and its face's measures. `plain`: no face relief (a dragon's, whose snout is its face)."""
+        key = (shape, plain)
+        if key not in self._heads:
             H = self.rig.p("Head")
             n = self.hn
             v = Vox(np.array([H[0] - n * V / 2, H[1] - .03, H[2] + .012 - n * V / 2]), X, Y, Z, V, "Head")
             for i in range(n):
                 for j in range(n):
                     for k in range(n):
-                        if self.head_inside(i, j, k):
+                        if self.head_inside(i, j, k, shape=shape):
                             v.set(i, j, k, SKIN)
-            e = rnd(n * .5)
-            ew, eh, gap = max(1, rnd(R * .9)), max(1, rnd(R * .75)), u(1)
-            l0 = n // 2 - (gap + 1) // 2 - ew if n % 2 else n // 2 - gap // 2 - ew
+            if not plain:
+                self.relief(v, shape)
             front = {}
             for (i, j, k) in v.cells:
                 front[(i, j)] = max(k, front.get((i, j), k))
-            self._head = dict(v=v, n=n, cc=max(1, n // 5), eye=e, ew=ew, eh=eh, l0=l0, r0=n - l0 - ew, mouth=e - u(1.25), front=front)
-        return self._head
+            s = n / 22
+            e, ew, eh = rnd(10 * s), max(2, rnd(4 * s)), 3
+            l0 = rnd((n - 1) / 2 - 5.5 * s)
+            mouth = rnd(5 * s)
+            if not plain:
+                ew = max(3, rnd(5 * s))
+                l0 = rnd((n - 2 * ew - 4 * s) / 2)
+                e, mouth = rnd(10 * s), rnd(4.2 * s)
+            self._heads[key] = dict(v=v, n=n, cc=max(1, n // 5), eye=e, ew=ew, eh=eh, l0=l0, r0=n - l0 - ew, mouth=mouth, front=front)
+        return self._heads[key]
 
-    def horn(self, v, start, d, length, r0, color=HORN, bend=(0.0, 0.0, 0.0)):
-        """A horn from cell `start` along direction `d` (bending by `bend` a voxel), `length`
-        voxels long, `r0` thick at its root and pointed."""
+    def horn(self, hd, cones, start, d, length, r0, color=HORN, bend=(0.0, 0.0, 0.0)):
+        """A horn (or a tusk, a spike) as a tube for the finished mesh (smooth.py `add_cones`: voxels this thin would be melted): from cell
+        `start` along direction `d` (bending by `bend` a voxel at a time), `length` voxels long, `r0` thick at its root and pointed."""
         p, d = np.array(start, float), norm(np.asarray(d, float))
-        steps = max(1, rnd(length))
-        for s in range(steps):
-            r = max(.6, r0 * (1 - s / steps))
-            lo, hi = np.floor(p - r).astype(int), np.ceil(p + r).astype(int)
-            for i in range(lo[0], hi[0] + 1):
-                for j in range(lo[1], hi[1] + 1):
-                    for k in range(lo[2], hi[2] + 1):
-                        if (i - p[0]) ** 2 + (j - p[1]) ** 2 + (k - p[2]) ** 2 <= r * r:
-                            v.set(i, j, k, color)
+        steps = max(2, rnd(length))
+        path, radii = [], []
+        for s in range(steps + 1):
+            path.append([float(x) for x in hd["v"].o + V * (p + .5)])
+            radii.append(float(r0 * (1 - s / steps) * V))
             p = p + d
             d = norm(d + np.asarray(bend, float))
+        cones.append(dict(path=path, radii=radii, color=color))
+
+    def dragon_snout(self, hd, v, cones):
+        """A dragon's snout grown out of the cranium (see SNOUT): the upper jaw rounded on top, the lower jaw lighter (BELLY) and a little
+        narrower, so the upper overhangs it along the mouth's seam; nostril mounds near the tip, angular brow ridges over the eyes and a
+        heavy jaw muscle behind them. Adds the seam and the nostrils to `cones` and returns the face's front (cells) for face.py."""
+        n = hd["n"]
+        s = n / 22
+        fem = self.b.get("female") is True
+        kf = n / 2 + self.profile(.6, "dragon")[1] * n / 2         # the cranium's front at the eyes' height (continuous cells)
+        rows = [(z * (SNOUT_FEMALE[0] if fem and z > 0 else 1), t, m_, b_, w * (SNOUT_FEMALE[1] if fem else 1)) for z, t, m_, b_, w in SNOUT]
+        z0, tip = rows[0][0], rows[-1][0]
+
+        def at(z):
+            """(top, seam, bottom, half width, squeeze of the tip's rounding: sideways, up and down) at depth z."""
+            top, seam, bot, hw = (interp([(r[0], r[q]) for r in rows], z) for q in (1, 2, 3, 4))
+            d = max(0.0, (z - (tip - SNOUT_CAP)) / SNOUT_CAP)
+            return top, seam, bot, hw, max(0.0, 1 - d ** 2.4) ** (1 / 2.4), max(0.0, 1 - d ** 4) ** .25
+
+        def section(x, y, z):
+            """None outside the snout, else the colour of its cell: the lower jaw lighter."""
+            if not z0 <= z <= tip:
+                return None
+            top, seam, bot, hw, fw, fv = at(z)
+            if y >= seam:
+                yy = (y - seam) / max(.1, (top - seam) * fv)
+                lim = hw * fw * (1 - .30 * min(1.0, yy)) * max(0.0, 1 - min(1.0, yy) ** 3) ** (1 / 3) if yy <= 1 else -1
+                return SKIN if abs(x) <= lim else None
+            yy = (seam - y) / max(.1, (seam - bot) * fv)
+            lim = hw * fw * LOWER_JAW * max(0.0, 1 - min(1.0, yy) ** 2.4) ** (1 / 2.4) if yy <= 1 else -1
+            return BELLY if abs(x) <= lim else None
+
+        def cell(x, y, z):
+            return rnd(n / 2 + x * s - .5), rnd(y * s - .5), rnd(kf + z * s - .5)
+
+        def P(x, y, z):
+            """A point of the model at x (from the middle), y (up from the chin), z (from the face's front), in cells of the 22-cell head."""
+            return [float(q) for q in hd["v"].o + V * np.array([n / 2 + x * s, y * s, kf + z * s])]
+
+        def ball(x, y, z, rx, ry, rz, add=True, col=SKIN):
+            i0, j0, k0 = cell(x, y, z)
+            for i in range(i0 - int(rx * s) - 2, i0 + int(rx * s) + 3):
+                for j in range(j0 - int(ry * s) - 2, j0 + int(ry * s) + 3):
+                    for k in range(k0 - int(rz * s) - 2, k0 + int(rz * s) + 3):
+                        xx, yy, zz = (i + .5 - n / 2) / s, (j + .5) / s, (k + .5 - kf) / s
+                        if ((xx - x) / rx) ** 2 + ((yy - y) / ry) ** 2 + ((zz - z) / rz) ** 2 <= 1:
+                            if not add:
+                                v.cells.pop((i, j, k), None)
+                            elif (i, j, k) not in v.cells:
+                                v.set(i, j, k, col)
+        # the snout's cells (the lower jaw's also where they lie inside the cranium, so its side shows lighter)
+        widest = max(r[4] for r in rows) + 1
+        for i in range(rnd(n / 2 - widest * s) - 1, rnd(n / 2 + widest * s) + 1):
+            for j in range(0, rnd(max(r[1] for r in rows) * s) + 2):
+                for k in range(rnd(kf + z0 * s) - 1, rnd(kf + tip * s) + 2):
+                    col = section((i + .5 - n / 2) / s, (j + .5) / s, (k + .5 - kf) / s)
+                    if col == BELLY or (col and (i, j, k) not in v.cells):
+                        v.set(i, j, k, col)
+        sc = .85 if fem else 1.0
+        for sg in (-1, 1):
+            for a_, b_, (rx, ry, rz) in DRAGON_RIDGES:
+                for t in np.linspace(0, 1, 9):
+                    x, y, z = (a_[q] + (b_[q] - a_[q]) * t for q in range(3))
+                    if z > 0:
+                        y = min(y, at(z * (SNOUT_FEMALE[0] if fem else 1))[0] - .3)              # (the nasal ridge follows the snout's top)
+                        z *= SNOUT_FEMALE[0] if fem else 1
+                    ball(sg * x, y, z, rx * sc, ry * sc, rz * sc)
+            ball(sg * DRAGON_EYE_AT[0], DRAGON_EYE_AT[1], DRAGON_EYE_AT[2], 1.9, 1.2, 1.0, add=False)        # a shallow socket under it
+            ball(sg * 8.4, 5.8, -8.0, 2.2 * sc, 3.2, 3.6)                                                   # the jaw's muscle behind the mouth's corner
+            top, seam, bot, hw, fw, fv = at(tip - 2.4)
+            ball(sg * 1.9, top - .7, tip - 2.4, 1.4, 1.1, 1.9)                                               # a nostril's mound near the tip
+        # the mouth's seam: one dark tube from under one eye along the snout's side, round its tip and back under the other eye
+        side = []
+        for z in np.linspace(SEAM_FROM, tip - SNOUT_CAP, 12):
+            top, seam, bot, hw, fw, fv = at(z)
+            side.append((hw * fw * LOWER_JAW - .25, seam, z))
+        top, seam, bot, hw, fw, fv = at(tip - SNOUT_CAP)
+        a_, b_ = hw * LOWER_JAW - .25, SNOUT_CAP - .3
+        for ang in np.linspace(0, np.pi / 2, 7)[1:]:
+            ca, sa = np.cos(ang), np.sin(ang)
+            side.append((a_ * ca ** (2 / 2.4), seam, tip - SNOUT_CAP + b_ * sa ** (2 / 2.4)))
+        path = [(-x, y, z) for x, y, z in side] + [(x, y, z) for x, y, z in reversed(side[:-1])]
+        rr = [SEAM_R * V * s * min(1.0, q / 2, (len(path) - 1 - q) / 2) + 1e-6 for q in range(len(path))]
+        cones.append(dict(path=[P(*p) for p in path], radii=rr, color=MOUTH, snap=-.25 * SEAM_R * V * s))
+        # the nostrils: two short slits on top of the mounds, from the front inside to the back outside
+        for sg in (-1, 1):
+            pts = []
+            for t in np.linspace(0, 1, 4):
+                z = tip - 1.1 - 2.6 * t
+                top = at(z)[0]
+                pts.append(P(sg * (1.2 + 1.3 * t), top + .15, z))
+            cones.append(dict(path=pts, radii=[.4 * V * s, .62 * V * s, .55 * V * s, .35 * V * s], color=EYE, snap=-.25 * V * s))
+        return kf
+
+    def tusks(self, hd, v, cones, big=False):
+        """A half-orc's (a troll's: `big`) tusks: lower canines. Each grows from inside the mouth at the lower jaw's corner, out forward over the
+        upper lip and then up, round and tapering to a point level with the nostrils, standing in front of the face (see TUSK). The lower lip
+        is pushed out round each root and the lower jaw is a little undershot, so the tusks have somewhere to come from."""
+        n = hd["n"]
+        s = n / 22
+        size = TUSK_SIZE[2] if big else TUSK_SIZE[1] if self.b.get("female") is True else TUSK_SIZE[0]
+        c = (n - 1) / 2
+        root = TUSK["path"][0]
+        # depth: from the face's front at the root's place (the relief's lower lip), continuous cells
+        zf = hd["front"].get((rnd(c + root[0] * s), rnd(root[1] * s - .5)), rnd(c)) + 1.0
+        self.blob(v, 0, TUSK["jaw"][1] * s, zf - n / 2 + TUSK["jaw"][2] * s, TUSK["jaw"][3] * s, TUSK["jaw"][4] * s, TUSK["jaw"][5] * s)
+        lip = TUSK["lip"]
+        self.blob(v, lip[0] * s, lip[1] * s, zf - n / 2 + lip[2] * s, lip[3] * s, lip[4] * s, lip[5] * s)
+        p = [np.array(q, float) for q in TUSK["path"]]
+        for sg in (-1, 1):
+            path, radii = [], []
+            for t in np.linspace(0, 1, 13):
+                q = (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t * t * p[2] + t ** 3 * p[3]     # a cubic curve: out, then up
+                q = p[0] + (q - p[0]) * size                                                                     # (smaller from the same root)
+                path.append([float(x) for x in hd["v"].o + V * np.array([n / 2 + sg * q[0] * s, q[1] * s, zf + q[2] * s])])
+                radii.append(TUSK["r"] * size * s * V * max(0.0, 1 - t ** 1.6) ** .8)
+            cones.append(dict(path=path, radii=radii, color=IVORY))
 
     # ---------------------------------------------------------------- pieces
     def body(self, ears=False, tusks=False, dragon=False, tail=False, horns=False, goblin=False, troll=False, skull=False):
-        """The head and neck, with what a race adds to them: a face (brows, eyes set in with their
-        whites, a nose, a mouth, ears), a goblin's big yellow eyes and long ears, a dragon's snout,
-        a skull."""
+        """The head and neck, with what a race adds to them: the face's shape (a nose, lips, a chin, brows, ears; its eyes, brows and mouth are
+        drawn on the finished mesh, face.py), a goblin's long ears, tusks, a dragon's snout and horns, a skull."""
         m = Mesh(self.rig)
-        hd = self.head()
+        shape = "elf" if ears else "orc" if tusks else "goblin" if goblin else "troll" if troll else "skull" if skull else "dragon" if dragon else None
+        hd = self.head(shape, plain=dragon)
         v, n, e, ew, eh, mo = Vox.like(hd["v"]), hd["n"], hd["eye"], hd["ew"], hd["eh"], hd["mouth"]
         v.cells = dict(hd["v"].cells)
         base = hd["v"].cells
@@ -314,119 +570,34 @@ class Figure:
         mid = n // 2
         c = (n - 1) / 2
 
-        def sink(i, j, color, d=1):
-            # The front cell taken away (`d` deep), the one behind coloured: an eye or a mouth set in.
-            k = front.get((i, j))
-            if k is None:
-                return
-            for s in range(d):
-                v.cells.pop((i, j, k - s), None)
-            v.set(i, j, k - d, color)
-
-        def out(i, j, color, d=1):
-            k = front.get((i, j))
-            if k is None:
-                return
-            for s in range(1, d + 1):
-                v.set(i, j, k + s, color)
-
-        def paint(i, j, color):
-            k = front.get((i, j))
-            if k is not None:
-                v.set(i, j, k, color)
         nose = [mid - 1, mid] if n % 2 == 0 else [mid]
+        cones = []
         if dragon:
-            # A snout from the lower face, its lower jaw lighter; eyes at the sides above it; horns
-            # swept back from the brow and a ridge over the skull.
-            a, b = u(1), n - u(1)
-            long = u(3.5)
-            for i in range(a, b):
-                for j in range(u(.75), u(3)):
-                    edge = min(i - a, b - 1 - i)
-                    for k in range(rnd(c), n + long - (1 if edge < u(.5) else 0) - (1 if j >= u(3) - u(.5) else 0)):
-                        if (i, j, k) not in v.cells:
-                            v.set(i, j, k, BELLY if j < u(1) + u(.75) else SKIN)
-            for i0 in (u(.5), n - u(.5) - ew):
-                for i in range(i0, i0 + ew):
-                    for j in range(u(3), u(3) + eh):
-                        paint(i, j, DRAGON_EYE)
+            # A dragon's head (a dragonborn's, a kobold's): skull and snout one wedge, brow ridges over the eyes, a heavy jaw; horns swept back
+            # from the brow and a row of spikes over the skull. The eyes are drawn on the finished mesh (face.py), the mouth's seam and the
+            # nostrils are thin dark tubes.
+            kf = self.dragon_snout(hd, v, cones)
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1.5)), rnd(c))
-                self.horn(v, (i0, n - u(1.5), k0 - u(1)), (d * .25, .45, -1), u(3.5), u(.7), bend=(0, .04, 0))
-            for k in range(0, n - u(1)):
+                self.horn(hd, cones, (i0, n - u(1.5), k0 - u(1)), (d * .25, .45, -1), u(3.5), u(.7), bend=(0, .04, 0))
+            for k in range(rnd(c) - u(2.5), n - u(1.5), u(1.6)):                    # a row of spikes along the skull's top
                 tops = [j for (i, j, kk) in base if kk == k and i in nose]
                 if tops:
-                    for i in nose:
-                        for jj in range(max(tops) + 1, max(tops) + 1 + max(1, u(.4))):
-                            v.set(i, jj, k, HORN)
+                    self.horn(hd, cones, (c, max(tops) - 1, k), (0, 1, -.35), u(1.1), u(.45))
         elif skull:
-            # Eye sockets and a nose hole set deep, teeth; hollow cheeks.
-            for i0 in (hd["l0"], hd["r0"]):
-                for i in range(i0 - 1, i0 + ew + 1):
-                    for j in range(e - 1, e + eh):
-                        sink(i, j, EYE, 2)
-            for i in nose:
-                for j in range(e - u(1), e - 1):
-                    sink(i, j, EYE, 2)
-            for i in range(u(.75), n - u(.75)):
-                if (i // max(1, u(.4))) % 2 == 0:
-                    sink(i, mo - 1, EYE)
-                    sink(i, mo, EYE)
+            # Hollow cheeks (the sockets, the nose hole and the teeth are drawn on the finished mesh, face.py, over the relief's deep cuts).
             for (i, j, k) in list(v.cells):
                 if 1 <= j < e - 1 and k >= c and (i - c) * (i - c) > (n / 2 - u(.6)) ** 2:
                     v.cells.pop((i, j, k), None)
-        else:
-            lid = MOUTH
-            for i0 in (hd["l0"], hd["r0"]):
-                if goblin:
-                    # Big yellow eyes, a dark pupil low and toward the nose: they must read at
-                    # the game's size.
-                    gw, gh = ew + u(.5), eh + u(.5)
-                    gi = i0 - (u(.5) if i0 == hd["l0"] else 0)
-                    for x in range(gw):
-                        for j in range(e - u(.25), e - u(.25) + gh):
-                            if x in (0, gw - 1) and j in (e - u(.25), e - u(.25) + gh - 1):
-                                continue                  # rounded corners
-                            inner = x >= gw - u(.5) if i0 == hd["l0"] else x < u(.5)
-                            pupil = inner and j < e - u(.25) + u(.5)
-                            paint(gi + x, j, EYE if pupil else DRAGON_EYE)
-                    for x in range(-1, gw + 1):
-                        out(gi + x, e - u(.25) + gh, SKIN, 1)
-                    continue
-                for x in range(ew):
-                    iris = 0 < x < ew - 1 if ew >= 3 else True
-                    for j in range(e, e + max(1, eh - 1)):
-                        sink(i0 + x, j, EYE if iris else EYE_WHITE)
-                    if eh >= 2:
-                        sink(i0 + x, e + eh - 1, lid)
-                # The brow: a ridge over the eye, in the hair's colour (skin on trolls).
-                for x in range(-1, ew + 1):
-                    out(i0 + x, e + eh, SKIN if troll else HAIR, 2 if troll else 1)
-            # The nose: a ridge between the eyes down to its tip, the tip wider.
-            for j in range(mo + 2, e + 1):
-                for i in nose:
-                    out(i, j, SKIN, 2 if j <= mo + 3 or goblin else 1)
-            for i in (nose[0] - 1, nose[-1] + 1):
-                out(i, mo + 2, SKIN)
-            if goblin or troll:
-                for i in nose:
-                    for j in range(mo + 2, e):
-                        out(i, j, SKIN, u(.75))
-            # The mouth: a line set in.
-            for i in range(mid - u(.6), n - (mid - u(.6))):
-                sink(i, mo, MOUTH)
         # Ears: a human's small, at the eyes' height; an elf's long and pointed; a goblin's longer.
         rows = {}
         for (i, j, k) in base:
             rows.setdefault(j, []).append((i, k))
         if not (ears or goblin or dragon or skull):
-            for j in range(e - u(1), e + u(.5)):
-                row = [i for (i, k) in rows.get(j, []) if abs(k - c) <= 1]
-                if not row:
-                    continue
-                for i in (min(row) - 1, max(row) + 1):
-                    for k in range(rnd(c) - u(.4), rnd(c) + u(.4)):
-                        v.set(i, j, k, SKIN)
+            # A human's ears: a ridge of skin at the side of the head, behind the cheek, at the eyes' height.
+            s = n / 22
+            hw = self.profile(.47, shape)[0] * n / 2
+            self.blob(v, hw - .2 * s, 10.2 * s, -1.5 * s, 1.2 * s, 2.4 * s * self.mods(shape)["ear"], 1.9 * s)
         if goblin:
             row = [i for (i, k) in rows.get(e, [])]
             lo, hi = min(row), max(row)
@@ -451,25 +622,27 @@ class Figure:
                         for w in range(max(1, u(.5))):
                             v.set(i0 + d * (step // 2) + d * w * 0, e - u(.25) + step, n // 2 - step // 2 - kk + w, SKIN)
         if tusks or troll:
-            for i in (hd["l0"] + ew - 1, hd["r0"]):
-                for j in range(mo - u(.5), mo + u(.75 if troll else .5)):
-                    for ii in (i, i + (1 if i == hd["r0"] else -1)):
-                        out(ii, j, IVORY, u(.5))
+            self.tusks(hd, v, cones, big=troll)
         if horns:
             for i0, d in ((u(1.5), -1), (n - 1 - u(1.5), 1)):
                 k0 = front.get((i0, n - u(1)), rnd(c)) - u(1.5)
-                self.horn(v, (i0, n - u(1.25), k0), (d * .35, 1, -.2), u(2.5), u(.55), bend=(0, -.04, -.08))
+                self.horn(hd, cones, (i0, n - u(1.25), k0), (d * .35, 1, -.2), u(2.5), u(.55), bend=(0, -.04, -.08))
         v.emit(m)
+        m.face = self.face_spec(hd, shape)
+        m.face["cones"] = cones
+        if dragon:
+            m.face["zmax"] = float(hd["v"].o[2] + V * kf)          # (the eyes are drawn only behind the snout: its front faces would take them too)
         # The neck: round.
         rig = self.rig
         neck, head = rig.p("neck"), rig.p("Head")
-        nw = ev(2 * R)
+        nw = ev((3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0))
         nrows = max(1, rnd((head[1] - .03 - neck[1]) / V))
-        nv = Vox(np.array([neck[0], neck[1], neck[2] + .005]), X, Y, Z, (V, (head[1] - .03 - neck[1]) / nrows, V), "neck")
+        nv = Vox(np.array([neck[0], neck[1], neck[2] + .02]), X, Y, Z, (V, (head[1] - .03 - neck[1]) / nrows, V), "neck")
         for j in range(nrows):
-            for i in range(-nw // 2, nw // 2):
-                for k in range(-nw // 2, nw // 2):
-                    if ell(i + .5, k + .5, 0, 0, nw / 2, nw / 2) <= 1.08:
+            wj = nw * (1 + .12 * max(0.0, 1 - j / (.5 * nrows)) ** 1.6)                 # (flaring at its foot, where the shoulders' slope meets it)
+            for i in range(-int(wj) // 2 - 1, int(wj) // 2 + 1):
+                for k in range(-int(wj) // 2 - 1, int(wj) // 2 + 1):
+                    if ell(i + .5, k + .5, 0, 0, wj / 2, wj / 2) <= 1.08:
                         nv.set(i, j, k, SKIN)
         nv.emit(m)
         if tail:
@@ -517,6 +690,18 @@ class Figure:
                     if inside(i, k, fw, fd):
                         vox[z].set(i, j, k, col)
 
+        # A neck sleeve: the top rows close round the neck (where the neck is, a little behind the chest's middle) so the shoulders' slope runs
+        # up into it and the skin comes out of a collar, whatever the clothes: no step between neck and shoulders.
+        nk = rig.p("neck")
+        nwd = (3.0 if self.b.get("female") else 3.3) * R * self.b.get("neckw", 1.0) * 1.45
+        di, dk = rnd((nk[0] - t["ctr"][0]) / V), rnd((nk[2] + .02 - t["ctr"][2]) / V)
+        for j in range(max(0, n - max(2, rnd(TRAP * V / h)) - 1), n + 2):
+            rj = nwd / 2 * (1 + .22 * max(0, n - 1 - j) / max(1, TRAP))      # (a collar rising two rows above the shoulders' slope, the same width all the way up: an even rim)
+            for i in range(di - int(nwd) - 3, di + int(nwd) + 4):
+                for k in range(dk - int(nwd) - 3, dk + int(nwd) + 4):
+                    if ell(i + .5 - di, k + .5 - dk, 0, 0, rj, rj) <= 1.0:
+                        vox[2].set(i, j, k, zcol[2])
+
         def front(j, i, color, back=False):
             ks = [k for (a, b, k) in vox[dims[j][2]].cells if a == i and b == j]
             if not ks:
@@ -539,10 +724,7 @@ class Figure:
                 for (i, jj, k) in list(vox[2].cells):
                     if jj == j and abs(i + .5) < u(1.5):
                         vox[2].set(i, jj, k, o["collar"])
-        elif o.get("neckline"):
-            for step, j in enumerate(range(n - 1, n - 1 - u(1), -1)):
-                for i in range(-u(.5) + step, u(.5) - step):
-                    front(j, i, SKIN)
+        # (a neckline of skin on the collar's front would float on it: the sleeve closes round the neck)
         if o.get("buttons"):
             for j in range(belt0 + u(1), n - u(1), u(.75)):
                 for i in (-1, 0):
@@ -560,6 +742,8 @@ class Figure:
         if o.get("ragged"):
             for (i, j, k) in [c for c in vox[0].cells if c[1] < u(.5) and ((c[0] // u(.5)) * 7 + (c[2] // u(.5)) * 3) % 4 == 0]:
                 vox[0].cells.pop((i, j, k))
+        if self.b.get("female"):
+            self.bust(vox[2], dims, fdims, bands=o.get("bands"), zcol=zcol)
         blocks = list(vox)
         if o.get("skirt"):
             blocks.append(self.skirt(o["skirt"], o.get("hem")))
@@ -600,6 +784,29 @@ class Figure:
         for v in blocks:
             v.emit(m)
         return m
+
+    def bust(self, v, dims, fdims, bands, zcol):
+        """A woman's bust (study round 2): two rounded forms on the front of the upper chest, in the garment's colour of their row (the
+        outfit is the body, so nothing can show through). Its size follows the build's `bust`."""
+        n = len(dims)
+        k = self.b.get("bust", 1.0) * BUST
+        j0 = rnd(.62 * n)
+        fw, fd = fdims[j0]
+        front = fd / 2
+        rx, ry, rz = 5.4 * k, 4.8 * k, 5.8 * k
+        cz = front - 1.4 * k
+        for sg in (-1, 1):
+            ci = sg * fw * .21 - .5
+            for j in range(int(j0 - ry) - 1, int(j0 + ry) + 2):
+                if not (0 <= j < n):
+                    continue
+                col = zcol[2]
+                if bands and col == bands[0] and (j // u(1)) % 2:
+                    col = bands[1]
+                for i in range(int(ci - rx) - 1, int(ci + rx) + 2):
+                    for kk in range(int(cz - rz) - 1, int(cz + rz) + 2):
+                        if ((i + .5 - ci) / rx) ** 2 + ((j - j0) / ry) ** 2 + ((kk + .5 - cz) / rz) ** 2 <= 1.0 and (i, j, kk) not in v.cells:
+                            v.set(i, j, kk, col)
 
     def bones(self):
         """A skeleton below the neck: a spine, ribs, a pelvis and thin limbs, in the skin colour (a
@@ -685,12 +892,18 @@ class Figure:
                         if not top:
                             continue
                         thin = not front and z > .35
-                        ok = self.head_inside(i, j, k, grow=min(1, t) if thin else t)
+                        ok = self.head_inside(i, j, k, grow=(min(1.8, t)) if thin else t)
                     else:
                         straight = self.head_inside(i, j, k, grow=t, straight=True)
                         ok = straight and ((back is not None and j >= back and z < -.3) or (sides is not None and j >= sides and abs(x) > .5 and k < n - u(2)))
                     if ok:
                         v.set(i, j, k, color)
+        if top:
+            # The shell may not leave a hole over the dome (a steep surface grows less than a cell upwards): every head cell with an
+            # open cell above it, from the hair line up, gets a hair cell there (these holes were the black specks of study round 1).
+            for (i, j, k) in list(head):
+                if j >= lo and (i, j + 1, k) not in head and (i, j + 1, k) not in v.cells:
+                    v.set(i, j + 1, k, color)
 
     def hair(self, style):
         hd = self.head()
@@ -700,7 +913,7 @@ class Figure:
         c = (n - 1) / 2
         if style == "mohawk":
             # A crest over the middle of the skull from the nape to the brow, standing up.
-            w = max(2, u(.75))
+            w = max(3, u(1.0))
             for i in range(mid - w // 2, mid - w // 2 + w):
                 for k in range(-TH, n):
                     for j in range(rnd(n * .45), n + u(2.5)):
@@ -720,13 +933,26 @@ class Figure:
                         for d in range(1, max(2, TH)):
                             v.set(i, j, k + d, HAIR)
             if style == "ponytail":
-                w = max(1, u(.75))
-                for i in range(mid - w // 2, mid - w // 2 + w):
-                    for k in range(-TH - w, -TH):
-                        for j in range(-u(1), n - u(2)):
-                            if ell(i + .5 - mid, k + .5 + TH + w / 2, 0, 0, w / 2 + .3, w / 2 + .3) > 1.2:
-                                continue
-                            v.set(i, j, k, TRIM if j >= n - u(2) - max(1, u(.5)) else HAIR)
+                # The tail grows out of the back of the cap (at its backmost row) and hangs down over the neck, curving a little out and then in: one
+                # piece with the cap, thick at its root and tied (TRIM) at its end.
+                back = {}
+                for (i, j, k) in v.cells:
+                    if abs(i - mid) <= 1 and (j not in back or k < back[j]):
+                        back[j] = k
+                ja = min(back, key=lambda j: (back[j], -j)) if back else n // 2
+                ja = max(ja, rnd(n * .45))
+                ka = back.get(ja, -TH)
+                w = max(2, u(1.5))
+                length = rnd(n * .75)
+                for s_ in range(length):
+                    t = s_ / max(1, length - 1)
+                    j = ja - s_
+                    k = ka + u(1) - rnd(2.0 * u(1) * np.sin(np.pi * min(1.0, t * 1.15)))
+                    r = w / 2 * (1 - .35 * t) + .2
+                    for i in range(mid - w, mid + w + 1):
+                        for kk in range(k - w, k + 1):
+                            if ell(i + .5 - mid - .5, kk + .5 - (k - w / 2), 0, 0, r, r) <= 1.0:
+                                v.set(i, j, kk, TRIM if s_ >= length - max(2, u(.8)) else HAIR)
             if style == "bun":
                 b = u(3)
                 i0, j0, k0 = mid - b // 2, n - u(1), -TH - u(2)
@@ -784,10 +1010,10 @@ class Figure:
             return out
         if kind == "helmet":
             self.cap(v, METAL, 0, front=True)
-            # The eye slit across the face, a nose guard left in the middle.
+            # An open face: the shell stops at the brow, and cheek plates stay at the sides.
             for (i, j, k) in list(v.cells):
-                if e - 1 <= j < e + eh + 1 and (k - c) / (n / 2) > .3 and abs(i - c) > max(.6, R * .4):
-                    v.cells.pop((i, j, k))
+                if (k - c) / (n / 2) > .1 and j < e + eh + 1 and abs(i - c) < n * .34:
+                    v.cells.pop((i, j, k))                  # (open below the brow: the face shows between the cheek plates)
             # A rim round the lower edge.
             for (i, j, k) in list(v.cells):
                 if j < u(.5):

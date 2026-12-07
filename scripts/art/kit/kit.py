@@ -89,20 +89,21 @@ HEADS = {
 PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "orc", "orc_f", "dragonborn", "dragonborn_f"]
 
 
-def cast(name, base, outfit="clothes", hair=None, beard=None, headwear=None, cloak=False, scale=1.0, **colors):
+def cast(name, base, outfit="clothes", hair=None, beard=None, headwear=None, cloak=False, scale=1.0, kind=None, **colors):
     """`cloak`: True, or the wings worn in its place (`wings_feather`, `wings_bat`); `scale`: how
-    much taller than the head's own figure (giants)."""
-    return dict(name=name, base=base, outfit=outfit, hair=hair, beard=beard, headwear=headwear, cloak=cloak, scale=scale, colors=colors)
+    much taller than the head's own figure (giants); `kind`: its build (`slim`, `sturdy`,
+    `muscular`; None = the family's average)."""
+    return dict(name=name, base=base, outfit=outfit, hair=hair, beard=beard, headwear=headwear, cloak=cloak, scale=scale, kind=kind, colors=colors)
 
 
 # The library's people: a head file, what they wear and their colours (hair, clothing, skin).
 CAST = {
     "villager": cast("Villager", "hero", hair="short", clothing=GREEN),
     "villager_f": cast("Villager f", "heroine", "dress", "bun", hair_=BROWN, clothing=RED),
-    "elder": cast("Elder", "hero", "robe", "short", "long", hair_=WHITE, clothing=PURPLE),
+    "elder": cast("Elder", "hero", "robe", "short", "long", hair_=WHITE, clothing=PURPLE, kind="slim"),
     "elder_f": cast("Elder f", "heroine", "dress", "bun", hair_=WHITE, clothing=PURPLE),
-    "guard": cast("Guard", "hero", "tabard", "short", headwear="helmet", clothing=BLUE),
-    "guard_f": cast("Guard f", "heroine", "tabard", "ponytail", headwear="helmet", clothing=BLUE),
+    "guard": cast("Guard", "hero", "tabard", "short", headwear="helmet", clothing=BLUE, kind="muscular"),
+    "guard_f": cast("Guard f", "heroine", "tabard", "ponytail", headwear="helmet", clothing=BLUE, kind="sturdy"),
     "outlaw": cast("Outlaw", "hero", "leather_armor", "short", "short", "hood", True, hair_=BLACK, clothing="#4a5a44"),
     "bandit": cast("Bandit", "hero", "leather_armor", "mohawk", "short", hair_=DARK, clothing=EARTH),
     "bandit_f": cast("Bandit f", "heroine", "leather_armor", "ponytail", hair_=BLACK, clothing=EARTH),
@@ -111,20 +112,20 @@ CAST = {
     "merchant": cast("Merchant", "hero", "doublet", "short", "short", clothing=PURPLE),
     "merchant_f": cast("Merchant f", "heroine", "dress", "long", hair_=BLACK, clothing=YELLOW),
     "herbalist": cast("Herbalist", "heroine", "apron", "ponytail", hair_=BLOND, clothing=GREEN),
-    "baker": cast("Baker", "hero", "apron", "short", "short", "chef_hat", clothing=PALE),
-    "innkeeper": cast("Innkeeper", "heroine", "apron", "bun", hair_=GINGER, clothing=ORANGE),
-    "priest": cast("Priest", "hero", "robe", clothing=PALE),
-    "miller": cast("Miller", "hero", "apron", "short", "short", hair_="#8a5a2e", clothing="#8a7a5c"),
+    "baker": cast("Baker", "hero", "apron", "short", "short", "chef_hat", clothing=PALE, kind="sturdy"),
+    "innkeeper": cast("Innkeeper", "heroine", "apron", "bun", hair_=GINGER, clothing=ORANGE, kind="sturdy"),
+    "priest": cast("Priest", "hero", "robe", clothing=PALE, kind="slim"),
+    "miller": cast("Miller", "hero", "apron", "short", "short", hair_="#8a5a2e", clothing="#8a7a5c", kind="sturdy"),
     "fisher": cast("Fisher", "hero", "clothes", "short", headwear="straw_hat", hair_=BLACK, clothing=YELLOW),
     "town_crier": cast("Town crier", "hero", "doublet", "short", hair_=BLACK, clothing=RED),
-    "blacksmith": cast("Blacksmith", "hero", "smith_apron", None, "long", hair_=BLACK, clothing=GREY),
+    "blacksmith": cast("Blacksmith", "hero", "smith_apron", None, "long", hair_=BLACK, clothing=GREY, kind="muscular"),
     "blacksmith_f": cast("Blacksmith f", "heroine", "smith_apron", "ponytail", hair_=DARK, clothing=GREY),
     "farmer": cast("Farmer", "hero", "clothes", "short", headwear="straw_hat", hair_=BLOND, clothing=EARTH),
     "farmer_f": cast("Farmer f", "heroine", "dress", "ponytail", headwear="straw_hat", hair_=BLOND, clothing=YELLOW),
     "child_boy": cast("Child boy", "halfling", hair="short", clothing=BLUE),
     "child_girl": cast("Child girl", "halfling_f", "dress", "ponytail", hair_=BLOND, clothing=RED),
     "elf_herbalist": cast("Elf herbalist", "elf_f", "robe", "long", hair_="#e6dcc0", clothing=GREEN),
-    "wizard": cast("Wizard", "hero", "robe", "short", "long", "wizard_hat", hair_=WHITE, clothing=BLUE),
+    "wizard": cast("Wizard", "hero", "robe", "short", "long", "wizard_hat", hair_=WHITE, clothing=BLUE, kind="slim"),
     "wizard_f": cast("Wizard f", "heroine", "robe", "long", headwear="wizard_hat", hair_=DARK, clothing=PURPLE),
     "nomad": cast("Nomad", "hero", "robe", "short", "short", "hood", hair_=BLACK, clothing=ORANGE),
     "nomad_f": cast("Nomad f", "heroine", "robe", "long", headwear="hood", hair_=BLACK, clothing=TEAL),
@@ -456,6 +457,8 @@ def figures():
         h = HEADS[c["base"]]
         colors = {k.rstrip("_"): v for k, v in c["colors"].items()}
         out[fid] = dict(h, name=c["name"], base=c["base"], outfit=c["outfit"], hair=c["hair"], beard=c["beard"], headwear=c["headwear"], cloak=c["cloak"], scale=c["scale"], playable=False, colors=colors)
+        if c["kind"]:
+            out[fid]["build"] = f"{family(h['build'])}_{c['kind']}"
     return out
 
 

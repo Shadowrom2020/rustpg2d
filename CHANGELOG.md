@@ -320,7 +320,8 @@ own, both are released as 0.40.0.
   `grey_stone_wall_b`), in the example and the starter library; German complete.
 - **A day lasts three hours:** the example's *Day length* is 180 real minutes (it was 24): a game hour
   takes 7.5 real minutes, so the sun, the shops' hours and the villagers' day move slowly enough to
-  play through. A new game's default stays 24 minutes; the starter library's project is unchanged.
+  play through. A new game's default stays 24 minutes; the starter library's project is unchanged. The stalls that fill
+  up by the day hold more for it: Finn brings five trout a day (up to twelve), Bram bakes four apple pies (up to ten).
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,

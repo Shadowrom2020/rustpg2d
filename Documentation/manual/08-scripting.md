@@ -1230,7 +1230,7 @@ fn restock_from_activity(owner, item, per_day, max) {
 }
 
 fn restock_catch() {                    // the fisher's Interact trigger runs this
-    restock_from_activity(SELF, "trout", 3, 8);
+    restock_from_activity(SELF, "trout", 5, 12);
 }
 ```
 

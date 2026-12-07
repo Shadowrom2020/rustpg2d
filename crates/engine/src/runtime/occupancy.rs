@@ -252,6 +252,15 @@ impl Occupancy {
         self.get(x, y) & flag != 0
     }
 
+    /// Whether the static marks ([`Occupancy::keep_as_base`]: the solid decorations) give tile
+    /// (x, y) `flag`, whoever stands there now.
+    pub fn base_has(&self, x: i32, y: i32, flag: u8) -> bool {
+        if x < 0 || y < 0 || x as u32 >= self.w || y as u32 >= self.h {
+            return false;
+        }
+        self.base.get((y as u32 * self.w + x as u32) as usize).is_some_and(|c| c & flag != 0)
+    }
+
     /// Does a tile under `r` carry `flag`? (Far edges exclusive, like collision.)
     pub fn any_in(&self, r: Rect, ts: f32, flag: u8) -> bool {
         tiles_of_rect(r, ts).any(|(x, y)| self.has(x, y, flag))

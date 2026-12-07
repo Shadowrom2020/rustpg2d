@@ -3233,7 +3233,17 @@ impl Game {
         let straight = (dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0);
         let (mx, my) = (px + dx / 2, py + dy / 2);
         // The counter: a solid tile, or a solid prop (a market stall's counter).
-        straight && (self.tile_solid(mx, my) || self.prop_blocks(mx, my))
+        straight && self.counter_between(mx, my)
+    }
+
+    /// Whether tile (x, y) is a counter to talk across: a solid tile or a solid prop, but no
+    /// wall or other scenery higher than a counter (a wall block, a building, a round room's
+    /// ring: who stands behind it is walked round to). A stall someone keeps is placed, not
+    /// scenery, and counts.
+    pub(super) fn counter_between(&self, x: i32, y: i32) -> bool {
+        let m = &self.loaded.map;
+        let high = m.in_bounds(x, y) && self.loaded.shot.get((y as u32 * m.width + x as u32) as usize).copied().unwrap_or(false);
+        (self.tile_solid(x, y) || self.prop_blocks(x, y)) && !high && !self.loaded.occupancy.base_has(x, y, occupancy::OCC_HIGH)
     }
 
     /// The friendly character standing right behind prop `c` (seen from the player) — on the far
@@ -3374,10 +3384,10 @@ impl Game {
     /// and a click on that tile ([`Self::counter_tile_keeper`]) both ask this one rule. `c` is what
     /// E reaches across (a solid tile, a solid prop or decoration: a counter), and on its far side
     /// stands a friendly character with something to say ([`Self::talker`]: a shop, an event,
-    /// a part in a quest).
+    /// a part in a quest). Not across a wall ([`Self::counter_between`]).
     pub(super) fn talked_across(&self, from: (i32, i32), c: (i32, i32)) -> Option<usize> {
         let d = (c.0 - from.0, c.1 - from.1);
-        if d.0.abs() + d.1.abs() != 1 || !(self.tile_solid(c.0, c.1) || self.prop_blocks(c.0, c.1)) {
+        if d.0.abs() + d.1.abs() != 1 || !self.counter_between(c.0, c.1) {
             return None;
         }
         let far = (c.0 + d.0, c.1 + d.1);

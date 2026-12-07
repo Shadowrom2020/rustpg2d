@@ -1846,6 +1846,8 @@ pub enum WallSide {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Opening {
+    /// The wall it is in (south when not given; a round building's go by *angle* instead).
+    #[serde(default)]
     pub side: WallSide,
     /// Where its middle is along the wall: world pixels from the wall's west end (south and north
     /// walls) or north end (east and west walls).
@@ -2133,7 +2135,8 @@ impl PropDef {
     }
 
     /// What it is on a map drawn in ink: [`PropDef::map_symbol`], or for *Auto* what the prop
-    /// says of itself: a building; a door; a block that isn't low (a wall piece); a thin, low,
+    /// says of itself: a building (a round one a tower; a round room nothing: its floor is the
+    /// map's ground); a door; a block that isn't low (a wall piece); a thin, low,
     /// solid piece placed on the grid (a fence piece); something gathered with an axe (a tree) or
     /// a pickaxe (a rock); something that hides who stands in it (a bush); furniture, a counter,
     /// a container, a farm plot or a low block (a counter); else nothing.
@@ -2144,8 +2147,12 @@ impl PropDef {
         let tool = self.gather.as_ref().map(|g| g.tool.to_ascii_lowercase());
         let [w, h] = self.hitbox;
         let thin = w.min(h) <= 8.0 && w.max(h) >= 2.0 * w.min(h);
-        if self.building.is_some() {
-            MapSymbol::Building
+        if let Some(b) = &self.building {
+            match (b.round, b.is_room()) {
+                (_, true) => MapSymbol::None,
+                (true, false) => MapSymbol::Tower,
+                _ => MapSymbol::Building,
+            }
         } else if self.door {
             MapSymbol::Door
         } else if self.block > 0.0 && !self.low {

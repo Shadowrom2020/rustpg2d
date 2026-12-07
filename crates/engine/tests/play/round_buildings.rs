@@ -54,6 +54,14 @@ fn click_walk(game: &mut Game, root: &std::path::Path, feet: Vec2, to: (i32, i32
     (tile(game), there)
 }
 
+/// One press of `key`.
+fn press(game: &mut Game, key: KeyCode) {
+    inject(&[key], &[key]);
+    frames(game, 1);
+    inject(&[], &[]);
+    frames(game, 2);
+}
+
 /// The hero's tile (`tile=`).
 fn tile(game: &Game) -> (i32, i32) {
     let t = field(game, "tile");
@@ -161,6 +169,11 @@ fn room_map() -> Map {
     let triggers = vec![Trigger { on: TriggerOn::Interact, conditions: vec![], actions: vec![say], once: false }];
     let villager = EntityInstance { behavior: Some(Behavior::Static), triggers, ..EntityInstance::new(uid, EntityKind::Character, "villager", ROOM.x - 30.0, ROOM.y + 31.0) };
     m.entities.push(villager);
+    // Another one a tile inside the north wall (tile 10, 8; the wall stands on tile 10, 7).
+    let uid = m.alloc_uid();
+    let say = Action::Dialog { speaker: "Neighbour".into(), text: "Not through the wall, please.".into() };
+    let triggers = vec![Trigger { on: TriggerOn::Interact, conditions: vec![], actions: vec![say], once: false }];
+    m.entities.push(EntityInstance { behavior: Some(Behavior::Static), triggers, ..EntityInstance::new(uid, EntityKind::Character, "villager", 336.0, 270.0) });
     m
 }
 
@@ -242,4 +255,37 @@ fn a_round_room_is_walked_into_through_its_doorway() {
     eprintln!("[room] a click on the villager inside: talking {talked} at {at:?} ({:.1})", dist(at));
     assert!(talked, "the villager inside talks: {}", &game.status()[..300.min(game.status().len())]);
     assert!(at == (10, 12) || dist(at) < 2.5, "the hero came in through the south doorway to talk (its tile, or inside): {at:?}");
+    // (The line shown whole, then closed.)
+    for _ in 0..12 {
+        if field(&game, "dialog") != "true" {
+            break;
+        }
+        press(&mut game, KeyCode::E);
+        frames(&mut game, 20);
+    }
+    assert_eq!(field(&game, "dialog"), "false");
+
+    // Someone just inside the wall is not talked to through it, as across a counter: E there,
+    // facing them two tiles away with the wall between, says nothing; a click walks round and in.
+    let text = "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"ringroom\", player_pos: (336.0, 208.0), player_facing: Down, hour: 12.0)";
+    std::fs::write(root.join("saves").join("walk.ron"), text).unwrap();
+    game.load_game("walk").unwrap();
+    frames(&mut game, 60);
+    assert_eq!(tile(&game), (10, 6));
+    press(&mut game, KeyCode::E);
+    frames(&mut game, 30);
+    let through = field(&game, "dialog") == "true";
+    // (On the figure: a little north of its feet, which stand at the top of its tile.)
+    let pos = game.tile_to_screen(10.0, 7.7);
+    inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(&mut game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
+    frames(&mut game, 1);
+    inject_mouse(None);
+    let talked = until(&mut game, 900, |g| field(g, "dialog") == "true");
+    let at = tile(&game);
+    let line = game.status().split("dialog_text=").nth(1).unwrap_or("").chars().take(40).collect::<String>();
+    eprintln!("[room] the neighbour inside the north wall: E through the wall {through}, a click: talking {talked} at {at:?} ({:.1}): {line}", dist(at));
+    assert!(!through, "E doesn't talk through the wall");
+    assert!(talked && line.contains("Not through the wall") && dist(at) < 2.5, "a click walks in to talk: {at:?} {line}");
 }

@@ -212,12 +212,15 @@ pub struct DecorLook {
     /// A round room's shape ([`crate::defs::BuildingShape::room_wall`]): what stops is its ring
     /// of wall, open at its doorways ([`DecorLook::ring_at`]).
     pub room: Option<std::sync::Arc<crate::defs::BuildingShape>>,
+    /// A building: placed mirrored, its model is drawn with width and depth swapped about its
+    /// middle, and so is its hitbox ([`DecorLook::rect_at`]).
+    pub building: bool,
 }
 
 impl DecorLook {
     pub fn of(db: &Database, id: &str, state: u8) -> DecorLook {
         match db.prop(id) {
-            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round), room: d.building.as_ref().filter(|b| b.is_room()).map(|b| std::sync::Arc::new(b.clone())) },
+            Some(d) => DecorLook { hitbox: d.hitbox, solid: d.state_look(state as usize).1, low: d.low, climb: d.climb, climb_dc: d.climb_dc, difficult: d.difficult, obscures: d.obscures, turns: d.turns(), round: d.building.as_ref().is_some_and(|b| b.round), room: d.building.as_ref().filter(|b| b.is_room()).map(|b| std::sync::Arc::new(b.clone())), building: d.building.is_some() },
             None => DecorLook::default(),
         }
     }
@@ -227,9 +230,13 @@ impl DecorLook {
         (x - self.hitbox[0] / 2.0, y - self.hitbox[1], self.hitbox[0], self.hitbox[1])
     }
 
-    /// The hitbox of decoration `d` (turned a quarter: its sides swapped), as (x, y, w, h).
+    /// The hitbox of decoration `d` (turned a quarter: its sides swapped; a building placed
+    /// mirrored: its sides swapped about its middle, as its model is drawn), as (x, y, w, h).
     pub fn rect_at(&self, d: &Decor) -> (f32, f32, f32, f32) {
         let [w, h] = if self.turns && d.turn() % 2 == 1 { [self.hitbox[1], self.hitbox[0]] } else { self.hitbox };
+        if self.building && d.flip {
+            return (d.x as f32 - h / 2.0, d.y as f32 - h / 2.0 - w / 2.0, h, w);
+        }
         (d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
     }
 
@@ -375,6 +382,23 @@ mod tests {
         for t in 0..4 {
             assert_eq!(facing_turn(turn_facing(t)), t);
         }
+    }
+
+    /// A building placed mirrored is drawn with its width and depth swapped about its middle
+    /// (the scene's mirror swaps x and z): its hitbox is too, as `Placed::footprint` says; other
+    /// props mirrored keep theirs.
+    #[test]
+    fn a_mirrored_building_has_its_hitbox_swapped_about_its_middle() {
+        let mut d = Decor { def: 0, x: 480, y: 256, flip: true, state: 0, layer: DecorLayer::Sorted };
+        let house = DecorLook { hitbox: [224.0, 160.0], turns: true, building: true, ..Default::default() };
+        assert_eq!(house.rect_at(&d), (400.0, 64.0, 160.0, 224.0));
+        let shape = crate::defs::BuildingShape::default();
+        let placed = crate::building::Placed { shape: &shape, hitbox: [224.0, 160.0], feet: gfx::prelude::vec2(480.0, 256.0), facing: crate::entity::Facing::Down };
+        let r = placed.footprint(true);
+        assert_eq!(house.rect_at(&d), (r.x, r.y, r.w, r.h));
+        assert_eq!(DecorLook { building: false, ..house.clone() }.rect_at(&d), (368.0, 96.0, 224.0, 160.0));
+        d.flip = false;
+        assert_eq!(house.rect_at(&d), (368.0, 96.0, 224.0, 160.0));
     }
 
     #[test]

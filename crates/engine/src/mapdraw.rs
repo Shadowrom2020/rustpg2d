@@ -214,6 +214,8 @@ pub struct Thing {
     /// Quarter turns (0 = facing south); for a building, whether its ridge runs east to west.
     pub turn: u8,
     pub ridge_ew: bool,
+    /// A round building: drawn as the ellipse inside its footprint.
+    pub round: bool,
 }
 
 impl Thing {
@@ -231,7 +233,7 @@ impl Thing {
 /// than the real one); `spacing` 0 keeps all.
 pub fn things<'a>(map: &Map, db: &Database, placed: impl Iterator<Item = (&'a str, Vec2, u8)>, spacing: f32) -> Vec<Thing> {
     let mut out = Vec::new();
-    let mut add = |id: &str, feet: Vec2, turn: u8| {
+    let mut add = |id: &str, feet: Vec2, turn: u8, flip: bool| {
         let Some(d) = db.prop(id) else { return };
         let sym = d.map_symbol();
         if sym == MapSymbol::None {
@@ -243,15 +245,18 @@ pub fn things<'a>(map: &Map, db: &Database, placed: impl Iterator<Item = (&'a st
             Some(crate::defs::Ridge::NorthSouth) => turn % 2 == 1,
             _ => w >= h,
         };
-        out.push(Thing { sym, rect: [feet.x - w / 2.0, feet.y - h, w, h], turn: turn & 3, ridge_ew });
+        let round = d.building.as_ref().is_some_and(|b| b.round);
+        // (A building placed mirrored: its sides swapped about its middle, as it is drawn.)
+        let rect = if flip && d.building.is_some() { [feet.x - h / 2.0, feet.y - h / 2.0 - w / 2.0, h, w] } else { [feet.x - w / 2.0, feet.y - h, w, h] };
+        out.push(Thing { sym, rect, turn: turn & 3, ridge_ew: ridge_ew != (flip && d.building.is_some()), round });
     };
     for dc in &map.decor {
         if let Some(id) = map.decor_defs.get(dc.def as usize) {
-            add(id, vec2(dc.x as f32, dc.y as f32), dc.turn());
+            add(id, vec2(dc.x as f32, dc.y as f32), dc.turn(), dc.flip);
         }
     }
     for (id, feet, turn) in placed {
-        add(id, feet, turn);
+        add(id, feet, turn, false);
     }
     out.sort_by(|a, b| a.feet_y().total_cmp(&b.feet_y()).then(a.rect[0].total_cmp(&b.rect[0])));
     if spacing > 0.0 {
@@ -551,6 +556,32 @@ mod tests {
         assert_eq!(all[0].rect, [36.0, 24.0, 28.0, 16.0]);
         let thinned = things(&map, &db, placed.iter().map(|(a, b, c)| (*a, *b, *c)), 32.0);
         assert_eq!(thinned.iter().filter(|t| t.sym == MapSymbol::Tree).count(), 2, "the tree 10 px from another goes");
+    }
+
+    /// On the ink map a round building is a tower drawn round, a round room isn't drawn (its
+    /// floor is the ground), a box house a building; a building placed mirrored lies as it is
+    /// drawn, its sides swapped about its middle.
+    #[test]
+    fn round_buildings_are_towers_and_rooms_stay_off_the_map() {
+        use crate::decor::{Decor, DecorLayer};
+        use crate::defs::{BuildingShape, PropDef};
+        let house = PropDef { hitbox: [224.0, 160.0], building: Some(BuildingShape::default()), ..PropDef::fresh("house") };
+        let tower = PropDef { hitbox: [96.0, 96.0], building: Some(BuildingShape { round: true, ..Default::default() }), ..PropDef::fresh("tower") };
+        let room = PropDef { hitbox: [160.0, 160.0], building: Some(BuildingShape { round: true, room_wall: 16.0, ..Default::default() }), ..PropDef::fresh("room") };
+        assert_eq!((house.map_symbol(), tower.map_symbol(), room.map_symbol()), (MapSymbol::Building, MapSymbol::Tower, MapSymbol::None));
+        let mut db = Database { props: vec![house, tower, room], ..Default::default() };
+        db.reindex();
+        let mut map = map_with(30, 20, &[]);
+        for (id, x, flip) in [("house", 480, true), ("tower", 100, false), ("room", 700, false)] {
+            let def = map.decor_slot(id);
+            map.decor.push(Decor { def, x, y: 256, flip, state: 0, layer: DecorLayer::Sorted });
+        }
+        let all = things(&map, &db, std::iter::empty(), 0.0);
+        assert_eq!(all.len(), 2, "the room isn't on the map");
+        let t = all.iter().find(|t| t.sym == MapSymbol::Tower).unwrap();
+        assert!(t.round && t.rect == [52.0, 160.0, 96.0, 96.0]);
+        let h = all.iter().find(|t| t.sym == MapSymbol::Building).unwrap();
+        assert!(!h.round && h.rect == [400.0, 64.0, 160.0, 224.0] && !h.ridge_ew, "{h:?}");
     }
 
     #[test]

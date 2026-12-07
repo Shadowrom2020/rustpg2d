@@ -1380,6 +1380,24 @@ impl Placed<'_> {
         }
     }
 
+    /// The footprint on the map (mirrored when `flip`: the model drawn mirrored has its width and
+    /// depth swapped about its middle).
+    pub fn footprint(&self, flip: bool) -> gfx::math::Rect {
+        let size = self.size();
+        let size = if flip { vec2(size.y, size.x) } else { size };
+        gfx::math::Rect::new(self.middle().x - size.x / 2.0, self.middle().y - size.y / 2.0, size.x, size.y)
+    }
+
+    /// Where map point `p` lies round a round building (placed mirrored when `flip`): its angle
+    /// as [`crate::defs::Opening::angle`] counts it (degrees from the south toward the east, 0
+    /// to 360, in the building's own frame: turned and mirrored back).
+    pub fn angle_of(&self, p: Vec2, flip: bool) -> f32 {
+        let m = self.middle();
+        let p = if flip { m + vec2(p.y - m.y, p.x - m.x) } else { p };
+        let l = self.to_local(p);
+        (l.x / (self.hitbox[0] / 2.0).max(1.0)).atan2(l.y / (self.hitbox[1] / 2.0).max(1.0)).to_degrees().rem_euclid(360.0)
+    }
+
     /// A round room's wall on the map ([`BuildingShape::room_wall`]; mirrored when `flip`): the
     /// ring inside its footprint and its doorways. None for anything else.
     pub fn ring(&self, flip: bool) -> Option<crate::grid::Ring> {

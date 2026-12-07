@@ -393,7 +393,8 @@ The props a scatter set brushes on at random with the Place tool ([Maps › Scen
 | **Layer** | *Flat*, *Sorted* or *Above* |
 | **Mirror half of them** | Every other one at random is mirrored left to right |
 
-The starter library brings *Forest* (oaks and pines), *Rocks* and *Wild plants*, and for other
+The starter library brings *Forest* (oaks and pines, each in several shapes, with birches, spruces, a willow
+now and then and, rarely, an autumn oak and a dead tree), *Grove* (light birch woods), *Rocks* and *Wild plants*, and for other
 landscapes *Snowy woods* and *Snow ground*, *Desert plants* and *Desert stones*, *Cave floor*,
 *Swamp growth* and *Swamp water plants* (lily pads and reeds, for the water itself) and *Dungeon
 debris*.

@@ -974,15 +974,20 @@ class Body:
             pts.append(np.array([side * L, y0 + down * L, z0 - back * L]))
             w_.append(2 * r * g * ts)
             t_.append(2 * r * g * ts * (.85 if dragon else 1.0))
-        ups = [np.array([0.0, 1.0, .3])] * len(pts)
         hw = {"Hips": 1.0}
-        self.ptube(m, pts, ups, None, w_, t_, [], F.SKIN, hw)
+        # (modelled as drawn, not subdivided: its curve in eleven rings, ten-sided for a dragonborn's thick tail, eight for a tiefling's thin
+        # one; the triangles go where its outline shows)
+        s_ = np.linspace(0, 1, len(pts))
+        u_ = np.linspace(0, 1, 11)
+        pts = [np.array([np.interp(x, s_, [p[k] for p in pts]) for k in range(3)]) for x in u_]
+        w_, t_ = list(np.interp(u_, s_, w_)), list(np.interp(u_, s_, t_))
+        self.ptube(self._late, pts, [np.array([0.0, 1.0, .3])] * len(pts), None, w_, t_, [], F.SKIN, hw, n=10 if dragon else 8)
         if not dragon:
             # (the tiefling's spade: a flat diamond at the tip, dark as its horns)
             d = unit(pts[-1] - pts[-2])
             tip = pts[-1] + d * .012 * ts
             sp = [tip - d * .008 * ts, tip + d * .025 * ts, tip + d * .055 * ts, tip + d * .08 * ts]
-            self.ptube(m, sp, [np.array([0.0, 1.0, 0])] * 4, None, [x * g * ts for x in (.016, .075, .05, .006)], [x * g * ts for x in (.013, .014, .011, .005)], [],
+            self.ptube(self._late, sp, [np.array([0.0, 1.0, 0])] * 4, None, [x * g * ts for x in (.016, .075, .05, .006)], [x * g * ts for x in (.013, .014, .011, .005)], [],
                        F.HORN_DARK, hw)
 
     def grip(self, side):

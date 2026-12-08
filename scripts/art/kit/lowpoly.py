@@ -49,15 +49,16 @@ REF = dict(
 # fifth (0.19, 0.21); the waist 0.155 and 0.14. Each row: name -> (a, zf, zb).
 RINGS = dict(
     m=dict(crotch=(.088, .052, .060), hip=(.094, .056, .068), belt=(.086, .055, .058), waist=(.079, .056, .054), ribs=(.084, .060, .058),
-           pec_low=(.089, .066, .061), chest=(.091, .068, .063), armpit=(.090, .064, .064), upper=(.086, .058, .065), clav=(.080, .050, .060)),
+           pec_low=(.090, .066, .061), chest=(.094, .068, .063), armpit=(.097, .064, .066), upper=(.092, .058, .066), clav=(.082, .050, .060)),
     f=dict(crotch=(.093, .052, .064), hip=(.104, .056, .076), belt=(.092, .052, .060), waist=(.073, .050, .050), ribs=(.077, .054, .053),
-           fold=(.080, .056, .055), apex=(.082, .057, .057), armpit=(.083, .056, .059), upper=(.080, .053, .060), clav=(.076, .047, .056)))
-ROWS = dict(m=["crotch", "hip", "belt", "waist", "ribs", "pec_low", "chest", "armpit", "upper", "clav", "trap", "neck"],
-            f=["crotch", "hip", "belt", "waist", "ribs", "fold", "apex", "armpit", "upper", "clav", "trap", "neck"])
+           fold=(.080, .056, .055), apex=(.083, .057, .057), armpit=(.087, .056, .060), upper=(.084, .053, .060), clav=(.077, .047, .056)))
+ROWS = dict(m=["crotch", "hip", "belt", "belt_top", "waist", "ribs", "pec_low", "chest", "armpit", "upper", "clav", "trap", "neck"],
+            f=["crotch", "hip", "belt", "belt_top", "waist", "ribs", "fold", "apex", "armpit", "upper", "clav", "trap", "neck"])
+SAME = dict(fold="pec_low", pec_low="fold", apex="chest", chest="apex")     # (a row a garment names that the other sex has under another name)
 # The torso's 16 columns (degrees round from the front, to the figure's left first): denser at the front, where the chest is.
 COLS = [0, 20, 42, 66, 90, 114, 138, 160, 180, -160, -138, -114, -90, -66, -42, -20]
 PORT = {"Left": (3, 4, 5), "Right": (13, 12, 11)}          # (the shoulder's port: its front, side and back columns)
-P_ROWS = (7, 8, 9)                                         # (and its rows: the armpit, the middle, the cap)
+P_ROWS = ("armpit", "upper", "clav")                       # (and its rows: the armpit, the middle, the cap)
 
 # The builds the study shows (the kit's kinds): slight = slim, standard = the average build, broad = muscular; how each shapes the body.
 KINDS = dict(slim=dict(wide=.88, deep=.88, chest=.95, limb=.84, bust=.8, apex=.004, swell=.7, glute=.85),
@@ -76,7 +77,7 @@ ARM = [("U", .20, 1.16, 1.10, 1.0, {"Arm": .9, "Shoulder": .1}),
        ("L", .35, .88, .80, 1.0, {"ForeArm": 1.0}),
        ("L", .70, .70, .64, .4, {"ForeArm": 1.0}),
        ("L", .98, .46, .62, 0, {"ForeArm": .7, "Hand": .3})]
-ARM_R = .047          # the arm's radius (model units) on the average man's build
+ARM_R = .051          # the arm's radius (model units) on the average man's build
 # Leg rings along the thigh (T) and the shin (S): (where, lateral, front radius as shares of LEG_R, swell share, weights)
 LEG = [("T", .10, 1.0, 1.0, .3, {"UpLeg": .85, "Hips": .15}),
        ("T", .40, .90, .92, .8, {"UpLeg": 1.0}),
@@ -93,9 +94,9 @@ LEG_R = .085
 # The shoulder variants (the study's): how much cap the deltoid has, how it is set on the torso, the collarbones, the trapezius, the
 # armpit, the arms' taper; and the hand each is shown with.
 VARIANTS = dict(
-    A=dict(name="A: soft", deltoid=.92, cap=.035, clav=.002, trap=.010, pit=.065, taper=.6, blades=.004, hand="mitten"),
-    B=dict(name="B: defined", deltoid=1.0, cap=.045, clav=.005, trap=.016, pit=.075, taper=1.0, blades=.007, hand="open"),
-    C=dict(name="C: athletic", deltoid=1.1, cap=.052, clav=.007, trap=.022, pit=.082, taper=1.35, blades=.009, hand="grip"),
+    A=dict(name="A: soft", deltoid=.90, cap=.034, out=.010, clav=.0, trap=.006, pit=.064, taper=.45, blades=.002, pecs=.6, hand="mitten"),
+    B=dict(name="B: defined", deltoid=1.02, cap=.046, out=.020, clav=.005, trap=.016, pit=.076, taper=1.0, blades=.007, pecs=1.0, hand="open"),
+    C=dict(name="C: athletic", deltoid=1.16, cap=.054, out=.028, clav=.007, trap=.026, pit=.084, taper=1.6, blades=.011, pecs=1.5, hand="grip"),
 )
 # Hands: how far the fingers wrap round the grip (degrees of the arc from the knuckles), whether they are four or one mitten.
 HANDS = dict(grip=dict(wrap=1.0, mitten=False), open=dict(wrap=.72, mitten=False), mitten=dict(wrap=.9, mitten=True))
@@ -113,15 +114,16 @@ def _o(torso, arm, leg, hand=SKIN, foot=SKIN, sole=None, belt=None, extra=(), dr
 
 
 OUT = dict(
-    bare=lambda f: _o([(0, LINEN, .002), (.27 if not f else .27, SKIN, 0)] + ([(.53, LINEN, .002), (.70, SKIN, 0)] if f else []),
-                      [(0, SKIN, 0)], [(0, LINEN, .002), (.16, SKIN, 0)], drape=.25 if f else 0),
-    shirt=lambda f: _o([(0, CLOTH, .006)], [(0, CLOTH, .006), (1.42, SKIN, 0)], [(0, CLOTH, .006), (.26, TROUSERS, .005), (1.45, BOOTS, .010)],
-                       foot=BOOTS, sole=F.SOLE, belt=(.26, F.LEATHER, F.METAL), drape=.7, boot=1.45),
-    plate=lambda f: _o([(0, F.METAL, .016), (.18, F.METAL_DARK, .016), (.40, F.METAL, .018)], [(0, F.METAL, .014), (.7, F.METAL_DARK, .014), (1.0, F.METAL, .014)],
+    bare=lambda f: _o([("crotch", LINEN, .002), ("belt", SKIN, 0)] + ([("ribs", LINEN, .002), ("armpit", SKIN, 0)] if f else []),
+                      [(0, SKIN, 0)], [(0, LINEN, .002), (.14, SKIN, 0)], drape=.25 if f else 0),
+    shirt=lambda f: _o([("crotch", CLOTH, .006)], [(0, CLOTH, .006), (1.42, SKIN, 0)], [(0, CLOTH, .006), (.26, TROUSERS, .005), (1.45, BOOTS, .010)],
+                       foot=BOOTS, sole=F.SOLE, belt=("belt", F.LEATHER, F.METAL), drape=.7, boot=1.45),
+    plate=lambda f: _o([("crotch", F.METAL, .016), ("belt_top", F.METAL_DARK, .016), ("ribs", F.METAL, .018)],
+                       [(0, F.METAL, .014), (.7, F.METAL_DARK, .014), (1.0, F.METAL, .014)],
                        [(0, F.METAL, .016), (.9, F.METAL_DARK, .016), (1.12, F.METAL, .016)], hand=F.METAL_DARK, foot=F.METAL_DARK, sole=F.METAL_DARK,
-                       belt=(.27, F.TRIM, None), extra=("pauldrons", "faulds"), drape=1.0, boot=1.12),
-    robe=lambda f: _o([(0, CLOTH, .007)], [(0, CLOTH, .007)], [(0, CLOTH_DARK, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=F.SOLE, belt=(.42, F.TRIM, None),
-                      extra=("skirt", "sleeves"), drape=.8, boot=1.7),
+                       belt=("belt", F.TRIM, None), extra=("pauldrons", "faulds"), drape=1.0, boot=1.12),
+    robe=lambda f: _o([("crotch", CLOTH, .007)], [(0, CLOTH, .007)], [(0, CLOTH_DARK, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=F.SOLE,
+                      belt=("belt", F.TRIM, None), extra=("skirt", "sleeves"), drape=.8, boot=1.7),
 )
 
 
@@ -283,6 +285,15 @@ class Body:
         self.ra = ARM_R * (.86 if self.female else 1.0) * self.k["limb"]
         self.rl = LEG_R * (.98 if self.female else 1.0) * (1 + (self.k["limb"] - 1) * .6)
 
+    def tzone(self, x):
+        """(colour, thickness) of the torso at row position x (a row's index, .5 between two)."""
+        c, t = None, 0.0
+        for name, cc, tt in self.o["torso"]:
+            name = name if name in self.rows else SAME.get(name, name)
+            if x >= self.rows.index(name) - 1e-9:
+                c, t = cc, tt
+        return c, t
+
     def p(self, j):
         return self.rig.p(j)
 
@@ -293,12 +304,16 @@ class Body:
         hip = self.p("LeftUpLeg")[1]
         S = self.p("LeftArm")[1]
         notch = r["notch"] * H
-        y = dict(crotch=min(r["crotch"] * H, hip - .05), hip=hip + .012, belt=r["belt"] * H, waist=r["waist"] * H, ribs=r["ribs"] * H,
+        y = dict(crotch=min(r["crotch"] * H, hip - .05), hip=hip + .012, belt=r["belt"] * H, belt_top=r["belt"] * H + .034, waist=r["waist"] * H, ribs=r["ribs"] * H,
                  pec_low=r.get("pec_low", 0) * H, chest=r.get("chest", 0) * H, fold=r.get("fold", 0) * H + self.k["apex"] * H,
                  apex=r.get("apex", 0) * H + self.k["apex"] * H, armpit=S - .095 * (.93 if self.female else 1.0), upper=0.0,
                  clav=notch - .006, trap=notch + .006, neck=self.nk["join"] - .006)[name]
         if name == "crotch":
             return dict(s=hip - .03, b=y + .05).get(side, y + .015)
+        if side == "s" and name in ("chest", "apex", "pec_low", "fold"):
+            # (under the armpit the rows below it step down at the sides, so the port's bottom has room above them)
+            low = S - self.va["pit"] - (.045 if name in ("chest", "apex") else .085)
+            y = min(y, low)
         if name == "armpit":
             # (at the front and the back the armpit's row is the upper chest: above the chest's line or the bust's apex)
             y = max(y, self.row_y("apex" if self.female else "chest") + (.045 if self.female else .04))
@@ -311,10 +326,13 @@ class Body:
         return y
 
     def section(self, name):
+        if name == "belt_top":
+            b0, w0 = self.section("belt"), self.section("waist")
+            return tuple(x * .55 + y * .45 for x, y in zip(b0, w0))
         a, zf, zb = RINGS[self.sex].get(name, RINGS[self.sex]["clav"])
         H, k = self.H, self.k
         i = self.rows.index(name)
-        up = max(0.0, (i - 4) / 5)                     # (how much a row is chest and shoulders: from the ribs up)
+        up = max(0.0, (i - self.rows.index("ribs")) / 5)   # (how much a row is chest and shoulders: from the ribs up)
         wide = k["wide"] * (1 + (k["chest"] - 1) * up) * (1 + (k["shoulder"] - 1) * up * up)
         deep = k["deep"] * (1 + (k["chest"] - 1) * up * .6)
         bel = (k["belly"] - 1) * dict(belt=.8, waist=1.0, ribs=.5).get(name, 0.0)
@@ -360,7 +378,7 @@ class Body:
         if name == "trap":
             # (between the shoulder's cap and the neck: the trapezius slope, higher at the sides and the back)
             n = self.torso_point(ri + 1, ci, off)
-            cl = self.torso_point(ri - 1, ci, off) if ci not in PORT["Left"] + PORT["Right"] else self.port_point("Left" if s > 0 else "Right", ci, 9, off)
+            cl = self.torso_point(ri - 1, ci, off) if ci not in PORT["Left"] + PORT["Right"] else self.port_point("Left" if s > 0 else "Right", ci, self.rows.index("clav"), off)
             m = (n * .55 + cl * .45)
             m[1] += self.va["trap"] * side * (1.0 if c < .3 else .5) + .004
             if c < 0:
@@ -387,7 +405,7 @@ class Body:
         z = 0.0
         drape = self.o["drape"]
         if self.female:
-            B = .036 * H * k["bust"] * (1.08 if self.kind == "sturdy" else 1.0)
+            B = .042 * H * k["bust"] * (1.08 if self.kind == "sturdy" else 1.0)
             near = np.exp(-((a - 28) / 20) ** 2)               # (round each breast's middle, 28 degrees off the front)
             mid = 1.0 if a < 1 else 0.0
             prof = dict(ribs=.0, fold=.30, apex=1.0, armpit=.42, upper=.16, clav=.05)
@@ -401,7 +419,7 @@ class Body:
                 if mid:
                     z += B * f * (.38 + .5 * drape)              # (the cleavage, filled over by cloth and plate)
         else:
-            P = .012 * H * (1 + (k["chest"] - 1) * 1.5) * va["deltoid"]
+            P = .012 * H * (1 + (k["chest"] - 1) * 1.5) * va["pecs"]
             near = np.exp(-((a - 30) / 26) ** 2)
             prof = dict(pec_low=.55, chest=1.0, armpit=.8, upper=.45, clav=.1)
             if name in prof:
@@ -438,9 +456,10 @@ class Body:
         Z = np.array([0, 0, 1.0])
         cap, pit = va["cap"] * self.k["shoulder"] ** .5, va["pit"]
         d = va["deltoid"] * (1 + (self.k["swell"] - 1) * .25)
-        if ri == 9:     # the top: the deltoid's cap and the acromion
-            q = [S + X * (-.012) + Y * (cap - .006) + Z * .040 * d, S + X * .014 * d + Y * cap, S + X * (-.016) + Y * (cap - .01) - Z * .046 * d][j]
-        elif ri == 8:   # the front and back of the shoulder, where the chest's and the back's muscles run into the arm
+        rn = self.rows[ri]
+        if rn == "clav":     # the top: the deltoid's cap and the acromion
+            q = [S + X * (-.012 + va["out"] * .3) + Y * (cap - .006) + Z * .042 * d, S + X * va["out"] * d + Y * cap, S + X * (-.016 + va["out"] * .3) + Y * (cap - .01) - Z * .048 * d][j]
+        elif rn == "upper":   # the front and back of the shoulder, where the chest's and the back's muscles run into the arm
             q = [S + X * (-.032) + Y * (-.012) + Z * .056 * d, None, S + X * (-.034) + Y * (-.014) - Z * .058 * d][j]
         else:           # the armpit's folds and its hollow
             q = [S + X * (-.050) + Y * (-pit * .92) + Z * .046, S + X * (-.060) + Y * (-pit - .01) + Z * .002, S + X * (-.054) + Y * (-pit * .9) - Z * .050][j]
@@ -459,19 +478,18 @@ class Body:
         R, C = len(self.rows), len(COLS)
         ids = {}
         port_ids = {}
-        tz = lambda ri: ri / (R - 1)            # noqa: E731 (the torso's zone parameter by row)
 
         def thick(ri):
-            return zone(o["torso"], tz(ri) - 1e-6)[1]
+            return self.tzone(ri - .001)[1]
         # rows' extra for a belt (a raised band)
         belt = o["belt"]
         for ri in range(R):
             for ci in range(C):
-                left = ci in PORT["Left"] and ri in P_ROWS
-                right = ci in PORT["Right"] and ri in P_ROWS
+                left = ci in PORT["Left"] and self.rows[ri] in P_ROWS
+                right = ci in PORT["Right"] and self.rows[ri] in P_ROWS
                 if left or right:
                     side = "Left" if left else "Right"
-                    if ri == 8 and ci == PORT[side][1]:
+                    if self.rows[ri] == "upper" and ci == PORT[side][1]:
                         continue                           # (the port's middle: taken out)
                     pt = self.port_point(side, ci, ri, thick(ri))
                     w = self.port_weights(side, ci, ri)
@@ -489,28 +507,29 @@ class Body:
                 skip = False
                 for side in PORT:
                     cs = PORT[side]
-                    if ri in (7, 8) and {ci, c2} <= set(cs):
+                    if self.rows[ri] in ("armpit", "upper") and {ci, c2} <= set(cs):
                         skip = True
                 if skip:
                     continue
                 y = (m.P[ids[(ri, ci)]][1] + m.P[ids[(ri + 1, ci)]][1]) / 2
-                col = zone(o["torso"], tz(ri + .5))[0]
-                if belt and abs((ri + .5) / (R - 1) - belt[0]) < .5 / (R - 1):
+                col = self.tzone(ri + .5)[0]
+                if belt and self.rows[ri] == belt[0]:
                     col = belt[1]
                 m.f([ids[q] for q in quad], col, inside=np.array([0, y, self.cz(y)]))
         # the belt: the band's rows pushed out a little
         if belt:
             for ri in range(R):
-                if abs(ri / (R - 1) - belt[0]) < .6 / (R - 1):
+                if self.rows[ri] in (belt[0], self.rows[self.rows.index(belt[0]) + 1]):
                     for ci in range(C):
                         if (ri, ci) in ids:
                             q = m.P[ids[(ri, ci)]]
                             c = np.array([0, q[1], self.cz(q[1])])
-                            m.P[ids[(ri, ci)]] = q + unit(q - c) * .004
+                            m.P[ids[(ri, ci)]] = q + unit(q - c) * (.012 if ("skirt" in o["extra"] or "faulds" in o["extra"]) else .004)
         for side in ("Left", "Right"):
             cs = PORT[side]
-            loop = [port_ids[(side, 9, cs[1])], port_ids[(side, 9, cs[0])], port_ids[(side, 8, cs[0])], port_ids[(side, 7, cs[0])],
-                    port_ids[(side, 7, cs[1])], port_ids[(side, 7, cs[2])], port_ids[(side, 8, cs[2])], port_ids[(side, 9, cs[2])]]
+            t_, m_, b_ = (self.rows.index(n) for n in ("clav", "upper", "armpit"))
+            loop = [port_ids[(side, t_, cs[1])], port_ids[(side, t_, cs[0])], port_ids[(side, m_, cs[0])], port_ids[(side, b_, cs[0])],
+                    port_ids[(side, b_, cs[1])], port_ids[(side, b_, cs[2])], port_ids[(side, m_, cs[2])], port_ids[(side, t_, cs[2])]]
             self.arm(m, side, loop)
         # the legs, from the bottom row and the crotch
         bot = [ids[(0, ci)] for ci in range(C)]
@@ -538,12 +557,13 @@ class Body:
         for side, sg in (("Left", 1), ("Right", -1)):
             S = self.p(f"{side}Arm")
             d = np.linalg.norm((pt - S) * np.array([1, 1.2, 1]))
-            if sg * pt[0] > 0 and ri >= 6:
-                k = (1 - smoothstep(.06, .17, d)) * (.45 if ri >= 8 else .3)
+            ru = ri - self.rows.index("armpit")
+            if sg * pt[0] > 0 and ru >= -1:
+                k = (1 - smoothstep(.06, .19, d)) * (.45 if ru >= 1 else .34)
                 if k > 0:
                     w = {n: x * (1 - k) for n, x in w.items()}
-                    w[f"{side}Shoulder"] = w.get(f"{side}Shoulder", 0) + k * .75
-                    w[f"{side}Arm"] = w.get(f"{side}Arm", 0) + k * .25
+                    w[f"{side}Shoulder"] = w.get(f"{side}Shoulder", 0) + k * .6
+                    w[f"{side}Arm"] = w.get(f"{side}Arm", 0) + k * .4
         if ri <= 1:
             for side, sg in (("Left", 1), ("Right", -1)):
                 if sg * pt[0] > .02:
@@ -554,11 +574,11 @@ class Body:
 
     def port_weights(self, side, ci, ri):
         j = PORT[side].index(ci)
-        if ri == 9:
-            return {f"{side}Arm": .55 if j == 1 else .42, f"{side}Shoulder": .45 if j == 1 else .4, "Spine": 0 if j == 1 else .18}
-        if ri == 8:
-            return {f"{side}Arm": .45, f"{side}Shoulder": .2, "Spine": .35}
-        return {f"{side}Arm": .38 if j == 1 else .32, f"{side}Shoulder": .07, "Spine": .55 if j == 1 else .61}
+        if self.rows[ri] == "clav":
+            return {f"{side}Arm": .66 if j == 1 else .5, f"{side}Shoulder": .34 if j == 1 else .38, "Spine": 0 if j == 1 else .12}
+        if self.rows[ri] == "upper":
+            return {f"{side}Arm": .52, f"{side}Shoulder": .2, "Spine": .28}
+        return {f"{side}Arm": .42 if j == 1 else .34, f"{side}Shoulder": .08, "Spine": .5 if j == 1 else .58}
 
     def ring(self, m, c, l, f, rl, rf, angles, w, n_off=0.0):
         """Vertices of a ring round centre c in the plane (l, f) at the given angles (radians from l toward f)."""
@@ -609,7 +629,7 @@ class Body:
                 c = S + (E - S) * where
                 L, Fv = lat, f
                 if where < .3:
-                    c = c + lat * ra * .12 * va["deltoid"]
+                    c = c + lat * (ra * .12 * va["deltoid"] + va["out"] * .35)
             else:
                 c = E + (Wr - E) * where
                 L, Fv = lat2, f2
@@ -859,10 +879,10 @@ class Body:
 
     def x_faulds(self, m):
         """Plate's skirt of bands from the waist over the hips."""
-        self._skirt(m, top=self.row_y("belt") + .01, bottom=self.p("LeftUpLeg")[1] - .11, flare=.018, colors=(F.METAL, F.METAL_DARK), bands=4, off=.022)
+        self._skirt(m, top=self.row_y("belt") - .002, bottom=self.p("LeftUpLeg")[1] - .11, flare=.024, colors=(F.METAL, F.METAL_DARK), bands=4, off=.010)
 
     def x_skirt(self, m):
-        self._skirt(m, top=self.row_y("waist"), bottom=self.p("LeftFoot")[1] + .01, flare=.11, colors=(CLOTH,), bands=6, off=.012, hem=F.TRIM)
+        self._skirt(m, top=self.row_y("belt") - .002, bottom=self.p("LeftFoot")[1] + .01, flare=.11, colors=(CLOTH,), bands=6, off=.004, hem=F.TRIM)
 
     def _skirt(self, m, top, bottom, flare, colors, bands, off, hem=None):
         """A skirt round the hips: rings from `top` down to `bottom`, widening by `flare`; each ring's points follow the hips and, lower
@@ -878,7 +898,7 @@ class Body:
                 th = 2 * np.pi * ci / n
                 s, c = np.sin(th), np.cos(th)
                 yy = min(y, top)
-                rown = "belt" if f < .15 else "hip"
+                rown = "belt_top" if f < .1 else "belt" if f < .3 else "hip"
                 a, zf, zb = self.section(rown)
                 a, zf, zb = max(a, hipsec[0]) + off + flare * f, (zf + off + flare * f * .8), (zb + off + flare * f * .9)
                 x = a * np.sign(s) * abs(s) ** (2 / 2.2)

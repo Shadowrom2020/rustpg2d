@@ -146,8 +146,11 @@ def pose_rest(sk):
 
 
 def pose_raised(sk):
-    """Both arms raised overhead (a cheer, reaching up to a shelf): the upper arms up and a little out, the forearms on up."""
+    """Both arms raised overhead (a cheer, reaching up to a shelf): the collarbones lifted a little (a real raise lifts them), the upper
+    arms up and a little out, the forearms on up."""
     sk = pose_rest(sk)
+    for side, sg in (("Left", 1), ("Right", -1)):
+        sk.turn_world(f"{side}Shoulder", (0, 0, 1.0), sg * 18)
     for side, sg in (("Left", 1), ("Right", -1)):
         s = sk.at(f"{side}Arm")
         up = np.array([sg * .32, 1.0, .08])

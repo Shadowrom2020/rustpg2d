@@ -26,9 +26,10 @@ def load(path):
             col = np.array(mat["pbrMetallicRoughness"].get("baseColorFactor", [1, 1, 1, 1])[:3])
             if "COLOR_0" in at:
                 a = j["accessors"][at["COLOR_0"]]
-                c = kitlib.accessor(j, b, at["COLOR_0"]).astype(float)
-                if a.get("normalized"):
-                    c /= 255.0 if c.max() > 1.5 else 1.0
+                raw = kitlib.accessor(j, b, at["COLOR_0"])
+                c = raw.astype(float)
+                if a.get("normalized") and raw.dtype.kind in "ui":
+                    c /= np.iinfo(raw.dtype).max
                 c = c[:, :3]
             else:
                 c = np.ones((n, 3))

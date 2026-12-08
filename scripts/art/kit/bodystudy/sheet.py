@@ -28,7 +28,9 @@ def render(cells, tmp):
         return
     arrays, spec = {}, []
     for k, c in enumerate(todo):
-        for m, (P, T, C) in enumerate(c["meshes"]):
+        for m, (P, T, C, *N) in enumerate(c["meshes"]):
+            if N and N[0] is not None:
+                arrays[f"c{k}_{m}_N"] = np.asarray(N[0], np.float32)
             arrays[f"c{k}_{m}_P"] = np.asarray(P, np.float32)
             arrays[f"c{k}_{m}_T"] = np.asarray(T, np.int32)
             arrays[f"c{k}_{m}_C"] = np.asarray(C, np.float32)

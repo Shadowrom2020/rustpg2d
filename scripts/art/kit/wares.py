@@ -21,7 +21,7 @@ import numpy as np
 
 import gear
 from gear import CRUST, ball, basket
-from kitlib import StaticMesh
+import lightgear
 
 # Voxels a world pixel (the gear's).
 PX = 2
@@ -80,11 +80,11 @@ def thing(make):
 def put(mesh, make, at, turn=0.0, top=COUNTER, how=None, scale=SCALE):
     """Lays thing `make` on a surface `top` px high with its middle at `at` (x east, z south, world
     px from the model's origin), turned `turn` degrees about the vertical. `how` overrides the
-    engine's rule: "stands", "flat" or "long"."""
+    engine's rule: "stands", "flat" or "long". `mesh`: the list of the ware's light meshes
+    (`lightgear.Light`), which it is added to."""
     v, _grip, axis, front = thing(make)
-    one = StaticMesh()
-    v.emit(one)
-    pts = np.array([p for quads in one.prims.values() for q, _, _ in quads for p in q], float)
+    one, _ = lightgear.light(v, _grip, axis, front)
+    pts = one.P
     kind, a, up = lies(pts, axis, front)
     kind = how or kind
     if kind == "long":
@@ -98,9 +98,7 @@ def put(mesh, make, at, turn=0.0, top=COUNTER, how=None, scale=SCALE):
     moved = (pts @ r.T) * scale
     lo, hi = moved.min(0), moved.max(0)
     shift = np.array([at[0] * PX - (lo[0] + hi[0]) / 2, top * PX - lo[1], at[1] * PX - (lo[2] + hi[2]) / 2])
-    for color, quads in one.prims.items():
-        for q, n, w in quads:
-            mesh.prims.setdefault(color, []).append(([np.asarray(p, float) @ r.T * scale + shift for p in q], r @ np.asarray(n, float), w))
+    mesh.append(one.transformed(r, scale, shift))
 
 
 def rolls():
@@ -236,10 +234,10 @@ WARES = {
 def build(wid):
     """Ware `wid`'s mesh and its 3D model's definition."""
     w = WARES[wid]
-    m = StaticMesh()
+    parts = []
     for make, at, turn, how, *lift in w["things"]:
-        put(m, make, at, turn, w["top"] + (lift[0] if lift else 0.0), how)
-    return m, dict(id=wid, name=w["name"] + " (3D)", file=f"models/{wid}.glb", height=STAND / PX, stand=float(STAND))
+        put(parts, make, at, turn, w["top"] + (lift[0] if lift else 0.0), how)
+    return lightgear.Light.join(parts), dict(id=wid, name=w["name"] + " (3D)", file=f"models/{wid}.glb", height=STAND / PX, stand=float(STAND))
 
 
 def prop(wid):

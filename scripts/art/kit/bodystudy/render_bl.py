@@ -38,7 +38,7 @@ def setup():
     return sc, co
 
 
-def mesh(name, P, T, C):
+def mesh(name, P, T, C, N=None):
     P = np.asarray(P, float)
     V = np.c_[P[:, 0], -P[:, 2], P[:, 1]]              # (the kit's y up, z forward -> Blender's z up, -y forward)
     me = bpy.data.meshes.new(name)
@@ -50,6 +50,9 @@ def mesh(name, P, T, C):
     me.color_attributes.active_color = attr
     for p in me.polygons:
         p.use_smooth = True
+    if N is not None and np.abs(N).sum() > 0:            # (the file's own normals: an item's, as the engine shades it)
+        N = np.asarray(N, float)
+        me.normals_split_custom_set_from_vertices(np.c_[N[:, 0], -N[:, 2], N[:, 1]].tolist())
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     return ob
@@ -66,7 +69,7 @@ def main():
             bpy.data.meshes.remove(me)
         m = 0
         while f"c{k}_{m}_P" in job:
-            mesh(f"m{m}", job[f"c{k}_{m}_P"], job[f"c{k}_{m}_T"], job[f"c{k}_{m}_C"])
+            mesh(f"m{m}", job[f"c{k}_{m}_P"], job[f"c{k}_{m}_T"], job[f"c{k}_{m}_C"], job[f"c{k}_{m}_N"] if f"c{k}_{m}_N" in job else None)
             m += 1
         w, h = cell["size"]
         sc.render.resolution_x, sc.render.resolution_y = int(w), int(h)

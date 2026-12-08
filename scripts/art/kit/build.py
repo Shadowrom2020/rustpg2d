@@ -48,8 +48,9 @@ import gear  # noqa: E402
 import kit  # noqa: E402
 import kitlib  # noqa: E402
 import wares  # noqa: E402
+import lightgear  # noqa: E402
 
-SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
+SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
@@ -435,10 +436,11 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     for name in gear.GEAR:
         if only and name not in only:
             continue
-        mesh, hold = gear.build(name)
+        # (On the light route: `lightgear.py`, the voxels' surface with modelled handles and blades.)
+        mesh, hold, _ = lightgear.build(name)
         path = f"{out}/models/{name}.glb"
         st = mesh.export(path)
-        files[f"models/{name}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), gear=True)
+        files[f"models/{name}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), gear=True, light=True)
         holds.append(dict(file=f"models/{name}.glb", **hold))
     json.dump(holds, open(f"{out}/gear.json", "w"), indent=1)
     # The wares: the gear laid out on counters, one still model each (voxels, like the gear).
@@ -448,7 +450,7 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         mesh, d = wares.build(wid)
         path = f"{out}/models/{wid}.glb"
         st = mesh.export(path)
-        files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
+        files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), light=True)
         defs.append(d)
     colours = light(out, files, lights, known, full)
     for at, rel, d in later:

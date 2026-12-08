@@ -23,6 +23,7 @@ once (Catmull-Clark), so it is round without a voxel step, a remesh or a reducti
   ends), plus pieces of their own (pauldrons, a skirt, sleeves).
 
 `Body(name, kind, variant, outfit).mesh()` gives the subdivided mesh; `export(path)` writes it as a kit `.glb` on the build's skeleton."""
+import math
 import json
 import os
 import sys
@@ -123,9 +124,10 @@ LINEN = "#d8ccb4"                 # (the study's underclothes)
 # shoulder or hip, 1 the elbow or knee, 2 the wrist or ankle). A hem is raised where a garment ends over something thinner. `belt`:
 # (row, colour, buckle colour or None); `extra`: pieces of their own, (name, arguments) of a `x_<name>` method; `drape`: how much cloth
 # hangs from a woman's bust rather than following its fold.
-def _o(torso, arm, leg, hand=SKIN, foot=SKIN, sole=None, belt=None, extra=(), drape=0.0, boot=None, shoulder=None):
+def _o(torso, arm, leg, hand=SKIN, foot=SKIN, sole=None, belt=None, extra=(), drape=0.0, boot=None, shoulder=None, sides=None):
+    """`sides`: (colour, from, to degrees round from the front): below the belt the torso's sides in that colour (a loincloth's bare hips)."""
     return dict(torso=torso, arm=arm, leg=leg, hand=hand, foot=foot, sole=sole, belt=belt, extra=[e if isinstance(e, tuple) else (e, {}) for e in extra], drape=drape, boot=boot,
-                shoulder=shoulder)
+                shoulder=shoulder, sides=sides)
 
 
 M = F  # (the kit's colours, figure.py: the colour features match them exactly)
@@ -151,9 +153,11 @@ def _chain(f, arm=None):
 
 
 def _loincloth(f):
-    # (a wrap round the hips under a belt, bare above it (a woman's chest wrapped in the same cloth), leather bracers, bare legs and feet)
-    torso = [("crotch", M.RAG, .006), ("waist", SKIN, 0)] + ([("ribs", SKIN, 0), ("fold", M.RAG, .006), ("armpit", SKIN, 0)] if f else [])
-    return _o(torso, [(0, SKIN, 0), (1.62, M.LEATHER_DARK, .008)], [(0, M.RAG, .006), (.3, SKIN, 0)], belt=_belt(f, M.LEATHER_DARK, None))
+    # (a wrap round the hips under a belt, its flaps hanging in front and behind to the middle of the thighs, the thighs bare at the sides;
+    # bare above it (a woman's chest wrapped in the same cloth), leather bracers, bare legs and feet)
+    torso = [("crotch", M.RAG, .004), ("waist", SKIN, 0)] + ([("ribs", SKIN, 0), ("fold", M.RAG, .006), ("armpit", SKIN, 0)] if f else [])
+    return _o(torso, [(0, SKIN, 0), (1.62, M.LEATHER_DARK, .008)], [(0, SKIN, 0)], belt=_belt(f, M.LEATHER_DARK, None),
+              extra=[("panel", dict(colour=M.RAG, top="belt", legs=.55, back=True, width=.62, flap=True))], sides=(SKIN, 40, 140))
 
 
 KIT_OUT = dict(
@@ -170,13 +174,13 @@ KIT_OUT = dict(
                              [(0, M.METAL, .014), (.7, M.METAL_DARK, .014), (1.0, M.METAL, .014)],
                              [(0, M.METAL, .016), (.85, M.METAL_DARK, .016), (1.15, M.METAL, .016)], hand=M.METAL_DARK, foot=M.METAL_DARK, sole=M.METAL_DARK,
                              belt=("belt", M.TRIM, None), extra=[("pauldrons", dict(kind="plate")), "faulds"], drape=1.0, boot=1.15),
-    robe=lambda f: _o([("crotch", CLOTH, .007), NECK], [(0, CLOTH, .007)], [(0, CLOTH, .004), (.9, CLOTH_DARK, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=M.SOLE,
+    robe=lambda f: _o([("crotch", CLOTH, .007), NECK], [(0, CLOTH, .007)], [(0, CLOTH, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=M.SOLE,
                       belt=("belt", M.TRIM, None), extra=[("skirt", dict(colour=CLOTH, hem=M.TRIM)), "sleeves"], drape=.8, boot=1.7),
     apron=lambda f: dict(_clothes(f, buckle=False), extra=[("panel", dict(colour=M.APRON, top="chest", legs=.6))]),
     smith_apron=lambda f: _o([("crotch", TROUSERS, .005), ("belt", CLOTH, .006), NECK], [(0, CLOTH, .006), (.3, SKIN, 0), (1.55, M.LEATHER_DARK, .009)],
                              [(0, TROUSERS, .005), (1.45, BOOTS, .010)], hand=M.LEATHER_DARK, foot=BOOTS, sole=M.SOLE, belt=_belt(f, M.LEATHER_DARK, None),
                              extra=[("panel", dict(colour=M.LEATHER_DARK, top="chest", legs=.75))], drape=.45 if f else .7, boot=1.45),
-    dress=lambda f: _o([("crotch", CLOTH, .006), NECK], [(0, CLOTH, .006), (.55, SKIN, 0)], [(0, CLOTH, .004), (.9, CLOTH_DARK, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=M.SOLE,
+    dress=lambda f: _o([("crotch", CLOTH, .006), NECK], [(0, CLOTH, .006), (.55, SKIN, 0)], [(0, CLOTH, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=M.SOLE,
                        belt=_belt(f, CLOTH_DARK, None), extra=[("skirt", dict(colour=CLOTH, hem=CLOTH_DARK))], drape=.5, boot=1.7),
     tabard=lambda f: dict(_chain(f, arm=[(0, M.MAIL_DARK, .013), (.3, M.MAIL, .009), (1.55, M.LEATHER_DARK, .009)]),
                           extra=[("panel", dict(colour=CLOTH, top="clav", legs=.45, back=True, trim=M.TRIM))]),
@@ -686,6 +690,10 @@ class Body:
                     continue
                 y = (m.P[ids[(ri, ci)]][1] + m.P[ids[(ri + 1, ci)]][1]) / 2
                 col = self.tzone(ri + .5)[0]
+                if o.get("sides") and belt and ri < self.rows.index(belt[0]):
+                    a0, a1 = abs(COLS[ci]), abs(COLS[c2])
+                    if o["sides"][1] <= min(a0, a1) and max(a0, a1) <= o["sides"][2]:
+                        col = o["sides"][0]                  # (bare at the sides below the belt)
                 if belt and self.rows[ri] == belt[0]:
                     col = belt[1]
                 if o["shoulder"] and self.rows[ri] in ("upper", "clav") and any({ci, c2} & set(PORT[sd]) for sd in PORT):
@@ -961,12 +969,14 @@ class Body:
         y0 = (self.row_y("belt") * .45 + self.row_y("crotch", "b") * .55)
         a, zf, zb = self.section("hip")
         z0 = self.cz(y0) - zb * .8
-        L = (.9 if dragon else .95) * ts
+        L = (DRAGON_TAIL if dragon else .95) * ts
         # (back and down, then trailing behind and a little up at the end: sitting, the hips' drop doesn't push it through the seat)
         path = [(0.0, .0, .0, .0), (.12, .06, -.03, .0), (.3, .15, -.12, .005), (.5, .24, -.24, .015), (.7, .33, -.31, .03), (.86, .4, -.32, .05), (1.0, .46, -.29, .07)]
         g = self.lf ** .7 * (1 + (self.k["wide"] - 1) * .5)
         if dragon:
-            rads = [.058, .054, .046, .036, .026, .018, .009]
+            # (the longer dragonborn's tail keeps its height: its last part trails out behind, nearly level, and ends in a point)
+            path = [(t, b * .93, d * .9, sd) for t, b, d, sd in path[:-1]] + [(.93, .43, -.27, .06), (1.0, .47, -.25, .075)]
+            rads = [.058, .054, .046, .036, .026, .017, .009, .002]
         else:
             rads = [.024, .022, .019, .016, .013, .010, .007]
         pts, w_, t_ = [], [], []
@@ -978,7 +988,7 @@ class Body:
         # (modelled as drawn, not subdivided: its curve in eleven rings, ten-sided for a dragonborn's thick tail, eight for a tiefling's thin
         # one; the triangles go where its outline shows)
         s_ = np.linspace(0, 1, len(pts))
-        u_ = np.linspace(0, 1, 11)
+        u_ = np.linspace(0, 1, 13 if dragon else 11)
         pts = [np.array([np.interp(x, s_, [p[k] for p in pts]) for k in range(3)]) for x in u_]
         w_, t_ = list(np.interp(u_, s_, w_)), list(np.interp(u_, s_, t_))
         self.ptube(self._late, pts, [np.array([0.0, 1.0, .3])] * len(pts), None, w_, t_, [], F.SKIN, hw, n=10 if dragon else 8)
@@ -1152,14 +1162,14 @@ class Body:
             ring = []
             for k in range(sides):
                 ang = 2 * np.pi * k / sides
-                ring.append(m.v(c + (r + wide / 2) * np.cos(ang) * a + r * np.sin(ang) * b, w))
+                ring.append(m.v(c + (r + wide / 2) * np.cos(ang) * a + r * np.sin(ang) * b, w[i] if isinstance(w, list) else w))
             rings.append(ring)
         for a, b in zip(rings, rings[1:]):
             for k in range(sides):
                 c = (np.array(m.P[a[k]]) + np.array(m.P[b[k]])) / 2
                 m.f([a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]], color, inside=(pts[0] * 0 + np.mean([m.P[x] for x in a + b], axis=0)))
-        tip = m.v(pts[-1] + unit(pts[-1] - pts[-2]) * radii[-1] * .8, w)
-        base = m.v(pts[0] - unit(pts[1] - pts[0]) * radii[0] * .8, w)
+        tip = m.v(pts[-1] + unit(pts[-1] - pts[-2]) * radii[-1] * .8, w[-1] if isinstance(w, list) else w)
+        base = m.v(pts[0] - unit(pts[1] - pts[0]) * radii[0] * .8, w[0] if isinstance(w, list) else w)
         for k in range(sides):
             m.f([rings[-1][k], rings[-1][(k + 1) % sides], tip], color, inside=pts[-1])
             m.f([rings[0][k], rings[0][(k + 1) % sides], base], color, inside=pts[0])
@@ -1254,7 +1264,7 @@ class Body:
         w = .038 * ts ** .8
         self.ptube(self._late, P, ups, None, [w] * len(P), [.007] * len(P), [], colour, ws)
 
-    def x_panel(self, m, colour, top, legs, back=False, trim=None):
+    def x_panel(self, m, colour, top, legs, back=False, trim=None, width=1.0, flap=False):
         """A panel hanging in front (an apron) and behind (a tabard's): from the row `top` down past the crotch by `legs` of the thigh,
         lying on the body and hanging straight where the body falls away under it; a slab with a thickness, its edges `trim`. Flat: not
         subdivided."""
@@ -1267,8 +1277,15 @@ class Body:
         wide = self.WS / HM["m"] * self.k["wide"]
         tabard = top == "clav"
         ht, hb = (.098, .104) if tabard else (.074, .126)
+        if flap:
+            # (a loincloth's flap: as wide at the belt as below, a little narrower at its foot)
+            ht, hb = .1, .088
+        ht, hb = ht * width, hb * width
         belt_y = self.row_y(self.o["belt"][0]) if self.o["belt"] else self.row_y("belt")
         ys = [yt + .016 * ts] + list(np.linspace(yt, belt_y + .03 * ts, 4)) + list(np.linspace(belt_y, yb + .02 * ts, 5)) + [yb]
+        if flap:
+            # (from under the belt's band down)
+            ys = [belt_y + .008 * ts] + list(np.linspace(belt_y - .004 * ts, yb + .02 * ts, 6)) + [yb]
         XS = [-1, -.88, -.55, -.2, .2, .55, .88, 1] if trim else [-1, -.6, -.2, .2, .6, 1]
         nx = len(XS)
         for sgn in ([1, -1] if back else [1]):
@@ -1466,6 +1483,221 @@ class Body:
                 m.f([last[k], last[(k + 1) % 8], inner[(k + 1) % 8], inner[k]], F.TRIM, inside=c + u2 * .1)
 
     # --- writing
+    # ---------------------------------------------------------------- pieces of their own: the cloak's slot (a cloak, wings) and a skeleton's bones
+    def piece(self, kind):
+        """A piece built on this body (worn over its outfit, which `outfit` names: the thickest it must clear): `cloak`, `wings_feather`,
+        `wings_bat` or `bones`. Modelled as drawn (not subdivided). Returns the Poly."""
+        m = Poly(self.joints)
+        if kind == "cloak":
+            self.p_cloak(m)
+        elif kind.startswith("wings_"):
+            self.p_wings(m, kind[len("wings_"):])
+        elif kind == "bones":
+            self.p_bones(m)
+        else:
+            raise ValueError(kind)
+        return m
+
+    def _back_z(self, y, x, degs=range(96, 266, 8)):
+        """The back's surface (under the outfit, plus its thickness) at height y (the crotch's below it) and across x: its z."""
+        yy = max(y, self.row_y("crotch"))
+        pts = [self.surf(yy, d)[0] for d in degs]
+        X = np.array([q[0] for q in pts])
+        Z = np.array([q[2] for q in pts])
+        o = np.argsort(X)
+        return float(np.interp(x, X[o], Z[o])) - self.th_at(yy)
+
+    def _slab(self, m, grid, colours, th, inside_dir, weights):
+        """A sheet of cloth or skin with a thickness: `grid` rows of points (outer side), `colours`[i][j] per cell, `th` toward
+        `inside_dir` (the inner side), `weights`[i][j] per point. Its rim closed."""
+        ny, nx = len(grid), len(grid[0])
+        F_ = [[m.v(grid[i][j], weights[i][j]) for j in range(nx)] for i in range(ny)]
+        B_ = [[m.v(np.asarray(grid[i][j]) + inside_dir * th, weights[i][j]) for j in range(nx)] for i in range(ny)]
+        for i in range(ny - 1):
+            for j in range(nx - 1):
+                c = colours[i][j]
+                mid = (np.asarray(grid[i][j]) + np.asarray(grid[i + 1][j + 1])) / 2
+                m.f([F_[i][j], F_[i][j + 1], F_[i + 1][j + 1], F_[i + 1][j]], c, inside=mid + inside_dir * .05)
+                m.f([B_[i][j], B_[i][j + 1], B_[i + 1][j + 1], B_[i + 1][j]], c, inside=mid - inside_dir * .05)
+        ring = [(0, j) for j in range(nx)] + [(i, nx - 1) for i in range(1, ny)] + [(ny - 1, j) for j in range(nx - 2, -1, -1)] + [(i, 0) for i in range(ny - 2, 0, -1)]
+        cen = np.mean([np.asarray(grid[i][j]) for i, j in ring], axis=0) + inside_dir * th / 2
+        for k in range(len(ring)):
+            (i0, j0), (i1, j1) = ring[k], ring[(k + 1) % len(ring)]
+            c = colours[min(i0, ny - 2)][min(j0, nx - 2)]
+            m.f([F_[i0][j0], F_[i1][j1], B_[i1][j1], B_[i0][j0]], c, inside=cen)
+
+    def p_cloak(self, m):
+        """A cloak from the shoulders to the middle of the calves behind the body: its top on the upper back and down over the shoulders'
+        slope (behind the shoulders' caps), lying on the back where it stands out and hanging straight below, widening to its hem; clear of
+        the outfit (the body is built in the thickest it is worn over). On a tailed body it is split from the tail's root down, the tail out
+        between its halves. The upper part moves with the spine, the lower with the hips and a little of each thigh."""
+        ts = self.tsc
+        knee, foot = self.p("LeftLeg")[1], self.p("LeftFoot")[1]
+        low = (knee + foot) / 2
+        yt, yc = self.row_y("trap", "b"), self.row_y("clav")
+        ycr = self.row_y("crotch")
+        yb = self.row_y("belt")
+        a = self.section("armpit")[0]
+        clear = .016 * ts
+        root = (self.row_y("belt") * .45 + self.row_y("crotch", "b") * .55) if self.tailed else None
+        dragon = kit.HEADS[self.name]["race"].get("dragon")
+        slit = ((.075 if dragon else .04) * self.lf ** .7 * ts) if self.tailed else 0.0
+        ys = list(np.linspace(yt, ycr, 14)) + list(np.linspace(ycr, low, 9))[1:]
+        split = root + .03 * ts if root is not None else None
+        XS = np.linspace(-1, 1, 15)
+        rows, ws, zprev = [], [], None
+        for i, y in enumerate(ys):
+            f = (yt - y) / (yt - low)
+            hw = a * (.84 + .1 * f + .38 * smoothstep(ycr, low, y))      # (inside the arms down to the hands, wider below them)
+            row, wr = [], []
+            for j, xs in enumerate(XS):
+                x = xs * hw
+                yy = yt - (xs * xs) * (yt - yc) * .95 if i == 0 else y        # (the top down over the shoulders' slope)
+                hip = max(0.0, 1 - abs(yy - yb) / (.09 * ts))                   # (over the belt and what hangs from it: faulds, buckles)
+                z = min(self._back_z(yy, x), self._back_z(yy + .012 * ts, x), self._back_z(yy - .012 * ts, x)) - clear - .026 * ts * hip
+                if zprev is not None:
+                    z = min(z, zprev[j] + .3 * (ys[i - 1] - y))               # (it hangs: back toward the body no faster than a steep slope)
+                row.append(np.array([x, yy, z]))
+                if y >= ycr:
+                    w = self.spine_w(yy)
+                else:
+                    legw = min(.3, (ycr - y) / max(ycr - low, 1e-6) * .45)
+                    wl = smoothstep(-.6, .6, xs)
+                    w = {"Hips": 1 - legw, "LeftUpLeg": legw * wl, "RightUpLeg": legw * (1 - wl)}
+                wr.append(w)
+            zprev = [q[2] for q in row]
+            rows.append(row)
+            ws.append(wr)
+        th, inward = .006 * ts, np.array([0, 0, 1.0])
+        if split is None:
+            self._slab(m, rows, [[F.CLOAK] * (len(XS) - 1)] * (len(rows) - 1), th, inward, ws)
+            return
+        # (a tailed body: whole above the split, two halves below it, apart by the tail's width)
+        k = next(i for i, y in enumerate(ys) if y < split)
+        up = rows[:k + 1]
+        self._slab(m, up, [[F.CLOAK] * (len(XS) - 1)] * (len(up) - 1), th, inward, ws[:k + 1])
+        mid = len(XS) // 2
+        for side in (-1, 1):
+            g_rows, g_ws = [], []
+            for i in range(k, len(rows)):
+                y = ys[i]
+                g = slit * min(1.0, (split - y) / (.05 * ts)) if i > k else 0.0
+                hw = abs(rows[i][0][0])
+                idx = range(mid, len(XS)) if side > 0 else range(0, mid + 1)
+                rr = []
+                for j in idx:
+                    q = rows[i][j].copy()
+                    q[0] = np.sign(q[0] if q[0] else side) * (g + abs(q[0]) / hw * (hw - g)) if hw > 0 else q[0]
+                    if j == mid:
+                        q[0] = side * g
+                    rr.append(q)
+                g_rows.append(rr)
+                g_ws.append([ws[i][j] for j in idx])
+            self._slab(m, g_rows, [[F.CLOAK] * (len(g_rows[0]) - 1)] * (len(g_rows) - 1), th, inward, g_ws)
+
+    def p_wings(self, m, kind):
+        """Folded wings on the back in the cloak's place, as the kit's voxel wings were drawn (`figure.py` `wings`: their outline, their
+        dark edge, a bat's ribs and scallops, a bird's bands of feathers), smooth: on the spine (Spine01 and Spine, half each), standing
+        off the back (of the thickest outfit) by a little."""
+        t = self.fig.torso()
+        n, h, q = t["n"], t["h"], t["chest"]
+        ctr = t["ctr"]
+        V = F.V
+        u = F.u
+        bat = kind == "bat"
+        span, top, low = u(9), n + u(5.5), q - u(9)
+        yq, yn = ctr[1] + q * h, ctr[1] + n * h
+        zb = min(self._back_z(y, x) for y in np.linspace(yq, yn, 5) for x in (-.08, 0, .08))
+        z0 = zb - .016 * self.tsc
+        th = max(u(.75), 1) * V
+        w = {"Spine01": .5, "Spine": .5}
+        dark, light = F.WING_DARK, F.WING
+        band = max(1, u(.5))
+        N = 2 * span
+        for sx in (1, -1):
+            grid, cols, ws = [], [], []
+            rows = 14
+            for k in range(N + 1):
+                a = k / N * span                                   # (the voxels' column, fractional)
+                fr = min(max((a + .5) / span, 0.0), 1.0) if k else 0.0
+                hi = q + (top - q) * (1 - ((fr - .5) / .5) ** 2 * (.5 if fr < .5 else 1))
+                lo = low + (hi - low) * fr ** (1.6 if bat else 2.4)
+                if bat:
+                    ph = (a / band) % 4
+                    lo += u(1.5) * max(0.0, math.sin(math.pi * (ph - 2.5) / 1.5)) if 2.5 <= ph <= 4 else 0.0
+                if k == N:
+                    lo = hi - .3
+                x = sx * (a + u(.5)) * V + ctr[0]
+                col = []
+                for r in range(rows + 1):
+                    j = lo + (hi - lo) * r / rows
+                    col.append(np.array([x, ctr[1] + j * h, z0]))
+                grid.append(col)
+                ws.append([w] * (rows + 1))
+            # (the colours per cell, from the voxel wings' rules at the cell's middle)
+            for k in range(N):
+                a = (k + .5) / N * span
+                cc = []
+                for r in range(rows):
+                    j = (grid[k][r][1] + grid[k][r + 1][1]) / 2
+                    jj = (j - ctr[1]) / h
+                    hi_j = (grid[k][-1][1] - ctr[1]) / h
+                    edge = jj >= hi_j - u(.5) * 1.5
+                    rib = bat and (int(a) // band) % 4 == 0
+                    bnd = (not bat) and ((int(jj) - int(a) // 2) // band) % 4 == 0
+                    cc.append(dark if (edge or rib or bnd) else light)
+                cols.append(cc)
+            # (rows of the slab along the span: grid[k] is a column; the slab wants rows of points)
+            G = [list(r) for r in zip(*grid)]
+            C = [list(r) for r in zip(*cols)]
+            W = [list(r) for r in zip(*ws)]
+            self._slab(m, G, C, th, np.array([0, 0, 1.0]), W)
+        # (where the wings join the back: a dark block between them)
+        x0 = u(.5) * V
+        G = [[np.array([ctr[0] - x0, yn, z0]), np.array([ctr[0] + x0, yn, z0])], [np.array([ctr[0] - x0, yq, z0]), np.array([ctr[0] + x0, yq, z0])]]
+        self._slab(m, G, [[dark]], th, np.array([0, 0, 1.0]), [[w, w], [w, w]])
+
+    def p_bones(self, m):
+        """A skeleton below the neck, in the skin's colour (a skeleton's skin is bone): a spine, ribs in pairs of rows with a gap and
+        open at the breastbone, a pelvis, thin limbs with knobs at the joints, hands and feet."""
+        ts = self.tsc
+        col = F.SKIN
+        r = .011 * ts * self.lf
+        # the spine: a column up the back
+        ys = np.linspace(self.row_y("crotch") + .02 * ts, self.p("neck")[1] + .01 * ts, 9)
+        pts = [np.array([0.0, y, self._back_z(y, 0.0) + self.th_at(y) + .022 * ts]) for y in ys]
+        self.tube(m, pts, [r * 1.3] * len(pts), np.array([0, 0, 1.0]), col, [self.spine_w(p[1]) for p in pts], sides=6)
+        # the ribs: rings round the chest, two rows of rib and a gap, open at the front
+        yl, yh = self.row_y("waist") + .01 * ts, self.row_y("clav") - .02 * ts
+        k = 0
+        for y in np.linspace(yh, yl, 8):
+            k += 1
+            if k % 3 == 0:
+                continue
+            degs = list(range(18, 343, 18))
+            ring = [self.surf(y, d)[0] for d in degs]
+            ring = [np.array([q[0] * .92, q[1], self.cz(y) + (q[2] - self.cz(y)) * .9]) for q in ring]
+            for side in (ring[:9], ring[9:]):
+                self.tube(m, [ring[8]] + side if side is ring[9:] else side + [ring[9]], [r * .7] * (len(side) + 1), np.array([0, 1.0, 0]), col,
+                          [self.spine_w(y)] * (len(side) + 1), sides=5)
+        # the pelvis: a ring at the hips
+        yp = self.row_y("hip")
+        ring = [self.surf(yp, d)[0] for d in range(0, 360, 30)]
+        ring = [np.array([q[0] * .9, q[1], self.cz(yp) + (q[2] - self.cz(yp)) * .85]) for q in ring]
+        self.tube(m, ring + [ring[0]], [r * 1.2] * (len(ring) + 1), np.array([0, 1.0, 0]), col, [{"Hips": 1.0}] * (len(ring) + 1), sides=6)
+        # the limbs
+        for s in ("Left", "Right"):
+            for a_, b_ in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot")):
+                pa, pb = self.p(f"{s}{a_}"), self.p(f"{s}{b_}")
+                rr = r * (1.0 if "Arm" in a_ or "Fore" in a_ else 1.25)
+                self.tube(m, [pa, pb], [rr, rr * .85], np.array([0, 0, 1.0]), col, [{f"{s}{a_}": 1.0}, {f"{s}{a_}": 1.0}], sides=6)
+                self.tube(m, [pb - (pb - pa) * .06, pb + (pb - pa) * .06], [rr * 1.5, rr * 1.5], np.array([0, 0, 1.0]), col, [{f"{s}{b_}": .5, f"{s}{a_}": .5}] * 2, sides=6)
+            h0, h1 = self.p(f"{s}Hand"), self.p(f"{s}Hand_End")
+            self.tube(m, [h0, h1], [r * 1.6, r * 1.1], np.array([0, 0, 1.0]), col, [{f"{s}Hand": 1.0}] * 2, sides=6, wide=r * 1.4)
+            fo = self.p(f"{s}Foot")
+            toe = fo + np.array([0, -fo[1] * .7, .11 * ts])
+            self.tube(m, [fo, toe], [r * 1.7, r * 1.2], np.array([0, 1.0, 0]), col, [{f"{s}Foot": 1.0}] * 2, sides=6, wide=r * 1.2)
+
     def export(self, path, ao=None, subdivide_once=True):
         """Writes the body as a `.glb` on the build's skeleton: a primitive per colour, normals smooth across colours, `ao` (per vertex,
         0..1) as COLOR_0 when given. Returns its counts."""
@@ -1564,16 +1796,28 @@ def armpit_mask(b, P):
 # ---------------------------------------------------------------- the kit's files
 # The head each family's bodies are built round (its skeleton, neck and stature; the other heads of the family share its neck's join).
 # The races whose bodies differ from their family's on the same skeleton (factors on widths, depths and limbs).
+DRAGON_TAIL = 1.12      # (the dragonborn's tail's length to the torso's scale: a quarter longer than the tiefling-like .9 it had)
 RACE_BODY = dict(gnome=dict(wide=.88, deep=.9, limb=.86))
 REPRESENTATIVE = dict(medium=("hero", "heroine"), dwarf=("dwarf", "dwarf_f"), small=("halfling", "halfling_f"), large=("orc", "orc_f"))
 LIBRARY = os.path.normpath(f"{HERE}/../../../assets/starter_library")
 
 
+PIECES = ("cloak", "wings_feather", "wings_bat", "bones")
+
+
 def kit_body(style, build, female, head=None):
     """The body of a kit outfit: round `head`'s neck (a Meshy head's own outfits, `kit_<style>_<head>_<kind>`), or the family's
-    representative head's (the outfits by build and sex, `kit_<style>_<tag>`, which the voxel heads wear); the build's kind, shoulder B."""
+    representative head's (the outfits by build and sex, `kit_<style>_<tag>`, which the voxel heads wear); the build's kind, shoulder B.
+    A piece (PIECES) is built on the body in plate armour, the thickest outfit it is worn over (`piece_kind` says which)."""
     fam = kit.family(build)
-    return Body(head or REPRESENTATIVE[fam][int(bool(female))], build[len(fam) + 1:] or "medium", "B", style)
+    b = Body(head or REPRESENTATIVE[fam][int(bool(female))], build[len(fam) + 1:] or "medium", "B", "plate" if style in PIECES else style)
+    b.piece_kind = style if style in PIECES else None
+    return b
+
+
+def kit_mesh(b):
+    """A kit body's light mesh: its piece (`kit_body`) or the body in its outfit."""
+    return b.piece(b.piece_kind) if getattr(b, "piece_kind", None) else b.mesh()
 
 
 def head_mesh(name):
@@ -1606,7 +1850,7 @@ def build_files(jobs, blender, tmp, procs=2, batch=24, done=None):
             with lock:
                 for k, (path, style, build, female, *head) in enumerate(bt):
                     b = kit_body(style, build, female, head[0] if head else None)
-                    m = b.mesh()
+                    m = kit_mesh(b)
                     if b.name not in heads:
                         heads[b.name] = len(heads)
                         arrays[f"CP{heads[b.name]}"], arrays[f"CT{heads[b.name]}"] = head_mesh(b.name)

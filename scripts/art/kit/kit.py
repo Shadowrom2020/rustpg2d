@@ -100,6 +100,8 @@ PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "t
 MESHY_HEADS = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                "orc", "orc_f", "dragonborn", "dragonborn_f"]
 MESHY_NOT_OUTFITS = ("bones",)
+# The tailed Meshy heads wear cloaks of their own, split for the tail (lowpoly.py `p_cloak`).
+TAILED_CLOAKS = [h for h in MESHY_HEADS if h in ("tiefling", "tiefling_f", "dragonborn", "dragonborn_f")]
 
 
 def meshy_pieces(head):
@@ -528,7 +530,10 @@ def everything():
             parts += [f"kit_hair_{f['hair']}_{n}"] if f["hair"] else []
             parts += [f"kit_beard_{f['beard']}_{n}"] if f["beard"] else []
             parts += [f"kit_{f['headwear']}_{n}"] if f["headwear"] else []
-        parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
+        if f["cloak"] is True and f["base"] in TAILED_CLOAKS:
+            parts += [f"kit_cloak_{f['base']}_{kind_of(build)}"]       # (split for the tail)
+        else:
+            parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
         d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + [("sweep", clips.sweep_name(family(build), female), clips.SWEEP_FPS), ("die", clips.die_name(family(build), female, bool(f["race"].get("tail"))), clips.DIE_FPS)]], parts=parts,
                  _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY, F.LIP], f["skins"] if f["base"] == fid or f["playable"] else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
@@ -558,13 +563,14 @@ def everything():
                 d = dict(id=f"kit_{style}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="outfit", style=style, fits=wear),
                          _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)])
                 make = (lambda b=build, s=female: fig(b, s).bones()) if style == "bones" else (lambda b=build, s=female, st=style: fig(b, s).outfit(st))
-                if style not in MESHY_NOT_OUTFITS:
-                    d["_light"] = (style, build, female)
+                d["_light"] = (style, build, female)
                 out.append((d["id"], make, d))
-            d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=fits), _features=[])
+            plain = [fid for fid in fits if people[fid]["base"] not in TAILED_CLOAKS]
+            d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=plain), _features=[], _light=("cloak", build, female))
             out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))
             for kind, label in (("feather", "Feathered wings"), ("bat", "Bat wings")) if build not in VARIANTS else ():
-                d = dict(id=f"kit_wings_{kind}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="cloak", style=f"wings_{kind}", fits=fits), _features=[("wings", [F.WING, F.WING_DARK], None, None)])
+                d = dict(id=f"kit_wings_{kind}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="cloak", style=f"wings_{kind}", fits=fits), _features=[("wings", [F.WING, F.WING_DARK], None, None)],
+                         _light=(f"wings_{kind}", build, female))
                 out.append((d["id"], (lambda b=build, s=female, k=kind: fig(b, s).wings(k)), d))
     # The Meshy heads' own outfits: every light style on every build of each, built round that head's neck (and with its race's tail).
     for head in MESHY_HEADS:
@@ -577,6 +583,10 @@ def everything():
                     continue
                 d = dict(id=f"kit_{style}_{head}_{kind_of(build)}", name=f"{OUTFIT_NAMES[style]} ({h['name']}, {kind_of(build)})", part=dict(slot="outfit", style=style, fits=fits),
                          _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)], _light=(style, build, h["female"], head))
+                out.append((d["id"], None, d))
+            if head in TAILED_CLOAKS:
+                d = dict(id=f"kit_cloak_{head}_{kind_of(build)}", name=f"Cloak ({h['name']}, {kind_of(build)})", part=dict(slot="cloak", style="cloak", fits=fits), _features=[],
+                         _light=("cloak", build, h["female"], head))
                 out.append((d["id"], None, d))
     for n, fits in sorted(heads.items()):
         build = "small" if n == head_size("small") else "medium"

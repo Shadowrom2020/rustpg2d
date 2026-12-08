@@ -38,7 +38,7 @@ The starter library's and the example's **people** are figures built by script (
 voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
 limbs, hands and faces and their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
-townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
+townspeople, guards, bandits, goblins, the ogre and skeletons (the troll is a textured model of its own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
 modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures, their
 pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,

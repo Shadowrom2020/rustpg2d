@@ -121,6 +121,23 @@
    "triangles": 404,
    "vertices": 648
   },
+  "models/brute.glb": {
+   "colors": 6,
+   "sha256": "120a9ba571907edd824965910ab1ab5b6513dc221e77f6f2818bcb3b7e3b3977",
+   "shape": "strong",
+   "smoothed_from": "c37da4dd7fac888677bba52bc3b1c635456923b54cdb2cf47632edb52ba3489f",
+   "triangles": 11506,
+   "vertices": 6886
+  },
+  "models/bull.glb": {
+   "colors": 5,
+   "creature": true,
+   "sha256": "60389a26269e8eb8aba29b5959901b6ba7649ed1d3cb91d3a737a9b0f2e5e4d1",
+   "shape": "strong",
+   "smoothed_from": "0ef8c8ae005bd317a7959e06e1abea11a50b4c12a153f7c0c28976d199be30ee",
+   "triangles": 16000,
+   "vertices": 8458
+  },
   "models/cat.glb": {
    "colors": 5,
    "creature": true,
@@ -156,15 +173,6 @@
    "smoothed_from": "827243bc5eb4c2df1dc624e905fbd7632581135308201e203fc5d4029688f373",
    "triangles": 15998,
    "vertices": 9577
-  },
-  "models/cow.glb": {
-   "colors": 5,
-   "creature": true,
-   "sha256": "60389a26269e8eb8aba29b5959901b6ba7649ed1d3cb91d3a737a9b0f2e5e4d1",
-   "shape": "strong",
-   "smoothed_from": "0ef8c8ae005bd317a7959e06e1abea11a50b4c12a153f7c0c28976d199be30ee",
-   "triangles": 16000,
-   "vertices": 8458
   },
   "models/crab.glb": {
    "colors": 3,
@@ -9573,14 +9581,6 @@
    "triangles": 16000,
    "vertices": 8527
   },
-  "models/troll.glb": {
-   "colors": 6,
-   "sha256": "120a9ba571907edd824965910ab1ab5b6513dc221e77f6f2818bcb3b7e3b3977",
-   "shape": "strong",
-   "smoothed_from": "c37da4dd7fac888677bba52bc3b1c635456923b54cdb2cf47632edb52ba3489f",
-   "triangles": 11506,
-   "vertices": 6886
-  },
   "models/tyrant_lizard.glb": {
    "colors": 5,
    "creature": true,
@@ -9756,5 +9756,5 @@
   "meshyhead_bl.py",
   "meshypieces_bl.py"
  ],
- "sources": "d775de94e28ae1adf919461bd1ac79958ff93996e57fca9ee0932b66c01e5885"
+ "sources": "487caa4509c8782e8b10418dd33738b32004b03e95a4c383841497e2e4586167"
 }

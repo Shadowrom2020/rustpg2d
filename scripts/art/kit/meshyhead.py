@@ -155,7 +155,9 @@ MESHY["dragonborn"] = dict(ref="meshy-heads/out/dragonborn/dragonborn_meshy_v2.g
 # .89 (the low crest to .95), the jaw's underside from .055 under the snout to .025 under the eyes, the eye sockets at x .235, y .555,
 # z .18 to .32, the mouth's line from the snout's tip (z .7, y .19) back to under the eye (z .31, y .245), the nostrils at x .09, y .31.
 MESHY_F_V2 = dict(ref="meshy-heads/female/out/dragonborn/dragonborn_f_meshy_v2.glb", build="large", chin=0.025, crown=.89, size=.257, widen=1.0, neckw=1.1,
-                  forms=True, dragon=True, female=True, brow_front=.38, weights=dict(base=.01, above=-.025, power=1.0),
+                  forms=True, dragon=True, female=True, brow_front=.38, symmetric=-1,
+                  # (the hollow under the eyes, deep enough to read as a dark patch under a light from one side: smoothed shallower)
+                  spots=[dict(c=(.2, .47), r=.1, span=(.05, .6))], weights=dict(base=.01, above=-.025, power=1.0),
                   S=(.4, .03), G=(.12, .04), B=(-.5, .42), under=[(.72, .05), (.6, .04), (.48, .03), (.36, .025), (.25, .025)],
                   eye=dict(c=(0.235, 0.555), a=0.035, top=0.014, low=0.012, slant=0.0, iris=0.01), brow=None, mouth=None,
                   # (her eye sockets are lidded and empty: a yellow almond sunk into each, a slit pupil on it; the mouth's line and the
@@ -165,7 +167,7 @@ MESHY_F_V2 = dict(ref="meshy-heads/female/out/dragonborn/dragonborn_f_meshy_v2.g
                          dict(path=[(.235, .522, .255), (.235, .556, .257), (.235, .59, .255)], radii=[.002, .008, .002], color="EYE", snap=.0035, side=.0001),
                          dict(path=[(.07, .19, .70), (.12, .195, .6), (.17, .205, .5), (.21, .22, .4), (.24, .245, .31)],
                               radii=[.006, .008, .008, .007, .004], color="MOUTH", snap=-.0012, side=.0001),
-                         dict(path=[(.085, .295, .9), (.09, .31, .9), (.085, .325, .9)], radii=[.004, .011, .004], color="MOUTH", snap=-.003, front=.0001)])
+                         dict(path=[(.085, .293, .9), (.09, .31, .9), (.085, .327, .9)], radii=[.005, .014, .005], color="MOUTH", snap=-.004, front=.0001)])
 
 
 # The women (Meshy's female busts, image to image from the men's concepts; target/meshy-heads/female/notes.txt): the same families as the men.
@@ -192,7 +194,9 @@ MESHY.update({
                     eye=dict(c=(0.17, 0.425), a=0.08, top=0.025, low=0.022, slant=0.0, iris=0.025),
                     brow=dict(pts=[(0.08, 0.535), (0.17, 0.56), (0.30, 0.535)], w=0.028),
                     # (the line raised onto the upper lip's middle: at the slit it read low under her long upper lip)
-                    mouth=dict(pts=[(0.0, 0.134), (0.08, 0.136), (0.155, 0.127)], w=0.012, lip=0.028)),
+                    mouth=dict(pts=[(0.0, 0.134), (0.08, 0.136), (0.155, 0.127)], w=0.012, lip=0.028),
+                    # (a crease under her left eye, from the inner corner down and out, since the mouth moved: smoothed, both sides)
+                    spots=[dict(c=(.15, .355), r=.075, span=(.1, .9))]),
     "halfling_f": dict(ref=f"{F_REF}/halfling/halfling_f_meshy.glb", build="small", lift=.03, chin=-0.135, size=.204, widen=1.02, neckw=1.2, forms=True, female=True,
                        S=(.30, -.135), G=(.15, -.06), B=(-.37, .12),
                        eye=dict(c=(0.185, 0.43), a=0.095, top=0.035, low=0.025, slant=0.0, iris=0.032),
@@ -232,6 +236,11 @@ MESHY.update({
 })
 MESHY["dragonborn_f_v1"] = MESHY["dragonborn_f"]
 MESHY["dragonborn_f"] = MESHY_F_V2
+# (the tieflings' horns dark brown to near black, colours of their own: `paint_horns` of meshyhead_bl.py, the user's wish of 2026-12-08)
+for _n in ("tiefling", "tiefling_f", "tiefling_full"):
+    MESHY[_n]["horn_paint"] = True
+# (her horns rise from the forehead, which stands out of the skull field too: only what stands out more, higher up)
+MESHY["tiefling_f"]["horn_paint"] = dict(stand=.006, over=.78)
 
 
 def jawline(m):
@@ -635,12 +644,12 @@ def build_head(name, out):
     fig.outfit("clothes").export(ctx, check=False)
     pl = place(fig)
     size, lift = m["size"], m.get("lift", 0.0)
-    job = dict(name=name, ref=f"{refs()}/{m['ref']}", out=f"{out}/models/{name}.glb", rig=rigfile, context=[ctx], hn=fig.hn, place=pl,
+    job = dict(name=name, ref=f"{refs()}/{m['ref']}", out=f"{out}/models/{name}.glb", shape=f"{out}/.meshy/{name}_shape.glb", rig=rigfile, context=[ctx], hn=fig.hn, place=pl,
                square=square(name, cache=f"{out}/.meshy/{name}_square.json"), jawline=jawline(m),
                neck=neck_rings(fig, size, lift, m.get("lean", NECK_LEAN)), chin=m["chin"], crown=m.get("crown"), size=size, widen=m.get("widen", 1.0),
                lift=lift, dz=m.get("dz", 0.0), cut=m.get("cut", .002), fillet=m.get("fillet", .02), fillet_it=m.get("fillet_it", 60), tuck=m.get("tuck", 2.0), loft_top=m.get("loft_top", 1.0), loft_bottom=m.get("loft_bottom", 1.0),
-               fit=m.get("fit"), horn_cut=m.get("horn_cut"), weights=m.get("weights", dict(base=.01, above=.02, power=1.0)), jaw=m.get("jaw"), tusks=m.get("tusks", []), cones=m.get("cones", []),
-               female=m.get("female", False), spots=m.get("spots", []), eye=m["eye"], brow=m.get("brow"), mouth=m.get("mouth"), dragon=m.get("dragon", False), dragon_zmax=m.get("zmax", 9.0),
+               fit=m.get("fit"), horn_cut=m.get("horn_cut"), horn_paint=m.get("horn_paint"), weights=m.get("weights", dict(base=.01, above=.02, power=1.0)), jaw=m.get("jaw"), tusks=m.get("tusks", []), cones=m.get("cones", []),
+               female=m.get("female", False), spots=m.get("spots", []), eye=m["eye"], brow=m.get("brow"), mouth=m.get("mouth"), dragon=m.get("dragon", False), dragon_zmax=m.get("zmax", 9.0), symmetric=m.get("symmetric"),
                smooth_all=m.get("smooth_all", 0), coarse=m.get("coarse", .003), forms=m.get("forms_add", []), smooth_after=m.get("smooth_after", 6), remesh=m.get("remesh", REMESH), faces=FACES, kit=HERE, steps=f"{out}/.meshy/{name}_steps")
     jp = f"{out}/.meshy/{name}.json"
     json.dump(job, open(jp, "w"), indent=1)
@@ -751,7 +760,9 @@ def build_new_pieces(name, out, only=None):
     body = f"{out}/models/kit_clothes_{kit.tag(m['build'], m.get('female', False))}.glb"
     if not os.path.exists(body):
         raise SystemExit(f"{name}: build the outfits first (--outfits-only): {body} is missing")
-    job = dict(kit=HERE, body=body, head=f"{out}/models/{name}.glb", rig=f"{out}/.meshy/{name}_rig.glb", context=[body], out=f"{out}/models", name=name, land=land, items=items, bald=bool(m.get("dragon")), horns=name.startswith("tiefling"))
+    # (a head whose horns have colours of their own: the pieces are built round its shape file, the horns in the skin's colour, see meshyhead_bl.py)
+    shape = f"{out}/.meshy/{name}_shape.glb"
+    job = dict(kit=HERE, body=body, head=shape if os.path.exists(shape) and m.get("horn_paint") else f"{out}/models/{name}.glb", rig=f"{out}/.meshy/{name}_rig.glb", context=[body], out=f"{out}/models", name=name, land=land, items=items, bald=bool(m.get("dragon")), horns=name.startswith("tiefling"), painted=f"{out}/models/{name}.glb" if m.get("horn_paint") else None)
     jp = f"{out}/.meshy/{name}_newpieces.json"
     json.dump(job, open(jp, "w"), indent=1)
     done = subprocess.run([blender(), "-b", "--factory-startup", "-P", f"{HERE}/meshypieces_bl.py", "--", jp], capture_output=True, text=True)

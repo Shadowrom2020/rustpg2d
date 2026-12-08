@@ -26,6 +26,8 @@ IVORY, HORN, DRAGON_EYE, CLOAK = "#efe8d0", "#d8cfae", "#f2c84b", "#3d5a3a"
 APRON, RAG, STRAW = "#e4dccb", "#7a6248", "#d6b25c"
 WING, WING_DARK = "#e8e2d2", "#c4bca8"
 EYE_WHITE = "#e6e0d4"
+# (a tiefling's horns: dark brown, darker toward the tip; colours of their own, so no colour feature (a chosen skin) recolours them)
+HORN_DARK, HORN_TIP = "#3a281c", "#1f1610"
 
 
 def shade(h, k):

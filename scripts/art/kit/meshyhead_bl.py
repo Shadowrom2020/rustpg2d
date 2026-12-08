@@ -234,6 +234,206 @@ def despeckle(ob, cones, most=4):
     return fixed
 
 
+def _filt(A, wa, we, fn):
+    """A min or max filter over a field of elevations (clamped at the ends) by azimuths (round)."""
+    out = A.copy()
+    for s_ in range(-(wa // 2), wa // 2 + 1):
+        out = fn(out, np.roll(A, s_, 1))
+    res = out.copy()
+    Pd = np.pad(out, ((we // 2, we // 2), (0, 0)), mode="edge")
+    for s_ in range(we):
+        res = fn(res, Pd[s_:s_ + len(A)])
+    return res
+
+
+def paint_horns(ob, x0, chin, crown, base, tip, curl=None, thin=.07, ring=.004, tip_from=.6, stand=.003, over=.68):
+    """A tiefling's horns in colours of their own (`base`, `tip` beyond `tip_from` of the way along), not the skin's. The horn, high on the
+    head, is what stands out of the skull by more than 3 mm (the skull: the first surface a ray from the head's middle meets, its narrow
+    bumps taken off), with what is thinner than `thin` (its end, which lies along the skull) and what the job's `horn_cut` names (`curl`).
+    Each horn's root is cut along the plane through the loop round its foot (moved `ring` toward the skull), so the border is a clean ring;
+    the horn is the faces beyond the plane connected to the horn (far from the root the plane no longer decides: the sweep comes down
+    behind it), so no skin specks on it and no horn colour on the scalp."""
+    me = ob.data
+    H = crown - chin
+
+    def thickness(me_):
+        """Per vertex: how far the surface goes in along its normal before it meets itself (a horn's width; the skull's is far more)."""
+        Q = get_co(me_) / K
+        tr = BVHTree.FromPolygons([Vector(q) for q in Q], [list(p.vertices) for p in me_.polygons])
+        th = np.full(len(Q), 1.0)
+        for v in me_.vertices:
+            nv = v.normal
+            d = -Vector((nv.x, nv.z, -nv.y))
+            hit = tr.ray_cast(Vector(Q[v.index]) + d * 1e-4, d, .3)
+            if hit[0] is not None:
+                th[v.index] = hit[3]
+        return Q, th
+    P, th = thickness(me)
+    high = P[:, 1] > chin + .4 * H                 # (the horns curl down behind the ears; the ears, thin too, are told apart below)
+    nb = [[] for _ in range(len(P))]
+    for e in me.edges:
+        a_, b_ = e.vertices
+        nb[a_].append(b_)
+        nb[b_].append(a_)
+    def comps(mask):
+        seen = np.zeros(len(P), bool)
+        got = []
+        for s0 in np.nonzero(mask)[0]:
+            if seen[s0]:
+                continue
+            comp, stack = [s0], [s0]
+            seen[s0] = True
+            while stack:
+                for j in nb[stack.pop()]:
+                    if mask[j] and not seen[j]:
+                        seen[j] = True
+                        comp.append(j)
+                        stack.append(j)
+            got.append(np.array(comp))
+        return got
+    # (the thin parts: the horns' ends; an ear reaches no higher than the brows)
+    thin_parts = [c for c in comps(high & (th < thin)) if len(c) > 30 and P[c, 1].max() > chin + .85 * H]
+    tv = np.zeros(len(P), bool)
+    for c in thin_parts:
+        tv[c] = True
+    # (the skull: the first surface a ray from the head's middle meets, its narrow bumps (the horns' roots) taken off by a morphological
+    # opening of that radius over elevation and azimuth; it misses the horns' ends, which lie along the skull: those are the thin parts)
+    rel = np.abs(P[:, 0] - x0) < .1 * H
+    back = float(P[(P[:, 1] > chin + .45 * H) & rel, 2].min())
+    front = float(P[(P[:, 1] > chin + .5 * H) & rel, 2].max())
+    C = np.array([x0, chin + .58 * H, (back + front) / 2 - .05 * H])
+    AZ = np.linspace(-math.pi, math.pi, 145)[:-1]
+    EL = np.linspace(-.9, 1.52, 72)
+    tree = BVHTree.FromPolygons([Vector(q) for q in P], [list(p.vertices) for p in me.polygons])
+    R = np.full((len(EL), len(AZ)), .1)
+    for k_, el in enumerate(EL):
+        for i_, az in enumerate(AZ):
+            hit = tree.ray_cast(Vector(C), Vector((math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))))
+            if hit[0] is not None:
+                R[k_, i_] = hit[3]
+    R = _filt(_filt(R, 13, 11, np.minimum), 13, 11, np.maximum)
+
+    def excess(X):
+        d = X - C
+        r = np.linalg.norm(d, axis=1)
+        el = np.arcsin(np.clip(d[:, 1] / np.maximum(r, 1e-9), -1, 1))
+        az = np.arctan2(d[:, 0], d[:, 2])
+        i_ = np.round((az + math.pi) / (2 * math.pi) * len(AZ)).astype(int) % len(AZ)
+        k_ = np.clip(np.round((el - EL[0]) / (EL[1] - EL[0])), 0, len(EL) - 1).astype(int)
+        return r - R[k_, i_]
+    ex = excess(P)
+    # (`curl`: the part of the horn the job's `horn_cut` names, its sweep down behind the ear, which lies on the skull: neither thin nor
+    # standing out)
+    cv = curl(P) if curl else np.zeros(len(P), bool)
+    # (what stands out counts over the brows only: the brows, the nose and the cheeks stand out of the skull field too)
+    over_ = P[:, 1] > chin + over * H
+    horns = [c for c in comps(high & ((over_ & (ex > stand)) | tv | cv)) if tv[c].any()]
+    out = []
+    planes = []
+    for comp in horns:
+        # (the root: the horn's vertices with a neighbour that stands out less, the loop round its foot; the plane through them, facing
+        # along the horn; `ring` moves it that much toward the skull)
+        cs = set(comp.tolist())
+        rp = np.array([i for i in comp if any(j not in cs for j in nb[i])])
+        if len(rp) < 6:
+            continue
+        c0 = P[rp].mean(0)
+        n = np.linalg.svd(P[rp] - c0)[2][2]
+        if np.dot(P[comp].mean(0) - c0, n) < 0:
+            n = -n
+        c0 = c0 - n * ring
+        reach = 1.6 * float(np.linalg.norm(P[rp] - c0, axis=1).max())
+        planes.append((c0, n, reach, comp))
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for c0, n, reach, _ in planes:
+        cB = Vector((c0[0], -c0[2], c0[1])) * K
+        nB = Vector((n[0], -n[2], n[1]))
+        faces = [f for f in bm.faces if any((v.co - cB).length < reach * K for v in f.verts)]
+        geom = list({e for f in faces for e in f.edges}) + faces + list({v for f in faces for v in f.verts})
+        bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-5 * K, plane_co=cB, plane_no=nB)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    P, th = thickness(me)
+    ex = excess(P)
+    index = {mt.name.split(".")[0]: i for i, mt in enumerate(me.materials)}
+    for name in (base, tip):
+        if name not in index:
+            mt = me.materials[0].copy()
+            mt.name = name
+            c = [int(name[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            for nd in mt.node_tree.nodes if mt.use_nodes else ():
+                if nd.type == "BSDF_PRINCIPLED":
+                    nd.inputs["Base Color"].default_value = (c[0], c[1], c[2], 1.0)
+            mt.diffuse_color = (c[0], c[1], c[2], 1.0)
+            me.materials.append(mt)
+            index[name] = len(me.materials) - 1
+    fv = [list(p.vertices) for p in me.polygons]
+    cen = np.array([P[v].mean(0) for v in fv])
+    fex = np.array([ex[v].mean() for v in fv])
+    fth = np.array([th[v].mean() for v in fv])
+    cv = curl(P) if curl else np.zeros(len(P), bool)
+    fcv = np.array([cv[v].mean() > .5 for v in fv])
+    fover = cen[:, 1] > chin + over * H
+    adj = [[] for _ in fv]
+    by_edge = {}
+    for p in me.polygons:
+        for k_ in p.edge_keys:
+            by_edge.setdefault(k_, []).append(p.index)
+    for fs in by_edge.values():
+        for a_ in fs:
+            adj[a_] += [b_ for b_ in fs if b_ != a_]
+    import heapq
+    for c0, n, reach, comp in planes:
+        side = (cen - c0) @ n
+        # (the plane decides near the root only: the horn's sweep comes down behind it again, far from the root)
+        hornish = (fth < thin) | fcv
+        ok = ((side > 0) & (((fex > .001) & fover) | hornish)) | ((np.linalg.norm(cen - c0, axis=1) > reach) & (((fex > stand) & fover) | hornish))
+        cs = set(comp.tolist())
+        seeds = [f for f in range(len(fv)) if ok[f] and all(v in cs for v in fv[f])]
+        horn = set(seeds)
+        stack = list(seeds)
+        while stack:
+            for j in adj[stack.pop()]:
+                if j not in horn and ok[j]:
+                    horn.add(j)
+                    stack.append(j)
+        # (skin faces wholly among the horn's: part of it)
+        for _ in range(3):
+            add = {j for f in horn for j in adj[f] if j not in horn and side[j] > 0 and all(a_ in horn for a_ in adj[j])}
+            horn |= add
+        # (the way along the horn from its root: the darker tip beyond `tip_from` of the longest)
+        hv = {v for f in horn for v in fv[f]}
+        rootv = {v for f in horn for j in adj[f] if j not in horn for v in set(fv[f]) & set(fv[j])}
+        dist = {v: 0.0 for v in rootv}
+        heap = [(0.0, v) for v in rootv]
+        vn = {}
+        for f in horn:
+            for a_ in fv[f]:
+                vn.setdefault(a_, set()).update(fv[f])
+        while heap:
+            d0, v = heapq.heappop(heap)
+            if d0 > dist.get(v, 9e9):
+                continue
+            for w in vn.get(v, ()):
+                d1 = d0 + float(np.linalg.norm(P[w] - P[v]))
+                if d1 < dist.get(w, 9e9):
+                    dist[w] = d1
+                    heapq.heappush(heap, (d1, w))
+        top = max(dist.values()) if dist else 0.0
+        ntip = 0
+        for f in horn:
+            far_ = np.mean([dist.get(v, 0.0) for v in fv[f]]) > tip_from * top
+            me.polygons[f].material_index = index[tip if far_ else base]
+            ntip += far_
+        ring_y = float(c0[1])
+        out.append(dict(faces=len(horn), tip=int(ntip), verts=len(hv), length=round(top, 4), root=[round(float(x), 4) for x in c0],
+                        root_h=round((ring_y - chin) / H, 3), normal=[round(float(x), 3) for x in n]))
+    return out
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     info = dict(name=job["name"])
@@ -472,6 +672,20 @@ def main():
             info["raised"] = int((disp > 1e-4).sum())
         SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=job["remesh"] * K)
         SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("smooth_after", 6), use_volume_preserve=True, use_normalized=True)
+    if job.get("symmetric"):
+        # (a reference whose two halves differ (the second female dragonborn: one eye set deeper, a dark hollow on one cheek): the head made
+        # of the better half and its mirror image, about the face's middle; -1 keeps the half at -x, 1 the half at +x)
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        xm = pl["kit_x"] * K
+        bmesh.ops.translate(bm, verts=bm.verts[:], vec=(-xm, 0.0, 0.0))
+        bmesh.ops.symmetrize(bm, input=bm.verts[:] + bm.edges[:] + bm.faces[:], direction="-X" if job["symmetric"] < 0 else "X", dist=1e-4 * K)
+        bmesh.ops.translate(bm, verts=bm.verts[:], vec=(xm, 0.0, 0.0))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])        # (the mirrored half's faces came out inside out: dark in the shade)
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.update()
+        info["symmetric"] = job["symmetric"]
     if job.get("steps"):
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
@@ -604,6 +818,27 @@ def main():
     count = SM.face_paint(ob, fjob, K, made)
     info["face_added"], info["painted"] = added, {str(k): v for k, v in count.items()}
     info["specks"] = despeckle(ob, made)
+    shape_ob = None
+    if job.get("horn_paint"):
+        shape_ob = ob.copy()
+        shape_ob.data = ob.data.copy()
+        bpy.context.scene.collection.objects.link(shape_ob)
+        tk = info["to_kit"]
+        yk = [(y_ - tk["chin"]) * tk["s"] + tk["kit_chin"] for y_ in (job["chin"], job["crown"] if job["crown"] is not None else job["chin"] + .9)]
+        curl = None
+        if job.get("horn_cut"):
+            hc = job["horn_cut"]
+
+            def curl(Q):
+                # (the kit's points back in the reference's squared frame, then the horn_cut's test without its end: the whole sweep)
+                x = (Q[:, 0] - tk["kit_x"]) / (tk["s"] * tk["wid"])
+                y = (Q[:, 1] - tk["kit_chin"]) / tk["s"] + tk["chin"]
+                z = (Q[:, 2] - tk["kit_back"]) / tk["s"] + tk["zback"]
+                dz_, dy_ = z - hc["c"][0], y - hc["c"][1]
+                rr_ = np.hypot(dz_, dy_)
+                th_ = np.degrees(np.arctan2(dy_, dz_)) % 360
+                return (rr_ > hc["r"][0]) & (rr_ < hc["r"][1]) & (np.abs(x) > hc["xmin"]) & (y > hc["ymin"]) & (th_ > 120)
+        info["horn_paint"] = paint_horns(ob, tk["kit_x"], yk[0], yk[1], FG.HORN_DARK, FG.HORN_TIP, curl, **(job["horn_paint"] if isinstance(job["horn_paint"], dict) else {}))
     # 4. weights, the armature, the shade
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=job["rig"])
@@ -658,6 +893,18 @@ def main():
     arm.select_set(True)
     bpy.ops.export_scene.gltf(filepath=job["out"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_apply=False,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=False, export_tangents=False)
+    if shape_ob is not None:
+        # (the head as it was before its horns were painted, `shape`, for the pieces: the glTF file splits a mesh's vertices where its
+        # colours change, and the long seams round the horns, with the slivers the horns' cuts leave, made the horn cutter of
+        # meshypieces_bl.py throw holes through hoods, hats and hair; the same surface, one colour, no cuts)
+        shape_ob.data.transform(Matrix.Scale(1 / K, 4))
+        shape_ob.data.shade_smooth()                            # (flat, the file would split every face's corners apart)
+        shape_ob.parent = arm                                   # (placed as the head is: under the armature)
+        bpy.ops.object.select_all(action="DESELECT")
+        shape_ob.select_set(True)
+        arm.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=job["shape"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True,
+                                  export_apply=False, export_texcoords=False, export_tangents=False)
     info["jawline_kit"] = [[float(z), float(y)] for z, y in zip(jz, jy)]
     print("MESHY " + json.dumps(info), flush=True)
 

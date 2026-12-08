@@ -29,7 +29,7 @@ from mathutils.bvhtree import BVHTree
 job = json.load(open(sys.argv[sys.argv.index("--") + 1]))
 sys.path.insert(0, job["kit"])
 import meshystudy_bl as S  # noqa: E402
-from figure import APRON, CLOTH, CLOTH_DARK, HAIR, LEATHER, LEATHER_DARK, METAL, METAL_DARK, STRAW, TRIM  # noqa: E402
+from figure import APRON, CLOTH, CLOTH_DARK, HAIR, HORN_DARK, HORN_TIP, LEATHER, LEATHER_DARK, METAL, METAL_DARK, STRAW, TRIM  # noqa: E402
 
 B, Mo, K, smoothstep, tube, new_obj, finish, export = S.B, S.Mo, S.K, S.smoothstep, S.tube, S.new_obj, S.finish, S.export
 UP = np.array([0.0, 1.0, 0.0])
@@ -709,6 +709,7 @@ def skull_r(h, d):
 def horn_weights(h):
     """Per vertex of the head: 1 on the horns (standing out of the skull, horns off, by more than 4 mm; not the ears, not the face)."""
     w = np.zeros(len(h.ob.data.vertices))
+    far = np.zeros(len(w))
     for v in h.ob.data.vertices:
         p = Mo(v.co)
         if h.ear_low - .015 < p[1] < h.ear_top + .012 and p[2] > h.ear_z - .03:
@@ -716,7 +717,51 @@ def horn_weights(h):
         if p[2] > h.front - .035 and p[1] < h.brow_y + .03:
             continue                                                       # (the face)
         ex = np.linalg.norm(p - h.C) - skull_r(h, p - h.C)
+        far[v.index] = ex
         w[v.index] = smoothstep(.002, .005, ex)
+    # (only the horns themselves: a few vertices standing out of the skull elsewhere (the back of the skull, where the field's opening
+    # takes off a little of a bump) cut specks through the hood's and the helmet's back; a horn is a connected part with many vertices
+    # that stands well out)
+    me = h.ob.data
+    nb = [[] for _ in me.vertices]
+    for e in me.edges:
+        a_, b_ = e.vertices
+        nb[a_].append(b_)
+        nb[b_].append(a_)
+    seen = np.zeros(len(w), bool)
+    dropped = 0
+    for s0 in np.nonzero(w > 0)[0]:
+        if seen[s0]:
+            continue
+        comp, stack = [s0], [s0]
+        seen[s0] = True
+        while stack:
+            for j in nb[stack.pop()]:
+                if w[j] > 0 and not seen[j]:
+                    seen[j] = True
+                    comp.append(j)
+                    stack.append(j)
+        if len(comp) < 40 or far[comp].max() < .02:
+            w[comp] = 0.0
+            dropped += len(comp)
+    if job.get("painted"):
+        # (a head whose horns have colours of their own (`painted`, the head file; the pieces are built round its `shape`): only what lies
+        # on or by the painted horns cuts, no stray spot of the skull)
+        from mathutils.kdtree import KDTree
+        hp = S.load_mesh(job["painted"], "painted")
+        names = [mt.name.split(".")[0].lower() for mt in hp.data.materials]
+        horn_mats = {i for i, nm in enumerate(names) if nm in (HORN_DARK.lower(), HORN_TIP.lower())}
+        pts = {v for p in hp.data.polygons if p.material_index in horn_mats for v in p.vertices}
+        kd = KDTree(max(1, len(pts)))
+        for i in pts:
+            kd.insert(hp.data.vertices[i].co, i)
+        kd.balance()
+        bpy.data.objects.remove(hp, do_unlink=True)
+        near = np.array([kd.find(v.co)[2] < .004 * K if pts else False for v in me.vertices])
+        dropped += int(((w > 0) & ~near).sum())
+        w = np.where(near, w, 0.0)
+        print(f"HORNS painted horns: {len(pts)} vertices", flush=True)
+    print(f"HORNS weights: {int((w > 0).sum())} vertices, {dropped} stray dropped", flush=True)
     return w
 
 

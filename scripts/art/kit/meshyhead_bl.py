@@ -49,6 +49,9 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+REMESH_MAX = 330000       # the most vertices the remeshed head keeps into the fillet's smoothing (memory: about 6 GB there)
+
+
 def mem(tag):
     """The process's memory now, a line of the log (each step's cost is seen)."""
     rss = next((ln.split()[1] for ln in open("/proc/self/status") if ln.startswith("VmRSS")), "0")
@@ -377,6 +380,13 @@ def main():
     mem(f"cut and lofted {len(ob.data.vertices)}")
     SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=job["remesh"] * K)
     mem(f"remeshed {len(ob.data.vertices)}")
+    if len(ob.data.vertices) > REMESH_MAX:
+        # (a large head, the second dragonborn's long snout and crest, gives half a million vertices at the remesh's cell, and the fillet's
+        # Laplacian smoothing on them passed 8 GB: remeshed again as coarse as keeps it under REMESH_MAX; still far finer than the faces kept)
+        cell = job["remesh"] * math.sqrt(len(ob.data.vertices) / REMESH_MAX)
+        SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=cell * K)
+        info["remesh_cell"] = cell
+        mem(f"remeshed again at {cell:.5f}: {len(ob.data.vertices)}")
     if job.get("smooth_all"):
         # (a dragon's scales are surface, not shape: the reference's deep scale relief is smoothed away on a coarse remesh, leaving the head's
         # masses; the forms that made it a dragon (brow ridges...) are then built again as smooth tubes, `forms`, and joined by a remesh)

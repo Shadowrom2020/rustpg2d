@@ -62,7 +62,15 @@ body and its pieces in one pose and recolours them together.
   rising a few rows higher than the front (the trapezius), the front sinking into the neck above the collarbones (`NECK_*` in `figure.py`).
   A collar is paint (`collar` in an outfit), not a ridge.
 - **Outfits fit one build** (they follow its bone lengths and its widths: the outfit is the body below the neck), so there is one per build and sex, named `kit_<style>_<build>_<m|f>` (`kit_clothes_medium_muscular_f`; the average builds keep the names they always had).
-- **Head pieces fit a head size.** Heads are 22 voxels, the small build's 18, so hair, beards and
+- **The playable races' heads come from reference busts** (0.40, `kit.MESHY_HEADS`: human, elf, half-elf, dwarf, halfling, gnome, half-orc,
+  tiefling and dragonborn, men and women): `meshyhead.py` turns a Meshy bust into a kit head file (head and neck on the kit's skeleton, in the
+  kit's colours; a tiefling's horns `HORN_DARK` / `HORN_TIP`, colours no feature recolours), builds the hair, beards and headwear round each
+  of them (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `kit.meshy_pieces`; dragons wear headwear only)
+  and the outfits with their collars round those necks. It needs the busts (not in the repository) and hours of Blender, so `build.py`
+  doesn't run it: it takes these files from `$KIT_MESHY` (a `meshyhead.py --out` folder) or, without it, from the starter library when the
+  file is the manifest's (`meshy`: true there). `MESHY_NOT_OUTFITS` (rags, loincloth, bones) are still built from voxels. The tailed
+  races have no tail on these heads yet (0.41.0).
+- **Head pieces fit a head size** (the kit's own heads: goblins, trolls, skeletons, giants, fiends, imps). Heads are 22 voxels, the small build's 18, so hair, beards and
   headwear come in two sizes and fit every body with that head. They are named by the first
   grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to. Their cut edges (a hair line, a hat's rim) are relaxed along themselves (`smooth.relax_edge`).
 - **Slots:** `outfit`, `hair`, `beard`, `headwear`, `cloak`. A figure wears one piece per slot.

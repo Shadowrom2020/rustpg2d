@@ -19,7 +19,11 @@ build keeps its results there), $KIT_SMOOTHED (another build's .smoothed/: an ed
 builds into a folder of its own) or the starter library (where apply.py put the last build).
 A model the manifest doesn't know is taken from those folders too when one holds its hash (each
 smoothed model goes there as it comes out, with its counts beside it), so a build cut short goes
-on where it stopped. `--full` smooths everything again. Blender runs in $KIT_JOBS processes side
+on where it stopped. `--full` smooths everything again.
+
+The heads made from reference busts (`kit.MESHY_HEADS`, `meshyhead.py`: hours of Blender and the busts, which the repository doesn't
+carry), the pieces built round them and the outfits with collars round their necks are not built here: they are taken from
+$KIT_MESHY (a `meshyhead.py --out` folder) or, without it, from the starter library when its file is the manifest's (`meshy_file`). Blender runs in $KIT_JOBS processes side
 by side (4 by default: each takes a few GB at the kit's grain), the sculpts in as many."""
 import hashlib
 import json
@@ -41,7 +45,8 @@ import kit  # noqa: E402
 import kitlib  # noqa: E402
 import wares  # noqa: E402
 
-SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "face.py", "rig/human.glb"]
+SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
+           "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -79,6 +84,29 @@ def glb_counts(path):
             verts += acc[p["attributes"]["POSITION"]]["count"]
             tris += acc[p["indices"]]["count"] // 3 if "indices" in p else acc[p["attributes"]["POSITION"]]["count"] // 3
     return verts, tris
+
+
+def glb_colours(path):
+    """The colours a kit model has (its materials are named by them)."""
+    j, _ = kitlib.read_glb(path)
+    return [m["name"] for m in j.get("materials", [])]
+
+
+def meshy_file(path, rel, previous):
+    """Puts a Meshy head's (or its piece's, or its outfit's) file at `path`: from $KIT_MESHY, else the starter library's when it has the
+    bytes the manifest names (`previous`, the manifest's files)."""
+    store = os.environ.get("KIT_MESHY")
+    if store:
+        if not os.path.exists(f"{store}/{rel}"):
+            raise SystemExit(f"{rel} isn't in KIT_MESHY ({store}): build it with meshyhead.py (scripts/art/kit/README.md)")
+        shutil.copyfile(f"{store}/{rel}", path)
+        return
+    was = previous.get(rel, {})
+    for c in (f"{REPO}/{STARTER}/{rel}",):
+        if was.get("meshy") and os.path.exists(c) and sha(c) == was.get("sha256"):
+            shutil.copyfile(c, path)
+            return
+    raise SystemExit(f"{rel} comes from the Meshy heads (meshyhead.py), and the starter library's file isn't the manifest's: set KIT_MESHY to the folder meshyhead.py built")
 
 
 def template_clips(name):
@@ -198,7 +226,7 @@ def smooth(out, files, models, previous=None, full=False):
             return path
         jobs = []
         for f in sorted(files):
-            if f in gear_files or f == kit.CLIP_FILE:
+            if f in gear_files or f == kit.CLIP_FILE or files[f].get("meshy"):
                 continue
             name = os.path.basename(f)[:-4]
             piece = name.startswith(HEAD_PIECES)
@@ -279,6 +307,8 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     models, fig = kit.everything()
     sculpt_all(only)
     defs, files = [], {}
+    # (what the Meshy files were the last time: the manifest's, also when everything is smoothed again)
+    known = previous if previous is not None else (json.load(open(f"{HERE}/manifest.json"))["files"] if os.path.exists(f"{HERE}/manifest.json") else {})
     for mid, make, d in models:
         if only and mid not in only:
             continue
@@ -286,7 +316,16 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         d = dict(d, file=f"models/{base}.glb")
         head = d.pop("_head", None)
         beast = d.pop("_creature", None)
-        if make:
+        meshy = d.pop("_meshy", False)
+        if meshy:
+            path = f"{out}/models/{base}.glb"
+            meshy_file(path, f"models/{base}.glb", known)
+            used = glb_colours(path)
+            v, tr = glb_counts(path)
+            if v > kitlib.MAX_VERTICES or tr > kitlib.MAX_TRIANGLES:
+                raise SystemExit(f"models/{base}.glb: {v} vertices and {tr} triangles, more than the engine draws in one piece")
+            files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=v, triangles=tr, colors=len(used), meshy=True)
+        elif make:
             # (A creature's file is named after its sculpt, which the first model that uses it builds.)
             path = f"{out}/models/{base}.glb"
             mesh = make()
@@ -301,8 +340,11 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         elif head:
             # A figure of the cast: it reuses a head's file, so that head's colours are its own.
             b, female, race = head
-            body = fig(b, female).body(**race)
-            used = ["#%02x%02x%02x" % c for c in body.prims] + face_colours(body.face)
+            if f"models/{base}.glb" in files and files[f"models/{base}.glb"].get("meshy"):
+                used = glb_colours(f"{out}/models/{base}.glb")
+            else:
+                body = fig(b, female).body(**race)
+                used = ["#%02x%02x%02x" % c for c in body.prims] + face_colours(body.face)
         if beast:
             # A creature: its sculpt's rig fit, its size, and its colour as the feature's default.
             file, size, colors = beast

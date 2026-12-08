@@ -174,12 +174,17 @@ smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, 
 have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
 flat colours that colour features change):
 
-- **Heads** of the races (human, elf, dwarf, halfling, half-orc, tiefling, dragonborn, goblin,
-  troll, skeleton; men and women where it matters): 19 files.
+- **Heads** of the races: since 0.40 the playable races' (human, elf, half-elf, dwarf, halfling,
+  gnome, half-orc, tiefling, dragonborn, each a man and a woman) are made from sculpted reference
+  heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
+  keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
+  the other monsters' heads are the kit's own voxel heads. Every playable head has its own hair
+  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
+  tailed races (tiefling, dragonborn) show no tail on the new heads yet.
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
   dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
-  a wizard's hat.
+  a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
 - **Cloaks.**
 - **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
   family (potions and vials, scrolls and books, food, coins, gems and

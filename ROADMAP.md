@@ -240,7 +240,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   the hero in front of and behind the wall (`target/round-buildings/`), collision walked around the
   tower by the play tests (`round_buildings.rs`), the kept pictures of box buildings unchanged.
 
-- [ ] Better heads: faces and the shape of the head — `feature/better-heads`
+- [x] Better heads: faces and the shape of the head — `feature/better-heads`
 
   **Decided (the user, 2026-12-06).** "The heads of the humanoid characters are a bit awkward":
   "the facial features are strange looking and the overall shape of the head is too round".
@@ -281,9 +281,23 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   (a head that turns and nods without the neck breaking); the kept pictures blessed after being
   looked at; the manual's pictures of figures taken again.
 
-  **Status (2026-12-07, on `feature/better-figures`, not ticked: the look is for the maintainer to judge).**
-  The kit's heads are rebuilt and in the starter library and the example; the contact sheets and the
-  game's pictures are in `target/better-figures/` (not in git).
+  **Status (2026-12-08, on `feature/meshy-heads`: done).** The voxel heads of 2026-12-07 were replaced, by
+  the user's choice after four rounds of pictures, by heads made from Meshy reference busts
+  (`scripts/art/kit/meshyhead.py`, `meshyhead_bl.py`, `meshypieces_bl.py`): the nine playable races, men and
+  women (half-elf and gnome with heads of their own), hair, beards and headwear built round each, the
+  outfits' collars round their necks, a tiefling's horns dark brown (`HORN_DARK`, `HORN_TIP`). Applied to
+  the starter library and the example by `build.py` (which takes the Meshy files, `KIT_MESHY`) and
+  `apply.py`; pictures in `target/meshy-heads-pilot/` (not in git).
+
+  **Known flaws, for a later pass:**
+  - the tiefling man: small skin flecks on the hood's back, the helmet's back and the wizard's hat's front;
+  - a thin edge of scalp at the helmet's horn openings (both tieflings);
+  - a small skin-coloured lump behind each horn's root (both tieflings);
+  - long hair ragged round the horns (the tiefling man);
+  - the dragonborn hood's fold when the head turns 60 degrees, and the dragonborn helmet's uneven front;
+  - long hair and the mohawk at close range;
+  - the leather armour's ring at the boots;
+  - the tailed races (tiefling, dragonborn) have no tail on these heads: 0.41.0's item.
 
 - [ ] Body types: more builds for the kit's figures — `feature/body-types`
 
@@ -336,8 +350,9 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   **Status (2026-12-07, on `feature/better-figures`, not ticked).** Four builds of every playable body
   (slim, sturdy, muscular beside the average), outfits per build, the races list them, the creator's *Body*
   row shows them as "Human (slim)"; the example's smith and guards are muscular, the innkeeper, baker and miller
-  sturdy, the elder, priest and wizard slim. Open: a class's suggested build, translated build names (the
-  creator's row does not translate a model's name: `creator.rs`, the *Body* row), the character workshop's presets.
+  sturdy, the elder, priest and wizard slim. The *Body* row shows the names translated (2026-12-07); since
+  2026-12-08 every build wears the new heads (*Better heads*), half-elves and gnomes with bodies of their own.
+  Open: a class's suggested build, the character workshop's presets.
 
 - [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 

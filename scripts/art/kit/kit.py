@@ -63,12 +63,16 @@ HEADS = {
     "heroine": head("Human (female)", "medium", True, hair="long"),
     "elf": head("Elf", "medium", race=dict(ears=True), skin="#f2c49b", hair="long"),
     "elf_f": head("Elf (female)", "medium", True, dict(ears=True), skin="#f2c49b", hair="ponytail"),
+    "halfelf": head("Half-elf", "medium", race=dict(ears=True), hair="short"),
+    "halfelf_f": head("Half-elf (female)", "medium", True, dict(ears=True), hair="long"),
     "tiefling": head("Tiefling", "medium", race=dict(horns=True, tail=True), skins=REDS, skin="#b0483e", hair="short"),
     "tiefling_f": head("Tiefling (female)", "medium", True, dict(horns=True, tail=True), REDS, "#b0483e", hair="long"),
     "dwarf": head("Dwarf", "dwarf", hair="short", beard="long"),
     "dwarf_f": head("Dwarf (female)", "dwarf", True, hair="bun"),
     "halfling": head("Halfling", "small", hair="short"),
     "halfling_f": head("Halfling (female)", "small", True, hair="ponytail"),
+    "gnome": head("Gnome", "small", hair="short"),
+    "gnome_f": head("Gnome (female)", "small", True, hair="bun"),
     "orc": head("Half-orc", "large", race=dict(tusks=True), skins=GREENS, skin="#7d9a62", hair="mohawk"),
     "orc_f": head("Half-orc (female)", "large", True, dict(tusks=True), GREENS, "#7d9a62", hair="ponytail"),
     "dragonborn": head("Dragonborn", "large", race=dict(dragon=True, tail=True), skins=[], skin="#b8433a"),
@@ -87,7 +91,24 @@ HEADS = {
 
 # The bodies the playable races use (their definitions' `bodies_male` / `bodies_female`: human, elf and half-elf, tiefling, dwarf, halfling and
 # gnome, half-orc, dragonborn): each also in the other builds, a figure `<body>_<kind>` on the same head file.
-PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "orc", "orc_f", "dragonborn", "dragonborn_f"]
+PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
+                   "orc", "orc_f", "dragonborn", "dragonborn_f"]
+# The heads made from reference busts (`meshyhead.py`, 0.40): their head files, the hair, beards and headwear built round each of them
+# (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) and the outfits of every build but
+# `MESHY_NOT_OUTFITS` (their collars round those heads' necks) come from that step's folder, not from the voxels (build.py `meshy_file`).
+MESHY_HEADS = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
+               "orc", "orc_f", "dragonborn", "dragonborn_f"]
+MESHY_NOT_OUTFITS = ("rags", "loincloth", "bones")
+
+
+def meshy_pieces(head):
+    """The pieces built round a Meshy head: (slot, style, model id). Dragons wear headwear only; women no beards."""
+    h = HEADS[head]
+    out = []
+    if not h["race"].get("dragon"):
+        out += [("hair", f"hair_{s}", f"kit_hair_{s}_{head}") for s in F.HAIR_STYLES]
+        out += [] if h["female"] else [("beard", f"beard_{k}", f"kit_beard_{k}_{head}") for k in F.BEARDS]
+    return out + [("headwear", k, f"kit_{k}_{head}") for k in F.HEADWEAR]
 
 
 def cast(name, base, outfit="clothes", hair=None, beard=None, headwear=None, cloak=False, scale=1.0, kind=None, **colors):
@@ -230,11 +251,11 @@ _MONSTER_CAST = {
 MONSTER_CAST = {cid: model for model, ids in _MONSTER_CAST.items() for cid in ids.split()}
 # Races whose figures are the kit's bodies under other ids than the race's own: (men, women).
 # Their bodies have the race's size already, so the race's own size factor goes back to 1.
-RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("halfling", "halfling_f"), "tiefling": ("tiefling", "tiefling_f")}
+RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("gnome", "gnome_f"), "tiefling": ("tiefling", "tiefling_f")}
 # The playable races' bodies with their builds: (men, women) -> `bodies_male` / `bodies_female` are [the average body, then `<body>_slim`, `_sturdy`,
 # `_muscular`]: the creator offers them beside race and sex (a build is a figure of its own on the average one's head file).
-RACE_BUILDS = {"human": ("hero", "heroine"), "half-elf": ("elf", "elf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
-               "gnome": ("halfling", "halfling_f"), "orc": ("orc", "orc_f"), "half-orc": ("orc", "orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
+RACE_BUILDS = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
+               "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("orc", "orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
 
 
 def with_builds(body):
@@ -481,7 +502,13 @@ def everything():
         t = tag(build, female)
         n = head_size(build)
         parts = [f"kit_{f['outfit']}_{t}"]
-        if not f["race"].get("dragon"):
+        if f["base"] in MESHY_HEADS:
+            # (a Meshy head wears the pieces built round it)
+            own = {slot: style for slot, style, _ in meshy_pieces(f["base"])}
+            parts += [f"kit_hair_{f['hair']}_{f['base']}"] if f["hair"] and "hair" in own else []
+            parts += [f"kit_beard_{f['beard']}_{f['base']}"] if f["beard"] and "beard" in own else []
+            parts += [f"kit_{f['headwear']}_{f['base']}"] if f["headwear"] else []
+        elif not f["race"].get("dragon"):
             heads.setdefault(n, []).append(fid)
             parts += [f"kit_hair_{f['hair']}_{n}"] if f["hair"] else []
             parts += [f"kit_beard_{f['beard']}_{n}"] if f["beard"] else []
@@ -492,6 +519,8 @@ def everything():
                  _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY, F.LIP], f["skins"] if f["base"] == fid or f["playable"] else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))
+        if f["base"] == fid and fid in MESHY_HEADS:
+            d["_meshy"] = True
         if f["playable"]:
             d["playable"] = True
         if female:
@@ -508,6 +537,8 @@ def everything():
                 d = dict(id=f"kit_{style}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="outfit", style=style, fits=fits),
                          _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)])
                 make = (lambda b=build, s=female: fig(b, s).bones()) if style == "bones" else (lambda b=build, s=female, st=style: fig(b, s).outfit(st))
+                if style not in MESHY_NOT_OUTFITS:
+                    d["_meshy"] = True
                 out.append((d["id"], make, d))
             d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=fits), _features=[])
             out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))
@@ -526,6 +557,17 @@ def everything():
             d = dict(id=f"kit_{kind}_{n}", name=f"{HEADWEAR_NAMES[kind]} ({n})", part=dict(slot="headwear", style=kind, fits=fits, hides=["hair"]),
                      _features=[("hair", [F.HAIR], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)])
             out.append((d["id"], (lambda b=build, k=kind: fig(b, False).headwear(k)), d))
+    for head in MESHY_HEADS:
+        fits = [fid for fid, f in people.items() if f["base"] == head]
+        label = HEADS[head]["name"]
+        for slot, style, mid in meshy_pieces(head):
+            if slot == "headwear":
+                d = dict(id=mid, name=f"{HEADWEAR_NAMES[style]} ({label})", part=dict(slot="headwear", style=style, fits=fits, hides=["hair"]),
+                         _features=[("hair", [F.HAIR], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)], _meshy=True)
+            else:
+                d = dict(id=mid, name=f"{style.split('_')[1].capitalize()} {slot} ({label})", part=dict(slot=slot, style=style, fits=fits, offer=True),
+                         _features=[("hair", [F.HAIR], HAIRS, None)], _meshy=True)
+            out.append((mid, None, d))
     # Creatures: a file per sculpt, and the models that use it at their size and in their colour.
     # (A file is built by the first model that uses it.)
     seen = set()

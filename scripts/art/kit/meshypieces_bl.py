@@ -230,7 +230,7 @@ def hair_line(h, style):
     return y_of, ae
 
 
-def hair_thick(h, style, y_of, pole, n_ridge=34, full=.012, side=.006, nape=.0035, lip=.0024, tips=.005, depth=.4, front=0.0, seed=0.0):
+def hair_thick(h, style, y_of, pole, n_ridge=34, full=.012, side=.006, nape=.0035, lip=.0024, tips=.005, depth=.4, front=0.0, seed=0.0, soft=0.0):
     """The scalp's thickness: none under the hairline (moved down at each lock's middle by `tips`: the locks' points), a clean lip at the
     hairline rising over 3 mm, then growing up the head to `full` on top (`side` over the ears, `nape` at the back's edge); the locks cut
     `depth` of it."""
@@ -246,7 +246,8 @@ def hair_thick(h, style, y_of, pole, n_ridge=34, full=.012, side=.006, nape=.003
         back = max(0.0, -math.cos(az))
         sidew = abs(math.sin(az))
         base = lerp(lerp(full, side, sidew), nape, back * .5) if s < .03 * sc else full
-        grow = smoothstep(0.0, .07 * sc, s)
+        # (`soft`: at the front the hair thickens slowly from the hairline, a thin edge instead of a ledge)
+        grow = smoothstep(0.0, (.07 + soft * smoothstep(.2, 1.0, math.cos(az))) * sc, s)
         t = (lip + (lerp(lerp(side, nape, back), full, smoothstep(.0, .09 * sc, s)) - lip) * grow) * sc
         t += front * sc * smoothstep(.3, 1.0, math.cos(az)) * smoothstep(.02, .08, s)
         t *= 1 - depth * (1 - g) * fade * smoothstep(0, .01, s)
@@ -324,7 +325,7 @@ def hanging(h, coll, bm, y_of, rng, length, ears_out=False):
             az = mid + u * half
             i = int(np.clip(np.searchsorted(azs, az), 0, na - 1))
             tip = abs(math.sin(math.pi * npts * (u + 1) / 2)) ** .7
-            Lu = L - (1 - tip) * .045 - .012 * abs(u) ** 2
+            Lu = L - (1 - tip) * .025 - .012 * abs(u) ** 2
             last = min(stop[i], ny)
             end_t = min(Lu, (last - 1) / (ny - 1))                          # (where this column ends: its length, or the shoulder)
             col = []
@@ -372,7 +373,7 @@ def hair(h, coll, style, ears_out=False):
     elif style == "long":
         # (parted at the side, near the front: the locks sweep back and down from the parting, no straight fringe across the brow)
         pole = np.array([h.x0 + .38 * h.half, h.crown - .06 * h.H, h.back + .78 * (h.front - h.back)])
-        th = hair_thick(h, style, y_of, pole, n_ridge=40, full=.012, side=.010, nape=.009, lip=.0016, tips=.007, front=.003)
+        th = hair_thick(h, style, y_of, pole, n_ridge=40, full=.012, side=.010, nape=.009, lip=.0008, tips=.007, front=.0, soft=.09)
     elif style in ("ponytail", "bun"):
         tie = np.array([h.x0, h.chin + (.66 if style == "ponytail" else .86) * h.H, h.back - .004])
         pole = tie
@@ -452,7 +453,10 @@ def mohawk(h, coll):
         x = abs(p[0] - h.x0)
         if p[1] < y_of(az) or x > w + .004:
             return 0.0
-        return .006 * sc * smoothstep(w + .003, w - .004, x) * smoothstep(y_of(az) - .001, y_of(az) + .006, p[1])
+        # (narrower and thinner down the back of the head: the locks, not the strip, make the crest there)
+        bk = smoothstep(0.0, -.6, math.cos(az)) * smoothstep(h.crown - .25 * h.H, h.crown - .6 * h.H, p[1])
+        ww = w * (1 - .45 * bk)
+        return .006 * sc * (1 - .5 * bk) * smoothstep(ww + .003, ww - .004, x) * smoothstep(y_of(az) - .001, y_of(az) + .006, p[1])
     bm = scalp(h, strip)
     nrow = 18
     for k in range(nrow):
@@ -464,7 +468,8 @@ def mohawk(h, coll):
             continue
         nrm = h.normal(p)
         back = unit(np.cross([1.0, 0, 0], nrm))
-        hgt = (.03 + .022 * math.sin(math.pi * min(1.0, u * 1.15))) * sc * (1 - .6 * smoothstep(.65, 1, u)) * (.88 + .24 * rng.random())
+        hgt = (.03 + .022 * math.sin(math.pi * min(1.0, u * 1.15))) * sc * (1 - .4 * smoothstep(.65, 1, u)) * (.88 + .24 * rng.random())
+        sweep = .75 - .4 * smoothstep(.5, .95, u)                          # (down the back they stand off the head: points, not a flat bar)
         # (three locks a row fanning out, the outer ones leaning off the middle and lower, rows staggered: from behind a crest of
         # separate points, not one slab)
         for j in (-1, 0, 1):
@@ -475,7 +480,7 @@ def mohawk(h, coll):
             hh = hgt * ((1.0 if j == 0 else .72) * (.85 + .3 * rng.random())) * (1 - .1 * (k % 2))
             for i in range(10):
                 t = i / 9
-                pts.append(p + off * (1 - .3 * t) + nrm * (hh * t + .002) + back * (hh * .75 * t * t) + lean * hh * t * t)
+                pts.append(p + off * (1 - .3 * t) + nrm * (hh * t + .002) + back * (hh * sweep * t * t) + lean * hh * t * t)
                 rr.append(((.013 if j else .015) * (1 - .82 * t ** 1.1) + .0007) * sc)
             ax = unit(np.array([1.0, 0, 0]) + lean * .8)
             tube(bm, pts, rr, seg=12, flat=[(ax, .38)] * len(pts))
@@ -872,7 +877,7 @@ def hood(h, coll, style):
     gap = (.004 if tight else .016) * sc
     na = 96
     azs = np.linspace(-math.pi, math.pi, na + 1)[:-1]
-    y_top = h.crown + gap
+    y_top = h.crown + gap * (1.6 if job.get("bald") else 1.0)
     y_hem = h.chin - (.075 if tight else .17) * sc
     ys = np.linspace(y_hem, y_top - .004 * sc, 60)
     jaw_y = h.chin + .12 * H
@@ -903,7 +908,7 @@ def hood(h, coll, style):
                     # (a dragon's crest: the spikes stand up over the skull at every height, the cloth stays over them)
                     rs = coll.reach(az, y, [h.tree])
                     if rs > 0:
-                        R[k, i] = max(R[k, i], rs + .6 * gap)
+                        R[k, i] = max(R[k, i], rs + gap)
             else:
                 R[k, i] = 0.0
     # from the jaw down: the cloth falls from what is above it (towards the front it may lean in under the chin, `slope`), and lies on
@@ -957,6 +962,9 @@ def hood(h, coll, style):
     ey0 = h.mouth_y + (.36 if tight else .4) * H
     # (the opening's top under the hood's crown, its bottom under the chin: half heights above and below its middle)
     eh_t = (h.crown - (.07 if tight else .03) * H) - ey0
+    if job.get("bald"):
+        # (a dragon's opening stops under its crest: the spikes stay inside the cloth)
+        eh_t = min(eh_t, (h.crown - .2 * H) - ey0)
     eh_b = ey0 - (h.chin - (.0 if tight else .02) * H)
     cb = bmesh.new()
     ring_f, ring_b = [], []
@@ -1163,7 +1171,7 @@ def skin(ob, kind, style, chin, arm):
     for v in ob.data.vertices:
         lo, hi = chin - .05, chin + .01
         if fz is not None:
-            f = float(smoothstep(fz[0], fz[0] + .5 * (fz[1] - fz[0]), -v.co.y))
+            f = float(smoothstep(fz[0] - .9 * (fz[1] - fz[0]), fz[0] - .2 * (fz[1] - fz[0]), -v.co.y))   # (the sides under the jaw too)
             lo, hi = lo - .05 * f, hi - .045 * f
         w = 1.0 if not hangs else float(smoothstep(lo, hi, v.co.z))         # (model units now: Blender's z is the model's y)
         if w > 1e-3:

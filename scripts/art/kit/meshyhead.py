@@ -124,9 +124,10 @@ MESHY = {
                               dict(path=[(.06, .57, .6), (.07, .58, .6), (.068, .59, .6)], radii=[.003, .008, .003], color="MOUTH", snap=-.0012, front=.0001)]),
 }
 
-# (the tiefling's curls shortened to one sweep, a variant for the user to choose: the horn cut where it comes down behind the ear and
-# tapered to a point again, `horn_cut` of meshyhead_bl.py)
-MESHY["tiefling_short"] = dict(MESHY["tiefling"], horn_cut=dict(c=(-.054, .523), r=(.19, .42), xmin=.42, ymin=.05, theta=215.0, taper=70.0))
+# (the tiefling's curls shortened to one sweep, the user's choice of 2026-12-08: the horn cut where it comes down behind the ear and
+# tapered to a point again, `horn_cut` of meshyhead_bl.py; `tiefling_full` keeps Meshy's whole curls)
+MESHY["tiefling_full"] = dict(MESHY["tiefling"])
+MESHY["tiefling"]["horn_cut"] = dict(c=(-.054, .523), r=(.19, .42), xmin=.42, ymin=.05, theta=215.0, taper=70.0)
 
 
 def jawline(m):

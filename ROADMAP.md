@@ -556,6 +556,17 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     and the troll seen in the mine, by night and under a fight's tile marks; the forest read
     again with the slimmer oaks; the wall block's three painted variants. Judged on pictures
     before and after, by the user where the look changes.
+    *Built, waiting for the user's look* (`feature/weak-spots-painted`): the engine part was there
+    already (`MaterialDef::second_texture` / `detail`, 0.40's shore fade work): the `_b` variants
+    of the soft natural ground are second textures (floors along the cells keep one: their boards
+    would show twice), the liquids' ripple maps detail pictures three or four tiles across; the
+    water lighter (gamma 0.8) with sage shallows (two looks made: A taken, B paler and sandier);
+    the chapel's window picture brighter in its glass and its window models glowing in their
+    colours (`mark_glow.py --stained`; a stronger B made); a third picture for the thin panels and
+    the grey stone wall (`*_c` props, about one in five placed); six trees in the forest's four
+    gaps (it reads as an open woodland: said in *Known gaps*); the forest's bridge reads apart
+    since 0.39's 3D bridge (nothing changed); frame times the same within this machine's noise.
+    The sheets: `target/weak-spots-painted/page.html` (not tracked).
   - **The bestiary's ink sketches:** faces lined, tiny creatures larger in the frame, the striped
     textures without colour stripes (after *Better heads*, which changes the faces).
   - **The props the 3D work left:** trees, the herb bush, reeds and tumbleweed stay pictures

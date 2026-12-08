@@ -252,6 +252,10 @@ own, both are released as 0.40.0.
   north, east, south or west straight along the diamonds' edges, as the Player's guide says; they
   walked 45° on the screen, which drifts across the rows (from the harbour quay's (19,17) up and
   right for 1.5 s ended at (17,11), now at (19,10)).
+- **A bow walks to where it sees the foe:** a click on a foe out of reach in a fight (and autoplay's
+  `turn attack`) walks to the nearest tile from which one of the hero's attacks reaches it (a bow:
+  in range with a line of sight, the one with less cover first), no longer always up next to it: a
+  foe hidden behind the harbour's fish stall was shot from beside it, at disadvantage.
 
 ### Editor
 - **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are

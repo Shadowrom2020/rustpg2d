@@ -1746,6 +1746,23 @@ impl Game {
         Ok(())
     }
 
+    /// The cheapest tile of `reach` from which `who` can attack `target` with one of its attacks
+    /// that aren't throws (what a click on a foe out of reach walks to): next to it for a blade, a
+    /// tile in range that sees it for a bow (a foe behind a stall: around the stall, not up to
+    /// the foe). On a tie the farther from the target.
+    pub(super) fn attack_spot(&self, who: Who, target: Who, reach: &Reach) -> Option<TilePos> {
+        let specs: Vec<AttackSpec> = self.attack_specs(who).into_iter().filter(|s| !s.thrown).collect();
+        let (mn, ta, tn) = (self.space_n(who), self.space_anchor(target), self.space_n(target));
+        let from = |p: TilePos| {
+            let dist = rules::space_dist(rules::space_anchor(p, mn), mn, ta, tn);
+            // (No attack of its own but throws: next to it, as before.)
+            let cover = self.cover_from(p, who, target);
+            let ok = if specs.is_empty() { dist <= 1 } else { specs.iter().any(|s| if s.ranged { dist <= s.long.max(s.range) && cover != Cover::Total } else { dist <= s.reach.max(1) }) };
+            ok.then_some((cover, dist))
+        };
+        reach.iter().filter_map(|(p, (cost, _))| from(*p).map(|(c, d)| (*p, *cost, c, d))).min_by_key(|(p, cost, c, d)| (*cost, *c, -d, *p)).map(|(p, ..)| p)
+    }
+
     /// The cover `target` has against `who`: lines from the attacker's tile centre to the
     /// target tile's corners, blocked by walls, tall props and other creatures.
     pub(super) fn cover(&self, who: Who, target: Who) -> Cover {

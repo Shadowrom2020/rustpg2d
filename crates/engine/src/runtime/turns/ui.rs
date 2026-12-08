@@ -186,12 +186,11 @@ impl Game {
                 }
                 return;
             }
-            // Walk next to it first, then attack.
+            // Walk where it can be attacked first (a bow: the nearest tile that sees it, not next
+            // to it), then attack.
             let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
             let here = self.who_tile(me.who);
-            // (Spaces next to each other: big movers and targets too.)
-            let (mn, ta, tn) = (self.space_n(me.who), self.space_anchor(t), self.space_n(t));
-            let goal = reach.iter().filter(|(p, _)| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(**p, mn), mn, ta, tn) <= 1).min_by_key(|(_, (cost, _))| *cost).map(|(p, _)| *p);
+            let goal = self.attack_spot(me.who, t, &reach);
             match goal {
                 Some(g) => {
                     let path = Self::path_to(&reach, here, g);

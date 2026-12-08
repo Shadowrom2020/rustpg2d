@@ -304,7 +304,7 @@ CREATURE_MODELS = {
     "hell_hound": creature("Hell hound", "wolf", 1.15, fur="#8a3226"), "dog": creature("Dog", "dog"), "hyena": creature("Hyena", "dog", 1.2, fur="#a89a6a"), "cat": creature("Cat", "cat"),
     "rat": creature("Rat", "rat"), "giant_rat": creature("Giant rat", "rat", 2.2), "bear": creature("Bear", "bear"), "black_bear": creature("Black bear", "bear", .9, fur="#2e2a2c"),
     "polar_bear": creature("Polar bear", "bear", 1.15, fur="#e8e6e0"), "boar": creature("Boar", "boar"), "giant_boar": creature("Giant boar", "boar", 1.6), "sheep": creature("Sheep", "sheep"),
-    "cow": creature("Cow", "cow"), "horse": creature("Horse", "horse"), "pony": creature("Pony", "horse", .72, fur="#a8763e"), "warhorse": creature("Warhorse", "horse", 1.08, fur="#4a3a30"),
+    "horse": creature("Horse", "horse"), "pony": creature("Pony", "horse", .72, fur="#a8763e"), "warhorse": creature("Warhorse", "horse", 1.08, fur="#4a3a30"),
     "nightmare": creature("Nightmare", "horse", 1.08, fur="#221c22"), "unicorn": creature("Unicorn", "horse", 1.0, fur="#eeeae2"), "panther": creature("Panther", "big_cat", 1.0, fur="#2a262c"),
     "lion": creature("Lion", "lion"), "tiger": creature("Tiger", "tiger", 1.0, fur="#d98a3a"), "saber_tooth": creature("Saber-toothed tiger", "tiger", 1.25, fur="#c79a56"),
     "spider": creature("Spider", "spider", .5), "wolf_spider": creature("Giant wolf spider", "spider", 1.0, body="#5a4a3a"), "giant_spider": creature("Giant spider", "spider", 1.8),
@@ -346,7 +346,7 @@ CREATURE_MODELS.update({
     "shambling_mound": creature("Shambling mound", "shrub", 2.6, leaves="#4a5a2a"), "shrieker": creature("Shrieker", "mushroom", 1.0, cap="#c9b8d8"), "violet_fungus": creature("Violet fungus", "mushroom", 1.6),
     "mimic": creature("Mimic", "mimic", 1.2), "rug_of_smothering": creature("Rug of smothering", "rug", 2.2), "flying_sword": creature("Flying sword", "flying_sword", .8),
     "gibbering_mouther": creature("Gibbering mouther", "slime", 1.8, body="#b07a6a"), "lemure": creature("Lemure", "slime", 1.6, body="#a8705a"), "cloaker": creature("Cloaker", "bat", 3.4, fur="#3a3038"),
-    "stirge": creature("Stirge", "wasp", .7, body="#a85a4a"), "gorgon": creature("Gorgon", "cow", 1.25, fur="#6c7686"), "salamander": creature("Salamander", "cobra", 2.4, skin="#d35400"),
+    "stirge": creature("Stirge", "wasp", .7, body="#a85a4a"), "gorgon": creature("Gorgon", "bull", 1.25, fur="#6c7686"), "salamander": creature("Salamander", "cobra", 2.4, skin="#d35400"),
 })
 for _c, _hex in DRAGONS.items():
     CREATURE_MODELS[f"{_c}_dragon_wyrmling"] = creature(f"{_c.capitalize()} dragon wyrmling", "dragon_wyrmling", 1.0, skin=_hex)

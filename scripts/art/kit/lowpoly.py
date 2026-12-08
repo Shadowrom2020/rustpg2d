@@ -150,7 +150,16 @@ def _chain(f, arm=None):
               belt=_belt(f, M.LEATHER_DARK, M.METAL), drape=.7, boot=1.3, shoulder=M.MAIL_DARK)
 
 
+def _loincloth(f):
+    # (a wrap round the hips under a belt, bare above it (a woman's chest wrapped in the same cloth), leather bracers, bare legs and feet)
+    torso = [("crotch", M.RAG, .006), ("waist", SKIN, 0)] + ([("ribs", SKIN, 0), ("fold", M.RAG, .006), ("armpit", SKIN, 0)] if f else [])
+    return _o(torso, [(0, SKIN, 0), (1.62, M.LEATHER_DARK, .008)], [(0, M.RAG, .006), (.3, SKIN, 0)], belt=_belt(f, M.LEATHER_DARK, None))
+
+
 KIT_OUT = dict(
+    rags=lambda f: _o([("crotch", M.RAG, .006), NECK], [(0, M.RAG, .006), (.25, SKIN, 0)], [(0, M.RAG, .006), (.35, SKIN, 0)], belt=_belt(f, M.LEATHER_DARK, None),
+                      drape=.5 if f else .6),
+    loincloth=_loincloth,
     clothes=_clothes,
     leather_armor=lambda f: _o([("crotch", M.LEATHER, .009), NECK], [(0, CLOTH, .006), (1.2, M.LEATHER_DARK, .010)],
                                [(0, M.LEATHER, .009), (.14, TROUSERS, .005), (1.2, BOOTS, .012)], foot=BOOTS, sole=M.SOLE,
@@ -413,6 +422,11 @@ class Body:
         self.DS = self.Hm * fb.get("deep", 1.0)
         self.lf = fb.get("bulk", 1.0) ** .85
         self.pw = fb.get("wide", 1.0)
+        # (a race's own body on its family's: a gnome is slighter than a halfling, narrower and with thinner limbs, on the same skeleton)
+        rb = RACE_BODY.get(name.removesuffix("_f"), {})
+        self.WS *= rb.get("wide", 1.0)
+        self.DS *= rb.get("deep", 1.0)
+        self.lf *= rb.get("limb", 1.0)
         self.ref = dict(REF[self.sex])
         if not ref:
             # (today's kit: the chest's or the bust's front at its measured share of the stature, bodystudy/measure_today.py; the rows
@@ -424,6 +438,7 @@ class Body:
         self.rows = ROWS[self.sex]
         self.joints = [self.rig.nodes[n]["name"] for n in self.rig.joints]
         self.nk = MH.neck_rings(self.fig, MH.MESHY[name]["size"], MH.MESHY[name].get("lift", 0.0))
+        self.tailed = kit.HEADS.get(name, {}).get("race", {}).get("tail", False)
         self.ra = ARM_R * (.92 if self.female else 1.0) * self.k["limb"] * self.lf
         self.rl = LEG_R * (1.0 if self.female else 1.0) * (1 + (self.k["limb"] - 1) * .6) * self.lf
 
@@ -712,6 +727,8 @@ class Body:
             self.foot(m, side)
             self.hand(m, side)
         self._ids = ids
+        if self.tailed:
+            self.tail(m)
         for ex, kw in o["extra"]:
             getattr(self, "x_" + ex)(m, **kw)
         if belt and belt[2]:
@@ -934,6 +951,40 @@ class Body:
         m.f(rings[0], col, inside=inside)
         m.f(rings[-1], col, inside=inside)
 
+    def tail(self, m):
+        """A tailed race's tail (tieflings, dragonborn): out of the small of the back, between the belt and the seat, back and down in a
+        curve, its tip a little to the side; on the Hips bone as the kit's tails always were (it sways with the hips and the clips' bends).
+        A tiefling's slim with a dark spade at its tip, a dragonborn's thick at the root and tapering, scaled by the build. Through a
+        robe's or a dress's skirt and armour's plates it comes out where it is, as through a slit."""
+        ts = self.tsc
+        dragon = kit.HEADS[self.name]["race"].get("dragon")
+        y0 = (self.row_y("belt") * .45 + self.row_y("crotch", "b") * .55)
+        a, zf, zb = self.section("hip")
+        z0 = self.cz(y0) - zb * .8
+        L = (.9 if dragon else .95) * ts
+        # (back and down, then trailing behind and a little up at the end: sitting, the hips' drop doesn't push it through the seat)
+        path = [(0.0, .0, .0, .0), (.12, .06, -.03, .0), (.3, .15, -.12, .005), (.5, .24, -.24, .015), (.7, .33, -.31, .03), (.86, .4, -.32, .05), (1.0, .46, -.29, .07)]
+        g = self.lf ** .7 * (1 + (self.k["wide"] - 1) * .5)
+        if dragon:
+            rads = [.058, .054, .046, .036, .026, .018, .009]
+        else:
+            rads = [.024, .022, .019, .016, .013, .010, .007]
+        pts, w_, t_ = [], [], []
+        for (t, back, down, side), r in zip(path, rads):
+            pts.append(np.array([side * L, y0 + down * L, z0 - back * L]))
+            w_.append(2 * r * g * ts)
+            t_.append(2 * r * g * ts * (.85 if dragon else 1.0))
+        ups = [np.array([0.0, 1.0, .3])] * len(pts)
+        hw = {"Hips": 1.0}
+        self.ptube(m, pts, ups, None, w_, t_, [], F.SKIN, hw)
+        if not dragon:
+            # (the tiefling's spade: a flat diamond at the tip, dark as its horns)
+            d = unit(pts[-1] - pts[-2])
+            tip = pts[-1] + d * .012 * ts
+            sp = [tip - d * .008 * ts, tip + d * .025 * ts, tip + d * .055 * ts, tip + d * .08 * ts]
+            self.ptube(m, sp, [np.array([0.0, 1.0, 0])] * 4, None, [x * g * ts for x in (.016, .075, .05, .006)], [x * g * ts for x in (.013, .014, .011, .005)], [],
+                       F.HORN_DARK, hw)
+
     def grip(self, side):
         """Where the engine puts a held item's handle: the point a little past the wrist along the forearm, and the hand bone's axis that
         points most to the front at rest (render/model.rs: `HandBone::thumb`)."""
@@ -1045,7 +1096,8 @@ class Body:
         tp = [H(p * tsc, q - (th_f - .0185) - glove, t * tsc) for p, q, t in tp]
         trs = [.0165, .0158, .0124, .0110, .0094]
         U = [unit(q3 * -1 + t3 * .4)] * len(tp)
-        self.ptube(self._late, tp, U, None, [2 * (r * tsc + glove) * FINGER_CAGE for r in trs], [2 * (r * tsc + glove) * .9 * FINGER_CAGE for r in trs], [], col, hw, n=8)
+        # (the thumb is subdivided with the palm: unsubdivided it shows its corners in the creator's close-up)
+        self.ptube(m, tp, U, None, [2 * (r * tsc + glove) for r in trs], [2 * (r * tsc + glove) * .9 for r in trs], [], col, hw, n=8)
         if self.handle:
             self.tube(m, [G - t3 * .12, G + t3 * .16], [GRIP_R, GRIP_R], q3, "#7a5a3a", hw, sides=8)
 
@@ -1313,7 +1365,7 @@ class Body:
     def x_faulds(self, m):
         """Plate's skirt from the belt over the hips: one plate and a narrow dark edge."""
         ts = self.tsc
-        self._skirt(m, top=self.row_y(self.o["belt"][0]) - .002, bottom=self.p("LeftUpLeg")[1] - .10 * ts, flare=.026 * ts, colors=(F.METAL,), bands=3, off=.012,
+        self._skirt(m, top=self.row_y(self.o["belt"][0]) - .002, bottom=self.p("LeftUpLeg")[1] - .10 * ts, flare=.034 * ts, colors=(F.METAL,), bands=3, off=.02,
                     hem=F.METAL_DARK, hem_h=.016 * ts)
 
     def x_skirt(self, m, colour, hem):
@@ -1506,14 +1558,17 @@ def armpit_mask(b, P):
 
 # ---------------------------------------------------------------- the kit's files
 # The head each family's bodies are built round (its skeleton, neck and stature; the other heads of the family share its neck's join).
+# The races whose bodies differ from their family's on the same skeleton (factors on widths, depths and limbs).
+RACE_BODY = dict(gnome=dict(wide=.88, deep=.9, limb=.86))
 REPRESENTATIVE = dict(medium=("hero", "heroine"), dwarf=("dwarf", "dwarf_f"), small=("halfling", "halfling_f"), large=("orc", "orc_f"))
 LIBRARY = os.path.normpath(f"{HERE}/../../../assets/starter_library")
 
 
-def kit_body(style, build, female):
-    """The body of a kit outfit (`kit_<style>_<tag>`): the family's head, the build's kind, shoulder B."""
+def kit_body(style, build, female, head=None):
+    """The body of a kit outfit: round `head`'s neck (a Meshy head's own outfits, `kit_<style>_<head>_<kind>`), or the family's
+    representative head's (the outfits by build and sex, `kit_<style>_<tag>`, which the voxel heads wear); the build's kind, shoulder B."""
     fam = kit.family(build)
-    return Body(REPRESENTATIVE[fam][int(bool(female))], build[len(fam) + 1:] or "medium", "B", style)
+    return Body(head or REPRESENTATIVE[fam][int(bool(female))], build[len(fam) + 1:] or "medium", "B", style)
 
 
 def head_mesh(name):
@@ -1531,7 +1586,7 @@ def head_mesh(name):
 
 
 def build_files(jobs, blender, tmp, procs=2, batch=24, done=None):
-    """Builds kit outfits as light meshes with their baked shade: `jobs` [(path, style, build, female)]. The shade is baked by Blender
+    """Builds kit outfits as light meshes with their baked shade: `jobs` [(path, style, build, female, head)] (head None: the family's representative). The shade is baked by Blender
     (`lowpoly_ao.py`, smooth.py's `shade`) in the rest pose and with the arms raised sideways, the armpit taking the lighter of the two
     (a fold only the rest pose closes isn't baked dark), against the head the body is built round; `procs` Blender processes side by side,
     `batch` bodies each. `done(path, counts)` as each file is written."""
@@ -1544,8 +1599,8 @@ def build_files(jobs, blender, tmp, procs=2, batch=24, done=None):
         for bi, bt in enumerate(share):
             made, arrays, heads = [], {}, {}
             with lock:
-                for k, (path, style, build, female) in enumerate(bt):
-                    b = kit_body(style, build, female)
+                for k, (path, style, build, female, *head) in enumerate(bt):
+                    b = kit_body(style, build, female, head[0] if head else None)
                     m = b.mesh()
                     if b.name not in heads:
                         heads[b.name] = len(heads)

@@ -99,7 +99,7 @@ PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "t
 # (`lowpoly.py`, 0.41: their necks joined to those heads'), built by build.py.
 MESHY_HEADS = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                "orc", "orc_f", "dragonborn", "dragonborn_f"]
-MESHY_NOT_OUTFITS = ("rags", "loincloth", "bones")
+MESHY_NOT_OUTFITS = ("bones",)
 
 
 def meshy_pieces(head):
@@ -259,6 +259,19 @@ RACE_BUILDS = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"
                "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("orc", "orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
 
 
+def kind_of(build):
+    """A build's kind (`medium_slim` -> `slim`; a family's own build -> `medium`)."""
+    return build[len(family(build)) + 1:] or "medium"
+
+
+def outfit_id(style, base, build, female):
+    """The outfit a figure wears: a Meshy head's own (built round its neck, `kit_<style>_<head>_<kind>`) for the light route's styles,
+    else the one of its build and sex (`kit_<style>_<tag>`)."""
+    if base in MESHY_HEADS and style in LIGHT_STYLES:
+        return f"kit_{style}_{base}_{kind_of(build)}"
+    return f"kit_{style}_{tag(build, female)}"
+
+
 def with_builds(body):
     """A body and its builds' figures, the average one first."""
     return [body] + [f"{body}_{k}" for k in KINDS]
@@ -288,6 +301,7 @@ OUTFIT_NAMES = dict(clothes="Clothes", leather_armor="Leather armour", chain_mai
 ONLY_AVERAGE = ("loincloth", "bones")           # (not built in the other builds: they are the monsters' and the skeletons')
 VARIANTS = [b for b in BUILDS if b not in FAMILIES]
 OUTFIT_ONLY = dict(dress=(None, (True,)), loincloth=(("medium", "large"), None), bones=(("medium",), None))
+LIGHT_STYLES = [s for s in OUTFIT_NAMES if s not in MESHY_NOT_OUTFITS]
 HEADWEAR_NAMES = dict(helmet="Helmet", hood="Hood", straw_hat="Straw hat", chef_hat="Baker's hat", wizard_hat="Wizard's hat")
 
 
@@ -502,7 +516,7 @@ def everything():
         build, female = f["build"], f["female"]
         t = tag(build, female)
         n = head_size(build)
-        parts = [f"kit_{f['outfit']}_{t}"]
+        parts = [outfit_id(f["outfit"], f["base"], build, female)]
         if f["base"] in MESHY_HEADS:
             # (a Meshy head wears the pieces built round it)
             own = {slot: style for slot, style, _ in meshy_pieces(f["base"])}
@@ -535,7 +549,13 @@ def everything():
                 builds, sexes = OUTFIT_ONLY.get(style, (None, None))
                 if (builds and family(build) not in builds) or (sexes and female not in sexes) or (build in VARIANTS and style in ONLY_AVERAGE):
                     continue
-                d = dict(id=f"kit_{style}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="outfit", style=style, fits=fits),
+                wear = fits
+                if style in LIGHT_STYLES:
+                    # (the Meshy heads wear outfits of their own, below: these are the voxel heads', built only where one wears them)
+                    wear = [fid for fid in fits if people[fid]["base"] not in MESHY_HEADS]
+                    if not wear:
+                        continue
+                d = dict(id=f"kit_{style}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="outfit", style=style, fits=wear),
                          _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)])
                 make = (lambda b=build, s=female: fig(b, s).bones()) if style == "bones" else (lambda b=build, s=female, st=style: fig(b, s).outfit(st))
                 if style not in MESHY_NOT_OUTFITS:
@@ -546,6 +566,18 @@ def everything():
             for kind, label in (("feather", "Feathered wings"), ("bat", "Bat wings")) if build not in VARIANTS else ():
                 d = dict(id=f"kit_wings_{kind}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="cloak", style=f"wings_{kind}", fits=fits), _features=[("wings", [F.WING, F.WING_DARK], None, None)])
                 out.append((d["id"], (lambda b=build, s=female, k=kind: fig(b, s).wings(k)), d))
+    # The Meshy heads' own outfits: every light style on every build of each, built round that head's neck (and with its race's tail).
+    for head in MESHY_HEADS:
+        h = HEADS[head]
+        for build in [h["build"]] + [f"{family(h['build'])}_{k}" for k in KINDS]:
+            fits = [fid for fid, f in people.items() if f["base"] == head and f["build"] == build]
+            for style in LIGHT_STYLES:
+                builds, sexes = OUTFIT_ONLY.get(style, (None, None))
+                if (builds and family(build) not in builds) or (sexes and h["female"] not in sexes) or (build in VARIANTS and style in ONLY_AVERAGE):
+                    continue
+                d = dict(id=f"kit_{style}_{head}_{kind_of(build)}", name=f"{OUTFIT_NAMES[style]} ({h['name']}, {kind_of(build)})", part=dict(slot="outfit", style=style, fits=fits),
+                         _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)], _light=(style, build, h["female"], head))
+                out.append((d["id"], None, d))
     for n, fits in sorted(heads.items()):
         build = "small" if n == head_size("small") else "medium"
         for style in F.HAIR_STYLES:

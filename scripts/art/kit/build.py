@@ -308,8 +308,8 @@ def light(out, files, jobs, previous, full=False):
     caches = (cache, os.environ.get("KIT_LIGHT", cache))
     common = [sha(f"{HERE}/{f}") for f in ("lowpoly.py", "lowpoly_ao.py", "smooth.py", "figure.py", "kit.py", "meshyhead.py", "kitlib.py", "rig/human.glb")] + [version]
     colours, todo = {}, []
-    for rel, style, build, female in jobs:
-        head = lowpoly.REPRESENTATIVE[kit.family(build)][int(bool(female))]
+    for rel, style, build, female, *own in jobs:
+        head = own[0] if own and own[0] else lowpoly.REPRESENTATIVE[kit.family(build)][int(bool(female))]
         key = hashlib.sha256(" ".join(common + [sha(f"{REPO}/{STARTER}/models/{head}.glb"), style, build, str(bool(female))]).encode()).hexdigest()
         files[rel] = dict(light=True, light_from=key)
         was = previous.get(rel, {})
@@ -324,7 +324,7 @@ def light(out, files, jobs, previous, full=False):
             colours[rel] = glb_colours(f"{out}/{rel}")
             files[rel].update(sha256=sha(f"{out}/{rel}"), vertices=v, triangles=t, colors=len(colours[rel]))
         else:
-            todo.append((f"{out}/{rel}", style, build, female))
+            todo.append((f"{out}/{rel}", style, build, female, head))
     print(f"building {len(todo)} light meshes ({len(jobs) - len(todo)} built before from the same inputs)", flush=True)
 
     def done(path, c):

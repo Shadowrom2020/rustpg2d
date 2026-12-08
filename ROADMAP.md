@@ -745,10 +745,12 @@ items are added as the user names them.
   previews and a village scene at game size; triangle counts and the game's frame time
   against today's.
 
-- [ ] Female bodies, remodelled from a proper reference — `feature/female-bodies`
+- [ ] Bodies remodelled from a proper reference: the women's, and the men's with them — `feature/female-bodies`
 
   **Decided (the user, 2026-12-08).** "The breasts of some female bodies seem to be too low
-  on the chest. We should remoddel the bodies from a proper reference".
+  on the chest. We should remoddel the bodies from a proper reference". And, the same day:
+  "maybe the male bodies should also be remoddeled with a reference" (a maybe: the study
+  shows the men remodelled too, and the user says there whether they are rebuilt).
 
   **Goal.** The kit's women have believable bodies in every build: the chest where it sits
   on a real ribcage, shoulders, waist, hips and legs in proportion to one another, the same
@@ -775,9 +777,12 @@ items are added as the user names them.
     drapes from the chest and armour has room without a moulded shape.
   - **With the other figure work:** together with *Kit body refinements* (one study, one
     rebuild of the outfits, if the user agrees), on the kit as 0.40.0 leaves it, and before
-    the lighter second mesh and the bestiary and manual pictures are redone. The men's
-    bodies are checked against the same kind of reference on the way and what is found is
-    reported, not changed unasked.
+    the lighter second mesh and the bestiary and manual pictures are redone. 
+  - **The men's bodies:** the same reference work for the male figure (its own table of
+    landmarks: shoulders' width, the chest, ribcage, waist, hips, the legs' length), and the
+    same sheets in the study, today beside remodelled, every build and race. Rebuilt with
+    the women's when the user says so at the study; then every outfit is rebuilt once for
+    both.
 
   **Engine.** None expected (art built by the kit's scripts, applied to the starter library
   and the example).

@@ -25,6 +25,48 @@ def table(head, rows):
     return out + "</table>\n"
 
 
+def kit3_section():
+    """The kit's third pass (phase A3): every Meshy head's own outfits, gnomes, tails, rags and loincloths; built again, not applied."""
+    p = f"{OUT}/kitbuild_stats3.json"
+    if not os.path.exists(p):
+        return ""
+    k = json.load(open(p))
+    t, n = k["today"], k["new"]
+    kinds = sorted(set(t) | set(n))
+    cell = lambda d: "-" if not d else f"{d['files']} files, {d['mb']} MB; {d['typ']:,} / {d['max']:,}"   # noqa: E731
+    nums = table(["kind (triangles a file: typical / largest)", "today's kit (the starter library)", "the third pass"],
+                 [[kk, cell(t.get(kk)), cell(n.get(kk))] for kk in kinds] + [["all", f"{k['today_total']['files']} files, {k['today_total']['mb']} MB",
+                                                                             f"{k['new_total']['files']} files, {k['new_total']['mb']} MB"], ["the build", "-", k["build"]]])
+    cr = json.load(open(f"{OUT}/creatures_today.json")) if os.path.exists(f"{OUT}/creatures_today.json") else []
+    creatures = table(["creature file", "triangles today", "models made from it", "library characters", "models"], cr)
+    return f"""<h2>The kit, third pass</h2>
+<p>Built into <code>target/kit-body-study/kitbuild/</code> from the committed sources; nothing applied.
+<b>A neck join per head:</b> each of the 18 Meshy heads wears outfits built round its own neck, in all four builds
+(<code>kit_&lt;style&gt;_&lt;head&gt;_&lt;kind&gt;</code>, 823 files with the voxel heads' ones); elves, half-elves, tieflings, gnomes and dragonborn no
+longer borrow their family's. New ids only, picked by the engine as today (an outfit part of the style that fits the figure); the voxel heads
+(goblins, trolls, skeletons, giants, fiends, imps, kobolds) keep the outfits by build and sex, built only where one of them wears it.
+<b>Gnomes</b> have a body of their own on the small family's skeleton: 12 % narrower, 10 % shallower, limbs 14 % thinner than a halfling's.
+<b>Tails</b> are back on tieflings and dragonborn, both sexes, every build and outfit: on the Hips bone as before, back, down and trailing
+behind (sitting, it doesn't go through the seat), a tiefling's slim with a dark spade, a dragonborn's thick; through skirts and armour's plates as
+through a slit. <b>Rags and loincloths</b> are light outfits (bones stays voxel: the skeletons' own). <b>The thumb</b> is subdivided again and the
+<b>plate faulds</b> stand clear of the thighs. <b>Not done in this pass:</b> the gear on the light route, the cloaks and wings, the bones, and the
+voxel heads' hair and headwear.</p>
+{nums}
+{img("k3_gnomes_men", "Gnomes beside halflings, every build: men.")}
+{img("k3_gnomes_women", "Gnomes beside halflings, every build: women.")}
+{img("k3_necks_a", "The neck joins close, the first nine heads: bare, in mail (its collar), in clothes (the open neckline).")}
+{img("k3_necks_b", "The neck joins, the other nine heads.")}
+{img("k3_tails_tiefling", "Tieflings' tails, both sexes: bare, clothes, robe, plate; at rest, walking, sitting.")}
+{img("k3_tails_dragonborn", "Dragonborn's tails.")}
+{img("k3_tails_game", "Tails at the game's size, from behind and from the front.")}
+{img("k3_pieces", "Rags and loincloths on their figures: on Meshy heads and on the voxel heads.")}
+{img("k3_game_a", "At the game's size: today's and the third pass's figures.")}
+{img("k3_game_b", "At the game's size, the other three.")}
+<p>The creatures (not in this pass): their files today, the models made from each and how many library characters use them.</p>
+{creatures}
+"""
+
+
 def kit2_section():
     """The kit's second pass (phase A2): skirts, fewer triangles, small fixes; built again, not applied."""
     p = f"{OUT}/kitbuild_stats2.json"
@@ -137,7 +179,7 @@ def main():
             ["triangles (in the shirt)", 16000, 10288, 12544, 12544], ["file (in the shirt)", "563 KB", "271 KB", "324 KB", "324 KB"]]) + table(
         ["the hand (round 2)", "the man", "the woman"], [["wrist to fingertip, stretched out", "0.193 m", "0.179 m"], ["the head's height (crown to chin)", "0.260 m", "0.247 m"],
                                                          ["hand to head", "0.74", "0.73"]])
-    kit = kit2_section() + kit_section()
+    kit = kit3_section() + kit2_section() + kit_section()
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kit bodies: the 0.41 look study</title>
 <style>body{{font:15px/1.5 sans-serif;max-width:1700px;margin:2em auto;padding:0 1em;color:#222}} img{{max-width:100%;border:1px solid #bbb}}

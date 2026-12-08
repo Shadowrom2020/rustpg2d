@@ -39,6 +39,9 @@ def cell(fig, pose, t, out, yaw=0.0, pitch=8.0, height=None, size=(300, 420), fo
         c = (lo + hi) / 2
         span = max(hi[1] - lo[1] + .25, (np.hypot(hi[0] - lo[0], hi[2] - lo[2]) + .3) * size[1] / size[0])
         center, h = (c[0], max(c[1], span / 2 - .05), c[2]), height or max(stand * .6, span)
+    elif focus == "neck":               # (the neck's join: from the chin to the collarbones)
+        c = sk.at("neck") * .85 + sk.at("Head") * .15
+        center, h = tuple(c), height or stand * .17
     elif focus == "hand":
         c = sk.at("RightHand") * .5 + sk.at("RightHand_End") * .5
         center, h = tuple(c), height or stand * .13

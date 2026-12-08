@@ -64,11 +64,18 @@ def stand(fid):
 
 
 def bare(fid):
-    """The bare body (the study's underclothes) of a figure's build, with its shade: the light route's `bare`, round its family's head."""
-    t = tag_of(fid)
-    fam = next(f for f in REP if t.startswith(f))
-    kind = t[len(fam) + 1:-2] or "medium"
-    sp = ST.spec(REP[fam][t.endswith("_f")], kind, "B", "bare")
+    """The bare body (the study's underclothes) of a figure's build, with its shade: the light route's `bare`, round its own Meshy head
+    (or its family's representative head for the outfits by build and sex)."""
+    import kit as K
+    own = outfit_of(fid)
+    head = os.path.basename(DEFS[fid]["file"])[:-4]
+    if head in K.MESHY_HEADS:
+        kind = own.rsplit("_", 1)[1]
+    else:
+        t = tag_of(fid)
+        fam = next(f for f in REP if t.startswith(f))
+        kind, head = t[len(fam) + 1:-2] or "medium", REP[fam][t.endswith("_f")]
+    sp = ST.spec(head, kind, "B", "bare")
     return ST.build_light([sp])[sp][0]
 
 
@@ -393,6 +400,150 @@ def parts2():
                  (220, 230), label_w=120)
 
 
+# ---------------------------------------------------------------- the third pass (k3_): every head's own outfits, gnomes, tails, rags
+A2 = f"{OUT}/kitbuild_a2/models"           # (the second pass's files, by build and sex)
+
+
+def fam_sex(fid):
+    """A figure's family and sex, from its death clip (`Die_<family>_<sex>`)."""
+    die = next(c["clip"] for c in DEFS[fid]["clips"] if c["anim"] == "die")
+    _, fam, sex = die.split("_")[:3]
+    return fam, sex
+
+
+def kind_of(fid):
+    own = outfit_of(fid)
+    return own.rsplit("_", 1)[1] if own.rsplit("_", 1)[1] in KINDS else (tag_of(fid)[:-2].split("_", 1) + ["medium"])[1]
+
+
+def suffix(fid):
+    own = outfit_of(fid)
+    return own[len("kit_") + len(DEFS[own]["part"]["style"]) + 1:]
+
+
+def own_outfit(fid, st, root=None):
+    return f"{root or M}/kit_{st}_{suffix(fid)}.glb"
+
+
+def old_outfit(fid, st, root):
+    """The outfit by build and sex a figure wore before the third pass (phase A, the second pass)."""
+    fam, sex = fam_sex(fid)
+    k = kind_of(fid)
+    return f"{root}/kit_{st}_{fam}{'' if k == 'medium' else '_' + k}_{sex}.glb"
+
+
+def stack_strips(fs, anims, fid, facing="down", tag=""):
+    d = f"{OUT}/game/cells"
+    os.makedirs(d, exist_ok=True)
+    fam, sex = fam_sex(fid)
+    strips = []
+    for anim, clip, _ in anims:
+        out = f"{d}/k3_{tag}_{os.path.basename(fs[-1])[:-4]}_{os.path.basename(fs[0])[:-4]}_{anim}_{facing}.png"
+        if not (os.path.exists(out) and os.path.getmtime(out) > max(os.path.getmtime(f) for f in fs)):
+            args = [G.SHEET, out, fs[0]] + [x for f in fs[1:] for x in ("--part", f)] + ["--shared", f"{LIB}/kit_clips.glb", "--anims", anim, "--clip",
+                                                                                         f"{anim}={clip or next(c['clip'] for c in DEFS[fid]['clips'] if c['anim'] == 'die')}",
+                                                                                         "--facing", facing, "--moments", "2", "--stand", str(stand(fid))]
+            r = subprocess.run(args, capture_output=True, text=True, env=G.ENV)
+            if r.returncode != 0 or not os.path.exists(out):
+                raise SystemExit(f"model_sheet failed: {r.stdout}\n{r.stderr}")
+        strips.append(Image.open(out).convert("RGB"))
+    w, h = sum(s_.width for s_ in strips) + 4 * (len(strips) - 1), max(s_.height for s_ in strips)
+    im = Image.new("RGB", (w, h), (40, 40, 40))
+    x = 0
+    for s_ in strips:
+        im.paste(s_, (x, 0))
+        x += s_.width + 4
+    return im
+
+
+def gnomes(sex):
+    """Gnomes beside halflings, every build: bare three-quarter, in clothes front and three-quarter."""
+    races = ("halfling", "gnome") if sex == "men" else ("halfling_f", "gnome_f")
+    cols = [r if k == "medium" else f"{r}_{k}" for r in races for k in KINDS]
+    a = grid_cells([(f, files(f, bare(f)), ()) for f in cols], [THREE], (170, 300))
+    b = grid_cells([(f, files(f, "clothes"), ()) for f in cols], [FRONT, THREE], (170, 300))
+    names = [[x[0] for x in a], [x[0] for x in b], [x[1] for x in b]]
+    labels = [f"{c.split('_')[0]}: {(c.split('_', 1)[1] if '_' in c.replace('_f', '') else 'standard').replace('f_', '')}" for c in cols]
+    return sheet(names, f"k3_gnomes_{sex}.png", f"Gnomes (right) beside halflings (left), every build ({sex}): a gnome's body of its own, slighter on the same skeleton",
+                 [c.replace("halfling", "halfl.") for c in cols], ["bare:\nthree-quarter", "clothes:\nfront", "clothes:\nthree-quarter"], (170, 300))
+
+
+NECK_COLS = [("rest", "bare: front", 0.0, 0, "neck"), ("rest", "bare: side", 0.0, 90, "neck"), ("rest", "in mail: front", 0.0, 0, "neck"), ("rest", "in mail: side", 0.0, 90, "neck"),
+             ("rest", "clothes: 3/4", 0.0, 35, "neck")]
+
+
+def necks(part):
+    """Each Meshy head's neck joined to its own bodies: bare, in mail (its collar up to the neck) and in clothes (the open neckline)."""
+    import kit as K
+    heads = K.MESHY_HEADS[:9] if part == "a" else K.MESHY_HEADS[9:]
+    names, labels = [], []
+    for h in heads:
+        bf, mf, cf = files(h, bare(h)), files(h, "chain_mail"), files(h, "clothes")
+        row = grid_cells([(h, bf, ())], NECK_COLS[:2], (200, 200))[0] + grid_cells([(h, mf, ())], NECK_COLS[2:4], (200, 200))[0] + grid_cells([(h, cf, ())], NECK_COLS[4:], (200, 200))[0]
+        names.append(row)
+        labels.append(h)
+    return sheet(names, f"k3_necks_{part}.png", f"The neck joins ({part}): every head on bodies built round its own neck", [c[1] for c in NECK_COLS], labels, (200, 200), label_w=100)
+
+
+TAIL_COLS = [("rest", "back (3/4)", 0.0, 140, "all"), ("rest", "side", 0.0, 90, "all"), ("Walking", "walk (side)", .25, 100, "all"), ("Chair_Sit_Idle_M", "sit (side)", .5, 90, "all"),
+             ("Chair_Sit_Idle_M", "sit (back)", .5, 160, "all")]
+
+
+def tails(race):
+    """Tails on a race's bodies, both sexes: bare, clothes, robe, plate; at rest, walking, sitting."""
+    names, labels = [], []
+    for fid in (race, f"{race}_f"):
+        for st in ("bare", "clothes", "robe", "plate_armor"):
+            fs = files(fid, bare(fid) if st == "bare" else st)
+            names += grid_cells([(fid, fs, ())], TAIL_COLS, (200, 220))
+            labels.append(f"{fid}\n{st.replace('_', ' ')}")
+    return sheet(names, f"k3_tails_{race}.png", f"Tails back on the {race}s' bodies: bare, clothes, robe, plate", [c[1] for c in TAIL_COLS], labels, (200, 220), label_w=110)
+
+
+TAIL_ANIMS = [("idle", "Idle_3", .3), ("walk", "Walking", .25), ("attack", "Right_Hand_Sword_Slash", .45), ("sit", "Chair_Sit_Idle_M", .5), ("die", None, 1.0)]
+
+
+def tails_game():
+    """Tails at the game's size, from behind and from the front: the engine's model_sheet."""
+    rows = []
+    for fid, st in (("tiefling", "clothes"), ("tiefling_f", "robe"), ("dragonborn", "plate_armor"), ("dragonborn_f", "dress")):
+        fs = files(fid, st)
+        for facing in ("up", "down"):
+            rows.append((f"{fid}\n{st.replace('_', ' ')}\n{'from behind' if facing == 'up' else 'from the front'}", stack_strips(fs, TAIL_ANIMS, fid, facing, "tail")))
+    from sheets_r2 import stack
+    return stack(rows, "Tails at the game's size (the engine's model_sheet): idle, walk, an attack, sit, die; from behind and from the front", f"{SHEETS}/k3_tails_game.png", lw=140)
+
+
+def pieces():
+    """The pieces new on the light route on their figures: rags and loincloths, on Meshy heads and on the voxel heads (by build and sex)."""
+    who = ["berserker", "lycanthrope", "vampire_spawn", "satyr", "goblin", "troll", "giant", "kobold_warrior"]
+    names, labels = [], []
+    for fid in [w for w in who if w in DEFS]:
+        names += grid_cells([(fid, files(fid), ())], [THREE, ("rest", "back", 0.0, 160, None), BLOW], (200, 300))
+        labels.append(f"{fid}\n{outfit_of(fid).split('_')[1]}")
+    names = [list(r) for r in zip(*names)]
+    return sheet(names, "k3_pieces.png", "Rags and loincloths on the light route, on their figures (the voxel heads wear the ones by build and sex)", labels,
+                 ["three-quarter", "back", "the blow"], (200, 300))
+
+
+def game3():
+    """The six figures at the game's size: today's and the third pass's."""
+    outs = []
+    for part, figs in (("a", GAME[:3]), ("b", GAME[3:])):
+        rows = []
+        for fid, st in figs:
+            sty = st or DEFS[outfit_of(fid)]["part"]["style"]
+            for label, fs in (("today", files(fid, old_outfit(fid, sty, LIB), root=LIB)), ("third pass", files(fid, st))):
+                n = tris(next(f for f in fs if os.path.basename(f).startswith(f"kit_{st or DEFS[outfit_of(fid)]['part']['style']}_")))
+                rows.append((f"{fid}\n{(st or 'own').replace('_', ' ')}\n{label}\n{n:,} tris", stack_strips(fs, ANIMS, fid, "down", label.replace(" ", "_"))))
+        from sheets_r2 import stack
+        outs.append(stack(rows, f"The kit at the game's size ({part}): today's and the third pass's; idle, walk, craft, an attack, sit, die", f"{SHEETS}/k3_game_{part}.png", lw=140))
+    return outs
+
+
+ALL3 = dict(k3_gnomes_men=lambda: gnomes("men"), k3_gnomes_women=lambda: gnomes("women"), k3_necks_a=lambda: necks("a"), k3_necks_b=lambda: necks("b"),
+            k3_tails_tiefling=lambda: tails("tiefling"), k3_tails_dragonborn=lambda: tails("dragonborn"), k3_tails_game=tails_game, k3_pieces=pieces, k3_game=game3)
+
 ALL2 = dict(k2_game=game2, k2_skirts=skirts, k2_triangles_men=lambda: triangles("men"), k2_triangles_women=lambda: triangles("women"), k2_parts=parts2)
 
 ALL = dict(races_bare=lambda: races("bare"), races_clothes=lambda: races("clothes"), builds_human=lambda: builds("human"), builds_dwarf=lambda: builds("dwarf"),
@@ -400,4 +551,4 @@ ALL = dict(races_bare=lambda: races("bare"), races_clothes=lambda: races("clothe
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
-        {**ALL, **ALL2}[n]()
+        {**ALL, **ALL2, **ALL3}[n]()

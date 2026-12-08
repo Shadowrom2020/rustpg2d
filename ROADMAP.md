@@ -728,6 +728,17 @@ items are added as the user names them.
     the user wants them (the rig is shared with every clip).
   - **Clothes and armour follow:** sleeves, pauldrons, gloves and gauntlets are rebuilt round
     the new shoulder and hand, for every build.
+  - **Built as low-poly meshes, not from voxels** (agreed by the user on 2026-12-08, after a
+    kit build ran a Blender out of memory: "agreed add this to 0.41.0"). Today every piece
+    starts as voxel blocks, is voxel-remeshed finely, smoothed and reduced to its triangle
+    budget (`smooth.py`); the fine mesh in between costs 2 to 6.5 GB a Blender process. The
+    new bodies and their outfits are modelled directly as light meshes instead: sections
+    swept along the bones, modelled caps and joins, one level of subdivision for roundness,
+    edge loops where the joints bend; no voxel step, no reduction. The look study builds one
+    body and one outfit both ways (the look, the bending at shoulder, elbow and knee, the
+    triangles, the build's memory and time), and the user decides there. Gear, creatures,
+    hair and headwear follow piece by piece afterwards (both routes write the same kind of
+    file); the Meshy heads stay reduced from their dense meshes, a head a process.
   - **With the other figure work:** built on the kit as 0.40.0 leaves it (*Better heads*,
     *Body types*), and before the lighter second mesh and the bestiary and manual pictures
     are redone, so those are made once. The audit of *The world's people* uses these figures.
@@ -775,9 +786,13 @@ items are added as the user names them.
     and the shoulder blades to match; modest and plain, as the rest of the kit.
   - **Clothes and armour follow:** every outfit is rebuilt round the new body, so cloth
     drapes from the chest and armour has room without a moulded shape.
+  - **Built as low-poly meshes, not from voxels:** as *Kit body refinements* says (one
+    decision at the one study): the remodelled bodies and the outfits round them are
+    modelled directly as light meshes, with the reference's landmarks as the sections'
+    places.
   - **With the other figure work:** together with *Kit body refinements* (one study, one
     rebuild of the outfits, if the user agrees), on the kit as 0.40.0 leaves it, and before
-    the lighter second mesh and the bestiary and manual pictures are redone. 
+    the lighter second mesh and the bestiary and manual pictures are redone.
   - **The men's bodies:** the same reference work for the male figure (its own table of
     landmarks: shoulders' width, the chest, ribcage, waist, hips, the legs' length), and the
     same sheets in the study, today beside remodelled, every build and race. Rebuilt with

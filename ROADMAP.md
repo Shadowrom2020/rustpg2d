@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, and people who work, sit and walk believably: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, and figures with real shoulders and hands: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -693,6 +693,57 @@ items are added as the user names them.
   **Verify.** The audit's table again after the mending, every line with its picture; Brom's
   blow as a strip of frames from two sides; a whole day run through without a character
   stuck (the check above); the manual's chapter on schedules and activities.
+
+- [ ] Kit body refinements: real shoulders, better hands — `feature/kit-body`
+
+  **Decided (the user, 2026-12-08).** "The arms seem to be mere tubes that loosely attach to
+  the torso, let's give the figures real shoulders. The hands are quite ugly too, we should
+  remodel them a bit".
+
+  **Goal.** A figure's arm grows out of its body: a shoulder with a rounded cap, a collarbone
+  line and an armpit, an upper arm and forearm with a little shape, and a hand that reads as
+  a hand at the creator's close-up and still holds a tool at game size.
+
+  **Today.** The kit's limbs are sections swept along the bones (`scripts/art/kit/figure.py`):
+  the arm is a tube that starts at the shoulder joint beside the torso, whose outline ends in
+  a slope to the neck; the hand is a flat slab with slits for fingers and a thumb block.
+
+  **Design.** The defaults are the session's proposal.
+  - **A look study first,** on three builds (a slight one, the standard, a broad one) and both
+    sexes, bare and in a shirt, plate and a robe: today beside two or three variants, at rest,
+    arms raised, reaching forward and swinging a hammer, close and at game size. The user
+    chooses before the kit is rebuilt.
+  - **Shoulders:** a deltoid cap over the joint that belongs to torso and arm both; the
+    collarbones and the shoulder blades meeting it; the chest's and the back's muscles running
+    into the upper arm, so there is an armpit and no gap or step when the arm lifts. The
+    skin's weights round the joint are painted for it (a raised arm must not pinch or fold
+    the chest), tried in every clip the kit has.
+  - **Arms:** a little taper and swell (upper arm, elbow, forearm, wrist) by build, stronger
+    on the broad builds, slighter on the slight ones and on women.
+  - **Hands:** remodelled: a palm with a heel, a thumb set off at its own angle, four fingers
+    with knuckles, slightly curled at rest; a fist and a grip that really close round a
+    handle (the grip clips of `clips.py` and the engine's *Grip* items lay tools along the
+    thumb: that line must stay where it is, or every held item moves). Fingers stay one piece
+    each unless the study shows that game size needs fewer; no finger bones are added unless
+    the user wants them (the rig is shared with every clip).
+  - **Clothes and armour follow:** sleeves, pauldrons, gloves and gauntlets are rebuilt round
+    the new shoulder and hand, for every build.
+  - **With the other figure work:** built on the kit as 0.40.0 leaves it (*Better heads*,
+    *Body types*), and before the lighter second mesh and the bestiary and manual pictures
+    are redone, so those are made once. The audit of *The world's people* uses these figures.
+
+  **Engine.** None expected (art built by the kit's scripts, applied to the starter library
+  and the example); a change to the rig or to how items are gripped would be proposed first.
+
+  **Touch points.** `scripts/art/kit/figure.py` (torso, arms, hands, outfits), `kitlib.py`
+  (weights, proportions), `smooth.py`, `gear.py`, `clips.py` (grips), `build.py` / `apply.py`,
+  the kit's manifest, the starter library's and the example's figures and held items.
+
+  **Verify.** The study's poses again on the rebuilt kit, every build and both sexes; each
+  clip as a contact sheet (`model_sheet`) looked at for pinching at the shoulder; a sword, a
+  bow, a hammer, a broom, a fishing rod and a shield in the hand, close; the creator's
+  previews and a village scene at game size; triangle counts and the game's frame time
+  against today's.
 
 ## 0.42.0 — Learning
 

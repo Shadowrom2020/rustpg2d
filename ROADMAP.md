@@ -617,6 +617,10 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   waiting and retrying under load. Order: the content groups first (the painted world, the props the 3D
   work left, the runs never made), the bestiary's sketches, the spear and the software renderers' speed
   after the low-poly bodies are applied.
+  Added with the user's word on 2026-12-08 ("1. Fix it 2. Fix that too 3. do it"): the flaky play test
+  `shots::a_shot_turned_by_shield_flies_past` made deterministic; the autoplay console's `place` finding a
+  character by its definition's id; the editor's `kit_build` tool no longer breaking off after five minutes
+  (and `apply.py` saying so plainly on an empty reply).
 
   **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*

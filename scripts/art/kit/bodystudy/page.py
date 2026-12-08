@@ -25,6 +25,45 @@ def table(head, rows):
     return out + "</table>\n"
 
 
+def kit_section():
+    """The kit (phase A of the rebuild): the whole kit built with the light route, not applied."""
+    p = f"{OUT}/kitbuild_stats.json"
+    if not os.path.exists(p):
+        return ""
+    k = json.load(open(p))
+    nums = table(["", "today's kit (the starter library)", "the kit built with the light route"], [
+        ["files", k["today"]["files"], k["new"]["files"]], ["bytes", f"{k['today']['mb']} MB", f"{k['new']['mb']} MB"],
+        ["the bodies (outfits)", f"{k['today']['outfits']} files, {k['today']['outfits_mb']} MB", f"{k['new']['outfits']} files, {k['new']['outfits_mb']} MB"],
+        ["an outfit's triangles: largest / typical (median)", f"{k['today']['tri_max']} / {k['today']['tri_typ']}", f"{k['new']['tri_max']} / {k['new']['tri_typ']}"],
+        ["an outfit's file: largest / typical", f"{k['today']['kb_max']} / {k['today']['kb_typ']} KB", f"{k['new']['kb_max']} / {k['new']['kb_typ']} KB"],
+        ["the whole build", "-", k["new"]["build"]]])
+    measures = table(["the standard build (bare, the round-2 way: 90 % of the vertices round the bone)", "upper arm", "forearm", "thigh", "calf"],
+                     [[r[0]] + r[1:] for r in k.get("limbs", [])])
+    busts = table(["figure (standard build)", "chest front / bust apex: height", "share of the stature"], k.get("busts", []))
+    return f"""<h2>The kit (phase A of the rebuild): every body and outfit on the light route</h2>
+<p>The maintainer's choices (2026-12-08) built into the kit itself: <code>scripts/art/kit/lowpoly.py</code> is part of the kit's sources, and
+<code>build.py</code> builds every outfit of every build on it (the bodies: clothes, leather, mail, plate, robe, the aprons, the dress, the tabard,
+the doublet; 16 builds by two sexes), round the Meshy heads' necks, its shade baked by Blender (<code>lowpoly_ao.py</code>). Low-poly, shoulder B with
+the standard build a little sturdier, four fingers, the fist closed to a slit, the bust and the chest at the reference's heights for both sexes (a
+dwarf's, a halfling's and a half-orc's between their own crotch and neck). Built into <code>target/kit-body-study/kitbuild/</code>; nothing is
+applied to the starter library or the example. Still voxels (smoothed as before): the gear, the creatures, the voxel heads' hair and headwear,
+the rags, the loincloth, the bones, the cloaks and wings; the Meshy heads and their hair, beards and headwear are today's files.</p>
+{nums}
+{measures}
+{busts}
+{img("k_races_bare", "Every race and sex at the standard build, bare (the study's underclothes), front and three-quarter.")}
+{img("k_races_clothes", "The same in clothes (the kit's clothes of each build).")}
+{img("k_builds_human", "Humans in every build: slight, standard, sturdy and broad, men and women.")}
+{img("k_builds_dwarf", "Dwarves in every build.")}
+{img("k_builds_halfling", "Halflings in every build.")}
+{img("k_outfits_men", "Every outfit on the standard man: at rest, in the hammer's blow, from behind.")}
+{img("k_outfits_women", "Every outfit on the standard woman.")}
+{img("k_fist", "The closed fist: empty, the hole a slit; and round a dagger's, a hammer's and a staff's handle where the engine puts it (the thicker handles sink a little into the fingers).")}
+{img("k_held", "Items in the hand as the engine places them, close: the grip line is unchanged.")}
+{img("k_game", "At the game's size (the engine's model_sheet), today's kit and the light route's for six figures: idle, walk, craft, an attack, sit and die.")}
+"""
+
+
 def main():
     r = json.load(open(f"{OUT}/routes/routes.json"))
     t, v, li = r["today"], r["voxel"], r["light"]
@@ -55,6 +94,7 @@ def main():
             ["triangles (in the shirt)", 16000, 10288, 12544, 12544], ["file (in the shirt)", "563 KB", "271 KB", "324 KB", "324 KB"]]) + table(
         ["the hand (round 2)", "the man", "the woman"], [["wrist to fingertip, stretched out", "0.193 m", "0.179 m"], ["the head's height (crown to chin)", "0.260 m", "0.247 m"],
                                                          ["hand to head", "0.74", "0.73"]])
+    kit = kit_section()
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kit bodies: the 0.41 look study</title>
 <style>body{{font:15px/1.5 sans-serif;max-width:1700px;margin:2em auto;padding:0 1em;color:#222}} img{{max-width:100%;border:1px solid #bbb}}
@@ -65,6 +105,7 @@ the example or the starter library. The heads are today's Meshy heads with their
 Close-ups are Blender renders of the posed files (the shared clips fitted as the engine fits them); the sheets "at the game's size" are drawn by the engine's
 <code>model_sheet</code>.</p>
 
+{kit}
 <h2>Round 2</h2>
 <p>On the light route, variant B only, after the first look: the hands remodelled (two kinds), the arms and legs given their swell by build
 and the broad build made broad, B's shoulders squarer, the dark fold at the back of the raised armpit gone, the robe's skirt weighted to the

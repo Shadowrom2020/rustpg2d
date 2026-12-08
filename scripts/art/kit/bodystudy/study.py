@@ -83,7 +83,7 @@ def build_light(specs, ao=True):
         res = job[:-4] + "_ao.npz"
         np.savez(job, **arrays)
         t1 = time.time()
-        r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{HERE}/ao_bl.py", "--", job, res], capture_output=True, text=True)
+        r = subprocess.run([BLENDER, "-b", "--factory-startup", "-P", f"{os.path.dirname(HERE)}/lowpoly_ao.py", "--", job, res], capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(res):
             raise SystemExit(f"shade failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
         got = np.load(res)

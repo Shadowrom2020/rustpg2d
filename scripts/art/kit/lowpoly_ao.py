@@ -1,5 +1,5 @@
-"""blender -b -P ao_bl.py -- JOB.npz OUT.npz: the kit's baked shade (smooth.py `shade`: ambient occlusion in the rest pose, a grey per
-vertex) for light meshes, against the pieces they are worn with. JOB.npz: `n`, and per mesh k `P<k>`, `T<k>` (kit axes) and `ctx<k>`
+"""blender -b -P lowpoly_ao.py -- JOB.npz OUT.npz: the kit's baked shade (smooth.py `shade`: ambient occlusion, a grey per vertex) for the
+light meshes (lowpoly.py), against the pieces they are worn with. JOB.npz: `n`, and per mesh k `P<k>`, `T<k>` (kit axes) and `ctx<k>`
 (the indices of the context meshes `CP<i>`, `CT<i>`). OUT.npz: `ao<k>` per vertex."""
 import os
 import sys
@@ -7,7 +7,7 @@ import sys
 import bpy
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import smooth  # noqa: E402
 
 

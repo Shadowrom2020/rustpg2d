@@ -93,9 +93,10 @@ HEADS = {
 # gnome, half-orc, dragonborn): each also in the other builds, a figure `<body>_<kind>` on the same head file.
 PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                    "orc", "orc_f", "dragonborn", "dragonborn_f"]
-# The heads made from reference busts (`meshyhead.py`, 0.40): their head files, the hair, beards and headwear built round each of them
-# (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) and the outfits of every build but
-# `MESHY_NOT_OUTFITS` (their collars round those heads' necks) come from that step's folder, not from the voxels (build.py `meshy_file`).
+# The heads made from reference busts (`meshyhead.py`, 0.40): their head files and the hair, beards and headwear built round each of them
+# (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) come from that step's folder, not from the
+# voxels (build.py `meshy_file`). The bodies, the outfits of every build but `MESHY_NOT_OUTFITS`, are light meshes modelled directly
+# (`lowpoly.py`, 0.41: their necks joined to those heads'), built by build.py.
 MESHY_HEADS = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                "orc", "orc_f", "dragonborn", "dragonborn_f"]
 MESHY_NOT_OUTFITS = ("rags", "loincloth", "bones")
@@ -538,7 +539,7 @@ def everything():
                          _features=[("skin", [F.SKIN], None, None), ("clothing", [F.CLOTH, F.CLOTH_DARK], CLOTHS, None)])
                 make = (lambda b=build, s=female: fig(b, s).bones()) if style == "bones" else (lambda b=build, s=female, st=style: fig(b, s).outfit(st))
                 if style not in MESHY_NOT_OUTFITS:
-                    d["_meshy"] = True
+                    d["_light"] = (style, build, female)
                 out.append((d["id"], make, d))
             d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=fits), _features=[])
             out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))

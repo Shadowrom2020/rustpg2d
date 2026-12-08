@@ -22,9 +22,13 @@ smoothed model goes there as it comes out, with its counts beside it), so a buil
 on where it stopped. `--full` smooths everything again.
 
 The heads made from reference busts (`kit.MESHY_HEADS`, `meshyhead.py`: hours of Blender and the busts, which the repository doesn't
-carry), the pieces built round them and the outfits with collars round their necks are not built here: they are taken from
-$KIT_MESHY (a `meshyhead.py --out` folder) or, without it, from the starter library when its file is the manifest's (`meshy_file`). Blender runs in $KIT_JOBS processes side
-by side (4 by default: each takes a few GB at the kit's grain), the sculpts in as many."""
+carry) and the pieces built round them are not built here: they are taken from $KIT_MESHY (a `meshyhead.py --out` folder) or, without
+it, from the starter library when its file is the manifest's (`meshy_file`). Blender runs in $KIT_JOBS processes side
+by side (4 by default: each takes a few GB at the kit's grain), the sculpts in as many.
+
+The bodies (every outfit but the goblins', trolls' and skeletons') are light meshes modelled directly (`lowpoly.py`, 0.41), not voxels:
+built in Python round the heads' necks, their shade baked by Blender (`lowpoly_ao.py`, two processes, a few minutes for all). Like the
+smoothing they are taken as they are when their inputs didn't change: `light_from` in the manifest, DIR/.light/ and $KIT_LIGHT hold them."""
 import hashlib
 import json
 import os
@@ -46,7 +50,7 @@ import kitlib  # noqa: E402
 import wares  # noqa: E402
 
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
-           "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py"]
+           "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -226,7 +230,7 @@ def smooth(out, files, models, previous=None, full=False):
             return path
         jobs = []
         for f in sorted(files):
-            if f in gear_files or f == kit.CLIP_FILE or files[f].get("meshy"):
+            if f in gear_files or f == kit.CLIP_FILE or files[f].get("meshy") or files[f].get("light"):
                 continue
             name = os.path.basename(f)[:-4]
             piece = name.startswith(HEAD_PIECES)
@@ -290,6 +294,53 @@ def smooth(out, files, models, previous=None, full=False):
             raise SystemExit("\n".join(too_big))
 
 
+def light(out, files, jobs, previous, full=False):
+    """Builds the light meshes (`lowpoly.py`): `jobs` [(file, style, build, female)]. One whose inputs (the light route's sources, the head it
+    is built round, Blender's version) are the manifest's is taken from a file with the manifest's bytes (DIR/.light/, $KIT_LIGHT or the
+    starter library), one a cache holds from those inputs as it is; the rest are built. Returns {file: its colours}."""
+    import lowpoly
+    if not jobs:
+        return {}
+    blender = os.environ.get("BLENDER", "blender")
+    version = blender_version(blender)
+    cache = f"{out}/.light"
+    os.makedirs(cache, exist_ok=True)
+    caches = (cache, os.environ.get("KIT_LIGHT", cache))
+    common = [sha(f"{HERE}/{f}") for f in ("lowpoly.py", "lowpoly_ao.py", "smooth.py", "figure.py", "kit.py", "meshyhead.py", "kitlib.py", "rig/human.glb")] + [version]
+    colours, todo = {}, []
+    for rel, style, build, female in jobs:
+        head = lowpoly.REPRESENTATIVE[kit.family(build)][int(bool(female))]
+        key = hashlib.sha256(" ".join(common + [sha(f"{REPO}/{STARTER}/models/{head}.glb"), style, build, str(bool(female))]).encode()).hexdigest()
+        files[rel] = dict(light=True, light_from=key)
+        was = previous.get(rel, {})
+        got = None
+        if was.get("light_from") == key:
+            got = next((c for c in [f"{d}/{key}.glb" for d in caches] + [f"{REPO}/{STARTER}/{rel}"] if os.path.exists(c) and sha(c) == was["sha256"]), None)
+        if got is None and not full:
+            got = next((f"{d}/{key}.glb" for d in caches if os.path.exists(f"{d}/{key}.glb")), None)
+        if got:
+            shutil.copyfile(got, f"{out}/{rel}")
+            v, t = glb_counts(f"{out}/{rel}")
+            colours[rel] = glb_colours(f"{out}/{rel}")
+            files[rel].update(sha256=sha(f"{out}/{rel}"), vertices=v, triangles=t, colors=len(colours[rel]))
+        else:
+            todo.append((f"{out}/{rel}", style, build, female))
+    print(f"building {len(todo)} light meshes ({len(jobs) - len(todo)} built before from the same inputs)", flush=True)
+
+    def done(path, c):
+        rel = os.path.relpath(path, out)
+        if c["vertices"] > kitlib.MAX_VERTICES or c["triangles"] > kitlib.MAX_TRIANGLES:
+            raise SystemExit(f"{rel}: {c['vertices']} vertices and {c['triangles']} triangles, more than the engine draws in one piece")
+        colours[rel] = c["colors"]
+        files[rel].update(sha256=sha(path), vertices=c["vertices"], triangles=c["triangles"], colors=len(c["colors"]))
+        shutil.copyfile(path, f"{cache}/{files[rel]['light_from']}.glb")
+        print(f"  {rel}: {c['vertices']} vertices, {c['triangles']} triangles, {os.path.getsize(path) // 1024} KB", flush=True)
+    if todo:
+        with tempfile.TemporaryDirectory() as tmp:
+            lowpoly.build_files(todo, blender, tmp, procs=min(2, int(os.environ.get("KIT_JOBS", 0)) or 2), done=done)
+    return colours
+
+
 def sculpt_all(only=None):
     """Sculpts the creatures' files side by side (each takes seconds at the kit's grain), into
     kit.sculpt's cache: the ones `only` names, or all."""
@@ -307,6 +358,7 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     models, fig = kit.everything()
     sculpt_all(only)
     defs, files = [], {}
+    lights, later = [], []          # (the light meshes, built together after the loop; their definitions' features wait for their colours)
     # (what the Meshy files were the last time: the manifest's, also when everything is smoothed again)
     known = previous if previous is not None else (json.load(open(f"{HERE}/manifest.json"))["files"] if os.path.exists(f"{HERE}/manifest.json") else {})
     for mid, make, d in models:
@@ -317,6 +369,12 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         head = d.pop("_head", None)
         beast = d.pop("_creature", None)
         meshy = d.pop("_meshy", False)
+        light_spec = d.pop("_light", None)
+        if light_spec:
+            lights.append((f"models/{base}.glb", *light_spec))
+            later.append((len(defs), f"models/{base}.glb", d))
+            defs.append(None)
+            continue
         if meshy:
             path = f"{out}/models/{base}.glb"
             meshy_file(path, f"models/{base}.glb", known)
@@ -386,6 +444,10 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         st = mesh.export(path)
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
         defs.append(d)
+    colours = light(out, files, lights, known, full)
+    for at, rel, d in later:
+        feats = [kit.feature(name, shades, colours[rel], colors, default) for name, shades, colors, default in d.pop("_features")]
+        defs[at] = dict(d, features=[f for f in feats if f])
     if not voxel:
         smooth(out, files, models, previous, full)
     if not only:

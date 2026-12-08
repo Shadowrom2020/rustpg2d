@@ -271,6 +271,13 @@ def hanging(h, coll, bm, y_of, rng, length, ears_out=False):
     Y = np.linspace(y0, yb, ny)
 
     def skull_r(az, y):
+        if job.get("horns"):
+            # (a tiefling's: from the skull with the horns taken off, the horns come out through it and stand over it)
+            yy = min(y, h.crown - .01)
+            if yy < h.chin + .3 * h.H:
+                return coll.reach(az, y, [h.tree])
+            el = math.atan2(yy - C[1], .085 * h.H / .26)
+            return globals()["skull_r"](h, h.dir(az, el)) * math.cos(el)
         if not ears_out:
             return coll.reach(az, y, [h.tree])
         d = np.array([math.sin(az), 0, math.cos(az)])
@@ -652,8 +659,174 @@ def moustache(h):
     return [finish(ob, HAIR, .0008, smooth=2, faces=1800)]
 
 
+# ---------------------------------------------------------------- horns
+def _filt(A, wa, we, fn):
+    """A min or max filter over a field of rows (elevations or heights, clamped at the ends) by azimuths (round)."""
+    out = A.copy()
+    for s_ in range(-(wa // 2), wa // 2 + 1):
+        out = fn(out, np.roll(A, s_, 1))
+    res = out.copy()
+    P = np.pad(out, ((we // 2, we // 2), (0, 0)), mode="edge")
+    for s_ in range(we):
+        res = fn(res, P[s_:s_ + len(A)])
+    return res
+
+
+def opened(A, wa, we):
+    """The field with its narrow bumps taken off (a morphological opening): horn roots go, the skull's curve stays."""
+    return _filt(_filt(A, wa, we, np.minimum), wa, we, np.maximum)
+
+
+def closed(A, wa, we):
+    """The field with its narrow dents filled (a morphological closing): the gaps between a crest's spikes go."""
+    return _filt(_filt(A, wa, we, np.maximum), wa, we, np.minimum)
+
+
+SK_AZ = np.linspace(-math.pi, math.pi, 145)[:-1]
+SK_EL = np.linspace(-.9, 1.52, 72)
+
+
+def skull_field(h):
+    """The skull's radius from the middle by elevation and azimuth, without the horns: the first surface from inside (the horns' roots
+    are part of it there) with its narrow bumps taken off. Cached on the head."""
+    if getattr(h, "_skull", None) is None:
+        R = np.array([[np.linalg.norm(h.surf(h.dir(az, el)) - h.C) for az in SK_AZ] for el in SK_EL])
+        h._skull = opened(R, 13, 11)
+    return h._skull
+
+
+def skull_r(h, d):
+    """The skull's radius (horns off) along the direction d."""
+    d = unit(np.asarray(d, float))
+    el = math.asin(max(-1.0, min(1.0, d[1])))
+    az = math.atan2(d[0], d[2])
+    F = skull_field(h)
+    i = int(round((az + math.pi) / (2 * math.pi) * len(SK_AZ))) % len(SK_AZ)
+    k = int(np.clip(round((el - SK_EL[0]) / (SK_EL[1] - SK_EL[0])), 0, len(SK_EL) - 1))
+    return float(F[k, i])
+
+
+def horn_weights(h):
+    """Per vertex of the head: 1 on the horns (standing out of the skull, horns off, by more than 4 mm; not the ears, not the face)."""
+    w = np.zeros(len(h.ob.data.vertices))
+    for v in h.ob.data.vertices:
+        p = Mo(v.co)
+        if h.ear_low - .015 < p[1] < h.ear_top + .012 and p[2] > h.ear_z - .03:
+            continue                                                       # (the ears)
+        if p[2] > h.front - .035 and p[1] < h.brow_y + .03:
+            continue                                                       # (the face)
+        ex = np.linalg.norm(p - h.C) - skull_r(h, p - h.C)
+        w[v.index] = smoothstep(.002, .005, ex)
+    return w
+
+
+def cut_horns(ob, h, clear, rim=None):
+    """Holes in a piece for the horns: the piece less the head with its horns grown by `clear` (the skull itself lies inside the piece's
+    gap and cuts nothing); `rim`: (radius, colour) a rolled edge round each hole."""
+    w = horn_weights(h)
+    # (the head above the jaw only, closed again: the neck's open end, under a hood's cloth, would cut it)
+    bmh = bmesh.new()
+    bmh.from_mesh(h.ob.data)
+    bmh.verts.ensure_lookup_table()
+    low = [v for v in bmh.verts if v.co.z / K < h.chin + .3 * h.H]
+    keep = [i for i, v in enumerate(bmh.verts) if v.co.z / K >= h.chin + .3 * h.H]
+    w = w[keep]
+    bmesh.ops.delete(bmh, geom=low, context="VERTS")
+    edges = [e for e in bmh.edges if e.is_boundary]
+    bmesh.ops.holes_fill(bmh, edges=edges, sides=0)
+    bmesh.ops.triangulate(bmh, faces=bmh.faces[:])
+    me = bpy.data.meshes.new("horns")
+    bmh.to_mesh(me)
+    bmh.free()
+    hc = bpy.data.objects.new("horns", me)
+    bpy.context.scene.collection.objects.link(hc)
+    vg = hc.vertex_groups.new(name="horn")
+    for i, wi in enumerate(w):
+        if wi > 0:
+            vg.add([i], float(wi), "REPLACE")
+    # (all of the head drawn in by 5 mm first, the horns then grown out by that and the clearance: only the horns reach the piece, not the
+    # skull a scalp lies on nor the face a hood's rim touches)
+    md = hc.modifiers.new("shrink", "DISPLACE")
+    md.direction, md.mid_level, md.strength = "NORMAL", 0.0, -.005 * K
+    md2 = hc.modifiers.new("grow", "DISPLACE")
+    md2.direction, md2.mid_level, md2.strength, md2.vertex_group = "NORMAL", 0.0, (clear + .005) * K, "horn"
+    bpy.context.view_layer.objects.active = hc
+    bpy.ops.object.select_all(action="DESELECT")
+    hc.select_set(True)
+    bpy.ops.object.modifier_apply(modifier="shrink")
+    bpy.ops.object.modifier_apply(modifier="grow")
+    hc.data.transform(Matrix.Scale(1 / K, 4))
+    bc = ob.modifiers.new("horns", "BOOLEAN")
+    bc.operation, bc.object, bc.solver = "DIFFERENCE", hc, "EXACT"
+    bc.use_hole_tolerant = True
+    try:
+        bc.material_mode = "INDEX"
+    except (AttributeError, TypeError):
+        pass
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.modifier_apply(modifier="horns")
+    ob.vertex_groups.clear()                    # (the cutter's group came over with its faces: the piece's weights are set afterwards)
+    nh = int((w > .5).sum())
+    parts = []
+    if rim is not None and nh:
+        # the walls of the holes: the piece's points on the grown horns' surface; each connected set one hole, its loop round the middle
+        bmc = bmesh.new()
+        bmc.from_mesh(hc.data)
+        tree = BVHTree.FromBMesh(bmc)
+        bmc.free()
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bm.verts.ensure_lookup_table()
+        wall = {v.index for v in bm.verts if tree.find_nearest(v.co)[3] is not None and tree.find_nearest(v.co)[3] < 3e-4}
+        print("HORNS wall", len(wall), "of", len(bm.verts), flush=True)
+        seen = set()
+        for v0 in list(wall):
+            if v0 in seen:
+                continue
+            comp, st = [], [v0]
+            seen.add(v0)
+            while st:
+                u = st.pop()
+                comp.append(u)
+                for e in bm.verts[u].link_edges:
+                    o = e.other_vert(bm.verts[u]).index
+                    if o in wall and o not in seen:
+                        seen.add(o)
+                        st.append(o)
+            if len(comp) < 12:
+                continue
+            P = np.array([[bm.verts[i].co.x, bm.verts[i].co.z, -bm.verts[i].co.y] for i in comp])   # (model units: the piece is scaled)
+            c = P.mean(0)
+            n = unit(c - h.C)
+            a = unit(np.cross(n, [0, 1.0, 0]) if abs(n[1]) < .9 else np.cross(n, [1.0, 0, 0]))
+            b_ = np.cross(n, a)
+            ang = np.arctan2((P - c) @ b_, (P - c) @ a)
+            loop = []
+            for t in np.linspace(-math.pi, math.pi, 33)[:-1]:
+                sel = np.abs((ang - t + math.pi) % (2 * math.pi) - math.pi) < math.pi / 32 * 1.5
+                if sel.any():
+                    q = P[sel].mean(0)
+                    if not loop or np.linalg.norm(q - loop[-1]) > 4e-4:
+                        loop.append(q)
+            if len(loop) > 2 and np.linalg.norm(loop[0] - loop[-1]) < 4e-4:
+                loop.pop()
+            if len(loop) < 8:
+                continue
+            rb = bmesh.new()
+            tube(rb, loop + loop[:2], [rim[0]] * (len(loop) + 2), seg=8)
+            parts.append(finish(new_obj("hornrim", rb), rim[1], .0007, smooth=1, faces=1500))
+        bm.free()
+    bpy.data.objects.remove(hc, do_unlink=True)
+    print("HORNS cut", nh, "rims", len(parts), flush=True)
+    if parts:
+        ob = join([ob] + parts, ob.name)
+    return ob
+
+
 # ---------------------------------------------------------------- headwear
-def shell_over(h, gap, edge, thick, az_n=96, el_n=34, flare=None, peak=None):
+def shell_over(h, gap, edge, thick, az_n=96, el_n=34, flare=None, peak=None, dome=False):
     """A smooth shell at `gap` over the skull (the ears inside it where they stand out: `ear_room`), from its lower edge `edge(az)` (a
     model y) to the top; closed, `thick` thick. Returns the bmesh and its rows (outer points), the lowest first."""
     bm = bmesh.new()
@@ -679,9 +852,15 @@ def shell_over(h, gap, edge, thick, az_n=96, el_n=34, flare=None, peak=None):
         rows.append(row)
     # (the radii smoothed: no dents from the skull's bumps)
     Rr = np.array([[np.linalg.norm(q - h.C) for q in row] for row in rows])
+    if job.get("horns"):
+        # (a tiefling's horn roots are part of the first surface: taken off, the shell lies on the skull and the horns go through it)
+        Rr = np.minimum(Rr, opened(Rr, 11, 9) + .001)
+    if job.get("bald") and dome:
+        # (a dragon's crest under a helmet: the gaps between the spikes filled, one smooth dome over them)
+        Rr = closed(Rr, 15, 11)
     R0 = Rr.copy()
     D = np.array([[unit(q - h.C) for q in row] for row in rows])
-    for _ in range(4):
+    for _ in range(12 if (job.get("bald") and dome) else 4):
         Rr = .25 * np.roll(Rr, 1, 1) + .5 * Rr + .25 * np.roll(Rr, -1, 1)
         Rr[1:-1] = .25 * Rr[:-2] + .5 * Rr[1:-1] + .25 * Rr[2:]
         if job.get("bald"):
@@ -785,7 +964,7 @@ def helmet(h, coll, style):
             ae = abs(math.atan2(h.ear_out, h.ear_z - h.C[2]))
             e = max(e, e + (h.ear_top + .01 - e) * smoothstep(.45, .15, abs(a - ae)))
         return e
-    bm, rows = shell_over(h, gap, edge, .0032 * sc, peak=True)
+    bm, rows = shell_over(h, gap, edge, .0032 * sc, peak=True, dome=True)
     # (a little point: the dome's top drawn up)
     for v in bm.verts:
         p = Mo(v.co)
@@ -817,9 +996,10 @@ def helmet(h, coll, style):
     cp = bmesh.new()
     ae = abs(math.atan2(h.ear_out, h.ear_z - h.C[2]))
     for sg in (-1, 1):
-        a_mid = sg * (ae - .48)
+        dragon = bool(job.get("bald"))
+        a_mid = sg * (ae - (.3 if dragon else .48))
         top_y = edge(a_mid) + .006 * sc
-        bot_y = h.chin + .14 * H
+        bot_y = h.chin + (.3 if dragon else .14) * H                       # (a dragon's: down the side of the head, not along the snout)
         ny, nx = 12, 9
         grid_o, grid_i = [], []
         for jy in range(ny):
@@ -836,6 +1016,8 @@ def helmet(h, coll, style):
                 p = h.surf(h.dir(az, el))
                 dd = np.array([math.sin(az), 0, math.cos(az)])
                 rad = np.linalg.norm((p - h.C) * np.array([1, 0, 1])) + gap + .003 * sc
+                if dragon:
+                    rad = coll.reach(az, y, [h.tree]) + .5 * gap + .002 * sc     # (on the jaw: the outermost scales, just clear of them)
                 # the plate follows the cheek but never comes nearer the jaw than at its top
                 q = np.array([h.C[0], y, h.C[2]]) + dd * rad
                 q = q * cut + (q + dd * 0) * (1 - cut)
@@ -845,7 +1027,7 @@ def helmet(h, coll, style):
             grid_i.append(ri)
         # (smoothed: a plate is a smooth curve)
         G = np.array(grid_o)
-        for _ in range(3):
+        for _ in range(1 if dragon else 3):
             G[:, 1:-1] = .25 * G[:, :-2] + .5 * G[:, 1:-1] + .25 * G[:, 2:]
             G[1:-1] = .25 * G[:-2] + .5 * G[1:-1] + .25 * G[2:]
         Gi = G - (np.array(grid_o) - np.array(grid_i))
@@ -882,6 +1064,7 @@ def hood(h, coll, style):
     ys = np.linspace(y_hem, y_top - .004 * sc, 60)
     jaw_y = h.chin + .12 * H
     R = np.zeros((len(ys), na))
+    Rkeep = np.zeros((len(ys), na))                                       # (what the smoothing may not go under: a dragon's spike tips)
     # (pointed ears, an elf's or a gnome's, come out through the hood: over their height it follows the skull, its reach just above and
     # under them, instead of ballooning round them)
     pointed = ear_gap(h) > 0
@@ -894,12 +1077,11 @@ def hood(h, coll, style):
                 hr = coll.reach(az, min(y, h.crown - .025 * H), [h.tree])
                 if pointed and e0 < y < e1:
                     hr = min(hr, skull[i] + .004 * sc)
-                if job.get("horns") and y > h.ear_low:
-                    # (a tiefling's horns come out through the hood: above the ears it follows the skull, the first surface from inside)
-                    o = np.array([C[0], min(y, h.crown - .025 * H), C[2]])
-                    hit = h.ray(o, np.array([math.sin(az), 0.0, math.cos(az)]))
-                    if hit is not None:
-                        hr = min(hr, float(np.hypot(hit[0] - C[0], hit[2] - C[2])) + .004 * sc)
+                if job.get("horns"):
+                    # (a tiefling's horns come out through holes in the hood: it follows the skull with the horns taken off)
+                    yy = min(y, h.crown - .025 * H)
+                    el = math.atan2(yy - C[1], max(.02, hr))
+                    hr = min(hr, skull_r(h, h.dir(az, el)) * math.cos(el) + .002 * sc)
                 R[k, i] = hr + gap
                 if y > h.crown - .025 * H:
                     # (the top closes over the crown as a dome: no flat lid)
@@ -909,6 +1091,7 @@ def hood(h, coll, style):
                     rs = coll.reach(az, y, [h.tree])
                     if rs > 0:
                         R[k, i] = max(R[k, i], rs + gap)
+                        Rkeep[k, i] = rs + .6 * gap
             else:
                 R[k, i] = 0.0
     # from the jaw down: the cloth falls from what is above it (towards the front it may lean in under the chin, `slope`), and lies on
@@ -918,8 +1101,10 @@ def hood(h, coll, style):
     for k in range(k_jaw - 1, -1, -1):
         y = ys[k]
         dy = ys[k + 1] - y
+        # (under the jaw the cloth stands off the neck: turned, the head's own neck swings out there and would come through)
+        room = (.0 if tight else .016) * sc * smoothstep(h.chin - .16 * sc, h.chin - .04 * sc, y)
         for i, az in enumerate(azs):
-            body = coll.reach(az, y) + (.006 if tight else .009) * sc
+            body = coll.reach(az, y) + (.006 if tight else .009) * sc + room
             # (in front, the face is not what the cloth falls from: it closes under the chin, leaning in fast)
             lean = lerp(.35, 2.2, face_front(az)) if not tight else lerp(.6, 2.6, face_front(az))
             R[k, i] = max(body, R[k + 1, i] - lean * dy)
@@ -927,6 +1112,8 @@ def hood(h, coll, style):
     for _ in range(5):
         R = .25 * np.roll(R, 1, 1) + .5 * R + .25 * np.roll(R, -1, 1)
         R[1:-1] = .25 * R[:-2] + .5 * R[1:-1] + .25 * R[2:]
+        # (the smoothing averaged a spike's tip away under the cloth: held over the tips)
+        R = np.maximum(R, Rkeep)
     for k, y in enumerate(ys):
         f = smoothstep(jaw_y - .02, y_hem, y)
         for i, az in enumerate(azs):
@@ -962,8 +1149,9 @@ def hood(h, coll, style):
     ey0 = h.mouth_y + (.36 if tight else .4) * H
     # (the opening's top under the hood's crown, its bottom under the chin: half heights above and below its middle)
     eh_t = (h.crown - (.07 if tight else .03) * H) - ey0
-    if job.get("bald"):
-        # (a dragon's opening stops under its crest: the spikes stay inside the cloth)
+    if job.get("bald") or job.get("horns"):
+        # (a dragon's opening stops under its crest: the spikes stay inside the cloth; a tiefling's under the horns' roots: they come out
+        # through holes of their own, not at the opening's edge)
         eh_t = min(eh_t, (h.crown - .2 * H) - ey0)
     eh_b = ey0 - (h.chin - (.0 if tight else .02) * H)
     cb = bmesh.new()
@@ -1249,6 +1437,11 @@ def main():
         else:
             raise SystemExit(f"no piece {kind}")
         ob = join(parts, it["file"])
+        if job.get("horns") and kind in ("hood", "helmet", "hat", "hair"):
+            sc = h.H / .26
+            rim = dict(hood=(.0035 * sc, CLOTH), helmet=(.003 * sc, METAL_DARK)).get(kind)
+            ob = cut_horns(ob, h, (.004 if kind != "hair" else .003) * sc, rim)
+            ob.name = it["file"]
         if job.get("rig"):
             arm, others = kit_context(job)
             # (the shade against the head and the outfit, as smooth.py bakes the kit's pieces: in the rest pose, before the armature)

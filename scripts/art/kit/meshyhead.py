@@ -150,6 +150,24 @@ MESHY["dragonborn"] = dict(ref="meshy-heads/out/dragonborn/dragonborn_meshy_v2.g
                                        radii=[.007, .009, .009, .008, .004], color="MOUTH", snap=-.0012, side=.0001),
                                   dict(path=[(.1, .355, .8), (.105, .37, .8), (.1, .385, .8)], radii=[.004, .014, .004], color="MOUTH", snap=-.0012, front=.0001)])
 
+# (the second female dragonborn, 2026-12-08: a clean smooth head, lidded eye sockets without eyes, a low crest; the first stays as `dragonborn_f_v1`)
+# Landmarks read off refview pictures of the squared bust (ref/dragonborn_f_frontv2.png, _sidev2.png): level (no pitch), the skull's top at
+# .89 (the low crest to .95), the jaw's underside from .055 under the snout to .025 under the eyes, the eye sockets at x .235, y .555,
+# z .18 to .32, the mouth's line from the snout's tip (z .7, y .19) back to under the eye (z .31, y .245), the nostrils at x .09, y .31.
+MESHY_F_V2 = dict(ref="meshy-heads/female/out/dragonborn/dragonborn_f_meshy_v2.glb", build="large", chin=0.025, crown=.89, size=.257, widen=1.0, neckw=1.1,
+                  forms=True, dragon=True, female=True, brow_front=.38, weights=dict(base=.01, above=-.025, power=1.0),
+                  S=(.4, .03), G=(.12, .04), B=(-.5, .42), under=[(.72, .05), (.6, .04), (.48, .03), (.36, .025), (.25, .025)],
+                  eye=dict(c=(0.235, 0.555), a=0.035, top=0.014, low=0.012, slant=0.0, iris=0.01), brow=None, mouth=None,
+                  # (her eye sockets are lidded and empty: a yellow almond sunk into each, a slit pupil on it; the mouth's line and the
+                  # nostrils dark, as the male's)
+                  cones=[dict(path=[(.235, .553, .325), (.235, .556, .29), (.235, .556, .22), (.235, .552, .18)], radii=[.005, .034, .034, .005],
+                              color="DRAGON_EYE", snap=-.0012, side=.0001),
+                         dict(path=[(.235, .522, .255), (.235, .556, .257), (.235, .59, .255)], radii=[.002, .008, .002], color="EYE", snap=.0035, side=.0001),
+                         dict(path=[(.07, .19, .70), (.12, .195, .6), (.17, .205, .5), (.21, .22, .4), (.24, .245, .31)],
+                              radii=[.006, .008, .008, .007, .004], color="MOUTH", snap=-.0012, side=.0001),
+                         dict(path=[(.085, .295, .9), (.09, .31, .9), (.085, .325, .9)], radii=[.004, .011, .004], color="MOUTH", snap=-.003, front=.0001)])
+
+
 # The women (Meshy's female busts, image to image from the men's concepts; target/meshy-heads/female/notes.txt): the same families as the men.
 # Landmarks read off the squared references as the men's were (refview pictures with a grid).
 F_REF = "meshy-heads/female/out"
@@ -173,7 +191,8 @@ MESHY.update({
                     S=(.32, -.14), G=(.12, -.03), B=(-.40, .12),
                     eye=dict(c=(0.17, 0.425), a=0.08, top=0.025, low=0.022, slant=0.0, iris=0.025),
                     brow=dict(pts=[(0.08, 0.535), (0.17, 0.56), (0.30, 0.535)], w=0.028),
-                    mouth=dict(pts=[(0.0, 0.12), (0.08, 0.122), (0.16, 0.115)], w=0.012, lip=0.028)),
+                    # (the line raised onto the upper lip's middle: at the slit it read low under her long upper lip)
+                    mouth=dict(pts=[(0.0, 0.134), (0.08, 0.136), (0.155, 0.127)], w=0.012, lip=0.028)),
     "halfling_f": dict(ref=f"{F_REF}/halfling/halfling_f_meshy.glb", build="small", lift=.03, chin=-0.135, size=.204, widen=1.02, neckw=1.2, forms=True, female=True,
                        S=(.30, -.135), G=(.15, -.06), B=(-.37, .12),
                        eye=dict(c=(0.185, 0.43), a=0.095, top=0.035, low=0.025, slant=0.0, iris=0.032),
@@ -211,6 +230,8 @@ MESHY.update({
                                      radii=[.007, .009, .009, .009, .008, .004], color="MOUTH", snap=-.0012, side=.0001),
                                 dict(path=[(.06, .395, .62), (.065, .41, .62), (.06, .425, .62)], radii=[.004, .012, .004], color="MOUTH", snap=-.0012, front=.0001)]),
 })
+MESHY["dragonborn_f_v1"] = MESHY["dragonborn_f"]
+MESHY["dragonborn_f"] = MESHY_F_V2
 
 
 def jawline(m):
@@ -740,7 +761,7 @@ def build_new_pieces(name, out, only=None):
             _, f, v, tr = line.split()
             made[os.path.basename(f)[:-4]] = dict(vertices=int(v), triangles=int(tr), kb=os.path.getsize(f) // 1024)
             print(f"  {os.path.basename(f)}: {v} vertices, {tr} triangles", flush=True)
-        elif line.startswith(("GUARD", "LAND")):
+        elif line.startswith(("GUARD", "LAND", "HORNS")):
             print("  " + line[:200], flush=True)
     if len(made) != len(items):
         raise SystemExit(f"the pieces of {name} failed:\n{done.stdout[-2000:]}\n{done.stderr[-3000:]}")

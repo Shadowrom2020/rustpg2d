@@ -2443,9 +2443,6 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   detail stands still while its frames play (a detail picture doesn't move: 0.41.0's *Water*); the
   forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
   gaps filled, not made denser; plank floors are busier than before.
-- The demo figures: the dark rat and troll are hard to see in the dark mine, under a fight's tile
-  marks and at night (the guard holds his spear upright at rest since 0.38: `rest_spear`, made on
-  his own skeleton by `clips.py held`; the villager and the troll have no carry clips).
 - A spear held upright at rest (`rest_spear`) ends at the figure's knees, not on the ground: the
   item's grip is a quarter of the way up its shaft and the fist is at the hip.
 - A dark tree faded to 35 % over grass

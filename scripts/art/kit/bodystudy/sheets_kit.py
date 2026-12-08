@@ -285,9 +285,119 @@ def game():
                  f"{SHEETS}/k_game.png", lw=140)
 
 
+# ---------------------------------------------------------------- the second pass (k2_): phase A's files beside the reduced ones
+KA = f"{OUT}/kitbuild_a/models"          # (phase A's 304 outfit files, kept for these comparisons)
+
+
+def tris(file):
+    """A file's triangles (its index counts)."""
+    import kitlib
+    j, _ = kitlib.read_glb(file)
+    return sum(j["accessors"][p["indices"]]["count"] // 3 for mm in j["meshes"] for p in mm["primitives"])
+
+
+def outfit_file(fid, st, root):
+    return f"{root}/kit_{st}_{tag_of(fid)}.glb"
+
+
+def game2():
+    """The six figures at the game's size: today's, phase A's and the second pass's (two sheets of three figures: one would be too tall)."""
+    d = f"{OUT}/game/cells"
+    os.makedirs(d, exist_ok=True)
+    outs = []
+    for part, figs in (("a", GAME[:3]), ("b", GAME[3:])):
+        rows = []
+        for fid, st in figs:
+            t = tag_of(fid)
+            fam = next(f for f in REP if t.startswith(f))
+            die = f"Die_{fam}_{t[-1]}"
+            for label, fs in (("today", files(fid, st, root=LIB)), ("phase A", files(fid, outfit_file(fid, st or DEFS[outfit_of(fid)]["part"]["style"], KA))),
+                              ("second pass", files(fid, st))):
+                strips = []
+                for anim, clip, _ in ANIMS:
+                    out = f"{d}/k2_{fid}_{st}_{label.replace(' ', '_')}_{anim}.png"
+                    if not (os.path.exists(out) and os.path.getmtime(out) > max(os.path.getmtime(f) for f in fs)):
+                        args = [G.SHEET, out, fs[0]] + [x for f in fs[1:] for x in ("--part", f)] + ["--shared", f"{LIB}/kit_clips.glb", "--anims", anim, "--clip",
+                                                                                                     f"{anim}={clip or die}", "--facing", "down", "--moments", "2",
+                                                                                                     "--stand", str(stand(fid))]
+                        r = subprocess.run(args, capture_output=True, text=True, env=G.ENV)
+                        if r.returncode != 0 or not os.path.exists(out):
+                            raise SystemExit(f"model_sheet failed: {r.stdout}\n{r.stderr}")
+                    strips.append(Image.open(out).convert("RGB"))
+                w, h = sum(s.width for s in strips) + 4 * (len(strips) - 1), max(s.height for s in strips)
+                im = Image.new("RGB", (w, h), (40, 40, 40))
+                x = 0
+                for s_ in strips:
+                    im.paste(s_, (x, 0))
+                    x += s_.width + 4
+                style = st or DEFS[outfit_of(fid)]["part"]["style"]
+                of = [f for f in fs if os.path.basename(f).startswith(f"kit_{style}_")]
+                n = tris(of[0]) if of else None
+                rows.append((f"{fid}\n{(st or 'own').replace('_', ' ')}\n{label}" + (f"\n{n:,} tris" if n else ""), im))
+        from sheets_r2 import stack
+        outs.append(stack(rows, f"The kit at the game's size ({part}): today's, phase A's and the second pass's; idle, walk, craft, an attack, sit, die (two moments each)",
+                          f"{SHEETS}/k2_game_{part}.png", lw=140))
+    return outs
+
+
+SIT = ("Chair_Sit_Idle_M", "sit", .5, 35, "all")
+SKIRT_COLS = [("rest", "rest", 0.0, 30, "all"), ("Walking", "walk", .25, 40, "all"), ("Heavy_Hammer_Swing", "the blow (side)", .8, 90, "all"),
+              ("Heavy_Hammer_Swing", "craft", .8, 35, "all"), SIT, ("Chair_Sit_Idle_M", "sit (side)", .5, 90, "all"), ("Chair_Sit_Idle_M", "sit (front)", .5, 0, "all")]
+
+
+def skirts():
+    """The long skirts close: phase A's and the second pass's, standing, striding, crouching, sitting, lying dead."""
+    who = [("heroine", "robe"), ("halfling_f", "dress"), ("hero", "robe")]
+    names, labels = [], []
+    for fid, st in who:
+        t = tag_of(fid)
+        fam = next(f for f in REP if t.startswith(f))
+        cols = SKIRT_COLS + [(f"Die_{fam}_{t[-1]}", "dead", 1.0, 40, "all"), (f"Die_{fam}_{t[-1]}", "dead (side)", 1.0, 90, "all")]
+        for label, root in (("phase A", KA), ("second pass", M)):
+            fs = files(fid, outfit_file(fid, st, root))
+            names += grid_cells([(fid, fs, ())], cols, (200, 250))
+            labels.append(f"{fid}\n{st}\n{label}")
+    return sheet(names, "k2_skirts.png", "Long skirts close: phase A's bell, the second pass's skirt folding with the thighs and shins", [c[1] for c in cols], labels, (200, 250),
+                 label_w=110)
+
+
+UP3 = ("rest", "rest (3/4)", 0.0, 35, "upper")
+TRI_COLS = [UP3, ("raised", "arm raised", 0.0, 20, "upper"), ("Heavy_Hammer_Swing", "the blow", .8, 40, "upper"), ("rest", "shoulder", 0.0, -60, "shoulder"),
+            ("rest", "hand", 0.0, -20, "hand"), ("rest", "hand (out)", 0.0, -90, "hand")]
+
+
+def triangles(sex):
+    """Phase A's figures (14,000 triangles) beside the second pass's (7,000 to 9,000), close: clothes, plate, robe."""
+    fid = "hero" if sex == "men" else "heroine"
+    names, labels = [], []
+    for st in ("clothes", "plate_armor", "robe"):
+        for label, root in (("phase A", KA), ("second pass", M)):
+            f = outfit_file(fid, st, root)
+            names += grid_cells([(fid, files(fid, f), ())], TRI_COLS, (220, 260))
+            labels.append(f"{st.replace('_', ' ')}\n{label}\n{tris(f):,} tris")
+    return sheet(names, f"k2_triangles_{sex}.png", f"Triangles: phase A beside the second pass, close ({'the standard man' if sex == 'men' else 'the standard woman'})",
+                 [c[1] for c in TRI_COLS], labels, (220, 260), label_w=120)
+
+
+def parts2():
+    """The small things of the second pass: mail's shoulders (a dwarf and a man), the leather armour's strap, the wrist."""
+    rows = [("dwarf_sturdy", "chain_mail"), ("hero", "chain_mail"), ("orc", "leather_armor"), ("heroine", "clothes")]
+    cols = [UP3, ("rest", "back (3/4)", 0.0, 150, "upper"), ("rest", "shoulder", 0.0, -60, "shoulder"), ("rest", "wrist (out)", 0.0, -90, "hand"),
+            ("rest", "wrist (in)", 0.0, 70, "hand")]
+    names, labels = [], []
+    for fid, st in rows:
+        for label, root in (("phase A", KA), ("second pass", M)):
+            names += grid_cells([(fid, files(fid, outfit_file(fid, st, root)), ())], cols, (220, 230))
+            labels.append(f"{fid}\n{st.replace('_', ' ')}\n{label}")
+    return sheet(names, "k2_parts.png", "The small things: mail's shoulders, the strap, the wrist (phase A above, the second pass below)", [c[1] for c in cols], labels,
+                 (220, 230), label_w=120)
+
+
+ALL2 = dict(k2_game=game2, k2_skirts=skirts, k2_triangles_men=lambda: triangles("men"), k2_triangles_women=lambda: triangles("women"), k2_parts=parts2)
+
 ALL = dict(races_bare=lambda: races("bare"), races_clothes=lambda: races("clothes"), builds_human=lambda: builds("human"), builds_dwarf=lambda: builds("dwarf"),
            builds_halfling=lambda: builds("halfling"), outfits_men=lambda: outfits("hero"), outfits_women=lambda: outfits("heroine"), fist=fist, held=held_items, game=game)
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
-        ALL[n]()
+        {**ALL, **ALL2}[n]()

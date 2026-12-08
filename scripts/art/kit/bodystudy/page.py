@@ -25,6 +25,49 @@ def table(head, rows):
     return out + "</table>\n"
 
 
+def kit2_section():
+    """The kit's second pass (phase A2): skirts, fewer triangles, small fixes; built again, not applied."""
+    p = f"{OUT}/kitbuild_stats2.json"
+    if not os.path.exists(p):
+        return ""
+    k = json.load(open(p))
+    t, a, b = k["today"], k["a"], k["b"]
+    nums = table(["", "today's kit (the starter library)", "phase A", "the second pass"], [
+        ["an outfit's triangles: typical (median)", t["tri_typ"], a["tri_typ"], b["tri_typ"]],
+        ["an outfit's triangles: largest", t["tri_max"], f"{a['tri_max']} ({a['tri_max_file']})", f"{b['tri_max']} ({b['tri_max_file']})"],
+        ["an outfit's file: largest / typical", f"{t['kb_max']} / {t['kb_typ']} KB", f"{a['kb_max']} / {a['kb_typ']} KB", f"{b['kb_max']} / {b['kb_typ']} KB"],
+        ["the 304 outfits", f"{t['outfits_mb']} MB", f"{a['outfits_mb']} MB", f"{b['outfits_mb']} MB"],
+        ["all the kit's files", f"{t['files']} files, {t['mb']} MB", f"{a['files']} files, {a['mb']} MB", f"{b['files']} files, {b['mb']} MB"],
+        ["the build", "-", a["build"].split(" (")[0], b["build"]]])
+    styles = table(["outfit: triangles over its 32 builds (16 for the dress)", "phase A: least / median / most", "second pass: least / median / most"],
+                   [[s.replace("_", " "), " / ".join(map(str, a["by_style"][s])), " / ".join(map(str, b["by_style"][s]))] for s in b["by_style"]])
+    return f"""<h2>The kit, second pass</h2>
+<p>Three changes after looking at phase A, built again into <code>target/kit-body-study/kitbuild/</code> (from the committed <code>lowpoly.py</code>, so the
+files' <code>light_from</code> matches the sources; nothing applied). <b>Skirts</b> (the robe, the dress): the hem flares to about 1.4 times the hips at
+rest instead of a bell, and the skirt folds with the legs: above the knee its points follow the thighs, below it the shins, its front more than its
+back, so sitting it lies over the lap and hangs before the shins, crouching it follows the bent legs, lying it lies along them; the patch of thigh under
+the belt in the blow is gone: the skirt's top follows the spine as the body under it does, and under a long skirt the hips and thighs are drawn in a
+little (hidden there). Still showing: a small patch of the seat on the sturdy dwarf woman sitting, seen from behind, and the shins' backs under the
+hem in the blow (the robe's and dress's own cloth colour, so only the shade tells). <b>Triangles</b>: the fingers, buckles, buttons, the strap and the aprons' and tabard's panels are modelled as drawn and
+no longer subdivided; the palm, the pauldrons' domes and the robe's sleeves have eight sides; the plain rings of the limbs where nothing bends or a
+hem's rings already stand (the upper arm's middle, the thigh's lower middle) and two of the foot's are gone. The loops at the shoulder, elbow, knee,
+wrist and hem stay, and the shoulder holds close up. The hand pays: unsubdivided, the thumb is angular and the fingers' ends blocky close up (not at the
+game's size). Subdividing the thumb alone costs 544 triangles a figure (the typical figure 8,268, the largest 9,664) and gives back its round shape;
+all the fingers 3,872 (typical 11,600). The body under clothes is not cut away: a skirt or tabard parts in a stride and in the blow, and its
+hidden faces are a small share (the legs under a robe about 1,700). <b>Small</b>: mail's shoulders are a
+plain piece of darker mail over the cap (no domes), the leather armour's strap runs straight from the hip to the far shoulder and is a little wider,
+and the palm and the forearm's end share their normals at the wrist.</p>
+{nums}
+{styles}
+{img("k2_triangles_men", "Phase A (about 14,000 triangles) beside the second pass, close: the standard man in clothes, plate and robe; at rest, an arm raised, the blow, the shoulder and the hand.")}
+{img("k2_triangles_women", "The same for the standard woman.")}
+{img("k2_skirts", "Long skirts close: phase A's above, the second pass's below; standing, walking, the blow from the side, crafting, sitting (three views), lying dead.")}
+{img("k2_parts", "The small things: mail's shoulders on a dwarf and a man, the strap on a half-orc, the wrist (outside and inside); phase A above each.")}
+{img("k2_game_a", "At the game's size (the engine's model_sheet): today's, phase A's and the second pass's figures (the man in clothes, the woman in a robe, the broad dwarf in plate).")}
+{img("k2_game_b", "The same for the halfling woman in a dress, the half-orc in leather and the guard in his own outfit.")}
+"""
+
+
 def kit_section():
     """The kit (phase A of the rebuild): the whole kit built with the light route, not applied."""
     p = f"{OUT}/kitbuild_stats.json"
@@ -94,7 +137,7 @@ def main():
             ["triangles (in the shirt)", 16000, 10288, 12544, 12544], ["file (in the shirt)", "563 KB", "271 KB", "324 KB", "324 KB"]]) + table(
         ["the hand (round 2)", "the man", "the woman"], [["wrist to fingertip, stretched out", "0.193 m", "0.179 m"], ["the head's height (crown to chin)", "0.260 m", "0.247 m"],
                                                          ["hand to head", "0.74", "0.73"]])
-    kit = kit_section()
+    kit = kit2_section() + kit_section()
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kit bodies: the 0.41 look study</title>
 <style>body{{font:15px/1.5 sans-serif;max-width:1700px;margin:2em auto;padding:0 1em;color:#222}} img{{max-width:100%;border:1px solid #bbb}}

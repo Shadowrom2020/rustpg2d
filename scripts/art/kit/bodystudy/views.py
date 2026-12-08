@@ -33,6 +33,12 @@ def cell(fig, pose, t, out, yaw=0.0, pitch=8.0, height=None, size=(300, 420), fo
     elif focus == "shoulder":
         c = (sk.at("RightArm") * .6 + sk.at("RightForeArm") * .4)
         center, h = tuple(c), height or stand * .3
+    elif focus == "all":                # (the whole figure in any pose: lying too; the cell's height fits its longest extent)
+        pts = np.array([sk.at(n) for n in ("Head", "Hips", "LeftFoot", "RightFoot", "LeftHand", "RightHand")])
+        lo, hi = pts.min(0), pts.max(0)
+        c = (lo + hi) / 2
+        span = max(hi[1] - lo[1] + .25, (np.hypot(hi[0] - lo[0], hi[2] - lo[2]) + .3) * size[1] / size[0])
+        center, h = (c[0], max(c[1], span / 2 - .05), c[2]), height or max(stand * .6, span)
     elif focus == "hand":
         c = sk.at("RightHand") * .5 + sk.at("RightHand_End") * .5
         center, h = tuple(c), height or stand * .13

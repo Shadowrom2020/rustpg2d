@@ -1,23 +1,27 @@
 """blender -b -P meshyhead_bl.py -- JOB.json: one reference head made a kit head (meshyhead.py writes the job and explains it).
 
-1. The bust is read; a mouth it has open is closed (`jaw`: what lies under the line from the hinge to the mouth's slit turns up about the
-   hinge, falling off over a few hundredths of the head, the tusks with the lower jaw); it is scaled so the head is as tall as the kit's,
-   its chin put on the kit's chin and its skull's middle on the kit's head's middle (`widen`: wider than the reference).
-2. It is cut along the plane under the chin and the back of the skull; the kit's neck (rings of `Figure.neck_line`, a tube) is added
-   and both are remeshed into one closed surface (`remesh`, model units), the join smoothed where the head meets the neck.
-3. Decimated to `faces` triangles; the face is split and painted as the kit's heads are (smooth.py `face_split`, `face_paint`) from
-   meshyhead.py's map at the reference's landmarks; the tusks' faces take IVORY.
-4. Weighted to the kit's Head and neck bones by height (the neck's bone up to a little under the chin, blended over three voxels), the
-   shade baked against the outfit (smooth.py `shade`), and written as a kit head file (armature, one material per kit colour)."""
+1. The bust is read and squared (`square`: its plane of symmetry made x = 0, upright); a mouth it has open is closed (`jaw`: what lies under
+   the line from the hinge to the mouth's slit turns up about the hinge, the tusks with it).
+2. Placed: scaled so the head (chin's underside to crown) is `size` model units tall (`widen` wider than the reference), its chin on the
+   kit's chin (`lift` higher), the back of its skull `dz` behind... at the kit's (so a deep face reaches forward, the skull stays over the
+   shoulders).
+3. The neck: everything under the jaw line (`jawline`: a profile from under the chin, along the jaw's lower border to its angle under the
+   ear, then to the base of the skull) is the bust's neck and clothes and goes; the kit's neck column (`Figure.neck_line`, leaning
+   forward under the jaw by `lean`) is added and both are remeshed into one surface (`remesh`). The chin's underside, the jaw's angle and
+   the skull's base stay the reference's; where they meet the column a fillet is smoothed (`fillet`, model units).
+4. Decimated to `faces` triangles; tusks (`tusks`: curved cones from the lower lip's corners) added; the face split and painted as the
+   kit's heads are (smooth.py `face_split`, `face_paint`) from meshyhead.py's map at the reference's landmarks.
+5. Weighted to the kit's Head and neck bones (`weights`: the head above the jaw line, the neck below, blended over a band), the shade
+   baked against the outfit (smooth.py `shade`), written as a kit head file (armature, one material per kit colour)."""
 import json
 import math
-import os
 import sys
 
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 job = json.load(open(sys.argv[sys.argv.index("--") + 1]))
 sys.path.insert(0, job["kit"])
@@ -66,18 +70,114 @@ def capsule(p, a, b, r):
     return np.linalg.norm(p - q, axis=1) - (r[0] + (r[1] - r[0]) * t)
 
 
-def tusk_caps(job, p):
-    """The tusks (both sides) as capsules in the reference's units; a missing depth is the front of the surface at that point."""
+def jaw_turn(p, j, w):
+    """Points turned up about the jaw's hinge by `angle` x their weight (the (z, y) plane)."""
+    hz, hy = j["hinge"]
+    ang = math.radians(j["angle"]) * w
+    dz, dy = p[:, 2] - hz, p[:, 1] - hy
+    q = p.copy()
+    q[:, 2] = hz + dz * np.cos(ang) - dy * np.sin(ang)
+    q[:, 1] = hy + dz * np.sin(ang) + dy * np.cos(ang)
+    return q
+
+
+def onto_side(tree, pts, sink):
+    """Points (model units) moved sideways onto the surface: a ray from outside the head (x = 0.5) in at each point's height and depth; the
+    hit, `sink` deeper (in x). A point whose ray misses stays."""
     out = []
-    for t in job["tusks"]:
-        a, b = list(t["a"]), list(t["b"])
-        for e in (a, b):
-            if e[2] is None:
-                near = (np.abs(np.abs(p[:, 0]) - abs(e[0])) < .012) & (np.abs(p[:, 1] - e[1]) < .012)
-                e[2] = float(p[near, 2].max()) - t["r"][0] * .7
-        for sg in (-1, 1):
-            out.append(((sg * a[0], a[1], a[2]), (sg * b[0], b[1], b[2]), t["r"]))
+    for p, d in zip(pts, sink):
+        x, y, z = (float(c) for c in p)
+        side = 1.0 if x >= 0 else -1.0
+        hit = tree.ray_cast(Vector((side * .5 * K, -z * K, y * K)), Vector((-side, 0, 0)))
+        if hit[0] is not None:
+            x = hit[0].x / K - side * d
+        out.append((x, y, z))
     return out
+
+
+def onto_front(tree, pts, sink):
+    """Points moved back onto the surface seen from the front (a ray from z = 0.8 backwards), `sink` deeper."""
+    out = []
+    for p in pts:
+        x, y, z = (float(c) for c in p)
+        hit = tree.ray_cast(Vector((x * K, -.8 * K, y * K)), Vector((0, 1, 0)))
+        if hit[0] is not None:
+            z = -hit[0].y / K - sink
+        out.append((x, y, z))
+    return out
+
+
+def tube(bm, pts, radii, seg=12):
+    """A closed tube along points (model units) with a radius at each, into the bmesh (Blender's axes, x K)."""
+    pts = [np.array(p, float) for p in pts]
+    rings = []
+    for q, (p, r) in enumerate(zip(pts, radii)):
+        t = pts[min(q + 1, len(pts) - 1)] - pts[max(q - 1, 0)]
+        t /= max(np.linalg.norm(t), 1e-9)
+        a = np.cross(t, [0, 1.0, 0]) if abs(t[1]) < .9 else np.cross(t, [1.0, 0, 0])
+        a /= np.linalg.norm(a)
+        b = np.cross(t, a)
+        ring = []
+        for i in range(seg):
+            w = p + max(r, 1e-5) * (math.cos(2 * math.pi * i / seg) * a + math.sin(2 * math.pi * i / seg) * b)
+            ring.append(bm.verts.new((w[0] * K, -w[2] * K, w[1] * K)))
+        rings.append(ring)
+    for ra, rb in zip(rings, rings[1:]):
+        for i in range(seg):
+            bm.faces.new((ra[i], ra[(i + 1) % seg], rb[(i + 1) % seg], rb[i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+
+
+def boundary_loops(bm):
+    """The open edges as loops of vertices (in order)."""
+    left = {e for e in bm.edges if e.is_boundary}
+    out = []
+    while left:
+        e = left.pop()
+        chain = [e.verts[0], e.verts[1]]
+        while True:
+            nxt = next((f for f in chain[-1].link_edges if f in left), None)
+            if nxt is None:
+                break
+            left.discard(nxt)
+            w = nxt.other_vert(chain[-1])
+            if w is chain[0]:
+                break
+            chain.append(w)
+        out.append(chain)
+    return out
+
+
+def fan_fill(bm, keep=()):
+    """Every boundary loop holes_fill left open (a loop through a vertex twice) closed by a fan round its middle: the voxel remesh needs a
+    closed surface, a fan that crosses itself does not matter to it. Returns how many loops."""
+    left = {e for e in bm.edges if e.is_boundary and not (e.verts[0] in keep and e.verts[1] in keep)}
+    loops = 0
+    while left:
+        e = left.pop()
+        chain = [e.verts[0], e.verts[1]]
+        while True:
+            v = chain[-1]
+            nxt = next((f for f in v.link_edges if f in left), None)
+            if nxt is None:
+                break
+            left.discard(nxt)
+            chain.append(nxt.other_vert(v))
+            if chain[-1] is chain[0]:
+                break
+        if len(chain) < 3:
+            continue
+        mid = bm.verts.new(sum((v.co for v in chain[:-1]), chain[0].co * 0) / (len(chain) - 1))
+        for a, b in zip(chain, chain[1:]):
+            if a is not b:
+                try:
+                    bm.faces.new((a, b, mid))
+                except ValueError:
+                    pass
+        loops += 1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return loops
 
 
 def main():
@@ -88,99 +188,212 @@ def main():
     ob.data.transform(ob.matrix_world)
     ob.matrix_world = Matrix.Identity(4)
     me = ob.data
-    p = get_co(me)
     info["reference_triangles"] = sum(len(q.vertices) - 2 for q in me.polygons)
-    # 1. the jaw closed, the tusks with it
-    caps = tusk_caps(job, p) if job["tusks"] else []
-    tusk = np.zeros(len(p), bool)
-    for a, b, r in caps:
-        tusk |= capsule(p, a, b, (r[0] * 1.6, r[1] * 1.6)) < 0
+    # 1. squared; the jaw closed
+    sq = job["square"]
+    p = MH.squared(get_co(me), sq)
+    tusks = [dict(t) for t in job["tusks"]]
+    jl = np.array(job["jawline"], float)                         # (z, y) of the reference
     if job.get("jaw"):
         j = job["jaw"]
         hz, hy = j["hinge"]
         mz, my = j["mouth"]
         d = np.array([mz - hz, my - hy])
         d /= np.linalg.norm(d)
-        nrm = np.array([d[1], -d[0]])                             # (z, y) pointing below the line
+        nrm = np.array([d[1], -d[0]])
         if nrm[1] > 0:
             nrm = -nrm
         below = (p[:, 2] - hz) * nrm[0] + (p[:, 1] - hy) * nrm[1]
         w = smoothstep(-.015, .025, below) * smoothstep(hz - .04, hz + .1, p[:, 2])
-        w = np.where(tusk, np.maximum(w, 1.0), w)
-        ang = math.radians(j["angle"]) * w
-        dz, dy = p[:, 2] - hz, p[:, 1] - hy
-        p[:, 2] = hz + dz * np.cos(ang) - dy * np.sin(ang)
-        p[:, 1] = hy + dz * np.sin(ang) + dy * np.cos(ang)
-        caps = [(rot(a, j), rot(b, j), r) for a, b, r in caps]
-    chin = job["chin"]
-    crown = job["crown"] if job["crown"] is not None else float(p[:, 1].max())
+        p = jaw_turn(p, j, w)
+        # (the jaw line and the tusks' roots move with the jaw; a tusk's tip is turned as its root is, the whole tusk rides on the jaw)
+        jl3 = np.stack([np.zeros(len(jl)), jl[:, 1], jl[:, 0]], 1)
+        bl = (jl3[:, 2] - hz) * nrm[0] + (jl3[:, 1] - hy) * nrm[1]
+        jl3 = jaw_turn(jl3, j, smoothstep(-.015, .025, bl) * smoothstep(hz - .04, hz + .1, jl3[:, 2]))
+        jl = np.stack([jl3[:, 2], jl3[:, 1]], 1)
+        for t in tusks:
+            for key in ("a", "c", "b"):
+                if t.get(key) is not None:
+                    t[key] = jaw_turn(np.array([t[key]], float), j, np.ones(1))[0].tolist()
+    chin, crown = job["chin"], job["crown"] if job["crown"] is not None else float(p[:, 1].max())
     Hm = crown - chin
-    band = (np.abs(p[:, 0]) < .03 * Hm) & (p[:, 1] > chin + .6 * Hm) & (p[:, 1] < chin + .7 * Hm)
-    zmid = float((p[band, 2].max() + p[band, 2].min()) / 2)
+    band = (np.abs(p[:, 0]) < .04 * Hm) & (p[:, 1] > chin + .55 * Hm) & (p[:, 1] < chin + .8 * Hm)
+    zback = float(p[band, 2].min())
     pl = job["place"]
-    s = pl["kit_h"] / Hm
+    s = job["size"] / Hm
     wid = job["widen"]
-    info.update(chin=chin, crown=crown, H=Hm, zmid=zmid, scale=s)
+    info.update(place=pl, chin=chin, crown=crown, H=Hm, zback=zback, scale=s, square=dict(yaw=sq["yaw"], roll=sq["roll"], pitch=sq["pitch"]))
 
     def to_kit(q):
         q = np.asarray(q, float).reshape(-1, 3)
-        return np.stack([q[:, 0] * s * wid + pl["kit_x"], (q[:, 1] - chin) * s + pl["kit_chin"], (q[:, 2] - zmid) * s + pl["kit_z"]], 1)
+        return np.stack([q[:, 0] * s * wid + pl["kit_x"], (q[:, 1] - chin) * s + pl["kit_chin"] + job["lift"], (q[:, 2] - zback) * s + pl["kit_back"] + job["dz"]], 1)
+    info["to_kit"] = dict(s=s, wid=wid, chin=chin, zback=zback, kit_x=pl["kit_x"], kit_chin=pl["kit_chin"] + job["lift"], kit_back=pl["kit_back"] + job["dz"])
     p = to_kit(p)
-    caps = [(to_kit(a)[0], to_kit(b)[0], (r[0] * s, r[1] * s)) for a, b, r in caps]
-    (z1, y1), (z2, y2) = job["cut"]
-    c1, c2 = to_kit((0, y1, z1))[0], to_kit((0, y2, z2))[0]
+    jk = to_kit(np.stack([np.zeros(len(jl)), jl[:, 1], jl[:, 0]], 1))
+    order = np.argsort(jk[:, 2])
+    jz, jy = jk[order, 2], jk[order, 1]
 
-    def above(q):
-        """How far points lie above the cut's plane (model units, vertical)."""
-        t = (q[:, 2] - c1[2]) / (c2[2] - c1[2])
-        return q[:, 1] - (c1[1] + t * (c2[1] - c1[1]))
-    # the back and the sides of the skull's underside drawn in to the neck just over the cut, so the nape runs into the neck without a ledge
+    def line_y(z):
+        return np.interp(z, jz, jy)
+    for t in tusks:
+        for key in ("a", "c", "b"):
+            if t.get(key) is not None:
+                t[key] = to_kit(t[key])[0].tolist()
+        t["r"] = [r * s for r in t["r"]]
+    # 2. the bust's neck and clothes go: everything under the jaw line, and under the torso's top
     nk = job["neck"]
     R_ = np.array(nk["rings"])
-    zc, rw, rd = (np.interp(p[:, 1], R_[:, 0], R_[:, q]) for q in (1, 2, 3))
-    dx, dz = p[:, 0] - nk["x"], p[:, 2] - zc
-    rho = np.sqrt((dx / rw) ** 2 + (dz / rd) ** 2)
-    w = (1 - smoothstep(0, job.get("blend", .03), above(p))) * smoothstep(.015, -.03, dz) * (rho > 1.02)
-    f = np.where(rho > 1e-6, (rho + (1.02 - rho) * w) / np.maximum(rho, 1e-6), 1.0)
-    p[:, 0], p[:, 2] = nk["x"] + dx * f, zc + dz * f
+    depth = line_y(p[:, 2]) - p[:, 1]
+    gone = (depth > job["cut"]) | (p[:, 1] < nk["join"])
+    # (the tusks of the reference go too: clean cones take their place after the decimation)
+    for t in tusks:
+        if t.get("cut"):
+            a, b = np.array(t["a"]), np.array(t["b"])
+            gone |= capsule(p, a, b, (t["r"][0] * t["cut"], t["r"][0] * t["cut"] * .5)) < 0
     set_co(me, p * K)
-    # 2. cut, the kit's neck added, one surface
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.verts.ensure_lookup_table()
-    # the reference's tusks go (the hole closed flat on the face, then remeshed): clean tubes take their place after the decimation, as the
-    # kit's own tusks are made (smooth.py `add_cones`), so they stay round and pointed at any triangle count and are one colour
-    gone = above(p) < 0
-    for a, b, r in caps:
-        gone |= capsule(p, a, b, (r[0] * 1.35, r[1] * 1.6)) < 0
     bmesh.ops.delete(bm, geom=[v for v, g in zip(bm.verts, gone) if g], context="VERTS")
-    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
-    rings = []
-    seg = 40
-    for y, zc, rw, rd in nk["rings"]:
-        rings.append([bm.verts.new(np.array([nk["x"] + rw * math.cos(2 * math.pi * i / seg), -(zc + rd * math.sin(2 * math.pi * i / seg)), y]) * K) for i in range(seg)])
-    for a, b in zip(rings, rings[1:]):
-        for i in range(seg):
-            bm.faces.new((a[i], a[(i + 1) % seg], b[(i + 1) % seg], b[i]))
-    bm.faces.new(list(reversed(rings[0])))
-    bm.faces.new(rings[-1])
+    # (crumbs the cut left: islands far smaller than the head)
+    bm.verts.ensure_lookup_table()
+    seen, islands = set(), []
+    for v in bm.verts:
+        if v.index in seen:
+            continue
+        stack, isl = [v], []
+        seen.add(v.index)
+        while stack:
+            u = stack.pop()
+            isl.append(u)
+            for e in u.link_edges:
+                o = e.other_vert(u)
+                if o.index not in seen:
+                    seen.add(o.index)
+                    stack.append(o)
+        islands.append(isl)
+    islands.sort(key=len, reverse=True)
+    for isl in islands[1:]:
+        bmesh.ops.delete(bm, geom=isl, context="VERTS")
+    info["islands_dropped"] = len(islands) - 1
+    # the neck: lofted from the head's open edge (where the jaw line cut the bust: under the jaw, round its angles, the skull's base) down to
+    # the kit's neck ring at the torso's top, and on down the kit's column into the torso. Each point of the edge goes down along a curve
+    # that leaves the head straight down and arrives at the ring straight down (a cubic: the neck's surface turns smoothly from the head's
+    # edge to the kit's column, no cap and no step), then the whole is remeshed and the seam smoothed.
+    loops = boundary_loops(bm)
+    loops.sort(key=len, reverse=True)
+    edge = loops[0]
+    info["edge_points"], info["other_holes"] = len(edge), len(loops) - 1
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary and not (e.verts[0] in set(edge) and e.verts[1] in set(edge))], sides=0)
+    info["fanned"] = fan_fill(bm, keep=set(edge))
+    nk = job["neck"]
+    x0, join = nk["x"], nk["join"]
+    zj, wj_, dj = (float(np.interp(join, R_[:, 0], R_[:, c])) for c in (1, 2, 3))
+    E = np.array([[v.co.x, v.co.z, -v.co.y] for v in edge]) / K
+    zc_edge = float(E[:, 2].mean())
+    below = R_[R_[:, 0] < join - 1e-6][::-1]                       # (the kit's rings under the join, top first)
+    M = job.get("loft_steps", 14)
+    ts = np.linspace(0, 1, M + 1)[1:]
+    h00, h10, h01, h11 = 2 * ts**3 - 3 * ts**2 + 1, ts**3 - 2 * ts**2 + ts, -2 * ts**3 + 3 * ts**2, ts**3 - ts**2
+    cols = []
+    for v, e in zip(edge, E):
+        th = math.atan2((e[2] - zc_edge) / dj, (e[0] - x0) / wj_)
+        c, s_ = math.cos(th), math.sin(th)
+        b_ = np.array([x0 + wj_ * c, join, zj + dj * s_])
+        L = max(e[1] - join, .005)
+        # (leaving the head the surface already turns in towards the column: the neck tucks in under the jaw and the skull's base)
+        T0 = np.array([0, -L * job.get("loft_top", 1.0), 0]) + (b_ - e) * np.array([1, 0, 1]) * job.get("tuck", 1.2)
+        T1 = np.array([0, -L * job.get("loft_bottom", 1.0), 0])
+        pts = h00[:, None] * e + h10[:, None] * T0 + h01[:, None] * b_ + h11[:, None] * T1
+        pts = list(pts) + [np.array([x0 + rw * c, y, zc + rd * s_]) for y, zc, rw, rd in below]
+        cols.append([v] + [bm.verts.new((q[0] * K, -q[2] * K, q[1] * K)) for q in pts])
+    n = len(cols)
+    for i in range(n):
+        A, B = cols[i], cols[(i + 1) % n]
+        for k in range(len(A) - 1):
+            try:
+                bm.faces.new((A[k], B[k], B[k + 1], A[k + 1]))
+            except ValueError:
+                pass
+    mid = bm.verts.new(sum((cl[-1].co for cl in cols), cols[0][-1].co * 0) / n)
+    for i in range(n):
+        try:
+            bm.faces.new((cols[i][-1], cols[(i + 1) % n][-1], mid))
+        except ValueError:
+            pass
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    info["open_after_loft"] = sum(1 for e in bm.edges if e.is_boundary)
+    if info["open_after_loft"]:
+        fan_fill(bm)
     bm.to_mesh(me)
     bm.free()
     bpy.context.view_layer.objects.active = ob
     ob.select_set(True)
+    if job.get("steps"):
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=job["steps"] + "_cut.glb", export_format="GLB", use_selection=True, export_animations=False, export_texcoords=False, export_normals=False)
     SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=job["remesh"] * K)
-    # the join smoothed: the neck and a little over the cut
+    if job.get("smooth_all"):
+        # (a dragon's scales are surface, not shape: the reference's deep scale relief is smoothed away on a coarse remesh, leaving the head's
+        # masses; the forms that made it a dragon (brow ridges...) are then built again as smooth tubes, `forms`, and joined by a remesh)
+        SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=job.get("coarse", .003) * K)
+        SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job["smooth_all"], use_volume_preserve=True, use_normalized=True)
+        if job.get("forms"):
+            # (a form raised out of the surface: every vertex near the form's line pushed out along its normal, a smooth bump `h` high and
+            # `radii` wide; mirrored)
+            me_ = ob.data
+            me_.calc_normals() if hasattr(me_, "calc_normals") else None
+            co = np.array([v.co[:] for v in me_.vertices])
+            nr = np.array([v.normal[:] for v in me_.vertices])
+            q = np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1) / K
+            nq = np.stack([nr[:, 0], nr[:, 2], -nr[:, 1]], 1)
+            disp = np.zeros(len(q))
+            for fm in job["forms"]:
+                path = to_kit(np.array(fm["path"], float))
+                rad = np.array(fm["radii"], float) * s
+                hgt = np.array(fm.get("heights", [r * .6 for r in fm["radii"]]), float) * s
+                for sg in (-1, 1):
+                    pp = path * np.array([sg, 1, 1])
+                    best = np.full(len(q), 9e9)
+                    rr = np.zeros(len(q))
+                    hh = np.zeros(len(q))
+                    for a, b, ra, rb, ha, hb in zip(pp, pp[1:], rad, rad[1:], hgt, hgt[1:]):
+                        d = b - a
+                        t = np.clip(((q - a) @ d) / max(d @ d, 1e-12), 0, 1)
+                        dist = np.linalg.norm(q - (a + t[:, None] * d), axis=1)
+                        better = dist < best
+                        best = np.where(better, dist, best)
+                        rr = np.where(better, ra + (rb - ra) * t, rr)
+                        hh = np.where(better, ha + (hb - ha) * t, hh)
+                    f = np.clip(1 - best / np.maximum(rr, 1e-6), 0, 1)
+                    disp = np.maximum(disp, hh * f * f * (3 - 2 * f))
+            co = co + np.stack([nq[:, 0], -nq[:, 2], nq[:, 1]], 1) * (disp * K)[:, None]
+            for v, c in zip(me_.vertices, co):
+                v.co = c
+            info["raised"] = int((disp > 1e-4).sum())
+        SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=job["remesh"] * K)
+        SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("smooth_after", 6), use_volume_preserve=True, use_normalized=True)
+    if job.get("steps"):
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=job["steps"] + "_remeshed.glb", export_format="GLB", use_selection=True, export_animations=False, export_texcoords=False, export_normals=False)
+    # the fillet: where the jaw's underside and the skull's base meet the column (a band round the jaw line), smoothed; the face and the
+    # skull above it keep their shape, the column below is smooth already
     q = get_co(ob.data) / K
+    dq = line_y(q[:, 2]) - q[:, 1]
+    zc_, rw_, rd_ = (np.interp(q[:, 1], R_[:, 0], R_[:, c]) for c in (1, 2, 3))
+    rho = np.sqrt(((q[:, 0] - nk["x"]) / rw_) ** 2 + ((q[:, 2] - zc_) / rd_) ** 2)
+    f = job["fillet"]
+    wj = smoothstep(-f, -f * .25, dq) * (1 - smoothstep(f * 1.5, f * 3, dq)) * (1 - smoothstep(1.6, 2.2, rho))
     g = ob.vertex_groups.new(name="join")
-    wj = 1 - smoothstep(-.004, .016, above(q))
     for i, w_ in enumerate(wj):
         if w_ > 1e-3:
             g.add([i], float(w_), "REPLACE")
-    SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=25, use_volume_preserve=True, use_normalized=True, vertex_group="join")
+    SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("fillet_it", 30), use_volume_preserve=True, use_normalized=True, vertex_group="join")
     SM.apply(ob, "SMOOTH", factor=.5, iterations=2)
     ob.vertex_groups.clear()
-    # 3. decimated; the face painted; the tusks ivory
+    # 3. decimated; tusks; the face painted
     ob.data.materials.clear()
     for name in (SKIN, IVORY):
         mt = bpy.data.materials.new(name)
@@ -195,7 +408,6 @@ def main():
     dense.data = ob.data.copy()
     bpy.context.scene.collection.objects.link(dense)
     if job.get("steps"):
-        # (the joined, painted-for-tusks surface before the decimation, for the pictures of the steps)
         bpy.ops.object.select_all(action="DESELECT")
         dense.select_set(True)
         bpy.ops.export_scene.gltf(filepath=job["steps"] + "_dense.glb", export_format="GLB", use_selection=True, export_animations=False, export_texcoords=False, export_normals=False)
@@ -207,22 +419,42 @@ def main():
     info["remeshed_triangles"] = len(ob.data.polygons)
     SM.apply(ob, "DECIMATE", ratio=min(1.0, job["faces"] / len(ob.data.polygons)))
     info["tris_before_face"] = sum(len(q_.vertices) - 2 for q_ in ob.data.polygons)
-    spec = MH.face_spec(job["name"], MH.figure_of(job["name"]), s, chin) if "face" not in job else job["face"]
+    spec = MH.face_spec_kit(job, to_kit)
     cones = []
-    for a, b, r in caps:
-        a, b = np.asarray(a), np.asarray(b)
-        root = a - (b - a) * .12                                   # (from a little inside the lip)
-        ts = np.linspace(0, 1, 10)
-        cones.append(dict(path=[list(map(float, root + (b - root) * t)) for t in ts], radii=[float(r[0] * max(0.0, 1 - t ** 1.6) ** .8) for t in ts], color=IVORY))
+    for t in tusks:
+        a, b = np.array(t["a"]), np.array(t["b"])
+        c = np.array(t["c"]) if t.get("c") is not None else (a + b) / 2
+        root = a - (c - a) * .25                                    # (from a little inside the lip)
+        ts = np.linspace(0, 1, 12)
+        path = [(1 - u) ** 2 * root + 2 * u * (1 - u) * c + u * u * b for u in ts]
+        r0, prof = t["r"][0], t.get("profile", 1.6)
+        for sg in (-1, 1):
+            cones.append(dict(path=[[float(sg * q_[0]), float(q_[1]), float(q_[2])] for q_ in path],
+                              radii=[float(r0 * max(0.0, 1 - u ** prof) ** .7) for u in ts], color=IVORY))
+    # (shapes of their own in the reference's place: a dragon's eyes at the sides of its head, `cones` of the job, both sides; their points
+    # put on the surface seen from the side, `onto_side`)
+    import figure as FG
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.transform(ob.matrix_world)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    for c3 in job.get("cones", []):
+        path = to_kit(np.array(c3["path"], float))
+        if c3.get("side"):
+            before_ = path.copy()
+            path = np.array(onto_side(tree, path, [c3["side"]] * len(path)))
+            info.setdefault("cones_missed", []).append(int((np.abs(path[:, 0] - before_[:, 0]) < 1e-9).sum()))
+        if c3.get("front"):
+            path = np.array(onto_front(tree, path, c3["front"]))
+        for sg in (-1, 1) if c3.get("mirror", True) else (1,):
+            cones.append(dict(path=[[float(sg * q_[0]), float(q_[1]), float(q_[2])] for q_ in path], radii=[float(r * s) for r in c3["radii"]],
+                              color=getattr(FG, c3["color"]), **({"snap": c3["snap"]} if c3.get("snap") is not None else {})))
     spec = dict(spec, cones=cones)
     fjob = dict(face=spec, face_min=.22)
     added = SM.face_split(ob, fjob, K, dense, dense)
     made = SM.add_cones(ob, fjob, K)
     count = SM.face_paint(ob, fjob, K, made)
-    pm = list(ob.get("pm", []))
-    for poly in ob.data.polygons:
-        if poly.index < len(pm) and pm[poly.index] == 1:
-            poly.material_index = 1
     info["face_added"], info["painted"] = added, {str(k): v for k, v in count.items()}
     # 4. weights, the armature, the shade
     before = set(bpy.data.objects)
@@ -233,8 +465,10 @@ def main():
         if o.type == "MESH":
             bpy.data.objects.remove(o, do_unlink=True)
     q = get_co(ob.data) / K
-    yh = pl["kit_chin"]
-    wh = smoothstep(yh - 3 * V, yh + .5 * V, q[:, 1])
+    wt = job["weights"]
+    # (above the jaw line the head; under it the neck; the blend reaches a little under the line so the skull's base and the jaw's angle
+    # turn with the head and the nape bends over a band, not at a crease)
+    wh = smoothstep(-wt["below"], wt["above"], q[:, 1] - line_y(q[:, 2]))
     gh, gn = ob.vertex_groups.new(name="Head"), ob.vertex_groups.new(name="neck")
     for i, w_ in enumerate(wh):
         if w_ > 1e-3:
@@ -265,14 +499,8 @@ def main():
     arm.select_set(True)
     bpy.ops.export_scene.gltf(filepath=job["out"], export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_apply=False,
                               export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=False, export_tangents=False)
+    info["jawline_kit"] = [[float(z), float(y)] for z, y in zip(jz, jy)]
     print("MESHY " + json.dumps(info), flush=True)
-
-
-def rot(pt, j):
-    hz, hy = j["hinge"]
-    a = math.radians(j["angle"])
-    dz, dy = pt[2] - hz, pt[1] - hy
-    return (pt[0], hy + dz * math.sin(a) + dy * math.cos(a), hz + dz * math.cos(a) - dy * math.sin(a))
 
 
 main()

@@ -50,26 +50,90 @@ def refs():
 FACES = int(os.environ.get("MESHY_FACES", 5000))       # triangles of the head and neck before the face is split
 REMESH = 0.0011                                          # the remesh's cell (model units): ear rims and tusk points stay
 
+# Every number below is in the squared reference's units (x sideways, y up, z forward), read off pictures of it with a grid
+# (`S`, `G`, `B`: the jaw line's points, see `jawline`), except `size` (the head's height, chin to crown, in model units: chosen per race,
+# see the report of the 0.40 heads), `lift` and `dz` (model units) and `widen` (a factor).
 MESHY = {
-    "hero": dict(ref="meshy-heads/out/human/human_meshy.glb", build="medium", chin=0.0, crown=None, widen=1.06, forms=True,
-                 cut=((0.44, -0.03), (-0.46, 0.30)),
-                 eye=dict(c=(0.142, 0.488), a=0.064, top=0.025, low=0.021, slant=0.02, iris=0.023),
+    "hero": dict(ref="meshy-heads/out/human/human_meshy.glb", build="medium", chin=-0.05, size=.26, widen=1.08, forms=True,
+                 S=(.26, -.05), G=(.12, .03), B=(-.33, .28),
+                 eye=dict(c=(0.137, 0.49), a=0.068, top=0.025, low=0.021, slant=0.02, iris=0.023),
                  brow=dict(pts=[(0.070, 0.548), (0.140, 0.566), (0.215, 0.551)], w=0.026),
                  mouth=dict(pts=[(0.0, 0.186), (0.06, 0.188), (0.118, 0.185)], w=0.011, lip=0.020)),
-    "orc": dict(ref="meshy-pilot/out/step2/halforc_meshy.glb", build="large", chin=-0.10, crown=None, widen=1.0, neckw=1.3,
-                cut=((0.52, -0.12), (-0.44, 0.32)),
+    "orc": dict(ref="meshy-pilot/out/step2/halforc_meshy.glb", build="large", chin=-0.219, size=.27, widen=1.06, neckw=1.15, forms=True,
+                S=(.30, -.29), G=(.14, -.13), B=(-.37, .36),
                 jaw=dict(hinge=(0.02, 0.24), mouth=(0.66, 0.035), angle=7.0),
-                tusks=[dict(a=(0.215, 0.0, 0.50), b=(0.205, 0.21, 0.55), r=(0.038, 0.012)),
-                       dict(a=(0.118, 0.035, None), b=(0.112, 0.105, None), r=(0.016, 0.006))],
-                eye=dict(c=(0.172, 0.370), a=0.074, top=0.025, low=0.024, slant=0.05, iris=0.024),
+                tusks=[dict(a=(0.205, 0.0, 0.50), c=(0.232, 0.11, 0.57), b=(0.212, 0.215, 0.555), r=(0.046,), profile=2.2, cut=1.5),
+                       dict(a=(0.118, 0.035, None), c=(0.12, 0.07, None), b=(0.112, 0.108, None), r=(0.017,), profile=1.8, cut=1.6)],
+                eye=dict(c=(0.160, 0.372), a=0.080, top=0.025, low=0.024, slant=0.05, iris=0.024),
                 brow=dict(pts=[(0.085, 0.405), (0.17, 0.432), (0.262, 0.445)], w=0.034),
-                mouth=dict(pts=[(0.0, 0.072), (0.07, 0.075), (0.14, 0.066)], w=0.012, lip=0.0)),
+                mouth=dict(pts=[(0.0, 0.066), (0.07, 0.07), (0.14, 0.062)], w=0.012, lip=0.0)),
+    "elf": dict(ref="meshy-heads/out/elf/elf_meshy.glb", build="medium", chin=-0.107, size=.26, widen=1.0, forms=True,
+                S=(.22, -.10), G=(.10, .05), B=(-.30, .26),
+                eye=dict(c=(0.156, 0.437), a=0.085, top=0.022, low=0.02, slant=0.07, iris=0.024),
+                brow=dict(pts=[(0.07, 0.49), (0.16, 0.505), (0.25, 0.49)], w=0.024),
+                mouth=dict(pts=[(0.0, 0.113), (0.06, 0.115), (0.12, 0.11)], w=0.010, lip=0.022)),
+    "halfelf": dict(ref="meshy-heads/out/halfelf/halfelf_meshy.glb", build="medium", chin=-0.035, size=.26, widen=1.04, forms=True,
+                    S=(.24, -.035), G=(.11, .07), B=(-.30, .25),
+                    eye=dict(c=(0.141, 0.48), a=0.072, top=0.024, low=0.02, slant=0.03, iris=0.023),
+                    brow=dict(pts=[(0.07, 0.515), (0.15, 0.535), (0.23, 0.525)], w=0.025),
+                    mouth=dict(pts=[(0.0, 0.18), (0.06, 0.182), (0.115, 0.179)], w=0.011, lip=0.022)),
+    "dwarf": dict(ref="meshy-heads/out/dwarf/dwarf_meshy.glb", build="dwarf", chin=-0.206, size=.255, widen=1.04, forms=True,
+                  S=(.36, -.21), G=(.11, -.075), B=(-.42, .12),
+                  eye=dict(c=(0.176, 0.452), a=0.078, top=0.022, low=0.02, slant=0.0, iris=0.024),
+                  brow=dict(pts=[(0.08, 0.52), (0.17, 0.535), (0.26, 0.525)], w=0.03),
+                  mouth=dict(pts=[(0.0, 0.124), (0.09, 0.126), (0.17, 0.12)], w=0.012, lip=0.03)),
+    "halfling": dict(ref="meshy-heads/out/halfling/halfling_meshy.glb", build="small", chin=-0.18, size=.215, widen=1.02, neckw=1.2, forms=True,
+                     S=(.29, -.18), G=(.14, -.09), B=(-.38, .12),
+                     eye=dict(c=(0.183, 0.39), a=0.095, top=0.038, low=0.025, slant=0.0, iris=0.034),
+                     brow=dict(pts=[(0.07, 0.50), (0.17, 0.53), (0.29, 0.49)], w=0.03),
+                     mouth=dict(pts=[(0.0, 0.092), (0.08, 0.094), (0.15, 0.09)], w=0.011, lip=0.028)),
+    "gnome": dict(ref="meshy-heads/out/gnome/gnome_meshy.glb", build="small", chin=-0.274, size=.227, widen=1.02, neckw=1.2, forms=True,
+                  S=(.20, -.205), G=(.04, -.05), B=(-.43, .12), under=[(.47, -.275), (.36, -.235), (.26, -.195), (.16, -.155), (.09, -.11)],
+                  eye=dict(c=(0.187, 0.415), a=0.088, top=0.033, low=0.03, slant=0.0, iris=0.032),
+                  brow=dict(pts=[(0.09, 0.50), (0.18, 0.515), (0.27, 0.505)], w=0.026),
+                  mouth=dict(pts=[(0.0, 0.039), (0.08, 0.041), (0.155, 0.04)], w=0.011, lip=0.024)),
+    "tiefling": dict(ref="meshy-heads/out/tiefling/tiefling_meshy.glb", build="medium", chin=-0.13, crown=.833, size=.255, widen=1.0, forms=True,
+                     S=(.23, -.13), G=(.10, .04), B=(-.29, .25),
+                     eye=dict(c=(0.147, 0.397), a=0.067, top=0.017, low=0.016, slant=0.05, iris=0.02),
+                     brow=dict(pts=[(0.06, 0.44), (0.15, 0.465), (0.24, 0.45)], w=0.024),
+                     mouth=dict(pts=[(0.0, 0.108), (0.06, 0.11), (0.12, 0.107)], w=0.010, lip=0.022)),
+    "dragonborn": dict(ref="meshy-pilot/out/step2/dragonborn_meshy.glb", build="large", chin=0.295, size=.27, widen=1.0, neckw=1.15, forms=True, dragon=True,
+                       smooth_all=100, coarse=.003, remesh=.0014,
+                       S=(.30, .29), G=(.06, .27), B=(-.40, .55), under=[(.60, .305), (.45, .30), (.30, .295), (.18, .285)],
+                       eye=dict(c=(0.19, 0.716), a=0.04, top=0.016, low=0.014, slant=0.0, iris=0.012),
+                       brow=None, mouth=None,
+                       # (the reference's scales are smoothed away; its brow ridges are built again over the eyes, rising back to the crown)
+                       forms_add=[dict(path=[(.17, .75, .36), (.2, .765, .30), (.21, .785, .23), (.2, .81, .15), (.17, .84, .06)], radii=[.04, .06, .07, .065, .045],
+                                       heights=[.01, .035, .045, .04, .015])],
+                       # (its eyes sit at the sides of its head under the brow ridges, out of the face map's front view: a yellow almond half
+                       # sunk into the surface, a slit pupil on it; the mouth's seam along the upper jaw's edge; the nostrils)
+                       cones=[dict(path=[(.2, .706, .33), (.2, .716, .29), (.2, .72, .25), (.2, .714, .21)], radii=[.004, .016, .015, .004],
+                                   color="DRAGON_EYE", snap=-.0012, side=.0001),
+                              dict(path=[(.2, .698, .272), (.2, .716, .274), (.2, .734, .272)], radii=[.0015, .0045, .0015], color="EYE", snap=.0035, side=.0001),
+                              dict(path=[(.06, .375, .62), (.1, .37, .56), (.15, .365, .48), (.19, .365, .38), (.21, .37, .28), (.22, .38, .18), (.22, .40, .11), (.21, .42, .06)],
+                                   radii=[.008, .011, .011, .011, .011, .011, .009, .005], color="MOUTH", snap=-.0012, side=.0001),
+                              # teeth hanging over the lower jaw from the upper's edge, as the reference's
+                              *[dict(path=[(x_, .372, z_), (x_, .35, z_ + .004), (x_, .326, z_ + .006)], radii=[.016, .011, .0], color="IVORY", snap=-.003, side=.0001)
+                                for x_, z_ in ((.12, .54), (.16, .46), (.19, .38), (.205, .30), (.215, .22))],
+                              dict(path=[(.06, .57, .6), (.07, .58, .6), (.068, .59, .6)], radii=[.003, .008, .003], color="MOUTH", snap=-.0012, front=.0001)]),
 }
 
 
-def build_of(name):
-    """The kit build a head is worn on, with its neck's width (`neckw`: the head file's neck and the outfits' collar round it)."""
-    build = kit.build_of(MESHY[name]["build"], False)
+def jawline(m):
+    """The profile under which the bust is neck and clothes: from under the chin (a little under its lowest point `S`) back along the
+    jaw's lower border to its angle `G`, up to the base of the skull `B`, then straight back; (z, y) points."""
+    (sz, sy), (gz, gy), (bz, by) = m["S"], m["G"], m["B"]
+    if m.get("under"):
+        # (a jaw whose underside is no straight line, a gnome's long chin: the points along it, from the chin's tip back, just under it)
+        pts = [(z, y - .012) for z, y in m["under"]]
+        return [(pts[0][0] + .6, pts[0][1])] + pts + [(gz, gy - .025), (bz, by - .02), (bz - .6, by - .02)]
+    return [(sz + .6, sy - .012), (sz, sy - .012), (gz, gy - .025), (bz, by - .02), (bz - .6, by - .02)]
+
+
+def build_of(name, kind=None):
+    """The kit build a head is worn on (or one of its kinds: slim, sturdy, muscular), with its neck's width (`neckw`: the head file's neck
+    and the outfits' collar round it)."""
+    build = kit.build_of(MESHY[name]["build"] + (f"_{kind}" if kind else ""), False)
     if MESHY[name].get("neckw"):
         build["head_neckw"] = MESHY[name]["neckw"]
     if MESHY[name].get("forms"):
@@ -81,46 +145,155 @@ def figure_of(name):
     return F.Figure(build_of(name))
 
 
-def place(name, fig):
-    """The reference's measures and where they go: a function from reference points (x, y, z) to model units."""
-    m = MESHY[name]
+def place(fig):
+    """Where a head goes on its build: the kit's chin's height, the middle's x, and where the back of the kit's skull is (its head block's
+    middle less 0.45 of its height: the depth of the kit's skulls)."""
     H = fig.rig.p("Head")
-    n = fig.hn
-    return dict(kit_chin=float(H[1] - .03), kit_h=float(n * F.V), kit_x=float(H[0]), kit_z=float(H[2] + .012))
+    return dict(kit_chin=float(H[1] - .03), kit_h=float(fig.hn * F.V), kit_x=float(H[0]), kit_back=float(H[2] + .012 - .45 * fig.hn * F.V))
 
 
-def neck_rings(fig):
+NECK_LEAN = .012                 # how far the neck's top leans forward of the kit's own column, under the jaw (model units)
+
+
+def neck_rings(fig, size, lift=0.0, lean=NECK_LEAN):
     """The kit's neck (`Figure.neck_line`) as rings: height, middle's depth, half width, half depth (model units), from inside the torso up
-    under the skull (a little higher than the kit's own: the cut under the back of the skull is higher than the voxel neck's top)."""
+    into the skull. Under the chin it is the kit's own (the torso's top is shaped round it); from the torso's top up it leans forward by
+    `lean` (a neck carries the head forward of its foot), and inside the skull it narrows so it stays inside."""
     nl = fig.neck_line()
-    top = nl["yt"] + .25 * fig.hn * F.V
+    rig = fig.rig
+    join = float(rig.p("neck")[1] + F.TRAP * F.V + .004)             # (just over the torso's top: the bust is cut here)
+    chin = nl["yh"] + lift
+    top = chin + .32 * size
     out = []
-    for y in np.linspace(nl["yb"], top, 24):
+    for y in np.concatenate([np.linspace(nl["yb"], join, 4), np.linspace(join, top, 28)[1:]]):
         w, d = nl["r"](min(y, nl["yt"]))
-        f = 1 - .4 * min(1.0, max(0.0, (y - nl["yh"]) / (top - nl["yh"])))     # (narrower inside the skull, so it stays inside it)
-        out.append([float(y), float(nl["z"](min(y, nl["yt"]))), float(w * F.V * f), float(d * F.V * f)])
-    return dict(x=float(nl["x"]), rings=out)
+        f = 1 - .35 * min(1.0, max(0.0, (y - chin) / (top - chin)))
+        u = min(1.0, max(0.0, (y - join) / max(chin - join, 1e-6)))
+        out.append([float(y), float(nl["z"](min(y, nl["yt"])) + lean * u * u * (3 - 2 * u)), float(w * F.V * f), float(d * F.V * f)])
+    return dict(x=float(nl["x"]), rings=out, join=join)
 
 
-def face_spec(name, fig, s, chin_m):
+def face_spec_kit(job, to_kit):
     """The face map's spec (smooth.py `face_split` / `face_paint` read `n`, `V`, `o`, `race`; the landmarks in cells: u sideways from the
-    middle, v up from the chin)."""
-    m = MESHY[name]
-    n = fig.hn
-    H = fig.rig.p("Head")
-    wid = m.get("widen", 1.0)
+    kit head's middle, v up from the kit's chin), the reference's landmarks carried to the model by `to_kit`."""
+    pl = job["place"]
+    n = job["hn"]
+    o = [pl["kit_x"] - n * F.V / 2, pl["kit_chin"]]
 
-    def cu(x):
-        return x * s * wid / F.V
-
-    def cv(y):
-        return (y - chin_m) * s / F.V
-    e = m["eye"]
-    face = dict(n=n, V=F.V, o=[float(H[0] - n * F.V / 2), float(H[1] - .03)], fem=False, race="meshy_" + name,
-                eye=dict(u=cu(e["c"][0]), v=cv(e["c"][1]), a=cu(e["a"]), top=e["top"] * s / F.V, low=e["low"] * s / F.V, slant=e["slant"], iris=e["iris"] * s / F.V),
-                brow=dict(pts=[(cu(x), cv(y)) for x, y in m["brow"]["pts"]], w=m["brow"]["w"] * s / F.V),
-                mouth=dict(pts=[(cu(x), cv(y)) for x, y in m["mouth"]["pts"]], w=m["mouth"]["w"] * s / F.V, lip=m["mouth"]["lip"] * s / F.V))
+    def cell(x, y):
+        q = to_kit([x, y, 0.0])[0]
+        return float((q[0] - pl["kit_x"]) / F.V), float((q[1] - o[1]) / F.V)
+    face = dict(n=n, V=F.V, o=o, fem=False, race="dragon" if job.get("dragon") else "meshy_" + job["name"])
+    e = job["eye"]
+    eu, ev = cell(*e["c"])
+    sx = cell(e["c"][0] + e["a"], e["c"][1])[0] - eu
+    sy = cell(e["c"][0], e["c"][1] + 1.0)[1] - ev                  # (cells per reference unit, up)
+    face["eye"] = dict(u=eu, v=ev, a=sx, top=e["top"] * sy, low=e["low"] * sy, slant=e["slant"], iris=e["iris"] * sy)
+    if job.get("brow"):
+        face["brow"] = dict(pts=[cell(x, y) for x, y in job["brow"]["pts"]], w=job["brow"]["w"] * sy)
+    if job.get("mouth"):
+        face["mouth"] = dict(pts=[cell(x, y) for x, y in job["mouth"]["pts"]], w=job["mouth"]["w"] * sy, lip=job["mouth"]["lip"] * sy)
+    if job.get("dragon"):
+        face["zmax"] = job["dragon_zmax"]
     return face
+
+
+# ---------------------------------------------------------------- squaring a reference: its symmetry plane on x = 0, upright
+def read_ref(path):
+    """The reference's vertices and normals (its own units)."""
+    j, b = kitlib.read_glb(path)
+    P, N = [], []
+    for m in j["meshes"]:
+        for p in m["primitives"]:
+            P.append(kitlib.accessor(j, b, p["attributes"]["POSITION"]).astype(np.float64))
+            N.append(kitlib.accessor(j, b, p["attributes"]["NORMAL"]).astype(np.float64) if "NORMAL" in p["attributes"] else np.zeros_like(P[-1]))
+    return np.concatenate(P), np.concatenate(N)
+
+
+def _nearest(q, p, chunk=1500):
+    """Index of the nearest point of `p` for every point of `q` (brute force in chunks: a few thousand points)."""
+    out = np.empty(len(q), np.int64)
+    for s in range(0, len(q), chunk):
+        d = ((q[s:s + chunk, None, :] - p[None, :, :]) ** 2).sum(-1)
+        out[s:s + chunk] = d.argmin(1)
+    return out
+
+
+def _kabsch(a, b):
+    """The rotation and shift moving points `a` onto `b` (least squares)."""
+    ca, cb = a.mean(0), b.mean(0)
+    u, _, vt = np.linalg.svd((a - ca).T @ (b - cb))
+    d = np.sign(np.linalg.det(vt.T @ u.T))
+    r = vt.T @ np.diag([1, 1, d]) @ u.T
+    return r, cb - r @ ca
+
+
+def _rot_x(deg):
+    a = np.radians(deg)
+    return np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+
+
+def square(name, cache=None):
+    """How a reference head is turned so it is square: its plane of symmetry (found by fitting the head to its own mirror image, ears, eyes
+    and all) made the plane x = 0 (no yaw, no roll), then pitched by the entry's `pitch` (degrees, nose up > 0) about the x axis through the
+    point `o`. Returns {R, o, o2, residual}: a point p of the reference goes to R (p - o) + o2 (o2 is o with x = 0)."""
+    m = MESHY[name]
+    if cache and os.path.exists(cache):
+        sq = json.load(open(cache))
+        if sq.get("ref") == m["ref"] and sq.get("sym") == m.get("sym"):
+            return _with_pitch(sq, m.get("pitch", 0.0))
+    P, _ = read_ref(f"{refs()}/{m['ref']}")
+    chin, crown = m["chin"], float(P[:, 1].max()) if m.get("crown") is None else m["crown"]
+    lo, hi = m.get("sym", (chin + .02, crown))
+    rng = np.random.default_rng(7)
+    head = P[(P[:, 1] > lo) & (P[:, 1] < hi)]
+    pts = head[rng.choice(len(head), min(6000, len(head)), replace=False)]
+    mir = pts * np.array([-1.0, 1, 1])
+    r, t = np.eye(3), np.zeros(3)
+    for it in range(40):
+        q = mir @ r.T + t
+        nn = _nearest(q, pts)
+        d = np.linalg.norm(q - pts[nn], axis=1)
+        keep = d < np.quantile(d, .85)
+        r2, t2 = _kabsch(q[keep], pts[nn][keep])
+        r, t = r2 @ r, r2 @ t + t2
+        if np.degrees(np.arccos(np.clip((np.trace(r2) - 1) / 2, -1, 1))) < 1e-3 and np.linalg.norm(t2) < 1e-6:
+            break
+    L = r @ np.diag([-1.0, 1, 1])                        # the whole improper map: p -> L p + t, a mirror in the plane of symmetry
+    w, v = np.linalg.eig(L)
+    n = np.real(v[:, np.argmin(np.abs(w + 1))])
+    n /= np.linalg.norm(n)
+    if n[0] < 0:
+        n = -n
+    o = ((pts + pts @ L.T + t) / 2).mean(0)
+    o = o - n * ((o - ((pts + pts @ L.T + t) / 2)) @ n).mean()
+    # the rotation taking n to +x by the shortest way
+    ax = np.cross(n, [1.0, 0, 0])
+    s, c = np.linalg.norm(ax), n[0]
+    if s < 1e-12:
+        R = np.eye(3)
+    else:
+        ax /= s
+        K_ = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+        R = np.eye(3) + s * K_ + (1 - c) * K_ @ K_
+    yaw = float(np.degrees(np.arctan2(-n[2], n[0])))
+    roll = float(np.degrees(np.arctan2(n[1], n[0])))
+    sq = dict(ref=m["ref"], sym=m.get("sym"), R0=R.tolist(), o=o.tolist(), normal=n.tolist(), yaw=yaw, roll=roll,
+              icp_rms=float(np.sqrt((d[keep] ** 2).mean())), crown=crown)
+    if cache:
+        json.dump(sq, open(cache, "w"), indent=1)
+    return _with_pitch(sq, m.get("pitch", 0.0))
+
+
+def _with_pitch(sq, pitch):
+    o = np.array(sq["o"])
+    R = _rot_x(pitch) @ np.array(sq["R0"])
+    return dict(sq, R=R.tolist(), o2=[0.0, float(o[1]), float(o[2])], pitch=pitch)
+
+
+def squared(P, sq):
+    """Points of the reference in the squared frame."""
+    return (np.asarray(P, float) - np.array(sq["o"])) @ np.array(sq["R"]).T + np.array(sq["o2"])
 
 
 # ---------------------------------------------------------------- the face map (face.py's strokes, at the reference's landmarks)
@@ -133,6 +306,8 @@ def make_face_map(spec):
     vs = FM.V_MAX - (np.arange(ny) + .5) / FM.PPU
     U, V = np.meshgrid(us, vs)
     lab = np.zeros(U.shape, np.uint8)
+    if spec.get("race") == "dragon":
+        return lab, us, vs              # (a dragon's eyes sit at the sides of its head: they are shapes of their own, `cones`)
     e, b, mo = spec["eye"], spec["brow"], spec["mouth"]
     # the mouth: the lower lip a shade darker under the line, the line itself thin, tapering to the corners
     pts = [(-u, v) for u, v in reversed(mo["pts"][1:])] + list(mo["pts"])
@@ -332,10 +507,15 @@ def build_head(name, out):
     fig.body(tusks=False).export(rigfile, check=False)
     ctx = f"{out}/.meshy/{name}_ctx.glb"
     fig.outfit("clothes").export(ctx, check=False)
-    pl = place(name, fig)
-    job = dict(name=name, ref=f"{refs()}/{m['ref']}", out=f"{out}/models/{name}.glb", rig=rigfile, context=[ctx], neck=neck_rings(fig), place=pl,
-               chin=m["chin"], crown=m.get("crown"), widen=m.get("widen", 1.0), cut=m["cut"], blend=m.get("blend", .03), jaw=m.get("jaw"), tusks=m.get("tusks", []),
-               remesh=REMESH, faces=FACES, kit=HERE, steps=f"{out}/.meshy/{name}_steps")
+    pl = place(fig)
+    size, lift = m["size"], m.get("lift", 0.0)
+    job = dict(name=name, ref=f"{refs()}/{m['ref']}", out=f"{out}/models/{name}.glb", rig=rigfile, context=[ctx], hn=fig.hn, place=pl,
+               square=square(name, cache=f"{out}/.meshy/{name}_square.json"), jawline=jawline(m),
+               neck=neck_rings(fig, size, lift, m.get("lean", NECK_LEAN)), chin=m["chin"], crown=m.get("crown"), size=size, widen=m.get("widen", 1.0),
+               lift=lift, dz=m.get("dz", 0.0), cut=m.get("cut", .002), fillet=m.get("fillet", .02), fillet_it=m.get("fillet_it", 60), tuck=m.get("tuck", 2.0), loft_top=m.get("loft_top", 1.0), loft_bottom=m.get("loft_bottom", 1.0),
+               weights=m.get("weights", dict(below=.075, above=.02)), jaw=m.get("jaw"), tusks=m.get("tusks", []), cones=m.get("cones", []),
+               eye=m["eye"], brow=m.get("brow"), mouth=m.get("mouth"), dragon=m.get("dragon", False), dragon_zmax=m.get("zmax", 9.0),
+               smooth_all=m.get("smooth_all", 0), coarse=m.get("coarse", .003), forms=m.get("forms_add", []), smooth_after=m.get("smooth_after", 6), remesh=m.get("remesh", REMESH), faces=FACES, kit=HERE, steps=f"{out}/.meshy/{name}_steps")
     jp = f"{out}/.meshy/{name}.json"
     json.dump(job, open(jp, "w"), indent=1)
     done = subprocess.run([blender(), "-b", "--factory-startup", "-P", f"{HERE}/meshyhead_bl.py", "--", jp], capture_output=True, text=True)
@@ -354,7 +534,7 @@ def build_head(name, out):
     return info
 
 
-PIECES = [("hair", "short"), ("hair", "long"), ("hair", "ponytail"), ("beard", "short"), ("headwear", "helmet"), ("headwear", "hood")]
+PIECES = [("hair", "short"), ("hair", "long"), ("hair", "ponytail"), ("beard", "short"), ("beard", "long"), ("headwear", "helmet"), ("headwear", "hood")]
 
 
 def piece_id(name, kind, style):
@@ -362,11 +542,12 @@ def piece_id(name, kind, style):
 
 
 def landmarks(name, info):
-    """The rows the piece code asks for (cells up from the chin): the eyes', the mouth's, and the ears' (hair hangs straight below it)."""
+    """The rows the piece code asks for (cells up from the kit's chin): the eyes', the mouth's, and the ears' (hair hangs straight below it)."""
     m = MESHY[name]
-    s = info["scale"]
-    return dict(eye_row=round((m["eye"]["c"][1] - info["chin"]) * s / F.V - 1), mouth_row=round((m["mouth"]["pts"][0][1] - info["chin"]) * s / F.V),
-                ear_row=round(.45 * F.Figure(kit.build_of(m["build"], False)).hn))
+    t = info["to_kit"]
+    row = lambda y: (y - t["chin"]) * t["s"] / F.V + (t["kit_chin"] - info["place"]["kit_chin"]) / F.V
+    mouth = m["mouth"]["pts"][0][1] if m.get("mouth") else m["eye"]["c"][1] - .3
+    return dict(eye_row=round(row(m["eye"]["c"][1]) - 1), mouth_row=round(row(mouth)), ear_row=round(.45 * figure_of(name).hn))
 
 
 def build_pieces(name, out, info, only=None):
@@ -404,17 +585,20 @@ def build_pieces(name, out, info, only=None):
 OUTFITS = ("clothes", "leather_armor")
 
 
-def build_outfits(name, out, styles=OUTFITS):
+def build_outfits(name, out, styles=OUTFITS, kind=None):
     """The outfits of the head's build again (the pilot's): their collar round this head's neck (`neckw`) and, with `forms`, limbs that are
     no tubes; smoothed and shaded as build.py does (against the new plain head)."""
     m = MESHY[name]
-    fig = F.Figure(build_of(name))
-    t = kit.tag(m["build"], False)
+    fig = F.Figure(build_of(name, kind))
+    t = kit.tag(m["build"] + (f"_{kind}" if kind else ""), False)
+    ctx = f"{out}/.meshy/{name}_plain.glb"
+    if not os.path.exists(ctx):
+        ctx = f"{out}/models/{name}.glb"
     jobs = []
     for st in styles:
         path = f"{out}/models/kit_{st}_{t}.glb"
         fig.outfit(st).export(path, check=False)
-        jobs.append(dict(file=path, mode="body", head="", scale=float(F.R / F.R0), faces=8000, context=[f"{out}/.meshy/{name}_plain.glb"]))
+        jobs.append(dict(file=path, mode="body", head="", scale=float(F.R / F.R0), faces=8000, context=[ctx]))
     jp = f"{out}/.meshy/{name}_outfits.json"
     json.dump(jobs, open(jp, "w"))
     done = subprocess.run([blender(), "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", jp], capture_output=True, text=True)
@@ -433,10 +617,16 @@ def build_outfits(name, out, styles=OUTFITS):
 if __name__ == "__main__":
     args = sys.argv[1:]
     out = args[args.index("--out") + 1]
-    names = [a for k, a in enumerate(args) if not a.startswith("--") and args[k - 1] != "--out"] or list(MESHY)
+    names = [a for k, a in enumerate(args) if not a.startswith("--") and args[k - 1] not in ("--out", "--kind", "--only")] or list(MESHY)
     for nm in names:
+        if "--outfits-only" in args:
+            kind = args[args.index("--kind") + 1] if "--kind" in args else None
+            json.dump(build_outfits(nm, out, kind=kind), open(f"{out}/.meshy/{nm}_outfits_info{'_' + kind if kind else ''}.json", "w"), indent=1)
+            continue
         info = build_head(nm, out) if "--pieces-only" not in args else json.load(open(f"{out}/.meshy/{nm}_info.json"))
         if "--head-only" not in args:
-            json.dump(build_pieces(nm, out, info), open(f"{out}/.meshy/{nm}_pieces_info.json", "w"), indent=1)
+            only = args[args.index("--only") + 1].split(",") if "--only" in args else None
+            json.dump(build_pieces(nm, out, info, [piece_id(nm, *o.split(":")) for o in only] if only else None), open(f"{out}/.meshy/{nm}_pieces_info.json", "w"), indent=1)
         if "--outfits" in args:
-            json.dump(build_outfits(nm, out), open(f"{out}/.meshy/{nm}_outfits_info.json", "w"), indent=1)
+            kind = args[args.index("--kind") + 1] if "--kind" in args else None
+            json.dump(build_outfits(nm, out, kind=kind), open(f"{out}/.meshy/{nm}_outfits_info{'_' + kind if kind else ''}.json", "w"), indent=1)

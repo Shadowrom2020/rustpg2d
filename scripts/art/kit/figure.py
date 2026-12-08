@@ -202,7 +202,7 @@ SOLE = LEATHER_DARK
 # (PILOT, a build's `forms`: limbs that are no tubes. A limb's radius along its length (0 = its root), as a share of its width: the upper
 # arm swells at the deltoid and narrows to the elbow, the forearm is thick under the elbow and thin at the wrist, the thigh narrows to the
 # knee, the calf swells and the ankle is slim; the hands are larger, `FORMS_HAND`.)
-FORMS = dict(Arm=[(0, 1.08), (.18, 1.16), (.5, 1.0), (1, .9)], ForeArm=[(0, .98), (.2, 1.06), (1, .76)], UpLeg=[(0, 1.06), (.15, 1.08), (1, .84)],
+FORMS = dict(Arm=[(0, .78), (.1, .98), (.25, 1.05), (.5, 1.0), (1, .9)], ForeArm=[(0, .98), (.2, 1.06), (1, .76)], UpLeg=[(0, 1.06), (.15, 1.08), (1, .84)],
              Leg=[(0, .86), (.25, 1.02), (.45, .96), (.8, .72), (1, .8)])
 FORMS_HAND = 1.18
 
@@ -812,6 +812,8 @@ class Figure:
                 vox[0].cells.pop((i, j, k))
         if self.b.get("female"):
             self.bust(vox[2], dims, fdims, bands=o.get("bands"), zcol=zcol)
+        elif self.b.get("forms"):
+            self.chest_forms(vox[2], t, bands=o.get("bands"), zcol=zcol)
         blocks = list(vox)
         if o.get("skirt"):
             blocks.append(self.skirt(o["skirt"], o.get("hem")))
@@ -853,6 +855,31 @@ class Figure:
         for v in blocks:
             v.emit(m)
         return m
+
+    def chest_forms(self, v, t, bands, zcol):
+        """(PILOT, a build's `forms`) A man's chest and back: the two flat masses of the chest muscles over the upper ribs, their lower
+        edges a soft shelf, and the shoulder blades on the upper back; a little stronger on a build with more `chest`."""
+        n, sec = t["n"], t["sec"]
+        k = 1 + (self.b.get("chest", 1.0) - 1) * .8
+        for (jc, sx, rx, ry, rz, out, back) in ((.76, .24, 5.4, 2.9, 3.8, .75, False), (.72, .25, 3.6, 4.6, 3.0, .6, True)):
+            j0 = rnd(jc * n)
+            ci0, a, kb, kf, p = sec[j0]
+            depth = out * k
+            cz = (kb - depth + rz) if back else (kf + depth - rz)
+            for sg in (-1, 1):
+                ci = ci0 + sg * a * 2 * sx - .5
+                for j in range(int(j0 - ry) - 1, int(j0 + ry) + 2):
+                    if not (0 <= j < n):
+                        continue
+                    col = zcol[2]
+                    if bands and col == bands[0] and (j // u(1)) % 2:
+                        col = bands[1]
+                    # (flat above, a clear lower edge: the mass is a half ellipsoid hanging from its top)
+                    dy = (j - j0) / ry
+                    for i in range(int(ci - rx) - 1, int(ci + rx) + 2):
+                        for kk in range(int(cz - rz) - 1, int(cz + rz) + 2):
+                            if ((i + .5 - ci) / rx) ** 2 + (dy * (1.0 if dy < 0 else .7)) ** 2 + ((kk + .5 - cz) / rz) ** 2 <= 1.0 and (i, j, kk) not in v.cells:
+                                v.set(i, j, kk, col)
 
     def bust(self, v, dims, fdims, bands, zcol):
         """A woman's bust (study round 2): two rounded forms on the front of the upper chest, in the garment's colour of their row (the

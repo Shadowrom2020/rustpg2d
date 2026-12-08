@@ -29,7 +29,7 @@ own, both are released as 0.40.0.
   (`kit_hair_short_hero`, `kit_hood_tiefling_f`…), and the outfits were built again with their collars round
   the new necks. Half-elves and gnomes have heads of their own now (the `halfelf` and `gnome` bodies in four
   builds; they used the elf's and the halfling's). A tiefling's horns are dark brown, darker at the tips, in
-  colours no skin choice changes. Library content.
+  colours no skin choice changes. Library content: the starter library grows from 396 MB to 454 MB (627 figure files).
 - **The creator's *Body* row is translated** (the body's name in the game's language; the bodies a race
   offers are collected for translation).
 - **Known:** the tailed races (tiefling, dragonborn) have no tail on the new heads (planned for 0.41.0);

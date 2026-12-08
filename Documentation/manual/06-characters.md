@@ -193,8 +193,9 @@ flat colours that colour features change):
   660 small files in 7 MB, drawn on the ground and in the hands
   ([Database › Items](05-database.md#items)).
 
-The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
+The 108 figures of the cast are definitions over these: a baker is the human head with an apron,
+a baker's hat, a short beard and pale clothing. Together (since 0.40, with the builds and the pieces of
+every playable head) 627 files in 236 MB that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
 prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.

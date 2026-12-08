@@ -37,7 +37,7 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         open unless RUSTPG_FOLDER_PROJECTS=1), files.rs (settings = <config>/editor.ron, recent, the bundled
                         example of packaged R(ust)PG = packed into ~/rustpg/example_project.rpgproject), repo_mode.rs (repository
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
-                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte), srd_import.rs (the SRD 5.1 import from a
+                        tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte), srd_import.rs (the SRD 5.1 import from a
                         5e-database checkout, pinned SRD_COMMIT: races, subraces, traits, choices, the 334 monsters as library characters
                         (import_monsters; update_monsters_in = the example's), backgrounds, the 12 classes (import_classes: feature_effects
                         maps feature indexes to effects, starting equipment to library items); run by hand as the example

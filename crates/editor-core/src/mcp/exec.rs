@@ -32,6 +32,8 @@ pub enum Reply {
     TextImages(String, Vec<Vec<u8>>),
     /// A play-test the agent thread runs (the game process), see `play.rs`.
     PlayPlan(Box<super::play::PlayPlan>),
+    /// A figure kit build the agent thread runs (minutes), see `kit.rs`.
+    KitPlan(Box<super::kit::KitPlan>),
     /// A screenshot taken once the next frame is drawn.
     Shot(ShotSpec),
 }

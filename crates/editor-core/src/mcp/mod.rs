@@ -18,6 +18,7 @@ pub mod exec_defs;
 pub mod exec_maps;
 pub mod exec_packs;
 pub mod grid;
+pub mod kit;
 pub mod patch;
 pub mod play;
 pub mod server;
@@ -299,6 +300,13 @@ impl Workspace {
                     let finish = std::sync::Arc::new(Finish::default());
                     plan.finish = Some(finish.clone());
                     let _ = req.reply.send(Ok(exec::Reply::PlayPlan(plan)));
+                    self.mcp.log_call_going_on(tool, req.summary, true, req.started, Some(finish));
+                }
+                // (The kit builds on the server's thread too; taking it is a call of its own.)
+                Ok(exec::Reply::KitPlan(mut plan)) => {
+                    let finish = std::sync::Arc::new(Finish::default());
+                    plan.finish = Some(finish.clone());
+                    let _ = req.reply.send(Ok(exec::Reply::KitPlan(plan)));
                     self.mcp.log_call_going_on(tool, req.summary, true, req.started, Some(finish));
                 }
                 result => {

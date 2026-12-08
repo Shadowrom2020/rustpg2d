@@ -59,6 +59,17 @@ impl Handler {
                 }
                 Ok(result)
             }
+            Ok(Ok(Ok(Reply::KitPlan(plan)))) => {
+                let finish = plan.finish.clone();
+                let result = match super::kit::run(*plan).await {
+                    Ok(built) => Box::pin(self.run(Call::KitTake(Box::new(built)), "taking the built kit".into())).await?,
+                    Err(e) => CallToolResult::error(vec![ContentBlock::text(e)]),
+                };
+                if let Some(f) = finish {
+                    f.done(started.elapsed(), result.is_error != Some(true));
+                }
+                Ok(result)
+            }
             Ok(Ok(Ok(reply))) => Ok(to_result(reply)),
         }
     }
@@ -80,7 +91,7 @@ pub fn to_result(reply: Reply) -> CallToolResult {
             v.extend(images.iter().map(|png| ContentBlock::image(rustpg_engine::hash::base64(png), "image/png")));
             CallToolResult::success(v)
         }
-        Reply::PlayPlan(_) | Reply::Shot(_) => CallToolResult::error(vec![ContentBlock::text("internal: a deferred reply reached the client unresolved")]),
+        Reply::PlayPlan(_) | Reply::KitPlan(_) | Reply::Shot(_) => CallToolResult::error(vec![ContentBlock::text("internal: a deferred reply reached the client unresolved")]),
     }
 }
 

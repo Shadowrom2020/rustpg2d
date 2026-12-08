@@ -326,6 +326,11 @@ own, both are released as 0.40.0.
   (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
   more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
   ground: false`) it reads a region or a whole map of any size.
+- **`kit_build` waits for the whole build:** the figure kit's build runs beside the editor (the window
+  and other calls go on) with a limit of its own, an hour (`RUSTPG_KIT_TIMEOUT` seconds), and its
+  files are taken into the project when it ends; the editor's agents page shows the call going on.
+  It ran on the editor's main thread, so a build of more than a few figures froze the editor and the
+  agent got *did not answer within 120 s*.
 
 ### Example
 - **A pier and bridges built in 3D:** the harbour's pier stands on piles 12 px over the water, a ramp

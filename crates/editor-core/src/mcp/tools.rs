@@ -851,6 +851,8 @@ macro_rules! mcp_tools {
         pub enum Call {
             $( $pvar, )*
             $( $wvar($wparams), )*
+            /// Takes a finished figure kit build into the project (`kit_build`'s second half, no tool of its own).
+            KitTake(Box<super::kit::KitBuilt>),
         }
 
         impl Call {
@@ -859,6 +861,7 @@ macro_rules! mcp_tools {
                 match self {
                     $( Call::$pvar => stringify!($pname), )*
                     $( Call::$wvar(_) => stringify!($wname), )*
+                    Call::KitTake(_) => "kit_build",
                 }
             }
         }
@@ -887,6 +890,7 @@ macro_rules! mcp_tools {
                 match call {
                     $( Call::$pvar => $pexec, )*
                     $( Call::$wvar($pb) => $wexec, )*
+                    Call::KitTake(built) => $ed.mcp_kit_take(*built),
                 }
             }
         }
@@ -958,7 +962,7 @@ with_params {
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
     #[tool(annotations(read_only_hint = true))]
     model_check: ModelCheck(p: ModelCheckParams) => ed.mcp_model_check(p);
-    /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). Saves.
+    /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). The build runs beside the editor for at most an hour (RUSTPG_KIT_TIMEOUT seconds); the call answers when it is done. Saves.
     #[tool]
     kit_build: KitBuild(p: KitBuildParams) => ed.mcp_kit_build(p);
     /// Animates an unrigged model (an animal, a monster: Meshy rigs only people) with a rig template: the template's skeleton is stretched over the model and its walk, idle, attack and hurt clips play. Also turns the model to face the front and moves single joints. Returns the fitted joints; check the result with a play test or the Models tab. Saves.

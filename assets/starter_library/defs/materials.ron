@@ -342,6 +342,8 @@
         frames: 4,
         fps: 3.0,
         map_kind: Water,
+        detail: "materials/painted/water_ripples.png",
+        detail_size: 3.0,
     ),
     (
         id: "plaza",
@@ -471,6 +473,8 @@
         frames: 4,
         fps: 2.0,
         map_kind: Water,
+        detail: "materials/painted/water_ripples.png",
+        detail_size: 3.0,
     ),
     (
         id: "puddle_floor",
@@ -524,6 +528,8 @@
         scroll: (2.0, 1.0),
         frames: 4,
         fps: 4.0,
+        detail: "materials/painted/lava_ripples.png",
+        detail_size: 4.0,
     ),
     (
         id: "swamp_water",
@@ -540,6 +546,8 @@
         walk: Low,
         frames: 4,
         fps: 2.5,
+        detail: "materials/painted/swamp_water_ripples.png",
+        detail_size: 3.0,
     ),
     (
         id: "waterfall_pool",
@@ -556,6 +564,8 @@
         walk: Low,
         frames: 4,
         fps: 8.0,
+        detail: "materials/painted/waterfall_pool_ripples.png",
+        detail_size: 3.0,
     ),
     (
         id: "mud",
@@ -568,6 +578,7 @@
         walk: Walk,
         step: "step_mud",
         map_kind: Sand,
+        second_texture: "materials/painted/mud_b.png",
     ),
     (
         id: "cave_rock",

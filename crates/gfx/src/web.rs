@@ -154,3 +154,9 @@ pub(crate) fn canvas() -> Option<web_sys::HtmlCanvasElement> {
 pub fn alert(text: &str) {
     let _ = window().alert_with_message(text);
 }
+
+/// Closes the page's window where the browser lets a page do that (a tab opened by a script, or a
+/// headless browser's only page); elsewhere nothing happens (the autoplay's `quit`).
+pub fn close() {
+    let _ = window().close();
+}

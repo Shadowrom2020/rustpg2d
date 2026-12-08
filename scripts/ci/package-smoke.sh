@@ -295,13 +295,14 @@ if want web; then
       script="wait 3; status; shot web; quit"
       query=$("$PY" -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$script")
       # Headless with SwiftShader's WebGL (no graphics card); the console's lines on stderr. The
-      # page never ends by itself: stopped once the picture is in the log, or at the limit.
+      # script's `quit` prints `[autoplay] quit` and closes the page where the browser lets it: the
+      # browser is stopped once that line is in the log (or it ended), or at the limit.
       limit "$LIMIT" "$BROWSER" --headless=new --no-sandbox --no-first-run --no-default-browser-check --user-data-dir="$WORK/browser" \
         --use-angle=swiftshader --enable-unsafe-swiftshader --enable-logging=stderr --v=0 \
         "http://127.0.0.1:$((PORT + 1))/index.html?autoplay=$query" > "$WORK/web-browser.log" 2>&1 &
       browser=$!
       for _ in $(seq 1 "$LIMIT"); do
-        grep -q 'data:image/png;base64,' "$WORK/web-browser.log" 2> /dev/null && break
+        grep -q '\[autoplay\] quit' "$WORK/web-browser.log" 2> /dev/null && break
         kill -0 "$browser" 2> /dev/null || break
         sleep 1
       done
@@ -309,7 +310,8 @@ if want web; then
       wait "$browser" 2> /dev/null
       kill "$server" 2> /dev/null
       wait "$server" 2> /dev/null
-      expect "the web game's title screen (in the browser)" "$(grep -o '\[autoplay\].*' "$WORK/web-browser.log" | tail -1)" "menu=title" || grep -iE 'error|panicked|CONSOLE' "$WORK/web-browser.log" | tail -20
+      expect "the web game's title screen (in the browser)" "$(grep -o '\[autoplay\].*' "$WORK/web-browser.log" | grep -v '^\[autoplay\] quit' | tail -1)" "menu=title" || grep -iE 'error|panicked|CONSOLE' "$WORK/web-browser.log" | tail -20
+      expect "the web game ends on the script's quit" "$(grep -o '\[autoplay\] quit' "$WORK/web-browser.log" | tail -1)" "[autoplay] quit"
       grep -o 'data:image/png;base64,[A-Za-z0-9+/=]*' "$WORK/web-browser.log" | head -1 | cut -d, -f2 > "$WORK/web-shot.b64"
       "$PY" -c 'import base64, sys; open(sys.argv[2], "wb").write(base64.b64decode(open(sys.argv[1]).read().strip()))' "$WORK/web-shot.b64" "$WORK/web-title.png" 2> /dev/null
       picture "the web game's picture" "$WORK/web-title.png"

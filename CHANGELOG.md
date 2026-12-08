@@ -531,7 +531,7 @@ own, both are released as 0.40.0.
 ### Development
 - **The web game ends on the autoplay's `quit`:** it finishes its saves, prints `[autoplay] quit` to the
   browser's console, stops its loop and closes its window where the browser lets a page do that;
-  `package-smoke.sh`'s web check waits for that line (the native game prints it too).
+  `package-smoke.sh`'s web check waits for that line.
 - **`mcp_build` holds out on a busy machine:** it waits for the editor's port three minutes (and says
   at once when the editor ended), connects again while the server doesn't answer, asks the tools that
   change nothing again when the editor was too busy, plays a play-test from the start again when it

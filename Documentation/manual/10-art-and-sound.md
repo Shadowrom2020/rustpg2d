@@ -111,12 +111,14 @@ already in the colour texture (a Meshy model, a painted prop) gets one by a mask
 warm texels (the glass, the flames) into a new texture, black elsewhere, and set it as the
 material's `emissiveTexture` with an `emissiveFactor` of about `0.6` (1 makes the part whiter than it
 was painted). The repository's `scripts/art/props/mark_glow.py` does that (warm texels for fire and
-lamps, `--cool` for crystals, glowing mushrooms or a pale flower; `--mask` writes a picture of what
+lamps, `--cool` for crystals, glowing mushrooms or a pale flower, `--stained` for coloured glass, which
+glows in its own colours at full brightness; `--mask` writes a picture of what
 it marked, to look at first). Import keeps the emissive texture (made smaller like the colour
 texture); the AI agents' `model_info` says whether a model glows. In the starter library the lit
 states glow: street lamp, brazier, candelabrum, dungeon and wall torch, wall lantern, candle ledge,
 campfire, bread oven, forge, hearth and fireplace (lit), the crystals, the glowing mushrooms, the
-moonpetal and the glowing shrine; what is out or off does not.
+moonpetal, the glowing shrine and the stained-glass window (brightest by day, faint at night); what is
+out or off does not.
 
 ## Generate art with Meshy
 

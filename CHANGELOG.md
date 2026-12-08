@@ -364,6 +364,17 @@ own, both are released as 0.40.0.
   agent got *did not answer within 120 s*.
 
 ### Example
+- **The painted world mended:** the ground's painted variants are used: dirt, cobblestone, the
+  forest floor, leaf litter, tall and flower grass, snow and the cave floor mix a second painted
+  picture of themselves in soft patches (the look study's `_b` pictures, those darker than their
+  first picture coloured to match it), so a wide field no longer shows its repeat; the water has its
+  ripple map close up (a detail picture three tiles across), is lighter (open water, and the lake of
+  the mine's depths no longer nearly black) and its shallows turn sage (122, 150, 128) instead of
+  teal; the chapel's stained-glass windows light in their colours at night (their glass lighter and
+  more saturated) and inside glow in them (most by day, a little at night); the plaster, timber
+  frame and grey stone panels of the interiors and the village's east wall show three pictures
+  instead of two (about one panel in five takes the third); the forest's four thin spots outside
+  its paths and clearings have six more trees.
 - **A pier and bridges built in 3D:** the harbour's pier stands on piles 12 px over the water, a ramp
   up from the quay, an end railing, a lamp on it, three bollards in the water beside it (the old
   posts, keeping their ids) and the boat moored there; the forest's bridge over the brook and the
@@ -436,6 +447,14 @@ own, both are released as 0.40.0.
   the water.
 
 ### Starter library
+- **The painted variants and the ripples in use:** the natural ground materials have their painted
+  variant as second texture (mud too), the liquids their ripple maps as a detail picture laid small
+  (water, swamp water, the waterfall pool, lava; dungeon water and the canal the water's); the water
+  is lighter with sage shallows; new props `plaster_panel_thin_c`, `plaster_panel_thin_side_c`,
+  `grey_stone_wall_thin_c`, `grey_stone_wall_thin_side_c`, `timber_frame_thin_c`,
+  `timber_frame_thin_side_c` and `grey_stone_wall_c` (the panels' third pictures); the stained-glass
+  window's models glow in the glass's colours (`mark_glow.py --stained`) and the chapel's window
+  picture is lighter. The library grows by about 12 MB, the example by 11 MB (the variants are 1024 px pictures).
 - **The giant rat and the troll can be seen:** the textures of the giant rat and of Grumbold's troll (`demo_rat`, `demo_troll`) are lighter, with a lighter belly and a lighter rim along the back, so they show in the mine, at night and under a fight's tile marks; the kit troll's skin colour (`troll`, also the ogre) is a lighter grey-green.
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets

@@ -638,7 +638,7 @@ def bodies():
     import figure
     import kit
     out = {}
-    for build in kit.BUILDS:
+    for build in kit.FAMILIES:
         for female in (False, True):
             b = kit.build_of(build, female)
             rig = Rig().proportions(**b.get("rig", {}))
@@ -671,7 +671,7 @@ def write(path):
         channels, samplers = sweep_clip(doc, data, body, stand, out)
         doc["animations"].append({"name": name, "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
     import kit
-    for build in kit.BUILDS:
+    for build in kit.FAMILIES:
         for female in (False, True):
             b = kit.build_of(build, female)
             body = [n["t"] for n in Rig().proportions(**b.get("rig", {})).nodes]

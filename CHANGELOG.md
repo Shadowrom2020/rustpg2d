@@ -8,6 +8,33 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Better heads and body types
+- **Better heads:** the kit's people have new heads (a cranium and a jaw from tables, a nose, lips, a chin,
+  brows, cheeks and ears; eyes, brows and mouth drawn on the finished mesh; a dragon's head as one wedge,
+  tusks as lower canines). Hair, beards, hats and helmets were built again against them. Library content:
+  the starter library's and the example's 1,170 kit files were rebuilt (`scripts/art/kit`); the colour
+  features (skin, lips, hair) still find their colours.
+- **Body types:** every playable body (human, elf, tiefling, dwarf, halfling, half-orc, dragonborn, each
+  for both sexes) exists in three more builds, *slim*, *sturdy* and *muscular*, on the same skeleton and
+  height, with an outfit of every style, and the cloak, built for each. The races list them (`bodies_male`
+  / `bodies_female`: average first), so the character creator's *Body* row offers them by the models'
+  names ("Human (muscular)"); the builds carry the skin colours of their race. Library content.
+- **Builds for the cast:** `cast(..., kind=...)` in the kit gives a figure of the cast a build; the
+  example's smith and town guard are muscular, the female guard, the innkeeper, baker and miller sturdy,
+  the elder, priest and wizard slim.
+- **Heads from sculpted references:** the playable races' heads (human, elf, half-elf, dwarf, halfling,
+  gnome, half-orc, tiefling, dragonborn; men and women) are made from Meshy reference busts
+  (`scripts/art/kit/meshyhead.py`): real faces, jaws and necks on the kit's skeleton, in the kit's colours, so
+  skin and hair colours still apply. Each has its own hair styles, beards and headwear built round it
+  (`kit_hair_short_hero`, `kit_hood_tiefling_f`…), and the outfits were built again with their collars round
+  the new necks. Half-elves and gnomes have heads of their own now (the `halfelf` and `gnome` bodies in four
+  builds; they used the elf's and the halfling's). A tiefling's horns are dark brown, darker at the tips, in
+  colours no skin choice changes. Library content: the starter library grows from 396 MB to 454 MB (627 figure files).
+- **The creator's *Body* row is translated** (the body's name in the game's language; the bodies a race
+  offers are collected for translation).
+- **Known:** the tailed races (tiefling, dragonborn) have no tail on the new heads (planned for 0.41.0);
+  small flaws listed in ROADMAP.md (*Better heads*) are left for a later pass.
+
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw
   the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the

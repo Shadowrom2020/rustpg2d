@@ -783,6 +783,12 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for p in db.models.iter().filter_map(|m| m.part.as_ref()).filter(|p| p.offer) {
         add(&p.label());
     }
+    // The bodies a race offers: their names in the character creator's *Body* row.
+    for id in db.races.iter().flat_map(|r| r.bodies_male.iter().chain(&r.bodies_female)) {
+        if let Some(m) = db.model(id) {
+            add(m.label());
+        }
+    }
     crate::events::walk_db_triggers(db, &mut |site, ts| site_texts(site, ts, add));
 }
 

@@ -48,6 +48,13 @@ replaces them with its own today: a figure imported (*New…* › *3D model* ›
 made with *Generate art*, set as the character's *Model*; what the art's licence must allow is in
 [The asset library › Placeholders](11-asset-library.md#placeholders).
 
+**Builds.** Every playable body of the kit comes in four builds on one skeleton and height: the
+family's average, *slim*, *sturdy* and *muscular* (library content, since 0.40). A race lists them
+in its *Bodies* (average first) and the character creator's *Body* row offers them by the models'
+names; the outfits and the cloak are built for each build, so worn armour and clothes fit every one.
+A character of a project gets a build by a model of that build (`blacksmith`, `guard`: the kit's
+`cast(kind=...)`). A build is a look only.
+
 ### Demo figures
 
 Since 0.37 the starter library has four realistic figures made with Meshy (a modelled, textured
@@ -167,12 +174,17 @@ smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, 
 have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
 flat colours that colour features change):
 
-- **Heads** of the races (human, elf, dwarf, halfling, half-orc, tiefling, dragonborn, goblin,
-  troll, skeleton; men and women where it matters): 19 files.
+- **Heads** of the races: since 0.40 the playable races' (human, elf, half-elf, dwarf, halfling,
+  gnome, half-orc, tiefling, dragonborn, each a man and a woman) are made from sculpted reference
+  heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
+  keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
+  the other monsters' heads are the kit's own voxel heads. Every playable head has its own hair
+  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
+  tailed races (tiefling, dragonborn) show no tail on the new heads yet.
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
   dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
-  a wizard's hat.
+  a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
 - **Cloaks.**
 - **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
   family (potions and vials, scrolls and books, food, coins, gems and
@@ -181,8 +193,9 @@ flat colours that colour features change):
   660 small files in 7 MB, drawn on the ground and in the hands
   ([Database › Items](05-database.md#items)).
 
-The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
+The 108 figures of the cast are definitions over these: a baker is the human head with an apron,
+a baker's hat, a short beard and pale clothing. Together (since 0.40, with the builds and the pieces of
+every playable head) 627 files in 236 MB that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
 prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.

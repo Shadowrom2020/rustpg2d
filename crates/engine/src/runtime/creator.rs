@@ -1545,7 +1545,7 @@ impl Game {
                         Row::Race => (race.as_ref().map_or(String::new(), |r| r.name.clone()), None),
                         Row::Body => {
                             let b = self.creator_body(c);
-                            let label = self.project.db.model(&b).map_or_else(|| b.clone(), |m| m.label().to_string());
+                            let label = self.project.db.model(&b).map_or_else(|| b.clone(), |m| crate::lang::tr(m.label()));
                             (label, None)
                         }
                         Row::Feature(f) => {

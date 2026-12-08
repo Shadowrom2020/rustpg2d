@@ -7,7 +7,8 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
 - the project's armour, clothing, cloaks, helmets and hoods get the style they show when worn
   (`wear`), by the kit's table and, for items without a style, by their slot and name;
 - the library's monsters and animals get the kit's models (`MONSTERS` and `MONSTER_CAST` in kit.py);
-- the small races and the tiefling are pointed at their bodies, and what the kit retired is removed;
+- the small races and the tiefling are pointed at their bodies, and what the kit retired is removed; the playable races get their bodies' builds
+  (`kit.RACE_BUILDS`: `bodies_male: [hero, hero_slim, hero_sturdy, hero_muscular]`);
 - the wares (`wares.py`: what sellers lay out on counters) get their props, scenery drawn from
   the wares' models;
 - every item of `items.py` the project has gets its model (the file, its size, how it is held:
@@ -17,6 +18,7 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   asset library keeps them all);
 - with `--gear-only`, the editor builds only the gear (seconds; the figures and creatures stay
   as they are);
+- with `--no-build`, the kit was built already (a full build takes more than the 120 s the editor answers in: `--build-only` starts it and returns);
 - with `--library`, the models are also sent to the editor's asset library."""
 import json
 import os
@@ -172,7 +174,17 @@ def main():
     info = ed.call("project_info")
     root = re.search(r" at (.+?) \(engine build", info)
     # The editor builds the kit itself and takes everything in one go (or only the gear).
-    print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
+    if "--no-build" in sys.argv:
+        # (The editor answers a call within 120 s: a build of everything takes longer, and goes on after the call gave up. Start it
+        # with `--build-only`, wait for "Saved definitions" in the editor's log, then apply the rest with `--no-build`.)
+        print("the kit was built before")
+    else:
+        try:
+            print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
+        except SystemExit as e:
+            print(f"{e}\nthe build goes on in the editor: wait for it to say 'Saved definitions', then run again with --no-build")
+        if "--build-only" in sys.argv:
+            return
     defs = [dict(id=m[0]) for m in kit.everything()[0]]
     give_wares(ed)
     if root and os.path.exists(f"{root.group(1).strip()}/defs/items.ron"):
@@ -247,6 +259,9 @@ def main():
     for race, (m, f) in kit.RACE_BODIES.items():
         if re.search(rf"(?m)^\W*{race}\b", races):
             ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f], "size": 1.0}})
+    for race, (m, f) in kit.RACE_BUILDS.items():
+        if re.search(rf"(?m)^\W*{race}\b", races):
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.with_builds(m), "bodies_female": kit.with_builds(f)}})
     if "--library" in sys.argv:
         print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
 

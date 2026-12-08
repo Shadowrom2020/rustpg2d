@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # The numbers of a project, taken the same way each time: loading, an idle frame, walking, a
 # fight's round, a map change with its autosave and the first second on a map, from the game's
-# `RUSTPG2D_PERF=1` report (crates/engine/src/perf.rs; Documentation/manual/17-testing.md).
+# `RUSTPG_PERF=1` report (crates/engine/src/perf.rs; Documentation/manual/17-testing.md).
 #
 #   scripts/perf/measure.sh PROJECT OUT.md
 #
 # (Every script starts with `wait 0.1`: the first frame after loading has the loading as its time,
 # which a `wait` would count.) Each scenario runs RUNS times (default 3) on a scratch copy of PROJECT (its saves left out), with
-# RUSTPG2D_VSYNC=0 RUSTPG2D_MUTE=1 and scratch settings; OUT.md gets the medians (and each run's
+# RUSTPG_VSYNC=0 RUSTPG_MUTE=1 and scratch settings; OUT.md gets the medians (and each run's
 # value), the ten slowest models, the systems' milliseconds a frame, and the logs go beside it
 # (OUT.md.d/). The renderer and the build:
 #   BIN=target/release      the binaries (default target/debug)
@@ -16,7 +16,7 @@
 #                           headless Weston (scripts/perf/in-weston.sh): the desktop's compositor
 #                           can't show what a GPU without the display draws
 #   RENDERER=lavapipe       the software renderer, in a container under Xvfb
-#   (The container: docker build -t rustpg2d-perf:local -f scripts/perf/measure.Dockerfile scripts/perf;
+#   (The container: docker build -t rustpg-perf:local -f scripts/perf/measure.Dockerfile scripts/perf;
 #   PERF_IMAGE names another.)
 #   LABEL="debug, NVIDIA"   the column's name (default: BIN and RENDERER)
 # The scenarios' places (defaults: the example; a project with maps/arena.map is the stress
@@ -31,14 +31,14 @@ BIN=$(cd "${BIN:-$ROOT/target/debug}" && pwd)
 RUNS=${RUNS:-3}
 RENDERER=${RENDERER:-gpu}
 LABEL=${LABEL:-$(basename "$BIN") $RENDERER}
-PERF_IMAGE=${PERF_IMAGE:-rustpg2d-perf:local}
+PERF_IMAGE=${PERF_IMAGE:-rustpg-perf:local}
 LOGS="$OUT.d"
 WORK=${WORK:-$ROOT/target/scratch/measure-$$}
 if [ -f "$PROJECT/maps/arena.map" ]; then
   MAP_A=${MAP_A:-start:start} MAP_B=${MAP_B:-outskirts:start} FIGHT_ARGS=${FIGHT_ARGS:---map arena --spawn start}
 else
   # (The forest and the wilds, 1024 x 1024: entering the village would play its intro.)
-  MAP_A=${MAP_A:-forest:west} MAP_B=${MAP_B:-wilds:start} FIGHT_ARGS=${FIGHT_ARGS:---map forest --pos 304,656}
+  MAP_A=${MAP_A:-forest:west} MAP_B=${MAP_B:-wilds:start} FIGHT_ARGS=${FIGHT_ARGS:---map forest --pos 368,496}
 fi
 WALK=${WALK:-hold right 4}
 # SCENARIOS="idle walk fight mapchange" (default all; `idle` alone for loading).
@@ -50,22 +50,22 @@ mkdir -p "$WORK/proj" "$WORK/settings" "$LOGS"
 # game NAME SCRIPT ARGS... : one run, its whole output in $LOGS/NAME.log.
 game() {
   local name=$1 script=$2; shift 2
-  local envs=(RUSTPG2D_PERF=1 RUSTPG2D_VSYNC=0 RUSTPG2D_MUTE=1 RUSTPG2D_SETTINGS_DIR="$WORK/settings" "RUSTPG2D_AUTOPLAY=$script")
+  local envs=(RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR="$WORK/settings" "RUSTPG_AUTOPLAY=$script")
   rm -rf "$WORK/proj/saves" "$WORK/settings"; mkdir -p "$WORK/settings"
   case $RENDERER in
-    gpu) env "${envs[@]}" timeout 600 "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
+    gpu) env "${envs[@]}" timeout 600 "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
     igpu|lavapipe)
       local de=()
       for e in "${envs[@]}"; do de+=(-e "$e"); done
       if [ "$RENDERER" = igpu ]; then
-        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG2D_GFX_INFO=1 -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json \
+        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG_GFX_INFO=1 -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json \
           --device /dev/dri --group-add "$(getent group render | cut -d: -f3)" --group-add "$(getent group video | cut -d: -f3)" \
           -v "$BIN:$BIN:ro" -v "$WORK:$WORK" -v "$ROOT/scripts/perf:/perf:ro" "$PERF_IMAGE" \
-          /perf/in-weston.sh "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
+          /perf/in-weston.sh "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
       else
-        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG2D_ALLOW_SOFTWARE=1 -e RUSTPG2D_GFX_INFO=1 \
+        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG_ALLOW_SOFTWARE=1 -e RUSTPG_GFX_INFO=1 \
           -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json -v "$BIN:$BIN:ro" -v "$WORK:$WORK" "$PERF_IMAGE" \
-          xvfb-run -a -s "-screen 0 1280x720x24" "$BIN/rustpg2d-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
+          xvfb-run -a -s "-screen 0 1280x720x24" "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
       fi ;;
     *) echo "RENDERER is gpu, igpu or lavapipe"; exit 2 ;;
   esac

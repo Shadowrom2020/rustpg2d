@@ -1,12 +1,12 @@
 [package]
-name = "rustpg2d-game"
+name = "rustpg-game"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-rustpg2d-engine.workspace = true
+rustpg-engine.workspace = true
 gfx.workspace = true
 anyhow.workspace = true
 ron.workspace = true

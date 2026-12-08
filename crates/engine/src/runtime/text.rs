@@ -120,7 +120,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
 }
 
 /// The lettering of maps built into the engine: IM FELL English Italic by Igino Marini (SIL Open
-/// Font License 1.1; exported games carry the licence in `rustpg2d-LICENSE.txt`).
+/// Font License 1.1; exported games carry the licence in `rustpg-LICENSE.txt`).
 pub const LETTERING_FONT: &[u8] = include_bytes!("../../fonts/IMFeENit28P.ttf");
 
 /// Loads and installs the fonts `project` uses (the files through `sys`, so packed and web

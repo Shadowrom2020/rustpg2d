@@ -136,7 +136,7 @@ fn roll_credits() {
         srd = "# SRD 5.1\n" + srd;
     }
     set_text("credits_srd", srd);
-    scroll_text("# Emberbrook\nAn example game for R(ust)PG2D\n\n\n# Made with\nR(ust)PG2D, a free engine and editor for 2D role-playing games\n\n\n# Art, characters, sounds and music\nMade for R(ust)PG2D: its example game and starter asset library\n\n\n# Font\nmonogram by Vinícius Menézio (datagoblin), CC0\n\n\n\n# Thank you for playing!\n\n\n{credits_srd}", #{ speed: 45 });
+    scroll_text("# Emberbrook\nAn example game for R(ust)PG\n\n\n# Made with\nR(ust)PG, a free engine and editor for role-playing games\n\n\n# Art, characters, sounds and music\nMade for R(ust)PG: its example game and starter asset library\n\n\n# Font\nmonogram by Vinícius Menézio (datagoblin), CC0\n\n\n\n# Thank you for playing!\n\n\n{credits_srd}", #{ speed: 45 });
 }
 
 // Oswin the town crier calls out the news: a different piece every time he is asked.
@@ -262,12 +262,12 @@ fn restock_from_activity(owner, item, per_day, max) {
 
 // The fisher's catch of the day before (he fishes at dawn and in the afternoon).
 fn restock_catch() {
-    restock_from_activity(SELF, "trout", 3, 8);
+    restock_from_activity(SELF, "trout", 5, 12);
 }
 
 // The baker's apple pies, baked at dawn.
 fn restock_baking() {
-    restock_from_activity(SELF, "apple_pie", 2, 6);
+    restock_from_activity(SELF, "apple_pie", 4, 10);
 }
 
 // The elven herbalist in the Wilds (her Interact trigger) greets the player; her quest (Elven

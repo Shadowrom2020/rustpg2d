@@ -1,4 +1,4 @@
-//! `RUSTPG2D_PERF=1` (the web game: `index.html?perf=1&autoplay=…`): what loading took, step by
+//! `RUSTPG_PERF=1` (the web game: `index.html?perf=1&autoplay=…`): what loading took, step by
 //! step, and where a frame's time goes, system by system, as `[perf]` lines on stderr (the
 //! browser's console in the web game). One fact a line in `key=value` words, so scripts grep
 //! them (`scripts/perf/measure.sh`, `Documentation/manual/17-testing.md`):
@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 const UNREAD: u8 = 2;
 static STATE: AtomicU8 = AtomicU8::new(UNREAD);
 
-/// Whether the report is wanted (`RUSTPG2D_PERF` set and not `0`; the web game's `perf=1`).
+/// Whether the report is wanted (`RUSTPG_PERF` set and not `0`; the web game's `perf=1`).
 pub fn on() -> bool {
     match STATE.load(Ordering::Relaxed) {
         UNREAD => {
@@ -37,7 +37,7 @@ pub fn on() -> bool {
 fn asked() -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::env::var("RUSTPG2D_PERF").is_ok_and(|v| !v.is_empty() && v != "0")
+        std::env::var("RUSTPG_PERF").is_ok_and(|v| !v.is_empty() && v != "0")
     }
     #[cfg(target_arch = "wasm32")]
     {

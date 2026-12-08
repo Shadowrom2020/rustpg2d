@@ -1149,7 +1149,7 @@ impl WorldState {
     /// Fills in text placeholders (dialogs, choices, quest texts):
     /// `{player}` = the player's name, `{his|her}` = the first word for a male player, the
     /// second for a female one, `{name}` = the value of variable `name`, `{key:confirm}` = the key
-    /// or gamepad button of an action (any action id; `interact` = confirm), `{item:coin}` = how
+    /// of an action (any action id; `interact` = confirm), `{item:coin}` = how
     /// many of an item the player has. Anything else in
     /// braces is kept as it is.
     /// The text in the current language (`lang::tr`, looked up before the placeholders are
@@ -1173,8 +1173,8 @@ impl WorldState {
             } else if let Some(item) = inner.strip_prefix("item:") {
                 // {item:coin}: how many the player has.
                 out.push_str(&self.inventory.count(item.trim()).to_string());
-            } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::glyphs::key_text) {
-                // {key:confirm}: the key ("E") or, after gamepad use, the button ("A") for it.
+            } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::hints::key_text) {
+                // {key:confirm}: the key ("E") for it.
                 out.push_str(&key);
             } else if inner.contains('|') && !inner.contains('{') {
                 let mut parts = inner.splitn(2, '|');

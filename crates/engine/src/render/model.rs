@@ -247,6 +247,13 @@ pub struct Cell {
     /// The head bone (the base of the head) in the cell, for portraits.
     pub head: Option<Vec2>,
     pub tips: Vec<(String, Vec2)>,
+    /// Where its hands are (right, left: a little past the wrist, where a grip is), a figure without hands at its
+    /// front at the chest's height (a rat's snout): world pixels from its feet at size 1 (x east, y up, z south).
+    /// What it shoots or casts leaves from there.
+    pub hands: [Vec3; 2],
+    /// Its chest (the spine's upper bone; without one the middle of its body at three fifths of its height), as
+    /// [`Cell::hands`]: where a shot at it goes.
+    pub chest: Vec3,
     /// The part of the cell the figure covers with what it wears and holds (cell pixels): a
     /// person stands in the middle of a roomy frame, a cow fills hers. Thumbnails show this part.
     pub drawn: Rect,
@@ -310,7 +317,7 @@ impl Live {
         px * self.view
     }
 
-    /// Bytes its bones take (`RUSTPG2D_PERF`).
+    /// Bytes its bones take (`RUSTPG_PERF`).
     pub fn bytes(&self) -> usize {
         self.parts.iter().map(|p| p.bones.len() * std::mem::size_of::<Mat4>()).sum::<usize>() + std::mem::size_of::<Live>()
     }
@@ -682,7 +689,7 @@ pub struct Models {
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
 /// map lets go of the models neither it nor the map before needs ([`Models::let_go`]). Two of
 /// the example's maps need 22 to 67 MB, the stress project's 200 x 200 map 98; every model and
-/// item model of the example holds 267 MB, of the stress project 296. `RUSTPG2D_MODELS_MB` sets it
+/// item model of the example holds 267 MB, of the stress project 296. `RUSTPG_MODELS_MB` sets it
 /// for a run (measuring, tests).
 pub const LET_GO_ABOVE_MB: f64 = 192.0;
 
@@ -746,7 +753,7 @@ impl Models {
             m.loaded.entry(d.id.clone()).or_default();
         }
         m.on_demand = db.models.iter().map(|d| d.id.clone()).collect();
-        m.let_go_above = std::env::var("RUSTPG2D_MODELS_MB").ok().and_then(|v| v.parse().ok());
+        m.let_go_above = std::env::var("RUSTPG_MODELS_MB").ok().and_then(|v| v.parse().ok());
         let files = item_files(db);
         for n in &files {
             if let Need::Item(f) = n {
@@ -876,7 +883,7 @@ impl Models {
         (gone.models + gone.items > 0).then_some(gone)
     }
 
-    /// What the loaded models hold, for `RUSTPG2D_PERF`'s memory lines: `models=N items=N
+    /// What the loaded models hold, for `RUSTPG_PERF`'s memory lines: `models=N items=N
     /// cpu_mb=N gpu_mb=N` (their meshes, clips and textures' pictures; the textures made from
     /// them for drawing; estimates).
     pub fn held(&self) -> String {
@@ -1257,14 +1264,14 @@ impl Models {
         format!("{}/{}/{}r/{}/{}d", c.live.len(), c.poses.len(), c.renders, c.renders_total, c.dropped)
     }
 
-    /// Poses made this frame so far (live ones and pictures), and in all (`RUSTPG2D_PERF`: when
+    /// Poses made this frame so far (live ones and pictures), and in all (`RUSTPG_PERF`: when
     /// they stop climbing, everything in view is drawn).
     pub fn made(&self) -> (u32, u64) {
         let c = self.cache.borrow();
         (c.renders + c.live_now, c.renders_total + c.live_made)
     }
 
-    /// The poses for `RUSTPG2D_PERF`: `live=N live_made=N live_kb=N pictures=N pictures_mb=N
+    /// The poses for `RUSTPG_PERF`: `live=N live_made=N live_kb=N pictures=N pictures_mb=N
     /// dropped=N` (live poses kept, made in all, what their bones take; pictures of poses kept,
     /// what they take, let go of).
     pub fn poses_report(&self) -> String {
@@ -1706,6 +1713,7 @@ impl Models {
             scale: l.def.height.max(4.0) / l.height,
             yaw: clip.and_then(|n| l.align.get(&n).copied()).unwrap_or(0.0),
             grounded: l.lowest < l.height * 0.1,
+            parts: l.model.parts.clone(),
         })
     }
 
@@ -2271,6 +2279,8 @@ pub struct StillMesh {
     pub scale: f32,
     pub yaw: f32,
     pub grounded: bool,
+    /// Ranges of `indices` drawn apart ([`Model::parts`]).
+    pub parts: Vec<std::ops::Range<u32>>,
 }
 
 /// A pose rendered for a still picture ([`Models::still`]): its colours without light (alpha:
@@ -2359,6 +2369,9 @@ struct Posed {
     vertices: Vec<Vertex>,
     pieces: Vec<Mesh>,
     held: Vec<(Mesh, String, Vec3)>,
+    /// The hands (right, left) and the chest in the pose's space ([`Cell::hands`], [`Cell::chest`]).
+    hands: [Vec3; 2],
+    chest: Vec3,
     turn: Mat4,
     world: Vec<Mat4>,
     target: Vec3,
@@ -2551,7 +2564,24 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone] });
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
-    Posed { vertices, pieces, held, turn, world, target, parts: live }
+    let (hands, chest) = body_points(l, &world, turn, &vertices, &hands3);
+    Posed { vertices, pieces, held, hands, chest, turn, world, target, parts: live }
+}
+
+/// The hands and the chest of a pose ([`Cell::hands`], [`Cell::chest`]) in its space: `vertices` its body turned,
+/// `hands` the grips found.
+fn body_points(l: &Loaded, world: &[Mat4], turn: Mat4, vertices: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2]) -> ([Vec3; 2], Vec3) {
+    let (lo, hi) = vertices.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), v| (lo.min(v.position), hi.max(v.position)));
+    let (lo, hi) = if lo.x <= hi.x { (lo, hi) } else { (Vec3::ZERO, Vec3::Y * l.height) };
+    let chest = match l.back.and_then(|b| world.get(b.node)) {
+        Some(m) => turn.transform_point3(m.w_axis.truncate()),
+        None => vec3((lo.x + hi.x) / 2.0, lo.y + (hi.y - lo.y) * 0.6, (lo.z + hi.z) / 2.0),
+    };
+    // (No hands: in front of the chest, as far as the body reaches that way.)
+    let front = turn.transform_vector3(Vec3::Z).with_y(0.0).normalize_or(Vec3::Z);
+    let reach = vertices.iter().map(|v| (v.position - chest).dot(front)).fold(0.0f32, f32::max);
+    let ahead = chest + front * reach;
+    (hands.map(|h| h.map_or(ahead, |h| h.0)), chest)
 }
 
 /// The screen's right, its down and the direction back toward the camera, for a view `e`
@@ -2698,7 +2728,11 @@ fn cell_of(l: &Loaded, p: &Posed, s: &Shot) -> Cell {
     let (dlo, dhi) = ((s.flo + at).floor().max(Vec2::ZERO), (s.fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
     let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x - crop.x, dlo.y - crop.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, crop.w, crop.h) };
     let tips = p.held.iter().map(|(_, id, tip)| (id.clone(), to_px(*tip) + vec2(1.0, 1.0) - off)).collect();
-    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, drawn, px: PX * s.k, live: None }
+    // (The pose's space turned back to the world's, as the scene draws it, in world pixels.)
+    let world = Mat4::from_scale(Vec3::splat(l.def.height.max(4.0) / l.height)) * Mat4::from_rotation_y(-ISO_TURN);
+    let hands = p.hands.map(|h| world.transform_point3(h));
+    let chest = world.transform_point3(p.chest);
+    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, hands, chest, drawn, px: PX * s.k, live: None }
 }
 
 /// A camera drawing into a picture in its texture's own pixels (y down as sampled).
@@ -3064,7 +3098,7 @@ mod tests {
     fn pictures_go_oldest_first_past_their_memory() {
         let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32 };
         // A picture of 1024 x 1024 takes 4 MB.
-        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), drawn: Rect::default(), px: PX, live: None };
+        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
         let mut c = Cache::default();
         let most = PICTURES_MB / 4;
         for n in 0..most as u32 {

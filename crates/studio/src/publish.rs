@@ -7,7 +7,7 @@ use eframe::egui;
 use editor_core::export::{ExportOpts, IconFrom, Preflight};
 use editor_core::package;
 use editor_core::Workspace;
-use rustpg2d_engine::release::Platform;
+use rustpg_engine::release::Platform;
 
 #[derive(Default)]
 pub struct PublishPage {
@@ -185,7 +185,7 @@ impl PublishPage {
     /// What the icon is made from now: the project's icon.png (its size and time), the player,
     /// the portrait, the player's definition (its look makes the model's picture).
     fn icon_key(ws: &Workspace) -> String {
-        let file = std::fs::metadata(ws.project.path(rustpg2d_engine::icon::ICON_FILE)).ok().map(|m| (m.len(), m.modified().ok()));
+        let file = std::fs::metadata(ws.project.path(rustpg_engine::icon::ICON_FILE)).ok().map(|m| (m.len(), m.modified().ok()));
         let c = &ws.project.config;
         format!("{file:?}|{}|{:?}|{:?}", c.player, c.player_portrait, ws.project.db.character(&c.player))
     }
@@ -253,7 +253,7 @@ impl PublishPage {
         self.fill(ws);
         ui.label(egui::RichText::new("Publishing").heading());
         ui.label("A copy of the game that runs without the editor: the game's program and the project's data (maps, definitions, scripts, and the pictures, sounds and models in use; never save games).");
-        ui.weak("rustpg2d-LICENSE.txt (the MIT license of the R(ust)PG2D engine in the game's program) is in every export and package. Your game's own license is yours to choose.");
+        ui.weak("rustpg-LICENSE.txt (the MIT license of the R(ust)PG engine in the game's program) is in every export and package. Your game's own license is yours to choose.");
         ui.add_space(6.0);
         let row = |ui: &mut egui::Ui, label: &str, add: &mut dyn FnMut(&mut egui::Ui, egui::Id)| {
             ui.horizontal(|ui| {
@@ -306,7 +306,7 @@ impl PublishPage {
             });
         }
         if !self.app_id_edited {
-            self.opts.app_id = package::default_app_id(&rustpg2d_engine::release::slug(&self.name));
+            self.opts.app_id = package::default_app_id(&rustpg_engine::release::slug(&self.name));
         }
         self.icon_row(ui, ws);
 
@@ -500,7 +500,7 @@ mod ui_tests {
         // The app id follows the game's name until it is typed by hand.
         h.state_mut().page.name = "Knight Tales".into();
         h.run();
-        assert_eq!(h.state().page.opts.app_id, "org.rustpg2d.knight_tales");
+        assert_eq!(h.state().page.opts.app_id, "org.rustpg.knight_tales");
         // Without a name nothing goes out.
         h.state_mut().page.name.clear();
         h.run();
@@ -522,12 +522,12 @@ mod ui_tests {
     #[test]
     fn the_packs_in_the_game_are_listed_and_their_credit_lines_added() {
         // A new project in which the hero came from a pack (as adding him from the library notes it).
-        let dir = std::env::temp_dir().join(format!("rustpg2d-publish-packs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-publish-packs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.make_def(rustpg2d_engine::refactor::RefKind::Character, "Hero", None).unwrap();
+        ws.make_def(rustpg_engine::refactor::RefKind::Character, "Hero", None).unwrap();
         ws.meta.assets.entry("character:hero".into()).or_default().origin = Some(editor_core::meta::Origin { pack: "anna.heroes".into(), version: "1.2".into() });
         ws.meta.packs.insert("anna.heroes".into(), editor_core::meta::PackCredit { title: "Heroes".into(), author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Hero figures by Anna (CC BY 4.0)".into() });
         ws.history_frame(None);
@@ -559,7 +559,7 @@ mod ui_tests {
 
     #[test]
     fn the_icon_is_shown_and_picked_from_a_picture() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-publish-icon-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-publish-icon-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("game")).unwrap();
         editor_core::files::create_project(&base.join("game")).unwrap();
@@ -572,7 +572,7 @@ mod ui_tests {
         assert!(h.query_by_label("Use the hero's portrait").is_none());
         // A picture picked: copied in as icon.png, shown with its size and what it isn't.
         let png = base.join("wide.png");
-        std::fs::write(&png, rustpg2d_engine::imageio::Rgba::new(64, 32).encode().unwrap()).unwrap();
+        std::fs::write(&png, rustpg_engine::imageio::Rgba::new(64, 32).encode().unwrap()).unwrap();
         crate::pick::answer_next(&png);
         h.get_by_label("Pick a picture…").click();
         h.run_steps(3);

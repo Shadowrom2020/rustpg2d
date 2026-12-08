@@ -3,7 +3,7 @@
 //! frames and its status fields.
 //!
 //! Each test runs in a process of its own ([`start`] starts this binary again for the one test),
-//! as when every test was a binary of its own: the environment (`RUSTPG2D_MUTE`, the settings
+//! as when every test was a binary of its own: the environment (`RUSTPG_MUTE`, the settings
 //! folder), gfx's context with its graphics device (it lives as long as its thread, and its
 //! memory with it), the injected input, the dice and the engine's other per-thread state are the
 //! test's own. The binary is linked once and its tests run side by side.
@@ -11,16 +11,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex};
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::runtime::Game;
+use rustpg_engine::gfx;
+use rustpg_engine::runtime::Game;
 
 /// The variable that tells the binary started for one test which test it is.
-const OWN_PROCESS: &str = "RUSTPG2D_PLAY_TEST";
+const OWN_PROCESS: &str = "RUSTPG_PLAY_TEST";
 
 /// The games running at once at most (each holds the example's models and pictures, and on a
-/// software renderer each draws on every core): `RUSTPG2D_PLAY_TESTS=N` changes it.
+/// software renderer each draws on every core): `RUSTPG_PLAY_TESTS=N` changes it.
 fn turns() -> usize {
-    std::env::var("RUSTPG2D_PLAY_TESTS").ok().and_then(|v| v.parse().ok()).unwrap_or(4).max(1)
+    std::env::var("RUSTPG_PLAY_TESTS").ok().and_then(|v| v.parse().ok()).unwrap_or(4).max(1)
 }
 
 static RUNNING: Mutex<usize> = Mutex::new(0);
@@ -55,8 +55,8 @@ impl Drop for Turn {
 ///   process failed: `false`, the test returns;
 /// - in that process: a graphics device of `width` x `height`, the clock in fixed steps of `step`
 ///   seconds, `true`. Without a graphics adapter `false`: the test is skipped, unless
-///   `RUSTPG2D_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer:
-///   `RUSTPG2D_ALLOW_SOFTWARE=1`), which fails it.
+///   `RUSTPG_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer:
+///   `RUSTPG_ALLOW_SOFTWARE=1`), which fails it.
 pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
     if std::env::var(OWN_PROCESS).ok().as_deref() != Some(name) {
         // (The harness runs a test on a thread named as the test: a name copied from another test
@@ -71,8 +71,8 @@ pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
         let out = std::process::Command::new(std::env::current_exe().expect("this test binary"))
             .args([name, "--exact", "--nocapture", "--test-threads", "1"])
             .env(OWN_PROCESS, name)
-            .env("RUSTPG2D_MUTE", "1")
-            .env("RUSTPG2D_SETTINGS_DIR", &settings)
+            .env("RUSTPG_MUTE", "1")
+            .env("RUSTPG_SETTINGS_DIR", &settings)
             .output()
             .expect("the test's own process starts");
         let _ = std::fs::remove_dir_all(&settings);
@@ -84,9 +84,9 @@ pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
         assert!(said.contains("test result: ok. 1 passed"), "{name} is not the name of a test of this binary: it ran none");
         return false;
     }
-    let required = std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1");
+    let required = std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1");
     if let Err(e) = gfx::init_headless(width, height) {
-        assert!(!required, "RUSTPG2D_GPU_TESTS=1, but: {e}");
+        assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
         eprintln!("skipped (no graphics adapter): {e}");
         return false;
     }

@@ -165,7 +165,7 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     struct State {
         ws: Workspace,
@@ -174,7 +174,7 @@ mod ui_tests {
 
     #[test]
     fn what_is_ticked_is_deleted_and_the_window_closes() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-cleanupwin-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-cleanupwin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let game = dir.join("game");
         std::fs::create_dir_all(&game).unwrap();

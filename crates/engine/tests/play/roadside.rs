@@ -6,11 +6,11 @@
 //! storm (forbidden encounters: `RoadEncounters::Never`) waits for its question on the travel screen
 //! and delays the journey by three hours, or takes it to the Wilds, which become known.
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, RoadEncounters, StartOptions};
-use rustpg2d_engine::state::WorldState;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
+use rustpg_engine::state::WorldState;
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
@@ -87,7 +87,7 @@ fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
         road.events.clear();
     }
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("road_quiet".into()), ..Default::default() }).expect("the game starts");
-    rustpg2d_engine::srd::dice::seed(38);
+    rustpg_engine::srd::dice::seed(38);
     game.set_road_encounters(mode);
     settled(&mut game);
     game.world.hour = 9.0;

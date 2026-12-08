@@ -1558,6 +1558,61 @@ pub struct PropDef {
     /// bush, furniture; anything else is left off the map.
     #[serde(default, skip_serializing_if = "MapSymbol::is_auto")]
     pub map_symbol: MapSymbol,
+    /// Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage).
+    /// Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is
+    /// what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up:
+    /// walking stays on the map's tiles, so the tiles under it must be walkable (over water,
+    /// paint them *Walkable* in the collision layer, as the pier and bridge structures do).
+    /// Nothing = an ordinary prop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walk_on: Option<WalkOn>,
+}
+
+/// A prop's top that is walked on ([`PropDef::walk_on`]): how high it is and its shape along the
+/// prop's length (the way it faces).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WalkOn {
+    /// How high its top is where it is highest (world pixels above the ground; 12 is about half a
+    /// metre, a tile is 32). Make it the height of the model's planks.
+    #[serde(default = "deck_height")]
+    pub height: f32,
+    /// Its shape along its length (the way the prop faces): *Flat* everywhere; a *Ramp* from the
+    /// ground at its back up to its height at its front; an *Arch* from the ground at both ends up
+    /// to its height in the middle; a *Sag* at its height at both ends, hanging lower in the middle.
+    #[serde(default)]
+    pub shape: WalkShape,
+    /// How far a *Sag* hangs in its middle (world pixels below its height). Other shapes ignore it.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub dip: f32,
+    /// The footstep sound on it (a sound id); empty: the ground's under it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub step: String,
+}
+
+fn deck_height() -> f32 {
+    12.0
+}
+
+impl Default for WalkOn {
+    fn default() -> Self {
+        WalkOn { height: deck_height(), shape: WalkShape::Flat, dip: 0.0, step: String::new() }
+    }
+}
+
+/// The shape of a walked-on top along its length ([`WalkOn::shape`]). New shapes go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum WalkShape {
+    /// The same height everywhere (a deck, a stage).
+    #[default]
+    Flat,
+    /// From the ground at its back up to its height at its front (onto a pier from the quay).
+    Ramp,
+    /// From the ground at both ends up to its height in the middle (an arched bridge).
+    Arch,
+    /// Its height at both ends, `dip` lower in the middle (a rope bridge between two landings).
+    Sag,
 }
 
 /// What a prop is on a map drawn in ink ([`PropDef::map_symbol`]). The symbols drawn from the
@@ -1744,6 +1799,20 @@ pub struct BuildingShape {
     /// maps whose light isn't *Bright*). Off for a house nobody lives in.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub lit_windows: bool,
+    /// Whether it is round: its walls stand on the circle (an ellipse when the hitbox isn't
+    /// square) inside its hitbox, a tower. It is walked around by that round shape; its doors and
+    /// windows are placed by their *angle* around it, and its roof is a cone or a dome (a gable,
+    /// hip or shed roof is built as a cone).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub round: bool,
+    /// A round room instead of a tower: how thick its wall is (0 = a building). It has no roof:
+    /// a ring of wall, its *height* high, stands on the circle inside the hitbox, with a floor
+    /// painted under it on the map. Its doors are gaps in the wall to walk through (the wall goes
+    /// on above them), its windows show on the inside. Where the wall stands in front of the
+    /// hero it goes down to a low kerb, as wall blocks do. 16 with a height of 48 sits beside
+    /// the wall blocks of a house's rooms.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub room_wall: f32,
 }
 
 /// Another building prop a building is joined to ([`BuildingShape::joins`]).
@@ -1758,11 +1827,16 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true }
+        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: SpriteRef::default(), roof_picture: SpriteRef::default(), gable: SpriteRef::default(), base: SpriteRef::default(), base_height: 0.0, trim: SpriteRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
     }
 }
 
 impl BuildingShape {
+    /// Whether it is a round room ([`BuildingShape::room_wall`]): a ring of wall without a roof.
+    pub fn is_room(&self) -> bool {
+        self.round && self.walls && self.room_wall > 0.0
+    }
+
     /// Every picture it uses (empty ones too): renames and library exports go through them.
     pub fn pictures_mut(&mut self) -> Vec<&mut SpriteRef> {
         let mut out = vec![&mut self.wall, &mut self.roof_picture, &mut self.gable, &mut self.base, &mut self.trim];
@@ -1795,6 +1869,10 @@ pub enum RoofKind {
     Shed,
     /// Flat, with a low edge around it.
     Flat,
+    /// A cone rising to a point (round buildings; a box one gets a hip roof).
+    Cone,
+    /// A dome, round over the walls (round buildings; a box one gets a hip roof).
+    Dome,
 }
 
 /// Which way a roof's ridge runs.
@@ -1823,6 +1901,8 @@ pub enum WallSide {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Opening {
+    /// The wall it is in (south when not given; a round building's go by *angle* instead).
+    #[serde(default)]
     pub side: WallSide,
     /// Where its middle is along the wall: world pixels from the wall's west end (south and north
     /// walls) or north end (east and west walls).
@@ -1834,6 +1914,17 @@ pub struct Opening {
     /// How high its bottom is above the ground (0 = a door).
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub sill: f32,
+    /// On a round building, where its middle is around the wall instead of *side* and *at*:
+    /// degrees from the south, turning toward the east (90 = east, 180 = north, 270 = west).
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub angle: f32,
+}
+
+/// The serde defaults: a door 24 x 32 px in the south wall's west end.
+impl Default for Opening {
+    fn default() -> Self {
+        Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: opening_size(), sill: 0.0, angle: 0.0 }
+    }
 }
 
 fn opening_size() -> [f32; 2] {
@@ -1901,6 +1992,7 @@ impl Default for PropDef {
             interactive: false,
             picture_offset: [0.0, 0.0],
             map_symbol: MapSymbol::Auto,
+            walk_on: None,
         }
     }
 }
@@ -1980,7 +2072,12 @@ pub struct UseSpot {
     /// (Up = at the top, an upright bed; Left / Right = a sideways bed; Down = at the bottom).
     #[serde(default)]
     pub facing: crate::entity::Facing,
-    /// Beds: the hour sleeping lasts until.
+    /// Beds: the sleeper takes a long rest: 8 hours pass from lying down, and they wake with
+    /// all a long rest gives (hit points, hit dice, spell slots, a level of exhaustion less).
+    /// Off: they sleep until *Sleep until*.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub long_rest: bool,
+    /// Beds without *Long rest*: the hour sleeping lasts until.
     #[serde(default = "default_wake")]
     pub sleep_until: f32,
     /// Drawn over the user while it is used (a bed's blanket); empty sheet = nothing.
@@ -2000,7 +2097,7 @@ fn default_wake() -> f32 {
 
 impl Default for UseSpot {
     fn default() -> Self {
-        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), sleep_until: default_wake(), cover: SpriteRef::default(), conditions: Vec::new(), refuse_text: String::new() }
+        UseSpot { pose: Pose::Sit, offset: [0.0, 0.0], facing: Default::default(), long_rest: true, sleep_until: default_wake(), cover: SpriteRef::default(), conditions: Vec::new(), refuse_text: String::new() }
     }
 }
 
@@ -2099,7 +2196,8 @@ impl PropDef {
     }
 
     /// What it is on a map drawn in ink: [`PropDef::map_symbol`], or for *Auto* what the prop
-    /// says of itself: a building; a door; a block that isn't low (a wall piece); a thin, low,
+    /// says of itself: a building (a round one a tower; a round room nothing: its floor is the
+    /// map's ground); a door; a block that isn't low (a wall piece); a thin, low,
     /// solid piece placed on the grid (a fence piece); something gathered with an axe (a tree) or
     /// a pickaxe (a rock); something that hides who stands in it (a bush); furniture, a counter,
     /// a container, a farm plot or a low block (a counter); else nothing.
@@ -2110,8 +2208,12 @@ impl PropDef {
         let tool = self.gather.as_ref().map(|g| g.tool.to_ascii_lowercase());
         let [w, h] = self.hitbox;
         let thin = w.min(h) <= 8.0 && w.max(h) >= 2.0 * w.min(h);
-        if self.building.is_some() {
-            MapSymbol::Building
+        if let Some(b) = &self.building {
+            match (b.round, b.is_room()) {
+                (_, true) => MapSymbol::None,
+                (true, false) => MapSymbol::Tower,
+                _ => MapSymbol::Building,
+            }
         } else if self.door {
             MapSymbol::Door
         } else if self.block > 0.0 && !self.low {
@@ -2137,7 +2239,6 @@ impl PropDef {
         !self.model.is_empty() || self.building.is_some() || self.block > 0.0 || self.states.iter().any(|s| !s.model.is_empty())
     }
 
-    /// The hitbox of a copy facing `f`: width and depth swapped when it is turned a quarter.
     /// How high above the ground the prop's underside is (world pixels): a roof alone (a
     /// building without walls) rests on walls of its *height*; everything else stands on
     /// the ground (0). What is raised is drawn after what stands under it.
@@ -2145,6 +2246,7 @@ impl PropDef {
         self.building.as_ref().filter(|b| !b.walls).map_or(0.0, |b| b.height.max(0.0))
     }
 
+    /// The hitbox of a copy facing `f`: width and depth swapped when it is turned a quarter.
     pub fn hitbox_facing(&self, f: crate::entity::Facing) -> [f32; 2] {
         use crate::entity::Facing;
         match f {
@@ -3593,6 +3695,13 @@ mod furniture_tests {
         let s: UseSpot = ron::from_str("(pose: Lie)").unwrap();
         assert_eq!((s.pose, s.sleep_until, s.cover.sheet.as_str()), (Pose::Lie, 7.0, ""));
         assert!(!ron::to_string(&p).unwrap().contains("use_spot"));
+        // A bed of before 0.40 (only its hour) is a long rest; the switch is written only when off.
+        let old: UseSpot = ron::from_str("(pose: Lie, sleep_until: 7.0)").unwrap();
+        assert!(old.long_rest && UseSpot::default().long_rest);
+        assert!(!ron::to_string(&old).unwrap().contains("long_rest"));
+        let until = UseSpot { long_rest: false, ..old };
+        let back: UseSpot = ron::from_str(&ron::to_string(&until).unwrap()).unwrap();
+        assert!(!back.long_rest && ron::to_string(&until).unwrap().contains("long_rest:false"));
     }
 }
 

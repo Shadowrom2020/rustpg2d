@@ -8,7 +8,7 @@ use editor_core::commands::COMMANDS;
 use editor_core::search::Target;
 use editor_core::{Gpu, Workspace};
 use egui_dock::{DockArea, DockState};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::play::PlayView;
 
@@ -324,7 +324,7 @@ enum Ask {
     /// Generate art for this thing of the project.
     Art(RefKind, String),
     /// *Share…*: these assets as a pack.
-    Share(Vec<rustpg2d_engine::library::AssetRef>),
+    Share(Vec<rustpg_engine::library::AssetRef>),
     /// The manual at this chapter.
     Help(&'static str),
     /// *What's new*: the changelog's part for this version, and the news counted as seen.
@@ -421,7 +421,7 @@ pub struct Shell {
     pub dock: DockState<Tab>,
     pub play: Option<PlayView>,
     pub play_error: Option<String>,
-    pub start: rustpg2d_engine::runtime::StartOptions,
+    pub start: rustpg_engine::runtime::StartOptions,
     pub palette: Palette,
     /// The browser's lists: (kind, id, name), made again when the project changed.
     lists: Vec<(RefKind, Vec<(String, String)>)>,
@@ -582,7 +582,7 @@ impl Leaving {
         }
     }
 
-    /// What is done once answered, in words: "quit", "open game.r2dproject".
+    /// What is done once answered, in words: "quit", "open game.rpgproject".
     fn doing(&self) -> String {
         let name = |p: &std::path::Path| p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned());
         match self {
@@ -605,7 +605,7 @@ fn selected_owner(maps: &std::collections::HashMap<String, crate::mapview::MapVi
 }
 
 impl Shell {
-    pub fn open(project: Option<PathBuf>, start: rustpg2d_engine::runtime::StartOptions) -> Shell {
+    pub fn open(project: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Shell {
         // (Started without a project: the home screen.)
         let ws = match project {
             None => Workspace::empty(),
@@ -630,7 +630,7 @@ impl Shell {
     }
 
     /// The window's parts around a workspace (a project just opened, or none).
-    pub(crate) fn around(mut ws: Workspace, start: rustpg2d_engine::runtime::StartOptions) -> Shell {
+    pub(crate) fn around(mut ws: Workspace, start: rustpg_engine::runtime::StartOptions) -> Shell {
         ws.refresh_refs();
         ws.history_frame(None);
         // (The agent server's port and whether it starts with the editor are the editor's settings.)
@@ -705,7 +705,7 @@ impl Shell {
         let (log, help, agents, news, prefs, layout) = (std::mem::take(&mut self.log), std::mem::take(&mut self.help), std::mem::take(&mut self.agents), self.news, std::mem::take(&mut self.prefs), std::mem::take(&mut self.layout));
         let (checks_itself, made_here) = (self.checks_itself, self.made_here.take());
         let (port, autostart) = (ws.mcp.port, ws.mcp.autostart);
-        *self = Shell::around(ws, rustpg2d_engine::runtime::StartOptions::default());
+        *self = Shell::around(ws, rustpg_engine::runtime::StartOptions::default());
         // (A server that listens keeps its port, whatever the settings say meanwhile.)
         (self.ws.mcp.port, self.ws.mcp.autostart) = (port, autostart);
         (self.log, self.help, self.agents, self.news, self.prefs, self.layout) = (log, help, agents, news, prefs, layout);
@@ -1981,7 +1981,7 @@ impl Shell {
         }
         match crate::gallery::NewAsset::of_file(file) {
             Some(new) => self.new_asset = Some(new),
-            None => self.ws.set_status(format!("{} is no 3D model (.glb), picture (.png), sound (.ogg, .wav), font (.ttf, .otf) or pack (.r2dpack)", file.display())),
+            None => self.ws.set_status(format!("{} is no 3D model (.glb), picture (.png), sound (.ogg, .wav), font (.ttf, .otf) or pack (.rpgpack)", file.display())),
         }
     }
 
@@ -2017,8 +2017,8 @@ impl Shell {
         if !self.ws.project_open {
             return Err("no project is open".into());
         }
-        let mut start: Vec<rustpg2d_engine::library::AssetRef> = match self.front_tab() {
-            Some(Tab::Def(kind, id)) if rustpg2d_engine::library::KINDS.contains(&kind) => vec![(kind, id)],
+        let mut start: Vec<rustpg_engine::library::AssetRef> = match self.front_tab() {
+            Some(Tab::Def(kind, id)) if rustpg_engine::library::KINDS.contains(&kind) => vec![(kind, id)],
             _ => Vec::new(),
         };
         let ticked: Vec<_> = self.pages.library.ticked.iter().filter(|a| self.ws.project.db.has(a.0, &a.1) && !start.contains(a)).cloned().collect();
@@ -2264,7 +2264,7 @@ impl Shell {
         if let Some(rest) = line.trim().strip_prefix("assets.library").filter(|r| r.is_empty() || r.starts_with(' ')) {
             let kind = match rest.trim() {
                 "" => None,
-                k => Some(RefKind::parse(k).filter(|k| rustpg2d_engine::library::KINDS.contains(k)).ok_or_else(|| format!("the library has no kind {k}"))?),
+                k => Some(RefKind::parse(k).filter(|k| rustpg_engine::library::KINDS.contains(k)).ok_or_else(|| format!("the library has no kind {k}"))?),
             };
             self.open_library(kind);
             return Ok(match kind {
@@ -2449,14 +2449,14 @@ impl Shell {
         }
         let ts = self.ws.ts();
         // (In the language picked on the Languages page, when one is.)
-        let base = rustpg2d_engine::runtime::StartOptions { dev: true, lang: self.play_lang.clone(), ..Default::default() };
+        let base = rustpg_engine::runtime::StartOptions { dev: true, lang: self.play_lang.clone(), ..Default::default() };
         self.start = match from {
             PlayFrom::Again => self.start.clone(),
-            PlayFrom::Title => rustpg2d_engine::runtime::StartOptions { title: true, ..base },
+            PlayFrom::Title => rustpg_engine::runtime::StartOptions { title: true, ..base },
             PlayFrom::Start => base,
-            PlayFrom::Cutscene(id, at) => rustpg2d_engine::runtime::StartOptions { map: self.ws.cutscene_map(&id), cutscene: Some(id), cutscene_at: at, ..base },
+            PlayFrom::Cutscene(id, at) => rustpg_engine::runtime::StartOptions { map: self.ws.cutscene_map(&id), cutscene: Some(id), cutscene_at: at, ..base },
             PlayFrom::Tile(map, (x, y), setup) => {
-                let mut start = rustpg2d_engine::runtime::StartOptions { map: Some(map.clone()), pos: Some(gfx::math::vec2((x as f32 + 0.5) * ts, (y as f32 + 0.5) * ts)), ..base };
+                let mut start = rustpg_engine::runtime::StartOptions { map: Some(map.clone()), pos: Some(gfx::math::vec2((x as f32 + 0.5) * ts, (y as f32 + 0.5) * ts)), ..base };
                 if setup {
                     match self.ws.write_test_save(&map, (x, y)) {
                         Ok((file, problems)) => {
@@ -2511,9 +2511,9 @@ impl Shell {
         if self.ws.is_dirty() {
             self.ws.save_all();
         }
-        let runner = rustpg2d_engine::release::Platform::host().game_runner();
+        let runner = rustpg_engine::release::Platform::host().game_runner();
         let Some(exe) = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()) else {
-            self.ws.set_status(format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg2d-game`"));
+            self.ws.set_status(format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg-game`"));
             return;
         };
         // (A runner of another engine might not read what this editor wrote.)
@@ -2566,7 +2566,7 @@ impl Shell {
         for ask in parts.asks {
             if let crate::mapview::Ask::Try(tile, on, whose, at, what) = ask {
                 use editor_core::workspace::Selection;
-                use rustpg2d_engine::runtime::EventOwner;
+                use rustpg_engine::runtime::EventOwner;
                 let owner = match whose {
                     Selection::Entity(uid) => EventOwner::Entity(uid),
                     Selection::Zone(uid) => EventOwner::Zone(uid),
@@ -2680,7 +2680,7 @@ impl Shell {
 
     /// Looks for the definitions nothing uses (`engine::unused`).
     fn find_unused(&mut self) {
-        match rustpg2d_engine::unused::find_in(&self.ws.project) {
+        match rustpg_engine::unused::find_in(&self.ws.project) {
             Ok(u) => {
                 let mut unused: std::collections::HashSet<(RefKind, String)> = u.deletable().defs.into_iter().map(|d| (d.kind, d.id)).collect();
                 // (Items, props and characters: what no map places and nothing names.)
@@ -3907,7 +3907,7 @@ struct Viewer<'a> {
     ws: &'a mut Workspace,
     play: &'a mut Option<PlayView>,
     play_error: &'a mut Option<String>,
-    start: &'a rustpg2d_engine::runtime::StartOptions,
+    start: &'a rustpg_engine::runtime::StartOptions,
     lists: &'a [(RefKind, Vec<(String, String)>)],
     cats: &'a Cats,
     filter: &'a mut String,
@@ -4333,7 +4333,7 @@ impl Viewer<'_> {
             ui.horizontal(|ui| {
                 ui.add(egui::TextEdit::singleline(&mut name).hint_text("new file").desired_width(110.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Name of the new script"));
                 let file = format!("{}.rhai", name.trim().trim_end_matches(".rhai"));
-                let ok = !name.trim().is_empty() && rustpg2d_engine::project::safe_rel(&file) && !file.contains('/') && !files.contains(&file);
+                let ok = !name.trim().is_empty() && rustpg_engine::project::safe_rel(&file) && !file.contains('/') && !files.contains(&file);
                 if ui.add_enabled(ok, egui::Button::new("+ New script")).clicked() {
                     let path = self.ws.project.scripts_dir().join(&file);
                     let written = std::fs::create_dir_all(self.ws.project.scripts_dir()).and_then(|_| std::fs::write(&path, format!("// {file}\n\nfn {}() {{\n}}\n", name.trim().trim_end_matches(".rhai").replace(|c: char| !c.is_alphanumeric(), "_"))));
@@ -4403,7 +4403,7 @@ impl Viewer<'_> {
 
     fn overview(&mut self, ui: &mut egui::Ui) {
         if !self.ws.project_open {
-            ui.heading("R(ust)PG2D Studio");
+            ui.heading("R(ust)PG Studio");
             if !self.ws.status.0.is_empty() {
                 ui.weak(&self.ws.status.0);
             }
@@ -5035,7 +5035,7 @@ impl Viewer<'_> {
     /// in the running game alone.
     fn try_definition(&mut self, kind: RefKind, id: &str, on: serde_json::Value, k: usize) {
         let Some(ek) = editor_core::mapedit::entity_kind(kind) else { return };
-        let Ok(trigger) = serde_json::from_value::<rustpg2d_engine::events::TriggerOn>(on.clone()) else { return };
+        let Ok(trigger) = serde_json::from_value::<rustpg_engine::events::TriggerOn>(on.clone()) else { return };
         let name = self.ws.def_label(ek, id);
         // (The form shows what was typed last: the event tried is the definition's as saved.)
         if self.ws.project.db.def_triggers(ek, id).get(k).is_none_or(|t| t.on != trigger) {
@@ -5044,7 +5044,7 @@ impl Viewer<'_> {
         }
         let none = |_: RefKind, _: &str| None;
         let when = editor_core::events::trigger_summary(&on, &none);
-        let at = Some(rustpg2d_engine::runtime::EventAt::Definition(k));
+        let at = Some(rustpg_engine::runtime::EventAt::Definition(k));
         let Some((map, uid, tile)) = self.ws.placed_one(ek, id) else {
             // Placed nowhere: on the start map, a stand-in of it beside the hero (in that game
             // alone: the project doesn't change).
@@ -5055,12 +5055,12 @@ impl Viewer<'_> {
                 return;
             };
             let what = format!("when {when} ({name}); its definition's event {}, for a stand-in beside the hero on {map} (it is placed nowhere)", k + 1);
-            let tried = crate::play::Tried { on: trigger, owner: rustpg2d_engine::runtime::EventOwner::Map, at, what, stand_in: Some((ek, id.to_string())) };
+            let tried = crate::play::Tried { on: trigger, owner: rustpg_engine::runtime::EventOwner::Map, at, what, stand_in: Some((ek, id.to_string())) };
             self.asks.push(Ask::Try(map, tile, Box::new(tried)));
             return;
         };
         let what = format!("when {when} ({name}); its definition's event {}, for the one on {map}", k + 1);
-        let tried = crate::play::Tried { on: trigger, owner: rustpg2d_engine::runtime::EventOwner::Entity(uid), at, what, stand_in: None };
+        let tried = crate::play::Tried { on: trigger, owner: rustpg_engine::runtime::EventOwner::Entity(uid), at, what, stand_in: None };
         self.asks.push(Ask::Try(map, tile, Box::new(tried)));
     }
 
@@ -5227,10 +5227,10 @@ impl Viewer<'_> {
             if ui.button("Delete…").on_hover_text("Asks first when something uses it, and says where").clicked() {
                 self.asks.push(Ask::Delete(kind, id.to_string()));
             }
-            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes it as a pack file with what it needs (pictures, sounds, models, the script functions its events call), under your name and a licence: to give to others, or to offer from a web address").clicked() {
+            if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes it as a pack file with what it needs (pictures, sounds, models, the script functions its events call), under your name and a licence: to give to others, or to offer from a web address").clicked() {
                 self.asks.push(Ask::Share(vec![(kind, id.to_string())]));
             }
-            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. When the library has it, or something it needs, in another version, you are asked whether to replace that or add copies.").clicked() {
+            if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. When the library has it, or something it needs, in another version, you are asked whether to replace that or add copies.").clicked() {
                 self.pages.library.send(self.ws, vec![(kind, id.to_string())]);
             }
             if ui.button("Find usages").clicked() {
@@ -5284,7 +5284,7 @@ impl Viewer<'_> {
             if ui.button(format!("+ New {}", lower(kind.label()))).clicked() {
                 self.asks.push(Ask::New(Some(kind)));
             }
-            if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Add from the library…").on_hover_text(format!("The asset library's {}: filtered by what they are about, many ticked at once, added with what they need", lower(&plural(kind.label())))).clicked() {
+            if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Add from the library…").on_hover_text(format!("The asset library's {}: filtered by what they are about, many ticked at once, added with what they need", lower(&plural(kind.label())))).clicked() {
                 self.asks.push(Ask::Library(Some(kind)));
             }
         });
@@ -5435,7 +5435,7 @@ impl Viewer<'_> {
                         self.ws.meta_edit(kind, id, |m| m.favorite = true);
                     }
                 }
-                if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes those chosen as one pack file, each with what it needs").clicked() {
+                if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes those chosen as one pack file, each with what it needs").clicked() {
                     self.asks.push(Ask::Share(chosen.iter().map(|id| (kind, id.clone())).collect()));
                 }
                 if ui.button("Delete").on_hover_text("Each is refused while something still uses it").clicked() {
@@ -5465,7 +5465,7 @@ impl Viewer<'_> {
                 if ui.button(format!("New {one}…")).on_hover_text("Blank, or from a file where the kind takes one").clicked() {
                     self.asks.push(Ask::New(Some(kind)));
                 }
-                if rustpg2d_engine::library::KINDS.contains(&kind) && ui.button("Take some from the asset library").on_hover_text("Ready-made ones: tick what you want, they come with what they need").clicked() {
+                if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Take some from the asset library").on_hover_text("Ready-made ones: tick what you want, they come with what they need").clicked() {
                     self.asks.push(Ask::Library(Some(kind)));
                 }
             });
@@ -5723,8 +5723,8 @@ impl Viewer<'_> {
         });
         // Where it goes: beside the others, named after it, until another place is typed.
         if !h.new_at_typed {
-            let base = rustpg2d_engine::paths::home().map(|d| d.join("rustpg2d")).unwrap_or_default();
-            let slug = rustpg2d_engine::release::slug(if h.new.name.trim().is_empty() { "my-game" } else { h.new.name.trim() });
+            let base = rustpg_engine::paths::home().map(|d| d.join("rustpg")).unwrap_or_default();
+            let slug = rustpg_engine::release::slug(if h.new.name.trim().is_empty() { "my-game" } else { h.new.name.trim() });
             let file = if editor_core::project_file::folders_allowed() { slug } else { format!("{slug}.{}", editor_core::project_file::EXT) };
             h.new_at = said_path(&base.join(file));
         }
@@ -5737,7 +5737,7 @@ impl Viewer<'_> {
             let folders = editor_core::project_file::folders_allowed();
             let at = editor_core::files::typed_path(&h.new_at);
             let offered = at.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let want = || if folders { crate::pick::Want::Folder } else { crate::pick::Want::Save("R(ust)PG2D project", editor_core::project_file::EXT, offered.clone()) };
+            let want = || if folders { crate::pick::Want::Folder } else { crate::pick::Want::Save("R(ust)PG project", editor_core::project_file::EXT, offered.clone()) };
             if let Some(picked) = crate::pick::browse(ui, crate::pick::Key::NewProject, "Browse…", if folders { "The folder the new game's folder goes into" } else { "Where the new game is kept" }, want, at.parent().map(PathBuf::from)) {
                 let picked = if folders {
                     picked.join(&offered)
@@ -5754,7 +5754,7 @@ impl Viewer<'_> {
         ui.checkbox(&mut h.new.basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character, a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
         ui.checkbox(&mut h.new.creator, "Players make their own character").on_hover_text("A new game starts in the character creator: name, look, race, class, abilities. Off: the game starts with the hero as made here. (Hero & party, later)");
         ui.horizontal(|ui| {
-            use rustpg2d_engine::project::SexChoice;
+            use rustpg_engine::project::SexChoice;
             ui.label("The hero").on_hover_text("Whether the hero is a man or a woman (Hero & party, later)");
             for (sex, label, hover) in [
                 (SexChoice::Both, "Chosen by the player", "In the character creator; without it the hero is male"),
@@ -5770,7 +5770,7 @@ impl Viewer<'_> {
             }
         });
         ui.horizontal(|ui| {
-            let max = rustpg2d_engine::map::MAX_MAP_SIZE;
+            let max = rustpg_engine::map::MAX_MAP_SIZE;
             let min = editor_core::library::NewGame::MAP_MIN;
             ui.label("The first map").on_hover_text("Its size in tiles, across and down (a map's Inspector changes it later)");
             ui.add(egui::DragValue::new(&mut h.new.map.0).range(min..=max)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "The first map's width"));
@@ -5786,13 +5786,13 @@ impl Viewer<'_> {
         ui.add_space(10.0);
         ui.strong("Open a project");
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut h.open_path).hint_text("a .r2dproject file, or a project's folder").desired_width(520.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Where the project is"));
+            ui.add(egui::TextEdit::singleline(&mut h.open_path).hint_text("a .rpgproject file, or a project's folder").desired_width(520.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Where the project is"));
             if ui.add_enabled(!h.open_path.trim().is_empty(), egui::Button::new("Open")).clicked() {
                 self.asks.push(Ask::OpenProject(PathBuf::from(h.open_path.trim())));
             }
             // Picked in a dialog, it opens at once.
-            let start = Some(PathBuf::from(h.open_path.trim())).filter(|p| !p.as_os_str().is_empty()).or_else(|| rustpg2d_engine::paths::home().map(|d| d.join("rustpg2d")));
-            let file = crate::pick::browse(ui, crate::pick::Key::OpenProject, "Browse…", "Open a project file", || crate::pick::Want::File("R(ust)PG2D project", &[editor_core::project_file::EXT]), start.clone());
+            let start = Some(PathBuf::from(h.open_path.trim())).filter(|p| !p.as_os_str().is_empty()).or_else(|| rustpg_engine::paths::home().map(|d| d.join("rustpg")));
+            let file = crate::pick::browse(ui, crate::pick::Key::OpenProject, "Browse…", "Open a project file", || crate::pick::Want::File("R(ust)PG project", &[editor_core::project_file::EXT]), start.clone());
             let folder = crate::pick::browse(ui, crate::pick::Key::OpenFolder, "A folder…", "Open a project's folder (the one with project.ron in it)", || crate::pick::Want::Folder, start);
             if let Some(picked) = file.or(folder) {
                 h.open_path = picked.display().to_string();
@@ -6042,7 +6042,7 @@ impl Viewer<'_> {
                 }
                 crate::mapview::Ask::Try(tile, on, whose, at, what) => {
                     use editor_core::workspace::Selection;
-                    use rustpg2d_engine::runtime::EventOwner;
+                    use rustpg_engine::runtime::EventOwner;
                     let owner = match whose {
                         Selection::Entity(uid) => EventOwner::Entity(uid),
                         Selection::Zone(uid) => EventOwner::Zone(uid),
@@ -6084,7 +6084,7 @@ mod ui_tests {
     }
 
     fn name_on_disk(dir: &std::path::Path) -> String {
-        rustpg2d_engine::project::Project::load(dir).unwrap().config.name
+        rustpg_engine::project::Project::load(dir).unwrap().config.name
     }
 
     fn harness(shell: Shell) -> Harness<'static, Shell> {
@@ -6124,7 +6124,7 @@ mod ui_tests {
 
     #[test]
     fn no_two_controls_of_the_overview_share_a_name_and_menus_are_named_by_their_titles() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-overview-names-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-overview-names-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -6161,7 +6161,7 @@ mod ui_tests {
     fn the_problems_and_history_panel_comes_with_a_project() {
         let none = Shell::around(Workspace::empty(), Default::default());
         assert!(none.dock.find_tab(&Tab::Problems).is_none() && none.dock.find_tab(&Tab::History).is_none());
-        let dir = std::env::temp_dir().join(format!("rustpg2d-bottom-panel-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-bottom-panel-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let open = Shell::around(Workspace::new(dir.clone(), Gpu::No).unwrap(), Default::default());
@@ -6171,7 +6171,7 @@ mod ui_tests {
 
     #[test]
     fn the_status_bar_counts_problems_and_says_saved_only_with_a_project() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-status-bar-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-status-bar-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let said = |h: &Harness<Shell>| (h.query_all_by_label_contains("errors, ").count().min(1), h.query_by_label("saved").is_some());
         let mut h = window(Shell::around(Workspace::empty(), Default::default()));
@@ -6200,7 +6200,7 @@ mod ui_tests {
 
     #[test]
     fn a_script_the_editor_writes_is_taken_by_its_tab_or_asked_about() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-script-reconcile-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-script-reconcile-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -6243,7 +6243,7 @@ mod ui_tests {
 
     #[test]
     fn what_a_load_left_out_is_said_until_dismissed() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-notices-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-notices-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -6267,7 +6267,7 @@ mod ui_tests {
 
     #[test]
     fn leaving_with_unsaved_changes_asks_and_each_answer_does_what_it_says() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-leaving-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-leaving-{}", std::process::id()));
         // (The editor's settings are the test's own.)
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
@@ -6314,7 +6314,7 @@ mod ui_tests {
 
     #[test]
     fn the_problems_list_says_when_the_project_changed_since_its_check() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-problems-outdated-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-problems-outdated-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -6365,22 +6365,22 @@ mod ui_tests {
         if cfg!(windows) {
             return;
         }
-        let base = std::env::temp_dir().join(format!("rustpg2d-tilde-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-tilde-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         // (Under test the home folder is a scratch one: `paths::home`.)
-        let home = rustpg2d_engine::paths::home().unwrap();
-        let game = home.join("rustpg2d").join("tilde_game");
+        let home = rustpg_engine::paths::home().unwrap();
+        let game = home.join("rustpg").join("tilde_game");
         editor_core::files::create_project(&game).unwrap();
         editor_core::files::remember_recent(&game);
         let mut h = window(Shell::around(Workspace::empty(), Default::default()));
         h.run();
-        h.get_by_label("~/rustpg2d/tilde_game");
+        h.get_by_label("~/rustpg/tilde_game");
         let kept = h.get_by_label("Kept in").accesskit_node().value().unwrap_or_default();
-        assert!(kept.starts_with("~/rustpg2d/my-game"), "{kept}");
-        assert_eq!(editor_core::files::typed_path(&kept), home.join("rustpg2d").join(kept.trim_start_matches("~/rustpg2d/")));
+        assert!(kept.starts_with("~/rustpg/my-game"), "{kept}");
+        assert_eq!(editor_core::files::typed_path(&kept), home.join("rustpg").join(kept.trim_start_matches("~/rustpg/")));
         h.state_mut().ws.set_status(format!("Opened {}", game.display()));
         h.run();
-        h.get_by_label("Opened ~/rustpg2d/tilde_game");
+        h.get_by_label("Opened ~/rustpg/tilde_game");
         drop(h);
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(&game);
@@ -6394,9 +6394,9 @@ mod ui_tests {
         if cfg!(windows) {
             return;
         }
-        let base = std::env::temp_dir().join(format!("rustpg2d-tilde-problems-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-tilde-problems-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
-        let game = rustpg2d_engine::paths::home().unwrap().join("rustpg2d").join("tilde_problems");
+        let game = rustpg_engine::paths::home().unwrap().join("rustpg").join("tilde_problems");
         let _ = std::fs::remove_dir_all(&game);
         editor_core::files::create_project(&game).unwrap();
         let mut h = window(Shell::around(Workspace::new(game.clone(), Gpu::No).unwrap(), Default::default()));
@@ -6406,7 +6406,7 @@ mod ui_tests {
         let problem = editor_core::problems::Problem { severity: editor_core::problems::Severity::Error, area: editor_core::problems::Area::Project, place: "model broken".into(), text: text.clone(), target: Target::Def(RefKind::Model, "broken".into()) };
         h.state_mut().ws.problems.list.push(problem);
         h.run_steps(2);
-        h.get_by_label("can't read ~/rustpg2d/tilde_problems/models/broken.glb");
+        h.get_by_label("can't read ~/rustpg/tilde_problems/models/broken.glb");
         assert!(h.query_by_label(&text).is_none());
         assert_eq!(h.state().ws.problems.list.last().unwrap().text, text);
         drop(h);
@@ -6421,7 +6421,7 @@ mod ui_tests {
 
     #[test]
     fn back_and_forward_go_through_the_documents_looked_at() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-nav-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-nav-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut h = window(changed(&base.join("game")));
         h.run();
@@ -6460,7 +6460,7 @@ mod ui_tests {
 
     #[test]
     fn a_definitions_tab_follows_its_rename_and_closes_when_it_is_deleted() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-gone-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-gone-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();
@@ -6488,7 +6488,7 @@ mod ui_tests {
 
     #[test]
     fn a_deletion_is_said_in_a_toast_whose_undo_brings_it_back() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-toasts-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-toasts-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();
@@ -6524,7 +6524,7 @@ mod ui_tests {
 
     #[test]
     fn the_preferences_set_the_theme_and_the_size_and_keep_them() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-prefs-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-prefs-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         // (As the window's: what is chosen is written into the editor's settings, the test's own.)
@@ -6564,7 +6564,7 @@ mod ui_tests {
 
     #[test]
     fn a_shortcut_given_on_the_preferences_works_at_once_and_clashes_are_asked() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-keys-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-keys-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.prefs.kept = true;
@@ -6624,7 +6624,7 @@ mod ui_tests {
 
     #[test]
     fn the_layout_is_found_again_after_a_restart_and_reset() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-layout-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-layout-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         // A window as the editor makes it (its layout kept), with the browser made wider.
@@ -6693,7 +6693,7 @@ mod ui_tests {
 
     #[test]
     fn a_tab_torn_off_is_a_window_of_its_own_comes_back_and_is_kept_with_the_layout() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-torn-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-torn-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -6711,7 +6711,7 @@ mod ui_tests {
         h.run_steps(2);
         assert_eq!(h.state().windows.status(), "[1:world]");
         assert!(h.state().dock.find_tab(&Tab::World).is_none() && h.state().has_tab(&Tab::World));
-        h.get_by_label("World - R(ust)PG2D Studio");
+        h.get_by_label("World - R(ust)PG Studio");
         // The tab in front is the window's; showing it again brings that window forward.
         assert_eq!(h.state_mut().in_front(), Some(Tab::World));
         h.state_mut().show_tab(Tab::Names);
@@ -6746,7 +6746,7 @@ mod ui_tests {
 
     #[test]
     fn a_pinned_tab_stays_left_isnt_closed_by_close_others_and_opens_again_with_the_project() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-pinned-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-pinned-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -6785,7 +6785,7 @@ mod ui_tests {
 
     #[test]
     fn the_breadcrumbs_say_where_the_document_is_and_lead_there() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-crumbs-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-crumbs-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.run("defs.new item lantern").unwrap();
@@ -6815,7 +6815,7 @@ mod ui_tests {
 
     #[test]
     fn the_overview_lists_the_documents_worked_on_last_and_the_notes() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-overview-recent-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-overview-recent-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -6850,7 +6850,7 @@ mod ui_tests {
     fn the_menu_bar_folds_the_menus_without_room_into_more() {
         assert_eq!(fold(&[50.0, 50.0, 50.0], 200.0, 40.0), 3, "all fit");
         assert_eq!(fold(&[50.0, 50.0, 50.0, 50.0], 160.0, 40.0), 2, "two beside More");
-        let base = std::env::temp_dir().join(format!("rustpg2d-menubar-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-menubar-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         shell.prefs.set_scale(1.5);
@@ -6875,7 +6875,7 @@ mod ui_tests {
 
     #[test]
     fn layouts_are_chosen_from_the_window_menu_and_kept_under_a_name_per_project() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-layouts-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-layouts-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let (one, two) = (base.join("one"), base.join("two"));
         let mut shell = changed(&one);
@@ -6928,7 +6928,7 @@ mod ui_tests {
 
     #[test]
     fn an_asset_dropped_on_a_field_of_its_kind_names_it_and_another_kind_is_refused() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-dropref-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-dropref-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = changed(&base.join("game"));
         for line in ["defs.new character elder", "defs.new item lantern", "defs.new quest errand"] {
@@ -6959,7 +6959,7 @@ mod ui_tests {
 
     #[test]
     fn the_clean_up_is_offered_once_on_leaving_and_keep_all_is_not_asked_again() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-leaving-cleanup-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-leaving-cleanup-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
         let dir = base.join("game");
         let mut shell = changed(&dir);
@@ -7007,7 +7007,7 @@ mod ui_tests {
         // Deleted: then the editor may quit.
         assert_eq!(shell.cleanup_word(&["delete".into()]), "closed");
         assert!(shell.quit_now && !dir.join("sounds/old_horn_0.ogg").exists());
-        assert_eq!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.name, "Changed", "the dropped name wasn't written");
+        assert_eq!(rustpg_engine::project::Project::load(&dir).unwrap().config.name, "Changed", "the dropped name wasn't written");
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }
@@ -7021,8 +7021,8 @@ mod ui_tests {
     fn a_new_game_on_the_home_screen_asks_what_the_wizard_asked() {
         use editor_core::library::NewGame;
         use egui::accesskit::Role;
-        use rustpg2d_engine::project::SexChoice;
-        let base = std::env::temp_dir().join(format!("rustpg2d-home-new-game-{}", std::process::id()));
+        use rustpg_engine::project::SexChoice;
+        let base = std::env::temp_dir().join(format!("rustpg-home-new-game-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         editor_core::files::config_dir_here(Some(base.join("config")));
         let mut shell = Shell::around(Workspace::empty(), Default::default());
@@ -7068,7 +7068,7 @@ mod ui_tests {
         let ws = &h.state().shell.ws;
         assert!(ws.project_open && ws.project.config.name == "Her game");
         assert!(ws.project.config.creation.enabled && ws.project.config.creation.sex == SexChoice::Female);
-        let map = rustpg2d_engine::map::io::load(&ws.project.map_path(&ws.project.config.start_map)).unwrap();
+        let map = rustpg_engine::map::io::load(&ws.project.map_path(&ws.project.config.start_map)).unwrap();
         assert_eq!((map.width, map.height), (24, 16));
         // The way on from the home screen.
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 700.0)).build_ui_state(draw, S { shell: Shell::around(Workspace::empty(), Default::default()), asks: Vec::new() });

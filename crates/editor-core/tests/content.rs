@@ -6,8 +6,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use rustpg2d_engine::library::{self, kind_label, Bundle};
-use rustpg2d_engine::project::Project;
+use rustpg_engine::library::{self, kind_label, Bundle};
+use rustpg_engine::project::Project;
 
 /// The repository's root.
 fn repo() -> PathBuf {
@@ -19,7 +19,7 @@ fn repo() -> PathBuf {
 /// tests are about the repository's files.)
 fn starter() -> Bundle {
     let repo = repo();
-    let pack = rustpg2d_engine::packs::starter_from_dir(&repo.join(rustpg2d_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
+    let pack = rustpg_engine::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
     pack.assets
 }
 
@@ -57,9 +57,9 @@ fn starter_library_is_consistent() {
 /// shape this editor writes, so a save changes only what was changed.
 #[test]
 fn the_starter_folder_saved_again_is_the_same() {
-    let root = repo().join(rustpg2d_editor_core::repo_mode::STARTER);
+    let root = repo().join(rustpg_editor_core::repo_mode::STARTER);
     let mut project = Project::load(&root).expect("the starter library as a project");
-    let out = std::env::temp_dir().join(format!("rustpg2d-starter-saved-{}", std::process::id()));
+    let out = std::env::temp_dir().join(format!("rustpg-starter-saved-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     std::fs::create_dir_all(out.join("defs")).unwrap();
     project.root = out.clone();
@@ -87,9 +87,9 @@ fn the_starter_folder_saved_again_is_the_same() {
 /// that run the example's story scripts stay with the example).
 #[test]
 fn starter_library_has_every_example_asset() {
-    let root = repo().join(rustpg2d_editor_core::repo_mode::EXAMPLE);
+    let root = repo().join(rustpg_editor_core::repo_mode::EXAMPLE);
     let example = Project::load(&root).unwrap();
-    let full = Bundle::collect(&example.db, &root, rustpg2d_engine::project::TILE_SIZE, "", &library::all_assets(&example.db)).unwrap();
+    let full = Bundle::collect(&example.db, &root, rustpg_engine::project::TILE_SIZE, "", &library::all_assets(&example.db)).unwrap();
     let mut ex = full.clone();
     ex.drop_script_triggers();
     let st = starter();
@@ -116,7 +116,7 @@ fn starter_library_has_every_example_asset() {
 #[test]
 fn no_window_glow_is_placed_by_hand() {
     const GLOW: &str = "window_glow";
-    let root = repo().join(rustpg2d_editor_core::repo_mode::EXAMPLE);
+    let root = repo().join(rustpg_editor_core::repo_mode::EXAMPLE);
     let example = Project::load(&root).unwrap();
     let mut found = Vec::new();
     for name in example.list_maps() {
@@ -145,7 +145,7 @@ fn no_window_glow_is_placed_by_hand() {
 fn the_figure_kit_is_built_and_applied() {
     let repo = repo();
     let kit = repo.join("scripts/art/kit");
-    let hex = |b: &[u8]| rustpg2d_engine::hash::sha256(b).iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let hex = |b: &[u8]| rustpg_engine::hash::sha256(b).iter().map(|x| format!("{x:02x}")).collect::<String>();
     let manifest: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(kit.join("manifest.json")).expect("scripts/art/kit/manifest.json")).unwrap();
     let mut all = Vec::new();
     for f in manifest["source_files"].as_array().unwrap() {
@@ -156,12 +156,12 @@ fn the_figure_kit_is_built_and_applied() {
     }
     assert_eq!(hex(&all), manifest["sources"].as_str().unwrap(), "the kit's sources changed: run `python3 scripts/art/kit/build.py --out DIR` and `apply.py` (scripts/art/kit/README.md)");
     for (file, facts) in manifest["files"].as_object().unwrap() {
-        for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {
+        for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
             let path = repo.join(root).join(file);
             // (The example carries only the creatures its characters use and the item models its
             // items use: apply.py --used-creatures --used-items.)
             let carried_if_used = facts["creature"].as_bool() == Some(true) || facts["gear"].as_bool() == Some(true);
-            if root == rustpg2d_editor_core::repo_mode::EXAMPLE && carried_if_used && !path.exists() {
+            if root == rustpg_editor_core::repo_mode::EXAMPLE && carried_if_used && !path.exists() {
                 continue;
             }
             let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (apply the kit: scripts/art/kit/apply.py)", path.display()));
@@ -176,9 +176,9 @@ fn the_figure_kit_is_built_and_applied() {
 /// `assets.render_icons`), or draw it one of its own.
 #[test]
 fn different_things_have_different_icons() {
-    for root in [rustpg2d_editor_core::repo_mode::STARTER, rustpg2d_editor_core::repo_mode::EXAMPLE] {
+    for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
         let p = Project::load(&repo().join(root)).unwrap();
-        let mut by_icon: std::collections::BTreeMap<(String, u32), Vec<&rustpg2d_engine::defs::ItemDef>> = Default::default();
+        let mut by_icon: std::collections::BTreeMap<(String, u32), Vec<&rustpg_engine::defs::ItemDef>> = Default::default();
         for d in &p.db.items {
             by_icon.entry((d.icon.sheet.clone(), d.icon.frame)).or_default().push(d);
         }

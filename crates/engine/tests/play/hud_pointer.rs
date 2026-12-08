@@ -4,11 +4,11 @@
 //! or uses what lies under it; just beside the minimap the pointer marks the world again and a
 //! click walks there.
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject_mouse, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
-use rustpg2d_engine::script_ui::Anchor;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::script_ui::Anchor;
 
 use crate::common::{example_copy, field, frames, Scratch};
 

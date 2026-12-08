@@ -268,18 +268,6 @@ pub mod web {
         gfx::web::download(name, data);
     }
 
-    /// The first connected gamepad (the browser's Gamepad API): its buttons in the standard
-    /// layout as bits 0-15 (the order of `runtime::input::Pad::ALL`) and its left stick (x, y;
-    /// y grows downwards).
-    pub fn pad_state() -> (u32, f32, f32) {
-        gfx::web::pad_state()
-    }
-
-    /// The first connected gamepad's name ("" = none).
-    pub fn pad_id() -> String {
-        gfx::web::pad_id()
-    }
-
     /// A path as the key of the file table: components joined with `/`, without `.`.
     pub fn key(path: &Path) -> String {
         path.components().filter_map(|c| match c {
@@ -337,7 +325,7 @@ mod tests {
 
     #[test]
     fn native_files() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_sys_test_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_sys_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let f = dir.join("saves/quick.ron");
         write(&f, b"()").unwrap();

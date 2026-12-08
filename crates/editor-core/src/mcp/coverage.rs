@@ -96,6 +96,8 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("pack_source_add", Own("packs.rs: add_source (the Library tab's sources)")),
     ("pack_source_remove", Own("packs.rs: remove_source (the Library tab's sources)")),
     ("pack_to_project", Own("library.rs: Workspace::library_to_project from an installed pack")),
+    ("rename_file", Own("a file of the asset folders renamed, its definitions following (assetfiles.rs)")),
+    ("delete_file", Own("a file of the asset folders deleted, kept in editor/backup (assetfiles.rs)")),
     ("write_asset", Own("a file written into the project's art folders, the art reloaded")),
 ];
 

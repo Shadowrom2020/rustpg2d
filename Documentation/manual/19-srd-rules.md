@@ -1,6 +1,6 @@
 # 19. The SRD 5.1 rules
 
-R(ust)PG2D plays by the **System Reference Document 5.1** (SRD 5.1) by Wizards of the Coast LLC,
+R(ust)PG plays by the **System Reference Document 5.1** (SRD 5.1) by Wizards of the Coast LLC,
 released under the Creative Commons Attribution 4.0 licence. This chapter sums up how the engine
 uses it, what is still simplified, and what the licence asks of your game. The details are in the chapters the sections link to.
 

@@ -260,6 +260,12 @@ impl Game {
         Ok(())
     }
 
+    /// The player is choosing a target or a tile for an attack, a spell or a class action (not just
+    /// walking): Esc cancels that and doesn't open the pause menu.
+    pub(in crate::runtime) fn fight_aiming(&self) -> bool {
+        self.fight.as_ref().is_some_and(|c| !c.current().ai && !matches!(c.aim, super::Aim::Move))
+    }
+
     /// Whether a fight's choice window is open (Esc closes it instead of pausing).
     pub(in crate::runtime) fn fight_menu_open(&self) -> bool {
         self.fight.as_ref().is_some_and(|c| c.menu.is_some())

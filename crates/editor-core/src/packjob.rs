@@ -10,9 +10,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use rustpg2d_engine::library::AssetRef;
-use rustpg2d_engine::packs::Pack;
-use rustpg2d_engine::project::Project;
+use rustpg_engine::library::AssetRef;
+use rustpg_engine::packs::Pack;
+use rustpg_engine::project::Project;
 
 use crate::packs::{Preview, SameId};
 use crate::workspace::Workspace;
@@ -202,12 +202,12 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::packs::PackManifest;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::packs::PackManifest;
+    use rustpg_engine::refactor::RefKind;
 
     /// A project's chest as a pack, and an empty library of its own.
     fn setup(tag: &str) -> (Workspace, PathBuf, Vec<u8>) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-packjob-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-packjob-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         for part in ["library", "game"] {
             std::fs::create_dir_all(dir.join(part)).unwrap();
@@ -224,7 +224,7 @@ mod tests {
     #[test]
     fn a_pack_is_looked_at_and_installed_beside_the_window() {
         let (mut ws, dir, bytes) = setup("run");
-        let file = dir.join("chests.r2dpack");
+        let file = dir.join("chests.rpgpack");
         std::fs::write(&file, &bytes).unwrap();
         // Looked at from its file: read and compared on the thread; the library isn't touched.
         let job = ws.look_at_pack(Input::File(file), "Chests").unwrap();

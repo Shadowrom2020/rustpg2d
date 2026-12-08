@@ -1,8 +1,7 @@
-//! Input: keyboard, mouse and gamepads, with optional injected keys, buttons and mouse state
-//! (used for automated play-throughs). Gameplay and menus ask for named actions ([`Act`]:
-//! `act_pressed(Act::Confirm)`), which the keyboard and a gamepad both drive; text fields read
-//! raw keys and typed characters. Gamepads come through gilrs, polled once per frame
-//! ([`poll_pad`]); the left stick and the d-pad both count as the [`Pad`] directions.
+//! Input: the keyboard and the mouse, with optional injected keys and mouse state (used for
+//! automated play-throughs). Gameplay and menus ask for named actions ([`Act`]:
+//! `act_pressed(Act::Confirm)`), which the player's keys drive; text fields read raw keys and
+//! typed characters. The game is played with mouse and keyboard only.
 
 use std::cell::RefCell;
 
@@ -259,248 +258,9 @@ pub fn last_key_pressed() -> Option<KeyCode> {
     INJECTED.with(|i| i.borrow().pressed.first().copied()).or_else(gfx::input::get_last_key_pressed)
 }
 
-// ------------------------------------------------------------------ gamepads
-
-/// Gamepad buttons (Xbox names; the left stick counts as the d-pad).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Pad {
-    /// A (Xbox) / Cross (PlayStation).
-    South,
-    /// B / Circle.
-    East,
-    /// X / Square.
-    West,
-    /// Y / Triangle.
-    North,
-    Lb,
-    Rb,
-    Lt,
-    Rt,
-    Select,
-    Start,
-    /// Stick clicks.
-    LStick,
-    RStick,
-    Up,
-    Down,
-    Left,
-    Right,
-}
-
-impl Pad {
-    pub const ALL: [Pad; 16] = [
-        Pad::South,
-        Pad::East,
-        Pad::West,
-        Pad::North,
-        Pad::Lb,
-        Pad::Rb,
-        Pad::Lt,
-        Pad::Rt,
-        Pad::Select,
-        Pad::Start,
-        Pad::LStick,
-        Pad::RStick,
-        Pad::Up,
-        Pad::Down,
-        Pad::Left,
-        Pad::Right,
-    ];
-
-    /// The name used by autoplay scripts (`pad a`) and shown to players.
-    pub fn name(self) -> &'static str {
-        match self {
-            Pad::South => "a",
-            Pad::East => "b",
-            Pad::West => "x",
-            Pad::North => "y",
-            Pad::Lb => "lb",
-            Pad::Rb => "rb",
-            Pad::Lt => "lt",
-            Pad::Rt => "rt",
-            Pad::Select => "select",
-            Pad::Start => "start",
-            Pad::LStick => "ls",
-            Pad::RStick => "rs",
-            Pad::Up => "up",
-            Pad::Down => "down",
-            Pad::Left => "left",
-            Pad::Right => "right",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Option<Pad> {
-        let n = name.trim().to_ascii_lowercase();
-        Pad::ALL.into_iter().find(|p| p.name() == n)
-    }
-
-    fn bit(self) -> u32 {
-        1 << Pad::ALL.iter().position(|p| *p == self).unwrap()
-    }
-}
-
-/// Stick deflection that counts as a direction (and the lower one that keeps it held).
-const STICK_ON: f32 = 0.5;
-const STICK_OFF: f32 = 0.35;
-
-/// The left stick as d-pad bits (`x` right, `y` up), with a little hysteresis: `prev` holds the
-/// directions held last frame.
-fn stick_bits(x: f32, y: f32, prev: u32) -> u32 {
-    let mut down = 0;
-    for (v, pad) in [(-y, Pad::Down), (y, Pad::Up), (-x, Pad::Left), (x, Pad::Right)] {
-        let held = prev & pad.bit() != 0;
-        if v > STICK_ON || (held && v > STICK_OFF) {
-            down |= pad.bit();
-        }
-    }
-    down
-}
-
-#[derive(Default)]
-struct PadState {
-    /// (The web game reads the browser's gamepads through the JS plugin instead.) Never dropped: on Windows,
-    /// gilrs joins its event thread when dropped, which panics during process exit (thread-local
-    /// destructors run after the other threads are gone).
-    #[cfg(not(target_arch = "wasm32"))]
-    gilrs: Option<std::mem::ManuallyDrop<gilrs::Gilrs>>,
-    #[cfg(not(target_arch = "wasm32"))]
-    started: bool,
-    /// Buttons held now / last frame (bits of [`Pad::bit`]).
-    down: u32,
-    prev: u32,
-    /// The connected gamepad's name ("" = none).
-    name: String,
-    /// Frames until the web game asks the browser for the pad's name again.
-    #[cfg(target_arch = "wasm32")]
-    name_wait: u32,
-    inj_down: Vec<Pad>,
-    inj_pressed: Vec<Pad>,
-}
-
-thread_local! {
-    static PAD: RefCell<PadState> = RefCell::new(PadState::default());
-}
-
-/// Reads the gamepads; call once per frame before the game looks at input. Without gamepad
-/// support (no udev, no permission) it quietly does nothing.
-pub fn poll_pad() {
-    PAD.with(|p| {
-        let mut p = p.borrow_mut();
-        let prev = p.down;
-        let (down, name) = read_gamepads(&mut p, prev);
-        p.prev = prev;
-        p.down = down;
-        p.name = name;
-    });
-}
-
-/// The buttons held on connected gamepads (with the left stick as a d-pad) and the first one's name.
-#[cfg(target_arch = "wasm32")]
-fn read_gamepads(p: &mut PadState, prev: u32) -> (u32, String) {
-    let (buttons, x, y) = crate::sys::web::pad_state();
-    // The standard layout's buttons 0-15 are `Pad::ALL` in order (= their bits); the browser's
-    // stick y grows downwards.
-    let down = (buttons & 0xffff) | stick_bits(x, -y, prev);
-    // The name rarely changes: ask about twice a second.
-    if p.name_wait == 0 {
-        p.name_wait = 30;
-        return (down, crate::sys::web::pad_id());
-    }
-    p.name_wait -= 1;
-    (down, p.name.clone())
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn read_gamepads(p: &mut PadState, prev: u32) -> (u32, String) {
-    use gilrs::{Axis, Button};
-    {
-        if !p.started {
-            p.started = true;
-            p.gilrs = match gilrs::Gilrs::new() {
-                Ok(g) => Some(std::mem::ManuallyDrop::new(g)),
-                Err(e) => {
-                    eprintln!("[input] gamepads unavailable: {e}");
-                    None
-                }
-            };
-        }
-        let mut down = 0;
-        let mut name = String::new();
-        if let Some(g) = &mut p.gilrs {
-            while g.next_event().is_some() {}
-            for (_, gp) in g.gamepads().filter(|(_, gp)| gp.is_connected()) {
-                if name.is_empty() {
-                    name = gp.name().to_string();
-                }
-                let buttons = [
-                    (Button::South, Pad::South),
-                    (Button::East, Pad::East),
-                    (Button::West, Pad::West),
-                    (Button::North, Pad::North),
-                    (Button::LeftTrigger, Pad::Lb),
-                    (Button::RightTrigger, Pad::Rb),
-                    (Button::LeftTrigger2, Pad::Lt),
-                    (Button::RightTrigger2, Pad::Rt),
-                    (Button::Select, Pad::Select),
-                    (Button::Start, Pad::Start),
-                    (Button::LeftThumb, Pad::LStick),
-                    (Button::RightThumb, Pad::RStick),
-                    (Button::DPadUp, Pad::Up),
-                    (Button::DPadDown, Pad::Down),
-                    (Button::DPadLeft, Pad::Left),
-                    (Button::DPadRight, Pad::Right),
-                ];
-                for (b, pad) in buttons {
-                    if gp.is_pressed(b) {
-                        down |= pad.bit();
-                    }
-                }
-                // The left stick as a d-pad, with a little hysteresis.
-                down |= stick_bits(gp.value(Axis::LeftStickX), gp.value(Axis::LeftStickY), prev);
-            }
-        }
-        (down, name)
-    }
-}
-
-/// Sets gamepad buttons held and pressed (this frame) in addition to a real gamepad.
-pub fn inject_pad(down: &[Pad], pressed: &[Pad]) {
-    PAD.with(|p| {
-        let mut p = p.borrow_mut();
-        p.inj_down = down.to_vec();
-        p.inj_pressed = pressed.to_vec();
-    });
-}
-
-pub fn pad_down(b: Pad) -> bool {
-    PAD.with(|p| {
-        let p = p.borrow();
-        p.down & b.bit() != 0 || p.inj_down.contains(&b)
-    })
-}
-
-pub fn pad_pressed(b: Pad) -> bool {
-    PAD.with(|p| {
-        let p = p.borrow();
-        (p.down & !p.prev) & b.bit() != 0 || p.inj_pressed.contains(&b)
-    })
-}
-
-/// The connected gamepad's name, or "none".
-pub fn pad_name() -> String {
-    PAD.with(|p| {
-        let n = p.borrow().name.clone();
-        if n.is_empty() {
-            "none".into()
-        } else {
-            n
-        }
-    })
-}
-
 // ------------------------------------------------------------------ actions
 
-/// What the player wants to do; each action has keyboard keys and gamepad buttons.
+/// What the player wants to do; each action has keyboard keys.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Act {
     /// Movement and menu navigation.
@@ -712,9 +472,8 @@ impl Act {
         match self {
             Act::Up | Act::Down | Act::Left | Act::Right | Act::Run => 1 | 2 | 4,
             Act::Confirm | Act::Character => 1 | 2,
-            // Tab / RB switch tabs of an open window (and the action bar in a fight).
+            // Tab switches tabs of an open window (and the action bar in a fight).
             Act::NextTab => 2,
-            // LB only switches tabs in an open window (it gives companion orders in play).
             Act::PrevTab => 2,
             Act::Quick1 | Act::Quick2 | Act::Quick3 | Act::Quick4 | Act::Quick5 | Act::Quick6 | Act::Quick7 | Act::Quick8 => 1 | 2,
             Act::Drop | Act::Use | Act::TakeAll => 2,
@@ -770,41 +529,6 @@ impl Act {
             Act::Command => &[K::G],
         }
     }
-
-    /// Players can change its gamepad button (movement stays on the stick and d-pad).
-    pub fn pad_rebindable(self) -> bool {
-        self.rebindable() && !matches!(self, Act::Up | Act::Down | Act::Left | Act::Right)
-    }
-
-    /// The gamepad buttons it has unless the player changed them.
-    pub fn default_pad(self) -> &'static [Pad] {
-        match self {
-            Act::Up => &[Pad::Up],
-            Act::Down => &[Pad::Down],
-            Act::Left => &[Pad::Left],
-            Act::Right => &[Pad::Right],
-            Act::Run => &[Pad::Lt],
-            Act::Confirm => &[Pad::South],
-            Act::Cancel => &[Pad::East, Pad::Start],
-            Act::Pause => &[Pad::Start],
-            Act::Attack => &[Pad::West],
-            Act::SwitchWeapon => &[Pad::Rt],
-            Act::Character => &[Pad::North],
-            Act::NextTab => &[Pad::Rb],
-            Act::PrevTab => &[Pad::Lb],
-            Act::Map => &[Pad::Select],
-            Act::Journal => &[Pad::RStick],
-            // (Hide interface has no button: the left stick sneaks, as in most games.)
-            Act::Sneak => &[Pad::LStick],
-            Act::TakeAll => &[Pad::West],
-            Act::ZoomIn => &[Pad::Rb],
-            Act::ZoomOut => &[Pad::Lb],
-            Act::MapCenter => &[Pad::South],
-            Act::Command => &[Pad::Lb],
-            Act::Actions => &[Pad::Rb],
-            _ => &[],
-        }
-    }
 }
 
 thread_local! {
@@ -847,119 +571,43 @@ pub fn binding_names(table: &std::collections::HashMap<Act, Vec<KeyCode>>) -> st
         .collect()
 }
 
-thread_local! {
-    /// Gamepad buttons the player bound instead of the defaults (Options › Controls).
-    static PAD_BINDINGS: RefCell<std::collections::HashMap<Act, Vec<Pad>>> = RefCell::new(Default::default());
-}
-
-/// The gamepad buttons that trigger `a` now.
-pub fn pads_of(a: Act) -> Vec<Pad> {
-    with_pads(a, |p| p.to_vec())
-}
-
-fn with_pads<R>(a: Act, f: impl FnOnce(&[Pad]) -> R) -> R {
-    PAD_BINDINGS.with(|b| match b.borrow().get(&a) {
-        Some(p) => f(p),
-        None => f(a.default_pad()),
-    })
-}
-
-/// Applies the player's gamepad bindings (`settings.pad`: action id -> button names); unknown
-/// actions and buttons and actions whose button can't change are ignored.
-pub fn set_pad_bindings(pads: &std::collections::BTreeMap<String, Vec<String>>) {
-    let map = pads
-        .iter()
-        .filter_map(|(id, names)| {
-            let a = Act::from_id(id).filter(|a| a.pad_rebindable())?;
-            Some((a, names.iter().filter_map(|n| Pad::from_name(n)).collect::<Vec<_>>()))
-        })
-        .collect();
-    PAD_BINDINGS.with(|b| *b.borrow_mut() = map);
-}
-
-/// Button names for `settings.pad` (only actions that differ from the defaults).
-pub fn pad_binding_names(table: &std::collections::HashMap<Act, Vec<Pad>>) -> std::collections::BTreeMap<String, Vec<String>> {
-    table
-        .iter()
-        .filter(|(a, pads)| a.pad_rebindable() && pads.as_slice() != a.default_pad())
-        .map(|(a, pads)| (a.id().to_string(), pads.iter().map(|p| p.name().to_string()).collect()))
-        .collect()
-}
-
-/// Other actions that button `pad` also triggers where `a` is used.
-pub fn pad_conflicts(a: Act, pad: Pad) -> Vec<Act> {
-    // (B is also *Back*, which only cancels aiming while playing: fixed actions aren't named.)
-    Act::ALL.into_iter().filter(|b| *b != a && b.pad_rebindable() && b.places() & a.places() != 0 && pads_of(*b).contains(&pad)).collect()
-}
-
-/// The gamepad button pressed this frame, if any (the Controls page waits for one).
-pub fn last_pad_pressed() -> Option<Pad> {
-    Pad::ALL.into_iter().find(|p| pad_pressed(*p))
-}
-
-// ------------------------------------------------------------------ last device
-
-/// What the player used last: hints name its keys or show its buttons.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Device {
-    #[default]
-    Keys,
-    Pad,
-}
-
-thread_local! {
-    static DEVICE: std::cell::Cell<Device> = const { std::cell::Cell::new(Device::Keys) };
-    /// Where the real mouse was last frame (a clear move counts as using it).
-    static LAST_MOUSE: std::cell::Cell<Option<Vec2>> = const { std::cell::Cell::new(None) };
-}
-
-/// The device used last.
-pub fn device() -> Device {
-    DEVICE.with(|d| d.get())
-}
-
-/// Notes which device was used this frame; call once per frame after [`poll_pad`].
-pub fn update_device() {
-    let pad = last_pad_pressed().is_some();
-    let keys = INJECTED.with(|i| {
-        let i = i.borrow();
-        !i.pressed.is_empty() || i.mouse.as_ref().is_some_and(|m| !m.pressed.is_empty() || m.wheel != 0.0)
-    }) || !gfx::input::get_keys_pressed().is_empty()
-        || [MouseButton::Left, MouseButton::Right, MouseButton::Middle].into_iter().any(is_mouse_button_pressed);
-    // The real mouse moving more than a few pixels (not an injected one, which stays parked).
-    let moved = INJECTED.with(|i| i.borrow().mouse.is_none()) && {
-        let now = Vec2::from(mouse_position());
-        let before = LAST_MOUSE.with(|l| l.replace(Some(now)));
-        before.is_some_and(|b| b.distance(now) > 6.0)
-    };
-    if pad {
-        DEVICE.with(|d| d.set(Device::Pad));
-    } else if keys || moved {
-        DEVICE.with(|d| d.set(Device::Keys));
-    }
-}
-
 /// Other (rebindable) actions that `key` would also trigger where `a` is used. Escape, shared
 /// by *Back* and *Pause* on purpose, can't be bound (it cancels the key prompt).
 pub fn conflicts(a: Act, key: KeyCode) -> Vec<Act> {
     Act::ALL.into_iter().filter(|b| *b != a && b.rebindable() && b.places() & a.places() != 0 && keys_of(*b).contains(&key)).collect()
 }
 
-/// The action is held (keyboard or gamepad).
+/// The action is held.
 pub fn act_down(a: Act) -> bool {
-    with_keys(a, |keys| keys.iter().any(|k| down(*k))) || with_pads(a, |pads| pads.iter().any(|b| pad_down(*b)))
+    with_keys(a, |keys| keys.iter().any(|k| down(*k)))
 }
 
-/// The action was triggered this frame.
+/// Shift is held (either one).
+fn shift_held() -> bool {
+    down(KeyCode::LeftShift) || down(KeyCode::RightShift)
+}
+
+/// Whether Shift+Tab is the *previous tab*: while *Next tab* has Tab, which then goes round (the
+/// two are one key, as in every window with tabs).
+pub fn shift_tab_is_previous() -> bool {
+    with_keys(Act::NextTab, |keys| keys.contains(&KeyCode::Tab))
+}
+
+/// The action was triggered this frame. Tab with Shift held is *Previous tab* and not *Next tab*
+/// (it is *Previous tab*'s key besides the ones the player gave it).
 pub fn act_pressed(a: Act) -> bool {
-    with_keys(a, |keys| keys.iter().any(|k| pressed(*k))) || with_pads(a, |pads| pads.iter().any(|b| pad_pressed(*b)))
+    match a {
+        Act::NextTab => with_keys(a, |keys| keys.iter().any(|k| pressed(*k) && !(*k == KeyCode::Tab && shift_held()))),
+        Act::PrevTab => with_keys(a, |keys| keys.iter().any(|k| pressed(*k))) || (shift_tab_is_previous() && pressed(KeyCode::Tab) && shift_held()),
+        _ => with_keys(a, |keys| keys.iter().any(|k| pressed(*k))),
+    }
 }
 
 pub fn any_act_pressed(acts: &[Act]) -> bool {
     acts.iter().any(|a| act_pressed(*a))
 }
 
-/// Menu navigation in text-entry screens: arrow keys or the gamepad (not WASD, which types).
+/// Menu navigation in text-entry screens: the arrow keys (not WASD, which types).
 pub fn nav_pressed(a: Act) -> bool {
     // The arrow keys always navigate here, whatever movement is bound to.
     let key = match a {
@@ -969,7 +617,7 @@ pub fn nav_pressed(a: Act) -> bool {
         Act::Right => KeyCode::Right,
         _ => return act_pressed(a),
     };
-    pressed(key) || with_pads(a, |pads| pads.iter().any(|b| pad_pressed(*b)))
+    pressed(key)
 }
 
 // ------------------------------------------------------------------ plugins' keys
@@ -1248,59 +896,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pad_names_round_trip() {
-        for p in Pad::ALL {
-            assert_eq!(Pad::from_name(p.name()), Some(p));
-        }
-        assert_eq!(Pad::from_name(" A "), Some(Pad::South));
-        assert_eq!(Pad::from_name("z"), None);
-        // Every button has its own bit.
-        let bits: u32 = Pad::ALL.iter().map(|p| p.bit()).fold(0, |a, b| {
-            assert_eq!(a & b, 0);
-            a | b
-        });
-        assert_eq!(bits.count_ones() as usize, Pad::ALL.len());
-    }
-
-    #[test]
-    fn the_stick_and_the_standard_layout() {
-        // The browser's standard gamepad layout numbers its buttons in the order of Pad::ALL
-        // (0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 10/11 sticks, 12-15 d-pad),
-        // so its bit i is Pad::ALL[i]'s bit.
-        let standard = [Pad::South, Pad::East, Pad::West, Pad::North, Pad::Lb, Pad::Rb, Pad::Lt, Pad::Rt, Pad::Select, Pad::Start, Pad::LStick, Pad::RStick, Pad::Up, Pad::Down, Pad::Left, Pad::Right];
-        for (i, p) in standard.iter().enumerate() {
-            assert_eq!(p.bit(), 1 << i, "{p:?}");
-        }
-        // Up is positive y; a held direction stays held a little below the threshold.
-        assert_eq!(stick_bits(0.0, 0.9, 0), Pad::Up.bit());
-        assert_eq!(stick_bits(-0.9, -0.9, 0), Pad::Left.bit() | Pad::Down.bit());
-        assert_eq!(stick_bits(0.4, 0.0, 0), 0);
-        assert_eq!(stick_bits(0.4, 0.0, Pad::Right.bit()), Pad::Right.bit());
-    }
-
-    #[test]
     fn actions_keep_the_old_keys() {
         assert_eq!(Act::Confirm.default_keys(), &[KeyCode::E, KeyCode::Enter]);
         // Space ends the turn in a fight (it was the dodge roll; old bindings of block and dodge are skipped).
         assert_eq!(Act::EndTurn.default_keys(), &[KeyCode::Space][..]);
         assert_eq!((Act::from_id("block"), Act::from_id("dodge")), (None, None));
-        // Sneaking: Left Ctrl / V and the left stick (which no longer hides the interface).
-        assert_eq!((Act::Sneak.default_keys(), Act::Sneak.default_pad()), (&[KeyCode::LeftControl, KeyCode::V][..], &[Pad::LStick][..]));
-        assert!(Act::HideUi.default_pad().is_empty() && Act::from_id("sneak") == Some(Act::Sneak));
+        // Sneaking: Left Ctrl / V.
+        assert_eq!(Act::Sneak.default_keys(), &[KeyCode::LeftControl, KeyCode::V][..]);
+        assert_eq!(Act::from_id("sneak"), Some(Act::Sneak));
         // N is the minimap plugin's key now (0.38): the engine has no action for it.
         assert!(Act::from_id("minimap").is_none() && Act::ALL.iter().all(|a| !a.default_keys().contains(&KeyCode::N)));
-        // The gamepad's defaults don't clash either (B as Back only cancels aiming in play).
-        for a in Act::ALL.into_iter().filter(|a| a.pad_rebindable()) {
-            for p in a.default_pad() {
-                assert!(pad_conflicts(a, *p).is_empty(), "{a:?} {p:?}: {:?}", pad_conflicts(a, *p));
-            }
-        }
         assert_eq!(Act::Attack.default_keys(), &[KeyCode::X]);
         assert_eq!(Act::Character.default_keys(), &[KeyCode::C, KeyCode::I]);
         assert!(Act::QUICK.iter().enumerate().all(|(k, a)| a.default_keys().len() == 1 && key_from_name(&(k + 1).to_string()) == Some(a.default_keys()[0])));
-        // The gamepad reaches everything a controller player needs.
-        for a in [Act::Up, Act::Down, Act::Left, Act::Right, Act::Confirm, Act::Cancel, Act::Pause, Act::Attack, Act::Character, Act::NextTab, Act::PrevTab, Act::Map, Act::Journal] {
-            assert!(!a.default_pad().is_empty(), "{a:?} has no gamepad button");
+        // Every action but *Previous tab* (Tab goes round; players may give it a key) has a key.
+        for a in Act::ALL.into_iter().filter(|a| *a != Act::PrevTab) {
+            assert!(!a.default_keys().is_empty(), "{a:?} has no key");
         }
     }
 

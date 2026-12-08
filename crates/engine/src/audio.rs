@@ -241,7 +241,7 @@ impl Audio {
             eprintln!("[audio] {e}");
         }
         let files: HashMap<String, PathBuf> = project.db.sounds.iter().filter(|d| sounds.contains_key(&d.id)).map(|d| (d.id.clone(), project.path(&d.file))).collect();
-        let enabled = std::env::var_os("RUSTPG2D_MUTE").is_none();
+        let enabled = std::env::var_os("RUSTPG_MUTE").is_none();
         let prepared = Prepared::default();
         // (No threads in the web game, and the browser's audio loops without a gap anyway.)
         #[cfg(not(target_arch = "wasm32"))]

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Documentation/images/banner.webp" alt="R(ust)PG2D: Emberbrook's market square with the title over it" width="100%">
+  <img src="Documentation/images/banner.webp" alt="R(ust)PG: Emberbrook's market square with the title over it" width="100%">
 </p>
 
 <p align="center">
@@ -8,10 +8,10 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-# R(ust)PG2D
+# R(ust)PG
 
-**Make the isometric RPG you always wanted to play.** R(ust)PG2D is a complete toolkit for classic
-2D role-playing games seen at an angle from above: a map and content editor and a fast game engine
+**Make the isometric RPG you always wanted to play.** R(ust)PG is a complete toolkit for classic
+role-playing games seen at an angle from above: a map and content editor and a fast game engine
 written in Rust. Paint your
 world, fill it with villagers, monsters and quests, and export a finished game for Windows, macOS,
 Linux and the browser with one click. Free and open source under the MIT license; the games you
@@ -92,7 +92,7 @@ for how to use it all.
   armor table, tools, packs and money in five coins with change.
 - Inventory, shops, chests, keys and locks to pick (a DEX check with thieves' tools).
 - Crafting, cooking and blacksmithing, gathering and mining, farming, fishing.
-- Keyboard, mouse and gamepad, named save games with pictures, autosave.
+- Played with mouse and keyboard only (no controllers; consoles and the Steam Deck are not supported), named save games with pictures, autosave.
 
 **Shipping**
 - Export a standalone game for **Windows, macOS, Linux and the web** from the editor on any of these systems; its files ship packed in one data file.
@@ -108,7 +108,7 @@ The download includes a complete example game to play, take apart and build on. 
 a village that lives by the clock: the baker kneads at dawn and has an ale in the tavern at night,
 the smith hammers at his anvil, the night watch walks her rounds, and everyone goes home to bed.
 Nine quests lead through the village, the haunted Whisperwood with its shrine and an old mine, and
-a cave opens onto the vast Wilds. Its art, sounds and three music tracks were made for R(ust)PG2D, and every asset is
+a cave opens onto the vast Wilds. Its art, sounds and three music tracks were made for R(ust)PG, and every asset is
 also in the editor's asset library for your own games (part of the art is a placeholder: see
 [The look, and its placeholders](#the-look-and-its-placeholders)).
 
@@ -122,7 +122,7 @@ also in the editor's asset library for your own games (part of the art is a plac
 
 ## The look, and its placeholders
 
-Since 0.37 R(ust)PG2D draws a painted, realistic world in the manner of the classic isometric
+Since 0.37 R(ust)PG draws a painted, realistic world in the manner of the classic isometric
 role-playing games, smooth at any size. The **ground, buildings, interiors and nature** of the
 starter library and of Emberbrook are painted for it. The rest is **not the engine's final look**
 yet: these parts are **placeholders**, kept until their art comes in a later release:
@@ -148,16 +148,16 @@ runners for every platform and the example project, for:
 
 | System | Download | Start |
 |---|---|---|
-| **Windows** 10 / 11, 64-bit | `rustpg2d-X.Y.Z-windows-x86_64.zip` | Unzip, start `rustpg2d-editor.exe`. Not code-signed: SmartScreen needs *More info › Run anyway* once. |
-| **macOS** 11 or newer, Apple Silicon and Intel | `rustpg2d-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG2D* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
-| **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg2d-X.Y.Z-x86_64.AppImage` or `rustpg2d-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg2d-X.Y.Z.flatpak`. |
+| **Windows** 10 / 11, 64-bit | `rustpg-X.Y.Z-windows-x86_64.zip` | Unzip, start `rustpg-editor.exe`. Not code-signed: SmartScreen needs *More info › Run anyway* once. |
+| **macOS** 11 or newer, Apple Silicon and Intel | `rustpg-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
+| **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg-X.Y.Z-x86_64.AppImage` or `rustpg-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg-X.Y.Z.flatpak`. |
 
 All of them need a graphics driver with DirectX 12 or Vulkan on Windows, Vulkan on Linux, Metal on macOS (a virtual machine
 needs 3D acceleration); exported web games need a browser with WebGL 2.
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download
-of its own, the pack `rustpg2d-starter-library-X.Y.Z.r2dpack` on the same release page. The
+of its own, the pack `rustpg-starter-library-X.Y.Z.rpgpack` on the same release page. The
 editor's Library tab offers to download it (*Packs and sources*, *Download it*) or installs the file
 with *From a file…*.
 
@@ -183,22 +183,22 @@ publishing on itch.io.
 | [Creator's Manual](Documentation/manual/README.md) | Everything for making games: the editor, maps, characters, events, scripting, gameplay systems, art and sound, the asset library, translations, AI agents, publishing, testing |
 | [Scripting](Documentation/manual/08-scripting.md) | Every script function with examples (chapter 8 of the manual) |
 | [AI agents](Documentation/manual/13-ai-agents.md) | Connecting AI assistants to the editor, and every tool they get (chapter 13) |
-| [Architecture](Documentation/architecture.md) | How the engine, the game runner and the editor work inside (for developers of R(ust)PG2D) |
+| [Architecture](Documentation/architecture.md) | How the engine, the game runner and the editor work inside (for developers of R(ust)PG) |
 
 ## Building from source
 
-R(ust)PG2D builds with the Rust version named in `rust-toolchain.toml` (rustup installs it on first
-use). On Linux it also needs the ALSA and udev headers (Debian / Ubuntu: `sudo apt install
-libasound2-dev libudev-dev`; Fedora: `alsa-lib-devel systemd-devel`); on Windows the MSVC
+R(ust)PG builds with the Rust version named in `rust-toolchain.toml` (rustup installs it on first
+use). On Linux it also needs the ALSA headers (Debian / Ubuntu: `sudo apt install
+libasound2-dev`; Fedora: `alsa-lib-devel`); on Windows the MSVC
 toolchain (Visual Studio Build Tools); on macOS the Xcode command line tools
 (`xcode-select --install`).
 
 ```sh
 cargo build --workspace                           # the game runner and the editor
-cargo run -p rustpg2d-editor                      # in the repository: the editor on example_project,
+cargo run -p rustpg-editor                      # in the repository: the editor on example_project,
                                                   # with the starter library as its asset library
-RUSTPG2D_REPO=0 cargo run -p rustpg2d-editor      # the editor as users see it (welcome screen)
-cargo run -p rustpg2d-game                        # play the example
+RUSTPG_REPO=0 cargo run -p rustpg-editor      # the editor as users see it (welcome screen)
+cargo run -p rustpg-game                        # play the example
 cargo build --release --workspace                 # release builds, used by exports
 ```
 
@@ -206,16 +206,16 @@ The editor's exports use the game runner of the machine it runs on and look for 
 themselves or in `target/`. Build the ones you need:
 
 - **Web:** `rustup target add wasm32-unknown-unknown`, then
-  `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`.
+  `cargo build --release --target wasm32-unknown-unknown -p rustpg-game`.
 - **Windows** (from Linux): `rustup target add x86_64-pc-windows-gnu`, the MinGW-w64 cross compiler
   (`gcc-mingw-w64-x86-64` on Debian / Ubuntu, `mingw-w64-gcc` on Arch), then
-  `cargo build --release --target x86_64-pc-windows-gnu -p rustpg2d-game`.
+  `cargo build --release --target x86_64-pc-windows-gnu -p rustpg-game`.
 
 ### Building on macOS
 
 The macOS runner and editor are universal binaries (Apple Silicon and Intel) and can only be built on
 a Mac: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`, build
-`cargo build --release -p rustpg2d-editor -p rustpg2d-game --target aarch64-apple-darwin` and the
+`cargo build --release -p rustpg-editor -p rustpg-game --target aarch64-apple-darwin` and the
 same for `x86_64-apple-darwin`, then join each pair with
 `lipo -create -output OUT target/aarch64-apple-darwin/release/NAME target/x86_64-apple-darwin/release/NAME`.
 `cargo xtask-dist` packages the downloads (see [AGENTS.md](AGENTS.md)).
@@ -223,8 +223,8 @@ same for `x86_64-apple-darwin`, then join each pair with
 ### Exporting for macOS
 
 Every editor exports macOS games, also without a Mac, from the universal runner. The release
-downloads ship it; in a source build on Linux or Windows, copy the universal `rustpg2d-game` from a
-Mac to `target/release/rustpg2d-game-macos`. Exported apps are signed ad hoc but not notarized: the
+downloads ship it; in a source build on Linux or Windows, copy the universal `rustpg-game` from a
+Mac to `target/release/rustpg-game-macos`. Exported apps are signed ad hoc but not notarized: the
 [publishing chapter](Documentation/manual/14-publishing.md#macos) explains what players see.
 
 ## Contributing
@@ -237,17 +237,17 @@ Rust code changes only when the engine can't do it. Bug reports and ideas are we
 
 ## License
 
-R(ust)PG2D is released under the [MIT License](LICENSE), Copyright (c) 2026 Jürgen Herrmann: the
+R(ust)PG is released under the [MIT License](LICENSE), Copyright (c) 2026 Jürgen Herrmann: the
 engine, the game runner, the editor and the example project with its art and music.
 
-**Games made with R(ust)PG2D** are licensed however their creators decide; R(ust)PG2D sets no terms
-for your maps, art, scripts or story. An exported game's executable is the R(ust)PG2D game runner,
-so every export includes the engine's license as `rustpg2d-LICENSE.txt`, which is all the MIT
+**Games made with R(ust)PG** are licensed however their creators decide; R(ust)PG sets no terms
+for your maps, art, scripts or story. An exported game's executable is the R(ust)PG game runner,
+so every export includes the engine's license as `rustpg-LICENSE.txt`, which is all the MIT
 License asks for.
 
 **The rules** follow the System Reference Document 5.1 by Wizards of the Coast LLC, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/legalcode): the engine includes SRD text
 (see [SRD-5.1-ATTRIBUTION.txt](SRD-5.1-ATTRIBUTION.txt)), and every export carries that
 attribution. The data comes from [5e-bits/5e-database](https://github.com/5e-bits/5e-database)
-(MIT). R(ust)PG2D isn't affiliated with Wizards of the Coast; see the manual's [SRD 5.1
+(MIT). R(ust)PG isn't affiliated with Wizards of the Coast; see the manual's [SRD 5.1
 rules](Documentation/manual/19-srd-rules.md) chapter for what your game needs.

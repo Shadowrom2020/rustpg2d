@@ -5,7 +5,7 @@ figures assembled from pieces on one skeleton, sculpted animals and monsters, an
 race, outfit or hair style is a change to a script and a rebuild.
 
 This page is the kit's style guide and build manual, for people and for agents (the editor's AI
-agent server serves it as `rustpg2d://docs/figure-kit`).
+agent server serves it as `rustpg://docs/figure-kit`).
 
 ## The look
 
@@ -332,20 +332,20 @@ or one hair style then needs Blender for nothing, or for that style's two files.
 
 `apply.py` talks to an editor whose AI agent server listens on `PORT` (`mcp on PORT`). Without
 `DIR` it asks the editor to build the kit itself (`kit_build`: seconds; the editor must find these
-sources, so start it in the repository or with `RUSTPG2D_KIT=<this folder>`). It then gives
+sources, so start it in the repository or with `RUSTPG_KIT=<this folder>`). It then gives
 armour, clothing, cloaks, helmets and hoods the style they show when worn, points the small races
 and the tiefling at their bodies and removes what the kit retired, and gives the library's monsters and animals their models.
 Model files nothing uses any
 more are deleted by hand afterwards. It also gives every item of `items.py` the project has its model. Run it twice:
 once for the example (the editor started in the repository root; add `--used-creatures --used-items`:
 the example keeps only the creatures and item models it uses) and once for the starter library
-(the editor opened on `assets/starter_library` with `RUSTPG2D_FOLDER_PROJECTS=1`). `--gear-only`
+(the editor opened on `assets/starter_library` with `RUSTPG_FOLDER_PROJECTS=1`). `--gear-only`
 builds only the gear in the editor (`kit_build`: seconds, no Blender), when only the gear changed.
 
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
-After applying, run `cargo run -p rustpg2d-editor-core --example starter_history`.
+After applying, run `cargo run -p rustpg-editor-core --example starter_history`.
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.

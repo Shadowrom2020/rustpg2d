@@ -1,8 +1,8 @@
 //! Generate art, the part without a window: the references a request takes from the project,
 //! starting, redoing and applying jobs.
 
-use rustpg2d_engine::defs::{CharacterDef, ItemDef, SheetDef, SpriteRef};
-use rustpg2d_engine::imageio::Rgba;
+use rustpg_engine::defs::{CharacterDef, ItemDef, SheetDef, SpriteRef};
+use rustpg_engine::imageio::Rgba;
 
 use super::{meshy, ArtKind, ArtRequest, Job, Locked, References, Stage};
 use crate::workspace::Workspace;
@@ -35,7 +35,7 @@ impl Workspace {
             .db
             .sheets
             .iter()
-            .filter(|d| d.kind != rustpg2d_engine::defs::SheetKind::Emotions)
+            .filter(|d| d.kind != rustpg_engine::defs::SheetKind::Emotions)
             .filter(|d| {
                 let rows = std::fs::read(self.project.root.join(&d.image)).ok().and_then(|b| png_size(&b)).map_or(0, |(_, h)| h / d.frame_h.max(1));
                 rows >= 8
@@ -165,7 +165,7 @@ impl Workspace {
         }
         std::fs::create_dir_all(self.project.root.join("sprites"))?;
         std::fs::write(self.project.root.join(&rel), &png)?;
-        rustpg2d_engine::render::shared::forget(&self.project.root.join(&rel));
+        rustpg_engine::render::shared::forget(&self.project.root.join(&rel));
         let (fw, fh) = j.frame;
         let sheet = match j.req.kind {
             ArtKind::Portrait => SheetDef { scale: 2, ..SheetDef::new(id, &rel, fw, fh) },
@@ -216,7 +216,7 @@ impl Workspace {
                 n += 1;
             }
             std::fs::write(ed.project.root.join(&rel), bytes)?;
-            rustpg2d_engine::render::shared::forget(&ed.project.root.join(&rel));
+            rustpg_engine::render::shared::forget(&ed.project.root.join(&rel));
             Ok(rel)
         };
         let mut added = Vec::new();
@@ -226,7 +226,7 @@ impl Workspace {
                 added.push(self.use_item_model(&j.req.id, &rel));
             }
             ArtKind::Prop3d => {
-                let (glb, size) = rustpg2d_engine::model::stand_on_ground(&file("model.glb")?)?;
+                let (glb, size) = rustpg_engine::model::stand_on_ground(&file("model.glb")?)?;
                 let rel = write(self, &format!("{}_3d", j.req.id), &glb)?;
                 added.push(self.use_prop_model(&j.req.id, &rel, size)?);
             }
@@ -237,7 +237,7 @@ impl Workspace {
                 }
                 let rel = write(self, &format!("{model}_clips"), &file("clips.glb")?)?;
                 let bytes = self.compact_file(&rel, false)?;
-                let names = rustpg2d_engine::model::clip_names(&bytes)?;
+                let names = rustpg_engine::model::clip_names(&bytes)?;
                 added.push(self.add_shared_clips(&model, &rel, &names, &j.req.extras));
             }
             kind => {
@@ -263,7 +263,7 @@ impl Workspace {
                     let name = id.replace('_', " ");
                     let name = name[..1].to_uppercase() + &name[1..];
                     let mut c = CharacterDef { description: j.req.description.trim().to_string(), ..crate::defs::default_character(db, id, &name) };
-                    c.appearance = rustpg2d_engine::defs::Appearance { model: model.clone(), ..Default::default() };
+                    c.appearance = rustpg_engine::defs::Appearance { model: model.clone(), ..Default::default() };
                     db.upsert(c);
                     added.push(format!("character {id}"));
                 }

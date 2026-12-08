@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::Workspace;
 
@@ -96,13 +96,13 @@ pub fn import_picture(root: &Path, file: &Path, subdir: &str) -> Result<String, 
 }
 
 /// A picture's pixels, whatever of [`PICTURES`] it is.
-fn read_picture(file: &Path) -> Result<rustpg2d_engine::imageio::Rgba, String> {
+fn read_picture(file: &Path) -> Result<rustpg_engine::imageio::Rgba, String> {
     let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-    if let Ok(p) = rustpg2d_engine::imageio::Rgba::decode(&bytes) {
+    if let Ok(p) = rustpg_engine::imageio::Rgba::decode(&bytes) {
         return Ok(p);
     }
     let p = image::load_from_memory(&bytes).map_err(|e| format!("{}: not a picture the editor can read ({e})", file.display()))?.into_rgba8();
-    Ok(rustpg2d_engine::imageio::Rgba { w: p.width(), h: p.height(), px: p.into_raw() })
+    Ok(rustpg_engine::imageio::Rgba { w: p.width(), h: p.height(), px: p.into_raw() })
 }
 
 /// "old_oak-tree 2.png" -> "Old oak tree 2": a file's name as a name to start with.
@@ -124,7 +124,7 @@ fn scale_for(width: u32) -> u32 {
 /// How wide a picture stands on the ground, in its pixels: the span of what is painted in its
 /// lowest part (a tree's trunk, not its crown; a crate's whole width). The picture's width
 /// when nothing is painted.
-fn foot_width(p: &rustpg2d_engine::imageio::Rgba) -> u32 {
+fn foot_width(p: &rustpg_engine::imageio::Rgba) -> u32 {
     let painted = |x: u32, y: u32| p.get(x as i32, y as i32)[3] > 40;
     let rows: Vec<u32> = (0..p.h).filter(|&y| (0..p.w).any(|x| painted(x, y))).collect();
     let (Some(&top), Some(&bottom)) = (rows.first(), rows.last()) else { return p.w };
@@ -170,7 +170,7 @@ impl Workspace {
             }
             (RefKind::Font, _) => {
                 let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-                rustpg2d_engine::fonts::Coverage::of(&bytes).ok_or_else(|| format!("{} is no font the game can read (TTF or OTF)", file.display()))?;
+                rustpg_engine::fonts::Coverage::of(&bytes).ok_or_else(|| format!("{} is no font the game can read (TTF or OTF)", file.display()))?;
                 let rel = crate::files::import_asset(&root, file, "fonts").map_err(|e| format!("{e:#}"))?;
                 let id = self.make_def(kind, name, None)?;
                 set(self, kind, &id, &|v| v["file"] = rel.clone().into())?;
@@ -193,8 +193,8 @@ impl Workspace {
                 // The sheet: the whole picture as one frame. (Made with its picture at once: a
                 // new sheet's placeholder picture would be looked for when the art is read.)
                 let base = if kind == RefKind::Sheet { crate::defs::id_from_name(name) } else { format!("{}_picture", crate::defs::id_from_name(name)) };
-                let sheet = rustpg2d_engine::refactor::unique_id(&base, |c| self.project.db.has(RefKind::Sheet, c));
-                let def = rustpg2d_engine::defs::SheetDef { scale, ..rustpg2d_engine::defs::SheetDef::new(&sheet, &rel, picture.w, picture.h) };
+                let sheet = rustpg_engine::refactor::unique_id(&base, |c| self.project.db.has(RefKind::Sheet, c));
+                let def = rustpg_engine::defs::SheetDef { scale, ..rustpg_engine::defs::SheetDef::new(&sheet, &rel, picture.w, picture.h) };
                 self.set_def_value(RefKind::Sheet, &sheet, serde_json::to_value(&def).map_err(|e| e.to_string())?)?;
                 if kind == RefKind::Sheet {
                     sheet
@@ -214,7 +214,7 @@ impl Workspace {
             }
             (RefKind::Model, FileKind::Model) => {
                 let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-                rustpg2d_engine::model::Model::load(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
+                rustpg_engine::model::Model::load(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
                 let id = self.make_def(RefKind::Model, name, None)?;
                 std::fs::create_dir_all(root.join("models")).map_err(|e| e.to_string())?;
                 let mut rel = format!("models/{id}.glb");
@@ -224,11 +224,11 @@ impl Workspace {
                     n += 1;
                 }
                 std::fs::write(root.join(&rel), &bytes).map_err(|e| format!("writing {rel}: {e}"))?;
-                rustpg2d_engine::render::shared::forget(&root.join(&rel));
+                rustpg_engine::render::shared::forget(&root.join(&rel));
                 // (Smaller where it can be: its texture as the game uses it.)
                 let bytes = self.compact_file(&rel, true).map_err(|e| format!("{e:#}"))?;
                 // Its animations take the clips whose names say what they are for.
-                let clips = rustpg2d_engine::model::guess_clips(&rustpg2d_engine::model::clip_names(&bytes).unwrap_or_default());
+                let clips = rustpg_engine::model::guess_clips(&rustpg_engine::model::clip_names(&bytes).unwrap_or_default());
                 let clips = serde_json::to_value(&clips).map_err(|e| e.to_string())?;
                 set(self, RefKind::Model, &id, &|v| {
                     v["file"] = rel.clone().into();
@@ -238,7 +238,7 @@ impl Workspace {
             }
             (_, FileKind::Model) => {
                 let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-                let (glb, size) = rustpg2d_engine::model::stand_on_ground(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
+                let (glb, size) = rustpg_engine::model::stand_on_ground(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
                 let id = self.make_def(RefKind::Prop, name, None)?;
                 std::fs::create_dir_all(root.join("models")).map_err(|e| e.to_string())?;
                 let mut rel = format!("models/{id}_3d.glb");
@@ -248,7 +248,7 @@ impl Workspace {
                     n += 1;
                 }
                 std::fs::write(root.join(&rel), glb).map_err(|e| format!("writing {rel}: {e}"))?;
-                rustpg2d_engine::render::shared::forget(&root.join(&rel));
+                rustpg_engine::render::shared::forget(&root.join(&rel));
                 // One tile wide, as deep as the model is (`show_prop_model` sees to the depth).
                 set(self, RefKind::Prop, &id, &|v| v["hitbox"] = serde_json::json!([32.0, 16.0]))?;
                 self.show_prop_model(&id, &rel, size).map_err(|e| format!("{e:#}"))?;
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_font_file_becomes_a_font_and_a_picture_ground() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-fromfile-font-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-fromfile-font-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let project = dir.join("game");
         std::fs::create_dir_all(&project).unwrap();
@@ -326,12 +326,12 @@ mod tests {
         assert!(ws.project.db.fonts.len() == 1 && !project.join("fonts/fake.ttf").exists());
         // A picture as ground: copied into materials/; one too large for ground is refused.
         let grass = dir.join("moss.png");
-        std::fs::write(&grass, rustpg2d_engine::imageio::Rgba::new(64, 64).encode().unwrap()).unwrap();
+        std::fs::write(&grass, rustpg_engine::imageio::Rgba::new(64, 64).encode().unwrap()).unwrap();
         let id = ws.make_from_file(RefKind::Material, &grass, "Moss").unwrap();
         ws.history_frame(None);
         assert_eq!(ws.project.db.material(&id).map(|m| m.texture.as_str()), Some("materials/moss.png"));
         let big = dir.join("big.png");
-        std::fs::write(&big, rustpg2d_engine::imageio::Rgba::new(2048, 64).encode().unwrap()).unwrap();
+        std::fs::write(&big, rustpg_engine::imageio::Rgba::new(2048, 64).encode().unwrap()).unwrap();
         assert!(ws.make_from_file(RefKind::Material, &big, "Big").unwrap_err().contains("1024"));
         // Each was a step: undone, the moss is gone (its file stays, as files do).
         ws.undo().unwrap();
@@ -349,7 +349,7 @@ mod tests {
         let sheet = ws.project.db.prop(&id).unwrap().sprite.sheet.clone();
         let sheet = ws.project.db.sheets.iter().find(|s| s.id == sheet).unwrap();
         assert_eq!((sheet.image.as_str(), sheet.frame_w, sheet.frame_h), ("sprites/Red door.png", 48, 40));
-        let png = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(project.join("sprites/Red door.png")).unwrap()).expect("a PNG");
+        let png = rustpg_engine::imageio::Rgba::decode(&std::fs::read(project.join("sprites/Red door.png")).unwrap()).expect("a PNG");
         let [r, _, b, a] = png.get(4, 4);
         assert!(r > 150 && b < 90 && a == 255, "{:?}", png.get(4, 4));
         assert!(!project.join("sprites/Red door.jpg").exists());
@@ -357,7 +357,7 @@ mod tests {
         img.save_with_format(&webp, image::ImageFormat::WebP).unwrap();
         let id = ws.make_from_file(RefKind::Material, &webp, "Tiles").unwrap();
         assert_eq!(ws.project.db.material(&id).map(|m| m.texture.as_str()), Some("materials/tiles.png"));
-        let png = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(project.join("materials/tiles.png")).unwrap()).unwrap();
+        let png = rustpg_engine::imageio::Rgba::decode(&std::fs::read(project.join("materials/tiles.png")).unwrap()).unwrap();
         assert_eq!((png.w, png.h, png.get(30, 3)), (48, 40, [40, 40, 200, 255]), "lossless WebP: the same pixels");
         // What only says it is a picture is refused in words.
         let fake = dir.join("fake.jpg");
@@ -369,7 +369,7 @@ mod tests {
     #[test]
     fn a_picture_a_model_and_a_sound_become_definitions() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-fromfile-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-fromfile-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let project = dir.join("game");
         copy(&root.join("example_project"), &project);
@@ -378,7 +378,7 @@ mod tests {
         let before = ws.project.db.clone();
         // A picture from outside the project, four tiles wide: a prop standing on it and its sheet.
         let outside = dir.join("Stone_arch.png");
-        let mut img = rustpg2d_engine::imageio::Rgba::new(128, 96);
+        let mut img = rustpg_engine::imageio::Rgba::new(128, 96);
         for y in 0..96 {
             for x in 0..128 {
                 // (An arch: a beam on two legs that stand at its ends.)
@@ -402,7 +402,7 @@ mod tests {
         ws.undo().unwrap();
         assert!(ws.project.db == before);
         // A tree stands on its trunk, not on the width of its crown.
-        let mut tree = rustpg2d_engine::imageio::Rgba::new(64, 80);
+        let mut tree = rustpg_engine::imageio::Rgba::new(64, 80);
         for y in 0..80 {
             for x in 0..64 {
                 if y < 50 || (26..38).contains(&x) {
@@ -411,7 +411,7 @@ mod tests {
             }
         }
         assert_eq!(foot_width(&tree), 12);
-        assert_eq!(foot_width(&rustpg2d_engine::imageio::Rgba::new(40, 40)), 40, "nothing painted: its width");
+        assert_eq!(foot_width(&rustpg_engine::imageio::Rgba::new(40, 40)), 40, "nothing painted: its width");
         let oak = dir.join("oak.png");
         std::fs::write(&oak, tree.encode().unwrap()).unwrap();
         let id = ws.make_from_file(RefKind::Prop, &oak, "Young oak").unwrap();
@@ -434,7 +434,7 @@ mod tests {
         assert!(!prop.model.is_empty() && ws.project.db.model(&prop.model).is_some_and(|m| m.file == "models/old_crate_3d.glb" && m.height > 4.0));
         assert!(project.join("models/old_crate_3d.glb").is_file() && prop.hitbox[0] == 32.0 && prop.hitbox[1] >= 16.0);
         // It is a change like the others: nothing was saved for it, and undone it is gone.
-        assert!(ws.is_dirty() && rustpg2d_engine::project::Project::load(&project).unwrap().db.prop("old_crate").is_none());
+        assert!(ws.is_dirty() && rustpg_engine::project::Project::load(&project).unwrap().db.prop("old_crate").is_none());
         ws.undo().unwrap();
         ws.history_frame(None);
         assert!(ws.project.db.prop("old_crate").is_none() && !ws.project.db.models.iter().any(|m| m.file == "models/old_crate_3d.glb"));

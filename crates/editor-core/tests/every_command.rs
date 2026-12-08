@@ -8,12 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gfx::math::vec2;
-use rustpg2d_editor_core::build;
-use rustpg2d_editor_core::commands::COMMANDS;
-use rustpg2d_editor_core::workspace::Selection;
-use rustpg2d_editor_core::{Gpu, Workspace};
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::map::ZoneKind;
+use rustpg_editor_core::build;
+use rustpg_editor_core::commands::COMMANDS;
+use rustpg_editor_core::workspace::Selection;
+use rustpg_editor_core::{Gpu, Workspace};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::map::ZoneKind;
 
 /// The commands that change the project: setup lines (`;` between them, saved as the start),
 /// then the command, its words with places filled in from the project (`{name}`, `{fx+3}`).
@@ -62,8 +62,8 @@ const UNDONE: &[(&str, &str)] = &[
     ("map.link", "map.zone Transition 1 1 1 2; map.open forest; map.zone Transition 1 1 1 2; map.open village; map.link {link}"),
     ("map.save_structure", "map.save_structure {fx} {fy} 3 3 A test structure"),
     ("map.walls", "map.walls {wall_thin} {fx} {fy} {fx+3} {fy} {fx+3} {fy+2}"),
-    ("map.room", "map.room {fx} {fy} 4 3 {wall_thick} {other_mat} all"),
-    ("map.house", "map.house {fx} {fy} 5 4 {house} 2"),
+    ("map.room", "map.room {fx} {fy} 5 5 {wall_thick} {other_mat} round"),
+    ("map.house", "map.house {fx} {fy} 4 4 {house} 2 round dome"),
     ("map.roof", "map.roof {fx} {fy} 3 3 {house} hip"),
     ("map.opening", "map.room {fx} {fy} 4 3 {wall_thick} - all; map.opening {seen_last} window {window}"),
     ("map.take_opening", "map.room {fx} {fy} 4 3 {wall_thick} - all; map.opening {seen_last} door {door}; map.take_opening {seen_door} {wall_thick}"),
@@ -98,7 +98,7 @@ const UNCHANGED: &[(&str, &str)] = &[
     ("view.zoom_in", "view.zoom_in"),
     ("view.zoom_out", "view.zoom_out"),
     ("view.zoom_reset", "view.zoom_reset"),
-    ("packs.look", "packs.look nowhere.r2dpack"),
+    ("packs.look", "packs.look nowhere.rpgpack"),
     ("packs.source", "packs.source"),
     ("packs.list", "packs.list"),
     ("map.open", "map.open house"),
@@ -150,7 +150,7 @@ fn example_copy(name: &str) -> PathBuf {
             }
         }
     }
-    let to = std::env::temp_dir().join(format!("rustpg2d-every-{}-{name}", std::process::id()));
+    let to = std::env::temp_dir().join(format!("rustpg-every-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&to);
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &to);
     to
@@ -218,7 +218,7 @@ fn differs(a: &Files, b: &Files) -> Vec<String> {
     };
     // (A map says which of its parts differ.)
     let map_parts = |x: &[u8], y: &[u8]| {
-        use rustpg2d_engine::map::io::decode;
+        use rustpg_engine::map::io::decode;
         let (Ok(x), Ok(y)) = (decode(x), decode(y)) else { return String::new() };
         let parts = [
             ("decor", format!("{:?}", x.decor) != format!("{:?}", y.decor)),
@@ -274,7 +274,7 @@ fn places(ws: &Workspace) -> BTreeMap<&'static str, String> {
     p.insert("zone", format!("z{}", map.zones[0].uid));
     let d = map.decor.iter().find(|d| map.decor_defs.get(d.def as usize).is_some_and(|id| db.prop(id).is_some())).unwrap();
     let prop = map.decor_defs[d.def as usize].clone();
-    let t = rustpg2d_engine::grid::feet_tile(vec2(d.x as f32, d.y as f32), ts);
+    let t = rustpg_engine::grid::feet_tile(vec2(d.x as f32, d.y as f32), ts);
     p.insert("scenery", format!("{prop}@{},{}", t.0, t.1));
     p.insert("scenery_prop", prop.clone());
     p.insert("row_prop", db.props.iter().find(|p| p.snap > 0 && !build::is_wall(p)).map_or(prop, |p| p.id.clone()));
@@ -284,7 +284,7 @@ fn places(ws: &Workspace) -> BTreeMap<&'static str, String> {
     let mats: Vec<&str> = db.materials.iter().map(|m| m.id.as_str()).filter(|m| *m != here).collect();
     p.insert("other_mat", mats[0].to_string());
     p.insert("third_mat", mats[1].to_string());
-    let pick = |keep: &dyn Fn(&rustpg2d_engine::defs::PropDef) -> bool| db.props.iter().find(|p| keep(p)).map(|p| p.id.clone()).unwrap();
+    let pick = |keep: &dyn Fn(&rustpg_engine::defs::PropDef) -> bool| db.props.iter().find(|p| keep(p)).map(|p| p.id.clone()).unwrap();
     p.insert("wall_thin", pick(&|p| build::is_wall(p) && build::thin(p)));
     p.insert("wall_thick", pick(&|p| build::is_wall(p) && !build::thin(p)));
     p.insert("house", pick(&build::is_house));
@@ -300,7 +300,7 @@ fn places(ws: &Workspace) -> BTreeMap<&'static str, String> {
         p.insert("seen_door", in_tiles(vec2(e.x, e.y - ts / 2.0) - gfx::math::Vec2::splat(h / 2.0) * build::LIFT));
     }
     // The newest transition zones of the village and the forest (the line makes them).
-    let newest = |m: &rustpg2d_engine::map::Map| m.zones.iter().rev().find(|z| matches!(z.kind, ZoneKind::Transition { .. })).map(|z| z.name.clone());
+    let newest = |m: &rustpg_engine::map::Map| m.zones.iter().rev().find(|z| matches!(z.kind, ZoneKind::Transition { .. })).map(|z| z.name.clone());
     let forest = ws.parked.get("forest").map(|d| d.map.clone()).or_else(|| ws.project.load_map("forest").ok());
     if let (Some(a), Some(b)) = (newest(map), forest.as_ref().and_then(newest)) {
         p.insert("link", format!("{} {a} forest {b}", map.name));
@@ -343,10 +343,10 @@ fn run(ws: &mut Workspace, lines: &str) -> Vec<Result<String, String>> {
 #[test]
 fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
     // (Settings, library and game settings of the test's own.)
-    let base = std::env::temp_dir().join(format!("rustpg2d-every-{}", std::process::id()));
-    rustpg2d_editor_core::files::config_dir_here(Some(base.join("cfg")));
-    std::env::set_var("RUSTPG2D_LIBRARY", base.join("lib"));
-    std::env::set_var("RUSTPG2D_SETTINGS_DIR", base.join("settings"));
+    let base = std::env::temp_dir().join(format!("rustpg-every-{}", std::process::id()));
+    rustpg_editor_core::files::config_dir_here(Some(base.join("cfg")));
+    std::env::set_var("RUSTPG_LIBRARY", base.join("lib"));
+    std::env::set_var("RUSTPG_SETTINGS_DIR", base.join("settings"));
 
     // Every command is in one of the three lists, once.
     let mut listed: Vec<&str> = UNDONE.iter().chain(UNCHANGED).map(|(id, _)| *id).chain(NOT_RUN.iter().map(|(id, _)| *id)).collect();
@@ -359,7 +359,7 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
     listed.dedup();
     assert_eq!(n, listed.len(), "a command is listed twice");
     for id in &listed {
-        assert!(rustpg2d_editor_core::commands::find(id).is_some(), "{id} is listed but is no command");
+        assert!(rustpg_editor_core::commands::find(id).is_some(), "{id} is listed but is no command");
     }
 
     let dir = example_copy("all");
@@ -432,7 +432,7 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
     for (_, why) in NOT_RUN {
         assert!(!why.is_empty());
     }
-    rustpg2d_editor_core::files::config_dir_here(None);
+    rustpg_editor_core::files::config_dir_here(None);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&base);
     assert!(failures.is_empty(), "{} of {} commands:\n{}", failures.len(), UNDONE.len(), failures.join("\n"));
@@ -440,8 +440,8 @@ fn every_command_applied_and_undone_leaves_the_files_byte_for_byte() {
 
 #[test]
 fn map_commands_name_things_by_words_and_work_on_what_is_selected() {
-    let base = std::env::temp_dir().join(format!("rustpg2d-words-{}", std::process::id()));
-    rustpg2d_editor_core::files::config_dir_here(Some(base.join("cfg")));
+    let base = std::env::temp_dir().join(format!("rustpg-words-{}", std::process::id()));
+    rustpg_editor_core::files::config_dir_here(Some(base.join("cfg")));
     let dir = example_copy("words");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.run_line("map.open village").unwrap();
@@ -481,7 +481,7 @@ fn map_commands_name_things_by_words_and_work_on_what_is_selected() {
     assert!(n.starts_with("1 thing hidden"), "{n}");
     assert_eq!(ws.timeline.done.len(), steps);
     assert!(ws.view_marks("village", false).entities.contains(&p["char"][1..].parse().unwrap()));
-    rustpg2d_editor_core::files::config_dir_here(None);
+    rustpg_editor_core::files::config_dir_here(None);
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&base);
 }

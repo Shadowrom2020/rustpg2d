@@ -3,8 +3,8 @@
 //! game's own language, so its menus, HUD and windows were English beside its German content. On a
 //! scratch copy of the example, said to be written in German and offering nothing else.
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 
@@ -23,12 +23,12 @@ fn a_game_written_in_german_has_german_menus() {
     frames(&mut game, 2);
     assert_eq!(field(&game, "lang"), "de");
     // The runtime's texts in the game's language, its units metric.
-    assert_eq!(rustpg2d_engine::lang::tr_ui("Save game"), "Spiel speichern");
+    assert_eq!(rustpg_engine::lang::tr_ui("Save game"), "Spiel speichern");
     assert!(field(&game, "units").starts_with("metric:"), "{}", field(&game, "units"));
     // Its content stays as written: the example's German file (a translation from English) is
     // no translation of a game written in German.
-    assert_eq!(rustpg2d_engine::lang::tr("Apple"), "Apple");
+    assert_eq!(rustpg_engine::lang::tr("Apple"), "Apple");
     // Switching to the game's own language again (the Options menu) keeps them German.
     game.set_language("de");
-    assert_eq!(rustpg2d_engine::lang::tr_ui("Save game"), "Spiel speichern");
+    assert_eq!(rustpg_engine::lang::tr_ui("Save game"), "Spiel speichern");
 }

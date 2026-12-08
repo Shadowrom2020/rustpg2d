@@ -6,8 +6,8 @@
 //! or a rename changing the definition builds the map again from it; the map's own undo
 //! history isn't part of the editor's.
 
-use rustpg2d_engine::defs::StructureDef;
-use rustpg2d_engine::map::Map;
+use rustpg_engine::defs::StructureDef;
+use rustpg_engine::map::Map;
 
 use crate::doc::MapDoc;
 use crate::Workspace;
@@ -50,22 +50,22 @@ pub fn as_map(def: &StructureDef) -> Map {
 fn as_structure(map: &Map, def: &StructureDef) -> StructureDef {
     // (With its ground when it had some, or some was painted since.)
     let (x0, y0, w, h) = own_tiles(map);
-    let cells = rustpg2d_engine::ground::CELLS;
+    let cells = rustpg_engine::ground::CELLS;
     let painted = || (y0 * cells..(y0 + h) * cells).any(|cy| (x0 * cells..(x0 + w) * cells).any(|cx| map.ground.get(cx as i32, cy as i32) != 0));
     let ground = !def.ground.is_empty() || !def.clear.is_empty() || painted();
     let mut new = StructureDef::capture(map, &def.id, &def.name, (x0, y0, w, h), ground);
     new.category = def.category.clone();
     // Everything on its map is part of it, around its tiles too, in the map's order.
-    let ts = rustpg2d_engine::project::TILE_SIZE as i32;
+    let ts = rustpg_engine::project::TILE_SIZE as i32;
     let off = MARGIN as i32 * ts;
     new.decor.clear();
     for d in &map.decor {
         if let Some(prop) = map.decor_defs.get(d.def as usize) {
             let slot = new.decor_slot(prop);
-            new.decor.push(rustpg2d_engine::decor::Decor { def: slot, x: d.x - off, y: d.y - off, ..*d });
+            new.decor.push(rustpg_engine::decor::Decor { def: slot, x: d.x - off, y: d.y - off, ..*d });
         }
     }
-    new.entities = map.entities.iter().map(|e| rustpg2d_engine::entity::EntityInstance { uid: 0, x: e.x - off as f32, y: e.y - off as f32, ..e.clone() }).collect();
+    new.entities = map.entities.iter().map(|e| rustpg_engine::entity::EntityInstance { uid: 0, x: e.x - off as f32, y: e.y - off as f32, ..e.clone() }).collect();
     // What the definition holds further out than its map reaches was never on it (placing
     // skips it): it is kept as it is.
     let (mw, mh) = ((def.w.max(1) + 2 * MARGIN) as i32, (def.h.max(1) + 2 * MARGIN) as i32);
@@ -73,7 +73,7 @@ fn as_structure(map: &Map, def: &StructureDef) -> StructureDef {
     for d in def.decor.iter().filter(|d| !on_map((d.x + off).div_euclid(ts), (d.y + off - 1).div_euclid(ts))) {
         if let Some(prop) = def.decor_defs.get(d.def as usize) {
             let slot = new.decor_slot(prop);
-            new.decor.push(rustpg2d_engine::decor::Decor { def: slot, ..*d });
+            new.decor.push(rustpg_engine::decor::Decor { def: slot, ..*d });
         }
     }
     let (tsf, offf) = (ts as f32, off as f32);
@@ -84,7 +84,7 @@ fn as_structure(map: &Map, def: &StructureDef) -> StructureDef {
 /// Takes away what a structure can't hold from around its tiles on its map: painted ground
 /// and blocked tiles. Whether there was any.
 fn tidy_margin(map: &mut Map) -> bool {
-    use rustpg2d_engine::ground::CELLS;
+    use rustpg_engine::ground::CELLS;
     let (x0, y0, w, h) = own_tiles(map);
     let own = |tx: u32, ty: u32| tx >= x0 && ty >= y0 && tx < x0 + w && ty < y0 + h;
     let mut any = false;
@@ -93,8 +93,8 @@ fn tidy_margin(map: &mut Map) -> bool {
             if own(tx, ty) {
                 continue;
             }
-            if map.collision_at(tx, ty) != rustpg2d_engine::map::CollisionOverride::Auto {
-                map.set_collision(tx, ty, rustpg2d_engine::map::CollisionOverride::Auto);
+            if map.collision_at(tx, ty) != rustpg_engine::map::CollisionOverride::Auto {
+                map.set_collision(tx, ty, rustpg_engine::map::CollisionOverride::Auto);
                 any = true;
             }
             for cy in ty * CELLS..(ty + 1) * CELLS {
@@ -251,7 +251,7 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::entity::EntityKind;
+    use rustpg_engine::entity::EntityKind;
 
     fn copy(from: &std::path::Path, to: &std::path::Path) {
         std::fs::create_dir_all(to).unwrap();
@@ -269,7 +269,7 @@ mod tests {
 
     fn scratch(tag: &str) -> (Workspace, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-structdoc-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-structdoc-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -387,7 +387,7 @@ mod tests {
         ws.save_all();
         assert!(!ws.is_dirty());
         assert!(!ws.project.map_path(&name).exists() && !ws.maps.contains(&name));
-        let saved = rustpg2d_engine::project::Project::load(&dir).unwrap();
+        let saved = rustpg_engine::project::Project::load(&dir).unwrap();
         assert_eq!(saved.db.structure(&id), Some(&now));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -480,9 +480,9 @@ mod tests {
         let name = ws.open_structure(&id).unwrap();
         ws.history_frame(None);
         // A new name alone leaves its map as it is (what was selected and done there stays).
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Structure, &id).unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Structure, &id).unwrap();
         value["name"] = serde_json::Value::String("Another name".into());
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Structure, &id, value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Structure, &id, value).unwrap();
         ws.history_frame(None);
         assert_eq!(ws.project.db.structure(&id).unwrap().name, "Another name");
         assert_eq!(doc(&ws, &name).map.entities.len(), def.entities.len());
@@ -499,7 +499,7 @@ mod tests {
         let small = ws.project.db.structure(&id).unwrap();
         assert!((small.w, small.h) == (1, 1) && small.entities.len() <= def.entities.len());
         // Deleted: its map closes.
-        ws.delete_def(rustpg2d_engine::refactor::RefKind::Structure, &id, true).unwrap();
+        ws.delete_def(rustpg_engine::refactor::RefKind::Structure, &id, true).unwrap();
         ws.history_frame(None);
         assert!(!ws.structure_open(&id) && !ws.open_maps().iter().any(|d| d.map.name == name));
         let _ = std::fs::remove_dir_all(dir);

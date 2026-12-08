@@ -1108,7 +1108,19 @@ fn draw_thing(t: &Thing, edges: [bool; 4], inks: Inks, sym_tex: &Texture2D, sym_
     let (ink, paper) = (inks.ink, inks.paper);
     let lw = |px: f32| (px * u).max(0.5);
     let small = w.max(h) < 0.8 * ts;
+    // A round building: its ellipse, the roof's point in the middle (a tower's symbol where the
+    // map's symbol picture has one).
+    let round_one = || {
+        let c = vec2(x + w / 2.0, y + h / 2.0);
+        draw_ellipse(c.x, c.y, w / 2.0, h / 2.0, 0.0, paper);
+        draw_ellipse_lines(c.x, c.y, w / 2.0, h / 2.0, 0.0, lw(if mini { 1.4 } else { 1.6 }), ink);
+        if !mini {
+            draw_circle(c.x, c.y, lw(1.4), ink);
+        }
+    };
+    let pictured = |s: MapSymbol| s.frame().and_then(|f| sym_rects.get(f as usize)).is_some_and(|r| r.w > 0.0);
     match t.sym {
+        MapSymbol::Building | MapSymbol::Tower if t.round && !(t.sym == MapSymbol::Tower && pictured(MapSymbol::Tower)) => round_one(),
         MapSymbol::Building => {
             draw_rectangle(x, y, w, h, paper);
             if !mini {
@@ -1344,10 +1356,10 @@ pub(super) fn worn_edge(r: Rect, inks: Inks, depth: f32) {
     }
 }
 
-/// With `RUSTPG2D_MAP_PICTURES=DIR`: writes a finished picture as `DIR/<map>_<what>.png` (to look
+/// With `RUSTPG_MAP_PICTURES=DIR`: writes a finished picture as `DIR/<map>_<what>.png` (to look
 /// at the whole picture, not only what the screen shows).
 fn dump(pic: &InkPicture, what: &str) {
-    if let Ok(dir) = std::env::var("RUSTPG2D_MAP_PICTURES") {
+    if let Ok(dir) = std::env::var("RUSTPG_MAP_PICTURES") {
         let path = format!("{dir}/{}_{what}.png", pic.map);
         // (Render targets come back upside down.)
         pic.rt.texture.get_texture_data().export_png(&path);

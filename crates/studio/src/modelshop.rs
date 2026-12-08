@@ -9,9 +9,9 @@ use eframe::egui::{self, Color32, Sense};
 use eframe::egui_wgpu::RenderState;
 use editor_core::modelcheck::{self, Checked, BASE, EXTRAS};
 use editor_core::Workspace;
-use rustpg2d_engine::defs::Appearance;
-use rustpg2d_engine::entity::Facing;
-use rustpg2d_engine::render::model::Gear;
+use rustpg_engine::defs::Appearance;
+use rustpg_engine::entity::Facing;
+use rustpg_engine::render::model::Gear;
 
 use crate::charshop::{PREVIEW, SIDES};
 
@@ -179,7 +179,7 @@ impl ModelStage {
         let anims: Vec<String> = def.clips.iter().map(|m| format!("{}={}@{}", m.anim, m.clip, m.fps)).collect();
         let joints = def.rig.as_ref().map_or(0, |r| r.joints.len());
         let joints = if joints > 0 { format!(" joints={joints}") } else { String::new() };
-        let hits: Vec<String> = def.clips.iter().filter(|m| rustpg2d_engine::model::has_hit(&m.anim)).map(|m| format!("{}@{:.2}", m.anim, m.hit_point())).collect();
+        let hits: Vec<String> = def.clips.iter().filter(|m| rustpg_engine::model::has_hit(&m.anim)).map(|m| format!("{}@{:.2}", m.anim, m.hit_point())).collect();
         let features: Vec<String> = def.features.iter().map(|f| format!("{}:{}", f.name, f.shades.len())).collect();
         let colour = self.colour.map_or(String::new(), |c| format!(" colour={}", hex(c)));
         format!(
@@ -298,7 +298,7 @@ impl ModelStage {
     /// The model at rest as a cloud of its points with its skeleton, from the front, the side or
     /// above: a rig template's joints are dragged here (the fit follows at once), *Mirror* gives
     /// the right side the left one's moves; a colour picked below is marked where it sits.
-    fn skeleton(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+    fn skeleton(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg_engine::defs::ModelDef) {
         self.joints_at.clear();
         let Some(v) = ws.assets.models.rig_view(id) else { return };
         let template = def.rig.is_some();
@@ -387,7 +387,7 @@ impl ModelStage {
 
     /// The colours of its texture, top of the model first: a click picks one (marked on the
     /// skeleton's picture) to make it part of a colour feature, what characters recolour.
-    fn colours(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+    fn colours(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg_engine::defs::ModelDef) {
         let Some(t) = ws.assets.models.texture_image(id) else { return };
         let mut count: std::collections::HashMap<[u8; 3], u32> = std::collections::HashMap::new();
         for px in t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
@@ -448,8 +448,8 @@ impl ModelStage {
 
     /// Where the blow of each attack (and block) lands in its clip: a strip with the moment
     /// marked, dragged; the preview shows the pose at that moment meanwhile.
-    fn hits(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
-        let anims: Vec<(String, f32, bool)> = def.clips.iter().filter(|m| rustpg2d_engine::model::has_hit(&m.anim)).map(|m| (m.anim.clone(), m.hit_point(), m.hit.is_some())).collect();
+    fn hits(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg_engine::defs::ModelDef) {
+        let anims: Vec<(String, f32, bool)> = def.clips.iter().filter(|m| rustpg_engine::model::has_hit(&m.anim)).map(|m| (m.anim.clone(), m.hit_point(), m.hit.is_some())).collect();
         if anims.is_empty() {
             return;
         }
@@ -494,7 +494,7 @@ impl ModelStage {
         }
     }
 
-    fn preview(&mut self, ui: &mut egui::Ui, ws: &Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+    fn preview(&mut self, ui: &mut egui::Ui, ws: &Workspace, rs: Option<&RenderState>, thumbs: &mut crate::thumbs::Thumbs, id: &str, def: &rustpg_engine::defs::ModelDef) {
         let t = ui.input(|i| i.time);
         let facing = if self.turning { SIDES[(t / 1.5) as usize % 4].0 } else { self.facing };
         ui.vertical(|ui| {
@@ -525,7 +525,7 @@ impl ModelStage {
     }
 
     /// What the check found, problems first, each with its fix where there is one.
-    fn check(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef, c: &Checked) {
+    fn check(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked) {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("Workshop").strong());
             match c.problems() {
@@ -587,7 +587,7 @@ impl ModelStage {
     /// The rig template's joints, each moved by hand from where the fit puts it (in parts of
     /// the model's height): three numbers a joint, the moved ones marked, each put back alone or
     /// all at once.
-    fn joints(ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef) {
+    fn joints(ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg_engine::defs::ModelDef) {
         let Some(rig) = &def.rig else { return };
         let names = ws.rig_joints(id);
         let moved = rig.joints.len();
@@ -717,7 +717,7 @@ impl ModelStage {
 
     /// Rows of animations: its name (a click shows it played), the clip it plays, how fast.
     #[allow(clippy::too_many_arguments)]
-    fn rows(&mut self, ui: &mut egui::Ui, id: &str, def: &rustpg2d_engine::defs::ModelDef, c: &Checked, salt: &str, anims: &[String], play: &mut Option<(String, Option<String>)>, fps: &mut Option<(String, f32)>) {
+    fn rows(&mut self, ui: &mut egui::Ui, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked, salt: &str, anims: &[String], play: &mut Option<(String, Option<String>)>, fps: &mut Option<(String, f32)>) {
         egui::Grid::new(("model animations", id, salt)).num_columns(4).spacing([8.0, 3.0]).show(ui, |ui| {
             for anim in anims {
                 let map = def.clip_of(anim);
@@ -763,7 +763,7 @@ impl ModelStage {
     }
 
     /// Each animation with the clip it plays, picked from the clips the model's files hold.
-    fn animations(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg2d_engine::defs::ModelDef, c: &Checked) {
+    fn animations(&mut self, ui: &mut egui::Ui, ws: &mut Workspace, id: &str, def: &rustpg_engine::defs::ModelDef, c: &Checked) {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("Animations").strong());
             ui.weak(match c.clips.len() {
@@ -854,15 +854,15 @@ mod ui_tests {
     /// The example with a few of its models read (reading needs no graphics adapter).
     fn harness(tag: &str, id: &str, ids: &[&str]) -> (Harness<'static, State>, std::path::PathBuf) {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-modelshop-{tag}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-modelshop-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        let mut few = rustpg2d_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| ids.contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
+        let mut few = rustpg_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| ids.contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
         few.reindex();
         let project = &ws.project;
-        ws.assets.models = rustpg2d_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
+        ws.assets.models = rustpg_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
         let state = State { ws, stage: ModelStage::default(), thumbs: Default::default(), id: id.to_string() };
         let h = Harness::builder().with_size(egui::vec2(1100.0, 1200.0)).build_ui_state(
             |ui, s: &mut State| {
@@ -933,7 +933,7 @@ mod ui_tests {
     fn a_model_without_a_skeleton_is_offered_the_rig_templates() {
         // A creature of the example that stands on the four-legged template's skeleton.
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let example = rustpg2d_engine::project::Project::load(&root.join("example_project")).unwrap();
+        let example = rustpg_engine::project::Project::load(&root.join("example_project")).unwrap();
         let id = example.db.models.iter().find(|m| m.rig.as_ref().is_some_and(|r| r.template == "rig_quadruped")).expect("a four-legged creature").id.clone();
         let (mut h, dir) = harness("rig", &id, &[&id, "rig_quadruped", "rig_bird"]);
         h.run();
@@ -948,10 +948,10 @@ mod ui_tests {
         // (Here nothing reads the model again: the editor with a graphics adapter does.)
         let few = {
             let ws = &h.state().ws;
-            let mut few = rustpg2d_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| [id.as_str(), "rig_quadruped", "rig_bird"].contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
+            let mut few = rustpg_engine::defs::Database { models: ws.project.db.models.iter().filter(|m| [id.as_str(), "rig_quadruped", "rig_bird"].contains(&m.id.as_str())).cloned().collect(), ..Default::default() };
             few.reindex();
             let root = ws.project.root.clone();
-            rustpg2d_engine::render::model::Models::load(&few, &|rel| std::fs::read(root.join(rel)))
+            rustpg_engine::render::model::Models::load(&few, &|rel| std::fs::read(root.join(rel)))
         };
         h.state_mut().ws.assets.models = few;
         h.run();
@@ -1123,7 +1123,7 @@ mod ui_tests {
         assert_eq!(s.stage.said, "heroine plays hero's attack");
         assert_eq!(s.ws.project.db.model("heroine").unwrap().clip_of("attack").map(|c| c.clip.as_str()), s.ws.project.db.model("hero").unwrap().clip_of("attack").map(|c| c.clip.as_str()));
         // Written at once, with the file.
-        let disk = rustpg2d_engine::project::Project::load(&dir).unwrap();
+        let disk = rustpg_engine::project::Project::load(&dir).unwrap();
         assert!(disk.db.model("heroine").unwrap().clip_of("attack").is_some());
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -85,7 +85,7 @@ impl Game {
             }
             y += step;
         }
-        super::glyphs::draw_hint_in("Hold {key:confirm}: faster · {key:cancel}: skip", 16.0, sh - 14.0, 16.0, sw - 32.0, skin::disabled());
+        super::hints::draw_hint_in("Hold {key:confirm}: faster · {key:cancel}: skip", 16.0, sh - 14.0, 16.0, sw - 32.0, skin::disabled());
     }
 
     /// For `status()`: `-`, or how far it rolled `rolled/height` (pixels).

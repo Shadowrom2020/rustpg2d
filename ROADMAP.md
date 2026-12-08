@@ -84,10 +84,10 @@ Instructions for every session (people and coding agents) that implements roadma
    (`drag 2 2 2 2` as the first command), or the real pointer over the test window changes
    the selection. Start from a crafted `saves/quick.ron` (`press f9`) to skip arrival
    cut-scenes; a pending dialog blocks autosaves and queued actions (`press e` twice). Add a
-   `status()` field for every new state (`attacking=`, `shake=`, `pad=`, …) rather than
+   `status()` field for every new state (`attacking=`, `shake=`, `sneak=`, …) rather than
    reading screenshots for it; use screenshots for looks. Never delete with a relative path
    after `cd`; use a fresh scratch folder instead.
-11. **Dependencies and packages.** A new crate that links a system library (gilrs → libudev)
+11. **Dependencies and packages.** A new crate that links a system library (as gilrs did libudev until 0.40.0)
     means: the CI apt lines (`ci.yml`, `release.yml`), the README's build prerequisites, a
     check that the release game still needs glibc ≤ 2.35 (`objdump -T target/release/
     rustpg2d-game | grep GLIBC_`), the Debian 12 container (`ldd`), and the Flatpak permissions
@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, interiors with four walls, rooms, levels and their own light, and the forest's ways to the wilds and the mine: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -197,39 +197,48 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] Round buildings: towers and round rooms — `feature/round-buildings`
+- [x] Round buildings: towers and round rooms — `feature/round-buildings`
 
   **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
   around inside its round room.
 
-  **After *In three dimensions* (0.39.0).** The item was written for the renderer of pictures;
-  read it again when it starts: with the world as a 3D scene the round wall, the cone roof and
-  the cut-away are meshes and the depth buffer's work, and what *Engine* names below is smaller.
+  **Design (as built).**
+  - **Round is a property of a building** (`BuildingShape.round`): the footprint is the ellipse
+    inside the hitbox (a circle when square); the walls are a ring of segments drawn round, the
+    roof `Cone` or `Dome` (appended to `RoofKind`; a round building shows a box roof as a cone, a
+    box building shows Cone and Dome as a hip roof), openings by `Opening.angle` (degrees, 0 =
+    south, 90 = east) instead of side and place; a round building is never joined to another and
+    has no chimneys by default.
+  - **A round room is a round building with a wall thickness** (`BuildingShape.room_wall`, px; 0 =
+    a tower): no roof, a ring of sectors about a tile of arc each, doorways as gaps in the ring,
+    windows on the inside. Its cut-away goes by sectors: the ones in front of the hero (and their
+    neighbours) go down to a kerb as wall blocks do (`walls=N/C`). It is placed as scenery; no new
+    prop kind, no map format change. Doors in a room are doorway gaps (no door props on curves);
+    torches and candles on a curved wall are ordinary props placed beside it.
+  - **Collision follows the round wall** for scenery (planning and walking test the ellipse, or
+    the ring with its gaps); a round building placed as an object keeps its box. A tower fades when
+    the hero is behind it and its windows light at night as a house's do; the ink map draws it as
+    a tower (legend *Tower*) and leaves rooms off it.
+  - **The editor:** the Build tool's *Room* and *House* modes have *Round* (the ellipse in the
+    dragged rectangle; a tower's roof is Cone, Dome or Flat), the *Doors* mode places by the angle
+    clicked, the prop's workshop drags openings round the ring and draws the ellipse; commands
+    `map.house … round [cone|dome|flat]` and `map.room … round`.
+  - **Left out:** free rotation of props (a torch on a curved wall turns to the nearest quarter),
+    round stairs, string courses and bands along the curve, click routes through a slanted narrow
+    doorway (a doorway two tiles wide always works; a narrower one is walked with the keys),
+    collision of a round building placed as an object.
 
-  **Design.**
-  - **A look study first:** one tower outside (round wall, cone roof, a door, two windows) and
-    its interior (a round room with a curved wall that is cut away in front of the hero), as
-    pictures in the village, before anything else is built.
-  - **Outside:** a building's footprint may be round or an ellipse (`BuildingShape`: a shape
-    beside its rectangle; walls as a ring of segments, a cone or dome roof, openings placed by
-    angle); its collision is the round footprint; lit windows, the fade when the hero is behind
-    it and doors work as for box buildings.
-  - **Inside:** curved interior walls (block walls are squares on the tile grid today): a wall
-    drawn along a curve with the room's material, cut away like straight walls, with windows and
-    torches put on it; the floor painted with the Terrain tool's circles and ellipses.
-  - **Other round things** fall out of it or are noted for later: a round well house, a
-    lighthouse, an arena; round stairs are not part of it.
+  **Engine.** `building.rs` (round shape, mesh, openings, sectors, sight and hiding),
+  `grid::Ring` and the occupancy grid for the round footprint, the sectors' cut-away
+  (`iso::hides`), the Build tool and the prop workshop. Formats: new fields with defaults.
 
-  **Engine.** `building.rs` (shape, mesh, openings, sight and hiding), collision and the occupancy
-  grid for a round footprint, the interior walls' drawing and cut-away (`iso::hides`), the Build
-  tool. Formats: new fields with defaults; decide with the user when the item starts whether
-  curved interior walls are a new prop kind or a property of block walls.
+  **Example.** *Done:* the wizard's tower at the village's southern edge (tile 39, 53) with two
+  round floors (`wizard_tower`, `wizard_tower_upper`), its owner Aurelian, and its props in the
+  starter library.
 
-  **Example.** A wizard's tower at the village's edge with two round floors.
-
-  **Verify.** Pictures of the tower from outside by day and night and of both floors inside with
-  the hero in front of and behind the wall; collision walked around the tower by autoplay; the
-  kept pictures of box buildings unchanged.
+  **Verify.** *Done:* pictures of the tower from outside by day and night and of both floors with
+  the hero in front of and behind the wall (`target/round-buildings/`), collision walked around the
+  tower by the play tests (`round_buildings.rs`), the kept pictures of box buildings unchanged.
 
 - [ ] Better heads: faces and the shape of the head — `feature/better-heads`
 
@@ -320,11 +329,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   limbs); the creator walked through by autoplay for each build with its picture; a fight with
   mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
 
-- [ ] Mouse and keyboard only: controllers leave — `feature/no-controllers`
+- [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.42.0).
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.43.0).
 
   **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
   gamepad works.
@@ -342,7 +351,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     with its keyboard replacement, so a script that calls it is told what to use); dialog codes
     that show a button's glyph show the key's instead.
   - **Touch:** the platform layer's touch events have no reader after this; they are removed with
-    it unless something of the mouse path uses them.
+    it unless something of the mouse path uses them (it does: see below).
   - **Texts:** the nine language files lose the controller lines; the manual (`15-players-guide.md`,
     `09-gameplay.md`, `14-publishing.md`, `06-characters.md`, `07-events.md`, `08-scripting.md`,
     `17-testing.md`), the README and the autoplay reference lose every mention; autoplay's pad
@@ -351,8 +360,23 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     ignored and not written again).
   - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
     Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.42.0)
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.43.0)
     sets nothing up for it.
+
+  **Decided while building.**
+  - **Touch:** a finger on a touch screen is the mouse's left button in gfx (`Input::touch`: a tap
+    is a click, the web game in a phone's or a tablet's browser can still be clicked through); that
+    stays. What had no reader goes: the list of fingers (`gfx::input::touches`, `Touch`) and the
+    switch that turned the mouse's part off.
+  - **`glyphs.rs` became `hints.rs`:** without the button pictures what is left are the hint
+    lines that name the keys (`draw_hint`, `draw_hint_in`, `key_text`, `expand_keys`).
+  - **Nothing in the script API, the events, the plugins or the content named a pad:**
+    `script_api::REMOVED` gains nothing; `{key:ACTION}` (dialogs, item descriptions) already said
+    the key without a pad, and the `{pad:BUTTON}` token of hints is no token any more. The example
+    and the starter library are unchanged.
+  - ***Previous tab*** had only the gamepad's LB: it keeps its row on the Controls page without a
+    default key (Tab goes round; players may give it one). The manual's "Tab / Shift+Tab" in the
+    shop, the creator's store and the fight's bar is older than this item: Shift+Tab is Tab there.
 
   **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
   `actionbar.rs`, `creator.rs`, `input_box.rs`, `skills.rs`, `minigame.rs`, `sys.rs`,
@@ -364,8 +388,18 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   Flatpak); every control still works by mouse and keyboard (the smoke run, the autoplay runs of
   menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
   settings file with pad entries loads.
+  Checked on 2026-12-07: the grep finds the CHANGELOG's older releases, this block, the settings
+  test and unrelated words (crumbles, vibrations, rumble); `cargo tree -i gilrs` / `-i libudev-sys`
+  find nothing and `ldd` of the game and the editor names no libudev; the smoke run passes; autoplay
+  in the example: the title and Options by keys and by clicks, Options › Gameplay without *Button
+  style*, every row of Controls with its keys (none empty but *Previous tab*), a key's capture prompt,
+  a 0.36 `settings.ron` with `pad` / `pad_style` loading with its keys and written again without
+  them, the creator through its five steps to the game, a fight's turn ended by Space and an attack,
+  fishing cast, struck and reeled by E, photo mode's line, a dialog, an item description's
+  `{key:interact}` as E (pictures in `target/no-controllers/`). Not checked here: the packages in
+  their containers (AppImage in Debian 12, the Flatpak), the web game in a browser, Windows, macOS.
 
-- [ ] The engine is renamed R(ust)PG — `feature/rename-rustpg`
+- [x] The engine is renamed R(ust)PG — `feature/rename-rustpg`
 
   **Decided (the user, 2026-12-06).** "We actually need a new name for the game engine... as
   it's not 2D anymore": "Change the name to R(ust)PG in the next version (0.40.0)". 0.39.0 is
@@ -404,10 +438,29 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
   the old name only where history is told (the changelog, architecture's decisions).
 
-- [ ] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
+  **Done (2026-12-07).** Decided by the maintainer: the technical name is `rustpg`, the display
+  names R(ust)PG and R(ust)PG Studio, and what lies under the old name is taken over as a copy.
+  Crates, binaries, `RUSTPG_*` variables (the old ones are not read), log prefixes, test homes,
+  packages, the Flatpak and games' application ids (`...rustpg`, `org.rustpg.<game>`), the
+  agent server's name and `rustpg://` resources, the texts and the example's and the starter
+  library's credits are renamed. `paths::own_folder` copies `<config|data|cache>/rustpg2d` into
+  `rustpg` once (the old folder untouched, said once as `[paths] …`; a failed copy: an empty
+  folder); project files are written `.rpgproject`, packs `.rpgpack`, working copies' records
+  `.rpgwork`, and `.r2dproject` / `.r2dpack` files open as before; the web game reads its old
+  `localStorage` keys once. The starter library's pack id stays `rustpg2d.starter` (stored in
+  libraries). **Stays for the maintainer:** renaming the repository on GitHub (every link to
+  `Shadowrom2020/rustpg2d` is as it was: README, the manual's download links, the editor's
+  *Download it* address in `starter.rs`, the changelog's compare links, the workflows' and
+  CLAUDE.md's `gh api` paths, the web page's comment, the Windows readme in `xtask`); and, in the
+  Flatpak's case, whether the id `io.github.Shadowrom2020.rustpg` is registered the way the old
+  one was. Not tried here: the packages in their containers, Windows, macOS, the web game in a
+  browser.
+
+- [x] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
 
   **Decided (the user, 2026-12-06).** "Sleeping in a bed should count as a long rest, it should
-  take 8 hours instead of sleeping until 7:00".
+  take 8 hours instead of sleeping until 7:00". And (2026-12-07): "Let the sleep until as an
+  option, but make the long rest the default in the example".
 
   **Goal.** The hero lies down in a bed, 8 hours pass from that moment, and the hero wakes with
   everything a long rest gives by the rules (hit points, half the hit dice, spell slots and
@@ -420,22 +473,33 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   - **A bed's sleep is the long rest** (one code path with `long_rest()`), 8 hours long; the
     rules' limits hold for it as for any long rest (one in 24 hours, if the rules enforce it;
     hunger and thirst, upkeep, crops and schedules see 8 hours pass).
-  - **`sleep_until`:** ask the maintainer whether the field goes (a **Breaking:** line) or stays
-    as an option a creator may set, with the example's and the starter's beds on 8 hours.
+  - **`sleep_until` stays** (the maintainer, 2026-12-07) behind a switch of the bed's
+    *Furniture*: `UseSpot::long_rest` (*Long rest (8 hours)*), on by default (also for beds saved
+    before, written only when off); off, the bed sleeps until its *Sleep until* hour as before,
+    a long rest too when it lasts an hour or more. No **Breaking:** line: everything still loads.
   - The *Woke up* trigger, the fade and the companions' rest stay as they are; the text the
-    player reads says how long the hero slept.
+    player reads says how long the hero slept ("You slept 8 hours.", then "You feel rested." only
+    when the rest gave its benefits).
+
+  **Decided while building.** What a bed did before: its sleep already was the long rest (the
+  *Sleep* action, the same `pass_time` → `long_rest_effects` path as `long_rest()`, for any sleep
+  of an hour or more), only its length was "until 7:00" (from 6:00 an hour, from 14:00 seventeen).
+  Now the bed's question answers with the *Long rest* action of 8 hours, `long_rest()`'s own; the
+  rule of one long rest in 24 hours is the existing one (a long rest starting less than 16 hours
+  after the last one ended passes its time and gives nothing: "You rested less than a day ago.").
 
   **Engine.** Small: the bed's interaction in the runtime calls the long rest; the field's
-  default or removal; the built-in texts in every language.
+  default; the built-in texts in every language.
 
-  **Example.** The beds of the example and the starter library, sent to the library again.
+  **Example.** Nothing to change: the beds of the example and the starter library are long rests
+  by the field's default (none keeps an hour), so their files and the library stay as they are.
 
   **Verify.** Autoplay: a hurt hero without spell slots lies down at 14:00 and wakes at 22:00
   restored (`status`: the hour, hit points, `resources=`, `effects=`); a second sleep inside 24
   hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
   gameplay chapter.
 
-- [ ] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
+- [~] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
 
   **Decided (the user, 2026-12-06).** "add the weak spots to 0.40.0 too. also add a fix for the
   speech bubble". What 0.39.0's item *The weak spots* left open, and what the 3D work found.
@@ -449,6 +513,11 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     character's bark is still drawn, half see-through (seen on the town crier at 18:00 while the
     manual's pictures were taken). Find first whether master before the 3D work did the same;
     the maintainer asked for a fix: hidden with the HUD, whole when shown. `runtime/barks.rs`.
+    *Done* (`feature/weak-spots-bubble`): bubbles were never asked whether the interface is
+    hidden, before the 3D work too; the half see-through look was a bubble's fade at its end.
+    Hidden by the player (H) the bubbles go and come back with the interface; hidden by a script
+    (`hide_ui()`) or a cut-scene they stay, since the scene's people still speak (`barks_shown=`,
+    the play test `barks`).
   - **The painted world:** a material's second texture and detail map (the ground's `_b`
     variants, the water's ripple maps); the stained-glass window lighting at night with its
     colours (a glowing part now: `mark_glow.py`); open water lighter, the mine's depths not
@@ -500,11 +569,535 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*
   holds only what is still so.
 
-## 0.41.0 — Learning
+## 0.41.0 — A world more beautiful
+
+The world's look, a piece at a time (the user's request of 2026-12-08: "move 0.41.0 back and
+create a new 0.41.0: A world more beautiful"; *Learning* and *Shipping* moved back by one). More
+items are added as the user names them.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+- [ ] Water: depth, reflection and a free flow — `feature/water`
+
+  **Decided (the user, 2026-12-08).** "Water I want a better water, with the illusion of depth
+  and simple reflection. Also should water flow more freely instead of the crude animations it
+  has now".
+
+  **Goal.** Water that reads as water: shallow and clear at the bank, deep and dark further
+  out, the sky and what stands at the bank mirrored in it, and a surface that moves without
+  steps or a visible repeat.
+
+  **Today.** Water is a ground material like grass (`render/ground.rs`): one painted texture of
+  four frames stepped by the clock (`MaterialDef::frames`, `fps`) and slid as a whole
+  (`scroll`), with a rim band and a shore fade (`rim`, `shore`: the distance to the bank is
+  already in the cell texture). Nothing is seen through it or in it, and the starter library's
+  ripple maps are unused (*Known gaps*).
+
+  **Design.** The defaults below are the session's proposal, not yet the user's: a look study
+  comes first and the user chooses from its pictures.
+  - **A look study first** (as for the painted look and the 3D scene): the harbour, the
+    village stream and the forest brook, each today and in two or three variants, by day, at
+    dusk and at night, still and in motion (a short clip or a strip of frames). It also
+    measures a frame's time on the card and on the web game.
+  - **Depth:** the colour and clearness follow the distance from the bank: at the edge the bed
+    (sand, pebbles: a bed texture of the material) shows through, wobbling a little with the
+    surface; further out it darkens to the deep colour. Piles, rocks and a boat's hull fade
+    below the surface instead of being cut off at it. No real depth is stored: the ground
+    stays flat, and a map needs no new painting.
+  - **Reflection, simple:** the sky's colour of the hour and the weather, a glint toward the
+    sun or the moon, and the mirrored shapes of what stands at or over the water (trees,
+    piers, bridges, buildings, lamps and lit windows at night, figures), broken up by the
+    surface's movement and fading with depth of view. One cheap way is chosen in the study (a
+    mirrored drawing of the scene's models into a smaller picture, or the screen's own picture
+    read mirrored); the web game and weak cards may get sky and glint only (a player's
+    option under *Graphics*).
+  - **Flow:** the stepped frames and the sliding texture leave. The surface is two or three
+    layers of ripples (the unused ripple maps) moving across each other and bent by noise, so
+    it never repeats or jumps. A still water (pond, harbour) drifts gently with the wind; a
+    stream runs in its direction, faster in the middle than at the bank, and turns with its
+    bed (the direction found from the water's own shape, with the material's `scroll` as the
+    creator's word where they want it otherwise). Foam where it meets the bank, piles and
+    rocks; rings where rain falls and where a figure wades or a bobber lands.
+  - **Creators:** a material's *Water* section in its form (colours of the shallows and the
+    deep, how far the bank's clearness reaches, the bed's texture, ripple size and speed,
+    reflection strength); the starter library's water, deep water, swamp and lava-like
+    materials set up with it, so a project gets it by updating the pack.
+  - **What stays:** fishing spots, shallows walked through, decks and bridges over water, the
+    minimap's and the world map's water.
+
+  **Engine.** To confirm with the user in a short plan after the study: `MaterialDef.water:
+  Option<Water>` (the section above; `frames` / `fps` / `scroll` keep working for materials
+  without it), the water's surface drawn in the 3D scene after the ground with the scene's
+  depth, and the mirrored picture. **Breaking:** the look of every map with water.
+
+  **Touch points.** `render/ground.rs` (the material's share, the shore distance),
+  `render/scene3d.rs` (the pass, what is mirrored), `gfx::material` (WGSL, WebGL2's limits),
+  `render/lighting.rs` and the weather (sun, moon, rain rings), `defs.rs` + `schema.rs`
+  (`SECTIONS`, `FILES`, `UNITS`), the editor's map view (`scene.rs` draws with the same pass),
+  the player's options, the golden pictures with water in them.
+
+  **Example.** The harbour, the village stream and pond, the forest brook, the mine's depths
+  (dark, still, a lamp's glint).
+
+  **Verify.** The study's places again with the built water, by day, dusk, night and in rain;
+  a strip of frames a second apart shows no jump and no repeat; a figure wading, the bobber,
+  a boat and the piers' piles; frame times against the study's (`RUSTPG_PERF=1`) on the card,
+  on lavapipe and in the web game; the editor's map view; the manual's materials chapter and
+  its pictures.
+
+- [ ] The world's people: what every character does, and how it looks — `feature/living-people`
+
+  **Decided (the user, 2026-12-08).** "the smith brom isn't hitting the ambos correctly. We
+  should look at the animations and behavior of all NPCs so the world behaves correctly".
+
+  **Goal.** Whoever is watched in Emberbrook does something believable: the hammer lands on
+  the anvil, the broom on the floor, the sitter on the chair; nobody works at thin air, walks
+  into a wall, stands in a doorway all day or sleeps beside the bed.
+
+  **Design.** The defaults are the session's proposal.
+  - **An audit first, of everyone:** each character of the example followed through a whole
+    day with the clock run fast (`RUSTPG_AUTOPLAY`, the schedule's and the activities' status
+    lines), a close picture at every stop and of every activity (`ActivityKind`: craft, farm,
+    chop, mine, sweep, fish, read), of sitting, sleeping, eating, keeping a stall, patrolling,
+    and of the monsters' and animals' idling. The result is a table, a line a character and
+    stop: where they stand and face, what the tool or hand meets, whether the clip and its
+    effect (sparks, chips, dust, the bobber) fall on the same moment, how they get there and
+    away. The user sees the table and the worst pictures before the mending starts.
+  - **Brom at the anvil** is the first line: where he stands and faces against the anvil's
+    top, which hand holds the hammer, the clip's lowest point against the anvil's height, the
+    sparks' place and moment.
+  - **Mending, content first:** a stop moved or turned, a use spot or a work spot on the prop
+    (`PropDef::use_spot`), a schedule's hours, the clip chosen for an activity, a tool given
+    to the hand. What the kit's clips can't show (a hammer blow that ends at a set height, a
+    two-handed sweep) is a new or mended clip of the kit (`scripts/art/kit`).
+  - **What content can't mend is proposed, not built:** likely candidates are an activity
+    aimed at a thing (the character stands at the prop's work spot, faces it, and the stroke
+    ends on its top whatever the heights), effects timed by the clip instead of the clock, and
+    a status line that says for each character what it does and at what. Each is put to the
+    user with the audit's pictures (CLAUDE.md, *Content first*).
+  - **It stays so:** a check that walks the example's schedules and fails when a stop can't be
+    reached or an activity has nothing to work at, and the same as a line in the editor's
+    Problems for a creator's own project.
+  - **After the new figures:** the audit's pictures are taken with the figures of 0.40.0
+    (*Better heads*, *Body types*) in place: other builds reach differently.
+
+  **Engine.** None decided; the audit's proposals, each confirmed by the user.
+
+  **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
+  `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,
+  the starter library's props (work and use spots), the kit's clips, `editor-core` `problems.rs`.
+
+  **Example.** Everyone in Emberbrook, the harbour, the farm and the mine; the starter
+  library's working props.
+
+  **Verify.** The audit's table again after the mending, every line with its picture; Brom's
+  blow as a strip of frames from two sides; a whole day run through without a character
+  stuck (the check above); the manual's chapter on schedules and activities.
+
+- [ ] Kit body refinements: real shoulders, better hands — `feature/kit-body`
+
+  **Decided (the user, 2026-12-08).** "The arms seem to be mere tubes that loosely attach to
+  the torso, let's give the figures real shoulders. The hands are quite ugly too, we should
+  remodel them a bit".
+
+  **Goal.** A figure's arm grows out of its body: a shoulder with a rounded cap, a collarbone
+  line and an armpit, an upper arm and forearm with a little shape, and a hand that reads as
+  a hand at the creator's close-up and still holds a tool at game size.
+
+  **Today.** The kit's limbs are sections swept along the bones (`scripts/art/kit/figure.py`):
+  the arm is a tube that starts at the shoulder joint beside the torso, whose outline ends in
+  a slope to the neck; the hand is a flat slab with slits for fingers and a thumb block.
+
+  **Design.** The defaults are the session's proposal.
+  - **A look study first,** on three builds (a slight one, the standard, a broad one) and both
+    sexes, bare and in a shirt, plate and a robe: today beside two or three variants, at rest,
+    arms raised, reaching forward and swinging a hammer, close and at game size. The user
+    chooses before the kit is rebuilt.
+  - **Shoulders:** a deltoid cap over the joint that belongs to torso and arm both; the
+    collarbones and the shoulder blades meeting it; the chest's and the back's muscles running
+    into the upper arm, so there is an armpit and no gap or step when the arm lifts. The
+    skin's weights round the joint are painted for it (a raised arm must not pinch or fold
+    the chest), tried in every clip the kit has.
+  - **Arms:** a little taper and swell (upper arm, elbow, forearm, wrist) by build, stronger
+    on the broad builds, slighter on the slight ones and on women.
+  - **Hands:** remodelled: a palm with a heel, a thumb set off at its own angle, four fingers
+    with knuckles, slightly curled at rest; a fist and a grip that really close round a
+    handle (the grip clips of `clips.py` and the engine's *Grip* items lay tools along the
+    thumb: that line must stay where it is, or every held item moves). Fingers stay one piece
+    each unless the study shows that game size needs fewer; no finger bones are added unless
+    the user wants them (the rig is shared with every clip).
+  - **Clothes and armour follow:** sleeves, pauldrons, gloves and gauntlets are rebuilt round
+    the new shoulder and hand, for every build.
+  - **Built as low-poly meshes, not from voxels** (agreed by the user on 2026-12-08, after a
+    kit build ran a Blender out of memory: "agreed add this to 0.41.0"). Today every piece
+    starts as voxel blocks, is voxel-remeshed finely, smoothed and reduced to its triangle
+    budget (`smooth.py`); the fine mesh in between costs 2 to 6.5 GB a Blender process. The
+    new bodies and their outfits are modelled directly as light meshes instead: sections
+    swept along the bones, modelled caps and joins, one level of subdivision for roundness,
+    edge loops where the joints bend; no voxel step, no reduction. The look study builds one
+    body and one outfit both ways (the look, the bending at shoulder, elbow and knee, the
+    triangles, the build's memory and time), and the user decides there. Gear, creatures,
+    hair and headwear follow piece by piece afterwards (both routes write the same kind of
+    file); the Meshy heads stay reduced from their dense meshes, a head a process.
+  - **With the other figure work:** built on the kit as 0.40.0 leaves it (*Better heads*,
+    *Body types*), and before the lighter second mesh and the bestiary and manual pictures
+    are redone, so those are made once. The audit of *The world's people* uses these figures.
+
+  **Engine.** None expected (art built by the kit's scripts, applied to the starter library
+  and the example); a change to the rig or to how items are gripped would be proposed first.
+
+  **Touch points.** `scripts/art/kit/figure.py` (torso, arms, hands, outfits), `kitlib.py`
+  (weights, proportions), `smooth.py`, `gear.py`, `clips.py` (grips), `build.py` / `apply.py`,
+  the kit's manifest, the starter library's and the example's figures and held items.
+
+  **Verify.** The study's poses again on the rebuilt kit, every build and both sexes; each
+  clip as a contact sheet (`model_sheet`) looked at for pinching at the shoulder; a sword, a
+  bow, a hammer, a broom, a fishing rod and a shield in the hand, close; the creator's
+  previews and a village scene at game size; triangle counts and the game's frame time
+  against today's.
+
+- [ ] Bodies remodelled from a proper reference: the women's, and the men's with them — `feature/female-bodies`
+
+  **Decided (the user, 2026-12-08).** "The breasts of some female bodies seem to be too low
+  on the chest. We should remoddel the bodies from a proper reference". And, the same day:
+  "maybe the male bodies should also be remoddeled with a reference" (a maybe: the study
+  shows the men remodelled too, and the user says there whether they are rebuilt).
+
+  **Goal.** The kit's women have believable bodies in every build: the chest where it sits
+  on a real ribcage, shoulders, waist, hips and legs in proportion to one another, the same
+  under a shirt, a dress, leather and plate.
+
+  **Today.** The female bodies are the kit's own shapes (`scripts/art/kit/figure.py`), made
+  without a reference; on some builds the breasts sit too low on the chest. Which builds and
+  races, and by how much, is the first thing the study measures.
+
+  **Design.** The defaults are the session's proposal.
+  - **A reference first:** proportions of the female figure taken from an anatomy reference
+    for artists (landmarks as shares of the body's height: collarbones, the chest's line,
+    the ribcage's lower edge, waist, hips, crotch, knees), written down as a table the kit's
+    script reads, for each build and adapted to each race's stature (dwarf, halfling and
+    gnome are no scaled-down humans). A Meshy body as a shape reference, as the heads were
+    made, is an option the study offers with its credits; it needs the user's word.
+  - **A look study,** before the kit is rebuilt: today beside the remodelled bodies, every
+    build, front, three-quarter and side, bare (the kit's underclothes) and in a shirt, a
+    dress, leather armour and plate, close and at game size; the user chooses.
+  - **The body:** the chest set on the ribcage at the reference's height and shaped by build
+    (never the same shape scaled), the ribcage, waist and hips remodelled with it, the back
+    and the shoulder blades to match; modest and plain, as the rest of the kit.
+  - **Clothes and armour follow:** every outfit is rebuilt round the new body, so cloth
+    drapes from the chest and armour has room without a moulded shape.
+  - **Built as low-poly meshes, not from voxels:** as *Kit body refinements* says (one
+    decision at the one study): the remodelled bodies and the outfits round them are
+    modelled directly as light meshes, with the reference's landmarks as the sections'
+    places.
+  - **With the other figure work:** together with *Kit body refinements* (one study, one
+    rebuild of the outfits, if the user agrees), on the kit as 0.40.0 leaves it, and before
+    the lighter second mesh and the bestiary and manual pictures are redone.
+  - **The men's bodies:** the same reference work for the male figure (its own table of
+    landmarks: shoulders' width, the chest, ribcage, waist, hips, the legs' length), and the
+    same sheets in the study, today beside remodelled, every build and race. Rebuilt with
+    the women's when the user says so at the study; then every outfit is rebuilt once for
+    both.
+
+  **Engine.** None expected (art built by the kit's scripts, applied to the starter library
+  and the example).
+
+  **Touch points.** `scripts/art/kit/figure.py` (the female torso, the outfits), `kitlib.py`
+  (proportions by build and race, weights), `smooth.py`, `gear.py`, `build.py` / `apply.py`,
+  the kit's manifest, the starter library's and the example's figures.
+
+  **Verify.** The study's views again on the rebuilt kit, every build and race; each clip as
+  a contact sheet (`model_sheet`) looked at for the chest and the waist when walking,
+  running, bending and swinging; every outfit on every build; the creator's previews and a
+  village scene at game size; triangle counts against today's.
+
+- [ ] Tails back on tieflings and dragonborn — `feature/tails`
+
+  **Decided (the user, 2026-12-08).** "Due to the head rework, tieflings and dragonborn seem
+  to have lost their tails. This should be fixed in 0.41.0".
+
+  **Goal.** Every figure of a tailed race has its tail again: tieflings, dragonborn, and the
+  kit's fiend, imp and kobold if they lost theirs the same way; in every build, for both
+  sexes, under every outfit.
+
+  **Today.** The kit grows the tail out of the body its own heads are built with
+  (`scripts/art/kit/figure.py`: `body(tail=True)` and `tail()`, asked for by the race in
+  `kit.py`; a tailed figure has a death clip of its own, `clips.die_name`). The figures of
+  *Better heads* (0.40.0) stand on the Meshy heads' bodies, which are built without it.
+
+  **Design.** The defaults are the session's proposal.
+  - **The tail as the body's own part again,** for the bodies the new heads stand on: the
+    tiefling's slim with its tip, the dragonborn's thick at the root and tapering, in the
+    figure's skin colour (the tiefling's tip dark as its horns), sized by build.
+  - **It moves:** the tail's bones and their sway in the walk, run, idle and fight clips,
+    and the death clip, tried as they were made; nothing stiff.
+  - **Clothes make room:** robes, dresses and cloaks let the tail out or fall over it
+    without it cutting through, armour's skirt plates too; checked for every outfit.
+  - **With the body work:** built with *Kit body refinements* and the bodies from a
+    reference (the tail is part of the body those rebuild, as a low-poly mesh if that route
+    is chosen), so it is made once. If the user wants the tails sooner, the voxel route can
+    put them back on the 0.40.0 bodies as they are.
+
+  **Engine.** None expected (art built by the kit's scripts, applied to the starter library
+  and the example).
+
+  **Touch points.** `scripts/art/kit/figure.py` (`body`, `tail`), `meshyhead.py` and the
+  body the Meshy heads are built on, `kit.py` (the races), `clips.py` (the tail's motion,
+  the death clips), `build.py` / `apply.py`, the starter library's and the example's
+  figures.
+
+  **Verify.** Each tailed race, both sexes, every build: back and side views bare and in
+  every outfit; contact sheets (`model_sheet`) of walk, run, idle, attack and die looked at
+  for the tail's motion and for cloth cut through; in the game at game size from behind,
+  and in the creator's preview; the bestiary's fiend, imp and kobold.
+
+- [ ] The harbour becomes a port town, with a ship to board — `feature/port-town`
+
+  **Decided (the user, 2026-12-08).** "The Harbor should be a real fantasy city. I want to
+  replace the makeshift harbor with a fantasy port town that shows the potential and
+  capabilities of the engine. I'd also like a real ship lying in port players can board over a
+  plank, speak with the captain and book a fare to another place (island or another town)".
+
+  **Goal.** The example's showpiece: a fantasy port town a player wants to walk through and a
+  creator wants to take apart, and at its quay a ship that is a place: up the gangplank, a
+  word with the captain, a fare paid, and the voyage ends somewhere else.
+
+  **Today.** `harbour.map` is a quay with a pier, a few stalls and a moored rowing boat; the
+  ship is the vehicle `ship` of the world map (passage bought on the travel screen, 0.38),
+  with `ship_deck.map` and `gull_isle.map` as separate maps.
+
+  **Design.** The defaults are the session's proposal; a plan with a sketch of the town goes
+  to the user before it is built.
+  - **A plan and a look study first:** the town's layout as a drawn plan (districts, streets,
+    the waterfront, where the ship lies, the gates and the ways to the village and the world
+    map), a list of what has to be made new, and two or three mood pictures of the waterfront
+    built roughly. The user chooses and corrects before the building starts.
+  - **The town,** built with what the engine has and showing it off: a waterfront with stone
+    quays, piers and cranes (the raised decks of 0.40.0), warehouses, a harbour master's
+    office, a lighthouse (a round tower), a market square with stalls that keep hours, a
+    tavern and an inn with rooms, a temple, a shipwright's yard, town houses in rows with
+    upper floors, narrow lanes, bridges over a canal, town walls with a gate, street lamps
+    and lit windows at night, gulls and harbour sounds. Districts differ: the rich quarter,
+    the docks, the fishers' shacks.
+  - **Its people** live by the clock: dockers loading, fishers landing their catch, a watch
+    on patrol, merchants, sailors on shore leave in the tavern, children, a crier; schedules
+    and activities as *The world's people* leaves them. A few quests of the town's own
+    (a smuggled crate, a missing sailor, a debt at the tavern) and its shops' wares.
+  - **New art** as kits in the starter library, so a creator builds a port of their own:
+    town house and warehouse wall sets and roofs, quay and canal edges, a crane, crates,
+    barrels, nets, ropes, a lighthouse top, market awnings, a town wall and gate. Made as the
+    other props are (scripts; Meshy only with the user's word for the credits).
+  - **The ship in port:** a real hull lying at the quay, seen from the town (masts, furled
+    sails, rigging, a figurehead), with a gangplank from the quay to its deck that is walked
+    over (a ramp deck). The main deck is part of the town's map; below decks (the captain's
+    cabin, the hold) are rooms entered by a hatch and a door.
+  - **The captain and the fare:** talking to the captain offers the places the ship sails to
+    with their fares (in the example: Gull Isle, and a second town or island, small but
+    real, so there is somewhere to arrive); paying starts the voyage: the ship casts off (a
+    short scene), the journey runs as a world map journey does (hours pass, a chance of an
+    event at sea), and the party steps off the same ship's deck at the other port. The way
+    back is booked the same way there. A fare the party can't pay, a sailing that waits for
+    the tide (a set hour), and a quest that needs the passage are in the example.
+  - **Built on what exists:** the world map's passages and journeys (0.38), vehicles, zones,
+    dialogs with choices, cutscenes. Whether a dialog can offer and sell a passage today is
+    looked up first; if not, the smallest addition is proposed (likely one script function
+    or action: start a journey by a named passage from here, paid or free).
+  - **What happens to the old harbour:** it is replaced; its characters, quests, fishing
+    spot and stalls move into the town with their uids kept (saves name them). The village's
+    way to the harbour leads to the town's gate.
+  - **Size and speed:** the town is the example's largest map; its loading time and frame
+    time are measured against the village's (`scripts/perf/measure.sh`) and kept playable
+    on the web game.
+
+  **Engine.** None decided. Candidates to put to the user with the plan: the dialog-sold
+  passage above; a ship as a structure with a walkable deck over water, should the decks of
+  0.40.0 not carry it; anything the town's size shows up.
+
+  **Touch points.** The example's maps (`harbour.map` replaced, `ship_deck.map`,
+  `gull_isle.map`, a new port), `world_maps.ron`, `vehicles.ron`, characters, quests, shops
+  and scripts; the starter library's new kits and structures (`scripts/art/props/`);
+  `runtime/travel.rs`, `worldmap.rs`, `vehicles.rs`, `decks.rs` for what is looked up;
+  `lang/de.ron`; the manual's pictures and the README's.
+
+  **Example.** This item is the example.
+
+  **Verify.** A walk through every district by day and by night with pictures; every
+  character's day (the people check); each quest played through by autoplay; the voyage out
+  and back, with too little money, at the wrong hour and from a save made at sea; the
+  town's loading and frame times; the German translation complete; the manual's chapter on
+  travel and the example's tour updated.
+
+- [ ] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`
+
+  **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
+  draw them complete with 4 walls (not obscuring the characters) and look into interior
+  lighting. The interior lighting shouldn't come from the sun, it should come from the lights
+  and windows in the building". And the same day: "Rooms and doors: Building interiors should
+  be divided more realistically with rooms and doors, stairs and levels (where applicable).
+  The variety of different houses for different purposes should be displayed".
+
+  **Goal.** A house is a house inside: rooms for what is done in them, doors between them,
+  stairs to a cellar or an upper floor where the building has one, and a smithy that is laid
+  out unlike a bakery or a rich merchant's home. A room is a room: closed on all four sides, with the near walls never in the way
+  of who stands behind them, and lit by its lamps, its fire and its windows: warm pools of
+  light, dim corners, daylight falling in through the panes and gone at night.
+
+  **Today.** The example's interiors are built with their two far walls only (the near ones
+  would hide the room), and an interior map is lit *always bright* (`MapLighting`) or by the
+  scene's sun as outdoors, with its shadows; walls drawn as blocks are cut down to a stub
+  where they hide the hero (`iso::hides`, `Game::block_cuts`), nowhere else.
+
+  **Design.** The defaults are the session's proposal.
+  - **A look study first,** on the tavern, the smithy and a small house: today beside the
+    variants below, by day, at dusk and at night, with the hero behind a near wall and
+    with people on both sides of it. The user chooses the way near walls are shown and the
+    light's mood before the rooms are rebuilt.
+  - **Four walls:** every room is built closed. The two near walls (toward the viewer) are
+    shown so nothing is hidden; the study compares (a) near walls always low (a knee-high
+    course with the doors' and windows' frames marked on it), (b) near walls whole where
+    nobody and nothing of use stands behind, opened where they would hide the hero, a
+    companion, a character or what the pointer is over, (c) near walls as a fine outline
+    only. Doors and windows in near walls stay usable and readable; walls between two rooms
+    of one map behave the same, so the room the hero is in is the one seen into.
+  - **Rooms and doors:** an interior is divided as its use asks, not one hall with furniture
+    along the walls: a shop with its sales room, a store room behind and the keeper's
+    quarters; a tavern with its taproom, kitchen, cellar and guest rooms upstairs; a farmhouse
+    with one big kitchen-living room and a sleeping chamber; a smithy open to the forge with
+    a small room behind; a chapel's nave and sacristy; a merchant's house with a hall, a
+    study and bedrooms; a poor cottage of one room. Inner walls with doors that open and
+    close (and lock: a private room is a place a quest or a thief cares about), doorways
+    and curtains where there is no door. People use the rooms by the clock: the baker in the
+    bakehouse before dawn, the innkeeper's family upstairs at night.
+  - **Stairs and levels,** where the building has them from outside (a second row of
+    windows, a tower, a cellar hatch): stairs and ladders that are walked, each level a map
+    or a floor of one map as the engine does it best (looked up first: today upper floors
+    are maps of their own, joined by portals, as the tavern's and the wizard's tower's); the
+    study shows whether the level below can be glimpsed down a stairwell and whether a
+    level change needs a fade at all. Inside and outside agree: the floor plan fits the
+    building's footprint and its doors and windows sit where the outside shows them.
+  - **A variety of houses:** floor plans as structures in the starter library, a few of each
+    kind (cottage, farmhouse, town house, shop with living quarters, workshop, tavern and
+    inn, chapel, warehouse, tower, manor), each furnished for its purpose, so a creator
+    stamps a whole believable inside and changes it. The example shows them all: the
+    village's houses, and the port town's (*The harbour becomes a port town*), which is built
+    with these.
+  - **Light from inside:** an interior no longer takes the sun. Its light is (1) its light
+    sources (lamps, candles, a hearth, a forge: warm, flickering where they burn, off when
+    put out), with shadows from the nearest few; (2) its windows: by day each lets in
+    daylight of the hour and the weather as a soft pool on the floor and the wall opposite,
+    at dusk orange, at night moonlight or none, and nothing through closed shutters; (3) a
+    low fill so nothing is pitch black unless the creator wants it. A room without window
+    or lamp is dark. Which side a window is on comes from the building, not from a guess:
+    an interior knows where its outside is.
+  - **Seen from outside** nothing is lost: the lit windows of 0.36.2 and the buildings made
+    see-through keep working, and a lamp put out inside darkens its window outside.
+  - **Creators:** the Build tool makes closed rooms (walls on four sides, a door where the
+    portal is); a map's *Lighting* gains *Indoors* (lights and windows) beside bright, day
+    and night, and dark; a window prop says how much light it lets in; the map view shows
+    near walls as the game does, with a switch to see them whole; an inner wall and a door
+    in it are placed as easily as an outer one, and a floor above or below is made and joined
+    from the building's tab. A check names a room with no light at all, and one that no door
+    leads into.
+  - **The town's interiors are reworked in this release** (the user, 2026-12-08: "The town
+    interiors should also be reworked in 0.41.0"): every inside of Emberbrook as it stands
+    today (`tavern` and `tavern_upper`, `smithy`, `shop`, `bakery`, `apothecary`, `chapel`,
+    `mill`, `farmhouse`, `house`, `stone_house`, `home_mira`, `finn_cottage`,
+    `crier_cottage`, `wizard_tower` and its upper floor, `wayside`) is laid out anew with
+    rooms, doors and levels as above, not only given its missing walls; what stands and who
+    lives in them keep their uids, and the quests and schedules that name a spot inside are
+    moved with it and played through again.
+  - **The example and the library:** every interior of the example rebuilt closed and lit
+    (the tavern and its upper floor, the smithy with the forge's glow, the shop, the bakery's
+    oven, the chapel's stained glass, the houses, the mill, the wizard's tower, the cabin of
+    the ship); the starter library's room structures the same.
+
+  **Engine.** To confirm with the user in a short plan after the study: what rooms, inner
+  doors and levels need beyond today's walls, doors and portals (looked up first; none may
+  be needed); how near walls are opened (an extension of the block cut to every wall piece and to whoever stands behind);
+  the *Indoors* lighting (window light as area lights from the window props, shadows for a
+  few lights, no sun pass); `MapLighting::Indoors` and a window's light on `PropDef`.
+  **Breaking:** the look of every interior; maps set to *always bright* stay so until
+  changed.
+
+  **Touch points.** `render/scene3d.rs`, `render/lighting.rs`, `render/iso.rs` (`hides`),
+  `runtime/lights.rs`, `map/mod.rs` (`MapLighting`), `defs.rs` + `schema.rs`, the editor's
+  Build tool and map view (`editor-core/src/build.rs`, `mapedit.rs`, `studio/src/scene.rs`),
+  `problems.rs`, the example's interior maps, the starter library's wall sets, windows and
+  room structures, the golden picture of the house (`tests/golden/house.png`, the map
+  view's and the house's tab: looked at, then blessed).
+
+  **Example.** All interiors, as above.
+
+  **Verify.** The study's rooms again as built, at four hours of the day and in rain; the
+  hero, a companion and a character behind each near wall, and a door and a window in one
+  used; a lamp put out and lit again, inside and seen from outside; a windowless cellar;
+  every kind of house walked through door by door and floor by floor, a locked inner door,
+  a household's day (who is in which room at which hour), each floor plan stamped from the
+  library into an empty project;
+  frame times of the tavern against today's on the card, on lavapipe and in the web game;
+  the editor's map view; the manual's chapters on building and on light.
+
+- [ ] The forest's ways out: the wilds to the north-east, the mine in a mountain's foot — `feature/forest-ways`
+
+  **Decided (the user, 2026-12-08).** "The entrance to the mine and the wilds in the forest
+  map need a rework too. I would like to move the wilds zoning spot to the north-east of the
+  forest map, the hero then travels to the wilds map and appears on the western edge of the
+  wilds map. some stuff must be moved on the wilds map then. The entrance to the old mine
+  should be moved to the northern edge of the forest map too, it should look like a small
+  mountain with a mine entrance in it (like the foot of a mountain, just a few tiles wide and
+  more natural)".
+
+  **Goal.** The forest's two ways on read as places: a track that leaves the forest to the
+  north-east and comes out on the wilds' western edge, and on the forest's northern edge the
+  foot of a mountain with the old mine's mouth in it.
+
+  **Design.** The user's words fix the places; the rest are the session's defaults. A small
+  plan (the two maps from above with the old and the new spots marked) is shown first.
+  - **The way to the wilds:** the forest's exit zone moves to its north-east corner, with a
+    track leading to it from the forest path (a signpost where it forks, the trees thinning
+    toward the edge). On the wilds map the arrival is on the western edge, facing east; the
+    way back is there too. What stands in the way or belonged to the old arrival is moved:
+    the spawn and the return zone, the camp or whatever marked the old entry, monsters and
+    encounter zones so that nobody is attacked on arriving (the breathing room the forest's
+    path got in 0.40.0's fixes), paths and scatter so that the west edge reads as where one
+    comes from. Entities keep their uids; nothing a save names is deleted.
+  - **The mine's mouth:** on the forest's northern edge a few tiles of mountain foot: rock
+    rising out of the forest floor with scree, boulders and roots at its base, darker and
+    steeper toward the map's edge so it reads as the start of something bigger, the mine's
+    mouth set into it with timber props, a rail stub and a cart, a lantern, old tailings. It
+    looks grown, not built: irregular in outline, a few tiles wide. Made from what the
+    library has (rock materials, cliff and boulder props, the round ground of 0.38); a new
+    piece or two (a mine mouth set in rock, a cliff foot kit) if the look needs them, and
+    those go into the starter library as a structure *Mine entrance in a mountain's foot*.
+  - **The old spots** are cleared and grown over (trees, undergrowth), the path that led to
+    them rerouted; the village's and the world map's ways that name the forest's exits still
+    arrive where they should; quests, the crier's hints and dialogs that say where the mine
+    or the wilds lie ("east of the bridge") are read through and corrected, in German too.
+  - **Old saves:** a save made on the old spots still loads with the party somewhere
+    walkable (compatibility is not kept before 1.0.0, but a save standing in a tree is
+    avoided where it costs nothing).
+
+  **Engine.** None (content: maps, zones, props, a structure).
+
+  **Touch points.** `forest.map`, `wilds.map`, `mine.map` (its exit's target), the example's
+  scripts, quests and dialogs naming the places, `world_maps.ron` if a route names a spot,
+  `lang/de.ron`, the starter library (new pieces, the structure), the smoke and performance
+  scripts' forest positions (`scripts/ci/smoke.sh`, `scripts/perf/measure.sh`,
+  `scripts/studio/shots.sh`), the manual's pictures of the forest.
+
+  **Example.** This item is the example.
+
+  **Verify.** By autoplay: from the village through the forest to the wilds and back, and
+  into the mine and out, each arrival pictured; the mountain's foot by day, at dusk and at
+  night, close and at game size; no fight within the first seconds of arriving in the wilds;
+  the quests that send the hero to the mine or the wilds played through; the smoke run.
+
+## 0.42.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
-*A world to explore* (0.38.0) on 2026-12-01 and behind *Finer shapes* the same day).
+*A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
+*A world more beautiful* on 2026-12-08: it was 0.41.0 until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -564,7 +1157,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.42.0 — Shipping
+## 0.43.0 — Shipping
 
 Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
 touch controls, phones in the browser and Android were dropped then, the user's decision: the
@@ -604,6 +1197,8 @@ engine is mouse and keyboard only).
   - **Runner:** a separate variant, `rustpg2d-game-steam` (cargo feature `steam`, the
     `steamworks` crate, with the redistributable `steam_api` library beside the exe), so other
     exports don't carry it.
+  - **Not set up:** controller support, Steam Input and the Steam Deck: the engine is mouse and
+    keyboard only, the Deck counts as a console (the user, 2026-12-01).
 
   **Engine.** Needs the user's go-ahead for the dependency. Test with Steam's development app
   (480); test exports on Linux and Windows.
@@ -768,7 +1363,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   stored number of maps, definitions and saves, and 0.35's files in
   `crates/engine/tests/fixtures/` would load with wrong sizes: it needs the user's word on the
   fixtures, and would have to come before 1.0.0's format freeze.
-- **Consoles:** need publisher programmes; not planned.
+- **Consoles:** not supported (the Steam Deck counts as one): the engine is mouse and keyboard only (the user, 2026-12-01).
 - **Visible quivers** (what is left of *Visible helmets, hats, backpacks and quivers*, moved from
   0.20.0): helmets, hats and armour show as the figure's pieces (`ItemDef.wear`), backpacks on the
   back (`HoldStyle::Back`); equipped ammunition isn't shown.

@@ -4,6 +4,10 @@ The **Publishing** page (under *Game* in the Project browser) writes a game that
 editor, for **Linux**, **Windows**, **macOS** and the **Web**. Tick the platforms; every editor
 exports for all four, also without the other systems.
 
+A game made with R(ust)PG is played with the **mouse and the keyboard only**, like the
+computer role-playing games it is made for. Controllers are not supported, nor are consoles; the
+Steam Deck counts as one: don't offer your game as a controller or Steam Deck game.
+
 ![The Publishing page with its pre-flight](../images/editor-publish.webp)
 
 **Before it goes out** says, as you change the page, what would stop the export (a start map that
@@ -34,7 +38,7 @@ the credits* (or *Add N credit lines…*) puts the missing lines at the end of t
 The page suggests a `releases` folder beside the project file (*Browse…* picks another).
 
 ```
-releases/<game-name>/                   Linux: the game, data.pack, README.txt, rustpg2d-LICENSE.txt, SRD-5.1-ATTRIBUTION.txt
+releases/<game-name>/                   Linux: the game, data.pack, README.txt, rustpg-LICENSE.txt, SRD-5.1-ATTRIBUTION.txt
 releases/<game-name>-windows/           Windows: <game-name>.exe, data.pack, README.txt, the license
 releases/<game-name>-macos/             macOS: <Game Name>.app, README.txt, the license
 releases/<game-name>-web/               Web: index.html and its files
@@ -47,9 +51,9 @@ Each bundle holds only the images, sounds and fonts the game uses (the fonts of 
 with their licence texts) and the folders of the [plugins](18-plugins.md) that are on,
 never the project's save games. 3D models, sprite sheets, sounds, materials and fonts the project
 defines but nothing uses stay out with their definitions and files (the same list as [*Assets › Clean up
-unused files*](02-the-editor.md#cleaning-up-unused-files)), and so do rig templates no model uses. A plugin that needs a newer R(ust)PG2D stops the export until it is
-switched off or R(ust)PG2D is updated. The game
-executable is the R(ust)PG2D game runner; it runs the data next to it and titles its window with the
+unused files*](02-the-editor.md#cleaning-up-unused-files)), and so do rig templates no model uses. A plugin that needs a newer R(ust)PG stops the export until it is
+switched off or R(ust)PG is updated. The game
+executable is the R(ust)PG game runner; it runs the data next to it and titles its window with the
 game's name.
 
 ### One data file
@@ -59,7 +63,7 @@ one file, **`data.pack`**, next to the game (in a macOS app: in `Contents/Resour
 the pack's table of contents when it starts and each file from the pack when it needs it, so a big
 game starts as fast as from a folder. The pack is scrambled: a text or image editor shows noise
 instead of your dialogs and art. That keeps casual eyes out, but it is not protection: anyone
-who knows R(ust)PG2D's format can unpack it.
+who knows R(ust)PG's format can unpack it.
 
 To ship the files loose, untick **The game's files in one file (data.pack)**: the game
 then gets a `data` folder (in a macOS app `Contents/Resources/data`), as exports before 0.20 did.
@@ -79,13 +83,13 @@ Two optional packages, built from the bundle:
   itself; only the official AppImage runtime is downloaded once (checked against a pinned SHA-256).
 - **Flatpak bundle**: a sandboxed single file. Players install it with
   `flatpak install --user <game>.flatpak` and start it from the app menu. Building it needs the
-  `flatpak` command on your machine. Set the **app id** (default `org.rustpg2d.<game>`) and the
+  `flatpak` command on your machine. Set the **app id** (default `org.rustpg.<game>`) and the
   **runtime** on the page; keep the app id the same for updates, or players' saves stay with the
-  old app. The game gets a window, sound, devices (the GPU and gamepads) and the player's Pictures
+  old app. The game gets a window, sound, devices (the GPU) and the player's Pictures
 folder (photo mode's pictures), nothing else.
 
 Both get a desktop entry and an **icon**: the project's `icon.png`, else the player's portrait
-drawn large, else the head and shoulders of the player character's 3D model, else R(ust)PG2D's
+drawn large, else the head and shoulders of the player character's 3D model, else R(ust)PG's
 emblem. Every export (Linux, Windows, macOS) also puts that icon into the game's data as `icon.png`,
 so the game's own window shows it in the title bar and taskbar.
 
@@ -101,7 +105,7 @@ suits all (one that isn't square is centred on a square with see-through sides).
 Players unzip the folder and double-click `<game-name>.exe` (Windows 10 / 11, 64-bit). Save games go
 to `%APPDATA%\<game-name>\saves`. The game isn't code-signed, so Windows SmartScreen shows "Windows
 protected your PC" the first time: *More info*, *Run anyway* (the README in the bundle says so).
-Gamepads work through Windows' own support. Without DirectX 12 or Vulkan (a virtual machine without 3D
+Without DirectX 12 or Vulkan (a virtual machine without 3D
 acceleration) the game says so in a message box.
 
 ## macOS
@@ -119,7 +123,7 @@ Anyway* (on macOS 14 and older: right-click the app, *Open*), or runs
 ## Web and itch.io
 
 The web export writes `releases/<game-name>-web/` (`index.html`, the game runner as WebAssembly,
-`rustpg2d-game.wasm`, with the JavaScript that starts it, `rustpg2d-game.js`, and `data.pack` with all
+`rustpg-game.wasm`, with the JavaScript that starts it, `rustpg-game.js`, and `data.pack` with all
 of the game's files; it draws with WebGL 2) and,
 with *.zip*, `<game-name>-web.zip` with those files at its root.
 
@@ -136,9 +140,8 @@ In the browser:
 - save games, settings and achievements stay in the player's browser (per site and game folder);
   clearing the site data deletes them;
 - sound starts with the first click or key press (browsers block it before);
-- gamepads work as on the desktop (moving, buttons, rebinding, the button pictures in hints); a
-  browser only shows a pad to the page after one of its buttons was pressed there, so the first
-  press wakes it up;
+- it is played with the mouse and the keyboard, as on the desktop (a tap on a touch screen
+  counts as a click, but nothing more is made for touch);
 - the title screen has no *Exit* (players close the tab); the developer console and script reloading
   aren't available;
 - the download is about 12 MB.
@@ -147,11 +150,11 @@ In the browser:
 
 The release downloads ship every game runner. In a source build, build the runners first
 (`cargo build --release --workspace`, plus the web and Windows runners described in the
-[README](../../README.md#building-from-source)). The export picks `target/release/rustpg2d-game` and
+[README](../../README.md#building-from-source)). The export picks `target/release/rustpg-game` and
 warns when only a debug build exists; the web runner is what `cargo xtask-web` writes into `target/web`
-(after `cargo build --release --target wasm32-unknown-unknown -p rustpg2d-game`), the Windows runner a
+(after `cargo build --release --target wasm32-unknown-unknown -p rustpg-game`), the Windows runner a
 cross build in `target/x86_64-pc-windows-gnu/release`. A runner can also be put beside the editor's
-program (`rustpg2d-game.exe`, `rustpg2d-game-macos`, `rustpg2d-game.wasm` with its `.js`), where the
+program (`rustpg-game.exe`, `rustpg-game-macos`, `rustpg-game.wasm` with its `.js`), where the
 release downloads keep them; the pre-flight names the folder. It refuses a runner built from another
 engine version than the editor before anything is written, and names the command that rebuilds it,
 because such a game could fail to read the project.
@@ -172,9 +175,9 @@ to be shipped in a game (and sold, if you sell yours), with its credit line in y
 
 ## Your game, your license
 
-Games made with R(ust)PG2D are licensed however you decide; R(ust)PG2D sets no terms for your maps,
-art, scripts or story. The game executable is the R(ust)PG2D game runner, released under the MIT
-License, so every export includes the engine's license as `rustpg2d-LICENSE.txt`. That's all the MIT
+Games made with R(ust)PG are licensed however you decide; R(ust)PG sets no terms for your maps,
+art, scripts or story. The game executable is the R(ust)PG game runner, released under the MIT
+License, so every export includes the engine's license as `rustpg-LICENSE.txt`. That's all the MIT
 License asks for. The game runner's rules include text of the SRD 5.1 (CC BY 4.0), so every export
 also carries its attribution, `SRD-5.1-ATTRIBUTION.txt`; a game that uses SRD races, backgrounds or
 stat blocks shows it in its credits too ([The SRD 5.1 rules](19-srd-rules.md#the-licence-what-your-game-needs)).

@@ -643,7 +643,7 @@ impl Game {
         }
         let side = self.shop.side.unwrap_or(ShopSide::Merchant);
         let s = side.idx();
-        // The active list's filter: Tab / Shift+Tab (LB / RB) step through its tabs, 1-6 pick one.
+        // The active list's filter: Tab / Shift+Tab step through its tabs, 1-6 pick one.
         let tabs = self.shop_tabs(side);
         if !tabs.is_empty() {
             let at = tabs.iter().position(|t| *t == self.shop.tabs[s]).unwrap_or(0);
@@ -820,11 +820,11 @@ impl Game {
             // As many lines as fit above the help line (its top line's letters reach about 16 px
             // above its baseline, these 5 px below theirs); the last one ends in "..." when the
             // description goes on.
-            let hint_lines = super::glyphs::hint_lines_in(HINT, 16.0, f.w - 20.0) as f32;
+            let hint_lines = super::hints::hint_lines_in(HINT, 16.0, f.w - 20.0) as f32;
             let hint_top = skin::hint_baseline(f.y + f.h) - (hint_lines - 1.0) * 18.0 - 16.0;
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
-            let mut lines = super::text::wrap(&super::glyphs::expand_keys(&description), size, width);
+            let mut lines = super::text::wrap(&super::hints::expand_keys(&description), size, width);
             if lines.len() > fit {
                 lines.truncate(fit);
                 let last = &mut lines[fit - 1];
@@ -843,7 +843,7 @@ impl Game {
                 draw_text(text, f.x + f.w - tw - 10.0, f.y + 54.0, 20.0, c);
             }
         }
-        super::glyphs::draw_hint_in(HINT, f.x + 10.0, skin::hint_baseline(f.y + f.h), 16.0, f.w - 20.0, skin::disabled());
+        super::hints::draw_hint_in(HINT, f.x + 10.0, skin::hint_baseline(f.y + f.h), 16.0, f.w - 20.0, skin::disabled());
     }
 }
 

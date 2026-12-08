@@ -6,7 +6,7 @@
 
 use std::fmt::{Debug, Display, Write};
 
-use super::{glyphs, input, skin, text, Game};
+use super::{skin, text, Game};
 use crate::render;
 
 /// The line being written: each part after a space (also when a part is empty, as `format!` did).
@@ -60,6 +60,7 @@ impl Game {
         out.put("journal", self.journal_status());
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
+        out.put("shots", self.shots_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
         out.put("minimap", self.minimap_status());
         out.put("travel", self.travel_status());
@@ -75,7 +76,6 @@ impl Game {
         out.debug("ai", self.ai_status());
         out.debug("bestiary", self.bestiary_status());
         out.put("dialog_log", self.world.dialog_log.len());
-        out.debug("pad", input::pad_name());
         out.put("shake", self.juice_status());
         out.put("time", self.clock_text());
         out.debug("light", self.loaded.map.lighting.mode);
@@ -119,6 +119,7 @@ impl Game {
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
         });
         out.put("ground", self.ground_status());
+        out.put("deck", self.deck_status());
         out.put("lang", self.lang_status());
         out.put("units", self.units_status());
         out.debug("fonts", text::status().0);
@@ -161,8 +162,6 @@ impl Game {
         out.put("music_loop", self.audio.music_loop_status());
         out.debug("sounds", self.audio.recent());
         out.debug("foes", self.foes_status());
-        out.debug("device", input::device());
-        out.put("pad_style", glyphs::style().id());
         out.put("combat", self.combat_status());
         out.debug("death_saves", self.death_saves_status());
         out.put("bodies", self.bodies_status());
@@ -174,8 +173,10 @@ impl Game {
         out.debug("captions", self.captions_status());
         out.debug("emotes", self.emotes_status());
         out.debug("barks", self.barks_status());
+        out.put("barks_shown", self.barks_shown());
         out.debug("ambience", self.audio.ambient_status());
         out.debug("friends", self.friends_status());
+        out.put("marks_shown", self.quest_marks_shown());
         out.debug("markers", self.markers_status());
         out.debug("offers", self.offers_status());
         out.part(self.hits_status());

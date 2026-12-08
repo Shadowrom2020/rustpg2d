@@ -19,7 +19,7 @@ const TILES: (u32, u32) = (14, 9);
 /// Where the picture of the project at `place` (its file, else its folder) is kept.
 pub fn file_for(place: &Path) -> Option<PathBuf> {
     let place = editor_core::project_file::canonical(place);
-    let hash = rustpg2d_engine::hash::hex(&rustpg2d_engine::hash::sha256(place.display().to_string().as_bytes()));
+    let hash = rustpg_engine::hash::hex(&rustpg_engine::hash::sha256(place.display().to_string().as_bytes()));
     Some(editor_core::files::pictures_dir()?.join(format!("{}.png", &hash[..16])))
 }
 
@@ -40,7 +40,7 @@ pub fn take(ws: &mut Workspace) -> Result<PathBuf, String> {
     let spec = {
         let map = &ws.doc.as_ref().ok_or("the start map can't be opened")?.map;
         let spawn = ws.project.config.start_spawn.as_str();
-        let (cx, cy) = map.spawn_point(spawn).or_else(|| map.zones.iter().find(|z| matches!(z.kind, rustpg2d_engine::map::ZoneKind::Spawn))).map_or((map.width / 2, map.height / 2), |z| (z.x + z.w / 2, z.y + z.h / 2));
+        let (cx, cy) = map.spawn_point(spawn).or_else(|| map.zones.iter().find(|z| matches!(z.kind, rustpg_engine::map::ZoneKind::Spawn))).map_or((map.width / 2, map.height / 2), |z| (z.x + z.w / 2, z.y + z.h / 2));
         let (w, h) = (TILES.0.min(map.width), TILES.1.min(map.height));
         let x = cx.saturating_sub(w / 2).min(map.width.saturating_sub(w));
         let y = cy.saturating_sub(h / 2).min(map.height.saturating_sub(h));
@@ -74,7 +74,7 @@ impl Shown {
         let known = self.pictures.get(&file).map(|p| p.as_ref().map(|(_, t)| *t));
         if known.is_none() || known.flatten() != changed {
             let loaded = changed.and_then(|t| {
-                let img = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(&file).ok()?).ok()?;
+                let img = rustpg_engine::imageio::Rgba::decode(&std::fs::read(&file).ok()?).ok()?;
                 let color = egui::ColorImage::from_rgba_unmultiplied([img.w as usize, img.h as usize], &img.px);
                 Some((ctx.load_texture(format!("project picture {}", file.display()), color, egui::TextureOptions::LINEAR), t))
             });
@@ -90,12 +90,12 @@ mod tests {
 
     #[test]
     fn each_project_has_a_picture_file_of_its_own_beside_the_settings() {
-        let base = std::env::temp_dir().join(format!("rustpg2d-pictures-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("rustpg-pictures-{}", std::process::id()));
         editor_core::files::config_dir_here(Some(base.join("config")));
-        let a = file_for(Path::new("/games/a.r2dproject")).unwrap();
-        let b = file_for(Path::new("/games/b.r2dproject")).unwrap();
+        let a = file_for(Path::new("/games/a.rpgproject")).unwrap();
+        let b = file_for(Path::new("/games/b.rpgproject")).unwrap();
         assert!(a != b && a.starts_with(base.join("config").join("pictures")) && a.extension().is_some_and(|e| e == "png"));
-        assert_eq!(a, file_for(Path::new("/games/a.r2dproject")).unwrap());
+        assert_eq!(a, file_for(Path::new("/games/a.rpgproject")).unwrap());
         // Without a graphics device there is no picture, and nothing is written.
         let dir = base.join("game");
         editor_core::files::create_project(&dir).unwrap();

@@ -31,7 +31,7 @@ use gfx::prelude::*;
 
 use super::skin;
 
-use super::input::{self, Act, Pad};
+use super::input::{self, Act};
 use super::levelup::ChoiceRow;
 use super::text::{draw_plain, draw_text, fit_plain, fit_size, measure_plain};
 use super::{ui::panel, Game};
@@ -1244,7 +1244,7 @@ impl Game {
         if c.page == Page::Who && input::pressed(KeyCode::Backspace) {
             c.name.pop();
         }
-        // The name field takes typed text: arrows and Enter / Escape (or the gamepad) navigate.
+        // The name field takes typed text: arrows and Enter / Escape navigate.
         if input::act_pressed(Act::Cancel) {
             self.creator_backward();
             return true;
@@ -1266,7 +1266,7 @@ impl Game {
             row = step(row, n - 1);
         }
         let (left, right) = (input::nav_pressed(Act::Left), input::nav_pressed(Act::Right));
-        // The store's filter: Tab / Shift+Tab (LB / RB) step through its tabs, 1-6 pick one.
+        // The store's filter: Tab / Shift+Tab step through its tabs, 1-6 pick one.
         if c.page == Page::Store {
             let tabs = self.creator_store_tabs(c);
             if !tabs.is_empty() {
@@ -1322,7 +1322,7 @@ impl Game {
             r if right => self.change_row(r, 1),
             _ => {}
         }
-        if input::pressed(KeyCode::Enter) || input::pad_pressed(Pad::South) {
+        if input::pressed(KeyCode::Enter) {
             match rows.get(row) {
                 Some(Row::Back) => self.creator_backward(),
                 Some(Row::Reroll) => self.change_row(Row::Reroll, 1),
@@ -1479,7 +1479,7 @@ impl Game {
             _ => "{key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  Enter: next  -  {key:cancel}: back",
         };
         let x = p.x + skin::inset().max(20.0) + 10.0;
-        super::glyphs::draw_hint_in(hint, x, skin::hint_baseline(p.bottom()), 16.0, p.right() - x - skin::inset().max(20.0), skin::disabled());
+        super::hints::draw_hint_in(hint, x, skin::hint_baseline(p.bottom()), 16.0, p.right() - x - skin::inset().max(20.0), skin::disabled());
     }
 
     /// A row's "<" value ">" control (the value in the player's language).

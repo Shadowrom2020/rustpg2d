@@ -11,7 +11,7 @@
 use eframe::egui;
 use editor_core::search::{Entry, Target};
 use editor_core::Workspace;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 /// What a definition is called for the creator: its name (or title), else its id.
 fn shown_name(ws: &Workspace, kind: RefKind, id: &str) -> String {
@@ -266,7 +266,7 @@ mod ui_tests {
 
     /// A project with a character Mara who stands on the start map and gives a quest.
     fn project(name: &str) -> (std::path::PathBuf, Workspace) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-defwin-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-defwin-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -277,7 +277,7 @@ mod ui_tests {
         ws.set_def_value(RefKind::Quest, "lost_ring", q).unwrap();
         ws.open_map("start");
         let ts = ws.ts();
-        ws.place_entity(rustpg2d_engine::entity::EntityKind::Character, "mara", gfx::prelude::vec2(4.5 * ts, 4.5 * ts)).unwrap();
+        ws.place_entity(rustpg_engine::entity::EntityKind::Character, "mara", gfx::prelude::vec2(4.5 * ts, 4.5 * ts)).unwrap();
         ws.save_all();
         ws.history_frame(None);
         ws.refresh_refs();
@@ -326,9 +326,9 @@ mod ui_tests {
     fn deleting_a_map_says_what_leads_to_it() {
         let (dir, mut ws) = project("map");
         ws.create_map("cave", 8, 6, None).unwrap();
-        ws.add_zone(rustpg2d_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "x".into() }, (1, 1, 1, 1)).unwrap();
+        ws.add_zone(rustpg_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "x".into() }, (1, 1, 1, 1)).unwrap();
         ws.open_map("start");
-        let door = ws.add_zone(rustpg2d_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (2, 2, 1, 2)).unwrap();
+        let door = ws.add_zone(rustpg_engine::map::ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (2, 2, 1, 2)).unwrap();
         ws.create_map("loft", 6, 6, None).unwrap();
         ws.save_all();
         ws.history_frame(None);

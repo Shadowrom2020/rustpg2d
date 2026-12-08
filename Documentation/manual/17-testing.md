@@ -6,8 +6,8 @@ waits, takes screenshots and prints its state. That is how the editor's AI agent
 a change without playing it through by hand. From a terminal:
 
 ```sh
-RUSTPG2D_AUTOPLAY="wait 1; talkto tilda; wait 3; status; shot /tmp/tilda.png; quit" \
-  rustpg2d-game path/to/project --no-title --map shop --spawn entrance
+RUSTPG_AUTOPLAY="wait 1; talkto tilda; wait 3; status; shot /tmp/tilda.png; quit" \
+  rustpg-game path/to/project --no-title --map shop --spawn entrance
 ```
 
 `--no-title` skips the title screen; `--map` / `--spawn` (or `--pos X,Y` in pixels) start
@@ -27,7 +27,7 @@ makes a good list for a game before its release too.
 
 ## How a script runs
 
-The game runner plays a script when it is started with `RUSTPG2D_AUTOPLAY="cmd; cmd; …"` —
+The game runner plays a script when it is started with `RUSTPG_AUTOPLAY="cmd; cmd; …"` —
 the editor's play-tests from agents (`play_test`) and the project's own test runs use it. Commands
 are separated by `;`, words by spaces; they run in order, each `wait` and `hold` taking its time,
 everything else one frame. Output goes to stdout: `[autoplay] …` lines from `status`, the game's
@@ -38,10 +38,9 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | Command | Does |
 |---|---|
 | `wait SECS` | Waits (dialog text types out over ~2.5 s; wait before reading it). |
-| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `pad`, `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. `press KEY now` doesn't wait: what a player presses during the fade, e.g. `press f9; press f5 now` (a quick save while the loaded game fades in). |
+| `press KEY[+KEY]` | Presses keys for one frame: letters, `enter`, `escape`, `space`, `tab`, `up` `down` `left` `right`, `f1`…`f12`, `shift+g` (Shift held). `e` interacts / confirms (first press completes a dialog page's text, the second closes it), `escape` opens the pause menu, `c`/`i` the character window, `k` skills, `l` spells, `m` the map, `h` hides the HUD, `x` attacks, `f5` quick-saves, `f9` quick-loads, `q` swaps weapons. While the screen fades (the start, a map change) a press waits until it is over (at most a second), like `click`, `rclick`, `clickenemy` and `talkto`: the frozen world would ignore it. `press KEY now` doesn't wait: what a player presses during the fade, e.g. `press f9; press f5 now` (a quick save while the loaded game fades in). |
 | `hold KEY SECS` | Holds keys (movement: `hold right 0.5` walks about one tile per 0.2 s). |
 | `keydown KEY[+KEY]` / `keyup [KEY]` | Holds keys while the next commands run (`keydown f; wait 0.3; shot …; keyup`); `keyup` without a key lets go of all. |
-| `pad BUTTON[+BUTTON]` / `padhold BUTTON SECS` | Gamepad: `a b x y lb rb lt rt select start ls rs up down left right`. |
 | `click X Y` / `rclick X Y` | Left / right click on tile (X, Y) of the map; right-click walks there. |
 | `hover X Y` | Moves the pointer over tile (X, Y) without a click; it rests there afterwards. `status` then says what it marks (`marked=NAME#UID@X,Y` a thing, `door@X,Y` a building's door drawn there (its doorway), `tile@X,Y`, `hud` over a part of the HUD; within three seconds: a resting pointer marks nothing, and nothing is marked while a window is open or a cut-scene plays). |
 | `hoverpx X Y` / `rclickpx X Y` | The pointer at screen point (X, Y), the pixels of a `shot`: rests there, or right-clicks there. For what is drawn upright at a place (a door on a wall), where `hover` and `rclick` take the ground's tile. |
@@ -51,7 +50,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `hud window\|map` | Clicks the HUD's character-window or map button. |
 | `wintab character\|sheet\|spells` | A tab of the open character window (`skills` = `sheet`; also `graphics`, `sound`, `gameplay`, `accessibility` on the Options page, and the journal's tabs). |
 | `slot N` / `slotdrag A B` / `slotdrag player N out` | Inventory slots: use / move / drop. |
-| `bar ENTRY` / `barpick K` | The action bar outside fights: activate an entry (`use`, `cast`, `class`, `search`, `rest`, `sneak`, `party`, a custom entry's function), pick row K of the open list. `press f` / `pad rb` focus the bar. |
+| `bar ENTRY` / `barpick K` | The action bar outside fights: activate an entry (`use`, `cast`, `class`, `search`, `rest`, `sneak`, `party`, a custom entry's function), pick row K of the open list. `press f` focuses the bar. |
 | `shop buy\|sell N` | Row N of the open shop (under its filter tab); `status` shows each list's trade buttons as `shop=… buttons=word@SIZE:WIDTH\|price@SIZE:WIDTH` (the merchant's, then the player's: with "Buy" / "Sell" or the prices alone, all rows alike, their font size and width). |
 | `filter TAB [sell]` | Clicks a filter tab (`all`, `weapons`, `armor`, `tools`, `gear`, `magic`) of the open shop's merchant list (with `sell` the player's) or of the character creator's store; `status` shows `shop=… tabs=all/WEAPONS/…:ROWS\|…` (the chosen tab in capitals, the rows it shows) and the creator's `tab:TAB/ROWS`. |
 | `opt ROW prev\|next\|row` | The Options page's arrows. |
@@ -63,7 +62,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
-| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG2D_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
+| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
 | `encounters always\|never\|rolled` | Encounters on the way of a world map's journeys: every stretch of a route with an encounter table meets one, none ever does, or the dice decide again (with `seed N` the same each run; `road_encounters=`). *(0.38)* |
 | `attune ITEM` / `unattune ITEM` | The hero attunes to a magic item they carry (an hour passes; outside fights, at most three) / ends it; prints `[autoplay] attune ITEM: ok` or why not. *(0.31)* |
@@ -104,6 +103,7 @@ photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
 window=closed|…
 journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|people:N:faces=F|rolls:scroll=N/MAX (the open journal page: the chosen quest or creature (`sketch=` once its ink sketch is made, its size in pixels), how far a log is scrolled up from the newest line, how many friends and how many of them have a portrait)
 npcs=[…]
+shots=-|[SHEET:X,Y+H>X,Y+H@P …] (arrows, bolts, thrown weapons and spell bolts flying: where one started and where it ends, the ground point under it in tiles and its height over it in world pixels, and how much of the way it has flown; they fly in a straight line from the shooter's hand to the target's chest, past it on a miss: over its head or beside its shoulder as the screen shows it)
 worldmap=closed|{open zoom=Z center=X,Y fog=true|false explored=N key=-|ROW,…} (the map screen: its zoom, the tile in the middle, the explored tiles; the key it draws, its rows in order: `tree`, `conifer`, `bush`, `rock`, `well`, `sign`, `landmark`, `grave`, `tower`, `windmill`, `campfire`, `stall`, `cave`, `you`, `quest`; `-` without one)
 minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
 travel=-|{open world=W at=P pick=P route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
@@ -126,12 +126,11 @@ npc_effects=[name:condition… …]
 ai=[def:hunting|fleeing|regroup|returning@x,y …]
 bestiary=[…]
 dialog_log=N
-pad=…
 time=HH:MM
 light=…
 sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
 shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
-smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG2D_3D_AA=ss`)
+smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG_3D_AA=ss`)
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"
@@ -146,6 +145,7 @@ quests=[id:stage …]
 achievements=[…]
 minigame=…
 climbing=true|false
+deck=-|H/N|-/N (what is walked on above the ground, piers and bridges: the height of the deck under the hero's feet in world pixels, `12.0/9`, `-/9` off them, with how many decks the map has; `-` on a map without any)
 props=[def:state@x,y]
 crops=[…]
 doors=[name:open|closed[:locked]@x,y …]
@@ -162,7 +162,7 @@ hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y
 pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
 timers=[name:seconds[+shown] …]
-input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`, `pad up` / `pad a`)
+input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`)
 texts={name: "value" …} (text variables)
 routes=[who:step/steps:summary[+repeat] …] (move routes)
 common=[parallel:ID autorun:ID …] (common events running by themselves: parallel ones with a running queue, autorun ones whose flag is set)
@@ -170,7 +170,7 @@ camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` whi
 view=iso:ZOOM@X,Y
 view_size=closer|normal|wider:WxH (the player's view size, Options › Graphics, and the screen in pixels: the view's zoom follows the screen's size, `render::iso::normal_scale`)
 interface=auto|chosen:SCALE:WxH (the interface size, Options › Graphics: *Auto* or a chosen one, the scale the windows, menus and HUD are drawn at, and the screen in the interface's points, what their layouts have; at most what keeps the largest windows on screen)
-walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame and how many were cut down in front of the hero)
+walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame, a round room's sectors among them, and how many were cut down in front of the hero)
 cover=N[def@x,y|…] (props, trees and buildings see-through now because they cover the hero, a companion or a foe; in brackets which, by definition and tile)
 on_top=-|PROP@X,Y>UNDER:stub|hidden|ALPHA,… (scenery standing on a counter or a stall that follows it now: drawn on the stub of a counter cut down in front of the hero, `hidden` for one on a wall's face (a window) gone with its cut wall, or as see-through as the stall under it; entries separated by `|`)
 scroll=-|ROLLED/TOTAL (Scroll text: pixels rolled of the whole way; `keydown e` speeds it up, `press escape` skips it)
@@ -189,8 +189,6 @@ busy=true|false
 enemies=N
 sounds=[…]
 foes=[name:hp/max@x,y …]
-device=Keys|Pad
-pad_style=xbox|playstation|nintendo
 combat=off|ROUND:WHO:MOVED/SPEED:A|-B|-[:ai][:aim=attack|cast:SPELL@SLOT|class:ACT|…][:menu=cast|class|attack|finish|ready:SEL/ROWS]@X,Y[+player:12/12 -goblin:7/7 -giant-rat:0/7 …] (a fight: the round, whose turn, its feet moved of its speed, whether its action (A) and bonus action (B) are still free, `:ai` when the AI plays it, the aimed action and the cursor's tile; then the turn order: `+` the player's side, `-` the enemies, `x` out of the fight, `!` down at 0 HP; after the name `~` surprised in round 1, `^attack` / `^SPELL` readied, `>NAME` grappling NAME, `[2x2]` a big creature's space, `#squeezed`, `$1:4,2:3` a casting monster's spell slots left per level)
 death_saves=[name:SUCCESSES/FAILURES[:stable] …]
 bodies=-|who:dying@P|body|falling@P|lying|laid|down,… (who falls or lies: `dying@P` defeated, P per cent through its model's `die` clip; `body` defeated, the clip over, lying until it has faded; `falling@P` knocked out, a companion downed, prone, unconscious or down at 0 HP, the clip playing; `lying` its last frame held; `laid` lying without a `die` clip, its standing pose on its side; `down` at 0 HP without a `die` clip, standing; the hero as `player`)
@@ -198,8 +196,10 @@ corpses=-|NAME#UID@X,Y:ITEMS:MIN[:open],… (the corpses on this map, `runtime/c
 ground_loot=-|ITEMxN@X,Y:LEFT,… (loot left behind on this map's ground by corpses that went and knocked-out characters: LEFT the game hours before it goes, one decimal; `stays` for a quest item, `never` when the project keeps it; what the player dropped isn't listed)
 emotes=[who:emotion …]
 barks=[who:line …]
+barks_shown=true|false (the speech bubbles are drawn: false while the player has hidden the interface with H; a script's hide_ui() and a cut-scene keep them)
 ambience=[sound:loudness …]
 friends=[Name:points …]
+marks_shown=true|false (the quest markers and the `!` over quest givers are drawn: false while the interface is hidden, with H, `hide_ui()` or in a cut-scene, and while Options > Quest markers is off)
 markers=[quest@x,y | quest>map@x,y …] (quest markers shown: at the target's tile, or at the exit to its map; empty when switched off) (variables friend_<name>, the journal's People page) (the ambience loops heard here, also when muted; footsteps show in
 sounds=)
 numbers=[3 6! -2 miss …]
@@ -261,8 +261,7 @@ with a behaviour of their own: `NAME:static|wander|chase@x,y`), `fx` (effects pl
 effects started, also when the game is muted: a bell or an animal's call), `climbing` (the
 player is on a ladder: `true`, `true:dc12` on a climbable wall with a check, `false`), `fall` (the last fall's
 height and damage, `20ft:7`, `-` without one; `:jump` while the hero is in the air), `survival` (food and water eaten and drunk today, the days without food and the hours of the march: `food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose rule is on; `-` with both off), `load` (pounds carried / capacity, `:encumbered`, `:heavy`, `:dragging` or `:over` when it slows the hero), `bar` (the action bar: `fight`, or `explore[use,cast,…]` with `:focus=ENTRY` and `:open=ENTRY[>0:Potion|1:Fire Bolt!Only in a fight]`: the open list's rows, `>` selected, `!why` greyed), `search` (the total of the last search, `-` before one), `objects` (damaged or broken props with object statistics: `name:hp/max@x,y`), `traps` (the trap zones and trapped props on the map: `name:armed|found|disarmed|sprung@x,y`, unnamed ones by their uid), `coating` (the poison on the hero's weapon or ammunition: `POISON>ITEM:SECONDSs`, without seconds when it lasts until delivered; `-` without), `diseases` (the hero's diseases: `id:onset@HOURS` incubating, `id:sick:DC/STAGE/-HP` sick; `-` without), `monster_fx` (the fighters with special abilities: `name:spent(Fire_Breath):legendary3:resist2:regen[:down][:stopped]`; `-` outside fights), `react` (the reactions the Reaction window asks for now, `shield|pass`, `protection|pass`; `-` when it is closed; `turn pick K` answers it, also on others' turns), `shape` (the hero's beast shape, `player>wolf:11/11:7199s`, and characters' `orc>owl:1/1`; `-` without; `turn pick K` / `barpick K` choose the beast in the window), `detect` (what the hero's Detect Magic / Poison / Evil and Good senses within 30 ft, `[locked_chest@16,33]`; `-` without such a boon), `areas` (lasting spell areas, `spirit-guardians:49:600s` = the spell, its tiles, seconds left; `-` without), `summons` (summoned creatures, `dire-wolf:37/37:3600s`, `owl:1/1:-` without a time limit; `-` without), `senses` (the light at the hero for checks by sight, `light:bright|dim|dark`, `:darkvision`; then who of the party helps with which skill, `help:survival=Fisher`, `help:-`; then the hero's special senses from spells and items, `see:truesight120,see_invisibility`), `foes` (the hostile characters on the map with their HP and tile:
-whether a shot hit), `device` (the device used last: hints show keys or pad buttons; `pad a`
-switches to the pad, `press` or a click back), `pad_style` (how buttons are drawn), `combat` (the fight going on: whose turn, the movement and
+whether a shot hit), `combat` (the fight going on: whose turn, the movement and
 action left, the turn order with hit points) and `death_saves` (who is down at 0 HP and how their
 death saving throws stand), `bodies` (who falls in its `die` clip or lies on the ground: a defeated
 figure is out of the fight, the foes and the occupied tiles at once, its body only drawn), `emotes` (emotions shown over heads now; `player:joy`), `ground` (the painted material under the
@@ -272,12 +271,12 @@ For performance checks: `fps`, `frame_ms` (average / worst frame), `update_ms` a
 (average time of the two halves of a frame), `gpu` (the last frame's draw calls and render
 passes, and the milliseconds it took to hand them to the graphics card) and `astar` (path
 searches and the nodes they expanded), all since the previous `status`, so `wait 10; status`
-measures ten seconds. `RUSTPG2D_VSYNC=0` lets frames come as fast as they can, and
-`RUSTPG2D_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
-a scripted run draws the same frames every time (for comparing pictures). `RUSTPG2D_OFFSCREEN=WxH`
+measures ten seconds. `RUSTPG_VSYNC=0` lets frames come as fast as they can, and
+`RUSTPG_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
+a scripted run draws the same frames every time (for comparing pictures). `RUSTPG_OFFSCREEN=WxH`
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
 desktop can't open: `shot` works as usual; since 0.37). With
-`RUSTPG2D_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
+`RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script
 functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`
@@ -285,7 +284,7 @@ functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:call
 
 ## Measuring loading and frames
 
-`RUSTPG2D_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
+`RUSTPG_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
 console) makes the game say what loading took and where a frame's time goes, as lines starting
 with `[perf]`, one fact a line in `key=value` words (on the terminal's error output). Nothing is
 measured or printed without it.
@@ -301,7 +300,7 @@ measured or printed without it.
 | `load poses_settled ms=N frames=N made=N` | when the first second began in which at most three new poses had to be made: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
 | `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled and on entering each map (`at=map:NAME`); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
 | `held at=WHEN sheets=N sheets_mb=N materials_mb=N models=N items=N cpu_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates): the sheets' pictures, the ground materials', the models and item models loaded now, their meshes, clips and pictures, the textures made from them |
-| `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG2D_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
+| `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
 | `poses live=N live_made=N live_kb=N pictures=N pictures_mb=N dropped=N` | once the poses settled: the live poses of 3D models kept (their bones skinned on the graphics card each frame), how many were made in all, what their bones take; the still pictures of poses kept (windows, portraits), what they take and how many were let go of to stay under 96 MB |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
 | `map first_second map=NAME frames=N worst_ms=N made=N` | the first second on a map: its frames, the slowest of them, the poses made |
@@ -335,7 +334,7 @@ Two scripts of the repository take the same numbers every time:
 
 - `scripts/perf/measure.sh PROJECT OUT.md` plays PROJECT (a copy) three times in each of five
   ways (loading and standing on the start map, walking, a fight's round, a map change there and
-  back with its autosave) with `RUSTPG2D_PERF=1 RUSTPG2D_VSYNC=0 RUSTPG2D_MUTE=1` and writes the medians into
+  back with its autosave) with `RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1` and writes the medians into
   OUT.md (the least of the runs and each run's value beside them, the slowest models, the parts of a frame), the logs into
   `OUT.md.d/`. `BIN=target/release` takes the release build; `RENDERER=igpu` the integrated
   graphics and `RENDERER=lavapipe` the software renderer, both in a container

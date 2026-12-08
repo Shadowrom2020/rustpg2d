@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to R(ust)PG2D (formerly rust2d) (engine, game runner and editor). Versions follow
+All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
 ## Unreleased
@@ -84,6 +84,28 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Mouse and keyboard only:** games made with R(ust)PG2D are played with the mouse and the
+  keyboard, as the computer role-playing games the engine is made for (the user's decision of
+  2026-12-01); controllers, consoles and the Steam Deck are not supported. Every piece of gamepad
+  code is gone: the gamepad's buttons, sticks and their bindings, the button pictures in hints
+  (hints name the keys), the controller column and the *Button style* option of *Options*, the
+  photo mode's controller line, the web game's Gamepad API, and the `gilrs` dependency with the
+  `libudev` it linked on Linux (the packages, CI and building from source no longer need it). A tap
+  on a touch screen still counts as a click (the web game in a browser); nothing more is made for
+  touch.
+- **Speech bubbles go with the hidden interface:** with the interface hidden by H a character's
+  speech bubble stayed on screen; it is hidden now and back when H shows the interface again. A
+  script's `hide_ui()` and a cut-scene keep the bubbles: the scene's people still speak (`status`:
+  `barks_shown=`).
+- **A bed gives a long rest of 8 hours:** lying down in a bed passes 8 hours from that moment,
+  whatever the hour, instead of sleeping until 7:00, and it is the same long rest as the *Long rest*
+  action and `long_rest()` (hit points, spell slots and class resources, half the hit dice, a level
+  of exhaustion less; one in 24 hours as before: a second sleep within the day passes its 8 hours
+  without them). The bed asks "Sleep for 8 hours, until 22:00?"; waking, the hero reads how long
+  they slept ("You slept 8 hours.", "You feel rested." only when the rest counted). A bed's
+  *Furniture* has the switch **Long rest (8 hours)** (`UseSpot::long_rest`, on by default, also for
+  beds saved before): off, the bed sleeps until its *Sleep until* hour as before. Every bed of the
+  example and the starter library is a long rest.
 - **A fallback font no longer redraws the Latin text:** a game that added a CJK font only as a
   fallback (for its Korean, say) drew every text in that font, since it has Latin letters too. A
   role without a font of the project now keeps its built-in font for what that has and takes the
@@ -158,8 +180,91 @@ own, both are released as 0.40.0.
   words for their place: the Options' switches in Spanish and Italian, an action's *Free* in
   Russian, Japanese and Chinese, a spell's range *Sight* in Polish, Russian, Japanese and Chinese,
   the weapon property *Reach* in Japanese, the tabs in Chinese.
+- **Round buildings: towers and round rooms:** a building may be round (`round` in its *Building*
+  section: the ellipse inside its hitbox, a circle when square), with a *Cone* or *Dome* roof beside
+  Gable, Hip, Shed and Flat (a round building shows a box roof as a cone, a box building shows
+  *Cone* and *Dome* as a hip roof) and doors and windows by their *Angle round the wall* (0 = south,
+  90 = east). The walls are a ring drawn round, the collision follows the round wall (scenery; a
+  round building placed as an object keeps its box), the tower fades when the hero is behind it,
+  its windows light at night, and the ink map draws it as a tower (legend *Tower*). With *Round
+  room's wall thickness* above 0 the building is an open **round room** without a roof: a ring of
+  pieces about a tile of arc each, a doorway a walker passes where it fits (two tiles, 64 px, always),
+  windows on its inside, and the pieces in front of the hero go down to a kerb as wall blocks do.
+  Rooms stay off the ink map. A narrow doorway that is no tile wide and does not line up with a tile
+  column is walked through with the keys, not by a click.
+- **A mirrored building's collision turns with it:** the hitbox of a non-square building placed
+  mirrored was not mirrored, so the hero could walk into its drawn wall and stood outside a wall
+  that was not drawn; it, and the building's outline on the ink map, are swapped about the middle.
+- **Nobody is talked to through a wall:** *E* reaches across a counter or a stall (a solid that is
+  not marked high) but no longer through a wall; someone behind a round room's wall is reached
+  through its doorway.
+- **Quest markers go with the interface:** the golden markers over quest targets, the arrows at the
+  screen's edge and the **!** over quest givers are no longer drawn while the interface is hidden
+  (H, a script's `hide_ui()`, a cut-scene); `status` has `marks_shown=`.
+- **Shift+Tab goes to the previous tab:** in the shop, the creator's store, the fight's action bar, travel
+  and every window with tabs Shift+Tab stepped on like Tab. Tab with Shift held is now *Previous tab*
+  (and not *Next tab*), until the player gives that action a key of its own; the Controls page shows
+  it as Shift+Tab.
+- **Esc breaks the aim in a fight:** while choosing a target or a tile for an attack, a spell or a class
+  action Esc cancels the aim and no longer opens the pause menu on top of it (the aim stayed); Esc with
+  nothing aimed opens the menu as before.
+- **The fishing window's hint no longer overlaps its bars:** while reeling in, the hint line sat on the
+  *Reeled* bar; the panel is laid out from the frame's inset and the hint's measured lines (it grows
+  by a line when a translation wraps).
+- **A mirrored building's door is picked where it is drawn:** the pointer, a click and the drawing order
+  still used the unmirrored shape of a building placed mirrored (its door was found on the wall that
+  is no longer there); they, and the window lights hidden behind it, follow the mirror now.
+- **A bed wakes the hero at the minute it said:** *Sleep for 8 hours, until 06:10?* and *Sleep until
+  07:00?* counted their hours when the question was asked, and the minutes it stood open (the clock
+  runs meanwhile) came on top: the hero woke a few minutes late. The wake-up is fixed when the
+  bed asks, to the minute the question names.
+- **Large grounds without a visible repeat, and shallows** (two new ground material options, both
+  optional, a material without them looks as before): a **second texture** mixed into the first in
+  soft patches that wander over the ground (*Patch size* in tiles, *Second texture's share*), and a
+  grey **detail picture** multiplied over it very large (*Detail size* in tiles; mid grey changes
+  nothing); and a **shore fade**: near its border with other ground a material turns toward a
+  colour, fading out over a width in tiles (*Strength* at the border), smoothly along the painted
+  shoreline, strongest at the border and falling off quickly (a narrow brook keeps a deep middle),
+  in the game, the web game and the editor's map view while painting. A material that **lies over
+  its neighbours** (a deck, a pier, a bridge) is no border for them: the water along a pier stays
+  deep. The starter library's and the example's grass, meadow and sand have slightly drier or
+  warmer patches and the detail picture (dirt the detail picture), their water lighter and greener
+  for two tiles toward the shore, and the plank deck lies over its neighbours.
+- **Arrows and spells fly from the hand to the chest:** an arrow, a bolt, a thrown weapon or a spell's
+  bolt flies in a straight line from the hand that shoots, throws or casts (a creature without hands:
+  the front of its body at its chest's height) to the target's chest, at whatever height each stands
+  (a pier's deck, a bridge's top, a troll, a halfling), turned along its way as the screen shows it;
+  a miss passes clear of the target as the screen shows it, over its head or beside its shoulder
+  (farther from a big creature, nearer a small one), and flies on; a hit that a reaction turns into a
+  miss after the shot left (Shield) flies past the same way, and the hero's reaction window holds the
+  shot in the air until it is answered. They flew at a fixed height over the ground before, from the
+  feet's tile to the target's. A spell at a spot or an area flies to the ground there, and its impact
+  shows when the bolt gets there (where the bolt ends when a spell attack misses), no longer at once;
+  the dice, the damage and the turns are as before. The sprites a script sends flying leave from the
+  hero's hand too. The status field `shots=` lists them.
+- **Piers and bridges to stand on:** a prop can be **walked on** (`walk_on` in its definition, *Walked
+  on* in its form: a height, a shape along its facing, *Flat*, *Ramp*, *Arch* or *Sag* with a dip,
+  and a footstep sound of its own). Whoever stands on its hitbox is drawn standing on its top, with
+  their sun shadow on the planks and the deck's shadow on the water under it; so is what stands or
+  lies there (dropped things, barrels, lamps and their lights), and the marks drawn on the ground
+  rise with it (a fight's tiles, rings and path, the pointer's tile and path, quest markers, health
+  bars, barks, damage numbers, areas of spells). The pointer, a click, right-click and a fight's aim
+  find the top where it is seen, in the editor's map view too. Only the drawing rises: walking,
+  paths, fights and saves stay on the flat map's tiles (nothing new is saved), so a pier over water
+  stands on tiles painted *Walkable*. `status` says `deck=` (the height under the hero and how many
+  decks the map has). A map without such props draws as before.
+- **Two movement keys walk along a row of tiles:** up and right (and the other pairs) walk the map's
+  north, east, south or west straight along the diamonds' edges, as the Player's guide says; they
+  walked 45° on the screen, which drifts across the rows (from the harbour quay's (19,17) up and
+  right for 1.5 s ended at (17,11), now at (19,10)).
+- **A bow walks to where it sees the foe:** a click on a foe out of reach in a fight (and autoplay's
+  `turn attack`) walks to the nearest tile from which one of the hero's attacks reaches it (a bow:
+  in range with a line of sight, the one with less cover first), no longer always up next to it: a
+  foe hidden behind the harbour's fish stall was shot from beside it, at disadvantage.
 
 ### Editor
+- **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are
+  water, rock or something solid (paint them *Walkable* with the Collision tool).
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
   size the game measures) holds the whole model however wide and flat: a heap of treasure, a cold
   campfire, a picked mushroom patch or a lit oven were cut off at the sides, in cells made for
@@ -202,8 +307,42 @@ own, both are released as 0.40.0.
   the library with the library's.
 - **Classes are translated:** a class's name, description, subclass title, subclasses and features
   are among the texts a language file collects (*Update from the game* adds them).
+- **The Build tool builds round:** the *Room* mode has a **Round** switch (a round room: the floor
+  painted in the ellipse inside the dragged rectangle, a ring of the wall's look on it, a doorway to
+  the south, no roof), the *House* mode a **Round** switch and a *Roof* of *Cone* (the default),
+  *Dome* or *Flat* (a tower: a door to the south, windows about every 80 px of the wall, no
+  chimneys, never a wing); the *Doors* mode puts a door or window into a round house or room by the
+  angle clicked (a room's door is a doorway, its windows go inside). Commands `map.house X Y W H
+  LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`, editor
+  script `mapbuild room WALL FLOOR round`, `mapbuild house LOOK N round [cone|dome|flat]` and
+  `prop add door|window [ANGLE]`. A prop's workshop drags the openings round the ring, has an apex
+  handle for a cone or dome roof and draws a round building's outline as its ellipse.
+- **A round room's doorway lets the hero through:** the Build tool's (and `map.room … round`'s) round
+  room floors the tiles at its doorway and the one in front of it, which the ellipse left bare (on a
+  map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
+  is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
+  a tile caught on its posts).
+- **Agents read every decoration of a big map:** `get_map` lists the decorations 200 a call
+  (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
+  more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
+  ground: false`) it reads a region or a whole map of any size.
+- **Agents rename and delete files:** `rename_file` renames or moves a file of the asset folders,
+  the definitions and settings that name it following, and `delete_file` deletes one (a copy kept in
+  `editor/backup/`); both refuse while a script names the file (and `delete_file` while anything
+  does) unless forced, and each is one step of *Undo*.
+- **`kit_build` waits for the whole build:** the figure kit's build runs beside the editor (the window
+  and other calls go on) with a limit of its own, an hour (`RUSTPG_KIT_TIMEOUT` seconds), and its
+  files are taken into the project when it ends; the editor's agents page shows the call going on.
+  It ran on the editor's main thread, so a build of more than a few figures froze the editor and the
+  agent got *did not answer within 120 s*.
 
 ### Example
+- **A pier and bridges built in 3D:** the harbour's pier stands on piles 12 px over the water, a ramp
+  up from the quay, an end railing, a lamp on it, three bollards in the water beside it (the old
+  posts, keeping their ids) and the boat moored there; the forest's bridge over the brook and the
+  village's two bridges over its stream are arched plank bridges with railings (their fences went),
+  the water running on under them: the village's the long ones, their ends on the banks. The
+  harbour's fishing spot starts south of the moored boat (the bobber landed on it). The village pond's flat jetty stays as it was.
 - **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the
   example's German has every text.
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the
@@ -225,6 +364,49 @@ own, both are released as 0.40.0.
   spear upright at the hip at his post and walking (`rest_spear`, `walk_spear`, made on his own
   skeleton), where it lay level; carrying a prop he holds it in both arms (`carry`, `walk_carry`).
   The chickens, bats and owls fall and lie as corpses when defeated (their templates' *Die*).
+- **The wizard's tower:** a round stone tower of two storeys at the southern edge of Emberbrook (tile
+  39, 53, its door to the south) with a cone roof and lit windows at night, entered through the new
+  maps `wizard_tower` (a round room: bookshelves, a table on a rug, an alchemy table, a cauldron,
+  candle stands, a chest, stairs up) and `wizard_tower_upper` (a round bedroom with a bed, a chest, a
+  bookshelf, windows, stairs down) and lived in by Aurelian (an elf, a new placed character with
+  three lines about the tower). Its props are `wizard_tower`, `wizard_tower_room` and
+  `wizard_tower_upper_room`; German complete.
+
+- **The painted world, adopted from the look study:** the village chapel's stained glass is more
+  saturated and glows in colour at dusk and at night (the window picture and the glass of
+  `window_stained_glass`, which now has glowing glass at dusk and night); water is lighter and bluer
+  with a teal rim (halfway to the study's strength); the plank deck of jetties and bridges is lighter
+  and warmer, told from the forest path; the old mine's depths (darkness 0.78 to 0.55) and the
+  forest (0.8 to 0.6) are readable at night; and about three of ten panels of the timber frame,
+  plaster and grey stone walls of the interiors and the village's east wall show their other picture
+  (the props `timber_frame_thin_b`, `timber_frame_thin_side_b`, `plaster_panel_thin_b`,
+  `plaster_panel_thin_side_b`, `grey_stone_wall_thin_b`, `grey_stone_wall_thin_side_b`,
+  `grey_stone_wall_b`), in the example and the starter library; German complete.
+- **A day lasts three hours:** the example's *Day length* is 180 real minutes (it was 24): a game hour
+  takes 7.5 real minutes, so the sun, the shops' hours and the villagers' day move slowly enough to
+  play through. A new game's default stays 24 minutes; the starter library's project is unchanged. The stalls that fill
+  up by the day hold more for it: Finn brings five trout a day (up to twelve), Bram bakes four apple pies (up to ten).
+- **More kinds of tree:** about a third of the trees standing on the maps (the forest, the village,
+  the wilds, the harbour, the wayside and the gull isle: 20,000 decorations and 111 placed trees, chosen by
+  a fixed seed, in place; no tree a trigger, name or script holds was touched) are now shape variants
+  (slim, broad, tall, lopsided, crooked, dense, small) or one of the new species: birches at the lighter
+  edges and in the village, willows by the water, young spruces among the pines, an autumn oak in the
+  village and in the wilds, and a few dead trees (one in the forest, two in the wilds). Two apple trees of
+  the orchard are a slimmer and a broader one. The weaker pictures were touched up (the young willow
+  greener and fuller, the dead trees darker with solid boughs, the young spruce fuller, the birches with
+  lighter trunks and no stray leaf pixels), and a dead oak stands by the village graveyard, off the
+  path.
+- **The forest path starts quietly:** the giant rat that saw the hero from the entrance (9,21) sleeps
+  further north (10,15), Rook the deserter waits off the path (21,14, was 18,19), and the rat den lies
+  three tiles further south (from row 31, its edge was on the path): a hero walking in from the village
+  reaches the bridge before a fight (it started two tiles in).
+- **The pier ramp's foot without a dark edge:** the lip at the ramp's foot (`pier_ramp_3d`, also in the
+  starter library) rises out of the paving to just under the first plank and runs on under it; its top
+  stood a little over the plank's end, a face in the shade that showed as a thin dark line along the
+  foot close up.
+- **Tomas fishes at the pond:** his 17:30 stop stood on the pond's water (65,45), which no one can walk
+  to, so he fished on the village square where he was; it is on the bank just above it (65,44), facing
+  the water.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
@@ -245,6 +427,49 @@ own, both are released as 0.40.0.
   the official Noto Serif CJK 2.003 under the same licence. A game's own Korean or Traditional
   Chinese texts take them as a fallback on the *Look & feel* page (first, for the game's main CJK
   language); the pixel fonts Fusion Pixel KR / TC stay.
+- **Round props:** *Wizard's tower* (`wizard_tower`, a round stone house under a cone roof) and
+  *Wizard's tower, ground floor* / *upper floor* (`wizard_tower_room`, `wizard_tower_upper_room`:
+  round rooms of 12 x 12 tiles in stone wall), with what they need, for a creator's own towers.
+- **The pier and bridge kit:** *Pier deck*, *Pier end*, *Pier ramp* (walked on), *Pier railing*,
+  *Bollard*, *Pier pile*, *Plank bridge* and *Long plank bridge* (arches, walked on), 3D models built
+  by `scripts/art/props/pier_kit.py` on the plank deck's wood (rails thick enough to cast a shadow,
+  the ramp's foot a bevelled lip out of the ground), and the structures *Pier start*, *Pier
+  section*, *Pier end*, *Brook bridge* and *Stream bridge* (*Piers and bridges*), with German names.
+- **Thirty shape variants and ten new trees:** slim, broad, tall, small, lopsided (oaks), crooked and
+  dense (pines), leaning (palms) variants of the Big Oak, Young Oak, Big Pine, Young Pine, Apple Tree, Palm
+  Tree and Small pine (made from the pictures by script: the same felling, loot and regrowing as the tree
+  they come from; a broad or lopsided one is a hair smaller to keep the sheet under 2048 pixels), and new
+  trees made with Meshy: **Birch** and **Young Birch**, **Willow** and **Young Willow**, **Spruce** and
+  **Young Spruce**, **Autumn Oak**, **Dead Oak** (a tree without leaves), **Withered Tree** (a few last
+  leaves) and **Young Dead Tree**, each with a stump (a cut face with rings) and its German name. The
+  *Forest* scatter set brings them all (the old trees about 40 %, the variants 40 %, the new species 20 %,
+  the autumn oak and the dead trees rare), and a new *Grove* set brushes light birch woods.
+
+### The engine is renamed R(ust)PG
+- **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no
+  longer says "2D". The technical name is `rustpg` (it was `rustpg2d`): the crates (`rustpg-engine`,
+  `rustpg-gfx`, `rustpg-editor-core`, `rustpg-editor`, `rustpg-game`, `rustpg-packaging`), the
+  binaries, the runner files (`rustpg-game-linux`, `-macos`, `.exe`, the web game's `rustpg-game.wasm`
+  and `.js`), the packages (AppImage, Flatpak, Windows zip, macOS app, the starter library's pack
+  `rustpg-starter-library-X.Y.Z.rpgpack`), the Flatpak id (`io.github.Shadowrom2020.rustpg`), the macOS
+  and Flatpak id of exported games (`org.rustpg.<game>`), the log prefixes, the test homes, the agent
+  server's resources (`rustpg://docs/…`), and the texts: the README, the manual, the built-in language
+  files, the example's and the starter library's credits, the editor's About. The repository itself
+  is renamed on GitHub by the maintainer; its links stay until then.
+- **What lies under the old name is taken over as a copy:** the first time the editor or a game finds
+  no `rustpg` folder in a config, data or cache place (`~/.config`, `~/.local/share`, `~/.cache`;
+  `%APPDATA%`, `%LOCALAPPDATA%`; `~/Library/Application Support`, `~/Library/Caches`) and a `rustpg2d` one,
+  it copies the old folder's contents (settings, recent projects, the asset library, the installed
+  starter library, working copies of project files) into the new one and says so in its log
+  (`[paths] …`); the old folder is left untouched, so an older version still works; a failed copy is
+  said and the program goes on with an empty folder. The folders of the name before (`rust2d`) are never
+  looked at. The web game reads its old `localStorage` keys (`rustpg2d:…`) once when a new one
+  (`rustpg:…`) is missing and keeps what it read under the new key.
+- **Files:** a project file is written as `.rpgproject`, a pack as `.rpgpack`, a working copy's record as
+  `.rpgwork`; files named `.r2dproject` and `.r2dpack` (and the 0.35 `.r2dlib` / `.r2dplugin`) are
+  still opened as before, working copies' old records are read, an old installed starter pack is found.
+  No format changed: the magic bytes inside the files, the maps and the saves are as they were.
+  The starter library's pack id stays `rustpg2d.starter` (it is stored in libraries).
 
 ### Development
 - **The tests' temporary homes are swept:** a test binary removes the homes of test runs that
@@ -275,6 +500,19 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
+- **Renamed:** the environment variables `RUSTPG2D_*` are `RUSTPG_*` (`RUSTPG_AUTOPLAY`,
+  `RUSTPG_STUDIO_SCRIPT`, `RUSTPG_LIBRARY`, `RUSTPG_EDITOR_CONFIG`, `RUSTPG_SETTINGS_DIR`, `RUSTPG_MUTE`…:
+  the old names are not read any more), the binaries and packages are `rustpg-editor`, `rustpg-game`…
+  and `rustpg-X.Y.Z.*`, the Flatpak and the games' application ids end in `rustpg`, new project
+  files and packs get the extensions `.rpgproject` and `.rpgpack`, the default folder for new
+  projects is `~/rustpg` (the example's copy is made again there, `~/rustpg2d` stays as it is), the agent
+  server's MCP name is `rustpg` and its resources `rustpg://…`.
+- **Gamepads are gone** (mouse and keyboard only): the settings' `pad` (the player's buttons) and
+  `pad_style` (*Options › Gameplay › Button style*) are ignored in an older `settings.ron` and not
+  written again; autoplay's `pad` and `padhold` commands and the `status` fields `pad=`, `device=`
+  and `pad_style=` are gone; the hint token `{pad:BUTTON}` is no token any more. No script
+  function, event or plugin parameter named a gamepad; `{key:ACTION}` says the action's key as
+  before.
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps
   its own copy; taking a dwarf trader from the library now means `dwarf`, whose name, description
   and shop are the trader's (it was a plain villager).

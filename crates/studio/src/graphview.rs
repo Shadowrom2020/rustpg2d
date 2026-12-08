@@ -535,8 +535,8 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-    use rustpg2d_engine::events::{Action, Trigger, TriggerOn};
+    use rustpg_engine::entity::{EntityInstance, EntityKind};
+    use rustpg_engine::events::{Action, Trigger, TriggerOn};
 
     struct State {
         ws: Workspace,
@@ -546,7 +546,7 @@ mod ui_tests {
 
     #[test]
     fn the_cards_are_drawn_and_a_click_goes_where_the_thing_is_edited() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-graphview-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-graphview-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

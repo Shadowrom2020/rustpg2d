@@ -6,8 +6,8 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use eframe::egui;
 use gfx::input::{Input, KeyCode, MouseButton};
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, Pointed, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, Pointed, StartOptions};
 
 /// What the Play panel asks of the window.
 pub enum PlayAsk {
@@ -34,13 +34,13 @@ pub enum PlayAsk {
 /// one waiting for it, as the game raises it) and what to say of it.
 #[derive(Clone, Debug)]
 pub struct Tried {
-    pub on: rustpg2d_engine::events::TriggerOn,
-    pub owner: rustpg2d_engine::runtime::EventOwner,
-    pub at: Option<rustpg2d_engine::runtime::EventAt>,
+    pub on: rustpg_engine::events::TriggerOn,
+    pub owner: rustpg_engine::runtime::EventOwner,
+    pub at: Option<rustpg_engine::runtime::EventAt>,
     pub what: String,
     /// A definition placed nowhere: a stand-in of it is put beside the hero in the running game
     /// first (`Game::add_stand_in`), and `owner` becomes it.
-    pub stand_in: Option<(rustpg2d_engine::entity::EntityKind, String)>,
+    pub stand_in: Option<(rustpg_engine::entity::EntityKind, String)>,
 }
 
 /// The smallest screen, in the game's points, its own windows are laid out for: the game's
@@ -77,7 +77,7 @@ pub struct PlayView {
     tapped: Vec<KeyCode>,
     /// Keys the script holds down, with the seconds each is still held.
     held: Vec<(KeyCode, f32)>,
-    /// Frames drawn so far (`RUSTPG2D_PERF` times the first ones).
+    /// Frames drawn so far (`RUSTPG_PERF` times the first ones).
     frames: u32,
     /// The line being typed into the developer console.
     console_input: String,
@@ -100,7 +100,7 @@ pub fn call_soon(ctx: &egui::Context, line: String) {
 
 impl PlayView {
     pub fn open(project_dir: &Path, start: StartOptions) -> Result<PlayView> {
-        let mut watch = rustpg2d_engine::perf::Watch::start();
+        let mut watch = rustpg_engine::perf::Watch::start();
         let project = Project::load(project_dir).with_context(|| format!("loading {}", project_dir.display()))?;
         watch.step("play", "project_read", "");
         let mut screen = gfx::Screen::new(1280, 720, 1.0);
@@ -108,7 +108,7 @@ impl PlayView {
         // The game is made with its screen current: it sizes things by it.
         let game = gfx::with_screen(&mut screen, &mut input, || Game::new(project, start))?;
         watch.step("play", "game_made", "");
-        rustpg2d_engine::perf::memory("play_game_made");
+        rustpg_engine::perf::memory("play_game_made");
         Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
     }
 
@@ -182,7 +182,7 @@ impl PlayView {
     }
 
     /// The running game's state: its flags, quests, dialog log.
-    pub fn world(&self) -> &rustpg2d_engine::state::WorldState {
+    pub fn world(&self) -> &rustpg_engine::state::WorldState {
         &self.game.world
     }
 
@@ -384,7 +384,7 @@ impl PlayView {
                 let mut missing = None;
                 if let Some((kind, def)) = t.stand_in.take() {
                     match self.game.add_stand_in(kind, &def) {
-                        Some(uid) => t.owner = rustpg2d_engine::runtime::EventOwner::Entity(uid),
+                        Some(uid) => t.owner = rustpg_engine::runtime::EventOwner::Entity(uid),
                         None => missing = Some(format!("no free tile beside the hero for a stand-in of {def}")),
                     }
                 }
@@ -432,7 +432,7 @@ impl PlayView {
             (inspecting && over).then(|| game.thing_under_pointer()).flatten()
         });
         if self.frames < 6 {
-            rustpg2d_engine::perf::step("play", &format!("frame{}", self.frames), took.elapsed().as_secs_f64() * 1000.0, "");
+            rustpg_engine::perf::step("play", &format!("frame{}", self.frames), took.elapsed().as_secs_f64() * 1000.0, "");
         }
         self.frames += 1;
         self.input.end_frame();
@@ -584,7 +584,7 @@ pub struct StatePanel {
 
 impl StatePanel {
     /// What the running game holds: seen, searched and changed while it runs.
-    pub fn show(&mut self, ui: &mut egui::Ui, world: &mut rustpg2d_engine::state::WorldState, setup: &str, asks: &mut Vec<PlayAsk>) {
+    pub fn show(&mut self, ui: &mut egui::Ui, world: &mut rustpg_engine::state::WorldState, setup: &str, asks: &mut Vec<PlayAsk>) {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             if ui.button("Keep as the test setup").on_hover_text("What the game holds now (the hero's level, the bag, flags, variables, quests, the hour, the party) is what Play from here with the test setup starts with").clicked() {
@@ -646,7 +646,7 @@ impl StatePanel {
                 });
             });
             egui::CollapsingHeader::new(format!("Quests ({})", world.quests.len())).default_open(true).show(ui, |ui| {
-                use rustpg2d_engine::quest::QuestStatus;
+                use rustpg_engine::quest::QuestStatus;
                 for (id, q) in world.quests.iter_mut().filter(|(n, _)| fits(n)) {
                     ui.horizontal(|ui| {
                         let by = ui.label(id.as_str()).id;
@@ -803,7 +803,7 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;
-    use rustpg2d_engine::state::WorldState;
+    use rustpg_engine::state::WorldState;
 
     /// What the bar or the State panel asked, in words.
     fn said(asks: &[PlayAsk]) -> Vec<String> {
@@ -885,7 +885,7 @@ mod ui_tests {
         let mut world = WorldState { current_map: "village".into(), ..Default::default() };
         world.flags.insert("met_elder".into());
         world.vars.insert("gold_found".into(), 3);
-        world.quests.insert("lost_ring".into(), rustpg2d_engine::quest::QuestProgress { stage: 1, ..Default::default() });
+        world.quests.insert("lost_ring".into(), rustpg_engine::quest::QuestProgress { stage: 1, ..Default::default() });
         world.inventory.add("potion", 2);
         let state = S { panel: StatePanel::default(), world, setup: String::new(), asks: Vec::new() };
         let mut h = Harness::builder().with_size(egui::vec2(360.0, 700.0)).build_ui_state(|ui, s: &mut S| s.panel.show(ui, &mut s.world, &s.setup, &mut s.asks), state);
@@ -933,12 +933,12 @@ mod ui_tests {
     /// The Play tab's `status` and its console tell the game's sizes, not the editor window's:
     /// `interface=` is the game's screen in the interface's points, and the console's `status`
     /// says the same. (Read with the window's screen current, it said `auto:0.50:32x32`.) Needs a
-    /// graphics adapter: skipped without one, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// graphics adapter: skipped without one, unless `RUSTPG_GPU_TESTS=1`.
     #[test]
     fn the_status_tells_the_games_own_screen() {
         // (The editor's own screen: another size than the game's 1280 x 720.)
         if let Err(e) = gfx::init_headless(320, 200) {
-            assert!(!crate::golden::gpu_required(), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+            assert!(!crate::golden::gpu_required(), "RUSTPG_GPU_TESTS=1, but: {e}");
             eprintln!("skipped (no graphics adapter): {e}");
             return;
         }
@@ -955,7 +955,7 @@ mod ui_tests {
                 }
             }
         }
-        let dir = std::env::temp_dir().join(format!("rustpg2d-play-{}-status", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-play-{}-status", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut play = PlayView::open(&dir, StartOptions { title: false, map: Some("house".into()), dev: true, ..Default::default() }).expect("the example plays");

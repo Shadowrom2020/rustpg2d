@@ -4,9 +4,9 @@
 //! a character is put elsewhere at once, hidden and shown again, after the map was left and
 //! entered again, and after a saved game was loaded (`Game::indexes_agree`).
 
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 

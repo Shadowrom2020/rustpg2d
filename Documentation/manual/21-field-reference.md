@@ -2,7 +2,7 @@
 
 Every field of every kind of definition, of a placed thing, a zone, a map's settings and the game's settings, as the editor's forms show them: its label, the section of the form it is in, what it holds (with its unit) and what it is for. The other chapters tell how the fields work together; this one is the list to look a field up in.
 
-This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: a test fails when the two differ (`RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter` writes it again).
+This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: a test fails when the two differ (`RUSTPG_BLESS=1 cargo test -p rustpg-editor-core reference_chapter` writes it again).
 
 *(advanced)* fields show with *Show all fields*.
 
@@ -218,9 +218,16 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Texture pixels per world pixel** `texels` | Basics | a number in per px, 0.25 to 8 | How many of the texture's pixels make one world pixel along a side (1 = a 128 px texture covers four tiles; the new look's painted ground has 4: a 1024 px texture over eight). Default: 1.0. |
 | **Priority** `priority` | Basics | a whole number | Where two materials meet, the higher one is drawn over the lower one. Default: 50. |
 | **On the map** `map_kind` | Basics | one of Auto, Plain, Water, Road, Paving, Field, Floor, Rug, Sand, Rock, Void, Bridge | How the ground is drawn on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): water with wave lines, a road between two lines, paving dotted… *Auto* guesses from the material: water that moves, ground that is a hole or a wall (nothing drawn), a floor laid along the cells; everything else is plain paper. |
+| **Second texture** `second_texture` | Variety | a file of the project | A second seamless picture mixed into the first in soft patches that wander over the ground (dry grass among green, damp sand among dry), so a large area doesn't show the first picture's repeat. It covers as much ground as one repeat of the first picture (a smaller file is drawn coarser). Empty = none. |
+| **Patch size** `patch_size` | Variety | a number in tiles, 0.5 to 60 | How large the second picture's patches are: about one patch and one gap across this many tiles. Default: 8.0. |
+| **Second texture's share** `second_share` | Variety | a number, 0 to 1 | How much of the ground the second picture takes: 0 = none, 0.5 = about half of it, in patches, 1 = all of it. Default: 0.5. |
+| **Detail picture** `detail` | Variety | a file of the project | A grey picture laid over the ground very large and multiplied in: mid grey changes nothing, lighter parts brighten the ground and darker ones darken it. Slow changes of light and dark that hide the repeat (a soft, cloudy picture that joins itself at its edges). Empty = none. |
+| **Detail size** `detail_size` | Variety | a number in tiles, 1 to 255 | How many tiles the detail picture covers along its side. Default: 16.0. |
 | **Edge** `edge` | Edges | one of Soft, Straight, Round | How a material's edge meets the materials under it. Default: "Soft". |
 | **Edge noise** `edge_noise` | Edges | a number in px, 0 to 4 | How ragged the edge is: how far noise moves it, in pixels (0..4). Default: 3.0. |
 | **Rim** `rim` | Edges | a Rim or null | A fringe outside the edge. |
+| **Shore fade** `shore` | Edges | a Shore or null | A colour the material turns toward near its border with other ground, fading out into the open (shallows: water lighter and greener toward the land, deep in the middle). Not drawn over the rim, which stays a thin band outside the edge. |
+| **Lies over its neighbours** `lies_over` | Edges | true or false | Lies over the ground beside it (a deck, a pier, a bridge): the shore fades of the materials round it go on under it as if it weren't there, so water stays deep along a pier. |
 | **Walk** `walk` | Walking | one of Walk, Solid, Low | What a material does to things moving over it. Default: "Walk". |
 | **Step** `step` | Walking | the id of a sound | Footstep sound (sound id; "" = the tiles' or none). |
 | **Difficult** `difficult` | Walking | true or false | Difficult terrain in fights: a step onto it costs double movement (mud, deep snow, shallow water, rubble). |
@@ -265,6 +272,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Object** `object` | Rules | an ObjectStats or null | The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open, what breaking does (None = it can't be broken or forced). |
 | **Trap** `trap` | Rules | a TrapSpec or null | A trap on it (a needle in a chest's lock): it springs when the prop is used unless found and disarmed first (srd::traps). |
 | **Building** `building` | Building | a BuildingShape or null | A building built from its measurements: walls around the hitbox, a roof, doors, windows and chimneys, turned by the engine into a 3D model (crate::building) drawn like PropDef::model (that one, when set, wins). |
+| **Walked on** `walk_on` | Walked on | a WalkOn or null | Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage). Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up: walking stays on the map's tiles, so the tiles under it must be walkable (over water, paint them *Walkable* in the collision layer, as the pier and bridge structures do). Nothing = an ordinary prop. |
 
 ### Quests
 

@@ -3,12 +3,12 @@
 
 // The baker's apple pies, baked at dawn.
 fn restock_baking() {
-    restock_from_activity(SELF, "apple_pie", 2, 6);
+    restock_from_activity(SELF, "apple_pie", 4, 10);
 }
 
 // The fisher's catch of the day before (he fishes at dawn and in the afternoon).
 fn restock_catch() {
-    restock_from_activity(SELF, "trout", 3, 8);
+    restock_from_activity(SELF, "trout", 5, 12);
 }
 
 fn restock_from_activity(owner, item, per_day, max) {

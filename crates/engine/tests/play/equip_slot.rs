@@ -4,9 +4,9 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::gfx;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{copy, Scratch};
 

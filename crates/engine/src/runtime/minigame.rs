@@ -1,5 +1,5 @@
 //! Minigames that pause the world: fishing (wait for a bite, strike in time, then reel: hold to
-//! pull in, let go before the line snaps). Keyboard, gamepad and autoplay play it with Confirm /
+//! pull in, let go before the line snaps). The keyboard and autoplay play it with Confirm /
 //! Interact and Cancel. (The lockpicking game of 0.27 and older became a DEX check: `locks.rs`.)
 
 use gfx::prelude::*;
@@ -71,7 +71,7 @@ impl Minigame {
 
 /// A seed: fixed for automated play-throughs (their timing must repeat), random otherwise.
 fn seed() -> u32 {
-    if std::env::var_os("RUSTPG2D_AUTOPLAY").is_some() {
+    if std::env::var_os("RUSTPG_AUTOPLAY").is_some() {
         0x2545_f491
     } else {
         gfx::rand::rand() | 1
@@ -241,9 +241,9 @@ impl Game {
                 let v = self.view();
                 let (feet, u) = (self.player.pos, v.upright_scale());
                 let hand = if self.world.equipment.tool.is_some() {
-                    v.to_screen(feet) + (self.rod_tip() - feet) * u
+                    self.seen_on_screen(feet) + (self.rod_tip() - feet) * u
                 } else {
-                    v.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
+                    self.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
                 };
                 let bob_world = f.bobber;
                 let bite = matches!(f.phase, FishPhase::Bite(_) | FishPhase::Reel);
@@ -255,15 +255,19 @@ impl Game {
                 if bite {
                     draw_circle_lines(bob.x, bob.y + 4.0, 12.0 + dip, 1.5, Color::new(0.8, 0.9, 1.0, 0.7));
                 }
-                // The panel at the bottom.
-                let (w, h) = (500.0, 120.0);
-                let (x, y) = (((sw - w) / 2.0).round(), (sh - h - 110.0).round());
-                panel(x, y, w, h);
+                // The panel at the bottom. Its hint wraps in a narrow window or a long translation: the
+                // panel grows upwards by the lines it needs, so the hint stays below the bars.
                 let (title, hint) = match f.phase {
                     FishPhase::Wait(_) => ("Waiting for a bite...", "Wait for the bobber to dip   {key:cancel}: reel in"),
                     FishPhase::Bite(_) => ("A bite! Strike now!", "{key:confirm}: strike"),
                     FishPhase::Reel => ("Reel it in!", "Hold {key:confirm} to reel, let go before the line turns red"),
                 };
+                let w = 500.0;
+                let hint_lines = super::hints::hint_lines_in(hint, 16.0, w - 36.0);
+                // (Under the bars, which end 86 px below the top: a gap, the hint's lines, the frame's inset.)
+                let h = (86.0 + 6.0 + 14.0 + skin::inset() + 3.0 + (hint_lines.saturating_sub(1)) as f32 * 18.0).max(120.0);
+                let (x, y) = (((sw - w) / 2.0).round(), (sh - h - 110.0).round());
+                panel(x, y, w, h);
                 draw_text(title, x + 18.0, y + 32.0, 24.0, if bite { skin::highlight() } else { skin::normal() });
                 if f.phase == FishPhase::Reel {
                     let bar = |by: f32, v: f32, c: Color, label: &str| {
@@ -277,7 +281,7 @@ impl Game {
                     bar(y + 46.0, f.tension, tc, "Tension");
                     bar(y + 70.0, f.progress, Color::new(0.35, 0.6, 0.95, 1.0), "Reeled");
                 }
-                super::glyphs::draw_hint_in(hint, x + 18.0, skin::hint_baseline(y + h), 16.0, w - 36.0, skin::disabled());
+                super::hints::draw_hint_in(hint, x + 18.0, skin::hint_baseline(y + h), 16.0, w - 36.0, skin::disabled());
             }
         }
         if let Some((won, _, msg)) = &m.done {

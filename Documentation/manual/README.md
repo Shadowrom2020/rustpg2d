@@ -1,6 +1,6 @@
-# The R(ust)PG2D Creator's Manual
+# The R(ust)PG Creator's Manual
 
-This manual is for everyone who makes games with R(ust)PG2D: what each part of the editor does,
+This manual is for everyone who makes games with R(ust)PG: what each part of the editor does,
 how the game systems work, and how to put them together. It assumes no programming; the scripting
 chapter introduces scripts for when you want them.
 
@@ -34,15 +34,15 @@ interest you.
 
 ## For developers
 
-[Architecture](../architecture.md) explains how R(ust)PG2D works inside: the engine, the game
+[Architecture](../architecture.md) explains how R(ust)PG works inside: the engine, the game
 runner and the editor, the file formats and their compatibility rules. It is meant for people who
-change R(ust)PG2D itself.
+change R(ust)PG itself.
 
 ## Words used in this manual
 
 | Word | Meaning |
 |---|---|
-| **Project** | A game being made, kept as one file (`<name>.r2dproject`) with its settings, definitions, maps, scripts, images and sounds; a project's folder can be opened too and is turned into a project file |
+| **Project** | A game being made, kept as one file (`<name>.rpgproject`) with its settings, definitions, maps, scripts, images and sounds; a project's folder can be opened too and is turned into a project file |
 | **Map** | One area of the game world: painted ground and decorations on a grid of 32 × 32 pixel tiles |
 | **Material** | What a map's ground is painted with: grass, dirt, water… (a repeated texture) |
 | **Scenery** | A prop that only stands on a map, without a name or events: a tree, a rock, a wall, a house (*decorations* in the map files) |

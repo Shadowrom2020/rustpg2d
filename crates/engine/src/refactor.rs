@@ -721,6 +721,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         if !d.model.is_empty() {
             r.fix(RefKind::Model, &mut d.model);
         }
+        if let Some(w) = d.walk_on.as_mut().filter(|w| !w.step.is_empty()) {
+            r.fix(RefKind::Sound, &mut w.step);
+        }
         r.triggers(&mut d.triggers);
         r.container(&mut d.container);
         r.lock(&mut d.lock);
@@ -1124,6 +1127,9 @@ pub fn refs_of_prop(d: &crate::defs::PropDef) -> Vec<(RefKind, String)> {
     if !d.model.is_empty() {
         r.fix(RefKind::Model, &mut d.model);
     }
+    if let Some(w) = d.walk_on.as_mut().filter(|w| !w.step.is_empty()) {
+        r.fix(RefKind::Sound, &mut w.step);
+    }
     r.triggers(&mut d.triggers);
     r.container(&mut d.container);
     r.lock(&mut d.lock);
@@ -1208,7 +1214,7 @@ mod tests {
     fn building_pictures_travel_and_follow_renames() {
         use crate::defs::{BuildingShape, Opening, PropDef, SpriteRef};
         let mut db = Database::default();
-        let shape = BuildingShape { wall: SpriteRef::new("walls", 1), roof_picture: SpriteRef::new("roofs", 0), openings: vec![Opening { side: Default::default(), at: 40.0, picture: SpriteRef::new("doors", 2), size: [24.0, 40.0], sill: 0.0 }], ..Default::default() };
+        let shape = BuildingShape { wall: SpriteRef::new("walls", 1), roof_picture: SpriteRef::new("roofs", 0), openings: vec![Opening { side: Default::default(), at: 40.0, picture: SpriteRef::new("doors", 2), size: [24.0, 40.0], sill: 0.0, ..Default::default() }], ..Default::default() };
         db.props.push(PropDef { id: "house".into(), sprite: SpriteRef::new("icons", 0), building: Some(shape), ..Default::default() });
         db.reindex();
         let refs = db.refs_of(RefKind::Prop, "house");

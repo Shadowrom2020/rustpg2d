@@ -1,7 +1,7 @@
 # The macOS download: signs the app that the Packages / Release job assembled on Linux
-# (artifact rustpg2d-macos-app-unsigned, a tar that keeps the file modes) with an ad-hoc
-# signature (`codesign --deep`: the editor, Contents/MacOS/rustpg2d-editor, and the game runner
-# next to it), verifies it and zips it as rustpg2d-X.Y.Z-macos.zip (artifact rustpg2d-macos-app).
+# (artifact rustpg-macos-app-unsigned, a tar that keeps the file modes) with an ad-hoc
+# signature (`codesign --deep`: the editor, Contents/MacOS/rustpg-editor, and the game runner
+# next to it), verifies it and zips it as rustpg-X.Y.Z-macos.zip (artifact rustpg-macos-app).
 # Not notarized: users allow the first start (README). Called by ci.yml and release.yml; ci.yml's
 # macOS package job then runs the zipped app's game and editor (scripts/ci/package-smoke.sh).
 name: macOS app
@@ -20,19 +20,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: rustpg2d-macos-app-unsigned
+          name: rustpg-macos-app-unsigned
           path: unsigned
       - name: Sign, verify, zip
         run: |
           v=$(sed -n '/^\[workspace.package\]/,/^\[/p' Cargo.toml | grep -m1 '^version' | cut -d'"' -f2)
           mkdir -p app out
           tar -xf "unsigned/macos-app.tar" -C app
-          codesign --force --deep --sign - "app/R(ust)PG2D.app"
-          codesign --verify --deep --strict --verbose=2 "app/R(ust)PG2D.app"
-          ditto -c -k --keepParent "app/R(ust)PG2D.app" "out/rustpg2d-$v-macos.zip"
+          codesign --force --deep --sign - "app/R(ust)PG.app"
+          codesign --verify --deep --strict --verbose=2 "app/R(ust)PG.app"
+          ditto -c -k --keepParent "app/R(ust)PG.app" "out/rustpg-$v-macos.zip"
           ls -la out
       - uses: actions/upload-artifact@v7
         with:
-          name: rustpg2d-macos-app
+          name: rustpg-macos-app
           path: out/
           retention-days: 14

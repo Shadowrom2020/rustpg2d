@@ -9,7 +9,7 @@ use crate::mcp::tools::{ArtApplyParams, ArtJobParams, ArtRedoParams, GenerateArt
 impl Workspace {
     pub(crate) fn mcp_art_settings(&mut self) -> Result<Reply, String> {
         let s = &self.art_settings;
-        let has = !api_key().is_empty() || std::env::var_os("RUSTPG2D_MESHY_FAKE").is_some();
+        let has = !api_key().is_empty() || std::env::var_os("RUSTPG_MESHY_FAKE").is_some();
         let spent = *self.art.spent.locked();
         text(format!(
             "Meshy key: {}. Model: {} ({} credits a picture: icons, props, portraits, pictures). Session budget: {} credits, {} used, {} left. 3D: a model {} credits, a rig {}, each animation clip {} (a 3D character = turnaround picture + model + rig + 4-5 clips, about {} credits; a creature = picture + model; an item's model = model).\nAttacks of 3D characters: {}.\nExtra animations: {}.\nClips for an existing rigged model (kind clips: a rig {} + {} per clip): {}.",
@@ -82,7 +82,7 @@ impl Workspace {
         let mut note = j.line();
         if let Some(png) = &j.result {
             // Small art is enlarged so details show.
-            let im = rustpg2d_engine::imageio::Rgba::decode(png).map_err(|e| e.to_string())?;
+            let im = rustpg_engine::imageio::Rgba::decode(png).map_err(|e| e.to_string())?;
             let k = if im.w.max(im.h) <= 256 { 3 } else { 1 };
             images.push(if k > 1 { im.resized(im.w * k, im.h * k).encode().map_err(|e| e.to_string())? } else { png.clone() });
             note += &format!("\nResult: {}x{} px, frames {}x{}", im.w, im.h, j.frame.0, j.frame.1);

@@ -5,10 +5,10 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::gfx::prelude::KeyCode;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{input, Game, StartOptions};
+use rustpg_engine::gfx;
+use rustpg_engine::gfx::prelude::KeyCode;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{input, Game, StartOptions};
 
 use crate::common::{copy, Scratch};
 
@@ -19,7 +19,7 @@ fn a_save_loaded_and_saved_again_is_the_same() {
     }
     let tmp = Scratch::new("save-round-trip");
     copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &tmp.join("proj"));
-    rustpg2d_engine::srd::dice::seed(3);
+    rustpg_engine::srd::dice::seed(3);
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
     let mut game = Game::new(project, StartOptions { title: false, ..Default::default() }).expect("the game starts");
     // Played for a while: walking in a square, E now and then (a door, a sign, someone to talk

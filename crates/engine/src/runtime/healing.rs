@@ -398,7 +398,7 @@ impl Game {
         let names: Vec<String> = pick.choices.iter().map(label).collect();
         let widths: Vec<f32> = names.iter().map(|n| measure_text(n, None, 20, 1.0).width + 24.0).collect();
         let row_w = widths.iter().sum::<f32>() + 8.0 * (names.len() as f32 - 1.0);
-        let w = row_w.max(super::glyphs::measure_hint(HINT, 16.0)).max(measure_text(&title, None, 22, 1.0).width) + 32.0;
+        let w = row_w.max(super::hints::measure_hint(HINT, 16.0)).max(measure_text(&title, None, 22, 1.0).width) + 32.0;
         let h = 96.0;
         let panel = Rect::new((screen_width() - w) / 2.0, screen_height() - h - 24.0, w, h);
         let mut cx = panel.x + (w - row_w) / 2.0;
@@ -430,19 +430,19 @@ impl Game {
             }
             draw_text(n, r.x + 12.0, r.y + 20.0, 20.0, skin::normal());
         }
-        let hw = super::glyphs::measure_hint(HINT, 16.0);
-        super::glyphs::draw_hint(HINT, p.x + (p.w - hw) / 2.0, skin::hint_baseline(p.y + p.h), 16.0, skin::dim());
+        let hw = super::hints::measure_hint(HINT, 16.0);
+        super::hints::draw_hint(HINT, p.x + (p.w - hw) / 2.0, skin::hint_baseline(p.y + p.h), 16.0, skin::dim());
         // The chosen character on the map.
         let pos = match pick.choices[pick.sel] {
             None => Some(self.player.pos),
             Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map(|e: &RtEntity| e.body.pos),
         };
         if let Some(p) = pos {
-            let s = self.camera().world_to_screen(p);
+            let s = self.seen_on_screen(p);
             let scale = self.view_scale();
             let pulse = 0.6 + 0.3 * (t * 6.0).sin();
             draw_ellipse_lines(s.x, s.y - 2.0 * scale, 16.0 * scale, 7.0 * scale, 0.0, 2.5, Color::new(0.5, 1.0, 0.55, pulse));
-            let top = self.view().above(p, self.ts() * 1.6);
+            let top = self.above(p, self.ts() * 1.6);
             let bob = (t * 5.0).sin() * 3.0;
             draw_triangle(vec2(top.x - 8.0, top.y - 12.0 + bob), vec2(top.x + 8.0, top.y - 12.0 + bob), vec2(top.x, top.y + bob), Color::new(0.5, 1.0, 0.55, 0.95));
         }

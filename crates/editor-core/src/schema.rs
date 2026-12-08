@@ -1,6 +1,6 @@
 //! The field schema: what the editor knows about every field of the engine's data.
 //!
-//! Two sources. The **shape** comes from the engine's own types (`rustpg2d_engine::schema`, JSON
+//! Two sources. The **shape** comes from the engine's own types (`rustpg_engine::schema`, JSON
 //! Schemas derived from them): a definition's fields in their order, what each holds, an enum's
 //! variants, the value a file may leave out, and the field's doc comment. What only an editor
 //! cares about is written here, in small tables: the label a creator reads ([`label`]), the
@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 struct Store {
@@ -70,6 +70,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("BuildingShape", "lit_windows", Defaulted::Bool(true)),
     ("HookDef", "enabled", Defaulted::Bool(true)),
     ("PropDef", "shadow", Defaulted::Bool(true)),
+    ("UseSpot", "long_rest", Defaulted::Bool(true)),
     ("TitleScreen", "panel", Defaulted::Bool(true)),
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
     ("ProjectConfig", "shadow_softness", Defaulted::Float(1.0)),
@@ -86,6 +87,9 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("StatBlock", "size", Defaulted::Str("Medium")),
     ("MaterialDef", "frames", Defaulted::Int(1)),
     ("MaterialDef", "texels", Defaulted::Float(1.0)),
+    ("MaterialDef", "patch_size", Defaulted::Float(8.0)),
+    ("MaterialDef", "second_share", Defaulted::Float(0.5)),
+    ("MaterialDef", "detail_size", Defaulted::Float(16.0)),
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -123,7 +127,7 @@ fn with_left_out_defaults(mut v: Value) -> Value {
 fn store() -> &'static Store {
     static STORE: OnceLock<Store> = OnceLock::new();
     STORE.get_or_init(|| {
-        use rustpg2d_engine::schema;
+        use rustpg_engine::schema;
         let read = |v: Value| tidy_schema(with_left_out_defaults(v));
         Store {
             kinds: RefKind::ALL.iter().filter_map(|k| Some((*k, read(schema::of_kind(*k)?.to_value())))).collect(),
@@ -550,6 +554,9 @@ const LABELS: &[(&str, &str)] = &[
     ("MapLighting.night_color", "Night colour"),
     ("MapLighting.fixed_sun", "The sun stands still"),
     ("BuildingShape.lit_windows", "Windows lit at night"),
+    ("BuildingShape.round", "Round (a tower)"),
+    ("BuildingShape.room_wall", "Round room's wall thickness"),
+    ("Opening.angle", "Angle round the wall"),
     ("*.hp", "Hit points"),
     ("*.max_hp", "Hit points"),
     ("*.xp", "Experience"),
@@ -582,14 +589,21 @@ const LABELS: &[(&str, &str)] = &[
     ("ItemDef.quest", "Quest item"),
     ("PropDef.sprite", "Picture"),
     ("PropDef.map_symbol", "On the map"),
+    ("PropDef.walk_on", "Walked on"),
+    ("WalkOn.step", "Footstep sound"),
     ("MaterialDef.map_kind", "On the map"),
     ("MaterialDef.texels", "Texture pixels per world pixel"),
+    ("MaterialDef.second_share", "Second texture's share"),
+    ("MaterialDef.detail", "Detail picture"),
+    ("MaterialDef.shore", "Shore fade"),
+    ("MaterialDef.lies_over", "Lies over its neighbours"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("FontRoles.number", "Numbers"),
     ("MapLook.symbols", "Map symbols"),
     ("PropDef.default_state", "First state"),
     ("PropDef.use_spot", "Sitting / sleeping spot"),
+    ("UseSpot.long_rest", "Long rest (8 hours)"),
     ("PropDef.climb_dc", "Climbing difficulty (DC)"),
     ("PropDef.model", "3D model"),
     ("PropDef.picture_offset", "Picture moved by"),
@@ -769,6 +783,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Gathering and farming", "gather regrow plot"),
             ("Rules", "object trap"),
             ("Building", "building"),
+            ("Walked on", "walk_on"),
         ],
     ),
     (
@@ -823,7 +838,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ),
     (
         "MaterialDef",
-        &[("Basics", "id name texture texels priority map_kind"), ("Edges", "edge edge_noise rim"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
+        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
     ),
     ("ScatterDef", &[("Scatter set", "id name props density spacing flip layer")]),
     ("FontDef", &[("Font", "id name file pixel scale offset_y"), ("Licence", "license credit")]),
@@ -1010,6 +1025,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("MapSettings.battle_music", &[Sound]),
         ("MapSettings.music", &[Sound]),
         ("MaterialDef.step", &[Sound]),
+        ("WalkOn.step", &[Sound]),
         ("ModelDef.parts", &[Model]),
         ("ModelPart.fits", &[Model]),
         ("Needs.item", &[Item]),
@@ -1162,11 +1178,14 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // World (and image) pixels.
     ("*.frame_w", "px", 1.0, f64::NAN), ("*.frame_h", "px", 1.0, f64::NAN), ("PropDef.hitbox", "px", 0.0, f64::NAN), ("CharacterDef.hitbox", "px", 0.0, f64::NAN),
     ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
-    ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN),
+    ("WalkOn.height", "px", 0.0, 64.0), ("WalkOn.dip", "px", 0.0, 64.0),
+    ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
     ("ModelDef.height", "px", 0.0, f64::NAN), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
     ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.texels", "per px", 0.25, 8.0), ("Rim.width", "px", 1.0, 8.0),
+    ("MaterialDef.patch_size", "tiles", 0.5, 60.0), ("MaterialDef.second_share", "", 0.0, 1.0), ("MaterialDef.detail_size", "tiles", 1.0, 255.0),
+    ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0),
     ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
     ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("PropState.hours", "h", 0.0, 24.0), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
     ("NineSlice.corner", "px", 0.0, f64::NAN),
@@ -1178,7 +1197,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.opacity", "", 0.0, 1.0), ("*.intensity", "", 0.0, 1.0), ("*.alpha", "", 0.0, 1.0), ("MapLighting.darkness", "", 0.0, 1.0), ("TitleScreen.dim", "", 0.0, 1.0),
     ("Weapon.crit", "", 0.0, 1.0), ("ClipMap.hit", "", 0.0, 1.0),
     // Angles.
-    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN),
+    ("Weapon.arc", "deg", 0.0, 180.0), ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
     // Difficulties, scores, levels.
     ("*.dc", "DC", 0.0, 40.0), ("*.pick_dc", "DC", 0.0, 40.0), ("*.detect_dc", "DC", 0.0, 40.0), ("*.disarm_dc", "DC", 0.0, 40.0),
     ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
@@ -1216,6 +1235,8 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("SheetDef.image", "sprites", "Pictures", &["png"]),
     ("SoundDef.file", "sounds", "Sounds", &["ogg", "wav"]),
     ("MaterialDef.texture", "materials", "Pictures", &["png"]),
+    ("MaterialDef.second_texture", "materials", "Pictures", &["png"]),
+    ("MaterialDef.detail", "materials", "Pictures", &["png"]),
     ("FontDef.file", "fonts", "Fonts", &["ttf", "otf"]),
     ("FontDef.license", "fonts", "Texts", &["txt", "md"]),
     ("ModelDef.file", "models", "3D models", &["glb"]),
@@ -1418,7 +1439,7 @@ pub fn reference_markdown() -> String {
          its label, the section of the form it is in, what it holds (with its unit) and what it is for. The other chapters tell how the fields work together; \
          this one is the list to look a field up in.\n\n\
          This chapter is made from the editor's field schema, the same one the forms, *Find a setting* and the AI agents' `fields` tool read: \
-         a test fails when the two differ (`RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter` writes it again).\n\n\
+         a test fails when the two differ (`RUSTPG_BLESS=1 cargo test -p rustpg-editor-core reference_chapter` writes it again).\n\n\
          *(advanced)* fields show with *Show all fields*.\n",
     );
     let table = |out: &mut String, node: Node, sections: &[(&str, &str)]| {
@@ -1531,13 +1552,13 @@ fn walk(node: Node, value: &Value, site: &mut String, pointer: &mut String, f: &
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::defs::Database;
-    use rustpg2d_engine::project::ProjectConfig;
+    use rustpg_engine::defs::Database;
+    use rustpg_engine::project::ProjectConfig;
     use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
     fn defaults_left_out_of_the_schemas_are_put_back() {
-        use rustpg2d_engine::defs::{BuildingShape, PropDef, SheetDef, SpriteRef};
+        use rustpg_engine::defs::{BuildingShape, PropDef, SheetDef, SpriteRef};
         // What serde reads for a field left out of a file is what a form shows for it.
         let prop = of_kind(RefKind::Prop).unwrap();
         assert_eq!(prop.at("/building/walls").unwrap().blank(), Value::Bool(BuildingShape::default().walls));
@@ -1632,13 +1653,13 @@ mod tests {
         // A form shows a field the file leaves out with the value serde reads for it (the title
         // screen's *Align* is Center, not the first of its choices): every field of the
         // example's definitions, settings and maps, where the example leaves it out.
-        use rustpg2d_engine::defs::Def;
+        use rustpg_engine::defs::Def;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let example = rustpg2d_engine::project::Project::load(&root).unwrap();
+        let example = rustpg_engine::project::Project::load(&root).unwrap();
         let (mut done, mut wrong) = (BTreeSet::new(), BTreeSet::new());
         for kind in RefKind::ALL {
             let Some(node) = of_kind(kind) else { continue };
-            rustpg2d_engine::with_def_kind!(kind, |T| {
+            rustpg_engine::with_def_kind!(kind, |T| {
                 for d in T::list(&example.db) {
                     shown_defaults_that_differ::<T>(node, &serde_json::to_value(d).unwrap(), &mut done, &mut wrong);
                 }
@@ -1650,13 +1671,13 @@ mod tests {
         for entry in std::fs::read_dir(root.join("maps")).unwrap().flatten() {
             let name = entry.path().file_stem().unwrap().to_string_lossy().to_string();
             let Ok(map) = example.load_map(&name) else { continue };
-            let settings = rustpg2d_engine::map::MapSettings::of(&map);
-            shown_defaults_that_differ::<rustpg2d_engine::map::MapSettings>(map_settings(), &serde_json::to_value(&settings).unwrap(), &mut done, &mut wrong);
+            let settings = rustpg_engine::map::MapSettings::of(&map);
+            shown_defaults_that_differ::<rustpg_engine::map::MapSettings>(map_settings(), &serde_json::to_value(&settings).unwrap(), &mut done, &mut wrong);
             for e in &map.entities {
-                shown_defaults_that_differ::<rustpg2d_engine::entity::EntityInstance>(entity(), &serde_json::to_value(e).unwrap(), &mut done, &mut wrong);
+                shown_defaults_that_differ::<rustpg_engine::entity::EntityInstance>(entity(), &serde_json::to_value(e).unwrap(), &mut done, &mut wrong);
             }
             for z in &map.zones {
-                shown_defaults_that_differ::<rustpg2d_engine::map::Zone>(zone(), &serde_json::to_value(z).unwrap(), &mut done, &mut wrong);
+                shown_defaults_that_differ::<rustpg_engine::map::Zone>(zone(), &serde_json::to_value(z).unwrap(), &mut done, &mut wrong);
             }
         }
         assert!(done.len() > 300, "only {} fields looked at", done.len());
@@ -1741,7 +1762,7 @@ mod tests {
         assert!(item.at("/on_use/0/actions/3/GiveItem/count").is_some());
         // A blank weapon is one the engine reads.
         let blank = weapon.blank();
-        serde_json::from_value::<rustpg2d_engine::defs::Weapon>(blank.clone()).unwrap_or_else(|e| panic!("{e}: {blank}"));
+        serde_json::from_value::<rustpg_engine::defs::Weapon>(blank.clone()).unwrap_or_else(|e| panic!("{e}: {blank}"));
     }
 
     #[test]
@@ -1855,28 +1876,28 @@ mod tests {
 
         /// The sample after each kind's id `old` was renamed, for the kinds that changed it.
         fn renamed(&self, old: &str) -> Vec<(RefKind, Value)> {
-            use rustpg2d_engine::defs::Def;
-            use rustpg2d_engine::map::Map;
-            use rustpg2d_engine::refactor::{rename_in_db, rename_in_map};
+            use rustpg_engine::defs::Def;
+            use rustpg_engine::map::Map;
+            use rustpg_engine::refactor::{rename_in_db, rename_in_map};
             let new = "probe__";
             let mut out = Vec::new();
             let (mut db, mut config, mut map) = (Database::default(), ProjectConfig::new("probe"), Map::new("probe", 4, 4));
             let v = self.value();
             let bad = |e: serde_json::Error| -> String { format!("a made-up value the engine doesn't read: {e}\n{v}") };
             match self {
-                Sample::Def(of, _) => rustpg2d_engine::with_def_kind!(*of, |T| T::list_mut(&mut db).push(serde_json::from_value::<T>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))), else => unreachable!()),
+                Sample::Def(of, _) => rustpg_engine::with_def_kind!(*of, |T| T::list_mut(&mut db).push(serde_json::from_value::<T>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))), else => unreachable!()),
                 Sample::Project(_) => config = serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e))),
                 Sample::Entity(_) => map.entities.push(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))),
                 Sample::Zone(_) => map.zones.push(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))),
                 Sample::Trigger(_) => map.triggers.push(serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e)))),
-                Sample::Settings(_) => serde_json::from_value::<rustpg2d_engine::map::MapSettings>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e))).apply(&mut map),
+                Sample::Settings(_) => serde_json::from_value::<rustpg_engine::map::MapSettings>(v.clone()).unwrap_or_else(|e| panic!("{}", bad(e))).apply(&mut map),
             }
             for kind in RefKind::ALL {
                 match self {
                     Sample::Def(of, _) => {
                         let mut db = db.clone();
                         if rename_in_db(&mut db, &mut config.clone(), kind, old, new) > 0 {
-                            out.push((kind, rustpg2d_engine::with_def_kind!(*of, |T| serde_json::to_value(&T::list(&db)[0]).unwrap(), else => unreachable!())));
+                            out.push((kind, rustpg_engine::with_def_kind!(*of, |T| serde_json::to_value(&T::list(&db)[0]).unwrap(), else => unreachable!())));
                         }
                     }
                     Sample::Project(_) => {
@@ -1893,7 +1914,7 @@ mod tests {
                                 match self {
                                     Sample::Entity(_) => serde_json::to_value(&map.entities[0]),
                                     Sample::Zone(_) => serde_json::to_value(&map.zones[0]),
-                                    Sample::Settings(_) => serde_json::to_value(rustpg2d_engine::map::MapSettings::of(&map)),
+                                    Sample::Settings(_) => serde_json::to_value(rustpg_engine::map::MapSettings::of(&map)),
                                     _ => serde_json::to_value(&map.triggers[0]),
                                 }
                                 .unwrap(),
@@ -2111,11 +2132,11 @@ mod tests {
         // The manual's field reference is made from the schema: the two can't differ.
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Documentation/manual/21-field-reference.md");
         let made = reference_markdown();
-        if std::env::var_os("RUSTPG2D_BLESS").is_some() {
+        if std::env::var_os("RUSTPG_BLESS").is_some() {
             std::fs::write(&path, &made).unwrap();
         }
         let file = std::fs::read_to_string(&path).unwrap_or_default();
-        assert!(file == made, "Documentation/manual/21-field-reference.md differs from the field schema: write it again with RUSTPG2D_BLESS=1 cargo test -p rustpg2d-editor-core reference_chapter");
+        assert!(file == made, "Documentation/manual/21-field-reference.md differs from the field schema: write it again with RUSTPG_BLESS=1 cargo test -p rustpg-editor-core reference_chapter");
         for title in ["### Items", "### Props", "## Zones", "## The game's settings", "| **Weight** `weight` | Rules | a number in lb |", "| **Parts** `parts` | Pieces | a list of ids of models |"] {
             assert!(made.contains(title), "{title}");
         }

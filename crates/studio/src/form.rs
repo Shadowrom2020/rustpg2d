@@ -11,7 +11,7 @@
 use eframe::egui;
 use editor_core::schema::{self, Field, Node, Shape, Variant};
 use egui::collapsing_header::CollapsingState;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 /// Lists longer than this aren't laid out (a structure's cells): they stay as they are.
@@ -141,7 +141,7 @@ thread_local! {
 
 /// The pickers offer what this library has (`None`: nothing); its lists are made again only when
 /// it changed.
-pub fn library_of(lib: Option<&rustpg2d_engine::project::Project>) {
+pub fn library_of(lib: Option<&rustpg_engine::project::Project>) {
     let Some(lib) = lib else {
         LIBRARY_KEY.with(|k| k.set((0, 0)));
         set_library(None);
@@ -154,7 +154,7 @@ pub fn library_of(lib: Option<&rustpg2d_engine::project::Project>) {
         return;
     }
     LIBRARY_KEY.with(|k| k.set(key));
-    set_library(Some(std::rc::Rc::new(rustpg2d_engine::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&lib.db, *k))).collect())));
+    set_library(Some(std::rc::Rc::new(rustpg_engine::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&lib.db, *k))).collect())));
 }
 
 /// Draws `f` one step further into the value (`key` a field's name, an entry's number).
@@ -346,7 +346,7 @@ pub enum Ask {
 /// The pictures a form can show: a sprite, a definition's thumbnail, a sheet's frames to pick
 /// from. (A form without them, in tests, shows the fields alone.)
 pub trait Pictures {
-    fn sprite(&mut self, sprite: &rustpg2d_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb>;
+    fn sprite(&mut self, sprite: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb>;
     fn of(&mut self, kind: RefKind, id: &str) -> Option<crate::thumbs::Thumb>;
     fn frames(&self, sheet: &str) -> Option<crate::thumbs::SheetFrames>;
     /// The picture of the asset library's `kind` `id` (the pickers' *From library…*).
@@ -428,7 +428,7 @@ impl Cx<'_> {
             RefKind::Map => self.maps.iter().map(|m| (m.clone(), m.clone())).collect(),
             // Proficiencies have no definitions: the SRD's skills and tools.
             RefKind::Skill => {
-                use rustpg2d_engine::srd::abilities::{SKILLS, TOOLS};
+                use rustpg_engine::srd::abilities::{SKILLS, TOOLS};
                 SKILLS.iter().chain(TOOLS.iter()).map(|(id, name, _)| (id.to_string(), name.to_string())).collect()
             }
             _ => self.lists.iter().find(|(k, _)| *k == kind).map(|(_, l)| l.clone()).unwrap_or_default(),
@@ -782,7 +782,7 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
         l.borrow().as_ref().map_or(Vec::new(), |lib| {
             kinds
                 .iter()
-                .filter(|k| k.is_def() && rustpg2d_engine::library::KINDS.contains(k))
+                .filter(|k| k.is_def() && rustpg_engine::library::KINDS.contains(k))
                 .filter_map(|k| {
                     let have = cx.ids(*k);
                     let offered: Vec<(String, String)> = lib.iter().find(|(lk, _)| lk == k)?.1.iter().filter(|(id, _)| !have.iter().any(|(h, _)| h == id)).cloned().collect();
@@ -1557,7 +1557,7 @@ fn variant_data(ui: &mut egui::Ui, cx: &mut Cx, n: Node, v: &mut Value, depth: u
 
 /// A sprite: its picture beside its fields, and the sheet's frames to pick one from.
 fn sprite_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, depth: usize) -> bool {
-    let now: Option<rustpg2d_engine::defs::SpriteRef> = serde_json::from_value(v.clone()).ok();
+    let now: Option<rustpg_engine::defs::SpriteRef> = serde_json::from_value(v.clone()).ok();
     let Value::Object(map) = v else { return false };
     let mut changed = false;
     ui.horizontal(|ui| {
@@ -1585,7 +1585,7 @@ fn sprite_ui(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], v: &mut Value, de
                                     if chosen || r.hovered() {
                                         ui.painter().rect_filled(rect, 3.0, if chosen { ui.visuals().selection.bg_fill } else { ui.visuals().widgets.hovered.bg_fill });
                                     }
-                                    if let Some(t) = cx.pictures.as_mut().and_then(|p| p.sprite(&rustpg2d_engine::defs::SpriteRef::new(&sheet, frame))) {
+                                    if let Some(t) = cx.pictures.as_mut().and_then(|p| p.sprite(&rustpg_engine::defs::SpriteRef::new(&sheet, frame))) {
                                         t.paint(ui, rect.shrink(2.0));
                                     }
                                     if r.on_hover_text(format!("Frame {frame}")).clicked() {
@@ -2153,11 +2153,11 @@ mod ui_tests {
     /// A form on a definition of the example project.
     fn form(kind: RefKind, id: &str) -> Harness<'static, State> {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let db = rustpg2d_engine::project::Project::load(&dir).unwrap().db;
+        let db = rustpg_engine::project::Project::load(&dir).unwrap().db;
         let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&db, *k))).collect();
         let value = {
-            use rustpg2d_engine::defs::Def;
-            rustpg2d_engine::with_def_kind!(kind, |T| T::list(&db).iter().find(|d| d.id() == id).map(|d| serde_json::to_value(d).unwrap()), else => None).unwrap_or_else(|| panic!("the example has no {id}"))
+            use rustpg_engine::defs::Def;
+            rustpg_engine::with_def_kind!(kind, |T| T::list(&db).iter().find(|d| d.id() == id).map(|d| serde_json::to_value(d).unwrap()), else => None).unwrap_or_else(|| panic!("the example has no {id}"))
         };
         let state = State { kind, value, show_all: false, lists, asks: Vec::new() };
         Harness::builder().with_size(egui::vec2(900.0, 4000.0)).build_ui_state(
@@ -2184,7 +2184,7 @@ mod ui_tests {
     /// A prop's form as a definition's tab shows it, on a project of its own: what changes is
     /// taken as a step of the history once a frame.
     fn prop_form(name: &str, value: Value) -> (Harness<'static, Shop>, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-form-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-form-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -2225,7 +2225,7 @@ mod ui_tests {
             refs: editor_core::refs::Refs,
         }
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let db = rustpg2d_engine::project::Project::load(&dir).unwrap().db;
+        let db = rustpg_engine::project::Project::load(&dir).unwrap().db;
         let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&db, *k))).collect();
         let value = serde_json::to_value(db.quests.iter().find(|q| q.id == "pest_control").unwrap()).unwrap();
         assert_eq!(value["giver"], "tilda", "the example's quest is given by Tilda, placed on the shop's map");
@@ -2360,7 +2360,7 @@ mod ui_tests {
     #[test]
     fn a_field_that_names_a_file_takes_one_from_a_dialog_into_the_project() {
         // A project's folder of the test's own, and a sound file outside it.
-        let dir = std::env::temp_dir().join(format!("rustpg2d-form-file-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-form-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("game")).unwrap();
         let outside = dir.join("Door slam.ogg");
@@ -2496,7 +2496,7 @@ mod ui_tests {
     struct LibAsked(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
 
     impl Pictures for LibAsked {
-        fn sprite(&mut self, _: &rustpg2d_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
+        fn sprite(&mut self, _: &rustpg_engine::defs::SpriteRef) -> Option<crate::thumbs::Thumb> {
             None
         }
         fn of(&mut self, _: RefKind, _: &str) -> Option<crate::thumbs::Thumb> {

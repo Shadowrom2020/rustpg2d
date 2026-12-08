@@ -3,7 +3,7 @@
 //! place, size, turn and opacity; the particles; a flash as a tint), and under it a strip of
 //! time with a row for each kind of part. The parts themselves are edited in the form below;
 //! the stage reads the definition every frame, so a change shows at once. Its sounds are
-//! played when the playhead passes their marks while it plays (not with `RUSTPG2D_MUTE`, as in
+//! played when the playhead passes their marks while it plays (not with `RUSTPG_MUTE`, as in
 //! the game), and their marks carry their names.
 //!
 //! The engine's `animations.rs` works out cels and particles from the time alone (0.35's
@@ -12,8 +12,8 @@
 use eframe::egui::{self, pos2, vec2, Color32, Rect, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 use editor_core::Workspace;
-use rustpg2d_engine::animations::AnimationDef;
-use rustpg2d_engine::defs::SpriteRef;
+use rustpg_engine::animations::AnimationDef;
+use rustpg_engine::defs::SpriteRef;
 
 /// The stage's size.
 const STAGE: egui::Vec2 = vec2(260.0, 220.0);
@@ -106,7 +106,7 @@ impl AnimStage {
         if crate::artshop::muted() {
             return;
         }
-        let file = self.loaded.entry(def.file.clone()).or_insert_with(|| rustpg2d_engine::audio::load_one(&ws.project.path(&def.file)).map(|(s, _)| s));
+        let file = self.loaded.entry(def.file.clone()).or_insert_with(|| rustpg_engine::audio::load_one(&ws.project.path(&def.file)).map(|(s, _)| s));
         if let Ok(sound) = file {
             gfx::audio::play_sound(sound, gfx::audio::PlaySoundParams { looped: false, volume: def.volume.clamp(0.0, 1.0) });
         }
@@ -344,7 +344,7 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::animations::{AnimFlash, AnimSound, Emitter};
+    use rustpg_engine::animations::{AnimFlash, AnimSound, Emitter};
 
     struct State {
         ws: Workspace,
@@ -354,7 +354,7 @@ mod ui_tests {
 
     #[test]
     fn the_strip_shows_every_part_and_the_playhead_moves_with_the_time() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-animshop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-animshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
@@ -414,7 +414,7 @@ mod ui_tests {
         // Played to its end without looping: the one at the very end too.
         assert_eq!(passed(&d, 0.45, 0.5, Some(0.5)), ["end"]);
         // On the stage: heard while it plays (sound is off in tests: counted all the same).
-        let dir = std::env::temp_dir().join(format!("rustpg2d-animshop-sound-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-animshop-sound-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();

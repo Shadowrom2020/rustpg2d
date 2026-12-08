@@ -8,9 +8,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Result};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::project::{Project, ProjectConfig};
-use rustpg2d_engine::render::Assets;
+use rustpg_engine::map::Map;
+use rustpg_engine::project::{Project, ProjectConfig};
+use rustpg_engine::render::Assets;
 
 use crate::doc::MapDoc;
 use crate::files;
@@ -25,7 +25,7 @@ pub enum Selection {
     Entity(u32),
     Zone(u32),
     /// A piece of scenery (a decoration: it has no number, it is told by what it is).
-    Scenery(rustpg2d_engine::decor::Decor),
+    Scenery(rustpg_engine::decor::Decor),
     /// A rectangle of tiles `(x, y, w, h)` (copy / cut / delete).
     Region((u32, u32, u32, u32)),
 }
@@ -88,14 +88,14 @@ pub struct Workspace {
     pub parked: BTreeMap<String, MapDoc>,
     /// The structures open as maps to work on (`structdoc.rs`), by id: each as its
     /// definition was when its map was last brought in line with it.
-    pub struct_docs: BTreeMap<String, rustpg2d_engine::defs::StructureDef>,
+    pub struct_docs: BTreeMap<String, rustpg_engine::defs::StructureDef>,
     pub assets: Assets,
     pub gpu: Gpu,
     /// The definitions or project settings differ from the files.
     pub defs_dirty: bool,
     /// Definitions and project settings as last loaded / saved: `defs_dirty` is cleared again
     /// when the edits are reverted.
-    pub defs_saved: Box<(rustpg2d_engine::defs::Database, ProjectConfig)>,
+    pub defs_saved: Box<(rustpg_engine::defs::Database, ProjectConfig)>,
     /// Undo / redo of definition and project-setting changes.
     pub db_hist: DbHistory,
     /// The creator's own order: folders, tags, notes, favourites (`editor/meta.ron`).
@@ -145,7 +145,7 @@ pub struct Workspace {
     pub stale: bool,
     /// Definitions and maps renamed or deleted since the window last looked: (kind, the old id,
     /// the new one; `None` = deleted). Their tabs follow the new id, or close.
-    pub gone: Vec<(rustpg2d_engine::refactor::RefKind, String, Option<String>)>,
+    pub gone: Vec<(rustpg_engine::refactor::RefKind, String, Option<String>)>,
     /// The game is being exported on a thread (`exportjob.rs`), reading the project's files:
     /// saving waits until it is done.
     pub exporting: bool,
@@ -164,7 +164,7 @@ pub struct Workspace {
 
 /// Empty assets: no textures.
 fn no_assets() -> Assets {
-    Assets { tile_size: rustpg2d_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default() }
+    Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default() }
 }
 
 impl Workspace {
@@ -178,7 +178,7 @@ impl Workspace {
         if gpu == Gpu::Yes {
             // (The game in the Play tab takes the models and pictures loaded here, unless their
             // files or definitions changed since: it starts without reading them again.)
-            rustpg2d_engine::render::shared::enable();
+            rustpg_engine::render::shared::enable();
         }
         let assets = if gpu == Gpu::Yes && project_open { Assets::load(&project) } else { no_assets() };
         let maps = if project_open { project.list_maps() } else { Vec::new() };
@@ -190,7 +190,7 @@ impl Workspace {
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy
     /// of). Projects of versions before 0.35 are refused: 0.35 converts them.
     pub fn new(root: PathBuf, gpu: Gpu) -> Result<Workspace> {
-        rustpg2d_engine::project::refuse_before_035(&root)?;
+        rustpg_engine::project::refuse_before_035(&root)?;
         let (project, warnings) = Project::load_with_warnings(&root)?;
         let mut ws = Workspace::with_project(project, true, gpu);
         ws.note_defs_warnings(warnings);
@@ -206,12 +206,12 @@ impl Workspace {
 
     /// A workspace on the project file or folder at `path`. A folder is converted into a project
     /// file beside it first (the folder is left as it was), unless folders are allowed
-    /// (`RUSTPG2D_FOLDER_PROJECTS`) or it is the repository's example.
+    /// (`RUSTPG_FOLDER_PROJECTS`) or it is the repository's example.
     pub fn open_path(path: PathBuf, gpu: Gpu) -> Result<Workspace> {
         use crate::project_file::folders_allowed;
         if path.is_dir() {
             if !path.join("project.ron").is_file() {
-                bail!("{} is not an R(ust)PG2D project (no project.ron)", path.display());
+                bail!("{} is not an R(ust)PG project (no project.ron)", path.display());
             }
             if folders_allowed() || crate::repo_mode::is_example(&path) {
                 let ws = Workspace::new(path.clone(), gpu)?;
@@ -224,7 +224,7 @@ impl Workspace {
             let (file, made) = match crate::project_file::converted_name(&path) {
                 f if crate::project_file::is_project_file(&f) => (f, false),
                 _ => {
-                    rustpg2d_engine::project::refuse_before_035(&path)?;
+                    rustpg_engine::project::refuse_before_035(&path)?;
                     Project::load_with_warnings(&path)?;
                     ProjectFile::convert_folder(&path)?
                 }
@@ -372,7 +372,7 @@ impl Workspace {
             return;
         }
         let mut warnings = Vec::new();
-        match rustpg2d_engine::map::io::load_with(&self.project.map_path(name), &mut |w| warnings.push(w)) {
+        match rustpg_engine::map::io::load_with(&self.project.map_path(name), &mut |w| warnings.push(w)) {
             Ok(map) => {
                 self.note_load_warnings(&self.project.map_path(name), &warnings);
                 self.load_doc(map);
@@ -391,7 +391,7 @@ impl Workspace {
             return false;
         }
         let mut warnings = Vec::new();
-        let map = match rustpg2d_engine::map::io::load_with(&self.project.map_path(name), &mut |w| warnings.push(w)) {
+        let map = match rustpg_engine::map::io::load_with(&self.project.map_path(name), &mut |w| warnings.push(w)) {
             Ok(map) => map,
             Err(e) => {
                 self.set_status(format!("{name} changed on disk but can't be read: {e:#}"));

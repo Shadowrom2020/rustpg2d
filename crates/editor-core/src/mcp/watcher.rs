@@ -112,14 +112,14 @@ impl Workspace {
     /// The editor itself wrote the definitions and the settings ([`Project::save_defs`] and
     /// `save_config` write every file that exists, and the visual scripts' code).
     ///
-    /// [`Project::save_defs`]: rustpg2d_engine::project::Project::save_defs
+    /// [`Project::save_defs`]: rustpg_engine::project::Project::save_defs
     pub fn watch_note_defs(&mut self) {
         let root = self.project.root.clone();
         self.watch_note(&root.join("project.ron"));
-        for name in rustpg2d_engine::project::DEFS {
+        for name in rustpg_engine::project::DEFS {
             self.watch_note(&root.join("defs").join(format!("{name}.ron")));
         }
-        self.watch_note(&root.join(rustpg2d_engine::visual::FILE));
+        self.watch_note(&root.join(rustpg_engine::visual::FILE));
     }
 
     /// Called every frame (with a project open): checks once a second.
@@ -205,7 +205,7 @@ impl Workspace {
                     let doc = if front { self.doc.as_ref() } else { self.parked.get(&name) };
                     // The file holds the map as the editor has it (the editor wrote it): nothing
                     // to reload (reloading would also drop the map's undo history).
-                    let same = doc.is_some_and(|d| std::fs::read(&path).ok().zip(rustpg2d_engine::map::io::encode(&d.map).ok()).is_some_and(|(disk, mine)| disk == mine));
+                    let same = doc.is_some_and(|d| std::fs::read(&path).ok().zip(rustpg_engine::map::io::encode(&d.map).ok()).is_some_and(|(disk, mine)| disk == mine));
                     if same {
                         continue;
                     }
@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn maps_changed_by_another_program_are_read_again_or_asked_about() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-watcher-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-watcher-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -378,7 +378,7 @@ mod tests {
     /// same frame): the files hold what the editor wrote, nothing was changed by another program.
     #[test]
     fn a_change_right_after_saving_is_no_change_on_disk() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-watcher-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-watcher-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

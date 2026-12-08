@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use eframe::egui;
 use editor_core::build::{self, Put};
-use rustpg2d_engine::defs::{Database, PropDef, RoofKind};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::{Database, PropDef, RoofKind};
+use rustpg_engine::refactor::RefKind;
 
 use crate::mapview::{Ask, Parts};
 
@@ -42,10 +42,10 @@ impl BuildMode {
     fn help(self) -> &'static str {
         match self {
             BuildMode::Walls => "Drag: the wall follows the pointer along the tile edges, round corners too (Shift: a straight line). Thin walls and fences stand on the edges, thick walls fill the tiles. Right-click a piece to take it away.",
-            BuildMode::Room => "Drag the room's floor. Its back walls (north and west) are built, or all four with a doorway in the south wall; with a roof, it gets one over it.",
-            BuildMode::House => "Drag the house's footprint: a new building in the chosen look, its door in the middle of the front, windows along the walls. Dragged against another house it becomes a wing of that one: an L-shaped house under one roof.",
+            BuildMode::Room => "Drag the room's floor. Its back walls (north and west) are built, or all four with a doorway in the south wall; with a roof, it gets one over it. Round: the floor in the ellipse inside the rectangle, a ring of the wall around it with a doorway to the south (no roof).",
+            BuildMode::House => "Drag the house's footprint: a new building in the chosen look, its door in the middle of the front, windows along the walls. Dragged against another house it becomes a wing of that one: an L-shaped house under one roof. Round: a tower in the ellipse inside the rectangle, under a cone or a dome.",
             BuildMode::Roof => "A roof alone over walls you built, in the look of the chosen building, as high as the walls under it. Drag a rectangle, or mark its tiles (paint them, or click inside a room of walls) and Build roof: any shape, joined into one roof. In play it fades out in front of the hero like anything else.",
-            BuildMode::Doors => "Click a house's wall: a door or window there. Click a wall piece: a door in its place (it opens in play), a window on its face, or a gap. Right-click a house's door or window, a door in a wall or a window on one to take it away.",
+            BuildMode::Doors => "Click a house's wall: a door or window there (round ones by where round the wall the click is; a round room's door is a doorway, its windows on the inside). Click a wall piece: a door in its place (it opens in play), a window on its face, or a gap. Right-click a house's door or window, a door in a wall or a window on one to take it away.",
         }
     }
 
@@ -66,7 +66,10 @@ pub enum RoofDraw {
     Fill,
 }
 
-const ROOFS: [RoofKind; 4] = [RoofKind::Gable, RoofKind::Hip, RoofKind::Shed, RoofKind::Flat];
+/// The roof kinds the words know: a box roof's four, then a round house's ([`build::ROUND_ROOFS`]).
+const ROOFS: [RoofKind; 6] = [RoofKind::Gable, RoofKind::Hip, RoofKind::Shed, RoofKind::Flat, RoofKind::Cone, RoofKind::Dome];
+/// The kinds the Roof mode offers: a roof alone over a rectangle has corners.
+const BOX_ROOFS: [RoofKind; 4] = [RoofKind::Gable, RoofKind::Hip, RoofKind::Shed, RoofKind::Flat];
 
 pub struct BuildTool {
     pub mode: BuildMode,
@@ -78,6 +81,10 @@ pub struct BuildTool {
     pub all_sides: bool,
     /// Room: a roof over it too.
     pub room_roof: bool,
+    /// Room, House: round (the ellipse inside the dragged rectangle).
+    pub round: bool,
+    /// House, round: its roof (a cone, a dome or flat).
+    pub round_roof: RoofKind,
     /// House, Roof: the building prop whose look a new one takes.
     pub style: String,
     /// House: storeys (1-3).
@@ -102,7 +109,7 @@ pub struct BuildTool {
 
 impl Default for BuildTool {
     fn default() -> BuildTool {
-        BuildTool { mode: BuildMode::Walls, wall: String::new(), floor: String::new(), all_sides: false, room_roof: false, style: String::new(), storeys: 1, roof: RoofKind::Gable, roof_draw: RoofDraw::Rectangle, cells: BTreeSet::new(), put: Put::Door, door: String::new(), window: String::new(), make: false, house: String::new(), house_name: String::new(), house_ground: true, save: false }
+        BuildTool { mode: BuildMode::Walls, wall: String::new(), floor: String::new(), all_sides: false, room_roof: false, round: false, round_roof: RoofKind::Cone, style: String::new(), storeys: 1, roof: RoofKind::Gable, roof_draw: RoofDraw::Rectangle, cells: BTreeSet::new(), put: Put::Door, door: String::new(), window: String::new(), make: false, house: String::new(), house_name: String::new(), house_ground: true, save: false }
     }
 }
 
@@ -171,16 +178,17 @@ impl BuildTool {
         let mut s = format!("{}:{}", self.mode.label(), self.wall).to_lowercase();
         match self.mode {
             BuildMode::Walls => {}
+            BuildMode::Room if self.round => s += &format!(":{}:round", if self.floor.is_empty() { "-" } else { &self.floor }),
             BuildMode::Room => s += &format!(":{}:{}{}", if self.floor.is_empty() { "-" } else { &self.floor }, if self.all_sides { "all" } else { "back" }, if self.room_roof { ":roof" } else { "" }),
-            BuildMode::House => s += &format!(":{}:storeys{}:house={}", self.style, self.storeys, if self.house.is_empty() { "-" } else { &self.house }),
+            BuildMode::House => s += &format!(":{}:storeys{}{}:house={}", self.style, self.storeys, if self.round { format!(":round:{:?}", self.round_roof).to_lowercase() } else { String::new() }, if self.house.is_empty() { "-" } else { &self.house }),
             BuildMode::Roof => s += &format!(":{}:{:?}:{:?}:{}", self.style, self.roof, self.roof_draw, self.cells.len()).to_lowercase(),
             BuildMode::Doors => s += &format!(":{:?}:{}:{}", self.put, self.door, self.window).to_lowercase(),
         }
         s
     }
 
-    /// The script's `mapbuild MODE …`: `walls [WALL]`, `room [WALL|-] [FLOOR|-] [all|back] [roof]`,
-    /// `house [LOOK|-] [STOREYS]`, `roof [LOOK|-] [gable|hip|shed|flat] [rectangle|paint|fill]`,
+    /// The script's `mapbuild MODE …`: `walls [WALL]`, `room [WALL|-] [FLOOR|-] [all|back] [roof] [round]`,
+    /// `house [LOOK|-] [STOREYS] [round] [cone|dome|flat]`, `roof [LOOK|-] [gable|hip|shed|flat] [rectangle|paint|fill]`,
     /// `doors door|window|gap [PROP]`, `make` (the marked tiles' roof), `clear`, `save NAME…`
     /// (the house built last saved as a structure; `save house=PROP NAME…` another one of the map).
     pub fn script(&mut self, args: &[String]) -> Result<(), String> {
@@ -217,19 +225,26 @@ impl BuildTool {
                         self.floor = arg(2).to_string();
                         self.all_sides = has("all");
                         self.room_roof = has("roof");
+                        self.round = has("round");
                     }
                     BuildMode::House => {
                         if !arg(1).is_empty() {
                             self.style = arg(1).to_string();
                         }
                         self.storeys = arg(2).parse().unwrap_or(1).clamp(1, 3);
+                        self.round = has("round");
+                        if let Some(k) = build::ROUND_ROOFS.into_iter().find(|k| has(&format!("{k:?}"))) {
+                            self.round_roof = k;
+                        }
                     }
                     BuildMode::Roof => {
                         if !arg(1).is_empty() {
                             self.style = arg(1).to_string();
                         }
-                        if let Some(k) = ROOFS.into_iter().find(|k| has(&format!("{k:?}"))) {
+                        if let Some(k) = BOX_ROOFS.into_iter().find(|k| has(&format!("{k:?}"))) {
                             self.roof = k;
+                        } else if let Some(k) = ROOFS.into_iter().find(|k| has(&format!("{k:?}"))) {
+                            return Err(format!("a roof alone is {}: a {k:?} roof is a round house's (house LOOK round {k:?})", BOX_ROOFS.map(|k| format!("{k:?}")).join(", ")).to_lowercase());
                         }
                         self.roof_draw = if has("paint") {
                             RoofDraw::Paint
@@ -342,8 +357,11 @@ impl BuildTool {
                 list(ui, p, "Wall", &walls, &mut self.wall, true);
             }
             BuildMode::Room => {
-                ui.checkbox(&mut self.all_sides, "Walls on all four sides").on_hover_text("Off: only the back walls (north and west), open to the viewer");
-                ui.checkbox(&mut self.room_roof, "With a roof").on_hover_text("A roof over the room, in the look and of the kind chosen in the Roof mode");
+                ui.checkbox(&mut self.round, "Round").on_hover_text("The floor painted in the ellipse inside the dragged rectangle, and with a wall a round room standing on it: a ring of the wall's look, as high as its block, with a doorway to the south (a round room has no roof)");
+                if !self.round {
+                    ui.checkbox(&mut self.all_sides, "Walls on all four sides").on_hover_text("Off: only the back walls (north and west), open to the viewer");
+                    ui.checkbox(&mut self.room_roof, "With a roof").on_hover_text("A roof over the room, in the look and of the kind chosen in the Roof mode");
+                }
                 let materials = p.lists.iter().find(|(k, _)| *k == RefKind::Material).map(|(_, l)| l.as_slice()).unwrap_or(&[]);
                 let shown = match materials.iter().find(|(id, _)| *id == self.floor) {
                     Some((id, label)) => if label.is_empty() { id.clone() } else { label.clone() },
@@ -363,6 +381,15 @@ impl BuildTool {
                     ui.label("Storeys");
                     for n in 1..=3u8 {
                         ui.selectable_value(&mut self.storeys, n, n.to_string());
+                    }
+                });
+                ui.horizontal_wrapped(|ui| {
+                    ui.checkbox(&mut self.round, "Round").on_hover_text("A round house, a tower: its walls on the ellipse inside the dragged rectangle, its door to the south, windows round it; never joined to another house");
+                    if self.round {
+                        ui.label("Roof");
+                        for k in build::ROUND_ROOFS {
+                            ui.selectable_value(&mut self.round_roof, k, format!("{k:?}"));
+                        }
                     }
                 });
                 let looks = rows(p, &offered_look);
@@ -396,7 +423,7 @@ impl BuildTool {
                 }
                 ui.horizontal_wrapped(|ui| {
                     ui.label("Kind");
-                    for k in ROOFS {
+                    for k in BOX_ROOFS {
                         ui.selectable_value(&mut self.roof, k, format!("{k:?}"));
                     }
                 });
@@ -458,12 +485,12 @@ mod ui_tests {
     #[test]
     fn a_new_game_takes_a_house_look_from_the_library_in_the_panel() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-looks-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-looks-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(!ws.project.db.props.iter().any(build::is_house));
         ws.open_map("start");
         assert!(ws.build_house(gfx::prelude::Rect::new(64.0, 64.0, 96.0, 96.0), "", 1).unwrap_err().contains("Built like"), "the refusal says where to pick one");
@@ -491,6 +518,60 @@ mod ui_tests {
         h.run();
         assert!(h.query_all_by_label("This project has none yet.").next().is_none());
         assert!(h.query_all_by_label("Take Stone house from the asset library").next().is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The Room and House modes' *Round* switch: a round room leaves out the square room's
+    /// choices (all four walls, a roof); a round house offers its roofs (a cone at first, a dome,
+    /// flat). The script's words set the same, and the status line says it.
+    #[test]
+    fn the_round_switch_makes_rooms_and_houses_round() {
+        let dir = std::env::temp_dir().join(format!("rustpg-build-round-ui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.open_map("start");
+        let tool = BuildTool { mode: BuildMode::Room, ..Default::default() };
+        let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                s.tool.panel(ui, &mut parts);
+            },
+            State { ws, tool, thumbs: Thumbs::default(), link: None },
+        );
+        h.run();
+        h.get_by_label("Walls on all four sides");
+        h.get_by_label("Round").click();
+        h.run();
+        assert!(h.state().tool.round);
+        assert!(h.query_all_by_label("Walls on all four sides").next().is_none() && h.query_all_by_label("With a roof").next().is_none());
+        assert!(h.state().tool.status().ends_with(":-:round"), "{}", h.state().tool.status());
+        // The House mode keeps the switch; round, its roofs are offered.
+        h.state_mut().tool.round = false;
+        h.state_mut().tool.mode = BuildMode::House;
+        h.run();
+        assert!(h.query_all_by_label("Dome").next().is_none());
+        h.get_by_label("Round").click();
+        h.run();
+        assert_eq!(h.state().tool.round_roof, RoofKind::Cone);
+        h.get_by_label("Dome").click();
+        h.run();
+        let s = h.state().tool.status();
+        assert!(h.state().tool.round && h.state().tool.round_roof == RoofKind::Dome && s.contains(":storeys1:round:dome:"), "{s}");
+        // The Roof mode offers only the box roofs.
+        h.state_mut().tool.mode = BuildMode::Roof;
+        h.run();
+        assert!(h.query_all_by_label("Gable").next().is_some() && h.query_all_by_label("Cone").next().is_none());
+        // The script's words.
+        let mut t = BuildTool::default();
+        t.script(&["house".into(), "-".into(), "2".into(), "round".into(), "flat".into()]).unwrap();
+        assert!(t.round && t.round_roof == RoofKind::Flat && t.storeys == 2);
+        t.script(&["room".into(), "-".into(), "-".into(), "round".into()]).unwrap();
+        assert!(t.round && t.mode == BuildMode::Room);
+        t.script(&["house".into()]).unwrap();
+        assert!(!t.round);
+        assert!(t.script(&["roof".into(), "-".into(), "cone".into()]).unwrap_err().contains("round house"));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

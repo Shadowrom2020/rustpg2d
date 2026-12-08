@@ -308,7 +308,7 @@ impl Game {
 
     /// A "!" over each character with a quest to offer (screen space; `cam` = the world camera).
     pub(super) fn draw_offer_marks(&self, cam: &Camera2D) {
-        if !self.settings.quest_markers || self.on_title() || self.cutscene_active() || self.runner.busy() {
+        if !self.quest_marks_shown() || self.runner.busy() {
             return;
         }
         let t = get_time() as f32;
@@ -318,7 +318,7 @@ impl Game {
             let look = self.look(&e.appearance);
             let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance);
             let _ = cam;
-            let p = self.view().above(e.body.pos, h + ts * 0.25);
+            let p = self.above(e.body.pos, h + ts * 0.25);
             let bob = (t * 3.0 + k as f32).sin() * 3.0;
             let (x, y) = (p.x - 5.0, p.y - 2.0 + bob);
             let gold = Color::new(1.0, 0.82, 0.25, 1.0);

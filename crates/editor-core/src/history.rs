@@ -8,9 +8,9 @@
 
 use std::path::PathBuf;
 
-use rustpg2d_engine::defs::Database;
-use rustpg2d_engine::project::ProjectConfig;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::Database;
+use rustpg_engine::project::ProjectConfig;
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -180,7 +180,7 @@ pub enum Extra {
 #[derive(Clone, Debug, Default)]
 pub struct Written {
     pub files: Vec<(PathBuf, Option<Vec<u8>>)>,
-    pub docs: Vec<(String, Box<rustpg2d_engine::map::Map>, bool)>,
+    pub docs: Vec<(String, Box<rustpg_engine::map::Map>, bool)>,
 }
 
 impl PartialEq for Written {
@@ -450,15 +450,15 @@ impl Workspace {
 
 /// The definitions whose files the editor loads as images and sounds (materials: only their
 /// textures; edges and the rest are read while drawing).
-type AssetDefs = (Vec<(String, String)>, Vec<rustpg2d_engine::defs::SheetDef>, Vec<rustpg2d_engine::defs::SoundDef>);
+type AssetDefs = (Vec<(String, String)>, Vec<rustpg_engine::defs::SheetDef>, Vec<rustpg_engine::defs::SoundDef>);
 fn asset_defs(db: &Database) -> AssetDefs {
-    (db.materials.iter().map(|m| (m.id.clone(), m.texture.clone())).collect(), db.sheets.clone(), db.sounds.clone())
+    (db.materials.iter().map(|m| (m.id.clone(), [&m.texture, &m.second_texture, &m.detail].map(|f| f.as_str()).join("\n"))).collect(), db.sheets.clone(), db.sounds.clone())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::defs::ItemDef;
+    use rustpg_engine::defs::ItemDef;
 
     fn db_with(name: &str) -> Database {
         Database { items: vec![ItemDef { id: "potion".into(), name: name.into(), ..Default::default() }], ..Default::default() }

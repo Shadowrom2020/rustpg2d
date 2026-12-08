@@ -15,8 +15,8 @@ use eframe::egui_wgpu::RenderState;
 use editor_core::libfilter::{LibQuery, Offer};
 use editor_core::library::{LibAsset, LibDetail};
 use editor_core::Workspace;
-use rustpg2d_engine::library::{AssetRef, KINDS};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::library::{AssetRef, KINDS};
+use rustpg_engine::refactor::RefKind;
 
 #[derive(Default)]
 pub struct LibraryPage {
@@ -190,7 +190,7 @@ impl LibPictures {
     /// The large picture: a figure or a prop's 3D model turns (a facing a second, idling),
     /// anything else as in the list.
     fn large(&mut self, main: &Workspace, rs: &RenderState, kind: RefKind, id: &str, time: f32) -> Option<crate::thumbs::Thumb> {
-        use rustpg2d_engine::entity::Facing;
+        use rustpg_engine::entity::Facing;
         let turns = main.lib.lib.as_ref().and_then(|l| turning_look(&l.db, kind, id)).is_some();
         if !turns {
             return self.of(main, rs, kind, id);
@@ -200,8 +200,8 @@ impl LibPictures {
         // (An item's model as it lies on the ground: made when first posed, no model of its own.)
         let look = if kind == RefKind::Item { look } else { l.0.assets.models.look_of(&look) };
         let facing = [Facing::Down, Facing::Right, Facing::Up, Facing::Left][(time as usize) % 4];
-        let gear = rustpg2d_engine::render::model::Gear::default();
-        let req = rustpg2d_engine::render::model::PoseReq { look: &look, gear: &gear, anim: "idle", time, once: false, facing, turn: 0, bust: false };
+        let gear = rustpg_engine::render::model::Gear::default();
+        let req = rustpg_engine::render::model::PoseReq { look: &look, gear: &gear, anim: "idle", time, once: false, facing, turn: 0, bust: false };
         let posed = l.1.pose(&l.0, rs, &req).map(|p| p.thumb);
         // (An item whose model didn't load: its icon.)
         if posed.is_none() && kind == RefKind::Item {
@@ -214,8 +214,8 @@ impl LibPictures {
 /// The look the Library tab's large picture turns for library asset `kind` `id`: a character's,
 /// a 3D model, a race's first body, a prop's 3D model (its first state's), an item's 3D model as it
 /// lies on the ground; None for what stands still (pictures, items without a model, sounds…).
-fn turning_look(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -> Option<rustpg2d_engine::defs::Appearance> {
-    use rustpg2d_engine::defs::Appearance;
+fn turning_look(db: &rustpg_engine::defs::Database, kind: RefKind, id: &str) -> Option<rustpg_engine::defs::Appearance> {
+    use rustpg_engine::defs::Appearance;
     let model = match kind {
         RefKind::Character => return Some(db.character(id)?.appearance.clone()),
         RefKind::Model => id.to_string(),
@@ -226,7 +226,7 @@ fn turning_look(db: &rustpg2d_engine::defs::Database, kind: RefKind, id: &str) -
         RefKind::Prop => db.prop(id)?.model_at(0).to_string(),
         RefKind::Item => {
             db.item(id)?.model.as_ref()?;
-            rustpg2d_engine::render::model::lying_id(id)
+            rustpg_engine::render::model::lying_id(id)
         }
         _ => return None,
     };
@@ -291,7 +291,7 @@ impl LibraryPage {
         if std::mem::take(&mut ws.lib.tex_dirty) || self.list.is_none() {
             let started = std::time::Instant::now();
             let list = ws.library_assets();
-            if std::env::var_os("RUSTPG2D_PERF").is_some() {
+            if std::env::var_os("RUSTPG_PERF").is_some() {
                 eprintln!("[perf] library: {} assets read with their filters' values in {} ms", list.len(), started.elapsed().as_millis());
             }
             self.choices = Choices::of(&list);
@@ -934,13 +934,13 @@ mod ui_tests {
     /// looked at in the window.)
     #[test]
     fn a_props_model_turns_in_the_detail_as_figures_do() {
-        use rustpg2d_engine::defs::{CharacterDef, Database, ItemDef, ModelDef, PropDef};
+        use rustpg_engine::defs::{CharacterDef, Database, ItemDef, ModelDef, PropDef};
         let mut db = Database::default();
         db.props.push(PropDef { model: "chest_3d".into(), ..PropDef::fresh("chest") });
         db.props.push(PropDef::fresh("sign"));
         db.props.push(PropDef { building: Some(Default::default()), ..PropDef::fresh("hut") });
         db.items.push(ItemDef::fresh("sword"));
-        db.items.push(ItemDef { model: Some(rustpg2d_engine::defs::ItemModel::new("models/axe.glb")), ..ItemDef::fresh("axe") });
+        db.items.push(ItemDef { model: Some(rustpg_engine::defs::ItemModel::new("models/axe.glb")), ..ItemDef::fresh("axe") });
         db.models.push(ModelDef::new("body", "models/body.glb"));
         let mut hero = CharacterDef::fresh("hero");
         hero.appearance.model = "body".into();
@@ -948,10 +948,10 @@ mod ui_tests {
         db.reindex();
         let model = |k, id| turning_look(&db, k, id).map(|a| a.model);
         assert_eq!(model(RefKind::Prop, "chest").as_deref(), Some("chest_3d"));
-        assert_eq!(model(RefKind::Prop, "hut"), Some(rustpg2d_engine::building::model_id("hut")));
+        assert_eq!(model(RefKind::Prop, "hut"), Some(rustpg_engine::building::model_id("hut")));
         assert_eq!(model(RefKind::Character, "hero").as_deref(), Some("body"));
         assert_eq!(model(RefKind::Model, "body").as_deref(), Some("body"));
-        assert_eq!(model(RefKind::Item, "axe"), Some(rustpg2d_engine::render::model::lying_id("axe")));
+        assert_eq!(model(RefKind::Item, "axe"), Some(rustpg_engine::render::model::lying_id("axe")));
         assert_eq!((model(RefKind::Prop, "sign"), model(RefKind::Item, "sword"), model(RefKind::Sound, "x")), (None, None, None));
     }
 
@@ -979,12 +979,12 @@ mod ui_tests {
     #[test]
     fn a_new_one_starts_as_a_library_asset_under_its_own_name() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-new-from-library-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-new-from-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(!ws.project.db.has(RefKind::Character, "owlbear") && ws.project.db.has(RefKind::Prop, "chest"));
         let before = ws.project.db.clone();
         // Looked at before it is taken (the picture *New…* shows of it): the owlbear and what
@@ -1073,17 +1073,17 @@ mod ui_tests {
     #[test]
     fn a_new_project_starts_with_the_basics_of_the_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-new-project-{}", std::process::id())).join("my-game");
+        let dir = std::env::temp_dir().join(format!("rustpg-new-project-{}", std::process::id())).join("my-game");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         let said = ws.start_with_basics("My game").unwrap();
         assert!(said.contains("the hero is the player's character") && said.contains("grass on the map start"), "{said}");
         assert!(!ws.is_dirty(), "everything is saved");
         // Read again from its files: a game that can be played.
-        let made = rustpg2d_engine::project::Project::load(&dir).unwrap();
+        let made = rustpg_engine::project::Project::load(&dir).unwrap();
         assert_eq!((made.config.name.as_str(), made.config.player.as_str()), ("My game", "hero"));
         let hero = made.db.character("hero").expect("a hero");
         assert!(made.db.model(&hero.appearance.model).is_some() && hero.max_hp > 0);
@@ -1091,7 +1091,7 @@ mod ui_tests {
         for (kind, id) in editor_core::library::BASICS {
             assert!(made.db.has(kind, id), "the library's {} {id} is missing in the new project (or gone from the starter library)", kind.name());
         }
-        let map = rustpg2d_engine::map::io::load(&made.map_path("start")).unwrap();
+        let map = rustpg_engine::map::io::load(&made.map_path("start")).unwrap();
         let grass = map.materials.iter().position(|m| m == "grass").expect("grass on the first map") as u8 + 1;
         assert_eq!(map.ground.get(100, 100), grass);
         // What the basics need came along: the hero's clothes, the chest's sounds…
@@ -1108,10 +1108,10 @@ mod ui_tests {
             state: NewAsset,
             asked: Vec<(RefKind, String, std::path::PathBuf)>,
         }
-        let dir = std::env::temp_dir().join(format!("rustpg2d-gallery-file-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-gallery-file-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let picture = dir.join("old_oak-tree.png");
-        std::fs::write(&picture, rustpg2d_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
+        std::fs::write(&picture, rustpg_engine::imageio::Rgba::new(8, 8).encode().unwrap()).unwrap();
         assert!(NewAsset::of_file(&dir.join("notes.txt")).is_none(), "what is no art opens nothing");
         // Dropped, a picture is a prop to be, named after its file.
         let state = NewAsset::of_file(&picture).unwrap();
@@ -1177,14 +1177,14 @@ mod ui_tests {
     #[test]
     fn sending_what_the_library_has_in_another_version_asks_first() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-send-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-send-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         std::fs::create_dir_all(dir.join("library")).unwrap();
         editor_core::files::create_project(&dir.join("library")).unwrap();
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&dir.join("library")).unwrap());
         let chest = (RefKind::Prop, "chest".to_string());
         let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_ui_state(
             |ui, s: &mut State| {
@@ -1237,13 +1237,13 @@ mod ui_tests {
     #[test]
     fn a_library_asset_is_found_ticked_and_added_with_what_it_needs() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
         // (The starter library's own folder stands in for the library: it is only read.)
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(!ws.project.db.has(RefKind::Character, "owlbear"), "the example got an owlbear: pick another library character for this test");
         let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_ui_state(
             |ui, s: &mut State| {
@@ -1294,7 +1294,7 @@ mod ui_tests {
     #[test]
     fn all_the_level_3_spells_are_ticked_and_added_as_one_step() {
         use egui_kittest::kittest::NodeT;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-level3-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-level3-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // A small library: spells of levels 1 to 3, one with an icon on a sheet of its own.
         let lib_dir = dir.join("library");
@@ -1302,7 +1302,7 @@ mod ui_tests {
         {
             let mut lib = Workspace::new(lib_dir.clone(), editor_core::Gpu::No).unwrap();
             std::fs::create_dir_all(lib_dir.join("sprites")).unwrap();
-            std::fs::write(lib_dir.join("sprites/runes.png"), rustpg2d_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+            std::fs::write(lib_dir.join("sprites/runes.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
             lib.make_def(RefKind::Sheet, "Runes", None).unwrap();
             let mut sheet = lib.def_value(RefKind::Sheet, "runes").unwrap();
             (sheet["image"], sheet["frame_w"], sheet["frame_h"]) = ("sprites/runes.png".into(), 32.into(), 32.into());
@@ -1320,7 +1320,7 @@ mod ui_tests {
         }
         editor_core::files::create_project(&dir.join("game")).unwrap();
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&lib_dir).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&lib_dir).unwrap());
         ws.history_frame(None);
         let before = ws.project.db.clone();
         let mut h = Harness::builder().with_size(egui::vec2(1300.0, 900.0)).build_ui_state(
@@ -1386,16 +1386,16 @@ mod ui_tests {
     /// of the creator's own is put on and taken off there.
     #[test]
     fn the_library_is_filtered_by_pack_licence_and_tag_and_an_asset_looked_at_closely() {
-        use rustpg2d_engine::packs::PackManifest;
+        use rustpg_engine::packs::PackManifest;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-library-filters-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-library-filters-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         std::fs::create_dir_all(dir.join("library")).unwrap();
         editor_core::files::create_project(&dir.join("library")).unwrap();
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&dir.join("library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&dir.join("library")).unwrap());
         // A pack with the chest (a licence, a credit line, a tag), and the barrel sent from the project: the creator's own.
         // The chest is marked as a placeholder by the pack (the starter's marks travel so).
         let asset_tags = [("prop:chest".to_string(), vec!["placeholder".to_string()])].into_iter().collect();

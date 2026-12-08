@@ -1,5 +1,5 @@
 (
-    name: "R(ust)PG2D starter assets",
+    name: "R(ust)PG starter assets",
     tile_size: 32,
     start_map: "start",
     start_spawn: "start",

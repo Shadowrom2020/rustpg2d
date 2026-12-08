@@ -2,9 +2,9 @@
 //! map, it lists the symbols drawn on it in the symbol picture's order and the player's pin, a
 //! quest's flag once a quest leads somewhere here.
 
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, key_from_name};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, key_from_name};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, frames, until, Scratch};
 

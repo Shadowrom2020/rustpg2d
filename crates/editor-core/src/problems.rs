@@ -5,14 +5,14 @@
 //! (probably unintended) and leads to its place like a search hit. The list is rebuilt when
 //! something is saved (and on *Refresh*); maps that didn't change aren't read again.
 
-use rustpg2d_engine::dialog_codes as dc;
+use rustpg_engine::dialog_codes as dc;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 
-use rustpg2d_engine::defs::{CharacterDef, PropDef};
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::events::Trigger;
-use rustpg2d_engine::map::{Map, ZoneKind};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::{CharacterDef, PropDef};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::events::Trigger;
+use rustpg_engine::map::{Map, ZoneKind};
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 use crate::search::Target;
@@ -172,7 +172,7 @@ impl Problem {
         if let Some(rest) = self.text.strip_prefix("The plugin '").filter(|_| self.text.contains("' needs script API")) {
             let id = rest.split('\'').next().unwrap_or_default().to_string();
             let mut out = vec![QuickFix::PluginOff(id.clone())];
-            if library.iter().any(|(l, api)| *l == id && rustpg2d_engine::plugins::api_fits(api)) {
+            if library.iter().any(|(l, api)| *l == id && rustpg_engine::plugins::api_fits(api)) {
                 out.push(QuickFix::PluginFromLibrary(id));
             }
             return out;
@@ -343,7 +343,7 @@ fn line_offset(src: &str, line: usize) -> usize {
 
 /// What an entity names beyond its definition: its own triggers, loot, shop, look, gear,
 /// portrait, container and lock, as the definitions that hold the same fields see them.
-fn entity_refs(e: &rustpg2d_engine::entity::EntityInstance) -> Vec<(RefKind, String)> {
+fn entity_refs(e: &rustpg_engine::entity::EntityInstance) -> Vec<(RefKind, String)> {
     let mut c = CharacterDef { triggers: e.triggers.clone(), shop: e.shop.clone(), portrait: e.portrait.clone().unwrap_or_default(), ..Default::default() };
     if let Some(l) = &e.loot {
         c.loot = l.clone();
@@ -357,9 +357,9 @@ fn entity_refs(e: &rustpg2d_engine::entity::EntityInstance) -> Vec<(RefKind, Str
     if let Some(inv) = &e.inventory {
         c.inventory = inv.clone();
     }
-    let mut out = rustpg2d_engine::refactor::refs_of_character(&c);
+    let mut out = rustpg_engine::refactor::refs_of_character(&c);
     let p = PropDef { container: e.container.clone(), lock: e.lock.clone(), ..Default::default() };
-    out.extend(rustpg2d_engine::refactor::refs_of_prop(&p));
+    out.extend(rustpg_engine::refactor::refs_of_prop(&p));
     for s in &e.schedule {
         out.push((RefKind::Map, s.map.clone()));
     }
@@ -515,7 +515,7 @@ impl Workspace {
             || match kind {
                 RefKind::Map => self.maps.iter().any(|m| m == id),
                 // A proficiency: an SRD skill, tool, ability or saving throw (or ability:tool).
-                RefKind::Skill => rustpg2d_engine::srd::abilities::is_known_proficiency(id) || rustpg2d_engine::srd::Spec::parse(id, false).is_some(),
+                RefKind::Skill => rustpg_engine::srd::abilities::is_known_proficiency(id) || rustpg_engine::srd::Spec::parse(id, false).is_some(),
                 // (The *Has class* condition also takes a subclass.)
                 RefKind::Class => self.project.db.class(id).is_some() || self.project.db.classes.iter().any(|c| c.subclass(id).is_some()),
                 // (A call node calls a visual script or a text script's function.)
@@ -625,7 +625,7 @@ impl Workspace {
                 continue;
             }
             let mut warnings = Vec::new();
-            let map = match rustpg2d_engine::map::io::load_with(&path, &mut |w| warnings.push(w)) {
+            let map = match rustpg_engine::map::io::load_with(&path, &mut |w| warnings.push(w)) {
                 Ok(m) => Some(m),
                 Err(e) => {
                     warnings.push(crate::project_file::creator_words(&format!("{e:#}")));
@@ -690,7 +690,7 @@ impl Workspace {
                     // A quest's action lists (steps, rewards), checked like triggers.
                     RefKind::Quest => db.quest(&id).map(|q| {
                         let lists = q.steps.iter().flat_map(|s| [&s.on_start, &s.on_done]).chain([&q.rewards.actions]);
-                        lists.map(|a| Trigger { actions: a.clone(), ..Trigger::new(rustpg2d_engine::events::TriggerOn::Interact) }).collect()
+                        lists.map(|a| Trigger { actions: a.clone(), ..Trigger::new(rustpg_engine::events::TriggerOn::Interact) }).collect()
                     }),
                     _ => None,
                 };
@@ -724,6 +724,14 @@ impl Workspace {
                         out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: if f.is_empty() { "has no file".into() } else { format!("its file {f} is missing") }, target: target.clone() });
                     }
                 }
+                // A material's second texture and detail picture.
+                if let Some(m) = db.material(&id).filter(|_| k == RefKind::Material) {
+                    for (what, f) in [("second texture", &m.second_texture), ("detail picture", &m.detail)] {
+                        if !f.is_empty() && !self.project.root.join(f).is_file() {
+                            out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: format!("its {what} {f} is missing"), target: target.clone() });
+                        }
+                    }
+                }
                 if let Some(a) = db.character(&id).filter(|_| k == RefKind::Character).map(|c| &c.appearance) {
                     // Characters are 3D models; without one the mannequin stands in.
                     if !a.model.is_empty() && db.model(&a.model).is_none() {
@@ -752,7 +760,7 @@ impl Workspace {
                     // (Nor is one of the pieces an item is shown as: an item brings its style for
                     // every body, and the project's bodies take theirs.)
                     let figure = |b: &String| db.model(b).is_some_and(|x| x.part.is_none());
-                    let item_style = |p: &rustpg2d_engine::defs::ModelPart| !p.style.is_empty() && db.items.iter().any(|i| i.wear == p.style);
+                    let item_style = |p: &rustpg_engine::defs::ModelPart| !p.style.is_empty() && db.items.iter().any(|i| i.wear == p.style);
                     if let Some(p) = m.part.as_ref().filter(|p| !p.fits.is_empty() && !p.fits.iter().any(figure) && !item_style(p)) {
                         let shown: Vec<&str> = p.fits.iter().take(4).map(String::as_str).collect();
                         let more = if p.fits.len() > 4 { format!(" and {} more", p.fits.len() - 4) } else { String::new() };
@@ -828,6 +836,51 @@ impl Workspace {
         }
     }
 
+    /// Props walked on ([`PropDef::walk_on`]: a pier, a bridge) standing over tiles nobody can walk
+    /// on: drawn, but never stepped onto, since walking stays on the map's tiles.
+    fn deck_problems(&self, name: &str, m: &Map, out: &mut Vec<Problem>) {
+        use rustpg_engine::decks::Deck;
+        let db = &self.project.db;
+        let walked = |id: &str| db.prop(id).filter(|p| p.walk_on.is_some());
+        let mut decks: Vec<(Deck, String, Target)> = Vec::new();
+        for d in &m.decor {
+            if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| walked(id)) {
+                let at = format!("scenery {} at {},{}", p.id, d.x.div_euclid(32), (d.y - 1).div_euclid(32));
+                decks.extend(Deck::of(p, gfx::prelude::vec2(d.x as f32, d.y as f32), d.facing(), d.flip).map(|k| (k, at, Target::Map(name.to_string()))));
+            }
+        }
+        for e in m.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
+            if let Some(p) = walked(&e.def) {
+                let at = format!("object {} at {},{}", p.id, (e.x / 32.0).floor(), ((e.y - 1.0) / 32.0).floor());
+                decks.extend(Deck::of(p, gfx::prelude::vec2(e.x, e.y), e.facing, false).map(|k| (k, at, Target::Entity(name.to_string(), e.uid))));
+            }
+        }
+        if decks.is_empty() {
+            return;
+        }
+        let grids = rustpg_engine::ground::TileGrids::of(m, &db.materials);
+        let ts = 32.0;
+        for (deck, at, target) in decks {
+            let r = deck.rect;
+            // (The tiles whose middles it covers: a bridge whose railings stand on the water beside
+            // its path covers half of those rows.)
+            let inside = |a: f32, lo: f32, len: f32| a > lo + 0.5 && a < lo + len - 0.5;
+            let (x0, y0, x1, y1) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32, ((r.x + r.w) / ts).ceil() as i32, ((r.y + r.h) / ts).ceil() as i32);
+            let tiles = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y)));
+            let under = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h));
+            let blocked = under.filter(|&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
+            if blocked > 0 {
+                out.push(Problem {
+                    severity: Severity::Warning,
+                    area: Area::Maps,
+                    place: format!("map {name}: {at}"),
+                    text: format!("is walked on, but {blocked} of the tiles under it can't be (water, rock, something solid): nobody steps onto it there. Paint them Walkable with the Collision tool (the pier and bridge structures do)"),
+                    target,
+                });
+            }
+        }
+    }
+
     fn map_problems(&self, out: &mut Vec<Problem>) {
         let db = &self.project.db;
         let ts = self.project.config.tile_size as f32;
@@ -872,7 +925,7 @@ impl Workspace {
             refs.extend(m.parallax.iter().map(|l| (RefKind::Sheet, l.sheet.clone())));
             refs.extend([&m.edges.north, &m.edges.south, &m.edges.east, &m.edges.west].into_iter().flatten().map(|l| (RefKind::Map, l.target_map.clone())));
             unknown("settings", &map_target, refs.into_iter().filter(|(_, id)| !id.is_empty()).collect(), out, to);
-            unknown("map triggers", &Target::MapTriggers(name.clone()), rustpg2d_engine::refactor::refs_of_triggers(&m.triggers), out, to);
+            unknown("map triggers", &Target::MapTriggers(name.clone()), rustpg_engine::refactor::refs_of_triggers(&m.triggers), out, to);
             self.trigger_problems(&m.triggers, Area::Maps, &format!("map {name}: map triggers"), &Target::MapTriggers(name.clone()), out);
             for e in &m.entities {
                 let who = if e.name.is_empty() { format!("{} {} at {},{}", e.kind.label().to_lowercase(), e.def, (e.x / ts).floor(), ((e.y - 1.0) / ts).floor()) } else { format!("{} ({})", e.name, e.def) };
@@ -952,7 +1005,7 @@ impl Workspace {
                         if trap.detect_dc <= 0 {
                             out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: place.clone(), text: "the trap can't be found (find DC 0): players never see it coming".into(), target: target.clone() });
                         }
-                        if !trap.damage.is_empty() && rustpg2d_engine::srd::Expr::parse(&trap.damage).is_err() {
+                        if !trap.damage.is_empty() && rustpg_engine::srd::Expr::parse(&trap.damage).is_err() {
                             out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: format!("the trap's damage \"{}\" isn't dice", trap.damage), target: target.clone() });
                         }
                     }
@@ -965,13 +1018,14 @@ impl Workspace {
                     },
                     ZoneKind::Spawn | ZoneKind::Trigger => {}
                 }
-                let mut refs = rustpg2d_engine::refactor::refs_of_triggers(&z.triggers);
+                let mut refs = rustpg_engine::refactor::refs_of_triggers(&z.triggers);
                 if let Some(l) = &z.loot {
                     refs.extend(l.iter().map(|e| (RefKind::Item, e.item.clone())));
                 }
                 unknown(&who, &target, refs, out, to);
                 self.trigger_problems(&z.triggers, Area::Maps, &place, &target, out);
             }
+            self.deck_problems(name, m, out);
         }
         // Maps the definitions' triggers and the scripts name can be reached from anywhere.
         // (A world map's own places are reached only when something opens it.)
@@ -988,10 +1042,10 @@ impl Workspace {
         }
         for f in self.project.script_files() {
             let Ok(src) = std::fs::read_to_string(&f) else { continue };
-            for (a, k) in rustpg2d_engine::script_refs::id_refs(&src) {
+            for (a, k) in rustpg_engine::script_refs::id_refs(&src) {
                 match k {
-                    rustpg2d_engine::script_refs::IdKind::Map => drop(from_anywhere.insert(a.value)),
-                    rustpg2d_engine::script_refs::IdKind::WorldMap => from_anywhere.extend(place_maps(&a.value)),
+                    rustpg_engine::script_refs::IdKind::Map => drop(from_anywhere.insert(a.value)),
+                    rustpg_engine::script_refs::IdKind::WorldMap => from_anywhere.extend(place_maps(&a.value)),
                     _ => {}
                 }
             }
@@ -1074,7 +1128,7 @@ impl Workspace {
     /// What drawing a world map can get wrong: two places or routes with one id, a place or a
     /// route's point off the picture, two places on one spot (one hides the other on the travel
     /// screen), a place no route reaches that nothing names either (the party never gets there).
-    fn document_problems(&self, w: &rustpg2d_engine::worldmaps::WorldMapDef, say: &mut impl FnMut(Severity, String)) {
+    fn document_problems(&self, w: &rustpg_engine::worldmaps::WorldMapDef, say: &mut impl FnMut(Severity, String)) {
         let (mut places, mut routes) = (BTreeSet::new(), BTreeSet::new());
         for p in &w.places {
             if !places.insert(p.id.as_str()) {
@@ -1151,7 +1205,7 @@ impl Workspace {
     /// that meet monsters with nowhere to fight them, events that run nothing or a script function
     /// the project lacks. (Missing maps, characters and common events are said by the definition's
     /// own references.)
-    fn road_problems(&self, w: &rustpg2d_engine::worldmaps::WorldMapDef, say: &mut impl FnMut(Severity, String)) {
+    fn road_problems(&self, w: &rustpg_engine::worldmaps::WorldMapDef, say: &mut impl FnMut(Severity, String)) {
         let mut seen = BTreeSet::new();
         for t in &w.terrains {
             let name = if t.terrain.is_empty() { "the fallback terrain".to_string() } else { format!("the terrain \"{}\"", t.terrain) };
@@ -1169,7 +1223,7 @@ impl Workspace {
                 say(Severity::Error, format!("{name}: battle map {} has no {which} for the party", t.battle_map));
             }
             // (A fight takes in who stands within 12 tiles of the hero when it starts.)
-            let near = |z: &rustpg2d_engine::map::Zone, s: &rustpg2d_engine::map::Zone| {
+            let near = |z: &rustpg_engine::map::Zone, s: &rustpg_engine::map::Zone| {
                 let (sx, sy) = (s.x as f32 + s.w as f32 / 2.0, s.y as f32 + s.h as f32 / 2.0);
                 (z.y..z.y + z.h).any(|y| (z.x..z.x + z.w).any(|x| (x as f32 + 0.5 - sx).hypot(y as f32 + 0.5 - sy) < 11.0))
             };
@@ -1207,9 +1261,9 @@ impl Workspace {
     /// What the visual scripts' nodes get wrong (their Rhai is a stub until it's fixed).
     fn visual_script_problems(&self, out: &mut Vec<Problem>) {
         let db = &self.project.db;
-        let cat = rustpg2d_engine::visual::Catalog { visual: &db.visual_scripts, text_fns: self.project.text_script_functions() };
+        let cat = rustpg_engine::visual::Catalog { visual: &db.visual_scripts, text_fns: self.project.text_script_functions() };
         for vs in &db.visual_scripts {
-            for p in rustpg2d_engine::visual::function_code(vs, &cat).1 {
+            for p in rustpg_engine::visual::function_code(vs, &cat).1 {
                 let node = p.node.and_then(|n| vs.node(n)).map_or(String::new(), |n| format!(", node {}", cat.title(n)));
                 out.push(Problem { severity: Severity::Error, area: Area::Scripts, place: format!("visual script {}{node}", vs.id), text: format!("{} (the function does nothing until it's fixed)", p.text), target: Target::Def(RefKind::VisualScript, vs.id.clone()) });
             }
@@ -1221,26 +1275,26 @@ impl Workspace {
         for f in self.project.script_files() {
             let Ok(src) = std::fs::read_to_string(&f) else { continue };
             let file = f.file_name().unwrap_or_default().to_string_lossy().to_string();
-            for func in rustpg2d_engine::script_refs::functions(&src) {
+            for func in rustpg_engine::script_refs::functions(&src) {
                 if let Some(other) = seen.insert(func.name.clone(), file.clone()) {
                     let at = src.find(&format!("fn {}", func.name)).map_or(0, |b| src[..b].chars().count());
                     out.push(Problem { severity: Severity::Warning, area: Area::Scripts, place: file.clone(), text: format!("function {}() is also defined in {other} (one of them is ignored)", func.name), target: Target::Script(f.clone(), at) });
                 }
             }
             // Function names passed as strings (then_call("f"), a window button's run: "f").
-            for a in rustpg2d_engine::script_refs::function_refs(&src) {
+            for a in rustpg_engine::script_refs::function_refs(&src) {
                 if !self.refs.functions.contains(&a.value) {
                     let at = src[..a.span.0.min(src.len())].chars().count();
                     out.push(Problem { severity: Severity::Error, area: Area::Scripts, place: format!("{file}:{}", a.line), text: format!("{}(): there is no script function {}()", a.func, a.value), target: Target::Script(f.clone(), at) });
                 }
             }
-            for issue in rustpg2d_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
+            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
                 let at = src[..issue.span.0.min(src.len())].chars().count();
                 let severity = if issue.warning { Severity::Warning } else { Severity::Error };
                 out.push(Problem { severity, area: Area::Scripts, place: format!("{file}:{}", issue.line), text: issue.message, target: Target::Script(f.clone(), at) });
             }
         }
-        let mut host = rustpg2d_engine::script::ScriptHost::new();
+        let mut host = rustpg_engine::script::ScriptHost::new();
         host.load_dir(&self.project.scripts_dir());
         for e in &host.errors {
             let (file, msg) = e.split_once(": ").unwrap_or(("scripts", e.as_str()));
@@ -1253,8 +1307,8 @@ impl Workspace {
 
     /// The characters of `texts` that neither the project's fonts (every role's, the fallbacks)
     /// nor the built-in font have.
-    fn uncovered<'t>(fonts: &[rustpg2d_engine::fonts::Coverage], texts: impl Iterator<Item = &'t String>) -> std::collections::BTreeSet<char> {
-        use rustpg2d_engine::fonts::{builtin_covers, invisible};
+    fn uncovered<'t>(fonts: &[rustpg_engine::fonts::Coverage], texts: impl Iterator<Item = &'t String>) -> std::collections::BTreeSet<char> {
+        use rustpg_engine::fonts::{builtin_covers, invisible};
         texts.flat_map(|t| t.chars()).filter(|&c| !builtin_covers(c) && !invisible(c) && !fonts.iter().any(|f| f.has(c))).collect()
     }
 
@@ -1297,7 +1351,7 @@ impl Workspace {
 
     /// The title screen's map, pictures and music, and both menus' entries.
     fn menu_problems(&self, out: &mut Vec<Problem>) {
-        use rustpg2d_engine::menus::{MenuEntry, TitleBackground};
+        use rustpg_engine::menus::{MenuEntry, TitleBackground};
         let c = &self.project.config;
         let mut bad = |text: String, severity: Severity| out.push(Problem { severity, area: Area::Project, place: "Project › Title screen".into(), text, target: Target::Project });
         match &c.title.background {
@@ -1330,7 +1384,7 @@ impl Workspace {
         // Script hooks: a hook the engine calls, a function that exists.
         for h in &c.hooks {
             let place = "Project › Script hooks".to_string();
-            if !rustpg2d_engine::hooks::known(&h.hook) {
+            if !rustpg_engine::hooks::known(&h.hook) {
                 out.push(Problem { severity: Severity::Warning, area: Area::Project, place: place.clone(), text: format!("\"{}\" isn't a hook the engine calls (its function never runs)", h.hook), target: Target::Project });
             }
             if h.function.is_empty() {
@@ -1342,15 +1396,15 @@ impl Workspace {
     }
 
     fn translation_problems(&self, out: &mut Vec<Problem>) {
-        let fonts: Vec<rustpg2d_engine::fonts::Coverage> = self
+        let fonts: Vec<rustpg_engine::fonts::Coverage> = self
             .project
             .config
             .fonts
             .ids()
             .filter_map(|id| self.project.db.font(id))
-            .filter_map(|d| std::fs::read(self.project.root.join(&d.file)).ok().and_then(|b| rustpg2d_engine::fonts::Coverage::of(&b)))
+            .filter_map(|d| std::fs::read(self.project.root.join(&d.file)).ok().and_then(|b| rustpg_engine::fonts::Coverage::of(&b)))
             .collect();
-        let own = rustpg2d_engine::lang::content_texts(&self.project);
+        let own = rustpg_engine::lang::content_texts(&self.project);
         Self::glyph_problem(&self.project.config.language, "project texts".into(), Self::uncovered(&fonts, own.iter()), out);
         self.code_problems(&own, out);
         let dir = self.project.root.join("lang");
@@ -1358,14 +1412,14 @@ impl Workspace {
         let mut codes: Vec<String> = entries.flatten().filter_map(|e| e.path().file_name()?.to_str()?.strip_suffix(".ron").map(str::to_string)).collect();
         codes.sort();
         for code in codes {
-            let existing = rustpg2d_engine::lang::load_file(&self.project.root, &code);
+            let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
             if existing.is_none() {
                 out.push(Problem { severity: Severity::Error, area: Area::Translations, place: format!("lang/{code}.ron"), text: "can't be read".into(), target: Target::Project });
                 continue;
             }
-            let (file, unused) = rustpg2d_engine::lang::template(&self.project, &code, existing);
+            let (file, unused) = rustpg_engine::lang::template(&self.project, &code, existing);
             // (With the engine's built-in runtime texts of the language: menus, HUD, windows.)
-            let builtin = rustpg2d_engine::lang::builtin_ui(&code);
+            let builtin = rustpg_engine::lang::builtin_ui(&code);
             Self::glyph_problem(&code, format!("lang/{code}.ron"), Self::uncovered(&fonts, file.texts.values().chain(file.ui.values()).chain(builtin.values()).chain(std::iter::once(&file.name))), out);
             let dropped: Vec<&String> = file.texts.iter().filter(|(k, v)| !v.is_empty() && dc::written_codes(k) != dc::written_codes(v)).map(|(k, _)| k).collect();
             if !dropped.is_empty() {
@@ -1385,10 +1439,10 @@ impl Workspace {
         }
     }
 
-    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg2d_engine::release::Check) {
+    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg_engine::release::Check) {
         // SRD content wants its attribution in the credits (the licence, CC BY 4.0).
         if !self.project.config.srd {
-            let srd = rustpg2d_engine::srd::rules::srd_content(&self.project.db);
+            let srd = rustpg_engine::srd::rules::srd_content(&self.project.db);
             if !srd.is_empty() {
                 let more = if srd.len() > 3 { format!(" and {} more", srd.len() - 3) } else { String::new() };
                 out.push(Problem {
@@ -1418,17 +1472,17 @@ impl Workspace {
             }
         }
         // The enabled plugins' hooks, menu entries and keys run functions that must exist.
-        for (id, d) in rustpg2d_engine::plugins::enabled(&self.project).0 {
+        for (id, d) in rustpg_engine::plugins::enabled(&self.project).0 {
             let place = format!("plugin {id}");
             let functions = d.hooks.iter().map(|h| h.function.as_str()).chain(d.title_entries.iter().chain(&d.pause_entries).filter_map(|e| match e {
-                rustpg2d_engine::menus::MenuEntry::Custom { function, .. } => Some(function.as_str()),
+                rustpg_engine::menus::MenuEntry::Custom { function, .. } => Some(function.as_str()),
                 _ => None,
             }));
             let functions = functions.chain(d.keys.iter().map(|k| k.function.as_str()));
             for f in functions.filter(|f| !f.is_empty() && !self.refs.functions.iter().any(|x| x == f)) {
                 out.push(Problem { severity: Severity::Error, area: Area::Project, place: place.clone(), text: format!("runs the script function \"{f}\", which neither the project nor its plugins have"), target: Target::Project });
             }
-            for h in d.hooks.iter().filter(|h| !rustpg2d_engine::hooks::known(&h.hook)) {
+            for h in d.hooks.iter().filter(|h| !rustpg_engine::hooks::known(&h.hook)) {
                 out.push(Problem { severity: Severity::Warning, area: Area::Project, place: place.clone(), text: format!("\"{}\" isn't a hook the engine calls", h.hook), target: Target::Project });
             }
         }
@@ -1468,8 +1522,8 @@ mod tests {
 
     #[test]
     fn an_entitys_own_fields_are_checked() {
-        let mut e: rustpg2d_engine::entity::EntityInstance = serde_json::from_value(serde_json::json!({ "uid": 1, "kind": "Character", "def": "guard", "x": 16.0, "y": 32.0, "facing": "Down" })).unwrap();
-        e.loot = Some(vec![rustpg2d_engine::defs::LootEntry { item: "ghost_coin".into(), chance: 100.0, min: 1, max: 1 }]);
+        let mut e: rustpg_engine::entity::EntityInstance = serde_json::from_value(serde_json::json!({ "uid": 1, "kind": "Character", "def": "guard", "x": 16.0, "y": 32.0, "facing": "Down" })).unwrap();
+        e.loot = Some(vec![rustpg_engine::defs::LootEntry { item: "ghost_coin".into(), chance: 100.0, min: 1, max: 1 }]);
         e.schedule.push(ron::from_str("(hour: 9.0, x: 1, y: 1, map: \"nowhere\")").unwrap());
         let refs = entity_refs(&e);
         assert!(refs.contains(&(RefKind::Item, "ghost_coin".into())), "{refs:?}");
@@ -1502,11 +1556,11 @@ mod tests {
     #[test]
     fn a_new_game_with_the_basics_checks_with_nothing_to_say() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-basics-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-basics-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         ws.start_with_basics("First").unwrap();
         ws.refresh_refs();
         ws.refresh_problems();
@@ -1544,7 +1598,7 @@ mod tests {
         let none = said(&mut ws);
         assert!(none.len() == 1 && none[0].contains("no Class and no Stat block"), "{none:?}");
         let hero = ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap();
-        hero.class = Some(rustpg2d_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
+        hero.class = Some(rustpg_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
         let no_block = said(&mut ws);
         assert!(no_block.len() == 1 && no_block[0].contains("no Stat block"), "{no_block:?}");
         ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().stats = Some(Default::default());
@@ -1553,7 +1607,7 @@ mod tests {
 
     #[test]
     fn a_problem_is_found_at_its_field() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-field-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-field-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1590,7 +1644,7 @@ mod tests {
 
     #[test]
     fn items_props_and_characters_nothing_places_or_names_are_unused() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-unused-things-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-unused-things-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1609,7 +1663,7 @@ mod tests {
         std::fs::write(ws.project.scripts_dir().join("main.rhai"), "fn gift() {\n    give_item(\"scripted\", 1);\n}\n").unwrap();
         ws.open_map("start");
         let ts = ws.ts();
-        ws.place_entity(rustpg2d_engine::entity::EntityKind::Item, "placed", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap();
+        ws.place_entity(rustpg_engine::entity::EntityKind::Item, "placed", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap();
         let unused = ws.unused_placeables();
         let has = |k: RefKind, id: &str| unused.contains(&(k, id.to_string()));
         assert!(has(RefKind::Item, "lonely") && has(RefKind::Prop, "old_crate") && has(RefKind::Character, "hermit"), "{unused:?}");
@@ -1621,12 +1675,12 @@ mod tests {
     #[test]
     fn a_broken_reference_is_fixed_by_making_what_is_missing_or_taking_it_from_the_library() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-fix-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-fix-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         // A recipe that makes a thing that isn't there, from another that isn't there.
         ws.make_def(RefKind::Recipe, "Stew", None).unwrap();
         let mut value = ws.def_value(RefKind::Recipe, "stew").unwrap();
@@ -1657,11 +1711,11 @@ mod tests {
         // the definitions, on the map and in a script.
         ws.open_map("start");
         let ts = ws.ts();
-        ws.place_entity(rustpg2d_engine::entity::EntityKind::Item, "moon_stew", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap_or_default();
+        ws.place_entity(rustpg_engine::entity::EntityKind::Item, "moon_stew", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap_or_default();
         if let Some(doc) = ws.doc.as_mut() {
             // (Placed by hand where the editor refuses what doesn't exist.)
             if !doc.map.entities.iter().any(|e| e.def == "moon_stew") {
-                let mut e: rustpg2d_engine::entity::EntityInstance = serde_json::from_value(serde_json::json!({ "uid": 900, "kind": "Item", "def": "moon_stew", "x": 112.0, "y": 112.0, "facing": "Down" })).unwrap();
+                let mut e: rustpg_engine::entity::EntityInstance = serde_json::from_value(serde_json::json!({ "uid": 900, "kind": "Item", "def": "moon_stew", "x": 112.0, "y": 112.0, "facing": "Down" })).unwrap();
                 e.uid = 900;
                 doc.map.entities.push(e);
                 doc.mark_changed();
@@ -1685,7 +1739,7 @@ mod tests {
         assert!(said.contains("(written to the project)"), "{said}");
         // It was written at once, and undo writes it all back: the definitions, the map, the script.
         let on_disk = |ws: &Workspace| {
-            let recipe = rustpg2d_engine::project::Project::load(&ws.project.root).unwrap().db.recipe("stew").unwrap().result.clone();
+            let recipe = rustpg_engine::project::Project::load(&ws.project.root).unwrap().db.recipe("stew").unwrap().result.clone();
             let map = ws.project.load_map("start").unwrap().entities.iter().any(|e| e.def == "moon_stew");
             let script = std::fs::read_to_string(ws.project.scripts_dir().join("main.rhai")).unwrap().contains("moon_stew");
             (recipe, map, script)
@@ -1709,14 +1763,14 @@ mod tests {
 
     #[test]
     fn a_missing_spawn_point_and_a_plugin_too_new_are_fixed_in_one_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-quick-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-quick-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         ws.project.config.start_spawn = "harbour".into();
-        rustpg2d_engine::plugins::write_def(&dir, "future", &rustpg2d_engine::plugins::PluginDef { name: "Future".into(), version: "2.0".into(), api: "99.0".into(), ..Default::default() }).unwrap();
-        ws.project.config.plugins.push(rustpg2d_engine::plugins::PluginRef { id: "future".into(), enabled: true, parameters: Default::default(), keys: Default::default() });
+        rustpg_engine::plugins::write_def(&dir, "future", &rustpg_engine::plugins::PluginDef { name: "Future".into(), version: "2.0".into(), api: "99.0".into(), ..Default::default() }).unwrap();
+        ws.project.config.plugins.push(rustpg_engine::plugins::PluginRef { id: "future".into(), enabled: true, parameters: Default::default(), keys: Default::default() });
         ws.refresh_problems();
         let fixes = |ws: &Workspace, lib: &[(String, String)]| ws.problems.list.iter().flat_map(|p| p.quick_fixes(lib)).collect::<Vec<_>>();
         assert_eq!(fixes(&ws, &[]), vec![QuickFix::PluginOff("future".into()), QuickFix::SpawnPoint], "errors first");
@@ -1732,7 +1786,7 @@ mod tests {
 
     #[test]
     fn the_player_character_and_the_start_map_are_chosen_from_the_list() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-choose-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-choose-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1761,7 +1815,7 @@ mod tests {
 
     #[test]
     fn world_maps_and_their_exits_are_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-world-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-world-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1790,7 +1844,7 @@ mod tests {
         ws.open_map("start");
         let map = &mut ws.doc.as_mut().unwrap().map;
         let exit = map.alloc_uid();
-        map.zones.push(rustpg2d_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "atlas".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
+        map.zones.push(rustpg_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "atlas".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
         ws.save_map();
         ws.refresh_problems();
         assert!(says(&ws, "opens world map \"atlas\", which doesn't exist"), "{:?}", lines(&ws));
@@ -1811,7 +1865,7 @@ mod tests {
     /// script names it).
     #[test]
     fn what_a_drawn_world_map_gets_wrong_is_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-drawn-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-drawn-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1863,7 +1917,7 @@ mod tests {
     /// world map, and its way out may name no world map.
     #[test]
     fn encounters_and_events_on_the_way_are_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-road-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-road-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1882,7 +1936,7 @@ mod tests {
         ws.open_map("start");
         let map = &mut ws.doc.as_mut().unwrap().map;
         let exit = map.alloc_uid();
-        map.zones.push(rustpg2d_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "region".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
+        map.zones.push(rustpg_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "region".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
         ws.save_map();
         ws.history_frame(None);
         ws.refresh_refs();
@@ -1908,7 +1962,7 @@ mod tests {
         let map = &mut ws.doc.as_mut().unwrap().map;
         for (name, x, w, kind) in [("party", 2, 1, ZoneKind::Spawn), ("foes", 7, 3, ZoneKind::Spawn), ("road_on", 11, 1, ZoneKind::WorldExit { world: String::new(), place: String::new() })] {
             let uid = map.alloc_uid();
-            map.zones.push(rustpg2d_engine::map::Zone { uid, name: name.into(), x, y: 5, w, h: w, kind, triggers: vec![], loot: None, shape: Default::default() });
+            map.zones.push(rustpg_engine::map::Zone { uid, name: name.into(), x, y: 5, w, h: w, kind, triggers: vec![], loot: None, shape: Default::default() });
         }
         ws.save_map();
         ws.refresh_problems();
@@ -1922,7 +1976,7 @@ mod tests {
     /// problem (a ship may come with the story).
     #[test]
     fn vehicles_and_passage_are_checked() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-problem-vehicles-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-problem-vehicles-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();

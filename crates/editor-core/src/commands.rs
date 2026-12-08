@@ -6,7 +6,7 @@
 //! (Agent tools are a list of their own, `mcp/tools.rs`: they describe themselves to a model
 //! and take structured parameters. They change the project through the same workspace.)
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::workspace::Workspace;
 
@@ -263,7 +263,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, a| {
             need_project(ws)?;
             let out = std::path::PathBuf::from(arg(a, 0, "folder")?);
-            let mut manifest = rustpg2d_engine::packs::PackManifest::new(&arg(a, 1, "title")?.replace('_', " "));
+            let mut manifest = rustpg_engine::packs::PackManifest::new(&arg(a, 1, "title")?.replace('_', " "));
             manifest.version = arg(a, 2, "version")?.to_string();
             let (mut assets, mut plugins) = (Vec::new(), Vec::new());
             for w in &a[3.min(a.len())..] {
@@ -1062,8 +1062,8 @@ pub const COMMANDS: &[Command] = &[
         id: "map.room",
         title: "Build a room",
         keys: "",
-        params: &["x", "y", "width", "height", "wall|-", "floor|-", "all", "roof LOOK"],
-        help: "A room on a rectangle of tiles: its floor, walls on its back sides (all: on all four, with a doorway in the south), a roof in a building's look.",
+        params: &["x", "y", "width", "height", "wall|-", "floor|-", "all", "roof LOOK", "round"],
+        help: "A room on a rectangle of tiles: its floor, walls on its back sides (all: on all four, with a doorway in the south), a roof in a building's look; round: the floor painted in the ellipse inside the rectangle and a round room standing on it, a ring of the wall's look with a doorway to the south (no roof).",
         changes: true,
         run: crate::mapcmds::room,
     },
@@ -1071,8 +1071,8 @@ pub const COMMANDS: &[Command] = &[
         id: "map.house",
         title: "Build a house",
         keys: "",
-        params: &["x", "y", "width", "height", "look|-", "storeys"],
-        help: "A house on a rectangle of tiles in the look of a building prop (- the first), with a door and windows; touching another it becomes its wing.",
+        params: &["x", "y", "width", "height", "look|-", "storeys", "round", "cone|dome|flat"],
+        help: "A house on a rectangle of tiles in the look of a building prop (- the first), with a door and windows; touching another it becomes its wing. round: a round house (a tower) in the ellipse inside the rectangle, its roof a cone unless dome or flat is said, its door to the south, never a wing.",
         changes: true,
         run: crate::mapcmds::house,
     },

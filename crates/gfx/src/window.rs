@@ -206,7 +206,7 @@ mod app {
     /// The event loop. On Linux a window of X11 where there is one (also under Wayland, through
     /// XWayland), as macroquad's were: a Wayland compositor stops handing out frames to a window
     /// that is covered, and a game waiting for the display then stands still (scripted runs with
-    /// the window behind others never finish). `RUSTPG2D_WAYLAND=1` asks for a Wayland window;
+    /// the window behind others never finish). `RUSTPG_WAYLAND=1` asks for a Wayland window;
     /// without an X server it is one anyway.
     #[cfg(not(target_arch = "wasm32"))]
     fn event_loop() -> Result<EventLoop<()>, Error> {
@@ -216,7 +216,7 @@ mod app {
         {
             use winit::platform::x11::EventLoopBuilderExtX11;
             let x11 = std::env::var_os("DISPLAY").is_some_and(|d| !d.is_empty());
-            let wayland = std::env::var_os("RUSTPG2D_WAYLAND").is_some_and(|v| v == "1");
+            let wayland = std::env::var_os("RUSTPG_WAYLAND").is_some_and(|v| v == "1");
             if x11 && !wayland {
                 builder.with_x11();
             }
@@ -256,8 +256,8 @@ mod app {
         let (device, queue) = adapter.request_device(&gpu::device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
-        // `RUSTPG2D_GFX_INFO=1`: what the game draws with (bug reports).
-        if std::env::var_os("RUSTPG2D_GFX_INFO").is_some() {
+        // `RUSTPG_GFX_INFO=1`: what the game draws with (bug reports).
+        if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = adapter.get_info();
             eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); present modes {:?}; formats {:?}", i.name, i.backend, i.device_type, i.driver, i.driver_info, caps.present_modes, caps.formats);
         }
@@ -401,7 +401,7 @@ mod app {
                 match self.pending.borrow_mut().take() {
                     Some(Ok(s)) => self.shown = Some(s),
                     Some(Err(e)) => {
-                        crate::web::log("error", &format!("R(ust)PG2D: {e}"));
+                        crate::web::log("error", &format!("R(ust)PG: {e}"));
                         crate::web::alert(&format!("The game can't start: {e}"));
                         self.main = None;
                         return event_loop.exit();
@@ -475,7 +475,7 @@ mod app {
                         winit::event::TouchPhase::Cancelled => TouchPhase::Cancelled,
                     };
                     crate::audio::user_gesture();
-                    input.touch(t.id, phase, t.location.x as f32, t.location.y as f32);
+                    input.touch(phase, t.location.x as f32, t.location.y as f32);
                 }
                 // The web: a frame per frame of the browser.
                 #[cfg(target_arch = "wasm32")]

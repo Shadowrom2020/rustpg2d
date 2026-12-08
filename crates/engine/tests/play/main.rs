@@ -2,11 +2,11 @@
 //! example project) or draw with the engine's renderer. Until 0.37 each was a test binary of its
 //! own, linked on its own and run by cargo after the one before; here they are linked once, and
 //! each test runs in a process of its own beside the others (`common::start`: at most four at
-//! once, `RUSTPG2D_PLAY_TESTS=N` changes that).
+//! once, `RUSTPG_PLAY_TESTS=N` changes that).
 //!
 //! They need a graphics adapter (the game loads its pictures and models). Without one they are
-//! skipped, unless `RUSTPG2D_GPU_TESTS=1` asks for them (CI does, with Vulkan's software
-//! renderer: `RUSTPG2D_ALLOW_SOFTWARE=1`). One of them alone: `cargo test -p rustpg2d-engine
+//! skipped, unless `RUSTPG_GPU_TESTS=1` asks for them (CI does, with Vulkan's software
+//! renderer: `RUSTPG_ALLOW_SOFTWARE=1`). One of them alone: `cargo test -p rustpg-engine
 //! --test play doors`.
 //!
 //! On a software renderer (CI) a frame's time is mostly its pixels: a test draws at 640 x 360
@@ -17,7 +17,9 @@
 
 mod common;
 
+mod aim_escape;
 mod bad_data;
+mod barks;
 mod bestiary;
 mod click_walk;
 mod corpses;
@@ -25,6 +27,7 @@ mod counters;
 mod cover;
 mod cutscene_pointer;
 mod death;
+mod decks;
 mod doors;
 mod equip_slot;
 mod fight_cursor;
@@ -37,13 +40,17 @@ mod intro;
 mod lit_panes;
 mod long_fight;
 mod map_key;
+mod mirrored_door;
 mod on_top;
 mod own_language;
 mod plugin_keys;
+mod round_buildings;
 mod roadside;
 mod save_round_trip;
 mod save_while_loading;
 mod scaling;
+mod shots;
+mod tab_keys;
 mod traps;
 mod travel;
 mod units;

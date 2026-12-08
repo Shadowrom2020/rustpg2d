@@ -10,7 +10,7 @@ use eframe::egui;
 use editor_core::quests::{Line, Places, QuestStory};
 use editor_core::search::Target;
 use editor_core::Workspace;
-use rustpg2d_engine::quest::QuestDef;
+use rustpg_engine::quest::QuestDef;
 
 /// How long what is placed on the maps is kept before it is read again (seconds).
 const PLACES_FOR: f64 = 3.0;
@@ -293,7 +293,7 @@ mod ui_tests {
     #[test]
     fn the_quest_designer_tells_the_quest_leads_to_the_giver_and_adds_a_step() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-questshop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-questshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir.join("game"));
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
@@ -330,7 +330,7 @@ mod ui_tests {
         let q = h.state().ws.project.db.quest("strange_lights").unwrap().clone();
         assert_eq!(q.stages.len(), 4);
         assert_eq!(q.stages[3], "Tell the elder about the ashes");
-        assert!(matches!(q.steps[3].done, rustpg2d_engine::quest::StepGoal::Talk { .. }));
+        assert!(matches!(q.steps[3].done, rustpg_engine::quest::StepGoal::Talk { .. }));
         assert_eq!(h.state().ws.timeline.done.len(), before + 1);
         assert!(h.query_all_by_label_contains("Step 4: Tell the elder about the ashes").next().is_some());
         // Moved up and removed by the step's buttons.
@@ -357,7 +357,7 @@ mod ui_tests {
         h.get_by_label("Set the step's item").click();
         h.run_steps(2);
         let q = h.state().ws.project.db.quest("strange_lights").unwrap().clone();
-        assert!(matches!(&q.steps[2].done, rustpg2d_engine::quest::StepGoal::Conditions(c) if c.len() == 1 && c[0].cond == rustpg2d_engine::events::Cond::HasItem { item: "coin".into(), count: 1 }), "{:?}", q.steps[2].done);
+        assert!(matches!(&q.steps[2].done, rustpg_engine::quest::StepGoal::Conditions(c) if c.len() == 1 && c[0].cond == rustpg_engine::events::Cond::HasItem { item: "coin".into(), count: 1 }), "{:?}", q.steps[2].done);
         assert_eq!(h.state().ws.timeline.done.len(), before + 1);
         // The script's word: two of them.
         let said = {

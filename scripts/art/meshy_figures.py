@@ -119,7 +119,7 @@ def skeleton_nodes(js):
 
 def figure(rig_js, rig_blob):
     w = Writer()
-    js = {"asset": {"version": "2.0", "generator": "R(ust)PG2D meshy_figures.py"}, "scene": rig_js.get("scene", 0), "scenes": rig_js["scenes"], "nodes": rig_js["nodes"]}
+    js = {"asset": {"version": "2.0", "generator": "R(ust)PG meshy_figures.py"}, "scene": rig_js.get("scene", 0), "scenes": rig_js["scenes"], "nodes": rig_js["nodes"]}
     meshes = []
     for m in rig_js["meshes"]:
         prims = []
@@ -270,7 +270,7 @@ def clips(rig_js, sources, height):
                 sm["output"] = w.accessor(v, 5126, w.accessors[sm["output"]]["type"])
             anims.append({"name": clip, "samplers": samplers, "channels": channels})
             stats.append(f"{clip}: {len(channels)} channels, {before} -> {after} keys, {end:.2f} s")
-    js = {"asset": {"version": "2.0", "generator": "R(ust)PG2D meshy_figures.py"}, "scene": rig_js.get("scene", 0), "scenes": rig_js["scenes"], "nodes": nodes, "animations": anims}
+    js = {"asset": {"version": "2.0", "generator": "R(ust)PG meshy_figures.py"}, "scene": rig_js.get("scene", 0), "scenes": rig_js["scenes"], "nodes": nodes, "animations": anims}
     return w.glb(js), stats
 
 

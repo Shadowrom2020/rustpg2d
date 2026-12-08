@@ -32,6 +32,8 @@ pub enum Reply {
     TextImages(String, Vec<Vec<u8>>),
     /// A play-test the agent thread runs (the game process), see `play.rs`.
     PlayPlan(Box<super::play::PlayPlan>),
+    /// A figure kit build the agent thread runs (minutes), see `kit.rs`.
+    KitPlan(Box<super::kit::KitPlan>),
     /// A screenshot taken once the next frame is drawn.
     Shot(ShotSpec),
 }
@@ -114,8 +116,8 @@ impl Workspace {
         if let Some(doc) = &mut self.doc {
             doc.end_stroke();
         }
-        // (`RUSTPG2D_PERF`: what a write tool costs after its change, `[perf] editor step=after_write_PART`.)
-        let mut watch = rustpg2d_engine::perf::Watch::start();
+        // (`RUSTPG_PERF`: what a write tool costs after its change, `[perf] editor step=after_write_PART`.)
+        let mut watch = rustpg_engine::perf::Watch::start();
         self.save_all();
         watch.step("editor", "after_write_save", "");
         self.refresh_refs();
@@ -141,7 +143,7 @@ impl Workspace {
     /// `create_project`: a new project at the path given, set up as the home screen's *A new
     /// game* sets it up, then opened in place of no project (the agent server goes on with it).
     pub(crate) fn mcp_create_project(&mut self, p: CreateProjectParams) -> Result<Reply, String> {
-        use rustpg2d_engine::project::SexChoice;
+        use rustpg_engine::project::SexChoice;
         if self.project_open {
             return Err(format!("a project is open ({}): create_project works only while none is (the editor's home screen, or --headless started without a project). Work on this one, or ask the person to close it", self.project_location().display()));
         }
@@ -150,8 +152,8 @@ impl Workspace {
             return Err(format!("\"{}\" isn't an absolute path: give the whole path of the new project", p.path));
         }
         let folders = crate::project_file::folders_allowed();
-        if !folders && path.extension().is_none_or(|e| e != crate::project_file::EXT) {
-            return Err(format!("this editor keeps a project as one file: give a path ending in .{} (or start the editor with RUSTPG2D_FOLDER_PROJECTS=1 for a folder)", crate::project_file::EXT));
+        if !folders && !crate::project_file::has_project_ext(&path) {
+            return Err(format!("this editor keeps a project as one file: give a path ending in .{} (or start the editor with RUSTPG_FOLDER_PROJECTS=1 for a folder)", crate::project_file::EXT));
         }
         if path.is_file() || std::fs::read_dir(&path).is_ok_and(|mut d| d.next().is_some()) {
             return Err(format!("{} exists and isn't empty: give a new path, or an empty folder", path.display()));
@@ -164,7 +166,7 @@ impl Workspace {
         };
         let game = crate::library::NewGame { name: p.name.unwrap_or_default(), basics: p.basics.unwrap_or(true), sex, creator: p.creator.unwrap_or(false), map: p.map.map_or(crate::library::NewGame::MAP, |[w, h]| (w, h)) };
         let (w, h) = game.map;
-        let sizes = crate::library::NewGame::MAP_MIN..=rustpg2d_engine::map::MAX_MAP_SIZE;
+        let sizes = crate::library::NewGame::MAP_MIN..=rustpg_engine::map::MAX_MAP_SIZE;
         if !sizes.contains(&w) || !sizes.contains(&h) {
             return Err(format!("the first map is {}..{} tiles each way", sizes.start(), sizes.end()));
         }
@@ -199,7 +201,7 @@ impl Workspace {
         }
         let cfg = &self.project.config;
         let db = &self.project.db;
-        let mut s = format!("Project \"{}\" at {} (engine build {})\n", cfg.name, self.project_location().display(), rustpg2d_engine::ENGINE_BUILD);
+        let mut s = format!("Project \"{}\" at {} (engine build {})\n", cfg.name, self.project_location().display(), rustpg_engine::ENGINE_BUILD);
         if let Some(pf) = &self.project_file {
             s += &format!("Its files (the working copy the editor writes into the project file whenever they change): {}\n", pf.work.display());
         }
@@ -217,7 +219,7 @@ impl Workspace {
         for m in &self.maps {
             match self.mcp_load_map(m) {
                 Ok(map) => {
-                    let spawns: Vec<&str> = map.zones.iter().filter(|z| z.kind == rustpg2d_engine::map::ZoneKind::Spawn).map(|z| z.name.as_str()).collect();
+                    let spawns: Vec<&str> = map.zones.iter().filter(|z| z.kind == rustpg_engine::map::ZoneKind::Spawn).map(|z| z.name.as_str()).collect();
                     s += &format!("  {m}: {}x{} tiles, {} entities, {} zones, spawns: {}\n", map.width, map.height, map.entities.len(), map.zones.len(), if spawns.is_empty() { "-".to_string() } else { spawns.join(", ") });
                 }
                 Err(e) => s += &format!("  {m}: cannot load ({e})\n"),
@@ -244,13 +246,13 @@ impl Workspace {
             let parts: Vec<String> = scripts
                 .iter()
                 .map(|p| {
-                    let n = std::fs::read_to_string(p).map(|t| rustpg2d_engine::script_refs::functions(&t).len()).unwrap_or(0);
+                    let n = std::fs::read_to_string(p).map(|t| rustpg_engine::script_refs::functions(&t).len()).unwrap_or(0);
                     format!("{} ({n} functions)", p.file_name().unwrap_or_default().to_string_lossy())
                 })
                 .collect();
             s += &format!("Scripts: {}\n", parts.join(", "));
         }
-        s += &format!("Asset library: {} (library_list)\n", rustpg2d_engine::library::library_dir().display());
+        s += &format!("Asset library: {} (library_list)\n", rustpg_engine::library::library_dir().display());
         s += &self.mcp_state_line();
         let check = self.project_check();
         if check.errors.is_empty() && check.warnings.is_empty() {
@@ -356,7 +358,7 @@ impl Workspace {
     pub(crate) fn mcp_set_project_config(&mut self, p: PatchParams) -> Result<Reply, String> {
         self.mcp_writable()?;
         let cfg = &self.project.config;
-        let new: rustpg2d_engine::project::ProjectConfig = super::patch::apply(cfg, &p.patch)?;
+        let new: rustpg_engine::project::ProjectConfig = super::patch::apply(cfg, &p.patch)?;
         if new.tile_size != cfg.tile_size {
             return Err("tile_size can't change: tiles are always 32 px".into());
         }
@@ -381,7 +383,7 @@ impl Workspace {
 
     /// The map `name`: the open document's, or one the editor has open behind it (with unsaved
     /// edits), else loaded from disk.
-    pub(crate) fn mcp_load_map(&self, name: &str) -> Result<rustpg2d_engine::map::Map, String> {
+    pub(crate) fn mcp_load_map(&self, name: &str) -> Result<rustpg_engine::map::Map, String> {
         match self.doc.iter().chain(self.parked.values()).find(|d| d.map.name == name) {
             Some(d) => Ok(d.map.clone()),
             None => self.project.load_map(name).map_err(|e| format!("{e:#}")),

@@ -9,10 +9,10 @@ use editor_core::Workspace;
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
 use gfx::texture::Texture2D;
-use rustpg2d_engine::defs::{Appearance, SpriteRef};
-use rustpg2d_engine::entity::Facing;
-use rustpg2d_engine::refactor::RefKind;
-use rustpg2d_engine::render::model::{Gear, PoseReq};
+use rustpg_engine::defs::{Appearance, SpriteRef};
+use rustpg_engine::entity::Facing;
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::render::model::{Gear, PoseReq};
 
 /// The density large previews of poses are rendered at ([`Thumbs::pose`]: the character's and
 /// item's workshops), screen pixels per world pixel.
@@ -69,7 +69,7 @@ pub struct Thumbs {
     sheets: HashMap<usize, Texture2D>,
     /// Structures are drawn when first shown (and again when they changed): placed on a map
     /// of their own and drawn as a map is. By id: what was drawn, and its picture.
-    structures: HashMap<String, (rustpg2d_engine::defs::StructureDef, gfx::Screen)>,
+    structures: HashMap<String, (rustpg_engine::defs::StructureDef, gfx::Screen)>,
     /// How many structures may still be drawn this frame (a long list fills in over some).
     structures_left: u32,
     frame: u64,
@@ -206,7 +206,7 @@ impl Thumbs {
             self.structures_left -= 1;
             let ts = ws.ts();
             // A map a tile larger on every side, the structure in its middle.
-            let mut map = rustpg2d_engine::map::Map::new("@structure", def.w + 2, def.h + 2);
+            let mut map = rustpg_engine::map::Map::new("@structure", def.w + 2, def.h + 2);
             def.place(&mut map, 1, 1);
             let (w, h) = (def.w as f32 * ts, def.h as f32 * ts);
             let screen_size = vec2(240.0, 200.0);
@@ -222,7 +222,7 @@ impl Thumbs {
                 clear_background(Color::from_rgba(38, 40, 46, 255));
                 set_camera(&look.ground());
                 let view = look.visible();
-                rustpg2d_engine::render::ground::GroundRenderer::new().draw(&map, scene.db, scene.assets, view, WHITE);
+                rustpg_engine::render::ground::GroundRenderer::new().draw(&map, scene.db, scene.assets, view, WHITE);
                 scene.draw_objects(&map, view, false, WHITE, false, &crate::scene::Hide::default());
             });
             self.structures.insert(id.to_string(), (def.clone(), screen));

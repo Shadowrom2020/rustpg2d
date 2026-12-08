@@ -213,7 +213,7 @@ impl Game {
             let size = (base * n.scale * ts * scale * pop).round().max(8.0);
             let text = &n.text;
             // (Rising straight up the screen over where it was dealt.)
-            let at = view.above(n.pos, n.lift + rise) + vec2(n.drift * ts * 0.25 * p * scale, 0.0);
+            let at = view.above(n.pos, n.lift + rise + self.deck_height(n.pos)) + vec2(n.drift * ts * 0.25 * p * scale, 0.0);
             let w = measure_text(text, None, size as u16, 1.0).width;
             let (x, y) = ((at.x - w / 2.0).round(), at.y.round());
             // (High contrast: a thicker outline all round.)

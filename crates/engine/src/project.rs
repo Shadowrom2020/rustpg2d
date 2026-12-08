@@ -284,7 +284,7 @@ fn default_tile_size() -> u32 {
 
 /// What the game and the editor answer a project of a version before 0.35: the conversions of
 /// those versions are gone, 0.35 still has them.
-pub const MADE_BEFORE_035: &str = "This project was made with a version before 0.35. Open and save it with R(ust)PG2D 0.35 first.";
+pub const MADE_BEFORE_035: &str = "This project was made with a version before 0.35. Open and save it with R(ust)PG 0.35 first.";
 
 /// Whether the project (or library) at `root` was made before 0.35 and never opened there. 0.35
 /// converted such projects when it opened them: tiles (`defs/tilesets.ron`, 0.20 and older), a
@@ -750,7 +750,7 @@ mod tests {
     /// whose `project.ron` lacks the tile size, are not.
     #[test]
     fn projects_before_0_35_are_refused() {
-        let root = std::env::temp_dir().join(format!("rustpg2d_before_035_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rustpg_before_035_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("defs")).unwrap();
         let write = |cfg: &ProjectConfig| write_ron(&root.join("project.ron"), cfg).unwrap();
@@ -804,7 +804,7 @@ mod tests {
         let c: ProjectConfig = ron::from_str(include_str!("../tests/fixtures/project-0.35.0/project.ron")).unwrap();
         assert!(c.eight_facings);
         assert!(!ron::to_string(&c).unwrap().contains("eight_facings"));
-        let tmp = std::env::temp_dir().join(format!("rustpg2d-atlas-mb-{}", std::process::id()));
+        let tmp = std::env::temp_dir().join(format!("rustpg-atlas-mb-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
         let mut text = ron::to_string(&c).unwrap();

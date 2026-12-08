@@ -1,4 +1,4 @@
-//! Icons of games and of R(ust)PG2D: the game's icon file or the player's portrait drawn large
+//! Icons of games and of R(ust)PG: the game's icon file or the player's portrait drawn large
 //! ([`hero_icon`]), a fallback emblem, and window icons made from them (the title bar and
 //! taskbar).
 

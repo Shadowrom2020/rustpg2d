@@ -11,8 +11,8 @@ use std::collections::{BTreeSet, HashMap};
 use eframe::egui::{self, pos2, vec2, Color32, Pos2, Rect, Sense, Stroke};
 use editor_core::visualedit::{self, Entry, LinkDrag};
 use editor_core::Workspace;
-use rustpg2d_engine::script_api::{Arg, API};
-use rustpg2d_engine::visual::{self, Catalog, CmpOp, Link, LogicOp, MathOp, Node, NodeKind, PinType, Value, VisualScript};
+use rustpg_engine::script_api::{Arg, API};
+use rustpg_engine::visual::{self, Catalog, CmpOp, Link, LogicOp, MathOp, Node, NodeKind, PinType, Value, VisualScript};
 
 /// A node's width on the canvas.
 const NODE_W: f32 = 230.0;
@@ -829,7 +829,7 @@ mod ui_tests {
     #[test]
     fn a_node_is_added_from_the_palette_linked_filled_in_and_deleted_on_the_canvas() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-nodes-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-nodes-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -935,7 +935,7 @@ mod ui_tests {
     #[test]
     fn a_box_drawn_with_shift_selects_and_fit_all_shows_every_node() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-nodes-box-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-nodes-box-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

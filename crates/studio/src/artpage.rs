@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use eframe::egui::{self, Color32, Sense};
 use editor_core::art::{api_key, meshy, save_key, ArtKind, ArtRequest, ArtState, Job, Stage, ATTACKS, CLIP_CHOICES, EXTRAS};
 use editor_core::Workspace;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 /// A model's points with their colours (a 3D result's turntable).
 type Points = Vec<(gfx::prelude::glam::Vec3, Color32)>;
@@ -72,7 +72,7 @@ fn about(kind: ArtKind) -> &'static str {
 }
 
 fn has_key() -> bool {
-    !api_key().is_empty() || std::env::var_os("RUSTPG2D_MESHY_FAKE").is_some()
+    !api_key().is_empty() || std::env::var_os("RUSTPG_MESHY_FAKE").is_some()
 }
 
 impl ArtPage {
@@ -344,7 +344,7 @@ impl ArtPage {
                 return Some(t.clone());
             }
         }
-        let mut im = rustpg2d_engine::imageio::Rgba::decode(png).ok()?;
+        let mut im = rustpg_engine::imageio::Rgba::decode(png).ok()?;
         // (egui takes textures up to 2048 pixels a side.)
         let longest = im.w.max(im.h);
         if longest > 2048 {
@@ -595,7 +595,7 @@ impl ArtPage {
 /// A model file's points at rest, each with its texture's colour there: the corners and the
 /// middles of its triangles (at most a few thousand). Empty when the file can't be read.
 fn model_points(glb: &[u8]) -> Points {
-    let Ok(m) = rustpg2d_engine::model::Model::load(glb) else { return Vec::new() };
+    let Ok(m) = rustpg_engine::model::Model::load(glb) else { return Vec::new() };
     let mut pts = Vec::new();
     m.skin(&m.pose(None, 0.0), &mut pts);
     let colour = |uv: gfx::prelude::glam::Vec2| -> Color32 {
@@ -649,11 +649,11 @@ mod ui_tests {
     #[test]
     fn a_figure_sheet_is_picked_to_model_from_and_a_3d_result_turned() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-artpage-figure-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-artpage-figure-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         // A figure sheet in the character layout: 4 x 8 frames of 16 x 24, each row its colour.
-        let mut im = rustpg2d_engine::imageio::Rgba::new(64, 192);
+        let mut im = rustpg_engine::imageio::Rgba::new(64, 192);
         for y in 0..192 {
             for x in 0..64 {
                 im.set(x, y, [(y / 24 * 30) as u8, 90, 200, 255]);
@@ -661,11 +661,11 @@ mod ui_tests {
         }
         std::fs::write(dir.join("sprites/scout_figure.png"), im.encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.project.db.sheets.push(rustpg2d_engine::defs::SheetDef { image: "sprites/scout_figure.png".into(), frame_w: 16, frame_h: 24, ..rustpg2d_engine::defs::SheetDef::fresh("scout_figure") });
+        ws.project.db.sheets.push(rustpg_engine::defs::SheetDef { image: "sprites/scout_figure.png".into(), frame_w: 16, frame_h: 24, ..rustpg_engine::defs::SheetDef::fresh("scout_figure") });
         ws.project.db.reindex();
         ws.history_frame(None);
         assert!(ws.art_figure_sheets().iter().any(|(id, _)| id == "scout_figure"));
-        assert!(!ws.art_figure_sheets().iter().any(|(id, _)| ws.project.db.sheet(id).is_some_and(|d| d.kind == rustpg2d_engine::defs::SheetKind::Emotions)), "emotions are no figures");
+        assert!(!ws.art_figure_sheets().iter().any(|(id, _)| ws.project.db.sheet(id).is_some_and(|d| d.kind == rustpg_engine::defs::SheetKind::Emotions)), "emotions are no figures");
         let views = ws.art_figure_views("scout_figure").unwrap();
         assert_eq!((views.w, views.h, views.get(1, 1), views.get(17, 1), views.get(33, 1)), (48, 24, [120, 90, 200, 255], [150, 90, 200, 255], [210, 90, 200, 255]));
         // A finished prop job with its model file.
@@ -712,14 +712,14 @@ mod ui_tests {
     #[test]
     fn a_workshop_fills_the_form_and_a_finished_job_is_added_to_the_project() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-artpage-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-artpage-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
         ws.art_settings = ArtSettings { model: "nano-banana-2-lite".into(), budget: 100, ask: true };
         // A finished icon job: its picture as the converter left it.
-        let mut png = rustpg2d_engine::imageio::Rgba::new(32, 32);
+        let mut png = rustpg_engine::imageio::Rgba::new(32, 32);
         png.set(10, 10, [200, 200, 220, 255]);
         let req = ArtRequest { kind: ArtKind::Icon, id: "moon_charm".into(), description: "a silver moon charm".into(), attack: "none".into(), portrait_for: String::new(), by_agent: false, female: false, from: String::new(), extras: Vec::new() };
         let job = Job { id: 1, req, model: "nano-banana-2-lite".into(), cost: 3, pictures: vec![Picture { name: "picture", task: None, status: "SUCCEEDED".into(), progress: 100, png: None, credits: 3 }], stage: Stage::Done, result: Some(png.encode().unwrap()), frame: (32, 32), applied: None, version: 1, told: true, made: Made3d::default() };

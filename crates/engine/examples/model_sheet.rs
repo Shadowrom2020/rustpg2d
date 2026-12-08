@@ -2,20 +2,20 @@
 //! (rows) facing down, left, right and up, four moments each (columns), on grass. For checking
 //! models and rig templates without a project.
 //!
-//! `cargo run -p rustpg2d-engine --example model_sheet -- OUT.png MODEL.glb [--clips FILE.glb]…
+//! `cargo run -p rustpg-engine --example model_sheet -- OUT.png MODEL.glb [--clips FILE.glb]…
 //! [--template TEMPLATE.glb [--turn DEGREES]] [--height PIXELS] [--anims walk,idle,…] [--facing left]
 //! [--moments N] [--clip ANIM=CLIP]… [--shared CLIPS.glb]… [--stand UNITS] [--part PIECE.glb]…` (`--clip` maps an animation name to a clip by its name in the
 //! files, for clips the standard names don't find, e.g. `--clip attack_2h=Armature|Heavy_Hammer_Swing|baselayer`)
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::defs::{Appearance, Database, ModelDef, RigFit};
-use rustpg2d_engine::entity::Facing;
-use rustpg2d_engine::model::guess_clips;
-use rustpg2d_engine::render::model::{Gear, Models, PoseReq};
+use rustpg_engine::gfx;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::defs::{Appearance, Database, ModelDef, RigFit};
+use rustpg_engine::entity::Facing;
+use rustpg_engine::model::guess_clips;
+use rustpg_engine::render::model::{Gear, Models, PoseReq};
 
 fn clip_names(path: &str) -> Vec<String> {
-    std::fs::read(path).ok().and_then(|b| rustpg2d_engine::model::clip_names(&b).ok()).unwrap_or_default()
+    std::fs::read(path).ok().and_then(|b| rustpg_engine::model::clip_names(&b).ok()).unwrap_or_default()
 }
 
 /// Renders off screen: no window is opened.
@@ -28,7 +28,7 @@ fn main() {
             if gfx::gpu::software_allowed() {
                 eprintln!("model_sheet: not even a software renderer was found: install a Vulkan driver, or Mesa's lavapipe / llvmpipe.");
             } else {
-                eprintln!("model_sheet: without a graphics driver (a container, Xvfb, CI), RUSTPG2D_ALLOW_SOFTWARE=1 lets it render on a software renderer (llvmpipe, lavapipe).");
+                eprintln!("model_sheet: without a graphics driver (a container, Xvfb, CI), RUSTPG_ALLOW_SOFTWARE=1 lets it render on a software renderer (llvmpipe, lavapipe).");
             }
             std::process::exit(1);
         }
@@ -70,12 +70,12 @@ async fn run() {
     for w in args.windows(2).filter(|w| w[0] == "--clip") {
         if let Some((anim, clip)) = w[1].split_once('=') {
             def.clips.retain(|c| c.anim != anim);
-            def.clips.push(rustpg2d_engine::defs::ClipMap { anim: anim.into(), clip: clip.into(), fps: 12.0, hit: None });
+            def.clips.push(rustpg_engine::defs::ClipMap { anim: anim.into(), clip: clip.into(), fps: 12.0, hit: None });
         }
     }
     for (k, f) in pieces.iter().enumerate() {
         let id = format!("piece{k}");
-        db.models.push(ModelDef { part: Some(rustpg2d_engine::defs::ModelPart { slot: id.clone(), ..Default::default() }), ..ModelDef::new(&id, f) });
+        db.models.push(ModelDef { part: Some(rustpg_engine::defs::ModelPart { slot: id.clone(), ..Default::default() }), ..ModelDef::new(&id, f) });
         def.parts.push(id);
     }
     db.models.push(def);
@@ -126,7 +126,7 @@ async fn run() {
         let needed = anims.len() * facings.len() * moments;
         if cells == needed {
             done += 1;
-            if done >= needed / rustpg2d_engine::render::model::RENDERS_PER_FRAME as usize + 3 {
+            if done >= needed / rustpg_engine::render::model::RENDERS_PER_FRAME as usize + 3 {
                 let w = (facings.len() * moments) as u32 * cw as u32;
                 let h = anims.len() as u32 * ch as u32 + 16;
                 let shot = get_screen_data();

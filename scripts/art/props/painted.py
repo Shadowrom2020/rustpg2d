@@ -38,7 +38,7 @@ import mark_glow  # noqa: E402  (beside this script)
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 PICTURES = os.path.join(HERE, "pictures")
-GENERATOR = "R(ust)PG2D scripts/art/props/painted.py"
+GENERATOR = "R(ust)PG scripts/art/props/painted.py"
 
 COS30 = math.cos(math.radians(30))
 R2 = math.sqrt(2.0)

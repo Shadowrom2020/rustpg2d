@@ -2,7 +2,7 @@
 
 A **visual script** is a script function built from nodes instead of typed. Each node does one
 thing: give an item, check a skill, compare two numbers. You wire them together on a canvas, and
-R(ust)PG2D writes the [Rhai](08-scripting.md) code for you. Everything a script can do, a visual
+R(ust)PG writes the [Rhai](08-scripting.md) code for you. Everything a script can do, a visual
 script can do, and the game runs both the same way. *Since 0.35.*
 
 ![A visual script's tab: a door that opens with an Athletics check, its Rhai on the right](../images/editor-nodes.webp)

@@ -3,7 +3,9 @@
 /crates/studio/tests/golden/*.new.png
 /crates/studio/tests/golden/*.diff.png
 example_project/saves/
-# Opening the example without RUSTPG2D_FOLDER_PROJECTS=1 converts it into a project file beside it.
+# Opening the example without RUSTPG_FOLDER_PROJECTS=1 converts it into a project file beside it.
+/example_project.rpgproject
+/.example_project.rpgproject.writing
 /example_project.r2dproject
 /.example_project.r2dproject.writing
 example_project/saves-backup-*/
@@ -15,3 +17,6 @@ example_project/saves-backup-*/
 /scripts/art/meshy/work/
 /scripts/art/meshy/work_*/
 __pycache__/
+
+# Claude Code: worktrees of agents (the agent files in .claude/agents are kept)
+.claude/worktrees/

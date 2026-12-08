@@ -15,9 +15,9 @@
 //! map, so a half-lit or faded pane came out brighter than its strength. The world pass only marks
 //! it now, and the pane is its strength of its light over the rest of the lit world.
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::render::lighting::{LightPass, LitPane};
+use rustpg_engine::gfx;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::render::lighting::{LightPass, LitPane};
 
 /// The lit picture: one warm colour.
 const LIT: [f32; 3] = [1.0, 0.8, 0.4];

@@ -131,6 +131,9 @@ pub struct Assets {
     /// Animation frames of each material's texture (side by side; 1 = still): pictures of a
     /// material show the first.
     pub material_frames: HashMap<String, u32>,
+    /// The materials' second textures and detail pictures ([`crate::ground::MaterialDef::second_texture`],
+    /// `detail`), by their files (the ground renderer packs them into its atlas too).
+    pub ground_pictures: HashMap<String, Image>,
     /// Changes with every load (renderers rebuild what they made from the images).
     pub generation: u64,
     pub errors: Vec<String>,
@@ -236,7 +239,7 @@ pub const ITEM_LIFT: f32 = 0.375;
 const PANE_OUT: f32 = 1.5;
 
 impl Assets {
-    /// What the loaded pictures and models hold, for `RUSTPG2D_PERF`'s memory lines: `sheets=N
+    /// What the loaded pictures and models hold, for `RUSTPG_PERF`'s memory lines: `sheets=N
     /// sheets_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a sheet's picture is
     /// kept as an image and as a texture).
     pub fn held(&self) -> String {
@@ -248,7 +251,7 @@ impl Assets {
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
     }
 
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
@@ -300,6 +303,17 @@ impl Assets {
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             materials.insert(def.id.clone(), image);
         }
+        // Their second textures and detail pictures, each file once.
+        let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        let decoded = loading::run_side_by_side(&extra_files, threads, &|file| {
+            let mut errors = Vec::new();
+            (load_image(project, file, &mut errors), errors)
+        });
+        let mut ground_pictures = HashMap::new();
+        for (file, (image, errs)) in extra_files.into_iter().zip(decoded) {
+            errors.extend(errs);
+            ground_pictures.insert(file, image);
+        }
         watch.step("load", "materials", &format!("n={}", materials.len()));
         for e in &errors {
             eprintln!("[assets] {e}");
@@ -307,7 +321,7 @@ impl Assets {
         let generation = next_generation();
         let models = models();
         errors.extend(models.errors.iter().cloned());
-        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, generation, errors, models, lit_sheets: Default::default() }
+        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, ground_pictures, generation, errors, models, lit_sheets: Default::default() }
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -334,6 +348,10 @@ impl Assets {
             self.material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
             self.material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
             self.materials.insert(def.id.clone(), image);
+        }
+        for file in [&def.second_texture, &def.detail].into_iter().filter(|f| !f.is_empty()) {
+            let image = load_image(project, file, &mut errors);
+            self.ground_pictures.insert(file.clone(), image);
         }
         self.generation = next_generation();
         for e in &errors {
@@ -516,6 +534,21 @@ impl Assets {
         }
     }
 
+    /// Draws sector `k` of round room `p` (a decoration standing at `feet`, turned `facing`,
+    /// mirrored when `flip`: [`crate::building::Placed::sectors`]) into the scene, whole or as a
+    /// kerb (`cut`, in front of the hero), tinted `tint`. False when nothing could be drawn (its
+    /// model isn't there, or the scene isn't being collected: a sector alone has no picture).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_room_sector(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, k: usize, cut: bool, tint: Color) -> bool {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) || !scene3d::capturing() || gl_current_material().is_some() {
+            return false;
+        }
+        let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+        scene3d::prop_part(&model, 2 * k + cut as usize, feet + off, model::facing_yaw(facing), flip, tint);
+        true
+    }
+
     /// Marks the windows of building prop `p` standing at `feet` (as [`Assets::draw_prop`] drew
     /// it, through the same upright camera) as lit from inside at `strength` (0..1,
     /// [`lighting::window_light`]; nothing at 0): each pane on a wall the view shows, `alpha` as
@@ -639,7 +672,8 @@ impl Assets {
     /// hitbox; faint beside the sun's shadows ([`scene3d::contact_share`]). None for a prop that
     /// casts no shadow ([`crate::defs::PropDef::shadow`]: a door in its wall, a window's glow).
     pub fn draw_prop_contact(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, alpha: f32) {
-        if !p.shadow {
+        // (A round room's thin wall gets none: a patch would darken its floor.)
+        if !p.shadow || p.building.as_ref().is_some_and(|b| b.is_room()) {
             return;
         }
         let alpha = alpha * scene3d::contact_share();
@@ -650,6 +684,12 @@ impl Assets {
         }
         let model = p.model_at(state);
         if model.is_empty() || p.flat || !self.models.has(&model) {
+            return;
+        }
+        // A round building's on the ellipse of its walls.
+        if p.building.as_ref().is_some_and(|b| b.round && b.walls) && model == crate::building::model_id(&p.id) {
+            let [w, h] = p.hitbox_facing(facing);
+            iso::contact_round(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), alpha * CONTACT_SHADOW);
             return;
         }
         let Some(g) = self.models.ground_rect(&model, if p.turns() { facing } else { crate::entity::Facing::Down }) else { return };

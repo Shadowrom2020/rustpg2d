@@ -18,6 +18,7 @@ pub mod exec_defs;
 pub mod exec_maps;
 pub mod exec_packs;
 pub mod grid;
+pub mod kit;
 pub mod patch;
 pub mod play;
 pub mod server;
@@ -35,7 +36,7 @@ use crate::workspace::Workspace;
 /// The port the server listens on unless the settings say otherwise.
 pub const DEFAULT_PORT: u16 = 7743;
 /// What is asked of an agent first, to paste into its chat: it finds its way from there.
-pub const FIRST_ASK: &str = "Use the rustpg2d tools: read the project's overview, then show me the map the game starts on and tell me what you could build there.";
+pub const FIRST_ASK: &str = "Use the rustpg tools: read the project's overview, then show me the map the game starts on and tell me what you could build there.";
 
 /// The programs an agent is connected from, each with its own way to be told where the server is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,9 +81,9 @@ impl Client {
     /// The set-up itself for a server at `url`: a command line, or the settings as JSON.
     pub fn setup(self, url: &str) -> String {
         match self {
-            Client::ClaudeCode => format!("claude mcp add --transport http rustpg2d {url}"),
-            Client::Cursor => format!("{{\"mcpServers\": {{\"rustpg2d\": {{\"url\": \"{url}\"}}}}}}"),
-            Client::Desktop => format!("{{\"mcpServers\": {{\"rustpg2d\": {{\"command\": \"npx\", \"args\": [\"-y\", \"mcp-remote\", \"{url}\"]}}}}}}"),
+            Client::ClaudeCode => format!("claude mcp add --transport http rustpg {url}"),
+            Client::Cursor => format!("{{\"mcpServers\": {{\"rustpg\": {{\"url\": \"{url}\"}}}}}}"),
+            Client::Desktop => format!("{{\"mcpServers\": {{\"rustpg\": {{\"command\": \"npx\", \"args\": [\"-y\", \"mcp-remote\", \"{url}\"]}}}}}}"),
         }
     }
 
@@ -198,7 +199,7 @@ impl McpState {
         let addr = listener.local_addr().map_err(|e| e.to_string())?;
         let (tx, rx) = mpsc::channel();
         let (stop_tx, stop_rx) = tokio::sync::oneshot::channel();
-        let thread = std::thread::Builder::new().name("rustpg2d-mcp".into()).spawn(move || server::run(listener, stop_rx, tx)).map_err(|e| e.to_string())?;
+        let thread = std::thread::Builder::new().name("rustpg-mcp".into()).spawn(move || server::run(listener, stop_rx, tx)).map_err(|e| e.to_string())?;
         self.running = Some(Running { addr, rx, stop: Some(stop_tx), thread: Some(thread) });
         self.port = addr.port();
         self.last_error = None;
@@ -278,7 +279,7 @@ impl Workspace {
             // What the tool changes is one named entry of the history.
             self.history_frame(None);
             self.begin(&format!("Agent: {tool}"));
-            let result = match rustpg2d_engine::desktop::catch_panic(|| self.mcp_exec(req.call)) {
+            let result = match rustpg_engine::desktop::catch_panic(|| self.mcp_exec(req.call)) {
                 Ok(r) => r,
                 Err(msg) => {
                     eprintln!("[mcp] {tool} panicked: {msg}");
@@ -299,6 +300,13 @@ impl Workspace {
                     let finish = std::sync::Arc::new(Finish::default());
                     plan.finish = Some(finish.clone());
                     let _ = req.reply.send(Ok(exec::Reply::PlayPlan(plan)));
+                    self.mcp.log_call_going_on(tool, req.summary, true, req.started, Some(finish));
+                }
+                // (The kit builds on the server's thread too; taking it is a call of its own.)
+                Ok(exec::Reply::KitPlan(mut plan)) => {
+                    let finish = std::sync::Arc::new(Finish::default());
+                    plan.finish = Some(finish.clone());
+                    let _ = req.reply.send(Ok(exec::Reply::KitPlan(plan)));
                     self.mcp.log_call_going_on(tool, req.summary, true, req.started, Some(finish));
                 }
                 result => {

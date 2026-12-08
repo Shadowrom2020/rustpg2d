@@ -159,7 +159,7 @@ impl Game {
             let c = if k == 0 && !can { skin::disabled() } else if k == r.sel { skin::highlight() } else { skin::normal() };
             draw_text(label, row.x + 12.0, row.y + 21.0, 20.0, c);
         }
-        super::glyphs::draw_hint_in("{key:up}/{key:down} + {key:confirm} or click · {key:cancel}: done", p.x + 24.0, skin::hint_baseline(p.bottom()), 16.0, W - 48.0, skin::disabled());
+        super::hints::draw_hint_in("{key:up}/{key:down} + {key:confirm} or click · {key:cancel}: done", p.x + 24.0, skin::hint_baseline(p.bottom()), 16.0, W - 48.0, skin::disabled());
     }
 
     /// For `status()`: `closed`, or `short:LEFT/LEVEL` while the window is open.
@@ -173,14 +173,15 @@ impl Game {
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
     /// 16 hours before this one began): HP full, half the level's hit dice back
-    /// (at least one), one level of exhaustion less, the conditions with a duration over.
-    pub(super) fn long_rest_effects(&mut self, hours: f32) {
+    /// (at least one), one level of exhaustion less, the conditions with a duration over. False
+    /// when it gave nothing (too soon after the last one).
+    pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
         let now = self.world.total_hours();
         if self.world.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
             self.ui.toast(crate::lang::tr_ui("You rested less than a day ago.").into_owned());
-            return;
+            return false;
         }
         self.world.last_long_rest = Some(now);
         if self.combat.enabled() {
@@ -206,5 +207,6 @@ impl Game {
         self.rest_slots(true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();
+        true
     }
 }

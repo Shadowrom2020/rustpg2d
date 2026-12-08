@@ -55,10 +55,19 @@ pub fn unproject(s: Vec2) -> Vec2 {
     vec2(s.x * 0.5 + s.y, -s.x * 0.5 + s.y)
 }
 
-/// A direction on the screen (keys, the stick: x right, y down) as a direction in the world,
+/// A direction on the screen (the keys: x right, y down) as a direction in the world,
 /// normalized (zero stays zero).
 pub fn screen_dir_to_world(d: Vec2) -> Vec2 {
     unproject(d).normalize_or_zero()
+}
+
+/// The movement keys held (x: left -1 / right +1, y: up -1 / down +1) as a direction in the world,
+/// normalized. One key walks straight along the screen (a diamond's corner to corner); two keys
+/// (up and right…) walk along a tile row, as the diamond's edge runs on the screen (2:1, not 45°),
+/// so the hero keeps to one row of tiles instead of drifting across them.
+pub fn keys_to_world(keys: Vec2) -> Vec2 {
+    let k = if keys.x != 0.0 && keys.y != 0.0 { vec2(keys.x, keys.y * 0.5) } else { keys };
+    screen_dir_to_world(k)
 }
 
 /// A world direction as the screen shows it (normalized).
@@ -320,6 +329,28 @@ pub fn contact_shadow(r: Rect, alpha: f32) {
     for k in 0..4u16 {
         let (i0, i1, o0, o1) = (k, (k + 1) % 4, 4 + k, 4 + (k + 1) % 4);
         indices.extend_from_slice(&[i0, o0, o1, i0, o1, i1]);
+    }
+    draw_mesh(&Mesh { vertices, indices, texture: None });
+}
+
+/// [`contact_shadow`] under something round standing on the ellipse inside rectangle `r` (a
+/// round building): darkest inside, fading out a little past its edge all round.
+pub fn contact_round(r: Rect, alpha: f32) {
+    const N: u16 = 40;
+    let m = (r.w.min(r.h) * 0.3).clamp(2.0, 10.0);
+    let (c, radii) = (r.center(), vec2(r.w, r.h) / 2.0);
+    let (inner, outer) = ((radii - m * 0.5).max(Vec2::splat(0.5)), radii + m);
+    let v = |p: Vec2, a: f32| gfx::models::Vertex::new(p.x, p.y, 0.0, 0.0, 0.0, Color::new(0.0, 0.0, 0.0, a));
+    let mut vertices = vec![v(c, alpha)];
+    let mut indices = Vec::with_capacity(N as usize * 9);
+    for k in 0..N {
+        let d = Vec2::from_angle(k as f32 / N as f32 * std::f32::consts::TAU);
+        vertices.push(v(c + d * inner, alpha));
+        vertices.push(v(c + d * outer, 0.0));
+    }
+    for k in 0..N {
+        let (i0, o0, i1, o1) = (1 + 2 * k, 2 + 2 * k, 1 + 2 * ((k + 1) % N), 2 + 2 * ((k + 1) % N));
+        indices.extend_from_slice(&[0, i0, i1, i0, o0, o1, i0, o1, i1]);
     }
     draw_mesh(&Mesh { vertices, indices, texture: None });
 }
@@ -648,6 +679,18 @@ mod tests {
         let right = screen_dir_to_world(vec2(1.0, 0.0));
         assert!(right.x > 0.0 && right.y < 0.0);
         assert!(world_dir_to_screen(vec2(1.0, 1.0)).distance(vec2(0.0, 1.0)) < 1e-5);
+    }
+
+    #[test]
+    fn two_keys_walk_along_a_row_of_tiles() {
+        // Up and right: the map's north (one column of tiles); down and left: south; and so on.
+        assert!(keys_to_world(vec2(1.0, -1.0)).distance(vec2(0.0, -1.0)) < 1e-5);
+        assert!(keys_to_world(vec2(-1.0, 1.0)).distance(vec2(0.0, 1.0)) < 1e-5);
+        assert!(keys_to_world(vec2(1.0, 1.0)).distance(vec2(1.0, 0.0)) < 1e-5);
+        assert!(keys_to_world(vec2(-1.0, -1.0)).distance(vec2(-1.0, 0.0)) < 1e-5);
+        // One key: straight along the screen as before.
+        assert_eq!(keys_to_world(vec2(0.0, -1.0)), screen_dir_to_world(vec2(0.0, -1.0)));
+        assert_eq!(keys_to_world(Vec2::ZERO), Vec2::ZERO);
     }
 
     #[test]

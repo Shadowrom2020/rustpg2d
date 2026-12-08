@@ -186,12 +186,11 @@ impl Game {
                 }
                 return;
             }
-            // Walk next to it first, then attack.
+            // Walk where it can be attacked first (a bow: the nearest tile that sees it, not next
+            // to it), then attack.
             let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
             let here = self.who_tile(me.who);
-            // (Spaces next to each other: big movers and targets too.)
-            let (mn, ta, tn) = (self.space_n(me.who), self.space_anchor(t), self.space_n(t));
-            let goal = reach.iter().filter(|(p, _)| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(**p, mn), mn, ta, tn) <= 1).min_by_key(|(_, (cost, _))| *cost).map(|(p, _)| *p);
+            let goal = self.attack_spot(me.who, t, &reach);
             match goal {
                 Some(g) => {
                     let path = Self::path_to(&reach, here, g);
@@ -281,7 +280,7 @@ impl Game {
         let label = crate::lang::tr_ui(if escape { "Escape" } else { a.label() });
         match k {
             0..=7 => format!("{} {label}", k + 1),
-            _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::runtime::glyphs::key_text("end_turn").unwrap_or_default()),
+            _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::runtime::hints::key_text("end_turn").unwrap_or_default()),
             _ => label.into_owned(),
         }
     }
@@ -292,12 +291,13 @@ impl Game {
         let Some(c) = &self.fight else { return };
         let ts = self.ts();
         let me = c.current();
-        let tile_rect = |t: TilePos| Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts);
+        // (On a pier or a bridge the marks lie on its top.)
+        let tile_rect = |t: TilePos| self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
         // Everyone's ring: party blue, foes red, the current one gold.
         for f in c.order.iter().filter(|f| !f.out) {
             // (A big creature's ring round its whole square.)
             let (a, n) = (self.space_anchor(f.who), self.space_n(f.who));
-            let r = Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32);
+            let r = self.on_deck(Rect::new(a.0 as f32 * ts, a.1 as f32 * ts, ts * n as f32, ts * n as f32));
             let col = if f.who == me.who {
                 Color::new(1.0, 0.85, 0.3, 0.9)
             } else if f.side == Side::Party {
@@ -310,7 +310,8 @@ impl Game {
             if let Who::Npc(uid) = f.who {
                 if self.unseen_foe(uid) {
                     // (Standing over its space.)
-                    self.upright(vec2(r.x + r.w / 2.0, r.bottom()), || draw_text("?", r.x + r.w / 2.0 - 5.0, r.y - 4.0, 26.0, Color::new(1.0, 0.85, 0.4, 0.95)));
+                    let at = vec2(r.x + r.w / 2.0, r.bottom()) - self.deck_shift(r.center());
+                    self.upright(at, || draw_text("?", at.x - 5.0, at.y - r.h - 4.0, 26.0, Color::new(1.0, 0.85, 0.4, 0.95)));
                 }
             }
         }
@@ -331,13 +332,15 @@ impl Game {
             // (A big mover: the square it would take there.)
             if mn > 1 {
                 let a = crate::srd::combat::space_anchor(c.cursor, mn);
-                draw_rectangle_lines(a.0 as f32 * ts + 2.0, a.1 as f32 * ts + 2.0, ts * mn as f32 - 4.0, ts * mn as f32 - 4.0, 2.0, Color::new(1.0, 1.0, 1.0, 0.7));
+                let r = self.on_deck(Rect::new(a.0 as f32 * ts + 2.0, a.1 as f32 * ts + 2.0, ts * mn as f32 - 4.0, ts * mn as f32 - 4.0));
+                draw_rectangle_lines(r.x, r.y, r.w, r.h, 2.0, Color::new(1.0, 1.0, 1.0, 0.7));
             }
             let path = Self::path_to(&c.reach, here, c.cursor);
             let col = if path.iter().any(|t| provokes(*t)) { Color::new(1.0, 0.45, 0.35, 0.85) } else { Color::new(1.0, 1.0, 1.0, 0.7) };
-            let mut prev = vec2((here.0 as f32 + 0.5) * ts, (here.1 as f32 + 0.5) * ts);
+            let on = |p: Vec2| p + self.deck_shift(p);
+            let mut prev = on(vec2((here.0 as f32 + 0.5) * ts, (here.1 as f32 + 0.5) * ts));
             for t in path {
-                let p = vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
+                let p = on(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts));
                 draw_line(prev.x, prev.y, p.x, p.y, 3.0, col);
                 prev = p;
             }
@@ -508,7 +511,8 @@ impl Game {
                 }
             }
             let ts = self.ts();
-            let p = cam.world_to_screen(vec2((c.cursor.0 as f32 + 1.0) * ts + 4.0, c.cursor.1 as f32 * ts));
+            let _ = cam;
+            let p = self.seen_on_screen(vec2((c.cursor.0 as f32 + 1.0) * ts + 4.0, c.cursor.1 as f32 * ts));
             let w = lines.iter().map(|l| measure_plain(l, 16.0).width).fold(0.0, f32::max) + 36.0;
             let h = lines.len() as f32 * 18.0 + 12.0;
             let x = p.x.min(screen_width() - w - 4.0);

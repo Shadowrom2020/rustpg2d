@@ -9,10 +9,10 @@ use eframe::egui_wgpu::RenderState;
 use editor_core::Workspace;
 use gfx::input::Input;
 use gfx::prelude::{vec2, Vec2};
-use rustpg2d_engine::defs::{LightSpec, PropDef, PropState, Ridge, RoofKind, WallSide};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind, Facing};
-use rustpg2d_engine::map::{LightMode, Map, MapLighting};
-use rustpg2d_engine::render::{self, lighting::LightPass};
+use rustpg_engine::defs::{LightSpec, PropDef, PropState, Ridge, RoofKind, WallSide};
+use rustpg_engine::entity::{EntityInstance, EntityKind, Facing};
+use rustpg_engine::map::{LightMode, Map, MapLighting};
+use rustpg_engine::render::{self, lighting::LightPass};
 
 use crate::scene::{Look, Scene};
 
@@ -165,7 +165,7 @@ impl PropStage {
         // What has to be seen: the prop's picture and its hitbox on the ground, with room around.
         // (A building is as high as its ridge, also before its model is built.)
         let tall = def.building.as_ref().map_or(0.0, |b| {
-            let across = if rustpg2d_engine::building::ridge_along_x(b, def.hitbox[0], def.hitbox[1]) { def.hitbox[1] } else { def.hitbox[0] } / 2.0;
+            let across = if rustpg_engine::building::ridge_along_x(b, def.hitbox[0], def.hitbox[1]) { def.hitbox[1] } else { def.hitbox[0] } / 2.0;
             (b.height + b.pitch.max(0.0) * across) * render::iso::HEIGHT + (w + h) / 4.0
         });
         let frame_h = frame.h.max(tall);
@@ -224,10 +224,17 @@ impl PropStage {
     fn building_point(&self, ws: &Workspace, def: &PropDef, h: Handle) -> Option<(Vec2, f32)> {
         let b = def.building.as_ref()?;
         let [x0, y0, x1, y1] = self.footprint(ws, def);
-        let along_x = rustpg2d_engine::building::ridge_along_x(b, def.hitbox[0], def.hitbox[1]);
+        let along_x = rustpg_engine::building::ridge_along_x(b, def.hitbox[0], def.hitbox[1]);
         let across = if along_x { def.hitbox[1] } else { def.hitbox[0] } / 2.0;
+        let middle = vec2((x0 + x1) / 2.0, (y0 + y1) / 2.0);
         match h {
-            Handle::Ridge => matches!(b.roof, RoofKind::Gable | RoofKind::Hip).then(|| (vec2((x0 + x1) / 2.0, (y0 + y1) / 2.0), b.height + b.pitch.max(0.0) * across)),
+            // (A round building's cone or dome: its apex over the middle.)
+            Handle::Ridge if b.round => peaked(b).then(|| (middle, b.height + b.pitch.max(0.0) * def.hitbox[0].min(def.hitbox[1]) / 2.0)),
+            Handle::Ridge => matches!(b.roof, RoofKind::Gable | RoofKind::Hip).then(|| (middle, b.height + b.pitch.max(0.0) * across)),
+            Handle::Opening(k) if b.round => {
+                let o = b.openings.get(k)?;
+                Some((on_round(def, middle, o.angle), o.sill.max(0.0) + o.size[1] / 2.0))
+            }
             Handle::Overhang => {
                 let o = b.overhang.max(0.0);
                 let eave = if matches!(b.roof, RoofKind::Gable | RoofKind::Hip) { b.height - b.pitch.max(0.0) * o } else { b.height };
@@ -262,6 +269,24 @@ impl PropStage {
             }
         }
         None
+    }
+
+    /// Where round a round building a click in the window is on its wall: the angle (whole
+    /// degrees) of the nearest point of the wall's face the view shows under it.
+    fn ring_at(&self, ws: &Workspace, def: &PropDef, click: Pos2) -> Option<f32> {
+        let b = def.building.as_ref().filter(|b| b.round)?;
+        let [x0, y0, x1, y1] = self.footprint(ws, def);
+        let middle = vec2((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        let mut best: Option<(f32, f32)> = None;
+        for a in 0..360 {
+            let g = on_round(def, middle, a as f32);
+            let (Some(foot), Some(top)) = (self.lifted(g, 0.0), self.lifted(g, b.height)) else { continue };
+            // (Under the click, and of those the nearest the viewer: lowest on the screen.)
+            if (foot.x - click.x).abs() <= 4.0 && click.y <= foot.y + 2.0 && click.y >= top.y - 2.0 && best.is_none_or(|(_, y)| foot.y > y) {
+                best = Some((a as f32, foot.y));
+            }
+        }
+        best.map(|(a, _)| a)
     }
 
     /// Where a handle is (world, on the ground).
@@ -337,10 +362,13 @@ impl PropStage {
             v.push(Handle::Picture);
         }
         if let Some(b) = def.building.as_ref().filter(|_| self.building_handles(def)) {
-            if matches!(b.roof, RoofKind::Gable | RoofKind::Hip) {
+            if if b.round { peaked(b) } else { matches!(b.roof, RoofKind::Gable | RoofKind::Hip) } {
                 v.push(Handle::Ridge);
             }
-            v.push(Handle::Overhang);
+            // (A round building's eaves go round it: its overhang is set in the form.)
+            if !b.round {
+                v.push(Handle::Overhang);
+            }
             if b.walls {
                 v.extend((0..b.openings.len()).map(Handle::Opening));
             }
@@ -355,9 +383,16 @@ impl PropStage {
         // A building's handles: what the pointer is at the handle's height.
         if let (Some((g, lift)), Some(look)) = (self.building_point(ws, def, h), self.look) {
             let k = render::iso::HEIGHT * look.zoom / self.ppp;
-            let along_x = def.building.as_ref().is_some_and(|b| rustpg2d_engine::building::ridge_along_x(b, def.hitbox[0], def.hitbox[1]));
-            let across = if along_x { def.hitbox[1] } else { def.hitbox[0] } / 2.0;
-            let [_, _, x1, y1] = self.footprint(ws, def);
+            let along_x = def.building.as_ref().is_some_and(|b| rustpg_engine::building::ridge_along_x(b, def.hitbox[0], def.hitbox[1]));
+            let round = def.building.as_ref().is_some_and(|b| b.round);
+            let across = if round { def.hitbox[0].min(def.hitbox[1]) } else if along_x { def.hitbox[1] } else { def.hitbox[0] } / 2.0;
+            let [x0, y0, x1, y1] = self.footprint(ws, def);
+            let middle = vec2((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+            // (A round building's opening: the angle whose point at its height is nearest the pointer.)
+            let angle = round.then(|| {
+                let step = if fine { 1 } else { 5 };
+                (0..360).step_by(step).map(|a| a as f32).filter_map(|a| Some((a, self.lifted(on_round(def, middle, a), lift)?.distance(pointer)))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|(a, _)| a)
+            });
             let wall = def.building.as_ref().and_then(|b| match h {
                 Handle::Opening(i) => b.openings.get(i).map(|o| self.wall_line(ws, def, o.side)),
                 _ => None,
@@ -377,6 +412,11 @@ impl PropStage {
                     let dir = (h1 - h0) / 16.0;
                     let o = (pointer - h0).dot(dir) / dir.length_sq().max(1e-4);
                     b.overhang = snapped(o, if fine { 1.0 } else { 2.0 }).clamp(0.0, 64.0);
+                }
+                Handle::Opening(i) if b.round => {
+                    if let (Some(Some(a)), Some(o)) = (angle, b.openings.get_mut(i)) {
+                        o.angle = a;
+                    }
                 }
                 Handle::Opening(i) => {
                     let (Some((from, to, len)), Some(o)) = (wall, b.openings.get_mut(i)) else { return };
@@ -502,11 +542,15 @@ impl PropStage {
             "dark" => self.dark = arg(1) != "off",
             "user" => self.user = arg(1) != "off",
             "add" => {
-                let said = match arg(1) {
-                    "door" => ws.building_opening(id, true),
-                    "window" => ws.building_opening(id, false),
-                    "chimney" => ws.building_chimney(id),
-                    _ => Err("add door|window|chimney".to_string()),
+                // (A round building's: at an angle when one is given.)
+                let angle = arg(2).parse::<f32>().ok();
+                let said = match (arg(1), angle) {
+                    ("door", Some(a)) => ws.building_opening_angle(id, true, Some(a)),
+                    ("window", Some(a)) => ws.building_opening_angle(id, false, Some(a)),
+                    ("door", None) => ws.building_opening(id, true),
+                    ("window", None) => ws.building_opening(id, false),
+                    ("chimney", _) => ws.building_chimney(id),
+                    _ => Err("add door|window|chimney [ANGLE]".to_string()),
                 };
                 println!("[prop] {}", said.unwrap_or_else(|e| e));
             }
@@ -596,7 +640,7 @@ impl PropStage {
                 let sprite = sprite.clone();
                 ui.vertical(|ui| {
                     if let Some(rs) = rs {
-                        crate::thumbs::boxed(ui, 40.0, || if i == 0 { thumbs.of(ws, rs, rustpg2d_engine::refactor::RefKind::Prop, id) } else { thumbs.sprite(ws, rs, &sprite) });
+                        crate::thumbs::boxed(ui, 40.0, || if i == 0 { thumbs.of(ws, rs, rustpg_engine::refactor::RefKind::Prop, id) } else { thumbs.sprite(ws, rs, &sprite) });
                     }
                     let r = ui.selectable_label(self.state == i, name.as_str()).on_hover_text("Shows the prop in this state");
                     if r.clicked() {
@@ -621,9 +665,9 @@ impl PropStage {
             }
             if let Some(s) = &def.use_spot {
                 let doing = match s.pose {
-                    rustpg2d_engine::defs::Pose::Sit => "sitting on it",
-                    rustpg2d_engine::defs::Pose::Lie => "lying in it",
-                    rustpg2d_engine::defs::Pose::Stand => "standing at it",
+                    rustpg_engine::defs::Pose::Sit => "sitting on it",
+                    rustpg_engine::defs::Pose::Lie => "lying in it",
+                    rustpg_engine::defs::Pose::Stand => "standing at it",
                 };
                 ui.toggle_value(&mut self.user, "Someone using it").on_hover_text(format!("Shows a figure {doing} at the spot it is used from, as the game draws someone using it: drag the ring under it to move the spot"));
             }
@@ -701,7 +745,7 @@ impl PropStage {
                             for (other, name) in &others {
                                 ui.horizontal(|ui| {
                                     if let Some(rs) = rs {
-                                        crate::thumbs::boxed(ui, 36.0, || thumbs.of(ws, rs, rustpg2d_engine::refactor::RefKind::Prop, other));
+                                        crate::thumbs::boxed(ui, 36.0, || thumbs.of(ws, rs, rustpg_engine::refactor::RefKind::Prop, other));
                                     }
                                     if ui.button(name.as_str()).on_hover_text(format!("{name} ({other})")).clicked() {
                                         look_of = Some(other.clone());
@@ -804,7 +848,15 @@ impl PropStage {
         let [w, d] = def.hitbox_facing(self.facing);
         let corners = [vec2(at.x - w / 2.0, at.y - d), vec2(at.x + w / 2.0, at.y - d), vec2(at.x + w / 2.0, at.y), vec2(at.x - w / 2.0, at.y)].map(on_window);
         let hitbox = if def.state_look(self.state).1 { Color32::from_rgb(255, 120, 90) } else { Color32::from_rgb(120, 220, 140) };
-        painter.add(egui::Shape::closed_line(corners.to_vec(), Stroke::new(1.5_f32, hitbox)));
+        if def.building.as_ref().is_some_and(|b| b.round) {
+            // A round building: what stops is the ellipse inside the hitbox (its corners dimmer).
+            let mid = at - vec2(0.0, d / 2.0);
+            let ring: Vec<Pos2> = (0..72).map(|k| k as f32 / 72.0 * std::f32::consts::TAU).map(|a| on_window(mid + vec2(a.sin() * w / 2.0, a.cos() * d / 2.0))).collect();
+            painter.add(egui::Shape::closed_line(ring, Stroke::new(1.5_f32, hitbox)));
+            painter.add(egui::Shape::closed_line(corners.to_vec(), Stroke::new(1.0_f32, hitbox.gamma_multiply(0.35))));
+        } else {
+            painter.add(egui::Shape::closed_line(corners.to_vec(), Stroke::new(1.5_f32, hitbox)));
+        }
         // The light's reach.
         if let Some(l) = PropStage::light_of(&def, self.state) {
             let from = self.light_at(ws, &def);
@@ -910,7 +962,9 @@ impl PropStage {
         // A door or window put where a wall is clicked.
         let mut put_at = None;
         if let (Some(door), true) = (self.placing, picture.clicked()) {
-            match picture.interact_pointer_pos().and_then(|p| self.wall_at(ws, &def, p)) {
+            let round = def.building.as_ref().is_some_and(|b| b.round);
+            let place = picture.interact_pointer_pos().and_then(|p| if round { self.ring_at(ws, &def, p).map(Place::Angle) } else { self.wall_at(ws, &def, p).map(|(s, at)| Place::Along(s, at)) });
+            match place {
                 Some(place) => put_at = Some((door, place)),
                 None => ws.set_status("Click on one of its walls".to_string()),
             }
@@ -942,7 +996,11 @@ impl PropStage {
             }
         }
         if let Some((door, place)) = put_at {
-            let said = ws.building_opening_at(id, door, Some(place)).unwrap_or_else(|e| e);
+            let said = match place {
+                Place::Along(side, at) => ws.building_opening_at(id, door, Some((side, at))),
+                Place::Angle(a) => ws.building_opening_angle(id, door, Some(a)),
+            }
+            .unwrap_or_else(|e| e);
             ws.set_status(said);
             changed = true;
         }
@@ -1002,7 +1060,7 @@ impl PropStage {
             }
             scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
             if let Some((pose, pos, facing, cover)) = &user {
-                let a = rustpg2d_engine::defs::Appearance::default();
+                let a = rustpg_engine::defs::Appearance::default();
                 waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
             }
             if dark {
@@ -1033,12 +1091,31 @@ impl PropStage {
 }
 
 /// The other way for a building's ridge than the one it runs now.
-fn turned_ridge(b: &rustpg2d_engine::defs::BuildingShape, hitbox: [f32; 2]) -> Ridge {
-    if rustpg2d_engine::building::ridge_along_x(b, hitbox[0], hitbox[1]) {
+fn turned_ridge(b: &rustpg_engine::defs::BuildingShape, hitbox: [f32; 2]) -> Ridge {
+    if rustpg_engine::building::ridge_along_x(b, hitbox[0], hitbox[1]) {
         Ridge::NorthSouth
     } else {
         Ridge::EastWest
     }
+}
+
+/// Where a door or window is put by a click on the picture: along a wall, or round a round one.
+#[derive(Clone, Copy)]
+enum Place {
+    Along(WallSide, f32),
+    Angle(f32),
+}
+
+/// Whether round building `b`'s roof rises to a point or a dome (not flat).
+fn peaked(b: &rustpg_engine::defs::BuildingShape) -> bool {
+    matches!(rustpg_engine::building::roof_of(b), RoofKind::Cone | RoofKind::Dome) && !b.is_room()
+}
+
+/// The point of round building `def`'s wall (the ellipse in its hitbox about `middle`) at
+/// `angle` degrees from the south toward the east, on the ground.
+fn on_round(def: &PropDef, middle: Vec2, angle: f32) -> Vec2 {
+    let a = angle.to_radians();
+    middle + vec2(a.sin() * def.hitbox[0] / 2.0, a.cos() * def.hitbox[1] / 2.0)
 }
 
 /// Whether `p` is inside the four-sided `quad` (its corners in order, either way round).
@@ -1093,7 +1170,7 @@ mod ui_tests {
     #[test]
     fn a_props_hitbox_use_spot_and_light_are_dragged_on_its_picture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1149,7 +1226,7 @@ mod ui_tests {
     #[test]
     fn a_models_size_is_dragged_on_the_picture_as_one_step_and_undone() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-size-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-size-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1199,7 +1276,7 @@ mod ui_tests {
     #[test]
     fn a_lights_reach_is_dragged_and_the_camera_holds_still_meanwhile() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-light-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-light-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1232,7 +1309,7 @@ mod ui_tests {
     #[test]
     fn a_lights_place_and_a_pictures_foot_are_dragged_and_put_back() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-place-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-place-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1295,9 +1372,9 @@ mod ui_tests {
 
     #[test]
     fn a_buildings_ridge_eaves_and_openings_are_dragged_and_a_door_put_where_clicked() {
-        use rustpg2d_engine::defs::Ridge;
+        use rustpg_engine::defs::Ridge;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-handles-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-handles-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1330,7 +1407,7 @@ mod ui_tests {
         assert!(now(&h).overhang > shape.overhang + 4.0, "{} -> {}", shape.overhang, now(&h).overhang);
         // The first door or window moved along its wall to the east (right and down on the screen).
         let first = shape.openings[0].clone();
-        drag(&mut h, "Door or window 1", egui::vec2(-40.0, -20.0 * if first.side == rustpg2d_engine::defs::WallSide::East { -1.0 } else { 1.0 }));
+        drag(&mut h, "Door or window 1", egui::vec2(-40.0, -20.0 * if first.side == rustpg_engine::defs::WallSide::East { -1.0 } else { 1.0 }));
         let moved = now(&h).openings[0].clone();
         assert!((moved.at - first.at).abs() >= 8.0 && moved.at % 4.0 == 0.0 && moved.side == first.side, "{} -> {}", first.at, moved.at);
         assert_eq!(h.state().ws.timeline.done.len(), 4);
@@ -1340,12 +1417,12 @@ mod ui_tests {
         assert!(h.state().stage.status(&h.state().ws, id).contains(" placing=door"));
         let (ws, stage) = (&h.state().ws, &h.state().stage);
         let def = ws.project.db.prop(id).unwrap();
-        let (from, to, _) = stage.wall_line(ws, def, rustpg2d_engine::defs::WallSide::South);
+        let (from, to, _) = stage.wall_line(ws, def, rustpg_engine::defs::WallSide::South);
         let at = stage.lifted(from + (to - from) * 0.25, 12.0).unwrap();
         click(&mut h, at);
         let b = now(&h);
         let door = b.openings.last().unwrap();
-        assert_eq!((b.openings.len(), door.side, door.sill), (shape.openings.len() + 1, rustpg2d_engine::defs::WallSide::South, 0.0));
+        assert_eq!((b.openings.len(), door.side, door.sill), (shape.openings.len() + 1, rustpg_engine::defs::WallSide::South, 0.0));
         assert!((door.at - 40.0).abs() <= 6.0, "a quarter of 160: {}", door.at);
         // The look of the stone house: its pictures and roof, the cottage's footprint kept.
         h.get_by_label("Copy the look of...").click();
@@ -1370,7 +1447,7 @@ mod ui_tests {
     #[test]
     fn a_seat_shows_someone_using_it_and_a_prop_starts_from_measurements() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-start-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-start-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
@@ -1415,16 +1492,16 @@ mod ui_tests {
         ws: Workspace,
         stage: PropStage,
         thumbs: crate::thumbs::Thumbs,
-        lists: Vec<(rustpg2d_engine::refactor::RefKind, Vec<(String, String)>)>,
+        lists: Vec<(rustpg_engine::refactor::RefKind, Vec<(String, String)>)>,
     }
 
     #[test]
     fn a_buildings_window_and_chimney_are_added_and_its_ridge_turned_by_number() {
         use egui_kittest::kittest::NodeT;
-        use rustpg2d_engine::defs::{Ridge, WallSide};
-        use rustpg2d_engine::refactor::RefKind;
+        use rustpg_engine::defs::{Ridge, WallSide};
+        use rustpg_engine::refactor::RefKind;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-propshop-building-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-propshop-building-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&root.join("example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();

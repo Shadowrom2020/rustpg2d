@@ -1,6 +1,6 @@
 //! Player options (graphics, sound, text): chosen in the game's Options menu and kept between
-//! sessions per game in `$XDG_CONFIG_HOME/rustpg2d/<game>/settings.ron` (`~/.config/...`;
-//! `$RUSTPG2D_SETTINGS_DIR` overrides the folder).
+//! sessions per game in `$XDG_CONFIG_HOME/rustpg/<game>/settings.ron` (`~/.config/...`;
+//! `$RUSTPG_SETTINGS_DIR` overrides the folder).
 
 use std::path::PathBuf;
 
@@ -43,16 +43,10 @@ pub struct Settings {
     /// their default keys.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub keys: std::collections::BTreeMap<String, Vec<String>>,
-    /// Gamepad buttons the player changed: action id -> button names (`a`, `lb`, …).
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub pad: std::collections::BTreeMap<String, Vec<String>>,
     /// Plugins' keys the player changed: `plugin/key` -> a key with its modifiers (`alt+q`), "" =
     /// none; the others keep the game's defaults.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub plugin_keys: std::collections::BTreeMap<String, String>,
-    /// How gamepad buttons are shown: `auto` (from the pad), `xbox`, `playstation`, `nintendo`.
-    #[serde(skip_serializing_if = "is_auto")]
-    pub pad_style: String,
     /// The language the player chose (code; None = the system's language if the game has it,
     /// else the game's own).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -75,12 +69,8 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), pad: Default::default(), plugin_keys: Default::default(), pad_style: "auto".into(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
-}
-
-fn is_auto(s: &String) -> bool {
-    s.is_empty() || s == "auto"
 }
 
 /// How large the world is drawn ([`Settings::view_size`]): on top of the view's scale, which
@@ -158,12 +148,12 @@ impl Settings {
         if cfg!(target_arch = "wasm32") {
             return Some(PathBuf::from("settings").join(crate::release::slug(game_name)));
         }
-        if let Some(d) = std::env::var_os("RUSTPG2D_SETTINGS_DIR") {
+        if let Some(d) = std::env::var_os("RUSTPG_SETTINGS_DIR") {
             return Some(PathBuf::from(d).join(crate::release::slug(game_name)));
         }
         let base = crate::paths::config_base()?;
         let slug = crate::release::slug(game_name);
-        Some(base.join("rustpg2d").join(slug))
+        Some(crate::paths::own_folder(&base).join(slug))
     }
 
     /// The saved settings of a game (defaults if there are none or they can't be read).
@@ -216,6 +206,52 @@ mod tests {
         assert_eq!(Settings { text_size: 9, ..Settings::default() }.text_scale(), 1.0);
     }
 
+    /// A settings file of 0.36 with a gamepad's buttons and their style (the game is played with
+    /// mouse and keyboard only since 0.40): it loads with its keys, and is written again without them.
+    #[test]
+    fn a_file_with_gamepad_entries_loads_and_loses_them() {
+        let old = r#"(
+    fullscreen: false,
+    zoom: 1.5,
+    show_fps: true,
+    master_volume: 0.9,
+    music_volume: 0.8,
+    effects_volume: 1.0,
+    ambience_volume: 0.7,
+    text_speed: 2.0,
+    screen_effects: true,
+    damage_numbers: true,
+    quest_markers: true,
+    keys: {
+        "attack": ["z"],
+    },
+    pad: {
+        "attack": ["y"],
+        "journal": ["lb"],
+    },
+    plugin_keys: {
+        "minimap/toggle": "alt+n",
+    },
+    pad_style: "playstation",
+    language: Some("de"),
+    text_size: 1,
+    captions: false,
+    high_contrast: false,
+    hold_repeat: false,
+    auto_reactions: false,
+)"#;
+        let s: Settings = ron::from_str(old).unwrap();
+        assert_eq!((s.show_fps, s.text_speed, s.text_size, s.language.as_deref()), (true, 2.0, 1, Some("de")));
+        assert_eq!(s.keys.get("attack"), Some(&vec!["z".to_string()]));
+        assert_eq!(s.plugin_keys.get("minimap/toggle").map(String::as_str), Some("alt+n"));
+        let path = std::env::temp_dir().join(format!("rustpg_settings_pad_{}/settings.ron", std::process::id()));
+        crate::project::write_ron(&path, &s).unwrap();
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(!written.contains("pad") && written.contains("\"attack\""), "{written}");
+        assert_eq!(ron::from_str::<Settings>(&written).unwrap(), s);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
     #[test]
     fn the_interface_follows_the_window_unless_chosen() {
         let auto = Settings::default();
@@ -240,8 +276,8 @@ mod tests {
 
     #[test]
     fn round_trip_and_defaults() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_settings_{}", std::process::id()));
-        std::env::set_var("RUSTPG2D_SETTINGS_DIR", &dir);
+        let dir = std::env::temp_dir().join(format!("rustpg_settings_{}", std::process::id()));
+        std::env::set_var("RUSTPG_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
         let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, ..Default::default() };
         let path = s.save("My Game").unwrap();

@@ -257,7 +257,7 @@ pub const API: &[ApiFn] = api! {
     "hour"() -> Num "Time of day in hours (0..24, e.g. 13.5 = half past one in the afternoon)";
     "day"() -> Num "The in-game day (0 on the first day; sleeping and midnight move it on), e.g. for things that happen once a day";
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
-    "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl, V or the left stick)";
+    "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl or V)";
     "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22) (queued)";
     [deprecated "set_proficient(skill, on)"] "set_skill"(skill: Skill, level: Num) "Makes the hero proficient in a skill or tool (level above 0) or not (0). Deprecated: use set_proficient (queued)";
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";

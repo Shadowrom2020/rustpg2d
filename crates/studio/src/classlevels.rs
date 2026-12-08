@@ -183,13 +183,13 @@ mod ui_tests {
     use eframe::egui;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
     use serde_json::Value;
 
     #[test]
     fn a_class_has_its_levels_as_a_table_of_features_numbers_and_slots() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
-        let db = rustpg2d_engine::project::Project::load(&dir).unwrap().db;
+        let db = rustpg_engine::project::Project::load(&dir).unwrap().db;
         let wizard = db.classes.iter().find(|c| c.spellcasting.is_some() && c.levels.len() == 20).expect("the example has a caster with 20 levels");
         let value = serde_json::to_value(wizard).unwrap();
         let lists: Vec<(RefKind, Vec<(String, String)>)> = Vec::new();

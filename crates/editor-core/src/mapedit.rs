@@ -3,10 +3,10 @@
 //! [`Workspace::history_frame`]).
 
 use gfx::math::{vec2, Vec2};
-use rustpg2d_engine::decor::{Decor, DecorLayer};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::map::{Zone, ZoneKind};
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::decor::{Decor, DecorLayer};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::{Zone, ZoneKind};
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 use crate::doc::Objects;
@@ -62,7 +62,7 @@ pub struct Clip {
     decor: Vec<(String, Decor)>,
     /// A region of tiles copied with its ground, scenery, blocked tiles and the things standing
     /// in it (zones aren't copied), as a structure is captured.
-    region: Option<rustpg2d_engine::defs::StructureDef>,
+    region: Option<rustpg_engine::defs::StructureDef>,
     /// The tile the north-west one of them stood on.
     origin: (i32, i32),
     /// The map they were copied from.
@@ -99,9 +99,9 @@ pub struct Brush {
 impl Brush {
     fn grid(&self) -> f32 {
         if self.snap {
-            rustpg2d_engine::project::TILE_SIZE as f32
+            rustpg_engine::project::TILE_SIZE as f32
         } else {
-            rustpg2d_engine::ground::CELL as f32
+            rustpg_engine::ground::CELL as f32
         }
     }
 
@@ -212,7 +212,7 @@ impl Workspace {
     /// written as its file and made the map being worked on (the others stay open). Says
     /// what was made.
     pub fn create_map(&mut self, name: &str, width: u32, height: u32, fill: Option<&str>) -> Result<String, String> {
-        use rustpg2d_engine::map::MAX_MAP_SIZE;
+        use rustpg_engine::map::MAX_MAP_SIZE;
         let name = name.trim();
         if !self.project_open {
             return Err("no project is open".into());
@@ -226,7 +226,7 @@ impl Workspace {
         if width == 0 || height == 0 || width > MAX_MAP_SIZE || height > MAX_MAP_SIZE {
             return Err(format!("the size must be 1..{MAX_MAP_SIZE} tiles each way"));
         }
-        let mut map = rustpg2d_engine::map::Map::new(name, width, height);
+        let mut map = rustpg_engine::map::Map::new(name, width, height);
         let fill = fill.filter(|f| !f.is_empty());
         if let Some(f) = fill {
             if self.project.db.material(f).is_none() {
@@ -282,12 +282,12 @@ impl Workspace {
             Workspace::save_doc(project, doc).map_err(|e| format!("{name} can't be written before it goes: {e:#}"))?;
         }
         let bytes = std::fs::read(&path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
-        let (y, mo, d, h, mi, s) = rustpg2d_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
         std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{} can't be deleted: {e}", path.display()))?;
-        rustpg2d_engine::render::shared::forget(&path);
+        rustpg_engine::render::shared::forget(&path);
         self.close_map(name);
         self.maps.retain(|m| m != name);
         // (Its tabs close in the window.)
@@ -307,7 +307,7 @@ impl Workspace {
     /// left stays, ground and scenery beyond the new edges go (characters, objects and zones
     /// out there are kept: the check names them).
     pub fn resize_map(&mut self, width: u32, height: u32) -> Result<String, String> {
-        use rustpg2d_engine::map::MAX_MAP_SIZE;
+        use rustpg_engine::map::MAX_MAP_SIZE;
         if width == 0 || height == 0 || width > MAX_MAP_SIZE || height > MAX_MAP_SIZE {
             return Err(format!("the size must be 1..{MAX_MAP_SIZE} tiles each way"));
         }
@@ -549,7 +549,7 @@ impl Workspace {
         let state = def.and_then(|p| p.state_index(&e.state)).unwrap_or(0) as u8;
         let mut d = Decor { def: slot, x: e.x.round() as i32, y: e.y.round() as i32, flip: false, state, layer: if def.is_some_and(|p| p.flat) { DecorLayer::Flat } else { DecorLayer::Sorted } };
         if def.is_some_and(|p| p.turns()) {
-            d.set_turn(rustpg2d_engine::decor::facing_turn(e.facing));
+            d.set_turn(rustpg_engine::decor::facing_turn(e.facing));
         }
         doc.map.entities.retain(|x| x.uid != uid);
         doc.map.decor.push(d);
@@ -628,12 +628,12 @@ impl Workspace {
             return Err("the structure needs a name".into());
         }
         let base = crate::defs::id_from_name(name);
-        let id = rustpg2d_engine::refactor::unique_id(&base, |c| self.project.db.structure(c).is_some());
+        let id = rustpg_engine::refactor::unique_id(&base, |c| self.project.db.structure(c).is_some());
         let Some(doc) = &self.doc else { return Err("no map is open".into()) };
         if rect.2 == 0 || rect.3 == 0 || rect.0 + rect.2 > doc.map.width || rect.1 + rect.3 > doc.map.height {
             return Err("that is outside the map".into());
         }
-        let d = rustpg2d_engine::defs::StructureDef::capture(&doc.map, &id, name, rect, ground);
+        let d = rustpg_engine::defs::StructureDef::capture(&doc.map, &id, name, rect, ground);
         self.begin(&format!("Save {name} as a structure"));
         self.project.db.structures.push(d);
         self.project.db.reindex();
@@ -667,7 +667,7 @@ impl Workspace {
             return Err(format!("there is no material \"{material}\""));
         }
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
-        doc.map.material_value(material).ok_or_else(|| format!("A map can use at most {} materials", rustpg2d_engine::ground::MAX_MATERIALS))
+        doc.map.material_value(material).ok_or_else(|| format!("A map can use at most {} materials", rustpg_engine::ground::MAX_MATERIALS))
     }
 
     /// One dab of the brush at `p`. Returns the cells it changed (for [`Self::ground_commit`]).
@@ -685,7 +685,7 @@ impl Workspace {
     pub fn ground_stroke(&mut self, brush: Brush, a: Vec2, b: Vec2, value: u8) -> Vec<(i32, i32, u8)> {
         if brush.square {
             // Dabs every few pixels along the way.
-            let steps = (b.distance(a) / (rustpg2d_engine::ground::CELL as f32 * 0.5)).ceil().max(1.0) as i32;
+            let steps = (b.distance(a) / (rustpg_engine::ground::CELL as f32 * 0.5)).ceil().max(1.0) as i32;
             return (1..=steps).flat_map(|k| self.ground_dab(brush, a.lerp(b, k as f32 / steps as f32), value)).collect();
         }
         let Some(doc) = &mut self.doc else { return Vec::new() };
@@ -716,11 +716,11 @@ impl Workspace {
     }
 
     /// The smoothing brush dragged from `a` to `b` (a dab at `a` alone when they are the same):
-    /// the painted edges under it are rounded ([`rustpg2d_engine::ground::Ground::smooth`]).
+    /// the painted edges under it are rounded ([`rustpg_engine::ground::Ground::smooth`]).
     /// Returns the cells it changed as (x, y, old, new) for [`Self::ground_commit_changes`].
     pub fn ground_smooth(&mut self, brush: Brush, a: Vec2, b: Vec2) -> Vec<(i32, i32, u8, u8)> {
         let Some(doc) = &mut self.doc else { return Vec::new() };
-        let steps = (b.distance(a) / (brush.size * 0.5).max(rustpg2d_engine::ground::CELL as f32)).ceil() as i32;
+        let steps = (b.distance(a) / (brush.size * 0.5).max(rustpg_engine::ground::CELL as f32)).ceil() as i32;
         (0..=steps).flat_map(|k| {
             let p = if steps == 0 { a } else { a.lerp(b, k as f32 / steps as f32) };
             doc.map.ground.smooth((p.x, p.y), brush.size)
@@ -746,14 +746,14 @@ impl Workspace {
 
     /// The connected area of one material (or of no ground) around `p`.
     pub fn ground_fill(&mut self, p: Vec2, value: u8) -> Vec<(i32, i32, u8)> {
-        let c = rustpg2d_engine::ground::CELL as f32;
+        let c = rustpg_engine::ground::CELL as f32;
         let Some(doc) = &mut self.doc else { return Vec::new() };
         doc.map.ground.flood_fill((p.x / c).floor() as i32, (p.y / c).floor() as i32, value)
     }
 
     /// The material painted at `p`.
     pub fn ground_at(&self, p: Vec2) -> Option<String> {
-        let c = rustpg2d_engine::ground::CELL as f32;
+        let c = rustpg_engine::ground::CELL as f32;
         let map = &self.doc.as_ref()?.map;
         map.material_of(map.ground.get((p.x / c).floor() as i32, (p.y / c).floor() as i32)).map(str::to_string)
     }
@@ -864,13 +864,13 @@ impl Workspace {
     /// The settings of the map being worked on as data (light, weather, music, what lies
     /// beyond its edges, its own events).
     pub fn map_settings_value(&self) -> Option<Value> {
-        serde_json::to_value(rustpg2d_engine::map::MapSettings::of(&self.doc.as_ref()?.map)).ok()
+        serde_json::to_value(rustpg_engine::map::MapSettings::of(&self.doc.as_ref()?.map)).ok()
     }
 
     /// Replaces the map's settings with `value`. Nothing changes when it isn't valid settings,
     /// or names music, a sheet or a map the project doesn't have.
     pub fn set_map_settings_value(&mut self, value: Value) -> Result<(), String> {
-        let new: rustpg2d_engine::map::MapSettings = serde_json::from_value(value).map_err(|e| e.to_string())?;
+        let new: rustpg_engine::map::MapSettings = serde_json::from_value(value).map_err(|e| e.to_string())?;
         for m in std::iter::once(&new.music).chain(new.battle_music.iter()).filter(|m| !m.is_empty()) {
             if self.project.db.sound(m).is_none() {
                 return Err(format!("there is no sound \"{m}\""));
@@ -885,7 +885,7 @@ impl Workspace {
             return Err(format!("there is no sprite sheet \"{}\"", l.sheet));
         }
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
-        if new == rustpg2d_engine::map::MapSettings::of(&doc.map) {
+        if new == rustpg_engine::map::MapSettings::of(&doc.map) {
             return Ok(());
         }
         let before = Objects::of(&doc.map);
@@ -940,7 +940,7 @@ impl Workspace {
         if free {
             return world.round();
         }
-        rustpg2d_engine::grid::snap_feet(world, self.def_tiles_wide(kind, def), self.ts())
+        rustpg_engine::grid::snap_feet(world, self.def_tiles_wide(kind, def), self.ts())
     }
 
     /// Places a `def` with its feet at `feet` (world pixels). Returns its number on the map.
@@ -967,11 +967,11 @@ impl Workspace {
 
     /// Adds a zone of `kind` over the tiles `(x, y, w, h)` (cut to the map). Returns its number.
     pub fn add_zone(&mut self, kind: ZoneKind, rect: (i32, i32, i32, i32)) -> Result<u32, String> {
-        self.add_zone_shaped(kind, rect, rustpg2d_engine::map::ZoneShape::Rectangle)
+        self.add_zone_shaped(kind, rect, rustpg_engine::map::ZoneShape::Rectangle)
     }
 
     /// [`Self::add_zone`] of a shape: the rectangle, or the circle or ellipse that fits in it.
-    pub fn add_zone_shaped(&mut self, kind: ZoneKind, rect: (i32, i32, i32, i32), shape: rustpg2d_engine::map::ZoneShape) -> Result<u32, String> {
+    pub fn add_zone_shaped(&mut self, kind: ZoneKind, rect: (i32, i32, i32, i32), shape: rustpg_engine::map::ZoneShape) -> Result<u32, String> {
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let (mw, mh) = (doc.map.width as i32, doc.map.height as i32);
         let (x0, y0) = (rect.0.max(0), rect.1.max(0));
@@ -1122,14 +1122,14 @@ impl Workspace {
             return Err("only a character has a daily schedule".into());
         }
         // The prop it goes to: where its feet are, and its name.
-        let ts = rustpg2d_engine::project::TILE_SIZE as f32;
+        let ts = rustpg_engine::project::TILE_SIZE as f32;
         let mut prop: Option<(String, (i32, i32))> = None;
         if let Some(pid) = at {
             let Some(p) = doc.map.entities.iter().find(|e| e.uid == pid && e.kind == EntityKind::Prop) else { return Err("that is no object of this map".into()) };
             if db.prop(&p.def).is_none_or(|d| d.use_spot.is_none()) {
                 return Err(format!("{} has no spot to sit or lie on", if p.name.is_empty() { &p.def } else { &p.name }));
             }
-            let name = if p.name.is_empty() { rustpg2d_engine::refactor::unique_id(&p.def, |c| doc.map.entities.iter().any(|o| o.name == c)) } else { p.name.clone() };
+            let name = if p.name.is_empty() { rustpg_engine::refactor::unique_id(&p.def, |c| doc.map.entities.iter().any(|o| o.name == c)) } else { p.name.clone() };
             let feet = ((p.x / ts).floor() as i32, ((p.y - 1.0) / ts).floor() as i32);
             if let Some(p) = doc.map.entities.iter_mut().find(|e| e.uid == pid) {
                 p.name = name.clone();
@@ -1139,7 +1139,7 @@ impl Workspace {
         let Some(e) = doc.map.entities.iter_mut().find(|e| e.uid == uid) else { return Err("it is gone from the map".into()) };
         let hour = e.schedule.iter().map(|s| s.hour).max_by(f32::total_cmp).map_or(8.0, |h| (h.floor() + 1.0) % 24.0);
         let (x, y) = prop.as_ref().map_or(tile, |p| p.1);
-        let mut stop = rustpg2d_engine::entity::ScheduleStop::new(hour, x, y);
+        let mut stop = rustpg_engine::entity::ScheduleStop::new(hour, x, y);
         if let Some((name, _)) = &prop {
             stop.prop = name.clone();
         }
@@ -1210,7 +1210,7 @@ impl Workspace {
         let doc = self.doc.as_ref()?;
         // A region of tiles: with its ground, as a structure is captured.
         if let Some(Selection::Region(r)) = what.iter().find(|s| matches!(s, Selection::Region(_))) {
-            let region = rustpg2d_engine::defs::StructureDef::capture(&doc.map, "clipboard", "Clipboard", *r, true);
+            let region = rustpg_engine::defs::StructureDef::capture(&doc.map, "clipboard", "Clipboard", *r, true);
             return Some(Clip { region: Some(region), origin: (r.0 as i32, r.1 as i32), from: doc.map.name.clone(), ..Default::default() });
         }
         let mut clip = Clip::default();
@@ -1266,7 +1266,7 @@ impl Workspace {
             }
             e.uid = doc.map.alloc_uid();
             if !e.name.is_empty() {
-                e.name = rustpg2d_engine::refactor::unique_id(&e.name, |c| doc.map.entities.iter().any(|o| o.name == c));
+                e.name = rustpg_engine::refactor::unique_id(&e.name, |c| doc.map.entities.iter().any(|o| o.name == c));
             }
             made.push(Selection::Entity(e.uid));
             doc.map.entities.push(e);
@@ -1303,7 +1303,7 @@ impl Workspace {
     /// A region copied with its ground put down with its north-west tile on `tile`: its
     /// ground, scenery, blocked tiles and things (named ones get names free on this map), what
     /// falls outside the map left out. One step. Returns the region where it landed.
-    fn paste_region(&mut self, region: &rustpg2d_engine::defs::StructureDef, tile: (i32, i32)) -> Vec<Selection> {
+    fn paste_region(&mut self, region: &rustpg_engine::defs::StructureDef, tile: (i32, i32)) -> Vec<Selection> {
         let Some(doc) = &mut self.doc else { return Vec::new() };
         let (mw, mh) = (doc.map.width as i32, doc.map.height as i32);
         let (x0, y0) = (tile.0.max(0), tile.1.max(0));
@@ -1314,7 +1314,7 @@ impl Workspace {
         let mut region = region.clone();
         let mut taken: std::collections::HashSet<String> = doc.map.entities.iter().map(|e| e.name.clone()).filter(|n| !n.is_empty()).collect();
         for e in region.entities.iter_mut().filter(|e| !e.name.is_empty()) {
-            e.name = rustpg2d_engine::refactor::unique_id(&e.name, |c| taken.contains(c));
+            e.name = rustpg_engine::refactor::unique_id(&e.name, |c| taken.contains(c));
             taken.insert(e.name.clone());
         }
         doc.place_structure(&region, tile.0, tile.1, &self.assets);
@@ -1487,7 +1487,7 @@ impl Workspace {
         }
         let before = Objects::of(&doc.map);
         if let Some(e) = doc.map.entities.iter_mut().find(|e| e.uid == uid) {
-            e.facing = rustpg2d_engine::decor::turn_facing(rustpg2d_engine::decor::facing_turn(e.facing) + 1);
+            e.facing = rustpg_engine::decor::turn_facing(rustpg_engine::decor::facing_turn(e.facing) + 1);
         }
         doc.record_objects(before, "turn");
         self.begin_unnamed(&format!("Turn {what}"));
@@ -1528,12 +1528,12 @@ impl Workspace {
 /// The tile beside thing `uid` of `map` the hero stands on to try its events: south of it first
 /// (it is seen from there), then west, east, north, two south; one that can be stood on (no
 /// blocked tile, nothing solid, nobody there), else its own.
-pub fn beside(map: &rustpg2d_engine::map::Map, db: &rustpg2d_engine::defs::Database, uid: u32, ts: f32) -> Option<(i32, i32)> {
-    use rustpg2d_engine::map::CollisionOverride;
+pub fn beside(map: &rustpg_engine::map::Map, db: &rustpg_engine::defs::Database, uid: u32, ts: f32) -> Option<(i32, i32)> {
+    use rustpg_engine::map::CollisionOverride;
     let e = map.entity(uid)?;
     let at = ((e.x / ts).floor() as i32, ((e.y - 0.5) / ts).floor() as i32);
     let mut solid = vec![false; (map.width * map.height) as usize];
-    rustpg2d_engine::decor::mark_solid_tiles(map, db, &mut solid);
+    rustpg_engine::decor::mark_solid_tiles(map, db, &mut solid);
     let free = |t: (i32, i32)| {
         map.in_bounds(t.0, t.1)
             && map.collision_at(t.0 as u32, t.1 as u32) != CollisionOverride::Solid
@@ -1550,7 +1550,7 @@ mod map_tests {
     /// Adding a zone is named after its kind in the history, with the right article.
     #[test]
     fn zone_steps_are_named_after_their_kind() {
-        use rustpg2d_engine::map::ZoneKind;
+        use rustpg_engine::map::ZoneKind;
         let names: Vec<String> = [
             ZoneKind::Spawn,
             ZoneKind::Trigger,
@@ -1567,13 +1567,13 @@ mod map_tests {
     /// *Try it* in a definition's tab finds a placed one of it, with a tile beside it.
     #[test]
     fn a_definitions_events_are_tried_for_a_placed_one_of_it() {
-        use rustpg2d_engine::entity::EntityKind;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-placed-one-{}", std::process::id()));
+        use rustpg_engine::entity::EntityKind;
+        let dir = std::env::temp_dir().join(format!("rustpg-placed-one-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let id = ws.make_def(rustpg2d_engine::refactor::RefKind::Character, "Hen", None).unwrap();
+        let id = ws.make_def(rustpg_engine::refactor::RefKind::Character, "Hen", None).unwrap();
         ws.history_frame(None);
         assert!(ws.placed_one(EntityKind::Character, &id).is_none(), "not placed yet");
         // (Placed nowhere: tried for a stand-in beside the hero where the game starts.)
@@ -1594,8 +1594,8 @@ mod map_tests {
     /// its file gone as one step (Undo writes it back, Redo takes it again) with a copy kept.
     #[test]
     fn a_map_is_deleted_as_a_step_unless_it_starts_the_game_or_is_led_to() {
-        use rustpg2d_engine::map::ZoneKind;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-delmap-{}", std::process::id()));
+        use rustpg_engine::map::ZoneKind;
+        let dir = std::env::temp_dir().join(format!("rustpg-delmap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1617,7 +1617,7 @@ mod map_tests {
         let refused = ws.delete_map("cave", false).unwrap_err();
         assert!(refused.contains("used in 1 place") && refused.contains("on start") && refused.contains("force"), "{refused}");
         // The title screen's background names the loft: a use too.
-        ws.project.config.title.background = rustpg2d_engine::menus::TitleBackground::Map { map: "loft".into(), at: None, hour: None, drift: true };
+        ws.project.config.title.background = rustpg_engine::menus::TitleBackground::Map { map: "loft".into(), at: None, hour: None, drift: true };
         assert!(ws.map_usages("loft").iter().any(|e| e.detail.contains("title screen")));
         ws.project.config.title.background = Default::default();
         ws.history_frame(None);
@@ -1648,7 +1648,7 @@ mod map_tests {
 
     #[test]
     fn a_map_is_made_with_its_ground_and_resized_as_a_step() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-newmap-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-newmap-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1696,8 +1696,8 @@ mod map_tests {
     fn circles_ellipses_and_smoothing_are_steps_of_the_ground() {
         use super::Brush;
         use gfx::math::vec2;
-        use rustpg2d_engine::ground::{MaterialDef, CELL};
-        let dir = std::env::temp_dir().join(format!("rustpg2d-round-{}", std::process::id()));
+        use rustpg_engine::ground::{MaterialDef, CELL};
+        let dir = std::env::temp_dir().join(format!("rustpg-round-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1711,7 +1711,7 @@ mod map_tests {
         let (water, grass) = (ws.ground_value("water").unwrap(), ws.ground_value("grass").unwrap());
         let ground = |ws: &Workspace| ws.doc.as_ref().unwrap().map.ground.clone();
         // (Cell by cell: chunks are kept apart or of one value, with their edit counters.)
-        let same = |a: &rustpg2d_engine::ground::Ground, b: &rustpg2d_engine::ground::Ground| a.size() == b.size() && (0..a.size().1 as i32).all(|y| (0..a.size().0 as i32).all(|x| a.get(x, y) == b.get(x, y)));
+        let same = |a: &rustpg_engine::ground::Ground, b: &rustpg_engine::ground::Ground| a.size() == b.size() && (0..a.size().1 as i32).all(|y| (0..a.size().0 as i32).all(|x| a.get(x, y) == b.get(x, y)));
         let before = ground(&ws);
         // A circle of radius 4 tiles round the middle of tile 10, 10.
         let steps = ws.timeline.done.len();
@@ -1740,7 +1740,7 @@ mod map_tests {
         let path = ws.ground_value("path").unwrap();
         let g = ground(&ws);
         let cell = |tx: f32, ty: f32| ((tx * ts / CELL as f32) as i32, (ty * ts / CELL as f32) as i32);
-        let at = |g: &rustpg2d_engine::ground::Ground, t: (f32, f32)| g.get(cell(t.0, t.1).0, cell(t.0, t.1).1);
+        let at = |g: &rustpg_engine::ground::Ground, t: (f32, f32)| g.get(cell(t.0, t.1).0, cell(t.0, t.1).1);
         assert_eq!(at(&g, (10.5, 10.5)), water);
         assert_eq!(at(&g, (16.5, 10.5)), path, "on the ellipse's end, 6 tiles to the right");
         assert_eq!(at(&g, (10.5, 6.5)), path, "on its top, 4 tiles up");
@@ -1770,9 +1770,9 @@ mod map_tests {
 
     #[test]
     fn placing_says_what_and_where_and_scenery_offers_make_interactive() {
-        use rustpg2d_engine::defs::{PropDef, PropState, SpriteRef};
-        use rustpg2d_engine::entity::EntityKind;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-placing-{}", std::process::id()));
+        use rustpg_engine::defs::{PropDef, PropState, SpriteRef};
+        use rustpg_engine::entity::EntityKind;
+        let dir = std::env::temp_dir().join(format!("rustpg-placing-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
@@ -1824,14 +1824,14 @@ mod map_tests {
     #[test]
     fn a_region_is_copied_with_its_ground_and_pasted_as_one_step() {
         use crate::workspace::Selection;
-        use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-        use rustpg2d_engine::map::CollisionOverride;
-        let dir = std::env::temp_dir().join(format!("rustpg2d-region-{}", std::process::id()));
+        use rustpg_engine::entity::{EntityInstance, EntityKind};
+        use rustpg_engine::map::CollisionOverride;
+        let dir = std::env::temp_dir().join(format!("rustpg-region-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        ws.project.db.materials.push(rustpg2d_engine::ground::MaterialDef { id: "stone".into(), name: "Stone".into(), ..Default::default() });
+        ws.project.db.materials.push(rustpg_engine::ground::MaterialDef { id: "stone".into(), name: "Stone".into(), ..Default::default() });
         ws.project.db.reindex();
         ws.open_map("start");
         ws.history_frame(None);

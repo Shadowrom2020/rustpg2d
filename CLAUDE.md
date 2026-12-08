@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Instructions for Claude Code sessions on **R(ust)PG2D**, a 2D isometric RPG engine with an editor
+Instructions for Claude Code sessions on **R(ust)PG**, an isometric RPG engine with an editor
 (Rust; wgpu, winit and egui; Linux, Windows, macOS and the web). The shared rules for everyone — branching concept, checks
 before merging, commit messages — are in AGENTS.md and apply in full:
 
@@ -10,7 +10,7 @@ Reference read when it is needed (the rules below stay here):
 
 | File | Holds |
 |---|---|
-| `Documentation/dev/editor-script.md` | Every word of the editor's script (`RUSTPG2D_STUDIO_SCRIPT`) and what its `status` prints (test `every_script_word_is_in_the_reference`) |
+| `Documentation/dev/editor-script.md` | Every word of the editor's script (`RUSTPG_STUDIO_SCRIPT`) and what its `status` prints (test `every_script_word_is_in_the_reference`) |
 | `Documentation/dev/workspace-map.md` | The crates and their modules: what lives where (test `the_workspace_map_names_real_files`) |
 | `Documentation/dev/game-autoplay.md` | The game's autoplay commands and `status` fields as sessions use them (the manual's `17-testing.md` is complete: test `autoplay_docs_are_complete`) |
 | `Documentation/dev/hand-tests.md` | The checks only hands reach (Windows and macOS, sound by ear, the web game and tall windows on a real card, torn-off windows, the ten tasks): a line a check, ticked with its date |
@@ -19,14 +19,14 @@ Reference read when it is needed (the rules below stay here):
 
 ## The editor
 
-The editor is the package and binary `rustpg2d-editor` (folder `crates/studio`, an eframe window:
+The editor is the package and binary `rustpg-editor` (folder `crates/studio`, an eframe window:
 egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and tested:
 
 - **The editor's logic is `crates/editor-core`** (no UI, no window needed), with its tests. Its
   agent server runs without a window:
-  `target/debug/rustpg2d-editor --headless [<project>] --mcp PORT [--seconds N]` (set
-  `RUSTPG2D_FOLDER_PROJECTS=1 RUSTPG2D_REPO=0` and the scratch `RUSTPG2D_EDITOR_CONFIG` /
-  `RUSTPG2D_LIBRARY` for tests; without a project it starts with none open and the tool
+  `target/debug/rustpg-editor --headless [<project>] --mcp PORT [--seconds N]` (set
+  `RUSTPG_FOLDER_PROJECTS=1 RUSTPG_REPO=0` and the scratch `RUSTPG_EDITOR_CONFIG` /
+  `RUSTPG_LIBRARY` for tests; without a project it starts with none open and the tool
   `create_project` makes one, which the window too adopts: `McpState.made`), driven by `target/debug/examples/mcp_smoke PORT headless` or any
   MCP client. `target/debug/examples/mcp_build WORK [PORT]` (`crates/studio/examples/mcp_build.rs`,
   in the smoke run) is an agent's whole job: it makes a scratch library (the starter installed) and
@@ -36,14 +36,14 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   with a dialog and choice, a two-step quest, a script on an event, German), checks it, pictures
   both maps and plays it through with `play_test` (`WORK/glen.png`, `grove.png`, `play-end.png`);
   PASS / FAIL lines like `mcp_smoke`. Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
-  software renderer only with `RUSTPG2D_ALLOW_SOFTWARE=1`): with one `screenshot_map`,
+  software renderer only with `RUSTPG_ALLOW_SOFTWARE=1`): with one `screenshot_map`,
   `model_sheet` and `model_check` work, without one they say so (`editor_state`: `Pictures:
   drawn|none`); the window's agent server is the script word `agents start PORT`. Every command
   of the registry needs its line in `mcp/coverage.rs` (`TOOLS` / `NOT_FOR_AGENTS`) and in
-  `tests/every_command.rs` (`UNDONE`, `UNCHANGED` or `NOT_RUN`), or those tests fail. Started in the repository's root without `RUSTPG2D_REPO=0` it is in repository mode:
+  `tests/every_command.rs` (`UNDONE`, `UNCHANGED` or `NOT_RUN`), or those tests fail. Started in the repository's root without `RUSTPG_REPO=0` it is in repository mode:
   `--headless example_project` edits the real example and `library_send` the real starter
   library (see *Example content*).
-- **The window is `crates/studio`** (binary `rustpg2d-editor`): the shell (`shell.rs`: dock,
+- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: dock,
   Project browser, command palette, Go to anything, Problems, History, Overview) and the game in
   a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
@@ -52,7 +52,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
   selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
   and the Inspector's form beside it); a placed thing's Inspector shows its definition's events read only under its own (`sheet::set_inherited`), each with *Try it* (`clickon Try it #K`: the placed ones first, then the definition's); a prop's or a character's own tab has *Try it* too (`clickon Try it`: the event played for a placed one, `Workspace::placed_one`, start map first; placed nowhere: for a stand-in beside the hero on the start map, `Workspace::start_tile`, `Game::add_stand_in`, in that game alone); what changes a map is in `editor-core/src/mapedit.rs` (also `create_map` / `resize_map` / `delete_map`: commands `map.new NAME [W H] [GROUND]`, `map.resize W H` (on a structure's map `@structure:ID` it resizes the structure), `map.delete_map NAME [force]` (a whole map: never the start map, one led to or named only with `force`; one step of the history, `Extra::Written` writing the file back on undo, a copy in `editor/backup/<time>/maps/`; `map.delete` deletes placed things); `new map` opens *New…* on a map).
-  The window is driven by `RUSTPG2D_STUDIO_SCRIPT` (real clicks, keys and typing, controls by
+  The window is driven by `RUSTPG_STUDIO_SCRIPT` (real clicks, keys and typing, controls by
   name, the map view by tiles, every page's and workshop's words, the `status` lines): every
   word is in **`Documentation/dev/editor-script.md`** (a test fails when `run_script` knows a word
   it lacks). Form behaviour is tested in `form.rs` (`ui_tests`: egui_kittest clicks and types
@@ -75,8 +75,8 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   write). Hand-made editors plug into the form by type (`form::body`: `StatBlock` = `statblock.rs`)
   or by field (`form::hand_made`: `ClassDef.levels` = `classlevels.rs`). `schema::describe` /
   `holds` feed the agents' `fields` tool and `def_template`, and `schema::reference_markdown` the
-  manual's `21-field-reference.md`: after a schema change `RUSTPG2D_BLESS=1 cargo test -p
-  rustpg2d-editor-core reference_chapter` writes it again (test `reference_chapter_is_the_schema`).
+  manual's `21-field-reference.md`: after a schema change `RUSTPG_BLESS=1 cargo test -p
+  rustpg-editor-core reference_chapter` writes it again (test `reference_chapter_is_the_schema`).
 - **The engine draws through `crates/gfx`** (wgpu, winit, kira), which keeps macroquad's drawing
   names: `use gfx::prelude::*` where `macroquad::prelude` was. Shaders are WGSL
   (`gfx::material`). The game is drawn into a picture (`gfx::Screen`); `gfx::with_screen` draws
@@ -88,15 +88,15 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   part notes are in git history (`ROADMAP.md` before its clean-up of 2026-11-30). Its recipes are
   in the *Coding guide* below.
 - **Checks that draw:** `cargo test` runs `crates/engine/tests/play/headless.rs` (the example's house
-  off screen against `tests/golden/house.png`; `RUSTPG2D_BLESS=1` rewrites the picture, look at
+  off screen against `tests/golden/house.png`; `RUSTPG_BLESS=1` rewrites the picture, look at
   it first), the map view's picture of the house against `crates/studio/tests/golden/map_house.png`
   (`mapview::ui_tests::the_canvas_draws_the_house_as_the_kept_picture`), the editor's main screens
   against `crates/studio/tests/golden/screen_*.png` (`studio/src/snapshots.rs`: the real `Shell::ui`
   in an `egui_kittest` harness, drawn by egui's renderer on the engine's device, 1280 x 800 at scale
   1; the home screen, Overview dark and light, an item's tab, the items' cards, Rules, Library,
   Problems, History, a script, the house's map tab; a new screen = a `compare(&mut h, NAME, …)`
-  there) and the dialog box of `dialogpreview::tests` (`RUSTPG2D_DIALOG_SHOT=FILE` writes its
-  picture); each is skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`. The studio's
+  there) and the dialog box of `dialogpreview::tests` (`RUSTPG_DIALOG_SHOT=FILE` writes its
+  picture); each is skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`. The studio's
   pictures go through `studio/src/golden.rs`: a pixel differs when a channel is off by more than the
   tolerance, a picture fails above a share of such pixels (the editor's own screens 16 / 0.05 %, with
   the engine's drawing in them 24 / 0.1 %, the items' cards 24 / 1.0 %, the canvas alone 24 / 0.5 %:
@@ -106,17 +106,17 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   (`engine/tests/play/headless.rs` `PARTS`: the HUD's parts 0.5 %, the hero 1 %, the minimap 5 %); every
   comparison prints `[golden] NAME: …` (`--nocapture`); a failure writes `NAME.new.png` and
   `NAME.diff.png` (red = differs) beside the kept one (git-ignored) and names them;
-  `RUSTPG2D_BLESS=1` rewrites them all (look at each before committing). Nothing in them may change
+  `RUSTPG_BLESS=1` rewrites them all (look at each before committing). Nothing in them may change
   between runs: no real paths (`shell::name_place` says a scratch folder by a fixed name), no clocks
   (the harness's steps; gfx's clock a fixed step), fps said as 60, the editor's version covered
   (`Harness::mask`, magenta). Lavapipe without installing it: the test binary in a container
   (`archlinux` + `vulkan-swrast`, or `ubuntu:22.04` + `mesa-vulkan-drivers` as CI) with
-  `RUSTPG2D_ALLOW_SOFTWARE=1 RUSTPG2D_GPU_TESTS=1`. Comparing with 0.35: `scripts/studio/shots.sh GAME OUT` with both runners, then
-  `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG2D_FIXED_STEP` makes the frames equal;
+  `RUSTPG_ALLOW_SOFTWARE=1 RUSTPG_GPU_TESTS=1`. Comparing with 0.35: `scripts/studio/shots.sh GAME OUT` with both runners, then
+  `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
-- **Environment:** `RUSTPG2D_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG2D_GFX_INFO=1` prints the adapter; `RUSTPG2D_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG2D_VSYNC=0`;
-  `RUSTPG2D_WAYLAND=1` (windows are X11 by default on Linux).
+- **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`;
+  `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user
 
@@ -136,20 +136,26 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
 - Pick sensible defaults instead of asking (Rust changes excepted, see *Content first*), and
   mention them in the summary. Ask only when a
   decision really is the user's (e.g. which of two incompatible behaviours they want).
-- **Branches:** follow AGENTS.md (GitHub Flow: `master` is the only long-lived branch). Before any
+- **Branches:** follow AGENTS.md (`master` is the only long-lived branch and holds what was
+  playtested; a version's features are collected on `develop`). Before any
   change: `git branch --show-current` and `git status`. Work on `feature/<name>` or
-  `bugfix/<name>` created from an up-to-date `master`; never commit to `master` directly — it is
-  protected on GitHub, so pushes to it are refused and everything goes through pull requests. The
+  `bugfix/<name>` created from an up-to-date `develop` (none yet: create it from `master` and push
+  it); never commit to `master` or `develop` directly — `master` is
+  protected on GitHub, so pushes to it are refused and it takes pull requests only. The
   user also commits and opens pull requests themselves, so fetch first and expect branches to
   have moved.
-- **Commit, push, open / merge pull requests only when asked.** "Merge" = push the branch,
-  `gh pr create --base master`, wait for CI (`gh pr checks --watch`), `gh pr merge --merge`, then
+- **Commit, push, open / merge pull requests only when asked.** "Merge" (a feature or fix) = run
+  the checks of *Verification* locally (CI does not run for it), `git checkout develop && git merge
+  --no-ff <branch> && git push`, delete the branch. `develop` itself goes into `master` only when
+  the user has playtested it and says so: `gh pr create --base master --head develop`, wait for CI
+  (a background loop over `gh pr view --json statusCheckRollup`: `gh pr checks --watch` returns at
+  once while no check is registered), `gh pr merge --merge`, then
   `git checkout master && git pull`. A release = `release/X.Y.Z` from `master` (SemVer: MINOR for
   features, PATCH for fixes) with the version bump + dated CHANGELOG section, PR into `master`,
   merge; the Release workflow tags and publishes the AppImage / Flatpak / Windows / macOS
   downloads. Nothing is merged back. Never tag by hand.
 - The user's own data must not be changed without a backup: their projects (e.g. `~/Test`),
-  released games (`~/releases`), the asset library (`~/.local/share/rustpg2d/library`) and
+  released games (`~/releases`), the asset library (`~/.local/share/rustpg/library`, and `~/.local/share/rustpg2d/library` it was copied from) and
   `example_project/saves/`. Test on copies in the session scratchpad instead.
 - `ROADMAP.md` holds the planned releases and their work items with design notes. When the
   user asks for the next feature or names a roadmap item, start from its block, follow *How to
@@ -179,7 +185,7 @@ caveats). Keep both current when the code's layout or its architecture changes (
 line in the map; the test `the_workspace_map_names_real_files` fails when a file the map names is
 gone). The crates: `crates/engine` (the game and everything shared), `crates/gfx` (the platform
 layer), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
-`crates/studio` (the editor's window, binary `rustpg2d-editor`), `crates/game` (the game binary and
+`crates/studio` (the editor's window, binary `rustpg-editor`), `crates/game` (the game binary and
 its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_library/` and
 `example_project/`; the figure kit and rig scripts in `scripts/art/`.
 
@@ -211,7 +217,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   - Projects older than 0.35 are refused (`project::made_before_035`); 0.35 is the bridge that converts them.
   - Save games are `WorldState` RON: every new field needs a serde default.
   - `crates/engine/tests/fixtures/` holds 0.35's files (the example's defs and village at v0.35.0-alpha.1, a 0.35 quick save)
-    and an older `project.ron` for the refusal; `cargo test -p rustpg2d-engine --test compat` must keep loading them. When a format
+    and an older `project.ron` for the refusal; `cargo test -p rustpg-engine --test compat` must keep loading them. When a format
     changes, add the previous release's file as a fixture (its README says how); never edit one.
 - A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
@@ -241,7 +247,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   which `Shell::ui` handles after the dock is drawn. A page or workshop is a struct with
   `show(&mut self, ui, ws, …)`, `status` and `word` (*Adding something to the editor* below).
 
-- In scripted runs: build first (`cargo build -p rustpg2d-editor`: the script runs the binary, not the sources); the
+- In scripted runs: build first (`cargo build -p rustpg-editor`: the script runs the binary, not the sources); the
   shell is zsh, where a glob that matches nothing (`rm -rf $S/x*`) aborts the whole line; an empty project to test on is
   the script's `project empty $S/p1` (`project new $S/p1` = with a hero and grass, which needs a library with the starter
   set); the 0.35 editor's files are in git history (`git show v0.35.0-alpha.1:crates/editor/src/FILE`).
@@ -307,7 +313,7 @@ assert_eq!(h.state().ws.plugins_status(), "…");
 | You need | It is |
 |---|---|
 | A sentence for an event, a condition, an action | `editor_core::events::trigger_summary`, `condition_summary`, `action_summary` |
-| The script functions of the project, what a script calls | `rustpg2d_engine::script_refs`, `ws.refs` (`editor_core::refs::Refs`) |
+| The script functions of the project, what a script calls | `rustpg_engine::script_refs`, `ws.refs` (`editor_core::refs::Refs`) |
 | A picture of a definition, a sprite, a figure in a pose | `crate::thumbs::Thumbs` (`of`, `sprite`, `pose`), `crate::charshop::draw_figure` |
 | A *Browse…* button | `crate::pick::browse(ui, Key::…, label, title, want, start)` |
 | Going to a definition, a map, a place in a script | `Ask::Open(Tab::…)`, `Shell::go_to(&Target)` |
@@ -379,19 +385,19 @@ itself is still built as content on top of it. The checklist below is for that c
   features are built (*Content route*). Edit them with the editor
   and its AI agent server (`Documentation/manual/13-ai-agents.md`) in **repository mode**
   (`editor-core/src/repo_mode.rs`: started from the repository's root, `example_project/` is opened
-  as a folder and the starter library is the asset library): `target/debug/rustpg2d-editor
+  as a folder and the starter library is the asset library): `target/debug/rustpg-editor
   --headless example_project --mcp PORT --seconds 3600` from the repository root, or the window
-  (`target/debug/rustpg2d-editor` with `RUSTPG2D_STUDIO_SCRIPT="agents start PORT; wait 3600; quit"`,
-  which also answers map screenshots), plus scratch `RUSTPG2D_SETTINGS_DIR` /
-  `RUSTPG2D_EDITOR_CONFIG`, and drive it with an MCP client (as `crates/studio/examples/mcp_smoke.rs`
+  (`target/debug/rustpg-editor` with `RUSTPG_STUDIO_SCRIPT="agents start PORT; wait 3600; quit"`,
+  which also answers map screenshots), plus scratch `RUSTPG_SETTINGS_DIR` /
+  `RUSTPG_EDITOR_CONFIG`, and drive it with an MCP client (as `crates/studio/examples/mcp_smoke.rs`
   does). Writes save at once into the real files, so work on a branch. New art / sounds:
   draw or render them (e.g. a Python / PIL script in the scratchpad), then `write_asset` +
   `upsert_def`; new structures: build them on a map, `capture_structure`. Every example asset
   must also be in the starter library, identical (test `starter_library_has_every_example_asset`, `crates/editor-core/tests/content.rs`):
   send new or changed ones with `library_send {assets, replace: true}`, adding
   `drop_script_triggers: true` for assets whose definition triggers run the example's story scripts.
-  Library-only assets: open the starter folder itself as a project (`RUSTPG2D_FOLDER_PROJECTS=1
-  rustpg2d-editor assets/starter_library`, or `--headless assets/starter_library --mcp PORT`). Keep `lang/de.ron` complete and without leftovers
+  Library-only assets: open the starter folder itself as a project (`RUSTPG_FOLDER_PROJECTS=1
+  rustpg-editor assets/starter_library`, or `--headless assets/starter_library --mcp PORT`). Keep `lang/de.ron` complete and without leftovers
   (`translation_template de`, `write_translation`; tests in `lang.rs`). Existing entities keep
   their uids (saves reference them): add new ones, don't delete and recreate.
 - **Testing hooks:** add autoplay commands and editor script words (`run_script` in
@@ -404,39 +410,39 @@ itself is still built as content on top of it. The checklist below is for that c
 
 ```sh
 cargo build --workspace            # ALWAYS after engine changes: the editor's play-test and
-                                   # scripted game runs use target/debug/rustpg2d-game
+                                   # scripted game runs use target/debug/rustpg-game
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo clippy --locked --target wasm32-unknown-unknown -p rustpg2d-game -- -D warnings  # the web game (CI's required job runs it)
-cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg2d-game -- -D warnings   # the game for Windows (so does CI's required job)
+cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings  # the web game (CI's required job runs it)
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows (so does CI's required job)
 cargo test --workspace
 cargo build --release --workspace  # keep release binaries current too (export, user runs)
 ```
 
 **Repository mode:** an editor started with the repository root as its current folder and no
-project argument opens the real `example_project/`, and without `RUSTPG2D_LIBRARY` its library is
-the real starter library. Test runs always pass a scratch project and set `RUSTPG2D_LIBRARY` (or
-`RUSTPG2D_REPO=0`); in repository mode the editor says so when it starts (`[editor] repository
+project argument opens the real `example_project/`, and without `RUSTPG_LIBRARY` its library is
+the real starter library. Test runs always pass a scratch project and set `RUSTPG_LIBRARY` (or
+`RUSTPG_REPO=0`); in repository mode the editor says so when it starts (`[editor] repository
 mode: …`).
 
 Use the session scratchpad for everything temporary: copy `example_project` (minus `saves/`)
-there and test on the copy. Set `RUSTPG2D_MUTE=1` and `RUSTPG2D_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
-`RUSTPG2D_EDITOR_CONFIG=<scratch>/cfg RUSTPG2D_LIBRARY=<scratch>/lib` (project files' working copies then go to
-`<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.r2dproject` beside it: fine for a scratch
-copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
+there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
+`RUSTPG_EDITOR_CONFIG=<scratch>/cfg RUSTPG_LIBRARY=<scratch>/lib` (project files' working copies then go to
+`<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
+copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (after `cargo build -p rustpg2d-game -p rustpg2d-editor`
-  and `cargo build -p rustpg2d-editor --example mcp_smoke --example mcp_build`: `--example` builds
+- **Smoke run:** `scripts/ci/smoke.sh` (after `cargo build -p rustpg-game -p rustpg-editor`
+  and `cargo build -p rustpg-editor --example mcp_smoke --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a
   window, a game built from an empty project through it and played (`mcp_build`), and the window
   opening a map); CI runs it under Xvfb on every pull
   request (*Runtime smoke*, on the binaries *Build, lint, test* built with the repository's dev profile and no debug info:
   `CARGO_PROFILE_DEV_DEBUG=0 cargo build --workspace --bins --examples` makes the same ones). `WORK=<dir>` keeps its logs, `PORT=` picks the agent server's port.
-- **Game:** `RUSTPG2D_AUTOPLAY="wait 1; press e; hold right 0.5; status; shot /path/a.png; quit" target/debug/rustpg2d-game <project> [--no-title] [--map M --spawn S | --pos X,Y]`
+- **Game:** `RUSTPG_AUTOPLAY="wait 1; press e; hold right 0.5; status; shot /path/a.png; quit" target/debug/rustpg-game <project> [--no-title] [--map M --spawn S | --pos X,Y]`
   (`--pos` is in pixels: tile × 32 + 16). Every command and `status` field: the manual's
   `Documentation/manual/17-testing.md` (complete: a test), with the notes sessions use most in
   **`Documentation/dev/game-autoplay.md`** (crafted saves with `press f9`, fades, photo mode's folder).
-- **Editor:** `RUSTPG2D_STUDIO_SCRIPT="wait 2; map.open village; status; shot /path/b.png; quit" target/debug/rustpg2d-editor <project>`
+- **Editor:** `RUSTPG_STUDIO_SCRIPT="wait 2; map.open village; status; shot /path/b.png; quit" target/debug/rustpg-editor <project>`
   with the scratch folders above; the script's words (real clicks, typing and keys in the window,
   the map view by tiles, each page's and workshop's words) and the status lines they print are in
   `Documentation/dev/editor-script.md`, and in `run_script` (`crates/studio/src/main.rs`); a line
@@ -469,9 +475,9 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   creates; older distros: the AppImage in `debian:bookworm-slim` via docker with the X11 socket,
   `--ipc=host`, `LIBGL_ALWAYS_SOFTWARE=1`, `--appimage-extract-and-run`.
 - **Web game:** `rustup target add wasm32-unknown-unknown`, `cargo build --release --target
-  wasm32-unknown-unknown -p rustpg2d-game`, then `cargo xtask-web` (wasm-bindgen's step: writes
-  `target/web/rustpg2d-game.wasm` + `.js`), export with the Publishing page (`publish web on; publish go`; without an editor: `cargo run
-  -p rustpg2d-engine --example export_web -- PROJECT OUT`), serve the folder with
+  wasm32-unknown-unknown -p rustpg-game`, then `cargo xtask-web` (wasm-bindgen's step: writes
+  `target/web/rustpg-game.wasm` + `.js`), export with the Publishing page (`publish web on; publish go`; without an editor: `cargo run
+  -p rustpg-engine --example export_web -- PROJECT OUT`), serve the folder with
   `python3 -m http.server PORT --bind 127.0.0.1` (background) and open it headless with a
   scratch profile: `brave --headless=new --user-data-dir=<scratch> --use-angle=swiftshader
   --enable-unsafe-swiftshader --enable-logging=stderr --v=0 "http://127.0.0.1:PORT/index.html?autoplay=<url-encoded script>"`
@@ -486,27 +492,27 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json LIBGL_ALWAYS_SOFTWARE=1`.
   Paths for the game under Wine: `Z:/…` (shots, project folders).
 - **macOS:** the universal runner and editor can only be built on a Mac (README, *Building on macOS*);
-  the Linux editor finds the runner as `target/release/rustpg2d-game-macos`, `cargo xtask-dist`
-  the pair in `target/macos/` (then sign `dist/macos/R(ust)PG2D.app` on the Mac with
+  the Linux editor finds the runner as `target/release/rustpg-game-macos`, `cargo xtask-dist`
+  the pair in `target/macos/` (then sign `dist/macos/R(ust)PG.app` on the Mac with
   `codesign --force --deep --sign -`, as CI does). When the user provides a test Mac
   over SSH (see memory), sync the tree with `rsync` (without `target`, `.git`,
   `example_project/saves`), build there, copy the runner back, export with the Publishing page (`publish macos on; publish go`), copy
   the zip over, unpack with `ditto -xk`, check `codesign --verify --deep --strict` and run
-  `<Name>.app/Contents/MacOS/<slug>` with `RUSTPG2D_AUTOPLAY` (the window shows on the Mac's
+  `<Name>.app/Contents/MacOS/<slug>` with `RUSTPG_AUTOPLAY` (the window shows on the Mac's
   screen; macOS has no `timeout`: `perl -e 'alarm 60; exec {$ARGV[0]} @ARGV' EXE`, the block
   form, or a path with spaces is split). Stop apps you `open`ed with `pkill -f`. The editor runs
-  there the same way (`RUSTPG2D_STUDIO_SCRIPT`, scratch `HOME` / config / library); a scripted run
+  there the same way (`RUSTPG_STUDIO_SCRIPT`, scratch `HOME` / config / library); a scripted run
   never opens a file dialog (`pickanswer PATH` answers the next *Browse…*), but one opened by hand
   is modal on macOS. The test Mac's display is 1080p (no Retina).
-- **Windows editor:** like the game (cross-build `-p rustpg2d-editor -p rustpg2d-game`, Wine);
-  put `rustpg2d-game-linux`, `rustpg2d-game-macos` and the wasm next to the exes for exports.
+- **Windows editor:** like the game (cross-build `-p rustpg-editor -p rustpg-game`, Wine);
+  put `rustpg-game-linux`, `rustpg-game-macos` and the wasm next to the exes for exports.
   Wine ignores `USERPROFILE` (the example copy lands in the scratch prefix's user folder).
-- 3D models without a project: `cargo run -p rustpg2d-engine --example model_sheet -- OUT.png
+- 3D models without a project: `cargo run -p rustpg-engine --example model_sheet -- OUT.png
   MODEL.glb [--clips F.glb] [--shared F.glb] [--stand UNITS] [--part PIECE.glb]… [--template T.glb [--turn DEG]] [--height PX] [--anims walk,idle] [--clip ANIM=CLIP]`
   renders the animations in all four facings as the game draws them (a contact sheet; `--clip` maps
   another animation name to a clip, e.g. a weapon animation).
 - Look at screenshots with the Read tool; crop with PIL when details matter. Lighting:
-  `RUSTPG2D_LIGHTMAP_DEBUG=1` draws the raw light map instead of multiplying it.
+  `RUSTPG_LIGHTMAP_DEBUG=1` draws the raw light map instead of multiplying it.
 - Dialog text types out over time: wait ~2.5 s before reading a screenshot, and the first `E`
   only completes the text, the second closes it.
 
@@ -524,35 +530,39 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   from them.
 
 - The editor shares loaded models, item models and sheet pictures with its Play tab (`render::shared`, keyed by file stamps): code that
-  writes or deletes a project file the game loads calls `rustpg2d_engine::render::shared::forget(&path)` after the write.
+  writes or deletes a project file the game loads calls `rustpg_engine::render::shared::forget(&path)` after the write.
 - Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
   thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model.rs` asks for a model
   through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
   `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated sheets under that, e.g. `items.png` is full at 61
   icons; new icons go on their own sheet (`food.png`).
-- The project was called **rust2d** until 0.5.0 (technical name now `rustpg2d`; the local checkout
-  may still be `~/Projects/rust2d`). The user's old folders under that name
-  (`~/.config/rust2d`, `~/.local/share/rust2d`, `~/rust2d/releases`) are their data: never
-  delete or rename them; nothing reads them any more. Test runs still set
-  `RUSTPG2D_SETTINGS_DIR`, `RUSTPG2D_LIBRARY`, `RUSTPG2D_EDITOR_CONFIG` (and `HOME` for the
+- The project was called **rust2d** until 0.5.0, **rustpg2d** until 0.39.0 (technical name now `rustpg`; the local
+  checkout may still be `~/Projects/rust2d`). The user's old folders under those names
+  (`~/.config/rust2d`, `~/.local/share/rust2d`, `~/rust2d/releases`; `~/.config/rustpg2d`,
+  `~/.local/share/rustpg2d`, `~/rustpg2d`) are their data: never delete or rename them. Nothing reads the
+  `rust2d` ones any more; the `rustpg2d` ones are read once, by the take-over: when `rustpg` does not exist
+  in a config, data or cache place and `rustpg2d` does, `paths::own_folder` copies it (the old folder stays
+  as it is). A scripted run therefore never starts from a real `HOME` (it would copy the user's library).
+  Test runs still set
+  `RUSTPG_SETTINGS_DIR`, `RUSTPG_LIBRARY`, `RUSTPG_EDITOR_CONFIG` (and `HOME` for the
   example copy), or they read and write the user's real settings and library.
-- `rustpg2d_engine::paths::under_test()`: a cargo test binary (an executable in a `deps` folder, or from cargo 1.100 on in `build/PACKAGE/HASH/out`: `paths::is_test_binary`, with a test that fails when cargo moves them again)
-  gets a home of its own under the temp folder (`rustpg2d-under-test-<pid>`) and ignores `HOME`,
+- `rustpg_engine::paths::under_test()`: a cargo test binary (an executable in a `deps` folder, or from cargo 1.100 on in `build/PACKAGE/HASH/out`: `paths::is_test_binary`, with a test that fails when cargo moves them again)
+  gets a home of its own under the temp folder (`rustpg-under-test-<pid>`) and ignores `HOME`,
   the XDG variables, `APPDATA` and the like, so tests of any crate never reach the real per-user
-  folders; the homes of test runs that ended are removed when the next test binary starts (`paths::sweep_test_homes`) (the `RUSTPG2D_*` variables a test sets still count). Scripted runs of the built
-  binaries (`RUSTPG2D_STUDIO_SCRIPT`, `RUSTPG2D_AUTOPLAY`, `--headless`) are not test binaries:
+  folders; the homes of test runs that ended are removed when the next test binary starts (`paths::sweep_test_homes`) (the `RUSTPG_*` variables a test sets still count). Scripted runs of the built
+  binaries (`RUSTPG_STUDIO_SCRIPT`, `RUSTPG_AUTOPLAY`, `--headless`) are not test binaries:
   they still need the scratch variables.
 - egui's `dnd_release_payload::<T>()` takes the dragged payload whatever its type and eats a drop
   meant for another zone: a drop zone takes its payload with `crate::dragref::released::<T>(resp,
   accept)` (only of its type, only when `accept` says yes), never `dnd_release_payload`; drops let
   go over another window arrive through it too.
 - A game binary older than the engine can't read new map data (`Unexpected variant …`);
-  the editor's `play_test` warns and the Play tab's *Own window* refuses when `rustpg2d-game --engine-build`
+  the editor's `play_test` warns and the Play tab's *Own window* refuses when `rustpg-game --engine-build`
   differs (`export::runner_check`), and *Export game* refuses a
   runner whose `ENGINE_BUILD_TAG` (in the binary's bytes, `release::runner_build`) differs. Rebuild
   the workspace, and the web runner (`cargo build --release --target wasm32-unknown-unknown -p
-  rustpg2d-game`) before web exports.
+  rustpg-game`) before web exports.
 - `example_project/saves/` may contain the user's saves — never delete, overwrite or
   commit it (it is git-ignored).
 - Libraries take nothing by themselves: a new one is filled once by installing the starter pack
@@ -563,7 +573,7 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   first (the Library tab, asset by asset: `packs.rs` `update_in` / `update_pack`; the editor says
   once that it has a newer one: `starter_news`, `packs.ron`'s `told`). The update needs
   `assets/starter_history.ron` to know every shipped
-  version: after changing the starter library run `cargo run -p rustpg2d-editor-core --example
+  version: after changing the starter library run `cargo run -p rustpg-editor-core --example
   starter_history` (the test `starter_history_covers_the_starter` in `editor-core/src/starter.rs` fails until then;
   the starter library's own consistency is `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`).
 - `gfx`'s `Image::export_png` flips vertically (as macroquad's did: right for `get_screen_data`, whose rows come bottom first).
@@ -573,10 +583,10 @@ copy; set `RUSTPG2D_FOLDER_PROJECTS=1` to work on the folder itself.
   are big: models are compacted on import (`model::compact`, through `editor-core/src/models.rs`). The
   editor doesn't carry the starter library: a dev build reads `assets/starter_library`
   directly; to test what users get, write the pack (`cargo run -p xtask --features dist --
-  starter-pack <scratch>`) and run with `RUSTPG2D_STARTER_PACK=<file>`, or `=installed` (only the
+  starter-pack <scratch>`) and run with `RUSTPG_STARTER_PACK=<file>`, or `=installed` (only the
   pack installed in `<library>/../starter/`); `packs starter` shows the starter library this editor
   has as a pack (the Library tab's *Take the one this editor has*), *Download it* fetches the
-  release's (`RUSTPG2D_STARTER_URL=http://127.0.0.1:PORT/<dir with SHA256SUMS and the pack>` for
+  release's (`RUSTPG_STARTER_URL=http://127.0.0.1:PORT/<dir with SHA256SUMS and the pack>` for
   a test). Raise `packs::FORMAT` when the pack format itself changes (readers refuse a newer one);
   `starter_pack::FORMAT` is 0.35's starter file's and stays (a 0.35 editor refuses the new pack
   plainly).

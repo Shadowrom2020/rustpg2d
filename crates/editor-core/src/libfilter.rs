@@ -8,8 +8,8 @@
 
 use std::collections::BTreeMap;
 
-use rustpg2d_engine::defs::Database;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::defs::Database;
+use rustpg_engine::refactor::RefKind;
 use serde_json::Value;
 
 use crate::library::LibAsset;
@@ -386,7 +386,7 @@ impl LibQuery {
 mod tests {
     use super::*;
     use crate::workspace::Workspace;
-    use rustpg2d_engine::project::Project;
+    use rustpg_engine::project::Project;
 
     /// Every filter's field is one of its kind's definitions (a field renamed in the engine
     /// would make a filter that never offers anything).
@@ -416,7 +416,7 @@ mod tests {
     #[test]
     fn the_starter_library_offers_its_values_and_the_filters_combine() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-libfilter-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-libfilter-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();

@@ -47,7 +47,7 @@ impl Torn {
     /// The window as the system makes it: titled after its tab in front.
     pub fn builder(&mut self, title: &str) -> egui::ViewportBuilder {
         let (pos, size) = self.start;
-        let mut b = egui::ViewportBuilder::default().with_title(format!("{title} - R(ust)PG2D Studio")).with_inner_size(size).with_min_inner_size([320.0, 240.0]);
+        let mut b = egui::ViewportBuilder::default().with_title(format!("{title} - R(ust)PG Studio")).with_inner_size(size).with_min_inner_size([320.0, 240.0]);
         if let Some(p) = pos {
             b = b.with_position(p);
         }
@@ -262,7 +262,7 @@ pub fn pinned_left(dock: &mut DockState<Tab>, pinned: &[Tab]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::refactor::RefKind;
+    use rustpg_engine::refactor::RefKind;
 
     #[test]
     fn a_floating_window_becomes_a_window_of_its_own_and_comes_back_when_closed() {

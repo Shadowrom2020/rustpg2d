@@ -170,37 +170,52 @@ impl Game {
         self.fight_log(format!("{name}: {}{slot_text}{dc}", crate::lang::tr(&d.name)));
         // The look: a projectile to the point, the impact there.
         let ts = self.ts();
-        let (from, to) = (self.who_pos(who) - vec2(0.0, ts * 0.5), feet_spot(point, ts) - vec2(0.0, ts * 0.5));
+        // (From the caster's hand to the chest of the one it is cast at, or to the ground, a deck's top, where an
+        // area's middle is.)
         let attack = d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. }));
+        // (The impact shows when the bolt gets there: this one, or a spell attack's below.)
+        let shots = self.projectiles.len();
         if let (Some(p), false) = (&d.visual.projectile, attack) {
-            self.fly_visual(from, to, p.clone());
+            let (hand, _) = self.body_points(who, false);
+            let to = match targets.first().filter(|t| d.area.is_none() && **t != who) {
+                Some(&t) => self.body_points(t, false).1,
+                None => {
+                    let g = feet_spot(point, ts);
+                    crate::runtime::combat::Aloft { ground: g, height: self.deck_height(g) }
+                }
+            };
+            self.fly_visual(hand, to, true, 1.0, p.clone());
         }
-        self.spell_impact(&d, feet_spot(point, ts));
         if !scroll {
             self.use_costly(who, &d);
         }
         // (Counterspell: a foe may stop it, the slot spent all the same.)
-        if self.counter_spell(who, &d, slot, &targets, point) {
-            return Ok(());
+        if !self.counter_spell(who, &d, slot, &targets, point) {
+            self.resolve_spell(who, &d, slot, &targets, Some(point));
         }
-        self.resolve_spell(who, &d, slot, &targets, Some(point));
+        self.spell_impact_from(&d, feet_spot(point, ts), shots);
         Ok(())
     }
 
     /// A spell's impact effect and sound where it lands (an area: a burst of its size).
     pub(in crate::runtime) fn spell_impact(&mut self, d: &SpellDef, at: Vec2) {
-        let ts = self.ts();
+        self.spell_impact_from(d, at, usize::MAX);
+    }
+
+    /// [`Self::spell_impact`] whose effect waits for the bolt launched since there were `shots` shots flying
+    /// (the sound plays at once, as the spell is cast; the rolls are made already).
+    pub(in crate::runtime) fn spell_impact_from(&mut self, d: &SpellDef, at: Vec2, shots: usize) {
         if !d.visual.sound.is_empty() {
             self.audio.play(&d.visual.sound);
         } else {
             self.audio.play(&self.project.config.sfx.attack);
         }
-        if !d.visual.impact.is_empty() {
+        let sprite = (!d.visual.impact.is_empty()).then(|| {
             let scale = if d.visual.impact_scale > 0.0 { d.visual.impact_scale } else { 1.0 };
-            let sprite = crate::events::FxSprite { sheet: d.visual.impact.clone(), fps: 14.0, scale, light: 3.0, ..Default::default() };
-            self.spawn_effect(sprite, at / ts);
-        } else if d.area.is_some() {
-            self.effects.push((at, 0.0));
+            crate::events::FxSprite { sheet: d.visual.impact.clone(), fps: 14.0, scale, light: 3.0, ..Default::default() }
+        });
+        if sprite.is_some() || d.area.is_some() {
+            self.impact_on_arrival(shots, crate::runtime::combat::Impact { sprite, at });
         }
     }
 

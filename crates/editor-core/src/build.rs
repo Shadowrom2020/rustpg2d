@@ -11,11 +11,12 @@
 use std::collections::BTreeSet;
 
 use gfx::prelude::{vec2, Rect, Vec2};
-use rustpg2d_engine::decor::{Decor, DecorLayer, DecorLook};
-use rustpg2d_engine::defs::{BuildingShape, Chimney, Database, Join, Opening, PropDef, Ridge, RoofKind, SpriteRef, WallSide};
-use rustpg2d_engine::entity::{EntityInstance, EntityKind};
-use rustpg2d_engine::map::Map;
-use rustpg2d_engine::render::iso;
+use rustpg_engine::decor::{Decor, DecorLayer, DecorLook};
+use rustpg_engine::defs::{BuildingShape, Chimney, Database, Join, Opening, PropDef, Ridge, RoofKind, SpriteRef, WallSide};
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::map::Map;
+use rustpg_engine::render::iso;
+use rustpg_engine::entity::Facing;
 
 use crate::workspace::Workspace;
 
@@ -95,10 +96,19 @@ pub fn mount_on(p: &PropDef, wall: Rect, north_south: bool) -> (Vec2, u8) {
     }
 }
 
-/// The footprint of scenery `d` of prop `p` (its hitbox turned with it).
+/// The footprint of scenery `d` of prop `p` (its hitbox turned with it; a building's mirrored
+/// with it: [`DecorLook::rect_at`]).
 pub fn decor_rect(p: &PropDef, d: &Decor) -> Rect {
     let [w, h] = if p.turns() && d.turn() % 2 == 1 { [p.hitbox[1], p.hitbox[0]] } else { p.hitbox };
+    if p.building.is_some() && d.flip {
+        return Rect::new(d.x as f32 - h / 2.0, d.y as f32 - h / 2.0 - w / 2.0, h, w);
+    }
     Rect::new(d.x as f32 - w / 2.0, d.y as f32 - h, w, h)
+}
+
+/// Scenery `d` of building prop `p` as the engine places it ([`rustpg_engine::building::Placed`]).
+fn placed<'a>(p: &'a PropDef, shape: &'a BuildingShape, d: &Decor) -> rustpg_engine::building::Placed<'a> {
+    rustpg_engine::building::Placed { shape, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing: if p.turns() { d.facing() } else { Facing::Down } }
 }
 
 /// Which ways a wall piece with footprint `r` runs: east to west (it has a south face), north to
@@ -224,6 +234,39 @@ pub fn sight_hit(g: Vec2, r: Rect, h: f32) -> Option<(f32, u8)> {
     Some((hi, face))
 }
 
+/// [`sight_hit`] for a round building standing in footprint `r`, its walls `h` high: where the
+/// line of sight through ground point `g` first meets the upright ellipse inside `r` (a round
+/// room's ring, `thick` thick: over the inside it goes on to the far wall's inner face). The face
+/// is 0 for the top, 1 for the wall.
+pub fn round_hit(g: Vec2, r: Rect, h: f32, thick: Option<f32>) -> Option<(f32, u8)> {
+    let c = vec2(r.x + r.w / 2.0, r.y + r.h / 2.0);
+    // (The heights between which the line is inside the ellipse of half axes `rx`, `ry`.)
+    let span = |rx: f32, ry: f32| -> Option<(f32, f32)> {
+        let (ix, iy) = (1.0 / (rx.max(1e-3) * rx.max(1e-3)), 1.0 / (ry.max(1e-3) * ry.max(1e-3)));
+        let (dx, dy) = (g.x - c.x, g.y - c.y);
+        let a = LIFT * LIFT * (ix + iy);
+        let b = 2.0 * LIFT * (dx * ix + dy * iy);
+        let k = dx * dx * ix + dy * dy * iy - 1.0;
+        let disc = b * b - 4.0 * a * k;
+        (disc >= 0.0).then(|| ((-b - disc.sqrt()) / (2.0 * a), (-b + disc.sqrt()) / (2.0 * a)))
+    };
+    let (o0, o1) = span(r.w / 2.0, r.h / 2.0)?;
+    let (lo, mut hi) = (o0.max(0.0), o1.min(h));
+    if lo > hi {
+        return None;
+    }
+    if let Some((i0, i1)) = thick.and_then(|t| span(r.w / 2.0 - t, r.h / 2.0 - t)) {
+        if hi > i0 && hi < i1 {
+            if i0 < lo {
+                // Down into the room: its floor, no wall.
+                return None;
+            }
+            hi = i0;
+        }
+    }
+    Some((hi, if hi >= h - 1e-3 { 0 } else { 1 }))
+}
+
 /// How high the Build tool takes a piece of scenery to be when the pointer looks for it: a
 /// building's walls, else the prop's block (at least 8 px).
 pub fn pick_height(prop: &PropDef) -> f32 {
@@ -289,8 +332,74 @@ pub fn house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, closed: &
             }
         }
     }
-    let chimneys = style.chimneys.first().map(|c| vec![rustpg2d_engine::defs::Chimney { at: [w * 0.75, d / 2.0], ..c.clone() }]).unwrap_or_default();
+    let chimneys = style.chimneys.first().map(|c| vec![rustpg_engine::defs::Chimney { at: [w * 0.75, d / 2.0], ..c.clone() }]).unwrap_or_default();
     BuildingShape { openings, chimneys, height: style.height + STOREY * (storeys - 1) as f32, joins: Vec::new(), walls: true, ..style.clone() }
+}
+
+/// A round room's doorway (sill 0: a gap in its ring) in a wall `h` high: 48 px wide, or 64 when
+/// its middle is on a tile's edge (`on_edge`: so a walker standing in the middle of the tile on
+/// either side goes through it straight, with room to spare: 20 px wide walkers drift a little),
+/// 40 px high and at least 8 px under the wall's top.
+fn room_doorway(h: f32, on_edge: bool) -> Opening {
+    Opening { side: WallSide::South, at: 0.0, angle: 0.0, sill: 0.0, size: [if on_edge { 64.0 } else { 48.0 }, 40.0f32.min(h - 8.0).max(16.0)], picture: SpriteRef::default() }
+}
+
+/// The shape of a round room in rectangle `r` (world pixels) with walls in the look of wall prop
+/// `wall`: its picture, as high as its block (else [`rustpg_engine::building::ROOM_HEIGHT`]),
+/// [`rustpg_engine::building::ROOM_WALL`] thick, a doorway to the south.
+pub fn round_room_shape(wall: &PropDef, r: Rect, ts: f32) -> BuildingShape {
+    use rustpg_engine::building::{ROOM_HEIGHT, ROOM_WALL};
+    let h = if wall.block > 0.0 { wall.block } else { ROOM_HEIGHT };
+    let middle = r.x + r.w / 2.0;
+    let on_edge = (middle / ts - (middle / ts).round()).abs() < 0.01;
+    BuildingShape { height: h, roof: RoofKind::Flat, wall: wall.sprite.clone(), openings: vec![room_doorway(h, on_edge)], round: true, room_wall: ROOM_WALL, walls: true, ..BuildingShape::default() }
+}
+
+/// The roofs a round house is built with (a gable, hip or shed roof would be built as a cone).
+pub const ROUND_ROOFS: [RoofKind; 3] = [RoofKind::Cone, RoofKind::Dome, RoofKind::Flat];
+
+/// The angle (degrees) an opening `width` pixels wide takes up round a round building with
+/// footprint `hitbox`.
+fn arc_of(hitbox: [f32; 2], width: f32) -> f32 {
+    (width / ((hitbox[0] + hitbox[1]) / 4.0).max(1.0)).to_degrees()
+}
+
+/// How far apart two angles (degrees) are, the short way round.
+fn angle_apart(a: f32, b: f32) -> f32 {
+    let d = (a - b).rem_euclid(360.0);
+    d.min(360.0 - d)
+}
+
+/// A round house `w` x `d` world pixels (the ellipse in that rectangle) in the look of `style`
+/// with `storeys` storeys and a roof of kind `roof` (a cone, a dome or flat): its door to the
+/// south (angle 0), windows round the wall on every storey (on the ground floor not beside the
+/// door), no chimney.
+pub fn round_house_shape(style: &BuildingShape, w: f32, d: f32, storeys: u8, roof: RoofKind) -> BuildingShape {
+    let door = style.openings.iter().find(|o| o.sill <= 0.0).cloned();
+    let window = style.openings.iter().find(|o| o.sill > 0.0).cloned();
+    let storeys = storeys.clamp(1, 3);
+    let mut openings = Vec::new();
+    let mut door_arc = 0.0;
+    if let Some(o) = door {
+        door_arc = arc_of([w, d], o.size[0]);
+        openings.push(Opening { side: WallSide::South, at: 0.0, angle: 0.0, ..o });
+    }
+    if let Some(win) = window {
+        // (About one every 80 px round the wall, three at least.)
+        let round = std::f32::consts::PI * (w + d) / 2.0;
+        let n = ((round / 80.0).floor() as usize).clamp(3, 8);
+        for floor in 0..storeys {
+            let sill = win.sill + floor as f32 * STOREY;
+            for k in 0..n {
+                let angle = ((k as f32 + 0.5) * 360.0 / n as f32).round();
+                if floor == 0 && angle_apart(angle, 0.0) < (door_arc + arc_of([w, d], win.size[0])) / 2.0 + 10.0 {
+                    continue;
+                }
+                openings.push(Opening { side: WallSide::South, at: 0.0, sill, angle, ..win.clone() });
+            }
+        }
+    }
+    BuildingShape { openings, chimneys: Vec::new(), height: style.height + STOREY * (storeys - 1) as f32, joins: Vec::new(), walls: true, round: true, room_wall: 0.0, roof, ridge: Ridge::Auto, ..style.clone() }
 }
 
 /// The side of footprint `a` that touches footprint `b` along at least `min` pixels, if any.
@@ -456,9 +565,13 @@ impl Workspace {
             if !keep(prop) {
                 continue;
             }
-            let [w, h] = if prop.turns() && d.turn() % 2 == 1 { [prop.hitbox[1], prop.hitbox[0]] } else { prop.hitbox };
-            let rect = Rect::new(d.x as f32 - w / 2.0, d.y as f32 - h, w, h);
-            let Some((z, face)) = sight_hit(g, rect, pick_height(prop)) else { continue };
+            let rect = decor_rect(prop, d);
+            // (A round building by its round wall, a round room's by its ring.)
+            let hit = match prop.building.as_ref().filter(|b| b.round) {
+                Some(b) => round_hit(g, rect, pick_height(prop), b.is_room().then(|| b.room_wall.min(rect.w.min(rect.h) / 2.0 - 1.0).max(1.0))),
+                None => sight_hit(g, rect, pick_height(prop)),
+            };
+            let Some((z, face)) = hit else { continue };
             if best.as_ref().is_none_or(|b| z > b.3) {
                 best = Some((index, prop, rect, z, face));
             }
@@ -658,6 +771,66 @@ impl Workspace {
         Ok(format!("Built a room of {tiles} tiles ({n} wall pieces)"))
     }
 
+    /// A round room in rectangle `r` (world pixels, on tile edges): its floor of material `floor`
+    /// ("" = the ground stays) painted in the ellipse inside it, and with a wall prop `wall` ("" =
+    /// none) a ring of wall in that wall's look standing on the ellipse: a round room prop
+    /// ([`BuildingShape::room_wall`], [`round_room_shape`]) placed as scenery, a doorway to the
+    /// south. One step.
+    pub fn build_round_room(&mut self, r: Rect, wall: &str, floor: &str) -> Result<String, String> {
+        let ts = self.ts();
+        let wall_def = if wall.is_empty() { None } else { Some(self.wall_prop(wall)?) };
+        if wall_def.is_some() && (r.w < 3.0 * ts || r.h < 3.0 * ts) {
+            return Err("a round room with walls is 3 x 3 tiles at least".into());
+        }
+        let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
+        let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+        let (mut cells, mut value) = (Vec::new(), 0);
+        if !floor.is_empty() {
+            let Some(v) = doc.map.material_value(floor) else { return Err("this map has no room for another material".into()) };
+            cells = doc.map.ground.paint_ellipse((r.x + r.w / 2.0, r.y + r.h / 2.0), r.w / 2.0, r.h / 2.0, None, v);
+            value = v;
+        }
+        let tiles = format!("{}x{}", (r.w / ts) as i32, (r.h / ts) as i32);
+        let mut made = String::new();
+        if let Some(w) = &wall_def {
+            let shape = round_room_shape(w, r, ts);
+            // The tiles at the doorway are floored whole, and the one in front of it outside: the
+            // ellipse stops short of them (on a map whose ground is darkness, which is solid, the
+            // hero could not walk out of the doorway).
+            if !floor.is_empty() {
+                let (door_x, door_w) = (r.x + r.w / 2.0, shape.openings.first().map_or(40.0, |o| o.size[0]));
+                let (x0, x1) = (((door_x - door_w / 2.0) / ts).floor() * ts, ((door_x + door_w / 2.0) / ts).ceil() * ts);
+                let (y0, y1) = (r.y + r.h - ts, r.y + r.h + ts);
+                if let Some(doc) = &mut self.doc {
+                    if let Some(v) = doc.map.material_value(floor) {
+                        cells.extend(doc.map.ground.paint_rect((x0, y0), (x1, y1), v));
+                    }
+                }
+            }
+            // (One prop for every room of that size and look.)
+            let same = self.project.db.props.iter().find(|p| p.id.starts_with("round_room") && p.hitbox == [r.w, r.h] && p.building.as_ref() == Some(&shape)).map(|p| p.id.clone());
+            let id = match same {
+                Some(id) => id,
+                None => {
+                    let id = new_id(&self.project.db, "round", "room", &[]);
+                    let name = format!("Round room of {} ({tiles})", self.def_label(EntityKind::Prop, &w.id));
+                    self.project.db.props.push(PropDef { name, hitbox: [r.w, r.h], building: Some(shape), sprite: w.sprite.clone(), solid: true, ..PropDef::fresh(&id) });
+                    self.built_props(std::slice::from_ref(&id));
+                    id
+                }
+            };
+            let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
+            let slot = doc.map.decor_slot(&id);
+            doc.map.decor.push(Decor { def: slot, x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted });
+            made = id;
+        }
+        let label = format!("Build a round room of {tiles} tiles");
+        if !self.commit_built(*snap, cells, value, &label) {
+            return Err("nothing to build here: the room is there already".into());
+        }
+        Ok(if made.is_empty() { format!("Painted a round floor of {tiles} tiles") } else { format!("Built a round room of {tiles} tiles ('{made}': its definition changes its doorways, windows and wall)") })
+    }
+
     // ------------------------------------------------------------ houses
 
     /// A house on rectangle `r` (world pixels, on tile edges) in the look of building prop
@@ -666,6 +839,19 @@ impl Workspace {
     /// one's wall; touching one, it becomes its wing (as high, in its look, one roof over
     /// both). Returns what to tell.
     pub fn build_house(&mut self, r: Rect, style: &str, storeys: u8) -> Result<String, String> {
+        self.build_house_shaped(r, style, storeys, None)
+    }
+
+    /// A round house on rectangle `r` (world pixels, on tile edges): the round building in that
+    /// rectangle in the look of building prop `style`, `storeys` storeys high, its roof of kind
+    /// `roof` (a cone, a dome or flat; another kind is built as a cone), its door to the south and
+    /// windows round it. It is never joined to another house. Returns what to tell.
+    pub fn build_round_house(&mut self, r: Rect, style: &str, storeys: u8, roof: RoofKind) -> Result<String, String> {
+        self.build_house_shaped(r, style, storeys, Some(roof))
+    }
+
+    /// [`Self::build_house`], round with a roof of that kind when `round` says one.
+    fn build_house_shaped(&mut self, r: Rect, style: &str, storeys: u8, round: Option<RoofKind>) -> Result<String, String> {
         let ts = self.ts();
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         let mut r = r;
@@ -675,11 +861,11 @@ impl Workspace {
             r = cut_against(r, fr);
         }
         let Some(style) = self.build_style(style) else { return Err("this project has no building to build like: pick one under the Build tool's Built like (the asset library's houses are offered there), or make a prop with a Building shape".into()) };
-        // A house it touches: the new one is its wing, in its look.
-        let neighbour = self.doc.as_ref().and_then(|doc| {
+        // A house it touches: the new one is its wing, in its look. (Round ones join nothing.)
+        let neighbour = self.doc.as_ref().filter(|_| round.is_none()).and_then(|doc| {
             doc.map.decor.iter().enumerate().find_map(|(i, d)| {
                 let (p, fr) = self.build_footprint(d)?;
-                let shape = p.building.as_ref().filter(|s| s.walls && d.turn() == 0)?.clone();
+                let shape = p.building.as_ref().filter(|s| s.walls && !s.round && d.turn() == 0 && !d.flip)?.clone();
                 let side = touching(r, fr, ts)?;
                 Some((i, p, shape, fr, side))
             })
@@ -690,7 +876,10 @@ impl Workspace {
         };
         let closed: Vec<WallSide> = neighbour.iter().map(|n| n.4).collect();
         let storeys = if neighbour.is_some() { 1 } else { storeys.clamp(1, 3) };
-        let mut shape = house_shape(&shape0, r.w, r.h, storeys, &closed);
+        let mut shape = match round {
+            Some(roof) => round_house_shape(&shape0, r.w, r.h, storeys, roof),
+            None => house_shape(&shape0, r.w, r.h, storeys, &closed),
+        };
         let id = new_id(&self.project.db, &look.id, "built", &[]);
         let mut made = vec![id.clone()];
         let mut joined = String::new();
@@ -720,14 +909,15 @@ impl Workspace {
             made.push(joined.clone());
         }
         let tiles = format!("{}x{}", (r.w / ts) as i32, (r.h / ts) as i32);
-        let name = if storeys > 1 { format!("{} ({tiles}, {storeys} storeys)", look.name) } else { format!("{} ({tiles})", look.name) };
+        let kind = if round.is_some() { "round, " } else { "" };
+        let name = if storeys > 1 { format!("{} ({kind}{tiles}, {storeys} storeys)", look.name) } else { format!("{} ({kind}{tiles})", look.name) };
         self.project.db.props.push(PropDef { id: id.clone(), name: name.clone(), hitbox: [r.w, r.h], building: Some(shape), model: String::new(), ..look });
         self.built_props(&made);
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let slot = doc.map.decor_slot(&id);
         doc.map.decor.push(Decor { def: slot, x: (r.x + r.w / 2.0) as i32, y: (r.y + r.h) as i32, flip: false, state: 0, layer: DecorLayer::Sorted });
         self.commit_map(*snap, &format!("Build {name}"));
-        Ok(if joined.is_empty() { format!("Built the house '{id}' ({tiles} tiles): its definition changes its doors, windows and roof") } else { format!("Built '{id}' ({tiles} tiles) as a wing of '{joined}': one roof over both") })
+        Ok(if joined.is_empty() { format!("Built the {}house '{id}' ({tiles} tiles): its definition changes its doors, windows and roof", if round.is_some() { "round " } else { "" }) } else { format!("Built '{id}' ({tiles} tiles) as a wing of '{joined}': one roof over both") })
     }
 
     // ------------------------------------------------------------ roofs
@@ -816,7 +1006,7 @@ impl Workspace {
         }
         // A door put into a wall closes its edge like the piece it took the place of.
         for e in doc.map.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
-            use rustpg2d_engine::entity::Facing;
+            use rustpg_engine::entity::Facing;
             if !self.project.db.prop(&e.def).is_some_and(|p| p.door) {
                 continue;
             }
@@ -923,7 +1113,7 @@ impl Workspace {
                 doc.map.decor.remove(hit.index);
                 let uid = doc.map.alloc_uid();
                 let mut e = EntityInstance::new(uid, EntityKind::Prop, &dp.id, old.x as f32, old.y as f32);
-                e.facing = rustpg2d_engine::decor::turn_facing(old.turn());
+                e.facing = rustpg_engine::decor::turn_facing(old.turn());
                 doc.map.entities.push(e);
                 (format!("Put {} into the wall", dp.name), format!("Put {} into the wall (it opens in play)", dp.name))
             }
@@ -981,8 +1171,59 @@ impl Workspace {
             .map(|(i, _)| i)
     }
 
+    /// Where on a round building or room the pointer (ground point `g`) meets it, as an
+    /// [`Opening::angle`] of its own (turned and mirrored back), with the building's shape.
+    fn round_angle(&self, hit: &Hit, g: Vec2) -> Option<(f32, BuildingShape)> {
+        let shape = hit.prop.building.clone().filter(|b| b.round)?;
+        let d = *self.doc.as_ref()?.map.decor.get(hit.index)?;
+        let at = g + vec2(hit.z, hit.z) * LIFT;
+        Some((placed(&hit.prop, &shape, &d).angle_of(at, d.flip), shape))
+    }
+
+    /// A door, a window or (a round room) a doorway where the pointer meets a round building's
+    /// wall, by its angle round it.
+    fn round_opening(&mut self, hit: Hit, g: Vec2, put: Put, snap: crate::mapedit::MapSnap) -> Result<String, String> {
+        let Some((angle, shape)) = self.round_angle(&hit, g) else { return Err("that house can't be changed".into()) };
+        let room = shape.is_room();
+        if put == Put::Gap && !room {
+            return Err("houses get doors and windows; right-click one to take it away".into());
+        }
+        if hit.face == 0 && !room {
+            return Err("that is the roof: click a wall".into());
+        }
+        // (A round room's door is a doorway: a gap in its ring.)
+        let door = put != Put::Window;
+        let style = self.build_style("");
+        let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
+        let Some(mut shape) = self.project.db.prop(&id).and_then(|p| p.building.clone()) else { return Err("that house can't be changed".into()) };
+        let hitbox = hit.prop.hitbox;
+        let like = shape.openings.iter().find(|o| (o.sill <= 0.0) == door).cloned();
+        let template = if room && door { like.or_else(|| Some(room_doorway(shape.height, false))) } else { like.or_else(|| style.and_then(|s| s.building?.openings.into_iter().find(|o| (o.sill <= 0.0) == door))) };
+        let mut o = template.unwrap_or(Opening { side: WallSide::South, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
+        (o.side, o.at, o.angle) = (WallSide::South, 0.0, angle.round().rem_euclid(360.0));
+        if !door && hit.z > o.sill + o.size[1] + 8.0 {
+            // An upper window: as high as clicked.
+            o.sill = (((hit.z - o.size[1] / 2.0) / 4.0).round() * 4.0).clamp(o.sill, (shape.height - o.size[1] - 4.0).max(o.sill));
+        }
+        if !door {
+            o.sill = o.sill.min((shape.height - o.size[1] - 4.0).max(1.0));
+        }
+        shape.openings.retain(|q| !(angle_apart(q.angle, o.angle) < (arc_of(hitbox, q.size[0]) + arc_of(hitbox, o.size[0])) / 2.0 && (q.sill - o.sill).abs() < (q.size[1] + o.size[1]) / 2.0));
+        shape.openings.push(o.clone());
+        self.set_house_shape(&id, shape);
+        let what = if room && door { "doorway" } else if door { "door" } else { "window" };
+        let label = format!("Put a {what} into {}", self.def_label(EntityKind::Prop, &id));
+        self.commit_map(snap, &label);
+        self.begin_unnamed(&label);
+        Ok(format!("Put a {what} into '{id}' at {} degrees", o.angle))
+    }
+
     /// A door or window where the pointer meets a house's south or east wall.
     fn house_opening(&mut self, hit: Hit, g: Vec2, door: bool, gap: bool, snap: crate::mapedit::MapSnap) -> Result<String, String> {
+        if hit.prop.building.as_ref().is_some_and(|b| b.round) {
+            let put = if gap { Put::Gap } else if door { Put::Door } else { Put::Window };
+            return self.round_opening(hit, g, put, snap);
+        }
         if gap {
             return Err("houses get doors and windows; right-click one to take it away".into());
         }
@@ -996,7 +1237,7 @@ impl Workspace {
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
         let Some(mut shape) = self.project.db.prop(&id).and_then(|p| p.building.clone()) else { return Err("that house can't be changed".into()) };
         let template = shape.openings.iter().find(|o| (o.sill <= 0.0) == door).cloned().or_else(|| style.and_then(|s| s.building?.openings.into_iter().find(|o| (o.sill <= 0.0) == door)));
-        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL } });
+        let mut o = template.unwrap_or(Opening { side, at: 0.0, picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL }, ..Default::default() });
         o.side = side;
         o.at = ((along / 8.0).round() * 8.0).clamp(o.size[0] / 2.0 + 2.0, (len - o.size[0] / 2.0 - 2.0).max(o.size[0] / 2.0 + 2.0));
         if !door && z > o.sill + o.size[1] + 8.0 {
@@ -1033,7 +1274,7 @@ impl Workspace {
             doc.map.entities.retain(|e| e.uid != uid);
             if let Some(w) = wall {
                 let mut d = Decor { def: doc.map.decor_slot(&w.id), x: x as i32, y: y as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
-                d.set_turn(rustpg2d_engine::decor::facing_turn(facing));
+                d.set_turn(rustpg_engine::decor::facing_turn(facing));
                 doc.map.decor.push(d);
             }
             self.commit_map(*snap, "Take a door out of the wall");
@@ -1047,11 +1288,19 @@ impl Workspace {
             self.commit_map(*snap, &label);
             return Ok(format!("Took {} off the wall", self.def_label(EntityKind::Prop, &id)));
         }
-        let Some(hit) = self.build_pick(g, is_house).filter(|h| h.face != 0) else { return Err("right-click a door or window in a wall".into()) };
+        let room = |p: &PropDef| p.building.as_ref().is_some_and(|b| b.is_room());
+        let Some(hit) = self.build_pick(g, is_house).filter(|h| h.face != 0 || room(&h.prop)) else { return Err("right-click a door or window in a wall".into()) };
         let Some(shape) = &hit.prop.building else { return Err("right-click a door or window in a wall".into()) };
-        let at = g + vec2(hit.z, hit.z) * LIFT;
-        let (side, along) = if hit.face == 2 { (WallSide::East, at.y - hit.rect.y) } else { (WallSide::South, at.x - hit.rect.x) };
-        let Some(n) = shape.openings.iter().position(|o| o.side == side && (o.at - along).abs() <= o.size[0] / 2.0 + 4.0 && (o.sill - 4.0..=o.sill + o.size[1] + 4.0).contains(&hit.z)) else { return Err("there is no door or window here".into()) };
+        let found = match self.round_angle(&hit, g) {
+            // (Round: by the angle; a doorway, where the pointer looks through it, at any height in it.)
+            Some((angle, _)) => shape.openings.iter().position(|o| angle_apart(o.angle, angle) <= (arc_of(hit.prop.hitbox, o.size[0] + 8.0)) / 2.0 && (o.sill - 4.0..=o.sill + o.size[1] + 4.0).contains(&hit.z)),
+            None => {
+                let at = g + vec2(hit.z, hit.z) * LIFT;
+                let (side, along) = if hit.face == 2 { (WallSide::East, at.y - hit.rect.y) } else { (WallSide::South, at.x - hit.rect.x) };
+                shape.openings.iter().position(|o| o.side == side && (o.at - along).abs() <= o.size[0] / 2.0 + 4.0 && (o.sill - 4.0..=o.sill + o.size[1] + 4.0).contains(&hit.z))
+            }
+        };
+        let Some(n) = found else { return Err("there is no door or window here".into()) };
         let Some(id) = self.own_building(hit.index) else { return Err("that house can't be changed".into()) };
         let Some(mut shape) = self.project.db.prop(&id).and_then(|p| p.building.clone()) else { return Err("that house can't be changed".into()) };
         shape.openings.remove(n);
@@ -1112,6 +1361,29 @@ fn opening_place(openings: &[Opening], hitbox: [f32; 2], width: f32, door: bool)
     }
 }
 
+/// Where round a round building with footprint `hitbox` an opening `width` wide has the most
+/// room (an angle in degrees): a door to the south (0) while it fits there; else the middle of
+/// the widest free stretch of the half the view shows of it: the outside's south-east half (from
+/// 315 round by the south to 135 degrees), a round room's inside's north-west half (its windows
+/// show on the far wall's inner face). With no room there, of the whole wall.
+fn round_place(openings: &[Opening], hitbox: [f32; 2], width: f32, door: bool, room: bool) -> f32 {
+    let arc = arc_of(hitbox, width);
+    let taken: Vec<(f32, f32)> = openings.iter().map(|o| (o.angle, arc_of(hitbox, o.size[0]))).collect();
+    if door && taken.iter().all(|&(a, w)| angle_apart(a, 0.0) >= (w + arc) / 2.0 + 4.0) {
+        return 0.0;
+    }
+    let from = if room { 135.0 } else { 315.0 };
+    let stretch = |from: f32, length: f32| {
+        // (Each opening as a stretch along it, also where it reaches over its start; what lies past its end left out.)
+        let along = |a: f32| (a - from).rem_euclid(360.0);
+        let spans = taken.iter().flat_map(|&(a, w)| [along(a) - 360.0, along(a)].map(|m| (m - w / 2.0, m + w / 2.0)));
+        widest_free(spans.filter(|&(lo, hi)| hi > 0.0 && lo < length).map(|(lo, hi)| (lo, hi.min(length))).collect(), length, arc)
+    };
+    let (at, room_there) = stretch(from, 180.0);
+    let at = if room_there >= arc { from + at } else { from + stretch(from, 360.0).0 };
+    at.rem_euclid(360.0).round()
+}
+
 impl Workspace {
     /// A door (`door`) or a window added to the building prop `id`: like the last of its kind
     /// (its picture, size and how high it sits), else a door of 26 x 40 on the ground or a
@@ -1133,6 +1405,9 @@ impl Workspace {
         if !shape.walls {
             return Err(format!("{name} is a roof without walls"));
         }
+        if shape.round {
+            return self.building_opening_angle(id, door, None);
+        }
         let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
         let (picture, size, sill) = like.map_or_else(|| (SpriteRef::default(), if door { DOOR_SIZE } else { WINDOW_SIZE }, if door { 0.0 } else { WINDOW_SILL }), |o| (o.picture, o.size, o.sill));
         let (side, at) = match place {
@@ -1147,10 +1422,10 @@ impl Workspace {
         let label = format!("Add a {what} to {name}");
         let mut new = p.clone();
         if let Some(b) = &mut new.building {
-            b.openings.push(Opening { side, at, picture, size, sill });
+            b.openings.push(Opening { side, at, picture, size, sill, ..Default::default() });
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&label);
         Ok(match side {
             WallSide::East => format!("A {what} on the east wall, {at} pixels from its north end"),
@@ -1158,6 +1433,34 @@ impl Workspace {
             WallSide::North => format!("A {what} on the back (north) wall, {at} pixels from its west end"),
             WallSide::South => format!("A {what} on the front (south) wall, {at} pixels from its west end"),
         })
+    }
+
+    /// [`Workspace::building_opening`] for a round building or room: at `angle` (degrees from
+    /// the south toward the east, as [`Opening::angle`] counts; a click on the workshop's
+    /// picture), or where the most room is (`None`). A round room's door is a doorway. One step.
+    pub fn building_opening_angle(&mut self, id: &str, door: bool, angle: Option<f32>) -> Result<String, String> {
+        let p = self.project.db.prop(id).ok_or_else(|| format!("there is no prop \"{id}\""))?;
+        let name = if p.name.is_empty() { id } else { p.name.as_str() };
+        let Some(shape) = p.building.as_ref().filter(|b| b.round) else { return Err(format!("{name} is no round building")) };
+        if !shape.walls {
+            return Err(format!("{name} is a roof without walls"));
+        }
+        let room = shape.is_room();
+        let like = shape.openings.iter().rev().find(|o| (o.sill <= 0.0) == door).cloned();
+        let new_one = || if room && door { room_doorway(shape.height, false) } else { Opening { picture: SpriteRef::default(), size: if door { DOOR_SIZE } else { WINDOW_SIZE }, sill: if door { 0.0 } else { WINDOW_SILL.min((shape.height - WINDOW_SIZE[1] - 4.0).max(1.0)) }, ..Default::default() } };
+        let mut o = like.unwrap_or_else(new_one);
+        let angle = angle.map_or_else(|| round_place(&shape.openings, p.hitbox, o.size[0], door, room), |a| a.rem_euclid(360.0).round());
+        (o.side, o.at, o.angle) = (WallSide::South, 0.0, angle);
+        let what = if room && door { "doorway" } else if door { "door" } else { "window" };
+        let label = format!("Add a {what} to {name}");
+        let mut new = p.clone();
+        if let Some(b) = &mut new.building {
+            b.openings.push(o);
+        }
+        let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
+        self.begin(&label);
+        Ok(format!("A {what} at {angle} degrees round the wall (0 = south, 90 = east)"))
     }
 
     /// The houses standing on the open map (building props with walls, a wing joined to another
@@ -1248,7 +1551,7 @@ impl Workspace {
             new.solid = true;
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&format!("{name} from measurements"));
         Ok(format!("{name} is a {} of {} x {} pixels, {} high", if building { "building" } else { "box" }, new.hitbox[0], new.hitbox[1], h.round()))
     }
@@ -1286,7 +1589,7 @@ impl Workspace {
             return Err(format!("{name} already looks like {other}"));
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&format!("Give {name} the look of {other}"));
         Ok(format!("{name} looks like {other} now (its footprint, ridge and openings' places are its own)"))
     }
@@ -1324,7 +1627,7 @@ impl Workspace {
             b.chimneys.push(Chimney { at: point, picture, size, rise });
         }
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
-        self.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, id, value)?;
+        self.set_def_value(rustpg_engine::refactor::RefKind::Prop, id, value)?;
         self.begin(&label);
         Ok(format!("A chimney on the roof, {} pixels from the west and {} from the north", point[0], point[1]))
     }
@@ -1336,7 +1639,7 @@ mod tests {
 
     #[test]
     fn windows_go_onto_the_wall_piece_clicked_and_turn_from_wall_to_wall() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-windows-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-windows-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1392,6 +1695,130 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// `map.house … round` builds a round house (a tower) in the ellipse of the rectangle, its
+    /// door to the south and windows round it, never a wing of the house it touches; `map.room …
+    /// round` paints the floor in the ellipse and stands a round room on it (the wall's look and
+    /// height, a doorway to the south). Clicks put doors, windows and doorways in by angle and
+    /// take them out; each is one step.
+    #[test]
+    fn round_houses_and_rooms_are_built_by_commands_and_opened_by_angle() {
+        let dir = std::env::temp_dir().join(format!("rustpg-build-round-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let openings = vec![
+            Opening { side: WallSide::South, at: 80.0, size: [28.0, 44.0], sill: 0.0, picture: SpriteRef { sheet: "door".into(), ..Default::default() }, angle: 0.0 },
+            Opening { side: WallSide::South, at: 32.0, size: [24.0, 24.0], sill: 20.0, picture: SpriteRef { sheet: "window".into(), ..Default::default() }, angle: 0.0 },
+        ];
+        let look = PropDef { hitbox: [160.0, 128.0], building: Some(BuildingShape { height: 64.0, openings, ..Default::default() }), ..PropDef::fresh("cottage") };
+        let wall = PropDef { block: 48.0, hitbox: [32.0, 32.0], snap: 32, sprite: SpriteRef { sheet: "block_stone".into(), ..Default::default() }, ..PropDef::fresh("stone_wall") };
+        ws.project.db.props.extend([look, wall]);
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        let map = ws.project.config.start_map.clone();
+        ws.open_map(&map);
+        let ts = 32.0;
+        let decor_of = |ws: &Workspace, id: &str| ws.doc.as_ref().unwrap().map.decor.iter().copied().find(|d| ws.doc.as_ref().unwrap().map.decor_defs[d.def as usize] == id);
+
+        // A box house, and a round one touching its east wall: not its wing.
+        ws.run_line("map.house 2 2 5 4 cottage").unwrap();
+        let said = ws.run_line("map.house 7 2 4 4 cottage round").unwrap();
+        assert!(said.contains("round house 'cottage_built_2'"), "{said}");
+        let tower = ws.project.db.prop("cottage_built_2").unwrap().clone();
+        let b = tower.building.clone().unwrap();
+        assert!(b.round && b.walls && b.room_wall == 0.0 && b.roof == RoofKind::Cone && b.joins.is_empty() && b.chimneys.is_empty());
+        assert_eq!(tower.hitbox, [128.0, 128.0]);
+        assert!(ws.project.db.prop("cottage_built_1").unwrap().building.as_ref().unwrap().joins.is_empty(), "the box house is no wing of it");
+        let doors: Vec<&Opening> = b.openings.iter().filter(|o| o.sill <= 0.0).collect();
+        assert!(doors.len() == 1 && doors[0].angle == 0.0 && doors[0].picture.sheet == "door");
+        let windows: Vec<f32> = b.openings.iter().filter(|o| o.sill > 0.0).map(|o| o.angle).collect();
+        assert!(windows.len() >= 2 && windows.iter().all(|&a| angle_apart(a, 0.0) > 20.0), "{windows:?}");
+        assert_eq!(decor_of(&ws, "cottage_built_2").map(|d| (d.x, d.y)), Some((288, 192)));
+        // Its roof's kind by word; two storeys higher.
+        ws.run_line("map.house 2 10 3 3 cottage 2 round dome").unwrap();
+        let domed = ws.project.db.prop("cottage_built_3").unwrap().building.clone().unwrap();
+        assert!(domed.roof == RoofKind::Dome && domed.height == 64.0 + STOREY);
+        assert!(ws.run_line("map.house 8 10 3 3 cottage dome").unwrap_err().contains("round"));
+        assert!(ws.run_line("map.house 8 10 3 3 cottage storeys").is_err());
+
+        // A window on the tower's east wall, 20 px up: by the angle there (90 degrees).
+        let (mid, r) = (vec2(288.0, 128.0), 64.0);
+        let on_wall = |p: Vec2, z: f32| p - vec2(z, z) * LIFT;
+        let g = on_wall(mid + vec2(r - 0.5, 0.0), 30.0);
+        let said = ws.put_opening(g, Put::Window, "").unwrap();
+        let b = ws.project.db.prop("cottage_built_2").unwrap().building.clone().unwrap();
+        let east = b.openings.iter().find(|o| o.sill > 0.0 && angle_apart(o.angle, 90.0) < 3.0);
+        assert!(east.is_some(), "{said}: {:?}", b.openings);
+        assert!(ws.put_opening(g, Put::Gap, "").unwrap_err().contains("doors and windows"));
+        let n = b.openings.len();
+        ws.history_frame(None);
+        ws.take_opening(g, "").unwrap();
+        ws.history_frame(None);
+        assert_eq!(ws.project.db.prop("cottage_built_2").unwrap().building.as_ref().unwrap().openings.len(), n - 1);
+        ws.undo();
+        ws.history_frame(None);
+        assert!(ws.project.db.prop("cottage_built_2").unwrap().building.as_ref().unwrap().openings.iter().any(|o| o.sill > 0.0 && angle_apart(o.angle, 90.0) < 3.0), "undone: the window is back");
+        assert_eq!(ws.project.db.prop("cottage_built_2").unwrap().building.as_ref().unwrap().openings.len(), n);
+
+        // A round room of 5 x 5 tiles: the floor in the ellipse (its corner tiles keep the ground),
+        // the ring in the wall's look and height, a doorway to the south a tile's middle wide.
+        let said = ws.run_line("map.room 12 6 5 5 stone_wall stone_floor round").unwrap();
+        assert!(said.contains("round room of 5x5 tiles ('round_room_1'"), "{said}");
+        let room = ws.project.db.prop("round_room_1").unwrap().clone();
+        let rb = room.building.clone().unwrap();
+        assert!(rb.is_room() && rb.room_wall == rustpg_engine::building::ROOM_WALL && rb.height == 48.0 && rb.wall.sheet == "block_stone");
+        assert_eq!(room.hitbox, [160.0, 160.0]);
+        assert_eq!(rb.openings.iter().map(|o| (o.angle, o.sill, o.size)).collect::<Vec<_>>(), vec![(0.0, 0.0, [48.0, 40.0])]);
+        let cell = |ws: &Workspace, tx: f32, ty: f32| ws.doc.as_ref().unwrap().map.ground.get((tx * 4.0) as i32, (ty * 4.0) as i32);
+        let floor = ws.doc.as_ref().unwrap().map.materials.iter().position(|m| m == "stone_floor").unwrap() as u8 + 1;
+        assert_eq!(cell(&ws, 14.5, 8.5), floor);
+        assert_eq!(cell(&ws, 12.1, 6.1), 0, "the corner keeps its ground");
+        // The doorway's tile and the one in front of it outside are floored whole (the ellipse stops
+        // short of them: on a map of solid darkness the hero could not walk out), no further.
+        assert_eq!((cell(&ws, 14.1, 10.9), cell(&ws, 14.9, 11.1), cell(&ws, 14.5, 11.9)), (floor, floor, floor));
+        assert_eq!(cell(&ws, 14.5, 12.5), 0, "two tiles out is the ground it was");
+        assert_eq!(decor_of(&ws, "round_room_1").map(|d| (d.x, d.y)), Some((464, 352)));
+        // A second room as big in that look shows the same prop; one of 4 x 4 tiles has its
+        // doorway's middle on a tile's edge: wider.
+        ws.run_line("map.room 20 6 5 5 stone_wall - round").unwrap();
+        assert!(ws.project.db.prop("round_room_2").is_none());
+        ws.run_line("map.room 26 6 4 4 stone_wall - round").unwrap();
+        assert_eq!(ws.project.db.prop("round_room_2").unwrap().building.as_ref().unwrap().openings[0].size, [64.0, 40.0]);
+        assert!(ws.run_line("map.room 2 20 5 5 stone_wall - round roof cottage").unwrap_err().contains("no roof"));
+        assert!(ws.run_line("map.room 2 20 2 2 stone_wall - round").unwrap_err().contains("3 x 3"));
+
+        // A doorway into the room's west wall, clicked on its inner face (seen over the near
+        // wall from the view's side), and a window on its north wall.
+        let (mid, r) = (vec2(14.5 * ts, 8.5 * ts), 80.0 - 16.0);
+        let west = on_wall(mid - vec2(r - 0.5, 0.0), 20.0);
+        assert!(ws.put_opening(west, Put::Gap, "").unwrap().contains("doorway"));
+        let north = on_wall(mid - vec2(0.0, r - 0.5), 30.0);
+        ws.put_opening(north, Put::Window, "").unwrap();
+        // (The rooms shared the prop: the clicked one got its own copy.)
+        let own = {
+            let doc = ws.doc.as_ref().unwrap();
+            doc.map.decor.iter().find(|d| (d.x, d.y) == (464, 352)).map(|d| doc.map.decor_defs[d.def as usize].clone()).unwrap()
+        };
+        assert_eq!(own, "round_room_1_built_1");
+        assert_eq!(ws.project.db.prop("round_room_1").unwrap().building.as_ref().unwrap().openings.len(), 1);
+        let rb = ws.project.db.prop(&own).unwrap().building.clone().unwrap();
+        let mut got: Vec<(f32, bool)> = rb.openings.iter().map(|o| (o.angle, o.sill > 0.0)).collect();
+        got.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(got.len(), 3, "{got:?}");
+        assert!(angle_apart(got[1].0, 180.0) < 3.0 && got[1].1 && angle_apart(got[2].0, 270.0) < 3.0 && !got[2].1, "{got:?}");
+
+        // The workshop's way: by angle, or where the most room is (a door to the south when
+        // free; else on the side the view shows).
+        ws.building_opening_angle("round_room_1", false, Some(400.0)).unwrap();
+        assert!(ws.project.db.prop("round_room_1").unwrap().building.as_ref().unwrap().openings.iter().any(|o| o.angle == 40.0));
+        let said = ws.building_opening("cottage_built_2", true).unwrap();
+        assert!(said.contains("degrees"), "{said}");
+        let b = ws.project.db.prop("cottage_built_2").unwrap().building.clone().unwrap();
+        let second = b.openings.iter().filter(|o| o.sill <= 0.0).nth(1).unwrap();
+        assert!(angle_apart(second.angle, 0.0) > 20.0 && (angle_apart(second.angle, 45.0) <= 90.0), "{} {:?}", second.angle, b.openings.iter().map(|o| (o.angle, o.size[0])).collect::<Vec<_>>());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn walls_run_along_tile_edges_and_turn_north_to_south() {
         let wall = PropDef { block: 48.0, hitbox: [32.0, 8.0], ..PropDef::fresh("wall") };
@@ -1432,7 +1859,7 @@ mod tests {
 
     #[test]
     fn a_chimney_is_added_like_the_last_where_the_ridge_has_room() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-chimney-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-chimney-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
@@ -1446,9 +1873,9 @@ mod tests {
         let c = chimneys(&ws)[0].clone();
         assert_eq!((c.at, c.picture.is_empty(), c.size, c.rise), ([80.0, 60.0], true, [14.0, 14.0], 14.0));
         // One with a picture of its own: the next is like it, where the ridge has the most room.
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["chimneys"][0] = serde_json::json!({"at": [140.0, 70.0], "picture": {"sheet": "walls", "frame": 25}, "size": [12.0, 16.0], "rise": 20.0});
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         ws.history_frame(None);
@@ -1456,10 +1883,10 @@ mod tests {
         assert_eq!((c.at, c.picture.sheet.as_str(), c.picture.frame, c.size, c.rise), ([67.0, 70.0], "walls", 25, [12.0, 16.0], 20.0));
         assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some("Add a chimney to Cottage"));
         // A ridge north to south: along y.
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["ridge"] = serde_json::json!("NorthSouth");
         value["building"]["chimneys"] = serde_json::json!([]);
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         assert_eq!(chimneys(&ws)[0].at, [76.0, 64.0]);
@@ -1467,9 +1894,9 @@ mod tests {
         ws.undo();
         assert!(chimneys(&ws).is_empty(), "one step");
         // The first chimney of a building with a wall picture is built of it (never plain grey).
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["wall"] = serde_json::json!({"sheet": "walls", "frame": 3});
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         ws.building_chimney("cottage").unwrap();
         let c = chimneys(&ws)[0].clone();
@@ -1479,11 +1906,11 @@ mod tests {
 
     #[test]
     fn a_buildings_door_and_window_are_added_and_its_ridge_turned_one_step_each() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-openings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-openings-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
-        let door = Opening { side: WallSide::South, at: 80.0, picture: SpriteRef { sheet: "openings".into(), frame: 2, w: 1, h: 1 }, size: [28.0, 44.0], sill: 0.0 };
+        let door = Opening { side: WallSide::South, at: 80.0, picture: SpriteRef { sheet: "openings".into(), frame: 2, w: 1, h: 1 }, size: [28.0, 44.0], sill: 0.0, ..Default::default() };
         let shape = BuildingShape { openings: vec![door.clone()], ..Default::default() };
         ws.project.db.props.push(PropDef { name: "Cottage".into(), hitbox: [160.0, 128.0], building: Some(shape), ..PropDef::fresh("cottage") });
         ws.project.db.props.push(PropDef { name: "Barrel".into(), ..PropDef::fresh("barrel") });
@@ -1504,16 +1931,16 @@ mod tests {
         assert_eq!((d.side, d.at, d.size, d.sill, d.picture.clone()), (WallSide::South, 33.0, door.size, 0.0, door.picture.clone()));
         // A front already full of windows and a door (the red cottage's): the next window goes
         // where most room is, the east wall beside its one window, not between two on the front.
-        let at = |side, at: f32, w: f32| Opening { side, at, picture: SpriteRef::default(), size: [w, 24.0], sill: 36.0 };
+        let at = |side, at: f32, w: f32| Opening { side, at, picture: SpriteRef::default(), size: [w, 24.0], sill: 36.0, ..Default::default() };
         let red = [at(WallSide::South, 112.0, 28.0), at(WallSide::South, 48.0, 24.0), at(WallSide::South, 176.0, 24.0), at(WallSide::East, 80.0, 24.0)];
         assert_eq!(opening_place(&red, [224.0, 160.0], 24.0, false), (WallSide::East, 34.0));
         // A tie: the front.
         assert_eq!(opening_place(&[], [128.0, 128.0], 24.0, false), (WallSide::South, 64.0));
         assert_eq!(building_line(ws.project.db.prop("cottage").unwrap()).as_deref(), Some("Gable:160x128:2/1/0"));
         // The ridge turned by number, as the form does: a step of its own.
-        let mut value = ws.def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage").unwrap();
+        let mut value = ws.def_value(rustpg_engine::refactor::RefKind::Prop, "cottage").unwrap();
         value["building"]["ridge"] = serde_json::json!("NorthSouth");
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Prop, "cottage", value).unwrap();
         ws.history_frame(None);
         assert_eq!(shape(&ws).ridge, Ridge::NorthSouth);
         let labels: Vec<&str> = ws.timeline.done.iter().map(|c| c.label.as_str()).collect();
@@ -1535,14 +1962,14 @@ mod tests {
 
     #[test]
     fn an_opening_is_put_where_clicked_and_a_buildings_look_is_copied() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-build-look-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-build-look-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         // (As the files have them: one cell.)
         let pic = |sheet: &str, frame: u32| SpriteRef { sheet: sheet.into(), frame, w: 1, h: 1 };
-        let door = Opening { side: WallSide::South, at: 40.0, picture: pic("doors", 1), size: [26.0, 40.0], sill: 0.0 };
-        let window = Opening { side: WallSide::South, at: 100.0, picture: pic("windows", 2), size: [20.0, 20.0], sill: 30.0 };
+        let door = Opening { side: WallSide::South, at: 40.0, picture: pic("doors", 1), size: [26.0, 40.0], sill: 0.0, ..Default::default() };
+        let window = Opening { side: WallSide::South, at: 100.0, picture: pic("windows", 2), size: [20.0, 20.0], sill: 30.0, ..Default::default() };
         let stone = BuildingShape { height: 80.0, roof: RoofKind::Hip, pitch: 1.0, overhang: 10.0, wall: pic("walls", 7), roof_picture: pic("roofs", 3), openings: vec![door.clone(), window], chimneys: vec![Chimney { at: [10.0, 10.0], picture: pic("walls", 9), size: [12.0, 12.0], rise: 14.0 }], ..BuildingShape::default() };
         let plain = BuildingShape { ridge: Ridge::NorthSouth, openings: vec![Opening { picture: SpriteRef::default(), sill: 24.0, ..door.clone() }], ..BuildingShape::default() };
         ws.project.db.props.push(PropDef { name: "Hut".into(), hitbox: [96.0, 128.0], building: Some(plain), ..PropDef::fresh("hut") });
@@ -1593,7 +2020,7 @@ mod tests {
 
     #[test]
     fn a_house_gets_a_door_in_its_front_and_windows() {
-        let door = Opening { side: WallSide::West, at: 5.0, picture: Default::default(), size: [26.0, 40.0], sill: 0.0 };
+        let door = Opening { side: WallSide::West, at: 5.0, picture: Default::default(), size: [26.0, 40.0], sill: 0.0, ..Default::default() };
         let win = Opening { sill: 30.0, size: [20.0, 20.0], ..door.clone() };
         let style = BuildingShape { openings: vec![door, win], ..Default::default() };
         let s = house_shape(&style, 256.0, 128.0, 1, &[]);

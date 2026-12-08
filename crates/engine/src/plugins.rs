@@ -14,7 +14,7 @@
 //! (`Settings::plugin_keys`) override them; a pressed key calls its script function.
 //! The editor never merges them into the project's files: they stay in their folder, and
 //! replacing the folder updates a plugin. Shared as a pack (`crate::packs`, [`pack`]: a
-//! `.r2dpack` whose manifest is the plugin's, tagged `plugin`), or inside any pack; 0.35's
+//! `.rpgpack` whose manifest is the plugin's, tagged `plugin`), or inside any pack; 0.35's
 //! `.r2dplugin` files (the `data.pack` format with the folder's files under `<id>/`) are still
 //! read ([`from_file`]).
 
@@ -487,7 +487,7 @@ pub fn plugin_defs(dir: &Path, prefix: &str) -> Result<crate::defs::Database> {
     };
     db.sheets.iter_mut().for_each(|d| fix(&mut d.image));
     db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
-    db.materials.iter_mut().for_each(|d| fix(&mut d.texture));
+    db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
     for d in &mut db.fonts {
         fix(&mut d.file);
         fix(&mut d.license);
@@ -535,7 +535,7 @@ pub fn folder_files(root: &Path, id: &str) -> Result<Vec<String>> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-/// The plugin `plugins/<id>` of `root` as the bytes of a pack of its own (`.r2dpack`,
+/// The plugin `plugins/<id>` of `root` as the bytes of a pack of its own (`.rpgpack`,
 /// `crate::packs::Pack::of_plugin`): what a plugin is shared as.
 pub fn pack(root: &Path, id: &str) -> Result<Vec<u8>> {
     let dir = plugin_dir(root, id);
@@ -700,7 +700,7 @@ mod tests {
 
     #[test]
     fn a_plugin_packs_installs_and_applies() {
-        let root = std::env::temp_dir().join(format!("rustpg2d_plugin_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("rustpg_plugin_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let src = root.join("src");
         let def = PluginDef {

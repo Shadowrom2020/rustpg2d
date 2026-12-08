@@ -12,6 +12,7 @@ mod companion_magic;
 mod camera;
 mod common;
 mod cutscene;
+mod decks;
 mod dev;
 mod effects;
 mod equipment;
@@ -61,7 +62,7 @@ mod photo;
 mod writer;
 mod mapread;
 pub mod input;
-pub mod glyphs;
+pub mod hints;
 pub mod skin;
 mod script_hud;
 mod pictures;
@@ -246,9 +247,6 @@ impl Body {
     }
 }
 
-/// Height above the ground (in tiles) that arrows and flying spell sprites travel at: they are
-/// drawn in depth order by the ground point below them.
-const FLIGHT_HEIGHT: f32 = 0.3;
 /// How see-through a prop is while it covers the hero, a companion or a foe (see `update_cover`).
 const COVER_ALPHA: f32 = 0.35;
 /// Seconds a prop takes to fade to see-through and back.
@@ -277,6 +275,9 @@ enum Drawn {
     Fly(usize),
     /// A decoration (index in the map's `decor`).
     Decor(usize),
+    /// A sector of a round room standing as a decoration: the decoration's index and the sector's
+    /// ([`crate::building::Placed::sectors`]).
+    Sector(usize, usize),
 }
 
 /// Seconds between two hits while E is held (Options › Accessibility › Hold to repeat).
@@ -442,6 +443,12 @@ struct Loaded {
     hours: hours::Hours,
     /// Where each of the map's placed entities is in `map.entities`, by uid ([`Loaded::placed`]).
     placed: occupancy::ByUid,
+    /// What is walked on above the ground (`decks.rs`): the scenery's, found when the map is
+    /// entered, and with the placed props' ([`Game::refresh_decks`]).
+    scenery_decks: crate::decks::Decks,
+    decks: crate::decks::Decks,
+    /// Whether the project has props that are walked on: only then are placed ones looked for.
+    deck_defs: bool,
 }
 
 impl Loaded {
@@ -464,16 +471,16 @@ enum Fade {
 }
 
 /// Frame timing since the last `status` (automated runs), and since the last `[perf]` line
-/// (`RUSTPG2D_PERF=1` logs it every second; it doesn't start `status`'s window anew).
+/// (`RUSTPG_PERF=1` logs it every second; it doesn't start `status`'s window anew).
 #[derive(Default)]
 struct Perf {
     status: FrameWindow,
     second: FrameWindow,
     log: bool,
-    /// The loading report (`RUSTPG2D_PERF`, kept across [`Perf::report`]): when the game was
+    /// The loading report (`RUSTPG_PERF`, kept across [`Perf::report`]): when the game was
     /// made, frames drawn since, and the poses made settling.
     load: LoadWatch,
-    /// When the fight's current round began (ms since the start; `RUSTPG2D_PERF`).
+    /// When the fight's current round began (ms since the start; `RUSTPG_PERF`).
     round_began: f64,
     /// Poses rendered in all at the last `[perf]` line.
     renders_seen: u64,
@@ -819,6 +826,9 @@ pub struct Game {
     hud_parts: std::cell::RefCell<Vec<Rect>>,
     sleeping: Option<furniture::Sleeping>,
     bed: Option<u32>,
+    /// When the bed's question promised the hero would wake (the world's total hours, to the
+    /// minute the question printed): the minutes the question stood open don't come on top.
+    bed_wake: Option<f64>,
     /// The furniture question waiting for its answer, and furniture being used after it.
     furniture_ask: Option<housing::FurnitureAsk>,
     furniture_use: Option<u32>,
@@ -889,6 +899,9 @@ pub struct Game {
     slot: Option<String>,
     /// The HUD is hidden (H, or a script / action); not saved.
     ui_hidden: bool,
+    /// The player hid the interface themselves (H): the speech bubbles go with it then. Hidden by a
+    /// script or a cut-scene, the scene's people still speak.
+    ui_hidden_by_key: bool,
     cutscene: cutscene::CutsceneState,
     /// Quests described in the quest editor: the next check of Conditions steps, the next
     /// refresh of the offers, and the characters offering a quest now (uid, quest).
@@ -907,12 +920,12 @@ impl Game {
     pub fn new(mut project: Project, start: StartOptions) -> Result<Game> {
         if project.config.tile_size != crate::project::TILE_SIZE {
             anyhow::bail!(
-                "this project uses {}px tiles; open it once in the R(ust)PG2D editor to convert it to {}px tiles",
+                "this project uses {}px tiles; open it once in the R(ust)PG editor to convert it to {}px tiles",
                 project.config.tile_size,
                 crate::project::TILE_SIZE
             );
         }
-        // (`RUSTPG2D_PERF`: each step of making the game said.)
+        // (`RUSTPG_PERF`: each step of making the game said.)
         let mut watch = crate::perf::Watch::start();
         // The enabled plugins join the project for this game (hooks, menus, definitions).
         let plugins = crate::plugins::apply(&mut project);
@@ -1040,7 +1053,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false },
             project,
             assets,
             audio,
@@ -1112,6 +1125,7 @@ impl Game {
             hud_parts: Default::default(),
             sleeping: None,
             bed: None,
+            bed_wake: None,
             furniture_ask: None,
             furniture_use: None,
             npc_doors: Vec::new(),
@@ -1142,6 +1156,7 @@ impl Game {
             pending_events: Vec::new(),
             slot: None,
             ui_hidden: false,
+            ui_hidden_by_key: false,
             cutscene: Default::default(),
             quest_check_timer: 0.0,
             offer_check_timer: 0.0,
@@ -1545,7 +1560,7 @@ impl Game {
         // Patrolling characters continue where they were when the player comes back.
         self.persist_patrols();
         let ts = self.ts();
-        // (`RUSTPG2D_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
+        // (`RUSTPG_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
         let mut watch = crate::perf::Watch::start();
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         // Tiles painted solid in the collision layer; the painted ground adds tiles with half
@@ -1558,6 +1573,9 @@ impl Game {
         part(&mut watch, "enter_solid");
         let entities = self.build_entities(&map);
         part(&mut watch, "enter_entities");
+        // What is walked on above the ground (piers, bridges).
+        let scenery_decks = crate::decks::Decks::of_map(&map, &self.project.db);
+        let deck_defs = self.project.db.props.iter().any(|p| p.walk_on.is_some());
         let mut tile_lights = Vec::new();
         let mut occupancy = occupancy::Occupancy::new(map.width, map.height);
         // Decorations: solid ones are marked for good, ladders climbed, lamps lit.
@@ -1565,8 +1583,10 @@ impl Game {
         for d in &map.decor {
             let Some(look) = decor_looks.get(d.def as usize) else { continue };
             let (x, y, w, h) = look.rect_at(d);
-            if look.solid {
-                occupancy.add_decor(Rect::new(x, y, w, h), look.low, ts);
+            if let (true, Some(ring)) = (look.solid, look.ring_at(d)) {
+                occupancy.add_ring(&ring, look.low, ts);
+            } else if look.solid {
+                occupancy.add_decor(Rect::new(x, y, w, h), look.round, look.low, ts);
             }
             // Undergrowth and rubble (difficult in fights), bushes and tall grass (obscuring): the
             // tiles of its hitbox, at least the one at its feet.
@@ -1591,7 +1611,9 @@ impl Game {
             if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours()) {
                 if let Some(l) = p.state_light(d.state_index()) {
                     let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
-                    tile_lights.push(render::lighting::Light::of(vec2(d.x as f32, d.y as f32), lift, l));
+                    let feet = vec2(d.x as f32, d.y as f32);
+                    let deck = if p.walk_on.is_some() { 0.0 } else { scenery_decks.height_at(crate::decks::prop_middle(p, feet, d.facing(), d.flip)) };
+                    tile_lights.push(crate::decks::raised_light(render::lighting::Light::of(feet, lift, l), deck));
                 }
             }
         }
@@ -1615,7 +1637,7 @@ impl Game {
         part(&mut watch, "enter_hours");
         let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true);
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default() });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
@@ -1795,8 +1817,9 @@ impl Game {
             let d = &m.decor[i as usize];
             self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
                 let (x, y, w, h) = l.rect_at(d);
-                // (Only where the collision layer doesn't say walkable.)
-                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o))
+                // (Only where the collision layer doesn't say walkable; a round building only
+                // where its round wall is.)
+                l.solid && Rect::new(x, y, w, h).intersect(r).is_some_and(|o| !self.all_walkable(o)) && (!(l.round || l.room.is_some()) || l.overlaps_at(d, r))
             })
         })
     }
@@ -1852,6 +1875,34 @@ impl Game {
         self.assets.draw_prop_block(&self.view(), p, state, facing, feet, height, tint);
     }
 
+    /// The prop of decoration `i` when it is a round room, with how it stands
+    /// ([`crate::building::Placed`]) and whether it is mirrored.
+    fn room_of(&self, i: usize) -> Option<(&crate::defs::PropDef, crate::building::Placed<'_>, bool)> {
+        let d = self.loaded.map.decor.get(i)?;
+        let p = self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id))?;
+        let shape = p.building.as_ref().filter(|b| b.is_room() && !p.flat)?;
+        let facing = if p.turns() { d.facing() } else { Facing::Down };
+        Some((p, crate::building::Placed { shape, hitbox: p.hitbox, feet: vec2(d.x as f32, d.y as f32), facing }, d.flip))
+    }
+
+    /// The ground each sector of decoration `i` covers when it is a round room
+    /// ([`crate::building::Placed::sectors`]); None for anything else.
+    fn room_sectors(&self, i: usize) -> Option<Vec<Rect>> {
+        self.room_of(i).map(|(_, placed, flip)| placed.sectors(flip))
+    }
+
+    /// Draws sector `k` of round room `i` (a decoration), whole or cut down to its kerb when
+    /// `cut` ([`Game::block_cuts`]); counted with the blocks for `status view=`.
+    fn draw_sector(&self, i: usize, k: usize, cut: bool) {
+        let Some((p, placed, flip)) = self.room_of(i) else { return };
+        let (n, c) = self.blocks_drawn.get();
+        self.blocks_drawn.set((n + 1, c + cut as u32));
+        if !p.shadow {
+            render::scene3d::casts_no_shadow();
+        }
+        self.assets.draw_room_sector(p, self.loaded.map.decor[i].state_index(), placed.facing, placed.feet, flip, k, cut, WHITE);
+    }
+
     /// Which of `items` are blocks cut down to a stub this frame: those whose drawn box covers
     /// the hero or, in a fight, the one whose turn it is ([`render::iso::hides`]; held a little
     /// longer once cut), with their neighbours in the same straight run of wall
@@ -1865,14 +1916,19 @@ impl Game {
                 watched.push(self.who_pos(who));
             }
         }
-        // The blocks among the items: their index, key and footprint.
+        // The blocks among the items: their index, key and footprint (a round room's sectors among
+        // them, keyed by the room and the sector).
         let blocks: Vec<(usize, (u8, usize), Rect, f32)> = items
             .iter()
             .enumerate()
-            .filter_map(|(k, (drawn, _, _))| {
+            .filter_map(|(k, (drawn, _, print))| {
                 let key = match *drawn {
                     Drawn::Decor(i) => (0u8, i),
                     Drawn::Entity(i) => (1u8, i),
+                    Drawn::Sector(i, s) => {
+                        let (p, ..) = self.room_of(i)?;
+                        return Some((k, (2u8, (i << 10) | s), print.rect, p.building.as_ref().map_or(0.0, |b| b.height)));
+                    }
                     _ => return None,
                 };
                 let (p, _, facing, feet) = self.drawn_prop(*drawn).filter(|(p, ..)| p.block > 0.0)?;
@@ -1888,9 +1944,25 @@ impl Game {
         held.1 = blocks.iter().zip(&bare).filter(|(_, cut)| **cut).map(|((_, key, ..), _)| *key).collect();
         let rects: Vec<Rect> = blocks.iter().map(|b| b.2).collect();
         let may: Vec<bool> = rects.iter().map(|r| watched.iter().any(|feet| render::iso::in_front(*r, *feet))).collect();
+        // (A round room's sectors don't run straight: their neighbours round the ring go down
+        // with them instead, below.)
+        let sector = |b: &(usize, (u8, usize), Rect, f32)| b.1 .0 == 2;
+        let straight: Vec<bool> = blocks.iter().zip(&may).map(|(b, m)| *m && !sector(b)).collect();
         let mut cuts = vec![false; items.len()];
-        for ((k, ..), cut) in blocks.iter().zip(render::iso::with_runs(&rects, &bare, &may, render::iso::RUN)) {
+        for ((k, ..), cut) in blocks.iter().zip(render::iso::with_runs(&rects, &bare, &straight, render::iso::RUN)) {
             cuts[*k] = cut;
+        }
+        let at: std::collections::HashMap<(u8, usize), usize> = blocks.iter().enumerate().filter(|(_, b)| sector(b)).map(|(j, b)| (b.1, j)).collect();
+        for b in blocks.iter().zip(&bare).filter(|(b, cut)| sector(b) && **cut).map(|(b, _)| b) {
+            let (room, s) = (b.1 .1 >> 10, b.1 .1 & 1023);
+            let count = self.room_of(room).map_or(0, |(_, placed, _)| crate::building::room_sectors(placed.hitbox).len() - 1);
+            for step in 1..=render::iso::RUN.min(count / 2) {
+                for n in [(s + step) % count.max(1), (s + count - step) % count.max(1)] {
+                    if let Some(&o) = at.get(&(2u8, (room << 10) | n)).filter(|&&o| may[o]) {
+                        cuts[blocks[o].0] = true;
+                    }
+                }
+            }
         }
         cuts
     }
@@ -2054,6 +2126,7 @@ impl Game {
             let (x, y) = crate::grid::feet_tile(e.body.pos, ts);
             occupancy.mark(x, y, if d.difficult { occupancy::OCC_ROUGH } else { 0 } | if d.obscures { occupancy::OCC_FOLIAGE } else { 0 });
         }
+        self.refresh_decks();
     }
 
     /// Marks entity `i` after it appeared or was moved by more than a tile within a frame
@@ -2625,17 +2698,15 @@ impl Game {
         self.perf_sample(real, (t1 - t0) as f32, (t2 - t1) as f32);
     }
 
-    /// Looks at the devices and moves the game on by `real` seconds (at most a twentieth of a
-    /// second at once): what [`Game::frame`] does before it draws. Whoever shows the game
-    /// itself (an editor's Play panel) calls it by hand: more than once a frame to fast-forward,
-    /// with a part of the time for slow motion, once for a single step.
+    /// Moves the game on by `real` seconds (at most a twentieth of a second at once): what
+    /// [`Game::frame`] does before it draws. Whoever shows the game itself (an editor's Play
+    /// panel) calls it by hand: more than once a frame to fast-forward, with a part of the time
+    /// for slow motion, once for a single step.
     pub fn step(&mut self, real: f32) {
-        input::poll_pad();
-        input::update_device();
         self.update(real.min(0.05));
     }
 
-    /// `RUSTPG2D_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N
+    /// `RUSTPG_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N
     /// fighters=N ms=N` (the real time since the fight or the round before began).
     fn perf_round(&self, round: u32, fighters: usize) {
         if crate::perf::on() {
@@ -2714,7 +2785,7 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open();
+        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
             if let Fade::In { t } = &mut self.fade {
@@ -2881,6 +2952,7 @@ impl Game {
         let hide_key = allow_windows && !input.consumed && !shop_key && input::act_pressed(Act::HideUi);
         if hide_key {
             self.ui_hidden = !self.ui_hidden;
+            self.ui_hidden_by_key = self.ui_hidden;
             if self.ui_hidden {
                 self.ui.toast("Interface hidden - press H to show it".into());
             }
@@ -2890,7 +2962,7 @@ impl Game {
             self.start_photo();
             return;
         }
-        // G / LB: the companions' orders (only while nothing else is open).
+        // G: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
         // A click on a companion's HUD row opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
@@ -3035,7 +3107,7 @@ impl Game {
             return;
         }
 
-        // Keys and the stick move along the screen: up is up the screen (the map's north-west).
+        // The keys move along the screen: up is up the screen (the map's north-west); two keys along a row of tiles.
         let mut keys = Vec2::ZERO;
         if input::act_down(Act::Left) {
             keys.x -= 1.0;
@@ -3049,7 +3121,7 @@ impl Game {
         if input::act_down(Act::Down) {
             keys.y += 1.0;
         }
-        let mut dir = render::iso::screen_dir_to_world(keys);
+        let mut dir = render::iso::keys_to_world(keys);
         let mut run = if input::act_down(Act::Run) { 1.8 } else { 1.0 };
         if dir != Vec2::ZERO {
             // Keyboard movement cancels click-to-move.
@@ -3178,7 +3250,17 @@ impl Game {
         let straight = (dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0);
         let (mx, my) = (px + dx / 2, py + dy / 2);
         // The counter: a solid tile, or a solid prop (a market stall's counter).
-        straight && (self.tile_solid(mx, my) || self.prop_blocks(mx, my))
+        straight && self.counter_between(mx, my)
+    }
+
+    /// Whether tile (x, y) is a counter to talk across: a solid tile or a solid prop, but no
+    /// wall or other scenery higher than a counter (a wall block, a building, a round room's
+    /// ring: who stands behind it is walked round to). A stall someone keeps is placed, not
+    /// scenery, and counts.
+    pub(super) fn counter_between(&self, x: i32, y: i32) -> bool {
+        let m = &self.loaded.map;
+        let high = m.in_bounds(x, y) && self.loaded.shot.get((y as u32 * m.width + x as u32) as usize).copied().unwrap_or(false);
+        (self.tile_solid(x, y) || self.prop_blocks(x, y)) && !high && !self.loaded.occupancy.base_has(x, y, occupancy::OCC_HIGH)
     }
 
     /// The friendly character standing right behind prop `c` (seen from the player) — on the far
@@ -3319,10 +3401,10 @@ impl Game {
     /// and a click on that tile ([`Self::counter_tile_keeper`]) both ask this one rule. `c` is what
     /// E reaches across (a solid tile, a solid prop or decoration: a counter), and on its far side
     /// stands a friendly character with something to say ([`Self::talker`]: a shop, an event,
-    /// a part in a quest).
+    /// a part in a quest). Not across a wall ([`Self::counter_between`]).
     pub(super) fn talked_across(&self, from: (i32, i32), c: (i32, i32)) -> Option<usize> {
         let d = (c.0 - from.0, c.1 - from.1);
-        if d.0.abs() + d.1.abs() != 1 || !(self.tile_solid(c.0, c.1) || self.prop_blocks(c.0, c.1)) {
+        if d.0.abs() + d.1.abs() != 1 || !self.counter_between(c.0, c.1) {
             return None;
         }
         let far = (c.0 + d.0, c.1 + d.1);
@@ -3491,7 +3573,7 @@ impl Game {
             let d = &m.decor[k as usize];
             self.loaded.decor_looks.get(d.def as usize).is_some_and(|l| {
                 let (x, y, w, h) = l.rect_at(d);
-                l.solid && !l.low && crosses(Rect::new(x, y, w, h))
+                l.solid && !l.low && if l.round || l.room.is_some() { l.crossed_at(d, from, to) } else { crosses(Rect::new(x, y, w, h)) }
             })
         })
     }
@@ -4196,19 +4278,23 @@ impl Game {
     }
 
     /// Runs `f` with the camera of something standing at `feet` (drawn upright: see
-    /// `render::iso`), then goes back to the ground camera.
+    /// `render::iso`; on a deck, on its top), then goes back to the ground camera.
     pub(super) fn upright<R>(&self, feet: Vec2, f: impl FnOnce() -> R) -> R {
         let v = self.view();
-        set_camera(&v.upright(feet));
+        let cam = v.upright(feet);
+        let h = self.deck_height(feet);
+        set_camera(&if h > 0.0 { Camera2D { target: cam.target + vec2(0.0, h * render::iso::HEIGHT), ..cam } } else { cam });
         let r = f();
         set_camera(&v.ground());
         r
     }
 
-    /// Screen position of the center of a tile (used by automated play-throughs).
+    /// Screen position of the center of a tile (used by automated play-throughs): on a deck, where
+    /// its top shows it.
     pub fn tile_to_screen(&self, tx: f32, ty: f32) -> Vec2 {
         let ts = self.ts();
-        self.camera().world_to_screen(vec2((tx + 0.5) * ts, (ty + 0.5) * ts))
+        let p = vec2((tx + 0.5) * ts, (ty + 0.5) * ts);
+        self.camera().world_to_screen(p) - vec2(0.0, self.deck_px(p))
     }
 
     pub fn draw(&mut self) {
@@ -4298,13 +4384,12 @@ impl Game {
             let p = self.player.pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
-        let above_ground = ts * FLIGHT_HEIGHT;
+        // (What flies: in depth order by the ground point under it.)
         for (k, p) in self.projectiles.iter().enumerate() {
-            let g = p.ground_point(above_ground);
+            let g = p.ground_point();
             items.push((Drawn::Projectile(k), g, footprint(g, None)));
         }
-        for (k, pos) in self.flying_fx() {
-            let g = pos + vec2(0.0, above_ground);
+        for (k, g) in self.flying_fx() {
             items.push((Drawn::Fly(k), g, footprint(g, None)));
         }
         // Decorations sorted with everyone (those near the screen); flat ones lie on the ground.
@@ -4319,8 +4404,21 @@ impl Game {
             let hitbox = prop.map(|p| if p.turns() { p.hitbox_facing(d.facing()) } else { p.hitbox });
             let print = match (prop, hitbox) {
                 (Some(p), Some(hb)) if p.block > 0.0 => block_print(feet, hb),
+                // (A building placed mirrored is boxed as it is drawn: width and depth swapped about its middle.)
+                (Some(p), Some(_)) if d.flip && p.building.is_some() && self.loaded.decor_looks.get(d.def as usize).is_some() => {
+                    let r = self.loaded.decor_looks[d.def as usize].rect_at(d);
+                    footprint(vec2(r.0 + r.2 / 2.0, r.1 + r.3), Some([r.2, r.3]))
+                }
                 _ => footprint(feet, hitbox),
             };
+            // (A round room stands as its sectors, each in the order by its own piece of wall.)
+            if let Some(sectors) = self.room_sectors(i as usize) {
+                for (k, r) in sectors.into_iter().enumerate() {
+                    let at = vec2(r.center().x, r.bottom());
+                    items.push((Drawn::Sector(i as usize, k), at, render::iso::Footprint::at_feet(at, r.w, r.h)));
+                }
+                continue;
+            }
             // (A roof alone covers what stands under it.)
             let print = print.raised(prop.map_or(0.0, |p| p.raised_by()));
             items.push((Drawn::Decor(i as usize), feet, print));
@@ -4343,6 +4441,10 @@ impl Game {
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
                 _ => continue,
             };
+            // (On a deck its shadow would lie on the water under it: the sun's falls on the deck.)
+            if self.deck_height(pos) > 0.0 {
+                continue;
+            }
             // (A body fading away takes its shadow with it.)
             let alpha = if let Drawn::Entity(i) = *drawn { self.body_shadow(&self.loaded.entities[i]) } else { 1.0 };
             render::iso::blob_shadow(pos - vec2(0.0, hitbox.y * 0.45), hitbox.x.max(ts * 0.5) * 0.85, FIGURE_SHADOW * alpha * share);
@@ -4365,6 +4467,10 @@ impl Game {
             }
         };
         for (drawn, feet, _) in &items {
+            // (Not under what stands on a deck: it would lie on the ground under the deck.)
+            if self.drawn_lift(*drawn, *feet) > 0.0 {
+                continue;
+            }
             if let Some((p, state, facing, _)) = prop_of(drawn) {
                 self.assets.draw_prop_contact(p, state, facing, *feet, 1.0);
             }
@@ -4435,6 +4541,8 @@ impl Game {
             let base = if drop > 0.0 { Camera2D { target: base.target - vec2(0.0, drop), ..base } } else { base };
             set_camera(&base);
             render::scene3d::set_anchor(anchor);
+            // On a pier's deck, a bridge: drawn standing on its top.
+            render::scene3d::raise(self.drawn_lift(drawn, anchor));
             if prop_of(&drawn).is_some_and(|(p, ..)| !p.shadow) {
                 render::scene3d::casts_no_shadow();
             }
@@ -4446,6 +4554,10 @@ impl Game {
                 }
                 Drawn::Fly(k) => {
                     self.draw_one_fx(k);
+                    continue;
+                }
+                Drawn::Sector(i, s) => {
+                    self.draw_sector(i, s, cuts[k]);
                     continue;
                 }
                 Drawn::Decor(i) => {
@@ -4698,8 +4810,11 @@ impl Game {
             let s = iv.to_screen(feet);
             Rect::new(s.x + (r.x - feet.x) * u, s.y + (r.y - feet.y) * u, r.w * u, r.h * u)
         };
-        // Who must stay visible: their body on the screen.
-        let body = |feet: Vec2| on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
+        // Who must stay visible: their body on the screen (on a deck, that much higher).
+        let body = |feet: Vec2| {
+            let r = on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
+            Rect { y: r.y - self.deck_px(feet), ..r }
+        };
         let hero = self.player.pos;
         let near = ts * 12.0;
         // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
@@ -4726,7 +4841,7 @@ impl Game {
             .iter()
             .map(|(_, at, fallen)| {
                 let pose = render::scene3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b);
-                render::scene3d::Body { pose, ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
+                render::scene3d::Body { pose, lift: self.deck_height(*at), ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
             })
             .collect();
         let key = |d: Drawn| match d {
@@ -4752,8 +4867,12 @@ impl Game {
             let Some(p) = prop.filter(|p| p.block <= 0.0 && !p.flat) else { continue };
             // (Where it is really drawn: a 3D prop reaches beyond its hitbox, over who stands
             // behind its front, e.g. a market stall's awning over the tiles behind its counter.)
+            // (On a deck: drawn that much higher, so asked with the bodies that much lower.)
+            let lift = self.drawn_lift(*drawn, feet);
             let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, feet, flip, ts));
-            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, body) > 0.15);
+            let r = if lift > 0.0 { Rect { y: r.y - lift * render::iso::HEIGHT * u, ..r } } else { r };
+            let lowered = |b: &render::scene3d::Body| render::scene3d::Body { lift: b.lift - lift, pose: b.pose.map(|(lo, hi)| (lo - Vec3::Y * lift, hi - Vec3::Y * lift)), ..*b };
+            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, &lowered(body)) > 0.15);
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;
@@ -5337,6 +5456,7 @@ impl ActionHost for Game {
             }
             Action::SetUiVisible { visible } => {
                 self.ui_hidden = !*visible;
+                self.ui_hidden_by_key = false;
                 Step::Continue
             }
             Action::Cutscene { function } => {

@@ -13,9 +13,9 @@
 //! - no word at all: what is selected (the map view's first selected thing).
 
 use gfx::math::{vec2, Rect, Vec2};
-use rustpg2d_engine::decor::DecorLayer;
-use rustpg2d_engine::map::ZoneKind;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::decor::DecorLayer;
+use rustpg_engine::map::ZoneKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::mapedit::{entity_kind, Brush, Spot};
 use crate::workspace::{Selection, Workspace};
@@ -66,7 +66,7 @@ fn pair(w: &str) -> Option<(i32, i32)> {
 fn thing(ws: &Workspace, w: &str) -> Result<Selection, String> {
     let ts = ws.ts();
     let map = &ws.doc.as_ref().ok_or("no map is open")?.map;
-    let feet = |x: f32, y: f32| rustpg2d_engine::grid::feet_tile(vec2(x, y), ts);
+    let feet = |x: f32, y: f32| rustpg_engine::grid::feet_tile(vec2(x, y), ts);
     // A region: X,Y+WxH.
     if let Some((at, size)) = w.split_once('+') {
         let ((x, y), (sw, sh)) = (pair(at).ok_or_else(|| format!("{w}: X,Y+WxH"))?, size.split_once('x').and_then(|(a, b)| Some((a.parse::<u32>().ok()?, b.parse::<u32>().ok()?))).ok_or_else(|| format!("{w}: X,Y+WxH"))?);
@@ -216,7 +216,7 @@ pub(crate) fn place(ws: &mut Workspace, a: &[String]) -> Out {
         RefKind::Prop if !ws.prop_acts(&id) => {
             let d = ws.place_scenery(&id, world, None, false, 0)?;
             select(ws, Some(Selection::Scenery(d)));
-            Ok(format!("Placed {} on {}, {} as scenery", ws.def_label(rustpg2d_engine::entity::EntityKind::Prop, &id), t.0, t.1))
+            Ok(format!("Placed {} on {}, {} as scenery", ws.def_label(rustpg_engine::entity::EntityKind::Prop, &id), t.0, t.1))
         }
         _ => {
             let ek = entity_kind(kind).ok_or_else(|| format!("a {} isn't placed on a map (scatter: map.scatter)", kind.name()))?;
@@ -358,7 +358,7 @@ pub(crate) fn fill(ws: &mut Workspace, a: &[String]) -> Out {
 }
 
 pub(crate) fn collision(ws: &mut Workspace, a: &[String]) -> Out {
-    use rustpg2d_engine::map::CollisionOverride;
+    use rustpg_engine::map::CollisionOverride;
     map_name(ws)?;
     let value = match word(a, 0, "solid, walkable or auto")? {
         "solid" => CollisionOverride::Solid,
@@ -396,8 +396,8 @@ pub(crate) fn zone(ws: &mut Workspace, a: &[String]) -> Out {
     let (x, y) = tile(a, 1)?;
     let (w, h): (i32, i32) = (num(a, 3, "width")?, num(a, 4, "height")?);
     let shape = match a.get(5).map(String::as_str) {
-        None | Some("" | "rect" | "rectangle") => rustpg2d_engine::map::ZoneShape::Rectangle,
-        Some("round") => rustpg2d_engine::map::ZoneShape::Round,
+        None | Some("" | "rect" | "rectangle") => rustpg_engine::map::ZoneShape::Rectangle,
+        Some("round") => rustpg_engine::map::ZoneShape::Round,
         Some(o) => return Err(format!("{o}: round (the circle or ellipse in the rectangle), or nothing")),
     };
     let uid = ws.add_zone_shaped(kind, (x, y, w, h), shape)?;
@@ -640,14 +640,16 @@ fn or_none(w: &str) -> &str {
     }
 }
 
-fn roof_kind(w: Option<&String>) -> Result<rustpg2d_engine::defs::RoofKind, String> {
-    use rustpg2d_engine::defs::RoofKind;
+fn roof_kind(w: Option<&String>) -> Result<rustpg_engine::defs::RoofKind, String> {
+    use rustpg_engine::defs::RoofKind;
     match w.map(String::as_str) {
         None | Some("gable") => Ok(RoofKind::Gable),
         Some("hip") => Ok(RoofKind::Hip),
         Some("shed") => Ok(RoofKind::Shed),
         Some("flat") => Ok(RoofKind::Flat),
-        Some(o) => Err(format!("{o}: gable, hip, shed or flat")),
+        Some("cone") => Ok(RoofKind::Cone),
+        Some("dome") => Ok(RoofKind::Dome),
+        Some(o) => Err(format!("{o}: gable, hip, shed, flat, cone or dome")),
     }
 }
 
@@ -670,17 +672,40 @@ pub(crate) fn room(ws: &mut Workspace, a: &[String]) -> Out {
     let rest = &a[6.min(a.len())..];
     let all = rest.iter().any(|w| w == "all");
     let roof = rest.iter().position(|w| w == "roof").map(|k| rest.get(k + 1).map_or("", |s| or_none(s)).to_string());
+    if rest.iter().any(|w| w == "round") {
+        if roof.is_some() {
+            return Err("a round room has no roof: build a round house instead (map.house … round)".into());
+        }
+        ws.unname();
+        return ws.build_round_room(r, or_none(&wall), or_none(&floor));
+    }
     ws.unname();
-    ws.build_room(r, or_none(&wall), or_none(&floor), all, roof.as_deref().map(|s| (s, rustpg2d_engine::defs::RoofKind::Gable)))
+    ws.build_room(r, or_none(&wall), or_none(&floor), all, roof.as_deref().map(|s| (s, rustpg_engine::defs::RoofKind::Gable)))
 }
 
 pub(crate) fn house(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
     let r = rect(ws, a, 0)?;
     let look = a.get(4).map_or("", |s| or_none(s)).to_string();
-    let storeys: u8 = a.get(5).map_or(Ok(1), |_| num(a, 5, "storeys"))?;
+    // (Then the storeys, and round with its roof's kind, in any order.)
+    let rest = &a[5.min(a.len())..];
+    let storeys: u8 = match rest.iter().find(|w| w.chars().all(|c| c.is_ascii_digit())) {
+        Some(n) => n.parse().map_err(|_| format!("{n}: storeys, 1 to 3"))?,
+        None => 1,
+    };
+    if let Some(w) = rest.iter().find(|w| !w.chars().all(|c| c.is_ascii_digit()) && !["round", "cone", "dome", "flat"].contains(&w.as_str())) {
+        return Err(format!("{w}: storeys, round, cone, dome or flat"));
+    }
+    let round = rest.iter().any(|w| w == "round");
+    let roof = roof_kind(rest.iter().find(|w| ["cone", "dome", "flat"].contains(&w.as_str())).or(Some(&"cone".to_string())))?;
     ws.unname();
-    ws.build_house(r, &look, storeys)
+    if round {
+        ws.build_round_house(r, &look, storeys, roof)
+    } else if rest.iter().any(|w| w == "cone" || w == "dome") {
+        Err("a cone or a dome is a round house's roof: add the word round".into())
+    } else {
+        ws.build_house(r, &look, storeys)
+    }
 }
 
 pub(crate) fn roof(ws: &mut Workspace, a: &[String]) -> Out {

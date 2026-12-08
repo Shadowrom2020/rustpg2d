@@ -3,10 +3,10 @@
 //! plugin's name beside the Quest glance's key, a key that clashes is named, and the key chosen
 //! there is saved with the settings and works in play.
 
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, field, frames, Scratch};
 
@@ -58,7 +58,8 @@ fn a_plugins_key_is_listed_rebound_saved_and_pressed() {
     frames(&mut game, 1);
     inject_mouse(None);
     frames(&mut game, 2);
-    for _ in 0..6 {
+    // (Controls... is the tab's sixth row.)
+    for _ in 0..5 {
         press(&mut game, "down");
     }
     press(&mut game, "enter");
@@ -86,7 +87,7 @@ fn a_plugins_key_is_listed_rebound_saved_and_pressed() {
     press(&mut game, "enter");
     press(&mut game, "b");
     assert!(keys(&game).contains("\"minimap/toggle:B:2\""), "{}", keys(&game));
-    let dir = std::env::var("RUSTPG2D_SETTINGS_DIR").expect("the test's settings folder");
+    let dir = std::env::var("RUSTPG_SETTINGS_DIR").expect("the test's settings folder");
     let saved: String = std::fs::read_dir(&dir).unwrap().flatten().filter_map(|e| std::fs::read_to_string(e.path().join("settings.ron")).ok()).collect();
     assert!(saved.contains("\"minimap/toggle\": \"b\""), "the key is saved with the settings: {saved}");
 

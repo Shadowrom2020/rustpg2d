@@ -20,8 +20,9 @@
 //! goes into a picture the screen's size ([`flats_begin`]), laid into the terrain under everything
 //! standing. What is marked on the ground (a fight's tiles and path, zones, traps, the editor's grid
 //! and tools) is drawn after the scene, over everything standing. The ground stays flat:
-//! heights (hills, bridges) would need the flats as decals on a heightfield instead of a screen
-//! picture, and the picking with them.
+//! heights (hills) would need the flats as decals on a heightfield instead of a screen picture,
+//! and the picking with them. What stands on a deck (a pier, a bridge: `crate::decks`) is raised
+//! whole by [`raise`] after its [`set_anchor`]; its depth key stays the flat map's.
 //!
 //! What the depth order decided by hand, the depth buffer decides, with two exceptions that keep
 //! the look of the pictures drawn before 0.39: what is faded over the hero (a roof, a wall) is drawn after everything, blended
@@ -30,8 +31,8 @@
 //! camera just far enough to be in front of it ([`card_bias`]), as the order drew it.
 //!
 //! Options (natively the environment; the web game `index.html?3d_aa=ss…`):
-//! `RUSTPG2D_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
-//! `RUSTPG2D_3D_SHADOWS=0` / `1`; `RUSTPG2D_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
+//! `RUSTPG_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
+//! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
 //! Options (*Shadows*, *Smoothing*: [`set_choices`]) count, else a graphics card draws with MSAA
 //! and shadows, a software renderer and the web game without either (the user's decision of
 //! 2026-12-06).
@@ -91,14 +92,14 @@ pub fn options() -> Options {
         // (Tests take the card's defaults on any adapter: their kept pictures are the same on a
         // card and on a software renderer, as CI's.)
         let full = crate::paths::under_test().is_some() || (!cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter()));
-        let aa = match option("RUSTPG2D_3D_AA", "3d_aa").as_deref() {
+        let aa = match option("RUSTPG_3D_AA", "3d_aa").as_deref() {
             Some("ss") => Some(Smoothing::Super2),
             Some("none") => Some(Smoothing::None),
             Some("msaa") => Some(Smoothing::Msaa4),
             _ => None,
         };
-        let shadows = option("RUSTPG2D_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
-        let size = option("RUSTPG2D_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
+        let shadows = option("RUSTPG_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
+        let size = option("RUSTPG_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
         (aa, shadows, full, size)
     });
     let (chosen_shadows, chosen_smoothing) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
@@ -117,6 +118,8 @@ struct Solid {
     flip: bool,
     tint: Color,
     seq: u32,
+    /// Only this part of the model ([`model::StillMesh::parts`]: a round room's sector).
+    part: Option<usize>,
 }
 
 /// A block (a wall piece, a counter) as a box.
@@ -157,6 +160,9 @@ struct Capture {
     /// What [`set_anchor`] said so far, in order: the depth order's (the anchor of number `n` is
     /// `anchors[n - 1]`; 0: before the first, the view's middle).
     anchors: Vec<Vec2>,
+    /// How high each of them stands on what is walked on ([`raise`]; world pixels), by number as
+    /// `anchors`: empty while nothing is raised.
+    lifts: Vec<f32>,
     /// What was drawn flat, in the order it was drawn, by slot: a card takes one, and what is
     /// drawn flat between two cards one (the triangles `gfx::scene` keeps carry it as their tag);
     /// each slot's number in the depth order.
@@ -205,6 +211,11 @@ impl Capture {
         seq.checked_sub(1).and_then(|k| self.anchors.get(k as usize)).copied().unwrap_or(self.view.target)
     }
 
+    /// How high number `seq` is raised ([`raise`]).
+    fn lift_of(&self, seq: u32) -> f32 {
+        seq.checked_sub(1).and_then(|k| self.lifts.get(k as usize)).copied().unwrap_or(0.0)
+    }
+
     /// What is drawn flat from now on goes into a slot of its own.
     fn open_slot(&mut self) {
         self.slots.push(self.seq());
@@ -228,7 +239,7 @@ pub fn capturing() -> bool {
 /// pages' premultiplied material, the hit flash's silhouette).
 pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     gfx::scene::begin_capture(materials);
-    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
+    let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), lifts: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
     c.open_slot();
     CAPTURE.with(|k| *k.borrow_mut() = Some(c));
     CAPTURING.with(|c| c.set(true));
@@ -256,6 +267,22 @@ pub fn casts_no_shadow() {
     });
 }
 
+/// What is drawn for the thing of the last [`set_anchor`] stands `h` world pixels above the ground,
+/// on something walked on ([`crate::defs::PropDef::walk_on`]: a pier's deck, a bridge): its mesh,
+/// box, figure, card and what is drawn flat for it go up that far, its shadow with it.
+pub fn raise(h: f32) {
+    if h == 0.0 {
+        return;
+    }
+    with_capture(|c| {
+        let n = c.anchors.len();
+        if n > 0 {
+            c.lifts.resize(n, 0.0);
+            c.lifts[n - 1] = h;
+        }
+    });
+}
+
 fn with_capture(f: impl FnOnce(&mut Capture)) {
     CAPTURE.with(|c| {
         if let Some(c) = c.borrow_mut().as_mut() {
@@ -270,7 +297,16 @@ fn with_capture(f: impl FnOnce(&mut Capture)) {
 pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None });
+    });
+}
+
+/// [`prop`], only part `part` of the model ([`model::StillMesh::parts`]: a round room's sector,
+/// whole or as a kerb), standing in the depth order as a thing of its own.
+pub fn prop_part(model: &str, part: usize, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
+    with_capture(|c| {
+        let seq = c.seq();
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part) });
     });
 }
 
@@ -717,6 +753,8 @@ pub struct Body {
     /// A body falling or lying (a `die` clip, a corpse, someone in a bed): the box of its pose as
     /// it was drawn (world pixels, y up: [`drawn_figure`]), asked instead of the standing body.
     pub pose: Option<(Vec3, Vec3)>,
+    /// How high it stands on something walked on ([`raise`]; world pixels).
+    pub lift: f32,
 }
 
 /// How far a figure's front is nearer the camera than the middle of its feet (world pixels): what
@@ -726,7 +764,7 @@ const BODY_FRONT: f32 = 6.0;
 impl Body {
     /// A standing body of `width` and `height` with its feet at `feet`.
     pub fn standing(feet: Vec2, width: f32, height: f32) -> Body {
-        Body { feet, width, height, pose: None }
+        Body { feet, width, height, pose: None, lift: 0.0 }
     }
 
     /// Points over its front on a grid of 8 x 8, in the view's axes: across, up the screen, and
@@ -748,7 +786,7 @@ impl Body {
                 .map(|p| vec3(p.dot(right), p.dot(up), p.dot(back)))
                 .collect();
         }
-        let f = vec3(self.feet.x, 0.0, self.feet.y);
+        let f = vec3(self.feet.x, self.lift, self.feet.y);
         (0..N * N)
             .map(|k| {
                 let (i, j) = ((k % N) as f32 + 0.5, (k / N) as f32 + 0.5);
@@ -853,6 +891,8 @@ struct Entry {
     texture: Option<Texture2D>,
     bounds: Bounds,
     grounded: bool,
+    /// Its parts drawn apart: their indices and their own boxes.
+    parts: Vec<(std::ops::Range<u32>, Bounds)>,
 }
 
 /// What lives from frame to frame: the pass, the meshes made so far.
@@ -1001,7 +1041,17 @@ impl State {
             .or_insert_with(|| {
                 let m = models.still_mesh(id)?;
                 let bounds = Bounds::of(&m)?;
-                Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded }))
+                let parts = m
+                    .parts
+                    .iter()
+                    .map(|r| {
+                        let mut it = m.indices.get(r.start as usize..r.end as usize).unwrap_or(&[]).iter().map(|&i| m.vertices[i as usize].position);
+                        let first = it.next().unwrap_or(Vec3::ZERO);
+                        let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
+                        (r.clone(), Bounds { lo, hi, ..bounds })
+                    })
+                    .collect();
+                Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded, parts }))
             })
             .clone()
     }
@@ -1191,31 +1241,41 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // that cast no shadow). (In the list of what is see-through, `casts` is whether its depth
         // casts its shadow.)
         let quiet = |seq: u32| cap.quiet.contains(&seq);
-        let mut by_model: Vec<(String, bool, bool, Vec<&Solid>)> = Vec::new();
-        let mut at: HashMap<(&str, bool, bool), usize> = HashMap::new();
+        // (The model, its part, see-through, casting no shadow; its copies.)
+        #[allow(clippy::type_complexity)]
+        let mut by_model: Vec<(String, Option<usize>, bool, bool, Vec<&Solid>)> = Vec::new();
+        let mut at: HashMap<(&str, Option<usize>, bool, bool), usize> = HashMap::new();
         for s in &cap.solids {
-            let key = (s.model.as_str(), see_through(s.tint), quiet(s.seq));
+            let key = (s.model.as_str(), s.part, see_through(s.tint), quiet(s.seq));
             match at.get(&key) {
-                Some(&k) => by_model[k].3.push(s),
+                Some(&k) => by_model[k].4.push(s),
                 None => {
                     at.insert(key, by_model.len());
-                    by_model.push((s.model.clone(), key.1, key.2, vec![s]));
+                    by_model.push((s.model.clone(), s.part, key.2, key.3, vec![s]));
                 }
             }
         }
-        for (id, thin, still, list) in &by_model {
+        for (id, part, thin, still, list) in &by_model {
             let Some(e) = st.entry(&assets.models, id) else { continue };
+            // (A part: its own indices, standing in its own box; one the model hasn't: nothing.)
+            let (range, bounds, triangles) = match part {
+                Some(k) => match e.parts.get(*k) {
+                    Some((r, b)) => (Some(r.clone()), *b, (r.end - r.start) as u64 / 3),
+                    None => continue,
+                },
+                None => (None, e.bounds, e.triangles),
+            };
             let start = instances.len() as u32;
             for s in list {
-                let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
-                seen.push(seen_of(&e.bounds.corners(m), s.seq));
+                let m = Mat4::from_translation(Vec3::Y * cap.lift_of(s.seq)) * solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
+                seen.push(seen_of(&bounds.corners(m), s.seq));
                 instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
             }
             stats.solids += list.len();
             stats.models += 1;
-            stats.triangles += e.triangles * list.len() as u64;
+            stats.triangles += triangles * list.len() as u64;
             stats.faded += if *thin { list.len() } else { 0 };
-            let g = Group { mesh: e.mesh.clone(), texture: e.texture.clone(), instances: start..instances.len() as u32, kind: Kind::Solid, casts: !still, part: None };
+            let g = Group { mesh: e.mesh.clone(), texture: e.texture.clone(), instances: start..instances.len() as u32, kind: Kind::Solid, casts: !still, part: range };
             if *thin { faded.push(g) } else { groups.push(g) }
         }
         // Blocks: a unit box per picture, sized by its instance.
@@ -1225,7 +1285,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let mesh = st.unit_box(b.texture.as_ref(), b.src);
             let key = (Rc::as_ptr(&mesh) as usize, see_through(b.tint), quiet(b.seq));
             let c = b.footprint.center();
-            let m = Mat4::from_translation(vec3(c.x, 0.0, c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
+            let m = Mat4::from_translation(vec3(c.x, cap.lift_of(b.seq), c.y)) * Mat4::from_scale(vec3(b.footprint.w, b.height, b.footprint.h));
             let unit = Bounds { lo: vec3(-0.5, 0.0, -0.5), hi: vec3(0.5, 1.0, 0.5), scale: 1.0, yaw: 0.0 };
             seen.push(seen_of(&unit.corners(m), b.seq));
             let inst = Instance { model: cols(m), tint: rgba(b.tint), extra: [0.0, 1.0, 0.0, 0.0], ..Default::default() };
@@ -1301,6 +1361,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let mut parts: Vec<std::ops::Range<u32>> = Vec::new();
         for &(slot, what, i) in &flats {
             let seq = cap.slots.get(slot as usize).copied().unwrap_or(0);
+            let lift = cap.lift_of(seq);
             let (anchor, rect) = if what == 1 {
                 let c = &cap.cards[i];
                 (c.anchor, c.screen)
@@ -1312,6 +1373,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 }
                 (cap.anchor_of(seq), Rect::new(lo.x, lo.y, (hi.x - lo.x).max(0.0), (hi.y - lo.y).max(0.0)))
             };
+            // (Raised, it shows that much higher; its plane's depth on a screen row is still its
+            // anchor's on the ground: `card_bias`'s key.)
+            let rect = Rect::new(rect.x, rect.y - lift * k, rect.w, rect.h);
             let f = FlatAt { rect, anchor, at: v.to_screen(anchor), seq };
             let (bias, key) = card_bias(&f, &before, &seen, back, k);
             before.push((rect, key));
@@ -1319,7 +1383,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             if what == 0 {
                 let l = &loose[i];
                 let base = vertices.len() as u32;
-                vertices.extend(l.vertices.iter().map(|p| Vertex { position: place(anchor, p.position.truncate()), ..*p }));
+                vertices.extend(l.vertices.iter().map(|p| Vertex { position: place(anchor, p.position.truncate()) + Vec3::Y * lift, ..*p }));
                 let start = indices.len() as u32;
                 indices.extend(l.indices.iter().map(|&j| j + base));
                 parts.push(start..indices.len() as u32);
@@ -1336,9 +1400,11 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         for (&(slot, what, i), &bias) in flats.iter().zip(&biases) {
             if what == 1 {
                 let c = &cap.cards[i];
-                let casts = !quiet(cap.slots.get(slot as usize).copied().unwrap_or(0));
-                let a3 = vec3(c.anchor.x, 0.0, c.anchor.y);
-                let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom()));
+                let seq = cap.slots.get(slot as usize).copied().unwrap_or(0);
+                let casts = !quiet(seq);
+                let up_by = Vec3::Y * cap.lift_of(seq);
+                let a3 = vec3(c.anchor.x, 0.0, c.anchor.y) + up_by;
+                let p00 = place(c.anchor, vec2(c.screen.x, c.screen.bottom())) + up_by;
                 let u = place(c.anchor, vec2(c.screen.right(), c.screen.bottom())) - p00;
                 let up = place(c.anchor, vec2(c.screen.x, c.screen.y)) - p00;
                 instances.push(Instance { model: [[u.x, u.y, u.z, bias], [up.x, up.y, up.z, 0.0], [a3.x, a3.y, a3.z, c.straight as u8 as f32], [p00.x, p00.y, p00.z, 1.0]], tint: rgba(c.tint), extra: c.uv, ..Default::default() });
@@ -1367,7 +1433,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // What is see-through, last: its depth (casting its shadow still), then itself over what it
         // hides (blended once).
         for g in &faded {
-            groups.push(Group { mesh: g.mesh.clone(), texture: g.texture.clone(), instances: g.instances.clone(), kind: Kind::FadedDepth, casts: g.casts, part: None });
+            groups.push(Group { mesh: g.mesh.clone(), texture: g.texture.clone(), instances: g.instances.clone(), kind: Kind::FadedDepth, casts: g.casts, part: g.part.clone() });
         }
         for g in faded {
             groups.push(Group { kind: Kind::Faded, casts: false, ..g });
@@ -1622,9 +1688,11 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         let mirror = if f.flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
         let body = mirror * Mat4::from_scale(Vec3::splat(l.scale * f.size)) * unturn;
         let corners = |m: Mat4| Bounds { lo: l.lo, hi: l.hi, scale: 1.0, yaw: 0.0 }.corners(m);
+        // (On something walked on: the ground it stands on is that high.)
+        let lift = cap.lift_of(f.seq);
         let (m, cut) = match f.lay {
-            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * out_of_ground(l.lo.y, l.scale * f.size)) * body, 0.0),
-            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet)) * body, place(f.anchor, vec2(f.feet.x, y)).y.max(0.0)),
+            Lay::Stand => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * (lift + out_of_ground(l.lo.y, l.scale * f.size))) * body, 0.0),
+            Lay::Cut(y) => (Mat4::from_translation(place(f.anchor, f.feet) + Vec3::Y * lift) * body, (place(f.anchor, vec2(f.feet.x, y)).y + lift).max(lift)),
             Lay::Lie { center, angle } => {
                 // On its back, its front to the sky, its head along the ground where the
                 // picture's top would point.
@@ -1632,9 +1700,9 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
                 let lie = Mat4::from_cols(d.cross(Vec3::Y).extend(0.0), d.extend(0.0), Vec4::Y, Vec4::W) * body;
                 let (lo, hi) = corners(lie).iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
                 // Its middle where the picture's would be, no part of it under the ground.
-                let c = place(f.anchor, center);
+                let c = place(f.anchor, center) + Vec3::Y * lift;
                 let mid = (lo + hi) / 2.0;
-                let y = c.y.max((hi.y - lo.y) / 2.0);
+                let y = c.y.max(lift + (hi.y - lo.y) / 2.0);
                 (Mat4::from_translation(vec3(c.x - mid.x, y - mid.y, c.z - mid.z)) * lie, 0.0)
             }
         };
@@ -2440,14 +2508,14 @@ mod tests {
     /// Draws a wall (a block) with an upright card standing behind it and one beside it, through
     /// the scene's whole pass: the picture isn't empty, the card beside shows, the one behind is
     /// hidden by the wall (the depth buffer), and each lands where its picture would. Skipped
-    /// without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wall_hides_a_card_behind_it() {
         let (w, h) = (320u32, 240u32);
         let done = std::thread::spawn(move || {
             if let Err(e) = gfx::init_headless(w, h) {
-                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }
@@ -2493,13 +2561,13 @@ mod tests {
     }
 
     /// Runs `f` on a thread with a graphics device of its own and a 320 x 240 screen, its view
-    /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG2D_GPU_TESTS=1`.
+    /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
     #[cfg(not(target_arch = "wasm32"))]
     fn on_gpu(f: impl FnOnce(iso::View) + Send + 'static) {
         let (w, h) = (320u32, 240u32);
         std::thread::spawn(move || {
             if let Err(e) = gfx::init_headless(w, h) {
-                assert!(!std::env::var("RUSTPG2D_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG2D_GPU_TESTS=1, but: {e}");
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }

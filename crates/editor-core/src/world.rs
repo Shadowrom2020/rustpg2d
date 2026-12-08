@@ -3,8 +3,8 @@
 //! route of the travel screen from the exit's place a way); which maps nothing leads to; which
 //! ways lead nowhere.
 
-use rustpg2d_engine::map::{Edge, Map, ZoneKind};
-use rustpg2d_engine::render::Overview;
+use rustpg_engine::map::{Edge, Map, ZoneKind};
+use rustpg_engine::render::Overview;
 
 use crate::workspace::Workspace;
 
@@ -89,7 +89,7 @@ pub struct WorldMap {
     pub distance: Option<u32>,
 }
 
-fn middle(z: &rustpg2d_engine::map::Zone) -> (f32, f32) {
+fn middle(z: &rustpg_engine::map::Zone) -> (f32, f32) {
     (z.x as f32 + z.w as f32 / 2.0, z.y as f32 + z.h as f32 / 2.0)
 }
 
@@ -214,7 +214,7 @@ impl Workspace {
         };
         let mut out = Vec::new();
         for w in &self.project.db.world_maps {
-            let img = (!w.picture.is_empty()).then(|| std::fs::read(self.project.root.join(&w.picture)).ok()).flatten().and_then(|bytes| rustpg2d_engine::imageio::Rgba::decode(&bytes).ok());
+            let img = (!w.picture.is_empty()).then(|| std::fs::read(self.project.root.join(&w.picture)).ok()).flatten().and_then(|bytes| rustpg_engine::imageio::Rgba::decode(&bytes).ok());
             let (picture, picture_size) = img.map_or((Vec::new(), (0, 0)), |img| {
                 let k = (side as f32 / img.w.max(img.h).max(1) as f32).min(1.0);
                 let small = img.resized(((img.w as f32 * k).round() as u32).max(1), ((img.h as f32 * k).round() as u32).max(1));

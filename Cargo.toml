@@ -10,10 +10,10 @@ license = "MIT"
 rust-version = "1.100"
 
 [workspace.dependencies]
-rustpg2d-engine = { path = "crates/engine" }
-gfx = { package = "rustpg2d-gfx", path = "crates/gfx" }
-editor-core = { package = "rustpg2d-editor-core", path = "crates/editor-core" }
-rustpg2d-packaging = { path = "crates/packaging" }
+rustpg-engine = { path = "crates/engine" }
+gfx = { package = "rustpg-gfx", path = "crates/gfx" }
+editor-core = { package = "rustpg-editor-core", path = "crates/editor-core" }
+rustpg-packaging = { path = "crates/packaging" }
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
 postcard = { version = "1", features = ["use-std"] }

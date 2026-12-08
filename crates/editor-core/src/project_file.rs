@@ -1,29 +1,39 @@
-//! Projects in one file: `<name>.r2dproject`, in the format of an exported game's `data.pack`
-//! (`rustpg2d_engine::pack`). The editor unpacks a project file into a working copy (a folder
-//! under `<data>/rustpg2d/work`) and everything works on that folder as on a project folder; the
+//! Projects in one file: `<name>.rpgproject`, in the format of an exported game's `data.pack`
+//! (`rustpg_engine::pack`). The editor unpacks a project file into a working copy (a folder
+//! under `<data>/rustpg/work`) and everything works on that folder as on a project folder; the
 //! project file is written again whenever the working copy changed (checked every two seconds,
 //! on a thread; after a save; before the project is closed or the editor quits), atomically.
 //!
 //! The working copy remembers which state of the project file it came from and what it looked
-//! like when it was last packed (`.r2dwork`). Opening a project file reuses a working copy that
+//! like when it was last packed (`.rpgwork`). Opening a project file reuses a working copy that
 //! still belongs to it (fast for big projects, and work after the last pack - a crash - is
 //! recovered); a working copy of an older state of the file is set aside, not deleted. If the
 //! project file changed elsewhere while it was open, the editor writes its work to a separate
 //! copy instead of overwriting it.
 //!
 //! Project folders are converted into project files when opened, unless
-//! `RUSTPG2D_FOLDER_PROJECTS=1` (development: the repository's example is a folder).
+//! `RUSTPG_FOLDER_PROJECTS=1` (development: the repository's example is a folder).
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 
 use anyhow::{bail, Context, Result};
-use rustpg2d_engine::pack;
+use rustpg_engine::pack;
 
 /// A project file's extension.
-pub const EXT: &str = "r2dproject";
+pub const EXT: &str = "rpgproject";
+/// The extension before the rename (0.39 and older): such files are still opened (a project file is
+/// told by its content, not its name) and kept under their own name; new ones are written as [`EXT`].
+pub const OLD_EXT: &str = "r2dproject";
 /// The working copy's record (hidden: it never goes into the pack).
-const RECORD: &str = ".r2dwork";
+const RECORD: &str = ".rpgwork";
+/// The record's name before the rename; read when there is no [`RECORD`] (working copies taken over).
+const OLD_RECORD: &str = ".r2dwork";
+
+/// Whether `path` is named like a project file, by [`EXT`] or [`OLD_EXT`].
+pub fn has_project_ext(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == EXT || e == OLD_EXT)
+}
 /// Seconds between checks of the working copy.
 const CHECK_EVERY: f64 = 2.0;
 
@@ -43,9 +53,9 @@ pub fn canonical(path: &Path) -> PathBuf {
     }
 }
 
-/// Whether project folders open as they are (`RUSTPG2D_FOLDER_PROJECTS=1`), not converted.
+/// Whether project folders open as they are (`RUSTPG_FOLDER_PROJECTS=1`), not converted.
 pub fn folders_allowed() -> bool {
-    std::env::var("RUSTPG2D_FOLDER_PROJECTS").is_ok_and(|v| !v.is_empty() && v != "0")
+    std::env::var("RUSTPG_FOLDER_PROJECTS").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Whether `path` is a project file.
@@ -53,28 +63,28 @@ pub fn is_project_file(path: &Path) -> bool {
     path.is_file() && pack::is_pack_file(path)
 }
 
-/// The project file a folder is converted into: `<folder>.r2dproject` beside it.
+/// The project file a folder is converted into: `<folder>.rpgproject` beside it.
 pub fn converted_name(dir: &Path) -> PathBuf {
     let name = dir.file_name().map_or("project".into(), |n| n.to_string_lossy().into_owned());
     dir.with_file_name(format!("{name}.{EXT}"))
 }
 
-/// Where working copies live: `$RUSTPG2D_PROJECT_WORK`, else `<editor config>/work` when
-/// `RUSTPG2D_EDITOR_CONFIG` is set (tests), else `<data>/rustpg2d/work`.
+/// Where working copies live: `$RUSTPG_PROJECT_WORK`, else `<editor config>/work` when
+/// `RUSTPG_EDITOR_CONFIG` is set (tests), else `<data>/rustpg/work`.
 fn work_base() -> PathBuf {
-    if let Some(p) = std::env::var_os("RUSTPG2D_PROJECT_WORK") {
+    if let Some(p) = std::env::var_os("RUSTPG_PROJECT_WORK") {
         return PathBuf::from(p);
     }
-    if let Some(p) = std::env::var_os("RUSTPG2D_EDITOR_CONFIG") {
+    if let Some(p) = std::env::var_os("RUSTPG_EDITOR_CONFIG") {
         return PathBuf::from(p).join("work");
     }
-    rustpg2d_engine::paths::data_base().unwrap_or_else(std::env::temp_dir).join("rustpg2d").join("work")
+    rustpg_engine::paths::own_folder(&rustpg_engine::paths::data_base().unwrap_or_else(std::env::temp_dir)).join("work")
 }
 
 /// The working copy of the project file `path`: named after it, plus a hash of its full path.
 fn work_dir_for(path: &Path) -> PathBuf {
     let full = if path.exists() { canonical(path) } else { std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()) };
-    let hash = rustpg2d_engine::hash::hex(&rustpg2d_engine::hash::sha256(full.to_string_lossy().as_bytes())[..8]);
+    let hash = rustpg_engine::hash::hex(&rustpg_engine::hash::sha256(full.to_string_lossy().as_bytes())[..8]);
     let stem: String = path.file_stem().map_or("project".into(), |s| s.to_string_lossy().into_owned()).chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect();
     work_base().join(format!("{stem}-{hash}"))
 }
@@ -103,7 +113,7 @@ fn tree_stamp(dir: &Path) -> u64 {
     h
 }
 
-/// What a working copy knows about its project file (`.r2dwork`).
+/// What a working copy knows about its project file (`.rpgwork`).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 struct Record {
@@ -121,11 +131,12 @@ struct Record {
 
 impl Record {
     fn load(work: &Path) -> Option<Record> {
-        ron::from_str(&std::fs::read_to_string(work.join(RECORD)).ok()?).ok()
+        let text = std::fs::read_to_string(work.join(RECORD)).or_else(|_| std::fs::read_to_string(work.join(OLD_RECORD))).ok()?;
+        ron::from_str(&text).ok()
     }
 
     fn save(&self, work: &Path) {
-        match rustpg2d_engine::project::ron_text(self) {
+        match rustpg_engine::project::ron_text(self) {
             Ok(t) => {
                 if let Err(e) = std::fs::write(work.join(RECORD), t) {
                     eprintln!("[editor] cannot write {}: {e}", work.join(RECORD).display());
@@ -173,7 +184,7 @@ impl ProjectFile {
     /// is now (with work done after the last pack: recovered), else unpacked afresh.
     pub fn open(path: &Path) -> Result<ProjectFile> {
         if !is_project_file(path) {
-            bail!("{} is not an R(ust)PG2D project file", path.display());
+            bail!("{} is not an R(ust)PG project file", path.display());
         }
         let path = canonical(path);
         let work = work_dir_for(&path);
@@ -236,7 +247,7 @@ impl ProjectFile {
         Ok(ProjectFile { path, work, record, job: None, last_check: f64::NEG_INFINITY, packs: 0, error: None, note: None })
     }
 
-    /// Converts the project folder `dir` into `<dir>.r2dproject` beside it (the folder stays as
+    /// Converts the project folder `dir` into `<dir>.rpgproject` beside it (the folder stays as
     /// it is). An existing project file of that name is kept and returned.
     pub fn convert_folder(dir: &Path) -> Result<(PathBuf, bool)> {
         let dest = converted_name(dir);
@@ -397,7 +408,7 @@ fn write_pack(work: &Path, dest: &Path, current: Record) -> Result<Record> {
     Ok(done)
 }
 
-/// The project file a working copy belongs to, as the creator names it (`My Game.r2dproject`):
+/// The project file a working copy belongs to, as the creator names it (`My Game.rpgproject`):
 /// from its record, else from the folder's name (`<stem>-<hash>`).
 fn project_file_name(work: &Path) -> String {
     if let Some(name) = Record::load(work).and_then(|r| r.file.file_name().map(|n| n.to_string_lossy().into_owned())) {
@@ -410,7 +421,7 @@ fn project_file_name(work: &Path) -> String {
 
 /// A message about the project's files in the creator's words. A working copy is the editor's
 /// own hidden folder: a path inside one is said as the file inside the project file the creator
-/// knows ("inside My Game.r2dproject: project.ron"), and a reading position after a file
+/// knows ("inside My Game.rpgproject: project.ron"), and a reading position after a file
 /// (`2:10:`, as RON reports it) as its line ("project.ron, line 2: Expected string").
 pub fn creator_words(text: &str) -> String {
     let base = work_base();
@@ -506,7 +517,7 @@ mod tests {
     use super::*;
 
     fn scratch(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rustpg2d_pf_{name}_{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("rustpg_pf_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -517,11 +528,11 @@ mod tests {
     /// last of them, so it has a fixed name and is emptied by the first: one is left, not one a run.
     fn work_in(_base: &Path) {
         static FIRST: std::sync::Once = std::sync::Once::new();
-        let work = std::env::temp_dir().join("rustpg2d_pf_work");
+        let work = std::env::temp_dir().join("rustpg_pf_work");
         FIRST.call_once(|| {
             let _ = std::fs::remove_dir_all(&work);
         });
-        std::env::set_var("RUSTPG2D_PROJECT_WORK", work);
+        std::env::set_var("RUSTPG_PROJECT_WORK", work);
     }
 
     #[test]
@@ -531,7 +542,7 @@ mod tests {
         let folder = base.join("My Game");
         crate::files::create_project(&folder).unwrap();
         let (file, made) = ProjectFile::convert_folder(&folder).unwrap();
-        assert!(made && file == base.join("My Game.r2dproject") && is_project_file(&file));
+        assert!(made && file == base.join("My Game.rpgproject") && is_project_file(&file));
         assert!(folder.join("project.ron").is_file(), "the folder is left as it was");
         // Open: unpacked; nothing to write.
         let mut pf = ProjectFile::open(&file).unwrap();
@@ -564,7 +575,7 @@ mod tests {
         std::fs::write(pf.work.join("scripts/mine.rhai"), "fn z() {}").unwrap();
         pf.sync_now().unwrap();
         // (Compared in canonical form: Windows' temp folder may come as an 8.3 short name.)
-        let copy = base.join("My Game (changed 1).r2dproject");
+        let copy = base.join("My Game (changed 1).rpgproject");
         assert!(is_project_file(&copy) && pf.path == canonical(&copy));
         assert!(!pack::read_all(&std::fs::read(&file).unwrap()).unwrap().iter().any(|(p, _)| p == "scripts/mine.rhai"));
         // Opening the changed file again sets the old working copy aside and unpacks afresh.
@@ -624,17 +635,17 @@ mod tests {
     fn working_copy_paths_are_said_in_the_creators_words() {
         let base = scratch("words");
         work_in(&base);
-        let file = base.join("My Game.r2dproject");
+        let file = base.join("My Game.rpgproject");
         let work = work_dir_for(&file);
         std::fs::create_dir_all(&work).unwrap();
         Record { file: file.clone(), ..Default::default() }.save(&work);
         let said = creator_words(&format!("Failed to open start: loading map {}: decompressing map: expected another byte", work.join("maps/start.map").display()));
-        assert_eq!(said, "Failed to open start: loading map inside My Game.r2dproject: maps/start.map: decompressing map: expected another byte");
+        assert_eq!(said, "Failed to open start: loading map inside My Game.rpgproject: maps/start.map: decompressing map: expected another byte");
         let said = creator_words(&format!("parsing {}: 2:10-2:11: Expected string", work.join("project.ron").display()));
-        assert_eq!(said, "parsing inside My Game.r2dproject: project.ron, line 2: Expected string");
+        assert_eq!(said, "parsing inside My Game.rpgproject: project.ron, line 2: Expected string");
         // (Without a record: named after the copy's folder.)
         let other = work_base().join("Old_one-0123456789abcdef");
-        assert_eq!(creator_words(&format!("{} is gone", other.display())), "the project file Old_one.r2dproject is gone");
+        assert_eq!(creator_words(&format!("{} is gone", other.display())), "the project file Old_one.rpgproject is gone");
         assert_eq!(creator_words("nothing: 1:2: here"), "nothing: 1:2: here", "only after a file's name");
         let _ = std::fs::remove_dir_all(&work);
         let _ = std::fs::remove_dir_all(&base);
@@ -654,12 +665,36 @@ mod tests {
     fn new_project_files_start_empty() {
         let base = scratch("new");
         work_in(&base);
-        let file = base.join("sub/New.r2dproject");
+        let file = base.join("sub/New.rpgproject");
         let mut pf = ProjectFile::create(&file).unwrap();
         crate::files::create_project(&pf.work).unwrap();
         pf.sync_now().unwrap();
         assert!(is_project_file(&file) && !pf.changed());
         assert!(ProjectFile::create(&file).is_err());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A project file of 0.39 (`.r2dproject`) opens as any other, is kept under its own name, and a
+    /// working copy's record of that time (`.r2dwork`) is still read; new project files are `.rpgproject`.
+    #[test]
+    fn files_of_before_the_rename_still_open_and_new_ones_get_the_new_extension() {
+        let base = scratch("old_ext");
+        work_in(&base);
+        assert!(has_project_ext(Path::new("a.rpgproject")) && has_project_ext(Path::new("a.r2dproject")) && !has_project_ext(Path::new("a.zip")));
+        // A new file made from a name without an extension is `.rpgproject`.
+        let made = crate::files::create_project_file(&base.join("Fresh")).unwrap();
+        assert_eq!(made, base.join("Fresh.rpgproject"));
+        // The same file under the old extension opens, with a working copy, and keeps its name.
+        let old = base.join("Old.r2dproject");
+        std::fs::copy(&made, &old).unwrap();
+        assert!(is_project_file(&old));
+        let pf = ProjectFile::open(&old).unwrap();
+        assert!(pf.work.join("project.ron").is_file() && pf.path.file_name().unwrap() == "Old.r2dproject");
+        // A record written under the old name is found.
+        let record = std::fs::read_to_string(pf.work.join(RECORD)).unwrap();
+        std::fs::rename(pf.work.join(RECORD), pf.work.join(OLD_RECORD)).unwrap();
+        assert_eq!(Record::load(&pf.work).map(|r| r.file), ron::from_str::<Record>(&record).ok().map(|r| r.file));
+        assert!(Record::load(&pf.work).is_some());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

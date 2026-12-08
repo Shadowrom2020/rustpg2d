@@ -43,7 +43,9 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
         // (An item's 3D model is a file of the item's own, not a model definition.)
         RefKind::Item => db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()),
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
-        RefKind::Material => db.material(&a.1).map(|d| d.texture.clone()),
+        RefKind::Material => {
+            return db.material(&a.1).map(|d| d.files().into_iter().cloned().collect()).unwrap_or_default();
+        }
         RefKind::Font => {
             return db.font(&a.1).map(|d| [d.file.clone(), d.license.clone()].into_iter().filter(|f| !f.is_empty()).collect()).unwrap_or_default();
         }
@@ -550,7 +552,7 @@ mod tests {
         assert!(history.missing(&v2).is_empty());
         assert!(!history.missing(&starter([1, 2, 3, 255], vec![], "v3")).is_empty(), "a new picture and script aren't covered");
 
-        let root = std::env::temp_dir().join(format!("rustpg2d_starter_update_{}", std::process::id())).join("library");
+        let root = std::env::temp_dir().join(format!("rustpg_starter_update_{}", std::process::id())).join("library");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -611,7 +613,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg2d_starter_item_model_{}", std::process::id())).join("library");
+        let root = std::env::temp_dir().join(format!("rustpg_starter_item_model_{}", std::process::id())).join("library");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -647,7 +649,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg2d_starter_take_{}", std::process::id())).join("lib");
+        let root = std::env::temp_dir().join(format!("rustpg_starter_take_{}", std::process::id())).join("lib");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -674,7 +676,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg2d_starter_replaced_{}", std::process::id())).join("lib");
+        let root = std::env::temp_dir().join(format!("rustpg_starter_replaced_{}", std::process::id())).join("lib");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -703,7 +705,7 @@ mod tests {
         let mut history = StarterHistory::default();
         history.record(&v1);
         history.record(&v2);
-        let root = std::env::temp_dir().join(format!("rustpg2d_starter_together_{}", std::process::id())).join("lib");
+        let root = std::env::temp_dir().join(format!("rustpg_starter_together_{}", std::process::id())).join("lib");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
@@ -743,7 +745,7 @@ mod tests {
         history.record(&v2);
         assert!(history.missing(&v2).is_empty());
 
-        let root = std::env::temp_dir().join(format!("rustpg2d_starter_lang_{}", std::process::id())).join("library");
+        let root = std::env::temp_dir().join(format!("rustpg_starter_lang_{}", std::process::id())).join("library");
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
         std::fs::create_dir_all(&root).unwrap();
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };

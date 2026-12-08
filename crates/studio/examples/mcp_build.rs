@@ -14,19 +14,19 @@
 //!
 //! It makes everything it needs under WORK (wiped first): a fresh asset library (filled with the
 //! starter library as a new one is: a build from source takes `assets/starter_library`, else
-//! `RUSTPG2D_STARTER_PACK`), the editor's settings, a home folder; it starts the editor without a
-//! window and without a project (`rustpg2d-editor --headless --mcp PORT`, beside this example in
+//! `RUSTPG_STARTER_PACK`), the editor's settings, a home folder; it starts the editor without a
+//! window and without a project (`rustpg-editor --headless --mcp PORT`, beside this example in
 //! `target/debug`, or `BIN`), makes the empty project WORK/game with the tool `create_project`
 //! (`basics: false`: what `project empty` makes) and stops the editor at the end. The pictures are kept in WORK: `glen.png`,
 //! `grove.png` (the maps as the editor draws them) and `play-end.png` (the game at the end).
 //!
 //! ```sh
-//! cargo build -p rustpg2d-game -p rustpg2d-editor && cargo build -p rustpg2d-editor --example mcp_build
+//! cargo build -p rustpg-game -p rustpg-editor && cargo build -p rustpg-editor --example mcp_build
 //! target/debug/examples/mcp_build target/scratch/mcp-build [PORT]
 //! ```
 //!
 //! The play-test opens the game's window (under Xvfb in `scripts/ci/smoke.sh`, with
-//! `RUSTPG2D_ALLOW_SOFTWARE=1`). Prints one PASS / FAIL line per check and exits with 1 when
+//! `RUSTPG_ALLOW_SOFTWARE=1`). Prints one PASS / FAIL line per check and exits with 1 when
 //! something failed.
 
 mod common;
@@ -123,7 +123,7 @@ const GROVE_SCRIPT: &str = "// The Whispering Grove: arriving does the second st
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let work = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| std::env::temp_dir().join("rustpg2d-mcp-build").display().to_string()));
+    let work = PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| std::env::temp_dir().join("rustpg-mcp-build").display().to_string()));
     let port = std::env::args().nth(2).unwrap_or_else(|| "7744".into());
     let work = std::path::absolute(&work)?;
     let _ = std::fs::remove_dir_all(&work);
@@ -311,9 +311,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// library and home in `work`, and waits for its agent server.
 fn start_editor(work: &Path, port: &str) -> Result<Editor, Box<dyn std::error::Error>> {
     let bin = std::env::var_os("BIN").map(PathBuf::from).or_else(|| std::env::current_exe().ok()?.parent()?.parent().map(Path::to_path_buf)).ok_or("no BIN")?;
-    let exe = bin.join(format!("rustpg2d-editor{}", std::env::consts::EXE_SUFFIX));
+    let exe = bin.join(format!("rustpg-editor{}", std::env::consts::EXE_SUFFIX));
     if !exe.is_file() {
-        return Err(format!("{} not found: cargo build -p rustpg2d-game -p rustpg2d-editor (or BIN=<folder>)", exe.display()).into());
+        return Err(format!("{} not found: cargo build -p rustpg-game -p rustpg-editor (or BIN=<folder>)", exe.display()).into());
     }
     let dirs = ["home", "cfg", "settings", "tmp"];
     for d in dirs {
@@ -334,16 +334,16 @@ fn start_editor(work: &Path, port: &str) -> Result<Editor, Box<dyn std::error::E
         .env("XDG_CONFIG_HOME", home.join(".config"))
         .env("XDG_DATA_HOME", home.join(".local/share"))
         .env("XDG_CACHE_HOME", home.join(".cache"))
-        .env("RUSTPG2D_EDITOR_CONFIG", work.join("cfg"))
-        .env("RUSTPG2D_LIBRARY", work.join("lib"))
-        .env("RUSTPG2D_SETTINGS_DIR", work.join("settings"))
+        .env("RUSTPG_EDITOR_CONFIG", work.join("cfg"))
+        .env("RUSTPG_LIBRARY", work.join("lib"))
+        .env("RUSTPG_SETTINGS_DIR", work.join("settings"))
         .env("TMPDIR", work.join("tmp"))
-        .env("RUSTPG2D_REPO", "0")
-        .env("RUSTPG2D_FOLDER_PROJECTS", "1")
-        .env("RUSTPG2D_MUTE", "1")
+        .env("RUSTPG_REPO", "0")
+        .env("RUSTPG_FOLDER_PROJECTS", "1")
+        .env("RUSTPG_MUTE", "1")
         // (The play-tests' games count time in frames of a sixtieth of a second: on a slow software
         // renderer (CI's Xvfb) a `wait` walks as far as on a fast machine, it only takes longer.)
-        .env("RUSTPG2D_FIXED_STEP", "0.0166667")
+        .env("RUSTPG_FIXED_STEP", "0.0166667")
         .stdout(log.try_clone()?)
         .stderr(log);
     if std::net::TcpStream::connect(format!("127.0.0.1:{port}")).is_ok() {

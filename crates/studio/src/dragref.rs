@@ -5,7 +5,7 @@
 //! says why beside the pointer, and is refused in a toast when let go.
 
 use eframe::egui;
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 /// What is dragged: an asset of the project.
 pub type Payload = (RefKind, String);

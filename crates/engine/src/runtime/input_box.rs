@@ -1,12 +1,12 @@
 //! *Input number* / *Input text*: a window that asks the player for a number or a word and puts
 //! it into a variable (a text variable for words). The event waits until it is confirmed.
-//! Numbers: typed digits, Up / Down (or the gamepad) change it by one, Left / Right by ten.
-//! Words: typed letters (a keyboard; the window starts with the variable's value, so the gamepad
-//! can confirm it as it is). Enter / E / A confirm; Backspace deletes.
+//! Numbers: typed digits, Up / Down change it by one, Left / Right by ten. Words: typed letters
+//! (the window starts with the variable's value). Enter (and E for numbers) confirms; Backspace
+//! deletes.
 
 use gfx::prelude::*;
 
-use super::input::{self, Act, Pad};
+use super::input::{self, Act};
 use super::skin;
 use super::text::{draw_plain, measure_plain, role, Role};
 use super::Game;
@@ -98,8 +98,8 @@ impl Game {
                 if input::pressed(KeyCode::Backspace) {
                     b.value.pop();
                 }
-                // (E types an "e" here: only Enter and the gamepad confirm.)
-                if input::pressed(KeyCode::Enter) || input::pressed(KeyCode::KpEnter) || input::pad_pressed(Pad::South) {
+                // (E types an "e" here: only Enter confirms.)
+                if input::pressed(KeyCode::Enter) || input::pressed(KeyCode::KpEnter) {
                     let (var, v) = (b.var.clone(), b.value.trim().to_string());
                     self.world.texts.insert(var, v);
                     self.input_box = None;
@@ -142,7 +142,7 @@ impl Game {
             Ask::Number { .. } => "Type a number · {key:up}/{key:down}: one more / less · Enter or {key:confirm}: done",
             Ask::Text { .. } => "Type · Backspace: delete · Enter: done",
         };
-        super::glyphs::draw_hint_in(hint, p.x + 24.0, skin::hint_baseline(p.bottom()), 16.0, W - 48.0, skin::disabled());
+        super::hints::draw_hint_in(hint, p.x + 24.0, skin::hint_baseline(p.bottom()), 16.0, W - 48.0, skin::disabled());
     }
 
     /// For `status()`: `number:VAR=value` / `text:VAR="value"`, `-` when closed.

@@ -5,8 +5,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rustpg2d_engine::plugins::{self, ParamValue, PluginDef};
-use rustpg2d_engine::runtime::input;
+use rustpg_engine::plugins::{self, ParamValue, PluginDef};
+use rustpg_engine::runtime::input;
 
 use crate::workspace::Workspace;
 
@@ -121,7 +121,7 @@ impl Workspace {
         Ok(self.plugin_installed(done))
     }
 
-    /// Adds the plugins of a file someone shared: a pack (`.r2dpack`, what a plugin is shared
+    /// Adds the plugins of a file someone shared: a pack (`.rpgpack`, what a plugin is shared
     /// as; a pack holding several adds each), or a plugin file of 0.35 (`.r2dplugin`).
     pub fn add_plugin_file(&mut self, file: &Path) -> Result<String, String> {
         let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
@@ -147,9 +147,9 @@ impl Workspace {
         if !dir.is_dir() {
             return Ok(None);
         }
-        let (y, mo, d, h, mi, s) = rustpg2d_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
         let to = self.project.root.join("editor").join("backup").join(format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}")).join("plugins").join(id);
-        for (rel, bytes) in rustpg2d_engine::pack::read_dir_files(&dir).map_err(|e| format!("{e:#}"))? {
+        for (rel, bytes) in rustpg_engine::pack::read_dir_files(&dir).map_err(|e| format!("{e:#}"))? {
             let p = to.join(&rel);
             std::fs::create_dir_all(p.parent().unwrap_or(&to)).map_err(|e| e.to_string())?;
             std::fs::write(&p, bytes).map_err(|e| format!("keeping {rel}: {e}"))?;
@@ -323,13 +323,13 @@ mod tests {
     #[test]
     fn a_plugin_is_added_set_up_moved_and_taken_out() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-plugins-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-plugins-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         assert!(ws.plugins().is_empty());
         // The library's plugins are offered; one it doesn't have is refused.
         let offered = ws.library_plugins();
@@ -342,7 +342,7 @@ mod tests {
         ws.history_frame(None);
         assert!(dir.join("plugins/calendar/plugin.ron").is_file());
         assert_eq!(ws.plugins_status().split(' ').count(), 2);
-        assert!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.plugins.iter().any(|r| r.id == "calendar" && r.enabled));
+        assert!(rustpg_engine::project::Project::load(&dir).unwrap().config.plugins.iter().any(|r| r.id == "calendar" && r.enabled));
         assert!(ws.library_plugins().iter().any(|p| p.id == "calendar" && p.in_project.is_some() && !p.newer()));
         // A parameter: checked against its kind; its default isn't kept as a value.
         ws.set_plugin_param("calendar", "days_per_season", Some(ParamValue::Number(30.0))).unwrap();
@@ -372,16 +372,16 @@ mod tests {
         assert!(kept, "its files are kept under editor/backup");
         assert!(ws.remove_plugin("calendar").is_err());
         // A plugin file brings one in too.
-        let file = dir.join("hard_mode.r2dpack");
+        let file = dir.join("hard_mode.rpgpack");
         std::fs::write(&file, plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
         let said = ws.add_plugin_file(&file).unwrap();
         assert!(said.ends_with("switched on"), "{said}");
         assert!(ws.plugins().iter().any(|p| p.id == "hard_mode" && p.def.is_ok()));
         assert!(ws.add_plugin_file(&dir.join("nothing.r2dplugin")).is_err());
         // A pack without a plugin brings none.
-        let chest = dir.join("chest.r2dpack");
-        ws.make_def(rustpg2d_engine::refactor::RefKind::Prop, "Chest", None).unwrap();
-        std::fs::write(&chest, ws.make_pack(&rustpg2d_engine::packs::PackManifest::new("Chest"), &[(rustpg2d_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
+        let chest = dir.join("chest.rpgpack");
+        ws.make_def(rustpg_engine::refactor::RefKind::Prop, "Chest", None).unwrap();
+        std::fs::write(&chest, ws.make_pack(&rustpg_engine::packs::PackManifest::new("Chest"), &[(rustpg_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
         assert!(ws.add_plugin_file(&chest).unwrap_err().contains("holds no plugin"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -389,13 +389,13 @@ mod tests {
     #[test]
     fn a_plugins_keys_get_other_defaults_are_turned_off_and_their_clashes_are_named() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-plugin-keys-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-plugin-keys-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         ws.history_frame(None);
-        ws.lib.lib = Some(rustpg2d_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
+        ws.lib.lib = Some(rustpg_engine::project::Project::load(&root.join("assets/starter_library")).unwrap());
         ws.add_plugin_from_library("minimap").unwrap();
         ws.add_plugin_from_library("quest_glance").unwrap();
         ws.history_frame(None);
@@ -429,10 +429,10 @@ mod tests {
         assert_eq!(ws.set_plugin_key("minimap", "toggle", Some("off")).unwrap(), "Minimap (show / hide) is turned off: players don't see it");
         ws.history_frame(None);
         assert!(ws.plugin_keys("minimap")[0].off());
-        assert!(rustpg2d_engine::plugins::game_keys(&ws.project).iter().all(|k| k.plugin != "minimap"), "a binding turned off isn't the game's");
+        assert!(rustpg_engine::plugins::game_keys(&ws.project).iter().all(|k| k.plugin != "minimap"), "a binding turned off isn't the game's");
         // Saved with the project's settings; undone as a step; the plugin's own key isn't kept as the project's.
         ws.save_defs();
-        assert_eq!(rustpg2d_engine::project::Project::load(&dir).unwrap().config.plugins[0].keys.get("toggle").map(String::as_str), Some("off"));
+        assert_eq!(rustpg_engine::project::Project::load(&dir).unwrap().config.plugins[0].keys.get("toggle").map(String::as_str), Some("off"));
         ws.undo().unwrap();
         assert!(!ws.plugin_keys("minimap")[0].off());
         ws.set_plugin_key("quest_glance", "glance", Some("o")).unwrap();

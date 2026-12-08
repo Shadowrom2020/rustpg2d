@@ -297,7 +297,7 @@ impl Game {
             self.worldmap.drag = None;
             return true;
         }
-        // Zoom: + / - keys (RB / LB) and buttons.
+        // Zoom: + / - keys and buttons.
         if input::act_pressed(Act::ZoomIn) || (click && button_rect(Button::ZoomIn).contains(m)) {
             self.zoom_map(1);
         }
@@ -460,7 +460,7 @@ impl Game {
                 }
             }
         }
-        super::glyphs::draw_hint_in(
+        super::hints::draw_hint_in(
             "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close",
             p.x + 16.0,
             skin::hint_baseline(p.bottom()),

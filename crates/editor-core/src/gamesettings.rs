@@ -4,10 +4,10 @@
 //! the start map, one added at a free tile when it has none), and whether a prop's definition
 //! reads what a placement says (`self_text()`: the Inspector shows its text then).
 
-use rustpg2d_engine::factions::{Attitude, Faction};
-use rustpg2d_engine::hooks::{HookDef, HOOKS};
-use rustpg2d_engine::map::{Map, Zone, ZoneKind};
-use rustpg2d_engine::project::ProjectConfig;
+use rustpg_engine::factions::{Attitude, Faction};
+use rustpg_engine::hooks::{HookDef, HOOKS};
+use rustpg_engine::map::{Map, Zone, ZoneKind};
+use rustpg_engine::project::ProjectConfig;
 
 use crate::names::NameKind;
 use crate::workspace::Workspace;
@@ -47,12 +47,12 @@ fn hook_returns(doc: &str) -> bool {
 
 /// The tiles of `map` where nothing stands and nothing blocks the way: the ground walkable, no
 /// solid scenery, no one placed, no zone that leads away or hurts; (x, y) row by row.
-pub fn free_tiles(map: &Map, db: &rustpg2d_engine::defs::Database) -> Vec<bool> {
+pub fn free_tiles(map: &Map, db: &rustpg_engine::defs::Database) -> Vec<bool> {
     let mut solid = map.compute_solid();
     let mut shot = solid.clone();
-    rustpg2d_engine::ground::MaterialTable::new(&map.materials, db).apply_to_tiles(map, &mut solid, &mut shot);
-    rustpg2d_engine::decor::mark_solid_tiles(map, db, &mut solid);
-    let ts = rustpg2d_engine::project::TILE_SIZE as f32;
+    rustpg_engine::ground::MaterialTable::new(&map.materials, db).apply_to_tiles(map, &mut solid, &mut shot);
+    rustpg_engine::decor::mark_solid_tiles(map, db, &mut solid);
+    let ts = rustpg_engine::project::TILE_SIZE as f32;
     let w = map.width as i32;
     let mut taken = |x: i32, y: i32| {
         if x >= 0 && y >= 0 && x < w && y < map.height as i32 {
@@ -60,7 +60,7 @@ pub fn free_tiles(map: &Map, db: &rustpg2d_engine::defs::Database) -> Vec<bool> 
         }
     };
     for e in &map.entities {
-        let (x, y) = rustpg2d_engine::grid::feet_tile(gfx::math::vec2(e.x, e.y), ts);
+        let (x, y) = rustpg_engine::grid::feet_tile(gfx::math::vec2(e.x, e.y), ts);
         taken(x, y);
     }
     // (Zones one shouldn't arrive in: other spawns, ways off the map, pits, traps, water, where
@@ -76,7 +76,7 @@ pub fn free_tiles(map: &Map, db: &rustpg2d_engine::defs::Database) -> Vec<bool> 
 }
 
 /// The free tile nearest the map's middle (where the game puts a player without a spawn).
-pub fn free_tile_near_middle(map: &Map, db: &rustpg2d_engine::defs::Database) -> Option<(u32, u32)> {
+pub fn free_tile_near_middle(map: &Map, db: &rustpg_engine::defs::Database) -> Option<(u32, u32)> {
     let free = free_tiles(map, db);
     let (cx, cy) = (map.width as i32 / 2, map.height as i32 / 2);
     let mut best: Option<((i32, i32), i32)> = None;
@@ -204,7 +204,7 @@ impl Workspace {
 
     /// Registers `function` at `hook` (last of that hook's, priority 0, on).
     pub fn hook_add(&mut self, hook: &str, function: &str) -> Result<String, String> {
-        if !rustpg2d_engine::hooks::known(hook) {
+        if !rustpg_engine::hooks::known(hook) {
             return Err(format!("\"{hook}\" isn't a hook the engine calls"));
         }
         if function.trim().is_empty() {
@@ -339,7 +339,7 @@ impl Workspace {
     /// A picture of map `name`, a pixel a tile, top row first (RGBA): (width, height, pixels).
     pub fn map_picture(&self, name: &str) -> Option<(u32, u32, Vec<u8>)> {
         let map = self.map_now(name)?;
-        let o = rustpg2d_engine::render::Overview::with_decor(&map, &self.assets, &self.project.db);
+        let o = rustpg_engine::render::Overview::with_decor(&map, &self.assets, &self.project.db);
         Some((map.width, map.height, o.image.bytes))
     }
 
@@ -455,12 +455,12 @@ impl Workspace {
     /// Whether a script function named in `events` (as JSON) calls `self_text()`.
     fn reads_own_text(&self, events: &str) -> bool {
         let mut files = self.project.script_files();
-        let (plugins, _) = rustpg2d_engine::plugins::enabled(&self.project);
+        let (plugins, _) = rustpg_engine::plugins::enabled(&self.project);
         for (pid, _) in plugins {
-            files.extend(rustpg2d_engine::project::script_files_in(&rustpg2d_engine::plugins::plugin_dir(&self.project.root, &pid).join("scripts")));
+            files.extend(rustpg_engine::project::script_files_in(&rustpg_engine::plugins::plugin_dir(&self.project.root, &pid).join("scripts")));
         }
         files.iter().filter_map(|f| std::fs::read_to_string(f).ok()).any(|src| {
-            rustpg2d_engine::script_refs::functions(&src).into_iter().any(|f| f.text.contains("self_text(") && events.contains(&format!("\"{}\"", f.name)))
+            rustpg_engine::script_refs::functions(&src).into_iter().any(|f| f.text.contains("self_text(") && events.contains(&format!("\"{}\"", f.name)))
         })
     }
 }
@@ -471,7 +471,7 @@ mod tests {
     use crate::files::create_project;
 
     fn ws(name: &str) -> (Workspace, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("rustpg2d_gamesettings_{name}_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg_gamesettings_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         create_project(&dir).unwrap();
         (Workspace::new(dir.clone(), crate::Gpu::No).unwrap(), dir)
@@ -489,7 +489,7 @@ mod tests {
         assert!(ws.faction_set_attitude("bandits", "bandits", Attitude::Hostile).is_err());
         // A character of the bandits and a script that changes the standing with them.
         let player = "hero".to_string();
-        let mut c = rustpg2d_engine::defs::CharacterDef::fresh(&player);
+        let mut c = rustpg_engine::defs::CharacterDef::fresh(&player);
         c.faction = "bandits".into();
         ws.project.db.characters.retain(|x| x.id != player);
         ws.project.db.characters.push(c);
@@ -532,7 +532,7 @@ mod tests {
         ws.hook_new_function("new_game", &[]).unwrap();
         let text = std::fs::read_to_string(dir.join("scripts").join("hooks.rhai")).unwrap();
         assert!(text.contains("fn on_damage_2(m)") && text.contains("fn on_new_game(m) {\n    // Queue"), "{text}");
-        assert!(rustpg2d_engine::script::ScriptHost::new().load_source(&text).is_ok(), "the stubs compile");
+        assert!(rustpg_engine::script::ScriptHost::new().load_source(&text).is_ok(), "the stubs compile");
         assert_eq!(ws.hooks_status(), "hooks=[damage:on_damage:0:on damage:on_damage_2:0:on new_game:on_new_game:0:on]");
         ws.hook_move(1, true).unwrap();
         assert!(ws.hook_move(0, true).is_err(), "the first can't go earlier");
@@ -544,7 +544,7 @@ mod tests {
         assert_eq!(ws.project.config.hooks.len(), 2);
         // Saved and read back: off stays off.
         ws.save_defs();
-        let back = rustpg2d_engine::project::Project::load(&dir).unwrap();
+        let back = rustpg_engine::project::Project::load(&dir).unwrap();
         assert!(!back.config.hooks[0].enabled && back.config.hooks[1].enabled);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -577,10 +577,10 @@ mod tests {
     #[test]
     fn a_prop_whose_events_read_its_placements_text_is_known() {
         let (mut ws, dir) = ws("signtext");
-        let mut p = rustpg2d_engine::defs::PropDef::fresh("road_sign");
+        let mut p = rustpg_engine::defs::PropDef::fresh("road_sign");
         assert!(!ws.says_own_text("road_sign"));
-        let mut t = rustpg2d_engine::events::Trigger::new(rustpg2d_engine::events::TriggerOn::Interact);
-        t.actions.push(rustpg2d_engine::events::Action::RunScript { function: "read_sign".into() });
+        let mut t = rustpg_engine::events::Trigger::new(rustpg_engine::events::TriggerOn::Interact);
+        t.actions.push(rustpg_engine::events::Action::RunScript { function: "read_sign".into() });
         p.triggers.push(t);
         ws.project.db.props.push(p);
         ws.project.db.reindex();

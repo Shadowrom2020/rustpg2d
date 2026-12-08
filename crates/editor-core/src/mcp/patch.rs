@@ -2,8 +2,8 @@
 //! / `set_*` tools: a patch is an object whose fields replace the target's, `null` removes a
 //! field, nested objects merge, anything else (arrays, scalars) replaces.
 
-use rustpg2d_engine::entity::EntityInstance;
-use rustpg2d_engine::map::Zone;
+use rustpg_engine::entity::EntityInstance;
+use rustpg_engine::map::Zone;
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::Value;
@@ -50,14 +50,14 @@ pub fn entity_json(e: &EntityInstance, ts: f32) -> Value {
     v
 }
 
-/// The tile an entity stands on ([`rustpg2d_engine::grid::feet_tile`]).
+/// The tile an entity stands on ([`rustpg_engine::grid::feet_tile`]).
 pub fn tile_of(e: &EntityInstance, ts: f32) -> (i32, i32) {
-    rustpg2d_engine::grid::feet_tile(gfx::math::vec2(e.x, e.y), ts)
+    rustpg_engine::grid::feet_tile(gfx::math::vec2(e.x, e.y), ts)
 }
 
-/// Feet position (pixels) of an entity standing on tile `(tx, ty)` ([`rustpg2d_engine::grid::feet_spot`]).
+/// Feet position (pixels) of an entity standing on tile `(tx, ty)` ([`rustpg_engine::grid::feet_spot`]).
 pub fn feet_of(tx: i32, ty: i32, ts: f32) -> (f32, f32) {
-    let p = rustpg2d_engine::grid::feet_spot((tx, ty), ts);
+    let p = rustpg_engine::grid::feet_spot((tx, ty), ts);
     (p.x, p.y)
 }
 
@@ -103,7 +103,7 @@ pub fn patch_zone(z: &Zone, patch: &Value) -> Result<Zone, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::entity::EntityKind;
+    use rustpg_engine::entity::EntityKind;
     use serde_json::json;
 
     #[test]

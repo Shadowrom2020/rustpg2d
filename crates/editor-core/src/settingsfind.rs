@@ -9,7 +9,7 @@
 
 use std::sync::OnceLock;
 
-use rustpg2d_engine::refactor::RefKind;
+use rustpg_engine::refactor::RefKind;
 
 use crate::schema::{self, Node, Shape};
 use crate::workspace::Workspace;

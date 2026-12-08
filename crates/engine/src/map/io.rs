@@ -1,11 +1,11 @@
-//! Binary map format, version 3 (R(ust)PG2D 0.21, painted maps): `MAGIC | version (u32 LE) |
+//! Binary map format, version 3 (R(ust)PG 0.21, painted maps): `MAGIC | version (u32 LE) |
 //! lz4(postcard(Core3))`, where `Core3` holds the painted ground (`materials`, `ground`), the
 //! decorations (`decor_defs`, `decor`) and the collision in compact binary form, and everything
 //! else (entities, zones, links, triggers, properties) as a RON string ([`Meta`]). RON is
 //! self-describing, so new optional fields can be added to [`Meta`] without breaking existing maps.
 //!
 //! Versions 1 and 2 (tile maps, before 0.21) are refused, with the message that the project needs
-//! R(ust)PG2D 0.35 first.
+//! R(ust)PG 0.35 first.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -219,7 +219,7 @@ pub fn decode(bytes: &[u8]) -> Result<Map> {
 /// [`decode`], reporting every object that was left out through `warn`.
 pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
     if bytes.len() < 14 || &bytes[..6] != MAGIC {
-        bail!("not an R(ust)PG2D map file");
+        bail!("not an R(ust)PG map file");
     }
     let version = u32::from_le_bytes(bytes[6..10].try_into().unwrap());
     match version {

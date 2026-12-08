@@ -1,4 +1,4 @@
-# R(ust)PG2D architecture
+# R(ust)PG architecture
 
 How the engine, its platform layer, the game runner and the editor fit together: the technology,
 the data model, how a frame is drawn, the runtime, the editor and its agent server, the file
@@ -6,11 +6,11 @@ formats and their compatibility rules, the verification tooling, and the caveats
 Written for people (and agents) changing the code; the [Creator's Manual](manual/README.md) is the
 user manual, [CLAUDE.md](../CLAUDE.md) the working rules and the module-by-module map.
 
-This describes R(ust)PG2D since *0.36.0 — The Studio* (the rewrite of the editor and of the
+This describes R(ust)PG since *0.36.0 — The Studio* (the rewrite of the editor and of the
 engine's platform layer, released as `v0.36.0-alpha.1`; [CHANGELOG.md](../CHANGELOG.md) is the
 record of what each release changed): the engine draws, plays sound and reads input through a
 crate of its own (`crates/gfx`), and the editor is `crates/studio` (package and binary
-`rustpg2d-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad and egui
+`rustpg-editor`) over `crates/editor-core`. The 0.35 editor (`crates/editor`, macroquad and egui
 0.31) was deleted at the switch-over (2026-11-28); its files are in git history at tag
 `v0.35.0-alpha.1`. The notes written while 0.35 and 0.36 were built (what was tried, measured and
 verified, part by part) are in git history too: `ROADMAP.md` before its clean-up of 2026-11-30.
@@ -29,9 +29,9 @@ under *Known gaps* (§8).
 |---|---|---|
 | `crates/gfx` | ~5 300 | the platform layer: device, draw list, textures and screens, WGSL materials, cameras, shapes, text, input, the window loop, sound |
 | `crates/engine` | ~94 000 | library shared by game and editor: definitions, maps, save games, the runtime (`runtime/`), rendering, scripting, library bundles and packs, exports |
-| `crates/game` | ~700 | the game binary: command line, window, the `RUSTPG2D_AUTOPLAY` runner |
+| `crates/game` | ~700 | the game binary: command line, window, the `RUSTPG_AUTOPLAY` runner |
 | `crates/editor-core` | ~31 000 | the editor without a UI: the workspace, commands, the one undo history, the field schema, the agent (MCP) server |
-| `crates/studio` | ~26 000 | the editor (package and binary `rustpg2d-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
+| `crates/studio` | ~26 000 | the editor (package and binary `rustpg-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
 | `crates/packaging` | ~500 | AppImage and Flatpak bundles from an `AppSpec` |
 | `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist`, `cargo xtask-web` |
 
@@ -57,11 +57,11 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   decodes Ogg Vorbis music so loops can be gapless; **gltf 1** (3D models), **ttf-parser 0.25**
   (which characters a project font has), **libm** (the math functions newer glibc re-versioned,
   `glibc_compat.rs`, so release binaries built on a rolling distribution still need only glibc
-  2.34); natively **gilrs 0.11** (gamepads; needs libudev on Linux) and **zip 9**; with the feature
+  2.34); natively **zip 9**; with the feature
   `schema` **schemars 1** and **serde_json** (the editor's forms).
 - **Editor core:** **rmcp 3** + **tokio** + **axum 0.8** + **schemars** + **serde_json** (the agent
   server), **ureq 3** with rustls (the starter library's download, Generate art with Meshy),
-  **rustpg2d-packaging**.
+  **rustpg-packaging**.
 - **Editor window** (`crates/studio`): **eframe 0.38** (egui 0.38, its wgpu renderer, X11 and
   Wayland), **egui_dock 0.23** (panels and tabs), **rfd 0.18** (file dialogs through the desktop
   portal on Linux), **winit 0.30** (only to ask eframe's event loop for X11). Tests:
@@ -99,7 +99,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
 2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
    and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
    `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
-3. The shaders: `RUSTPG2D_GPU_TESTS=1 cargo test --workspace` on a graphics card and on lavapipe
+3. The shaders: `RUSTPG_GPU_TESTS=1 cargo test --workspace` on a graphics card and on lavapipe
    (CLAUDE.md, *Checks that draw*): every material is made by the engine's headless test, the map
    view's and the editor's kept pictures; a refused shader fails them with naga's message. Fix the
    WGSL (usually a stricter rule: a type, an attribute, a uniform's layout), not the validation.
@@ -131,10 +131,18 @@ lighting, fog, weather, parallax). The **painted ground** (`ground.rs`): `Map.gr
 32×32-tile chunks, one byte per
 8 px cell = a slot in `Map.materials` plus one (0 = none), a uniform chunk stored as one value;
 `MaterialDef`s (`defs/materials.ron`) say how a material looks and walks. `render/ground.rs` draws
-it every frame with a WGSL shader kept to what WebGL 2 can do (per chunk a 130 × 130 cell texture
-with a border of the neighbours' cells, the materials' textures in one atlas, no texture arrays,
-the per-material table in a 128 × 4 texture; edges from bilinear
-coverage of the cell centres, warped by noise and snapped to the art's pixels when crisp). The
+it every frame with a WGSL shader kept to what WebGL 2 can do (per chunk a 132 × 132 cell texture
+with a border of two of the neighbours' cells, the materials' textures, second textures and detail
+pictures in one atlas, no texture arrays, the per-material table in a 128 × 16 texture; edges from
+B-spline coverage of the cell centres, warped by noise). A material's *shore fade* needs each
+cell's distance to the material's border: it is found on the CPU when a chunk's cell texture is
+made (`ground::distances_inside`, an exact Euclidean distance transform over the cell texture and
+the shore's reach round it, so neighbouring chunks agree to the cell and no seam shows) and kept in
+the texture's green channel in quarter cells, smoothed in the shader by the same B-spline weights
+as the edges. Cells of a material that *lies over its neighbours* (a deck) count as inside for
+the transform and carry its distance, so a pier is no shore. A chunk's texture is made again when it or a neighbour is painted (the editor's
+strokes) and when a shore's reach or a material's *lies over* changes; no map data or format changed for it, and chunks of
+open water all round take the whole reach without the transform. The
 runtime collides hitboxes with the cells and plans routes on tiles blocked by half their cells
 (`MaterialTable`). A zone may be round (`Zone.shape`, 0.38: the ellipse in its rectangle, written
 into the map's RON part only when round, so no format changed): entering and leaving, spawners'
@@ -207,18 +215,18 @@ the player's homes and placed furniture, fired once-triggers, companions, explor
 the player's look. Everything the player
 can change lives here; nothing else is persisted.
 
-**Settings** (`settings.rs`): per user and game, `~/.config/rustpg2d/<game>/settings.ron`
-(`RUSTPG2D_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
+**Settings** (`settings.rs`): per user and game, `~/.config/rustpg/<game>/settings.ron`
+(`RUSTPG_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
 slug (`release::slug`: `r-ust-pg2d-example` for a name with brackets), which stays as it is because
 players' settings folders are named by it.
 
 **Asset library** (`library.rs`): a project folder without maps at
-`~/.local/share/rustpg2d/library` (`RUSTPG2D_LIBRARY` overrides). The editor's starter set is the
+`~/.local/share/rustpg/library` (`RUSTPG_LIBRARY` overrides). The editor's starter set is the
 committed folder `assets/starter_library/`. Releases publish it as a pack,
-`rustpg2d-starter-library-X.Y.Z.r2dpack` (`packs::starter_from_dir`: id `rustpg2d.starter`, its
+`rustpg-starter-library-X.Y.Z.rpgpack` (`packs::starter_from_dir`: id `rustpg2d.starter`, its
 plugins and `history.ron`; written by `xtask dist` with the `index.ron` that offers it; 0.35's
 `.r2dlib`, `starter_pack.rs`, is still read as that pack). `crates/editor-core/src/starter.rs` finds
-it (`RUSTPG2D_STARTER_PACK`, the checkout's folder, an installed file beside the library, a
+it (`RUSTPG_STARTER_PACK`, the checkout's folder, an installed file beside the library, a
 development build's source folder; the Library tab downloads it from the release, checked against
 its `SHA256SUMS`). A new library is filled once by installing it as a pack; nothing comes into a
 library by itself afterwards (`library::open_library` only opens or makes an empty one), so what
@@ -227,14 +235,14 @@ an editor before 0.36 filled (its `starter.stamp`) is recorded as having the sta
 (`packs::record_starter`), and the editor says once when it has a newer starter (`starter::news`).
 New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
-function any starter set shipped, written by `cargo run -p rustpg2d-editor-core --example
+function any starter set shipped, written by `cargo run -p rustpg-editor-core --example
 starter_history` from git: the current branch's history and the release tags, never other
 branches' unmerged work; a test keeps it current), replaces untouched assets, asks about edited
 and retired ones, and backs the library folder up first. An item's own 3D model is one of the
 item's files (`starter_update::own_files`), and a file missing from a library counts as untouched,
 so the next update brings it back.
 
-**Packs** (`packs.rs`, 0.36) are the one file format shared work travels in: a `.r2dpack` is a zip
+**Packs** (`packs.rs`, 0.36) are the one file format shared work travels in: a `.rpgpack` is a zip
 of `pack.ron` (`PackManifest`: id, title, author, version, licence, what it needs), `assets/` (a
 `Bundle`: definitions, their files and script functions), `plugins/<id>/`, `previews/` and an
 optional `history.ron`; a plugin shared alone (`Pack::of_plugin`) and the starter library are packs
@@ -247,7 +255,7 @@ editor's side is editor-core's `packs.rs`: installing into the library (record `
 ids kept, replaced or copied), updating a pack asset by asset over `starter_update::plan` /
 `apply` (the starter library is the pack `rustpg2d.starter`), sharing a selection, reading sources.
 One format for everything shared means one way to look at, install, update and credit it; the
-extension stays `.r2dpack` for the new format and 0.35's asset packages alike, the file itself
+extension stays `.rpgpack` for the new format and 0.35's asset packages alike, the file itself
 says which it is (`packs::kind_of`). Sources need no accounts and no server of ours: an `index.ron`
 on any static web space (a GitHub release, pages) or in a folder. An editor's official source
 (`packs::official_source`) is the release folder of its own version, not "latest", so the starter
@@ -301,7 +309,7 @@ doesn't know whether a game is packed. The web game downloads the same format wh
 (`release::read_web_pack`) into `sys`'s in-memory files (§3, *The web*).
 
 **The SRD 5.1 rules** (`srd/`): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
-seedable thread-local xorshift generator (`seed`, `RUSTPG2D_SEED`; automated runs start at 1),
+seedable thread-local xorshift generator (`seed`, `RUSTPG_SEED`; automated runs start at 1),
 `abilities.rs` has the six abilities, modifiers, the proficiency bonus by level, the 18 skills and
 the SRD's tools by their SRD index ids, `check.rs` resolves what a check rolls (`Spec`: a skill, an
 ability, `ability:tool`, a saving throw) and the `RollRecord` of the roll log. The hero's
@@ -460,8 +468,8 @@ quit). It is set up by `gfx::init(device, queue, w, h, conf)` with a device made
 editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own and no window
 (tests, `model_sheet`), or by the window. The device asks only for what WebGL 2 offers
 (`Limits::downlevel_webgl2_defaults`), so every backend qualifies. A software adapter (llvmpipe,
-lavapipe, WARP) is refused with a message unless `RUSTPG2D_ALLOW_SOFTWARE=1` (tests, CI);
-`RUSTPG2D_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
+lavapipe, WARP) is refused with a message unless `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI);
+`RUSTPG_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
 
 **A frame.** `begin_frame` moves the clock on, empties the camera stack, resets the draw list and
 puts a clear to black at its start; every drawing function ends in `Batch::geometry`, which adds
@@ -509,11 +517,11 @@ window, makes the device for its surface, and polls the future once per frame be
 `begin_frame` and `end_frame`; then it applies the program's wishes and presents the screen.
 Natively a frame is drawn whenever the events are through (`about_to_wait` with
 `ControlFlow::Poll`) and presenting waits for the display (`Conf::vsync`; the runner turns it off
-for `RUSTPG2D_VSYNC=0`). On Linux the window is X11 where there is an X server, also under Wayland
+for `RUSTPG_VSYNC=0`). On Linux the window is X11 where there is an X server, also under Wayland
 through XWayland, as macroquad's were: a Wayland compositor hands a covered window no frames, and a
 scripted run behind other windows would stand still (measured on GNOME with the NVIDIA driver: a
 Wayland window waiting for the display drew 55 to 59 frames a second with 40 ms hitches, a covered
-one none). `RUSTPG2D_WAYLAND=1` asks for Wayland. With
+one none). `RUSTPG_WAYLAND=1` asks for Wayland. With
 `prevent_quit()` the close button only sets `is_quit_requested()` (the game then asks whether to
 save), for one frame (`Wishes::kept`: a press kept from frame to frame asked again at once, and the
 question's *Cancel* did nothing). `run_headless(w, h, main)` polls such a future without a window, as fast as frames come.
@@ -547,28 +555,28 @@ with it. The engine's side is unchanged (§8, *Audio*).
 
 **Input** (`input.rs`). An `Input` is fed with events (keys named by what they type in the
 keyboard's layout, as miniquad's key codes were; typed characters; mouse buttons, position and
-wheel; touches) and read through the module's functions; positions are fed in pixels and read in
-points, and `end_frame` forgets what went down or up this frame. The window feeds the context's
-own; an application that embeds the engine feeds one of its own and makes it current with
-`with_screen`. Gamepads are not in gfx: the engine polls gilrs once a frame
-(`runtime/input.rs`, `poll_pad`), on the web the browser's Gamepad API through `gfx::web`.
+wheel; a finger on a touch screen as the left mouse button) and read through the module's
+functions; positions are fed in pixels and read in points, and `end_frame` forgets what went down or
+up this frame. The window feeds the context's own; an application that embeds the engine feeds one
+of its own and makes it current with `with_screen`. The game is played with mouse and keyboard only
+(0.40.0 removed gamepads, gilrs and the browser's Gamepad API: the user's decision of 2026-12-01).
 Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `inject`,
 `inject_mouse`, `inject_text`), above gfx.
 
 **Time** (`time.rs`): the clock moves at `begin_frame`; `get_time`, `get_frame_time`, `get_fps`.
 `set_fixed_step` makes every frame take the same time whatever the real clock says
-(`RUSTPG2D_FIXED_STEP` in the runner, the headless test), so two runs draw the same frames.
+(`RUSTPG_FIXED_STEP` in the runner, the headless test), so two runs draw the same frames.
 
 **The web.** The game is built for `wasm32-unknown-unknown`; `cargo xtask-web` runs
 wasm-bindgen's second step as a library (xtask's `web` feature) and writes the pair
-`target/web/rustpg2d-game.wasm` + `rustpg2d-game.js`, which the web export copies beside
+`target/web/rustpg-game.wasm` + `rustpg-game.js`, which the web export copies beside
 `index.html` (`crates/engine/web`) and `data.pack`. In the browser winit draws on the page's canvas,
 the device is asked for in the background with wgpu's GL backend only (WebGL 2, not WebGPU: reading
 a picture back at once for screenshots, save thumbnails and photo mode is a `readPixels` on wgpu's
 WebGL context, while wgpu's own read-back needs a turn of the browser's event loop that the engine's
 callers don't give), and a frame is drawn per `RedrawRequested`. `gfx::web` is the browser's side:
-the clock, the console, `localStorage` (keys per page folder), the query string, the language, the
-gamepad, downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
+the clock, the console, `localStorage` (keys per page folder), the query string, the language,
+downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
 in `sys`'s in-memory table (`sys::web::mount`, which adds the files written in earlier visits from
 `localStorage`), decodes the sounds before the game starts (`audio::preload`, with a loading
 screen) and takes an autoplay script from `?autoplay=` (its dice then start at seed 1, as on the
@@ -602,7 +610,7 @@ after loading.
 
 The runner (`crates/game/src/main.rs`) is a future run by `gfx::window::run`: each turn it applies
 the autoplay script's step, calls `Game::frame` and ends with `next_frame().await`. `Game::frame` is
-`step(get_frame_time())` then `draw()`; `step(real)` polls the gamepad and the devices and runs
+`step(get_frame_time())` then `draw()`; `step(real)` runs
 `update(dt)` with `dt` = the frame time capped at 50 ms (variable step). A host that shows the game
 itself calls `step` (several times a frame to fast-forward, with part of the time for slow motion)
 and `draw` on its own. `update` runs, in order:
@@ -673,6 +681,12 @@ definition's or race's (`Database::faction_of`); the player's is `WorldState::pl
 their race's. `set_faction` recomputes the one character (`apply_faction`), or all of them for
 the player. Projectiles
 remember whether their shooter was hostile to the player and its faction, so they hit only foes.
+A fight's shots are only their look (the roll decided): each flies a straight line through the air
+(`combat::shot_line`: a ground point and a height at both ends) from the shooter's hand to the
+target's chest, as the live pose of the moment has them (`model::Cell::hands` / `chest`, world
+pixels from the feet: the hand bones' grips, the spine's upper bone; a figure without hands its front
+at the chest's height), on a deck over its top (`Game::body_points`); it is drawn at the ground point
+under it (its depth) lifted by its height (`render::iso::HEIGHT`), turned along its way on the screen.
 Walking characters share `walk_to_tile` (`patrol.rs`): an A* path (`path.rs`, budget per
 waypoint), one tile at a time through `try_move`, with re-planning when blocked and giving up
 after a few seconds. The player moves through `try_move` too: solid tiles, solid entities and the
@@ -949,7 +963,7 @@ Queued script functions (`say`, `walk_to`, …) become actions on the runner; im
 change state directly. An action switched off in the editor is the variant `Action::Off { action }`
 (appended, rather than a field on every action): the runner skips it, and `walk` / `walk_mut`
 enter it so renames still follow. A line run in the developer console that fails is kept with the
-script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG2D_PERF` and in dev games
+script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG_PERF` and in dev games
 (the Play tab, `--dev`) every call is timed per function (`[perf] scripts` lines); a function whose
 third call takes more than `SLOW_CALL_MS` (4 ms), or one call a whole frame, is named once in the
 script errors, since a slow hook each frame otherwise makes a slow game with no hint why.
@@ -1019,7 +1033,23 @@ tiles, zones, traps, the editor's tools) is drawn after the scene, over everythi
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
 one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
-is why the depth sort stays (`draw_sort`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
+is why the depth sort stays (`draw_sort`). **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
+stays one flat plane and every rule stays on the flat map's tiles (collision, paths, occupancy, fights,
+saves); only the drawing rises over a prop walked on (`PropDef::walk_on`: a height, a shape along its
+facing, `decks::profile`). `Decks::of_map` takes a map's scenery decks when it is entered and
+`refresh_decks` adds its placed ones with the occupancy each frame (nothing at all in a project
+without such props: `Loaded::deck_defs`). After `set_anchor` the draw calls `scene3d::raise(h)` with
+the height under what is drawn (`Game::drawn_lift`: a figure or item at its feet, a prop at its
+footprint's middle, never a deck itself), and `finish` moves that thing's meshes, boxes, cards, loose
+triangles and figure up by it in world space (`Capture::lifts`); a card's depth key keeps the
+unraised feet, so the depth order is the flat map's. What is drawn on the ground in screen space (a
+fight's tiles and path, the pointer's marks, quest markers, bars over heads, areas) goes up by
+`decks::lift(h)` on the ground (`Game::on_deck`, `deck_shift`, `above`); a lamp's light by
+`decks::raised_light`; the camera's target by the hero's deck. The pointer finds the top it sees
+(`Decks::seen_at`: the ground point whose raised top is under the screen point, a few steps along a
+ramp or an arch; the nearest wins), in the game (`mouse_world_at`, `seen_on_screen`) and in the
+editor's map view (`scene.rs`'s `decks`, `mapview.rs`). Walking onto a deck over water needs its
+tiles *Walkable* (`CollisionOverride`); Problems warns (`problems.rs`, `deck_problems`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
 at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by night; a map whose sun
 stands still (`MapLighting.fixed_sun`) and maps inside have the fixed sun (`FIXED_SUN`: compass 257°,
 57° up, the direction the pictures before 0.39 laid their shadows in; `status`: `inside@257/57`). A
@@ -1044,8 +1074,8 @@ still under the light map's multiply. So a glowing part fares as a prop drawn as
 light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
 bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
 before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
-with a graphics card, off on a software renderer and in the web game; `RUSTPG2D_3D_AA`,
-`RUSTPG2D_3D_SHADOWS` and `RUSTPG2D_3D_SHADOW_SIZE` (the web game's `?3d_aa=`, `?3d_shadows=`,
+with a graphics card, off on a software renderer and in the web game; `RUSTPG_3D_AA`,
+`RUSTPG_3D_SHADOWS` and `RUSTPG_3D_SHADOW_SIZE` (the web game's `?3d_aa=`, `?3d_shadows=`,
 `?3d_shadow_size=`) override them for a run, to compare on one machine. Outside the scene a live
 pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the
 creator), and the pictures the editor and the tools keep (thumbnails, the workshops,
@@ -1054,13 +1084,13 @@ drawn by the same pass into a picture of their own or read back (`live_picture`,
 `live_stills`), lit as the game's windows light figures (the shader's `Still::Lit`), without a ground
 shadow. A model's frame (`layout`) is a figure's, 1.1 times its height wide; a pose's picture grows
 past it by what sticks out, and `Models::sheet` (the props' pictures, `model_sheet`) gives a still
-model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG2D_3D=0`, the web game's
+model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG_3D=0`, the web game's
 `?3d=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
 `PX_STEPS`, the page budget `ProjectConfig::model_atlas_mb`, *Character pose memory*), the sheared
 ground shadows of pictures and still models (`SHADOW_SHEAR`, `draw_prop_shadow`), the joined
 buildings' depth-only occluders (`Model::occluder`, `shadowless`), `iso::prism_cover`, the draw
 limits of one model (`DRAW_VERTICES`, `oversize`), and the developer variables only it used
-(`RUSTPG2D_MODEL_DEBUG`, the atlas shown; `RUSTPG2D_3D_SUN`, the sun's mode; `RUSTPG2D_3D_LAMPS`).
+(`RUSTPG_MODEL_DEBUG`, the atlas shown; `RUSTPG_3D_SUN`, the sun's mode; `RUSTPG_3D_LAMPS`).
 
 **The smooth renderer** (0.37, the look study's variant A with variant C's shadows and grade): no
 texture of the world is sampled nearest any more (since 0.39 figures are meshes in the scene, above);
@@ -1302,7 +1332,30 @@ building on until it meets that one's roof (`roof_ends`), no wider than the othe
 scene's depth buffer hides what of it lies inside the other, so the pair looks like one building
 (before 0.39 each picture carried the other's shape as a depth-only occluder). A building's atlas (`building::Atlas::pack`)
 gives each picture a border of `PAD` (4) pixels, the tiled pictures' (walls, roofs, gables, bases,
-trim) continuing from their other side, so filtered drawing shows no seams. Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
+trim) continuing from their other side, so filtered drawing shows no seams. **Round buildings**
+(0.40, `BuildingShape.round`): the walls stand on the ellipse inside the hitbox (`round_geometry`:
+bands of curved wall, the pictures tiled in whole copies round it), the roof a cone or a dome
+(`roof_of`: a gable, hip or shed roof is built as a cone, a box building with a round kind gets a hip),
+openings by `Opening.angle` (degrees from the south toward the east; `side` and `at` unused), bent on
+the curve; never joined. Collision and planning take the ellipse, not the hitbox's corners
+(`DecorLook::round`, `grid::ellipse_overlaps`, `decor::covered_tiles`: a tile is blocked where its
+inner square overlaps the ellipse), the contact shadow is the ellipse too. **Round rooms**
+(`room_wall` > 0 with `round`): no roof, a ring of wall that thick (`room_geometry`; the editor's
+defaults `ROOM_WALL` 16 and `ROOM_HEIGHT` 48 sit beside the 48 px wall blocks), its doors (sill 0)
+gaps with the wall above, its windows on the inner face. The model is built in sectors of about a
+tile of arc (`room_sectors`), each twice, whole and as a kerb (`Model::parts`: part 2k and 2k+1;
+the scene draws a part with `scene3d::prop_part`, its own bounds for depth): the game and the
+editor's map view draw a room as its sectors (`Drawn::Sector`), each sorted by its own piece of
+ground (`Placed::sectors`), and a sector covering the hero goes down to its kerb with its ring
+neighbours like a run of wall blocks (`Game::block_cuts`, counted in `walls=`). What stops is the
+ring (`grid::Ring`: `holds`, `overlaps`, `crossed`, `covered_tiles`; a doorway tile is free only
+where a walker of `DOORWAY_FIT` fits, so a narrow doorway at a slant is walked by keys but not
+planned through); rooms have no fade, no door picking, no lit windows, no contact shadow, and stay
+off the ink map (a round building is drawn there as its ellipse, *Auto* a tower). A building placed
+mirrored is drawn with width and depth swapped about its middle, and its hitbox is too
+(`DecorLook::rect_at`, `Placed::footprint`; before 0.40 the hitbox wasn't, and the hero walked into
+a mirrored house's wall); so are its door under the pointer, the order it is drawn in and the lit windows' cover
+(`Placed::sight_at` / `hides_at`: the mirror is the swap of x and y about the middle, which keeps the line of sight). Items' 3D models (`ItemDef.model`) load with the character models and are drawn in the
 pose's scene, turned so their handle lies on the hand's grip axis. Unrigged models with a rig
 template (`ModelDef.rig`) are fitted when they load (`Model::fit_rig`): the mesh is turned, the
 template's joints are stretched from the template mesh's bounds over the model's (per axis) plus
@@ -1352,10 +1405,10 @@ picture's wgpu texture with egui-wgpu (`register_native_texture`) and paints the
 **Three layers.** The engine holds the data, the game and the renderer. `crates/editor-core` is
 everything the editor knows and does without a UI (it does not depend on egui): the workspace, the
 commands, the one history, the field schema, search, problems, renames, the project file, packs,
-the agent server. `crates/studio` is the window (package and binary `rustpg2d-editor`): an eframe
+the agent server. `crates/studio` is the window (package and binary `rustpg-editor`): an eframe
 application whose tabs, forms and map views work on editor-core's
 `Workspace`. Three ways in reach the same workspace: the window, the editor script
-(`RUSTPG2D_STUDIO_SCRIPT`) and the agent server.
+(`RUSTPG_STUDIO_SCRIPT`) and the agent server.
 
 **What every screen is judged by** (the principles the editor was rebuilt on; a change keeps them):
 1. one workspace, no modes: maps, assets, scripts and settings are documents in tabs, side by
@@ -1517,7 +1570,7 @@ UI: `gfx::begin_frame`, the script's next commands, the agents' calls (`mcp_drai
 UI (which draws the engine's views as it lays them out, each inside `gfx::with_screen`, whose
 flushes submit the engine's work before eframe paints), the agents' screenshots, `gfx::end_frame`,
 and a request for the next frame (the game and the agents move on by themselves). The window is
-X11 where there is an X server, as the game's (`RUSTPG2D_WAYLAND=1`).
+X11 where there is an X server, as the game's (`RUSTPG_WAYLAND=1`).
 
 **The shell** (`shell.rs`): panels and documents as tabs that can be arranged (egui_dock): the
 Project browser, documents in the middle, Problems and History below, a menu bar made from the
@@ -1554,7 +1607,12 @@ the ways are, by drawing a Transition zone on each (`Workspace::link_transitions
 World view card onto another couldn't say where on either map the way is). The Build tool builds
 wherever it is dragged (where a building stands is the creator's choice); a room of thick walls
 stands around the floor dragged, and for a roof found *Inside walls* a door closes a room, an open
-doorway doesn't.
+doorway doesn't. *Round* (Room and House modes, 0.40) takes the ellipse inside the dragged rectangle:
+a round house (`build_round_house`, `round_house_shape`: a door to the south, windows round it, never
+a wing) or a round room (`build_round_room`: the floor by `Ground::paint_ellipse`, one prop
+`round_room_N` a size and look shared by the rooms built like it). The Doors mode and the prop
+workshop put a round building's openings in by angle (`build::round_hit` = the line of sight meeting
+the round wall or a room's ring, `Placed::angle_of`, `building_opening_angle`).
 Building models follow their definitions (`Workspace::sync_buildings`), and after an undo or redo
 the loaded models follow theirs (`sync_models`).
 
@@ -1666,11 +1724,11 @@ into screens; the animation
 stage (`animshop.rs`) paints egui meshes over the sheets' textures from the engine's
 `animations.rs`, which works cels and particles out from the time alone.
 
-**Project files** (`project_file.rs`): a project is one `<name>.r2dproject` in the `data.pack`
+**Project files** (`project_file.rs`): a project is one `<name>.rpgproject` in the `data.pack`
 format. The editor never works inside it: `ProjectFile::open` unpacks it into a working copy
-(`<data>/rustpg2d/work/<stem>-<hash of the path>`, or `<RUSTPG2D_EDITOR_CONFIG>/work` in tests) and
+(`<data>/rustpg/work/<stem>-<hash of the path>`, or `<RUSTPG_EDITOR_CONFIG>/work` in tests) and
 `Workspace::open_path` opens that folder as `project.root`, so the forms, the agent server,
-play-tests and exports all keep working on plain files. A `.r2dwork` record in the working copy
+play-tests and exports all keep working on plain files. A `.rpgwork` record in the working copy
 holds the file's size and mtime and a fingerprint of the copy's files (paths, sizes, mtimes) at the
 last unpack or pack; it decides at open whether the copy can be reused (also recovering work saved
 after the last pack) or must be unpacked afresh (an unpacked copy of another state is set aside,
@@ -1679,17 +1737,17 @@ differs, a thread packs the copy into a temporary file and renames it over the p
 record notes the temporary file as `pending` before the rename (a rename keeps size and mtime), so
 an editor stopped between the two steps still recognises the file. A project file whose size or
 mtime changed behind the editor's back isn't overwritten: the work goes to
-`<name> (changed N).r2dproject`. Closing a project and quitting write it at once
+`<name> (changed N).rpgproject`. Closing a project and quitting write it at once
 (`Workspace::finish_project_file`, also from eframe's `on_exit`). Project folders are converted on
-open (`<folder>.r2dproject` beside them), only once they load: a folder whose `project.ron` can't be
+open (`<folder>.rpgproject` beside them), only once they load: a folder whose `project.ron` can't be
 read leaves nothing behind, and every message about a project's files names the file the creator
 can mend, never the hidden working copy (`project_file::creator_words`: "inside My
-Game.r2dproject: maps/start.map"). `RUSTPG2D_FOLDER_PROJECTS=1` opens folders as they are,
+Game.rpgproject: maps/start.map"). `RUSTPG_FOLDER_PROJECTS=1` opens folders as they are,
 which the smoke script's agent part relies on. **Repository mode** (`repo_mode.rs`): an editor
-whose current folder is a checkout of the repository sets `RUSTPG2D_LIBRARY` (unless set) to the
+whose current folder is a checkout of the repository sets `RUSTPG_LIBRARY` (unless set) to the
 starter library, so library writes land in `assets/starter_library/`, and opens
 `example_project/` as a folder, not converted; the starter source folder never gets the starter
-set applied (`starter::open_library`), which would bring back deleted assets. `RUSTPG2D_REPO=0`
+set applied (`starter::open_library`), which would bring back deleted assets. `RUSTPG_REPO=0`
 turns it off. Started without a project, the window opens the checkout's `example_project` in
 repository mode, else the home screen (`repo_mode::project_to_open`).
 
@@ -1703,16 +1761,16 @@ whoever draws (`mcp_answer_shots` with a callback): in the window `MapView::shot
 asked for. A picture of the whole window (`screenshot_editor`) is taken out of the queue
 (`mcp_window_shots`), asked of eframe as a screenshot, and answered when the picture arrives with
 the next frame (`mcp_answer_shot`); without a window it says there is none. `play_test` (`play.rs`) plans the run on
-the main thread, then runs the sibling `rustpg2d-game` binary with an autoplay script on the agent
+the main thread, then runs the sibling `rustpg-game` binary with an autoplay script on the agent
 thread and returns its status lines and screenshots; it warns when the runner's `--engine-build`
 differs from the editor's (`export::runner_check`, the same check *Own window* refuses with). A file watcher (`watcher.rs`) compares the project's files once a second
 (mtime and size) and reloads what changed on disk when the editor has no unsaved edits to it,
 else asks. The tools are declared once in `tools.rs` (`mcp_tools!`: description, annotations,
 parameters and the workspace function each one runs); the `Call` enum, the tool names and the
 dispatch are generated from that block, and `mcp/coverage.rs` checks them against the command
-registry. **Without a window**, `rustpg2d-editor --headless [PROJECT] [--mcp PORT] [--seconds N]`
+registry. **Without a window**, `rustpg-editor --headless [PROJECT] [--mcp PORT] [--seconds N]`
 asks for a graphics device of its own (`gfx::init_headless`; a software renderer only with
-`RUSTPG2D_ALLOW_SOFTWARE=1`): with one it opens the project as `Gpu::Yes` and draws map pictures,
+`RUSTPG_ALLOW_SOFTWARE=1`): with one it opens the project as `Gpu::Yes` and draws map pictures,
 model sheets and checks off screen as the window does, without one as `Gpu::No`, and those tools
 say so (`editor_state`: `Pictures: drawn|none`). It starts the server and loops: drain the calls,
 answer screenshots, check the files and the project file once a second. Play-tests still start the
@@ -1722,7 +1780,7 @@ open project away), with an absolute path that doesn't exist or is empty; the wi
 itself around a project an agent made (`McpState.made`). The agents' `undo` takes back map steps
 only.
 
-**The editor script** (`RUSTPG2D_STUDIO_SCRIPT`, `main.rs`) drives the real window. Its input words
+**The editor script** (`RUSTPG_STUDIO_SCRIPT`, `main.rs`) drives the real window. Its input words
 (`click X Y [ctrl|right]`, `hover`, `drag`, `wheel`, `type`, `press`) become egui events that join
 the window's own input (`raw_input_hook`), a batch a frame, so they go through the same widgets a
 person uses; `mapclick` / `mapdrag` / `maphover` do it by tiles of the map view. Other words call
@@ -1753,12 +1811,12 @@ where their fields allow it, which is not promised. What the rules mean per form
 - **postcard** (map `Core3`, `Ground`, `GroundChunk`): positional and without defaults. **These
   structs are frozen**: a new layer or chunk property goes into the RON `Meta`, or the format
   version is bumped with a reader for the old one.
-- **Game packs** (`data.pack`, and project files `.r2dproject`): the 8-byte magic `R2DPAK1\0` carries the version; a game refuses
+- **Game packs** (`data.pack`, and project files `.rpgproject`): the 8-byte magic `R2DPAK1\0` carries the version; a game refuses
   a pack with another magic, which is fine because a pack is only ever read by the runner it was
   exported with (the export checks `ENGINE_BUILD_TAG`). Project files are read by later editors:
   the format (and the keystream, pinned by a test) must not change without a new magic and a
   reader for the old one.
-- **Packs** (`.r2dpack`, `packs.rs`): `packs::FORMAT` is the version of the pack format itself; a
+- **Packs** (`.rpgpack`, `packs.rs`): `packs::FORMAT` is the version of the pack format itself; a
   reader refuses packs of a newer format instead of half-reading them. 0.35's asset packages,
   plugin files and starter library files are still read as packs (fixtures in
   `crates/engine/tests/fixtures/packs/`, written in 0.35's formats by `make_packs.py`).
@@ -1788,16 +1846,16 @@ where their fields allow it, which is not promised. What the rules mean per form
 
 | Tool | What it drives | Where it runs |
 |---|---|---|
-| `RUSTPG2D_AUTOPLAY="…"` | the game: key presses, clicks, saves, `status` (a line with every runtime state field), screenshots; in a browser `?autoplay=` | every feature is verified with it; `Documentation/manual/17-testing.md` |
-| `RUSTPG2D_STUDIO_SCRIPT="…"` | the editor's real window: clicks, typing and keys through egui's input, the map view by tiles, forms' fields, pages and workshops, any editor command, `status`, `shot` | the same; CLAUDE.md lists the words |
+| `RUSTPG_AUTOPLAY="…"` | the game: key presses, clicks, saves, `status` (a line with every runtime state field), screenshots; in a browser `?autoplay=` | every feature is verified with it; `Documentation/manual/17-testing.md` |
+| `RUSTPG_STUDIO_SCRIPT="…"` | the editor's real window: clicks, typing and keys through egui's input, the map view by tiles, forms' fields, pages and workshops, any editor command, `status`, `shot` | the same; CLAUDE.md lists the words |
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
-| `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG2D_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG2D_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG2D_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG2D_GPU_TESTS=1`, `RUSTPG2D_ALLOW_SOFTWARE=1`) |
+| `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
 | `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly; `CHECKS=web`: the editor exports the example for the web and a headless Chrome plays it (`?autoplay=`, the console's status line and picture). A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal), *Web game* (Chrome + SwiftShader); locally on any build (bash, curl, Python 3) |
-| `RUSTPG2D_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
+| `RUSTPG_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
 | `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
-| `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG2D_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
+| `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
 | CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*, *Web game*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
 
@@ -1975,7 +2033,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
     double, the facing itself (interaction, maps, saves) stays four-way.
   - Recoloured model textures (one per model and colour set, `Loaded::textures`) are never evicted:
     bounded by the looks actually drawn. `status` prints `models=` live poses / pictures kept /
-    pictures drawn this frame / in all / let go of; `RUSTPG2D_PERF=1` the `poses` line once they
+    pictures drawn this frame / in all / let go of; `RUSTPG_PERF=1` the `poses` line once they
     settled.
 - Pathfinding (`path.rs`) runs on the tile grid with a node budget per search and tells "no
   route" from "out of budget"; walkers (`patrol.rs::walk_to_tile`, shared by patrols, schedules,
@@ -1993,13 +2051,13 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   even number of tiles wide stand on a tile edge).
 - `status` prints frame timing (`fps=`, `frame_ms=`, `update_ms=`, `draw_ms=`), the last flush's
   draw calls, passes and CPU time (`gpu=`) and the number of path searches (`astar=`) since the
-  previous `status`; `RUSTPG2D_PERF=1` logs them every second.
+  previous `status`; `RUSTPG_PERF=1` logs them every second.
 - Files are written whole or not at all (`sys::write`: temporary file + rename). A definition
   entry or a map object that can't be read is left out with a log line, and the editor backs the
   file up before it could save without it and says what was left out in a bar until it is
   dismissed (`Workspace.notices`).
 - A graphics adapter is needed: players on a software renderer get a message, not a slow game
-  (`RUSTPG2D_ALLOW_SOFTWARE=1` lets tests through). The editor's forms and pages are tested
+  (`RUSTPG_ALLOW_SOFTWARE=1` lets tests through). The editor's forms and pages are tested
   without one (`egui_kittest` on `Gpu::No` workspaces: no textures, sounds or models); what draws
   (the map view, the game in a tab, the workshops' pictures) is tested through editor script runs
   in the real window and the headless golden picture. The game, the editor's agent server and the
@@ -2023,7 +2081,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
     the Flags and variables survey of the example (55 names) takes 0.09 s.
 - A game binary older than the engine cannot read new map data. The editor's own Play tab runs the
   game inside the editor and can't differ; the agent server's `play_test` compares
-  `rustpg2d-game --engine-build` with its own fingerprint (the engine sources plus the versions of
+  `rustpg-game --engine-build` with its own fingerprint (the engine sources plus the versions of
   the crates that define the file formats) and warns. Every runner also carries the fingerprint as
   `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (web, other
   platforms) and refuse one built from another engine.
@@ -2031,8 +2089,8 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 ### Measured baselines
 
 **One way of drawing** (0.39, `3d-cleanup`, taken 2026-12-06; release builds, the RTX 4060, off screen
-at 1280 x 720 without vsync, `RUSTPG2D_PERF=1`, ten seconds standing after loading, two runs each;
-*0.38's drawing* = the old drawing of the same branch before it left (`RUSTPG2D_3D=0`, the pose
+at 1280 x 720 without vsync, `RUSTPG_PERF=1`, ten seconds standing after loading, two runs each;
+*0.38's drawing* = the old drawing of the same branch before it left (`RUSTPG_3D=0`, the pose
 atlas and the sheared shadows: 0.38's renderer), *3D* = the scene with MSAA and the sun's shadows):
 
 | | 0.38's drawing | 3D, old drawing still there | 3D alone |
@@ -2076,7 +2134,7 @@ a quarter to a half of that and the frame within 0.3 ms of 0.36's. What grew is 
 sheets' clear pixels and making mipmaps (CPU, at load) cost the example 80 ms and the stress project
 150 ms; the 32-colour reduction that went saves about as much on the models.
 
-**The world's painted art** (0.37, 2026-12-02; debug build, 1280 x 720, `RUSTPG2D_PERF=1`, the
+**The world's painted art** (0.37, 2026-12-02; debug build, 1280 x 720, `RUSTPG_PERF=1`, the
 example before and after): the game made in 235 ms before, 1,075 ms after (sheets 121 to 271 ms,
 materials 3 to 44, buildings 25 to 675); resident memory at the start 891 to 1,640 MB (sheets 134 to
 259 MB, materials 2 to 113, other pictures held on the CPU 86 to 426); the steady frame unchanged
@@ -2220,7 +2278,7 @@ outskirts, the arena, the start map, the outskirts. `held` is the estimate of `A
 | example: resident once every model is loaded beside the frame (MB) | 1045 to 1059, to the end | peak 1025, then 675 to 736 after the first map change |
 | example: models and item models held (MB) | 301 (409 + 224 loaded; 267 with the texture held once) | 30 to 97 (48 to 169 + 17 to 42) |
 | example: entering a map whose models are loaded / were let go (ms) | 0.7 to 1.2 / - | 0.3 to 1 / 5 to 170 (its needs read at the black point) |
-| example, `RUSTPG2D_MODELS_MB=0` (every change lets go): resident, peak (MB) | - | 736, 783; two maps' models 22 to 67 MB, each let go in 1 to 8 ms |
+| example, `RUSTPG_MODELS_MB=0` (every change lets go): resident, peak (MB) | - | 736, 783; two maps' models 22 to 67 MB, each let go in 1 to 8 ms |
 | stress project: resident when made / once everything is loaded (MB) | 934 / 1264 to 1283 | 906 / peak 1227, then 907 to 937 |
 | stress project: models held (MB) | 332 (559 + 667; 296 with the texture held once) | 98 (153 + 345: what the start map shows) |
 
@@ -2230,7 +2288,7 @@ and 224 item models held about 300 MB besides the pictures, the whole library's 
 the smallest that do it: a model's texture was held twice (the mesh's and the core's copy: 11 % of
 the models' memory), and `Models::let_go` (`runtime/needs.rs` `let_go_of_left_maps`, after a map
 is entered) lets go of every model and item model neither the map entered nor the one before shows,
-once the loaded ones hold more than `LET_GO_ABOVE_MB` (192 MB; `RUSTPG2D_MODELS_MB` for a run), and
+once the loaded ones hold more than `LET_GO_ABOVE_MB` (192 MB; `RUSTPG_MODELS_MB` for a run), and
 stops the loading beside the frame: from then on a map's models are read side by side when it is
 entered (`Models::need`), anything else when asked for. The map before keeps its models (a step
 back through a door costs nothing), and below the budget nothing goes, so a game of a few maps
@@ -2245,7 +2303,7 @@ measured: a release build's map entry after a let-go (the debug numbers above), 
 **Where the time goes** (what *Loading*, *Work beside the frame* and *Scaling* start from):
 
 - **A frame of the stress project** (release, NVIDIA, standing: 8.9 ms = update 6.5 + drawing 1.2
-  + handing over; `RUSTPG2D_PERF`'s `systems` line, ms a frame; gdb samples of the debug build):
+  + handing over; `RUSTPG_PERF`'s `systems` line, ms a frame; gdb samples of the debug build):
   1. `patrol` 3.5 ms (debug 6.2) for 400 patrolling characters: nearly all of it in `try_move` ->
      `rect_blocked_by`, whose narrow phase scans every entity (`entities.iter().any`) whenever the
      occupancy grid says something solid is near, so every moving character pays for all 3,508
@@ -2288,7 +2346,7 @@ measured: a release build's map entry after a let-go (the debug numbers above), 
      figures have none, their colours are materials), which aren't stored reduced, so nothing is
      reduced twice; loaded on demand and side by side the first map's take 0.09 to 0.12 s, so the
      cache on disk the item allowed wasn't made.
-  2. Sounds 0.39 to 0.45 s for 53, decoded one after the other also with `RUSTPG2D_MUTE=1` (the
+  2. Sounds 0.39 to 0.45 s for 53, decoded one after the other also with `RUSTPG_MUTE=1` (the
      editor's Play decodes them side by side: 0.1 s). 0.36.2: side by side in the game too, beside
      the models.
   3. Sheets 0.1 s (306 pictures), item models 0.05 s, buildings 0.02 s, the map 0.03 to 0.07 s.
@@ -2351,8 +2409,13 @@ still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak sp
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
+- Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
+  from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
+  renderers, the web game) is left out on a deck rather than drawn on the water under it, and
+  the ground stays one flat plane (no hills: they would need the flats as decals on a heightfield,
+  and the picking with them).
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
-  that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG2D_PERF=1`), the sounds
+  that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG_PERF=1`), the sounds
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
@@ -2440,7 +2503,7 @@ leaves this list.
   the test Mac was not used.
 
 Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
-only Vulkan device is lavapipe, without `RUSTPG2D_ALLOW_SOFTWARE` (an Arch Linux container):
+only Vulkan device is lavapipe, without `RUSTPG_ALLOW_SOFTWARE` (an Arch Linux container):
 `editor_state` says `Pictures: none` and names the software renderer, `screenshot_map` and
 `screenshot_editor` say why they can't, every other tool of `mcp_smoke` answers; the see-through
 cover on every map of the example (the hero walked a few steps each way on each: on 12 of the 23

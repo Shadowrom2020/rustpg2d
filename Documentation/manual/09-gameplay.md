@@ -108,6 +108,13 @@ round ([Time of day](#time-of-day)).
   the weapon's **dice** (*Damage dice* on the item form) + the modifier, of its damage type through
   the target's resistances. Characters attack with their stat block's attacks; without them with
   their weapon or *Damage* (1 = 1d4 … 5 = 1d12, +2 to hit).
+- **Shots in flight:** an arrow, a bolt, a thrown weapon or a spell's bolt (its *projectile*) flies
+  in a straight line from the hand that shoots, throws or casts to the target's **chest**, at any
+  height: from a pier down to the quay, up to a troll's chest or down to a halfling's. A miss flies
+  past the target by its shoulder and on for two tiles. A creature without hands (a rat, a spider)
+  shoots or breathes from the front of its body at its chest's height, and one without a spine in its
+  model is aimed at the middle of its body. A spell cast at a spot or an area flies to the ground there
+  (onto a deck's top). Only the look: the roll decides as before, at the same moment.
 - **Monster attacks in full:** a stat block's attack can do more damage of other types (a red
   dragon's bite: piercing plus 2d6 fire, each part through the target's resistances) and something
   on a hit: a saving throw against a condition (a wolf's bite: DC 11 STR or prone; a ghoul's claws:
@@ -240,7 +247,7 @@ round ([Time of day](#time-of-day)).
   music** (the *Sound* page's *Battle music*; a map can choose another track or
   none in its properties) and back when it is over, with the *Victory* fanfare when enemies were
   defeated. The example plays *Steel in the Woods* (`music_battle`, in the starter library).
-- **Sneaking** (Left Ctrl / V, gamepad left stick click): the player walks at half speed and
+- **Sneaking** (Left Ctrl / V): the player walks at half speed and
   quietly, and starting to sneak rolls their **Stealth** once (a roll line, no DC). A hostile
   character sees the player within its *Sight*, times 0.4 (dark) to 1 (lit) by the light at the
   player: the map's lighting by the clock plus the light sources around them, their own lantern
@@ -479,7 +486,7 @@ from a grapple.
 - A **short rest** (R on the character sheet, the *Short rest* action or `short_rest()`) opens a
   window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
   log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
-- A **long rest** is a night's sleep (a bed, the *Sleep* or *Long rest* action, `long_rest()`): full
+- A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, half the level's hit dice back (at least one), one level of exhaustion less, and the
   conditions with a duration are over. With *Food and water* on, exhaustion goes down only when the
   hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
@@ -552,7 +559,7 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
 
 ![The character sheet: abilities, saving throws, the 18 skills, languages, proficiencies and traits](../images/game-sheet.webp)
 
-R(ust)PG2D's rules follow the **System Reference Document 5.1** (SRD 5.1, by Wizards of the Coast,
+R(ust)PG's rules follow the **System Reference Document 5.1** (SRD 5.1, by Wizards of the Coast,
 CC BY 4.0): every roll in the game is an SRD roll. [The SRD 5.1 rules](19-srd-rules.md) sums them up,
 with what is simplified and what the licence asks of your game.
 
@@ -606,7 +613,7 @@ success* or *On a failure* actions; the *Check passed* condition asks about the 
 *Roll dice* rolls `2d6+STR` into a variable; *Proficient in* and *Set proficiency* ([Events ›
 Actions](07-events.md#actions)). Scripts: `check`, `save`, `roll`, `modifier`, `ability`,
 `proficiency`, `is_proficient` ([Scripting › Rules](08-scripting.md#rules-srd-51-dice-abilities-and-checks)).
-Automated runs make the dice repeat with `seed N` (autoplay) or `RUSTPG2D_SEED`.
+Automated runs make the dice repeat with `seed N` (autoplay) or `RUSTPG_SEED`.
 
 **In the example** the hero has STR 15, DEX 14, CON 13, INT 10, WIS 12 and CHA 8, and is proficient
 in Athletics, Perception, Persuasion and Thieves' Tools. They can pick the locked chest by the
@@ -624,7 +631,7 @@ rules › What is simplified](19-srd-rules.md#what-is-simplified).
 
 ### Converting a project of 0.27 or older
 
-R(ust)PG2D 0.35 converts projects of 0.27 and older (a skill tree instead of the SRD's proficiencies), with a backup
+R(ust)PG 0.35 converts projects of 0.27 and older (a skill tree instead of the SRD's proficiencies), with a backup
 beside the project. This version refuses them and says so: open and save the project with 0.35 first.
 
 ## Spellcasting
@@ -763,7 +770,7 @@ all a hero can pick or prepare in its levels), and Fireball and a few others for
 monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
 **look** of its own (*Look* in the spell's form): an animated impact where it lands (an area's
-the size of the area), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
+the size of the area; after a flying sprite, when it gets there), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
 Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite and explosion.
 Fire Bolt, Ray of Frost, Cure Wounds, Shocking Grasp and Heroism play
 [animations](05-database.md#animations) built on their sheets (with particles, a flash of the
@@ -858,7 +865,7 @@ up to triggers and scripts.
   headbands and goggles go on the head, magic weapons and armor where any weapon and armor go, and
   party members have the same slots in their window.
 - **Attunement**: an item that requires it works only while its wearer is attuned to it. Select it
-  in the character window and press **T** (*Take all*'s key; a gamepad's West button): attuning
+  in the character window and press **T** (*Take all*'s key): attuning
   takes an hour (the SRD's short rest with the item), only outside fights, at most **three** items
   at a time, and only for those the item names (*by a wizard*, *by a spellcaster*). T again ends
   it at once. Attuned items have a gold dot; the Sheet tab lists the magic items at work.
@@ -921,7 +928,7 @@ Use, Cast, Class, Search, Rest, Sneak, Party):
   Cast and Class show only when the hero has something there.
 - **Custom entries** run a script function (a plugin's "Pray", a camp of the game's own).
 
-A list pauses the world like the inventory; greyed rows say why. **F** (gamepad **RB**) focuses
+A list pauses the world like the inventory; greyed rows say why. **F** focuses
 the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.31 and older is gone
 (old saves load without it): items are used from the bar's *Use* or the inventory, spells from
 *Cast* or the Spells tab.
@@ -938,7 +945,7 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   selected or hovered slot's item is described in the line at the bottom.
 - **Two weapons**: a light melee weapon (a dagger, a shortsword, a handaxe, a scimitar…) also goes
   into the *Left hand* slot: drag it there, or select it and hold Shift with Enter / E, U, a
-  double-click or a right-click (*Hold in the left hand*; gamepad: LT with A). Any other weapon
+  double-click or a right-click (*Hold in the left hand*). Any other weapon
   is refused with the reason (*The left hand takes only a light melee weapon*, *The Greataxe needs
   both hands*); a two-handed weapon puts away what the left hand holds and the other way round, and
   a shield and a second weapon take each other's place (they share the slot). The left hand's
@@ -1063,7 +1070,9 @@ Trees are gathered the same way, with an axe: the starter library's **Woodcutter
 `axe`; the *Battle Axe* is a weapon and doesn't chop) fells the **Big Oak** and **Big Pine** in five
 strokes (2 to 4 **Logs**, sometimes an apple from the oak) and the smaller **Young Oak** and **Young
 Pine** in three (1 or 2 logs). A felled tree leaves a stump you can walk over, which grows back into
-a tree after four days (three for the young ones). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
+a tree after four days (three for the young ones). The other trees of the starter library are felled the
+same way: each shape variant of an oak or pine (slim, broad, tall, lopsided, crooked, dense, small) like the tree it comes from, and the
+birches, willows, spruces, the autumn oak and the dead trees like the oak or pine they resemble (a dead tree gives one to three logs). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
 wooden shield, a fishing rod and, at the anvil with an iron ingot, a new woodcutter's axe. All of it
 is library content: give your own tree props a *Gathering* section with the tool kind `axe` and a
 *stump* state to make them choppable.
@@ -1348,17 +1357,26 @@ lockpick.
 
 a prop's *Furniture* makes a prop sittable or a bed: a pose (*Sit*, *Lie*, *Stand*), the
 spot where the user's feet go (with a preview), the way they face (a chair per direction; for beds
-the side the head is on), for beds the hour sleep lasts until, a **cover** sprite drawn over the
-user (a blanket, a chair's backrest), and optional conditions with a refusal text (a paid inn room).
+the side the head is on), for beds **Long rest (8 hours)** (on by default) or, with it off, the
+hour sleep lasts until (*Sleep until*), a **cover** sprite drawn over the user (a blanket, a
+chair's backrest), and optional conditions with a refusal text (a paid inn room).
 The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left`, `chair_right`,
 the sheet `chairs`) are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
 E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
-it asks "Sleep until 07:00?": the screen fades, the clock jumps, and the night is a [long
-rest](#rests) (HP and spell slots, hit dice, exhaustion, timed conditions), enemies due to respawn return, scheduled villagers are at their new places; then *Woke up*
-triggers run and the game autosaves. Not with enemies nearby. A movement key, an attack or E stands
-up. The **Sleep** action and `sleep(hours)` rest without a bed (camping, an inn's "Rest").
+it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
+from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
+class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
+and `long_rest()`; enemies due to respawn return, scheduled villagers are at their new places,
+crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
+The hero is told how long they slept ("You slept 8 hours.", then "You feel rested."). The rules'
+limit holds as for any long rest: a second sleep within the day still passes its 8 hours but gives
+nothing ("You rested less than a day ago."). A bed with *Long rest* off asks "Sleep until 07:00?"
+and sleeps until its hour, a long rest too (since 0.40; before, every bed slept until its hour).
+Every bed of the example and the starter library is a long rest of 8 hours. Not with enemies
+nearby. A movement key, an attack or E stands up. The **Sleep** action and `sleep(hours)` rest
+without a bed (camping, an inn's "Rest").
 
 Villagers use furniture too, through their schedules ([Characters](06-characters.md#daily-schedules)).
 
@@ -1786,7 +1804,7 @@ points there instead. A target two or more maps away is shown at the exit on the
 the bakery, the door to the village for the forest's cart). A character with a quest to offer
 right now has a golden **!** over its head (talking to it offers the quest).
 
-Players switch them off in *Options › Gameplay › Quest markers*. In the example every quest stage with one place
+Players switch them off in *Options › Gameplay › Quest markers*; they are part of the interface and go with it when it is hidden (H, a script's `hide_ui()`, a cut-scene). In the example every quest stage with one place
 to go has a marker: the chest in the elder's house, the shrine, the rat den, Tilda, the mill's cat,
 the raided cart, Bram, Wren, Pip, Brom, Halvar's locket and the elven herbalist in the Wilds.
 
@@ -1828,7 +1846,7 @@ buildings, walls and symbols for trees, rocks and the like, the player as a red 
 quests as red flags with their titles, the doors and ways out named after the maps they lead to
 (map settings, [Maps](03-maps.md)), the map's title in a cartouche and a compass rose. Under the
 cartouche a **legend** (since 0.39) names the symbols this map shows where it is explored (trees,
-conifers, bushes, rocks, wells, signposts, landmarks, graves, towers, windmills, campfires, market
+conifers, bushes, rocks, wells, signposts, landmarks, graves, towers (round buildings too), windmills, campfires, market
 stalls, caves), the player's pin and, when a quest leads somewhere here, its flag; it is left out
 where it would crowd the map (a view too low or too narrow for it). Names keep off each other and
 off the legend; one without room shows under the pointer. The game pauses meanwhile. Large maps

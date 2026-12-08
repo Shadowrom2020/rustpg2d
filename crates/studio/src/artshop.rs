@@ -7,7 +7,7 @@
 use eframe::egui::{self, pos2, Color32, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 use editor_core::Workspace;
-use rustpg2d_engine::defs::{SheetTag, SpriteRef};
+use rustpg_engine::defs::{SheetTag, SpriteRef};
 
 // ---------------------------------------------------------------- sounds
 
@@ -32,7 +32,7 @@ pub struct SoundStage {
 const WAVE: usize = 480;
 
 /// The loudest sample of each of `columns` stretches of a sound (0..1), all channels.
-pub fn peaks(pcm: &rustpg2d_engine::audio::Pcm, columns: usize) -> Vec<f32> {
+pub fn peaks(pcm: &rustpg_engine::audio::Pcm, columns: usize) -> Vec<f32> {
     let frames = pcm.samples.len() / pcm.channels.max(1) as usize;
     let mut out = vec![0.0f32; columns];
     if frames == 0 {
@@ -48,21 +48,21 @@ pub fn peaks(pcm: &rustpg2d_engine::audio::Pcm, columns: usize) -> Vec<f32> {
 
 /// A sound's definition changed in its tab: a step of the history.
 fn change_sound(ws: &mut Workspace, id: &str, label: &str, change: impl FnOnce(&mut serde_json::Value)) {
-    let Some(mut value) = ws.def_value(rustpg2d_engine::refactor::RefKind::Sound, id) else { return };
+    let Some(mut value) = ws.def_value(rustpg_engine::refactor::RefKind::Sound, id) else { return };
     let before = value.clone();
     change(&mut value);
     if value == before {
         return;
     }
-    match ws.set_def_value(rustpg2d_engine::refactor::RefKind::Sound, id, value) {
+    match ws.set_def_value(rustpg_engine::refactor::RefKind::Sound, id, value) {
         Ok(()) => ws.begin(label),
         Err(e) => ws.set_status(e),
     }
 }
 
-/// Whether sound is switched off for this run (`RUSTPG2D_MUTE`, as for the game).
+/// Whether sound is switched off for this run (`RUSTPG_MUTE`, as for the game).
 pub(crate) fn muted() -> bool {
-    std::env::var_os("RUSTPG2D_MUTE").is_some()
+    std::env::var_os("RUSTPG_MUTE").is_some()
 }
 
 impl SoundStage {
@@ -71,7 +71,7 @@ impl SoundStage {
             return;
         }
         self.stop();
-        self.loaded = Some((file.to_string(), rustpg2d_engine::audio::load_one(&ws.project.path(file))));
+        self.loaded = Some((file.to_string(), rustpg_engine::audio::load_one(&ws.project.path(file))));
     }
 
     pub fn play(&mut self, ws: &Workspace, id: &str, looped: bool, now: f64) {
@@ -141,7 +141,7 @@ impl SoundStage {
     /// The waveform of the file, read when it is first shown.
     fn wave(&mut self, ws: &Workspace, file: &str) -> Option<&[f32]> {
         if !self.wave.as_ref().is_some_and(|(f, _)| f == file) {
-            let peaks = std::fs::read(ws.project.path(file)).ok().and_then(|b| rustpg2d_engine::audio::decode(&b).ok()).map_or_else(Vec::new, |pcm| peaks(&pcm, WAVE));
+            let peaks = std::fs::read(ws.project.path(file)).ok().and_then(|b| rustpg_engine::audio::decode(&b).ok()).map_or_else(Vec::new, |pcm| peaks(&pcm, WAVE));
             self.wave = Some((file.to_string(), peaks));
         }
         self.wave.as_ref().map(|w| w.1.as_slice()).filter(|w| !w.is_empty())
@@ -286,7 +286,7 @@ impl SoundStage {
                         ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
                     }
                     if muted() {
-                        ui.colored_label(ui.visuals().warn_fg_color, "Sound is switched off for this run (RUSTPG2D_MUTE).");
+                        ui.colored_label(ui.visuals().warn_fg_color, "Sound is switched off for this run (RUSTPG_MUTE).");
                     }
                 }
                 (Some((_, Err(e))), _) => {
@@ -324,7 +324,7 @@ impl SheetStage {
             return Some((s.image.width as u32, s.image.height as u32));
         }
         if !self.size.as_ref().is_some_and(|(i, ..)| i == image) {
-            let size = std::fs::read(ws.project.path(image)).ok().and_then(|b| rustpg2d_engine::imageio::Rgba::decode(&b).ok()).map_or((0, 0), |p| (p.w, p.h));
+            let size = std::fs::read(ws.project.path(image)).ok().and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).map_or((0, 0), |p| (p.w, p.h));
             self.size = Some((image.to_string(), size.0, size.1));
         }
         self.size.as_ref().map(|(_, w, h)| (*w, *h)).filter(|(w, h)| *w > 0 && *h > 0)
@@ -493,13 +493,13 @@ mod ui_tests {
     #[test]
     fn a_sounds_loop_is_dragged_on_its_waveform_and_its_volume_set() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let dir = std::env::temp_dir().join(format!("rustpg2d-artshop-sound-{}", std::process::id())).join("game");
+        let dir = std::env::temp_dir().join(format!("rustpg-artshop-sound-{}", std::process::id())).join("game");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        let id = ws.make_from_file(rustpg2d_engine::refactor::RefKind::Sound, &root.join("example_project/sounds/amb_birds.ogg"), "Birds").unwrap();
+        let id = ws.make_from_file(rustpg_engine::refactor::RefKind::Sound, &root.join("example_project/sounds/amb_birds.ogg"), "Birds").unwrap();
         ws.history_frame(None);
         let shown = id.clone();
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 400.0)).build_ui_state(
@@ -527,7 +527,7 @@ mod ui_tests {
         h.run();
         h.run();
         let d = def(&h);
-        let secs = rustpg2d_engine::audio::load_one(&dir.join(&d.file)).unwrap().1;
+        let secs = rustpg_engine::audio::load_one(&dir.join(&d.file)).unwrap().1;
         assert!((d.loop_from - secs * 120.0 / WAVE as f32).abs() < secs * 0.02 + 0.02, "{} of {secs}", d.loop_from);
         assert_eq!(d.loop_to, 0.0, "the end stays the file's");
         assert_eq!(h.state().ws.timeline.done.len(), steps + 1);
@@ -563,16 +563,16 @@ mod ui_tests {
 
     #[test]
     fn a_sheet_is_cut_into_frames_and_gets_an_animation() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-artshop-{}", std::process::id())).join("game");
+        let dir = std::env::temp_dir().join(format!("rustpg-artshop-{}", std::process::id())).join("game");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         // A picture of 96 x 64 pixels as one frame, as a dropped picture arrives.
         let picture = dir.parent().unwrap().join("flame.png");
-        std::fs::write(&picture, rustpg2d_engine::imageio::Rgba::new(96, 64).encode().unwrap()).unwrap();
+        std::fs::write(&picture, rustpg_engine::imageio::Rgba::new(96, 64).encode().unwrap()).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.history_frame(None);
-        let id = ws.make_from_file(rustpg2d_engine::refactor::RefKind::Sheet, &picture, "Flame").unwrap();
+        let id = ws.make_from_file(rustpg_engine::refactor::RefKind::Sheet, &picture, "Flame").unwrap();
         ws.history_frame(None);
         let steps = ws.timeline.done.len();
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 600.0)).build_ui_state(

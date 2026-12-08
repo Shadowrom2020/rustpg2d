@@ -1,5 +1,5 @@
 //! The script's words that a page, a workshop or a window of the editor answers with a line
-//! (`RUSTPG2D_STUDIO_SCRIPT`, `Documentation/dev/editor-script.md`): a table, a word a line in
+//! (`RUSTPG_STUDIO_SCRIPT`, `Documentation/dev/editor-script.md`): a table, a word a line in
 //! alphabetical order, so two branches that each add a word meet only when their words are
 //! neighbours. `Studio::word` (main.rs) looks here first; its own `match` keeps the words of the
 //! window itself (input, tabs, the map view, the Play tab) and those that print more than an

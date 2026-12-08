@@ -1,6 +1,6 @@
 # 8. Scripting
 
-R(ust)PG2D games are mostly built in the editor: maps, characters, items, triggers and their
+R(ust)PG games are mostly built in the editor: maps, characters, items, triggers and their
 actions. **Scripts** are for everything the editor's actions can't express on their own:
 conversations that remember what was said, counters, quests with conditions, ability checks
 and spells, traps and other effects.
@@ -68,7 +68,7 @@ function.
   them with `upsert_def` (kind `visual_scripts`; `describe_def` shows the format).
 - Scripts are part of an exported game ([Publishing](14-publishing.md)).
 - **Asset library and packages**: a spell or other asset that uses scripts can go into
-  the asset library or a `.r2dpack` package together with its functions. The editor asks which
+  the asset library or a `.rpgpack` package together with its functions. The editor asks which
   functions to copy, with the ones the asset needs (and everything they call or pass on as a
   callback) ticked. A project that takes the asset gets the functions appended to
   `scripts/library.rhai`; functions it already has are kept. Keep a spell's functions
@@ -168,7 +168,7 @@ and pay 10 % more (`friend_buy_price` and `friend_sell_price` in `main.rhai`, on
 
 ## Immediate and queued functions
 
-This is the most important rule of R(ust)PG2D scripting.
+This is the most important rule of R(ust)PG scripting.
 
 - **Immediate** functions read or change the game state at once, while the function runs:
   `flag`, `set_flag`, `get_var`, `set_var`, `add_var`, `item_count`, `has_item`, `give_item`,
@@ -262,8 +262,8 @@ trigger calls; a helper function it calls doesn't see it, so pass it on as an ar
   - `{sir|madam}` — the first word for a male player character, the second for a female one
     (`{his|her}`, `{hero|heroine}`, …);
   - `{name}` — the value of the variable `name`, e.g. `"You have defeated {rats_defeated} giant rats."`;
-  - `{key:ACTION}` — the key or gamepad button the player uses for an action, as text: `"Press
-    {key:interact} to talk."` says "Press E" with the keyboard and "Press A" with an Xbox pad. Action
+  - `{key:ACTION}` — the key the player uses for an action (as set on the Controls page), as
+    text: `"Press {key:interact} to talk."` says "Press E". Action
     ids: `confirm` (also `interact`), `attack`, `character`, `skills`, `spells`, `map`, `journal`,
     `switch_weapon`, `command`, `quick1` … `quick8` and the others of the Controls page.
 - **Translations**: the texts of `say(…)` and `choice(…)` are looked up in the game's language
@@ -696,7 +696,7 @@ them, a letter, a map, a poster. The picture is a sprite sheet drawn whole (*Art
 Sprite sheets*; its frame size doesn't matter). It is drawn at its own size (or `scale`), and scaled down
 to fit the window when it is larger, keeping its proportions. A **scrolling** picture taller than
 the window keeps the window's width instead and pans slowly from the top down and back up, resting
-a second at each end, until it is closed; the arrow keys, the stick and the mouse wheel scroll it
+a second at each end, until it is closed; the arrow keys and the mouse wheel scroll it
 by hand.
 
 By default the event **waits** until the player closes the picture (E, Space, Enter, a click or
@@ -847,8 +847,8 @@ it sideways.
 | `hud_clear()` | Takes every element away. *(immediately)* |
 
 A **window** is a panel in the middle of the screen with a title and rows: lines of text,
-pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter, a
-click or the gamepad's A press it, Esc or B close the window. A button runs a script function and
+pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter or a
+click press it, Esc closes the window. A button runs a script function and
 the window stays open: the function can open it again with the same id to show new values (the
 selection stays), or close it. A pause-menu entry of your own
 ([Title screen and menus](05-database.md#title-screen-and-menus)) can open a window as a page of
@@ -930,7 +930,7 @@ one name space with the project's.
 |---|---|
 | `hour()` | Time of day in hours, `0` to `24` (`13.5` = half past one in the afternoon). |
 | `is_night()` | Whether it is night (dark on outdoor maps). |
-| `is_sneaking()` | Whether the player is sneaking (the sneak key: Left Ctrl, V or the left stick click). |
+| `is_sneaking()` | Whether the player is sneaking (the sneak key: Left Ctrl or V). |
 | `set_hour(hour)` | Sets the time of day, e.g. `set_hour(22)`. *(queued)* |
 | `day()` | The in-game day: `0` on the first day; midnight and sleeping move it on. For things that happen once a day (see the recipe *A stall that sells what was made*). |
 
@@ -1230,7 +1230,7 @@ fn restock_from_activity(owner, item, per_day, max) {
 }
 
 fn restock_catch() {                    // the fisher's Interact trigger runs this
-    restock_from_activity(SELF, "trout", 3, 8);
+    restock_from_activity(SELF, "trout", 5, 12);
 }
 ```
 
@@ -1411,7 +1411,7 @@ fn fountain() {
 
 ## API versions
 
-The script API has a version, R(ust)PG2D's MAJOR.MINOR (`0.32`); `api_version()` returns it.
+The script API has a version, R(ust)PG's MAJOR.MINOR (`0.32`); `api_version()` returns it.
 Functions added since versions were kept say *since 0.27* (or later) in this reference, so a script
 or a [plugin](18-plugins.md) knows what it may count on; a plugin names the version it needs
 (`api` in its `plugin.ron`) and isn't loaded by an older engine.
@@ -1447,12 +1447,12 @@ strength, seconds)` (`apply_condition(target, condition, seconds, options)`: `"p
   took more than 4 ms, the longest N ms …` (once per function; a click opens its script; a single
   slow call may be the computer's doing and is not listed). Do less in one call (fewer loops over characters, tiles or items, stop a
   loop once it found what it looks for), or spread the work over several calls. With
-  `RUSTPG2D_PERF=1` the game also prints the functions that took the most time about once a
+  `RUSTPG_PERF=1` the game also prints the functions that took the most time about once a
   second: `[perf] scripts calls=N ms=T top: NAME:calls/total/worst ms …`. The console's
   **`times [N]`** *(since 0.39)* lists them whenever asked (in the Play tab's *Console* too): the
   calls and milliseconds since the count began, then the `N` (10) functions that took the most
   time, each with its calls, its total and its longest call; `times clear` counts again from now
-  (with `RUSTPG2D_PERF=1` the count begins again with each `[perf]` line).
+  (with `RUSTPG_PERF=1` the count begins again with each `[perf]` line).
 - **Errors never crash the game**. A script error (a typo in a function name, a wrong argument
   type, calling a function that doesn't exist) is printed on the game's console as
   `[script] error: …` and the call is skipped; the game goes on.

@@ -6,9 +6,9 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use rustpg2d_engine::defs::Database;
+use rustpg_engine::defs::Database;
 
-pub use rustpg2d_engine::script_api::{ApiFn, Arg, API};
+pub use rustpg_engine::script_api::{ApiFn, Arg, API};
 
 use crate::workspace::Workspace;
 
@@ -18,21 +18,21 @@ pub const KEYWORDS: &[&str] = &[
 ];
 
 /// The engine's lexer: tokens covering every byte (comments and whitespace included).
-use rustpg2d_engine::script_refs::Lexeme as Tk;
+use rustpg_engine::script_refs::Lexeme as Tk;
 
 /// Splits source into contiguous tokens covering every byte: (kind, start, end).
 fn lex(src: &str) -> Vec<(Tk, usize, usize)> {
-    rustpg2d_engine::script_refs::lex(src).into_iter().map(|t| (t.kind, t.start, t.end)).collect()
+    rustpg_engine::script_refs::lex(src).into_iter().map(|t| (t.kind, t.start, t.end)).collect()
 }
 
 /// Names of `fn` definitions in a source (the engine's finder).
 pub fn defined_functions(src: &str) -> Vec<String> {
-    rustpg2d_engine::script_refs::functions(src).into_iter().map(|f| f.name).collect()
+    rustpg_engine::script_refs::functions(src).into_iter().map(|f| f.name).collect()
 }
 
 /// Functions defined in a source with their parameter names: `fn name(a, b)`.
 pub fn defined_signatures(src: &str) -> Vec<(String, Vec<String>)> {
-    rustpg2d_engine::script_refs::functions(src).into_iter().map(|f| (f.name, f.params)).collect()
+    rustpg_engine::script_refs::functions(src).into_iter().map(|f| (f.name, f.params)).collect()
 }
 
 /// `let` / `const` names in a source.
@@ -184,7 +184,7 @@ pub struct Known<'a> {
 
 /// The kind of the argument a call expects at `arg` (its first overload that has one).
 pub fn arg_kind(name: &str, arg: usize) -> Option<Arg> {
-    rustpg2d_engine::script_api::arg_kinds(name, arg).next()
+    rustpg_engine::script_api::arg_kinds(name, arg).next()
 }
 
 fn rank(mut v: Vec<Cand>, partial: &str) -> Vec<Cand> {
@@ -209,7 +209,7 @@ pub fn candidates(place: &Place, call: Option<&CallAt>, known: &Known, src: &str
                 Some(Arg::Spawn) => call.first.as_ref().and_then(|m| known.spawns.get(m)).into_iter().flatten().map(|s| c(s, "spawn point")).collect(),
                 Some(Arg::Sound) => db.sounds.iter().map(|d| c(&d.id, &d.file)).collect(),
                 Some(Arg::Quest) => db.quests.iter().map(|q| c(&q.id, &q.title)).collect(),
-                Some(Arg::Skill) => rustpg2d_engine::srd::abilities::proficiency_choices().iter().map(|id| c(id, &rustpg2d_engine::srd::abilities::proficiency_name(id))).collect(),
+                Some(Arg::Skill) => rustpg_engine::srd::abilities::proficiency_choices().iter().map(|id| c(id, &rustpg_engine::srd::abilities::proficiency_name(id))).collect(),
                 Some(Arg::Spell) => db.spells.iter().map(|q| c(&q.id, &q.name)).collect(),
                 Some(Arg::Sheet) => db.sheets.iter().map(|q| c(&q.id, &q.image)).collect(),
                 Some(Arg::State) => {
@@ -236,9 +236,9 @@ pub fn candidates(place: &Place, call: Option<&CallAt>, known: &Known, src: &str
                     v.dedup();
                     v.iter().map(|s| c(s, "crafting station")).collect()
                 }
-                Some(Arg::Effect) => rustpg2d_engine::srd::Condition::ALL.iter().map(|k| c(k.id(), k.name())).collect(),
+                Some(Arg::Effect) => rustpg_engine::srd::Condition::ALL.iter().map(|k| c(k.id(), k.name())).collect(),
                 Some(Arg::Weather) => {
-                    let mut v: Vec<Cand> = rustpg2d_engine::map::WeatherKind::ALL.iter().map(|k| c(k.id(), k.label())).collect();
+                    let mut v: Vec<Cand> = rustpg_engine::map::WeatherKind::ALL.iter().map(|k| c(k.id(), k.label())).collect();
                     v.push(c("default", "the map's own weather"));
                     v
                 }
@@ -466,13 +466,13 @@ impl Workspace {
     /// functions named in strings that no script defines (`functions`: those there are), and
     /// what the compiler says.
     pub fn script_issues(&self, text: &str, functions: &[String]) -> Vec<Issue> {
-        let mut out: Vec<Issue> = rustpg2d_engine::script_refs::check_script(text, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().map(|i| Issue { span: i.span, line: i.line, message: i.message, warning: i.warning }).collect();
-        for a in rustpg2d_engine::script_refs::function_refs(text) {
+        let mut out: Vec<Issue> = rustpg_engine::script_refs::check_script(text, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().map(|i| Issue { span: i.span, line: i.line, message: i.message, warning: i.warning }).collect();
+        for a in rustpg_engine::script_refs::function_refs(text) {
             if !functions.contains(&a.value) {
                 out.push(Issue { span: a.span, line: a.line, message: format!("{}(): there is no script function {}()", a.func, a.value), warning: false });
             }
         }
-        if let Err(e) = rustpg2d_engine::script::ScriptHost::new().compile_check(text) {
+        if let Err(e) = rustpg_engine::script::ScriptHost::new().compile_check(text) {
             // (The compiler names a line: the whole of it is marked.)
             let line = crate::problems::message_line(&e).unwrap_or(1);
             let start: usize = text.split_inclusive('\n').take(line.saturating_sub(1)).map(str::len).sum();
@@ -550,7 +550,7 @@ mod tests {
 
     #[test]
     fn a_script_error_of_the_game_leads_to_its_file_and_line() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-script-errors-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-script-errors-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.rhai"), "fn greet() {\n    let a = 1;\n    helper();\n}\n\nfn plain() {\n    no_such_thing();\n}\n").unwrap();
@@ -558,9 +558,9 @@ mod tests {
         std::fs::write(dir.join("broken.rhai"), "fn ok() {}\n\nfn x( {\n").unwrap();
         // The errors as the game has them: a file that doesn't compile, a call that fails deeper
         // down, one that fails in the function called.
-        let mut host = rustpg2d_engine::script::ScriptHost::new();
+        let mut host = rustpg_engine::script::ScriptHost::new();
         host.load_dir(&dir);
-        let mut world = rustpg2d_engine::state::WorldState::default();
+        let mut world = rustpg_engine::state::WorldState::default();
         host.call(&mut world, "greet", None);
         host.call(&mut world, "plain", None);
         assert_eq!(host.errors.len(), 3, "{:?}", host.errors);
@@ -602,7 +602,7 @@ mod tests {
     #[test]
     fn suggestions() {
         let mut db = Database::default();
-        db.quests.push(rustpg2d_engine::quest::QuestDef { id: "pest_control".into(), title: "Pest Control".into(), ..Default::default() });
+        db.quests.push(rustpg_engine::quest::QuestDef { id: "pest_control".into(), title: "Pest Control".into(), ..Default::default() });
         let maps = vec!["village".to_string(), "forest".to_string()];
         let spawns: HashMap<String, Vec<String>> = [("forest".to_string(), vec!["west".to_string(), "cave".to_string()])].into();
         let none: Vec<String> = Vec::new();

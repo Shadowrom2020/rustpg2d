@@ -3,8 +3,8 @@
 //! shared as a pack, sources added and removed, an installed pack's assets taken into the
 //! project. Over `packs.rs`, as the Library tab's packs and the `packs.*` commands.
 
-use rustpg2d_engine::library::AssetRef;
-use rustpg2d_engine::packs::PackManifest;
+use rustpg_engine::library::AssetRef;
+use rustpg_engine::packs::PackManifest;
 
 use crate::packs::{self, Preview, SameId};
 use crate::workspace::Workspace;
@@ -25,7 +25,7 @@ fn assets_text(list: &[AssetRef]) -> String {
 fn preview_text(p: &Preview) -> String {
     let m = &p.manifest;
     let mut out = vec![format!("Pack \"{}\" (id {}), version {}", m.title, m.id, m.version)];
-    for (label, value) in [("Author", &m.author), ("Licence", &m.licence), ("Credit line", &m.attribution), ("Description", &m.description), ("Needs R(ust)PG2D", &m.engine)] {
+    for (label, value) in [("Author", &m.author), ("Licence", &m.licence), ("Credit line", &m.attribution), ("Description", &m.description), ("Needs R(ust)PG", &m.engine)] {
         if !value.is_empty() {
             out.push(format!("{label}: {value}"));
         }
@@ -179,7 +179,7 @@ impl Workspace {
         let folder = std::path::PathBuf::from(&p.folder);
         let file = self.share_pack(&manifest, &assets, &plugins, Vec::new(), &folder)?;
         let size = std::fs::metadata(&file).map_or(0, |m| m.len());
-        text(format!("Shared {} {} (id {}) as {} ({size} bytes), listed in {}. Add the folder as a source (pack_source_add) to install from it.", manifest.title, manifest.version, manifest.id, file.display(), folder.join(rustpg2d_engine::packs::INDEX_FILE).display()))
+        text(format!("Shared {} {} (id {}) as {} ({size} bytes), listed in {}. Add the folder as a source (pack_source_add) to install from it.", manifest.title, manifest.version, manifest.id, file.display(), folder.join(rustpg_engine::packs::INDEX_FILE).display()))
     }
 
     pub(crate) fn mcp_pack_source_add(&mut self, p: PackSourceParams) -> Result<Reply, String> {
@@ -203,7 +203,7 @@ impl Workspace {
         self.mcp_writable()?;
         let installed = self.installed_packs();
         let pack = installed.iter().find(|i| i.manifest.id == p.pack).ok_or_else(|| format!("no pack \"{}\" is installed (pack_list shows them)", p.pack))?;
-        let holds: Vec<AssetRef> = pack.assets.iter().filter_map(|(k, id)| Some((rustpg2d_engine::refactor::RefKind::parse(k)?, id.clone()))).collect();
+        let holds: Vec<AssetRef> = pack.assets.iter().filter_map(|(k, id)| Some((rustpg_engine::refactor::RefKind::parse(k)?, id.clone()))).collect();
         let assets = match &p.assets {
             Some(list) if !list.is_empty() => {
                 let wanted = asset_refs(list)?;

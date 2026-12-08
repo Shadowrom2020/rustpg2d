@@ -4,9 +4,9 @@
 
 use std::path::Path;
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::gfx;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, Scratch};
 
@@ -50,7 +50,7 @@ fn the_example_draws_without_a_window() {
     example_copy(&tmp.join("proj"));
 
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
-    rustpg2d_engine::srd::dice::seed(1);
+    rustpg_engine::srd::dice::seed(1);
     let start = StartOptions { map: Some("house".into()), spawn: Some("start".into()), title: false, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
     for _ in 0..90 {
@@ -71,11 +71,11 @@ fn the_example_draws_without_a_window() {
         rgba.extend_from_slice(&shot.bytes[y * w * 4..(y + 1) * w * 4]);
     }
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/house.png");
-    if std::env::var("RUSTPG2D_BLESS").is_ok_and(|v| v == "1") {
-        std::fs::write(&golden, rustpg2d_engine::imageio::Rgba { w: w as u32, h: h as u32, px: rgba.clone() }.encode().unwrap()).expect("writing the kept picture");
+    if std::env::var("RUSTPG_BLESS").is_ok_and(|v| v == "1") {
+        std::fs::write(&golden, rustpg_engine::imageio::Rgba { w: w as u32, h: h as u32, px: rgba.clone() }.encode().unwrap()).expect("writing the kept picture");
         eprintln!("wrote {}", golden.display());
     }
-    let kept = rustpg2d_engine::imageio::Rgba::decode(&std::fs::read(&golden).expect("tests/golden/house.png (RUSTPG2D_BLESS=1 writes it)")).expect("a PNG");
+    let kept = rustpg_engine::imageio::Rgba::decode(&std::fs::read(&golden).expect("tests/golden/house.png (RUSTPG_BLESS=1 writes it)")).expect("a PNG");
     assert_eq!((kept.w as usize, kept.h as usize), (w, h));
     // Graphics cards round edges differently, and the software renderer filters a little
     // differently (the minimap's ink most): a little may be off, a changed HUD or figure, a broken
@@ -90,7 +90,7 @@ fn the_example_draws_without_a_window() {
     }
     if !failed.is_empty() {
         let actual = tmp.join("house.png");
-        if let Ok(png) = (rustpg2d_engine::imageio::Rgba { w: w as u32, h: h as u32, px: rgba }).encode() {
+        if let Ok(png) = (rustpg_engine::imageio::Rgba { w: w as u32, h: h as u32, px: rgba }).encode() {
             let _ = std::fs::write(&actual, png);
         }
         panic!("the picture differs from tests/golden/house.png: {} (this run's picture: {})", failed.join("; "), actual.display());
@@ -113,16 +113,16 @@ fn the_example_draws_without_a_window() {
     // part): a standing person, taller than wide; the cell is cut to what is drawn (the frame's
     // clear room around a person isn't kept in its picture), so the figure fills most of it.
     {
-        use rustpg2d_engine::render::model::{Gear, PoseReq};
+        use rustpg_engine::render::model::{Gear, PoseReq};
         let hero = game.project.db.character(&game.project.config.player).expect("the player's character").appearance.clone();
         let models = &game.assets.models;
         let look = models.look_of(&hero);
-        let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: false, facing: rustpg2d_engine::entity::Facing::Down, turn: 0, bust: false };
+        let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: false, facing: rustpg_engine::entity::Facing::Down, turn: 0, bust: false };
         gfx::begin_frame();
         models.begin_frame();
         // (The game's figures are live: the pose's picture as the editor asks for one, drawn by
         // the scene's pass into a picture of its own.)
-        let cell = models.picture(&game.project.db, &req, rustpg2d_engine::render::model::PX).expect("the hero's pose");
+        let cell = models.picture(&game.project.db, &req, rustpg_engine::render::model::PX).expect("the hero's pose");
         let (page, uv, _) = models.cell_texture(&cell).expect("the pose's picture");
         gfx::end_frame();
         let (cw, ch) = (uv.w * page.width(), uv.h * page.height());

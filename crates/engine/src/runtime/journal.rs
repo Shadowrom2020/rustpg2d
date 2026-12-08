@@ -551,7 +551,7 @@ impl Game {
         } else {
             "{key:up}/{key:down} or click: select   {key:next_tab}: next tab   {key:journal} / {key:cancel}: close"
         };
-        super::glyphs::draw_hint_in(hint, r.x + LIST_X + 4.0, r.bottom() - 26.0, 15.0, r.w - 2.0 * LIST_X - 8.0, alpha(inks.ink, 0.7));
+        super::hints::draw_hint_in(hint, r.x + LIST_X + 4.0, r.bottom() - 26.0, 15.0, r.w - 2.0 * LIST_X - 8.0, alpha(inks.ink, 0.7));
     }
 
     pub(super) fn draw_journal(&self) {

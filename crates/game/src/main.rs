@@ -1,8 +1,8 @@
-//! R(ust)PG2D game runner.
+//! R(ust)PG game runner.
 // No console window on Windows (output goes to the terminal it was started from, if any).
 #![cfg_attr(windows, windows_subsystem = "windows")]
 //!
-//! Usage: rustpg2d-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--dev] [--lang CODE]
+//! Usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--dev] [--lang CODE]
 //!
 //! Without PROJECT_DIR a released game runs the project in `data/` next to the executable
 //! (saves in `~/.local/share/<game>/saves`); otherwise `example_project` is used.
@@ -11,9 +11,9 @@ use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 use gfx::prelude::*;
-use rustpg2d_engine::project::{Project, ProjectConfig};
-use rustpg2d_engine::release;
-use rustpg2d_engine::runtime::{Game, StartOptions};
+use rustpg_engine::project::{Project, ProjectConfig};
+use rustpg_engine::release;
+use rustpg_engine::runtime::{Game, StartOptions};
 
 /// Output of automated runs and errors: the terminal, or the browser console in the web game.
 macro_rules! say {
@@ -75,7 +75,7 @@ fn parse_args() -> Result<(PathBuf, StartOptions)> {
                 start.pos = Some(vec2(x.trim().parse()?, y.trim().parse()?));
             }
             "-h" | "--help" => {
-                println!("usage: rustpg2d-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]");
+                println!("usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]");
                 std::process::exit(0);
             }
             s if s.starts_with('-') => bail!("unknown option {s}"),
@@ -96,13 +96,13 @@ fn preloaded(root: &std::path::Path) -> Option<Project> {
 }
 
 fn window_conf() -> gfx::conf::Conf {
-    // (`RUSTPG2D_PERF`: the loading report counts from here.)
-    rustpg2d_engine::perf::start();
+    // (`RUSTPG_PERF`: the loading report counts from here.)
+    rustpg_engine::perf::start();
     // The engine build stays readable in the binary: the editor's exports check it.
-    std::hint::black_box(rustpg2d_engine::ENGINE_BUILD_TAG);
-    rustpg2d_engine::desktop::startup("The game");
+    std::hint::black_box(rustpg_engine::ENGINE_BUILD_TAG);
+    rustpg_engine::desktop::startup("The game");
     if std::env::args().any(|a| a == "--engine-build") {
-        println!("{}", rustpg2d_engine::ENGINE_BUILD);
+        println!("{}", rustpg_engine::ENGINE_BUILD);
         std::process::exit(0);
     }
     // The window is titled with the game's name.
@@ -112,28 +112,28 @@ fn window_conf() -> gfx::conf::Conf {
         .and_then(|s| ron::from_str::<ProjectConfig>(&s).ok())
         .map(|c| c.name)
         .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| "R(ust)PG2D".to_owned());
-    // The window icon: the player character, else R(ust)PG2D's emblem. The project read here
+        .unwrap_or_else(|| "R(ust)PG".to_owned());
+    // The window icon: the player character, else R(ust)PG's emblem. The project read here
     // is handed to `main` (it used to be loaded twice).
     // (A project of a version before 0.35 is refused in `game_main`, not read here.)
-    let mut watch = rustpg2d_engine::perf::Watch::start();
-    let project = if rustpg2d_engine::project::made_before_035(&root) { None } else { Project::load(&root).ok() };
+    let mut watch = rustpg_engine::perf::Watch::start();
+    let project = if rustpg_engine::project::made_before_035(&root) { None } else { Project::load(&root).ok() };
     if let Some(p) = &project {
         watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.sheets.len()));
     }
-    let icon = project.as_ref().and_then(rustpg2d_engine::icon::hero_icon).unwrap_or_else(rustpg2d_engine::icon::emblem);
+    let icon = project.as_ref().and_then(rustpg_engine::icon::hero_icon).unwrap_or_else(rustpg_engine::icon::emblem);
     watch.step("load", "window_icon", "");
     if let Some(p) = project {
         *PRELOADED.lock().unwrap_or_else(|e| e.into_inner()) = Some((root.clone(), p));
     }
     gfx::conf::Conf {
         window_title: title,
-        icon: Some(rustpg2d_engine::icon::window_icon(&icon)),
+        icon: Some(rustpg_engine::icon::window_icon(&icon)),
         window_width: 1280,
         window_height: 720,
         default_filter_mode: FilterMode::Linear,
-        // `RUSTPG2D_VSYNC=0`: frames as fast as they come (measuring).
-        vsync: std::env::var("RUSTPG2D_VSYNC").map_or(true, |v| v != "0"),
+        // `RUSTPG_VSYNC=0`: frames as fast as they come (measuring).
+        vsync: std::env::var("RUSTPG_VSYNC").map_or(true, |v| v != "0"),
         ..Default::default()
     }
 }
@@ -145,8 +145,8 @@ async fn web_mount() -> Result<()> {
     loading_screen("Loading...", None);
     next_frame().await;
     let pack = load_file("data.pack").await.map_err(|e| anyhow::anyhow!("data.pack: {e}"))?;
-    let files: Vec<(String, Vec<u8>)> = rustpg2d_engine::release::read_web_pack(&pack)?;
-    rustpg2d_engine::sys::web::mount(files.into_iter().map(|(k, v)| (format!("data/{k}"), v)).collect());
+    let files: Vec<(String, Vec<u8>)> = rustpg_engine::release::read_web_pack(&pack)?;
+    rustpg_engine::sys::web::mount(files.into_iter().map(|(k, v)| (format!("data/{k}"), v)).collect());
     Ok(())
 }
 
@@ -182,27 +182,27 @@ async fn web_failed(e: anyhow::Error) {
 
 fn main() {
     let conf = window_conf();
-    // `RUSTPG2D_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
+    // `RUSTPG_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
     // runs that need a screen of a given size whatever the desktop is: `shot` at 3840 x 2160).
     #[cfg(not(target_arch = "wasm32"))]
-    if let Some((w, h)) = std::env::var("RUSTPG2D_OFFSCREEN").ok().and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)))) {
+    if let Some((w, h)) = std::env::var("RUSTPG_OFFSCREEN").ok().and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)))) {
         if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
-            rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));
+            rustpg_engine::desktop::fatal("The game", &format!("{e}"));
         }
         return;
     }
     // No graphics adapter (or only a software renderer): a message instead of a window.
     if let Err(e) = gfx::window::run(conf, game_main()) {
-        rustpg2d_engine::desktop::fatal("The game", &format!("{e}"));
+        rustpg_engine::desktop::fatal("The game", &format!("{e}"));
     }
 }
 
 async fn game_main() {
     // (The window and the graphics device were made since `window_conf`.)
-    rustpg2d_engine::perf::say(&format!("load window_ready ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
-    // `RUSTPG2D_FIXED_STEP=0.0166…`: every frame takes that long whatever the real clock says, so a
+    rustpg_engine::perf::say(&format!("load window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
+    // `RUSTPG_FIXED_STEP=0.0166…`: every frame takes that long whatever the real clock says, so a
     // scripted run draws the same frames every time (picture comparisons).
-    if let Some(step) = std::env::var("RUSTPG2D_FIXED_STEP").ok().and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0) {
+    if let Some(step) = std::env::var("RUSTPG_FIXED_STEP").ok().and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0) {
         gfx::time::set_fixed_step(Some(step));
     }
     #[cfg(target_arch = "wasm32")]
@@ -210,18 +210,18 @@ async fn game_main() {
         std::panic::set_hook(Box::new(|info| {
             gfx::logging::error!("{info}");
         }));
-        let mut watch = rustpg2d_engine::perf::Watch::start();
+        let mut watch = rustpg_engine::perf::Watch::start();
         if let Err(e) = web_mount().await {
             return web_failed(e).await;
         }
         watch.step("load", "web_pack", "");
     }
     let project = parse_args().and_then(|(root, start)| {
-        rustpg2d_engine::project::refuse_before_035(&root)?;
+        rustpg_engine::project::refuse_before_035(&root)?;
         let p = match preloaded(&root) {
             Some(p) => p,
             None => {
-                let mut watch = rustpg2d_engine::perf::Watch::start();
+                let mut watch = rustpg_engine::perf::Watch::start();
                 let p = Project::load(&root).with_context(|| format!("loading project {}", root.display()))?;
                 watch.step("load", "project_read", &format!("maps={} models={} items={}", p.list_maps().len(), p.db.models.len(), p.db.items.len()));
                 p
@@ -232,9 +232,9 @@ async fn game_main() {
     // The web game: sounds decode asynchronously in the browser; load them before the game.
     #[cfg(target_arch = "wasm32")]
     if let Ok((p, _)) = &project {
-        let mut watch = rustpg2d_engine::perf::Watch::start();
+        let mut watch = rustpg_engine::perf::Watch::start();
         let mut shown = 0.0;
-        rustpg2d_engine::audio::preload(p, |done, total| {
+        rustpg_engine::audio::preload(p, |done, total| {
             shown = done as f32 / total.max(1) as f32;
             loading_screen("Loading sounds...", Some(shown));
         })
@@ -251,7 +251,7 @@ async fn game_main() {
         // A released game may live in a read-only folder: keep saves in the user's data folder.
         if root_arg().is_none() && default_root().1 {
             if let Some(dir) = release::user_saves_dir(&project.config.name) {
-                rustpg2d_engine::project::set_saves_dir(dir);
+                rustpg_engine::project::set_saves_dir(dir);
             }
         }
         Game::new(project, start)
@@ -262,31 +262,31 @@ async fn game_main() {
             #[cfg(target_arch = "wasm32")]
             return web_failed(e).await;
             #[cfg(not(target_arch = "wasm32"))]
-            rustpg2d_engine::desktop::fatal("The game", &format!("{e:#}"))
+            rustpg_engine::desktop::fatal("The game", &format!("{e:#}"))
         }
     };
     // Debug aids:
-    //   RUSTPG2D_SHOT=out.png        screenshot after ~1s, then exit
-    //   RUSTPG2D_AUTOPLAY="hold right 2; press e; wait 1; shot a.png; status; quit"
+    //   RUSTPG_SHOT=out.png        screenshot after ~1s, then exit
+    //   RUSTPG_AUTOPLAY="hold right 2; press e; wait 1; shot a.png; status; quit"
     //   the web game: index.html?autoplay=wait 2; status (output in the browser console)
     #[cfg(target_arch = "wasm32")]
-    // (`?perf=1&autoplay=…`: the loading report too, `rustpg2d_engine::perf`.)
+    // (`?perf=1&autoplay=…`: the loading report too, `rustpg_engine::perf`.)
     let web_script = {
-        let q = rustpg2d_engine::sys::web::query();
+        let q = rustpg_engine::sys::web::query();
         q.strip_prefix("perf=1&").unwrap_or(&q).strip_prefix("autoplay=").map(str::to_string).ok_or(std::env::VarError::NotPresent)
     };
     #[cfg(not(target_arch = "wasm32"))]
     let web_script: Result<String, std::env::VarError> = Err(std::env::VarError::NotPresent);
-    let mut auto = match (std::env::var("RUSTPG2D_AUTOPLAY").or(web_script), std::env::var("RUSTPG2D_SHOT")) {
+    let mut auto = match (std::env::var("RUSTPG_AUTOPLAY").or(web_script), std::env::var("RUSTPG_SHOT")) {
         (Ok(script), _) => Some(Autoplay::parse(&script)),
         (_, Ok(path)) => Some(Autoplay::parse(&format!("wait 1; shot {path}; quit"))),
         _ => None,
     };
     // The window's close button asks whether to save first (see Game::request_close).
     prevent_quit();
-    // (`RUSTPG2D_PERF`: the first frames, each its own work and the wait for the next one.)
+    // (`RUSTPG_PERF`: the first frames, each its own work and the wait for the next one.)
     let mut frames = 0u32;
-    rustpg2d_engine::perf::say(&format!("load loop_start ms={:.1}", rustpg2d_engine::perf::since_start_ms()));
+    rustpg_engine::perf::say(&format!("load loop_start ms={:.1}", rustpg_engine::perf::since_start_ms()));
     loop {
         if let Some(a) = &mut auto {
             if !a.step(&game) {
@@ -314,13 +314,13 @@ async fn game_main() {
             }
             for (cmd, id) in std::mem::take(&mut a.skill_cmds) {
                 match cmd.as_str() {
-                    "seed" => rustpg2d_engine::srd::dice::seed(id.trim().parse().unwrap_or(1)),
+                    "seed" => rustpg_engine::srd::dice::seed(id.trim().parse().unwrap_or(1)),
                     "call" => game.run_script(&id),
                     // encounters always|never|rolled: encounters on the way of a world map's journeys
                     "encounters" => game.set_road_encounters(match id.as_str() {
-                        "always" => rustpg2d_engine::runtime::RoadEncounters::Always,
-                        "never" => rustpg2d_engine::runtime::RoadEncounters::Never,
-                        _ => rustpg2d_engine::runtime::RoadEncounters::Rolled,
+                        "always" => rustpg_engine::runtime::RoadEncounters::Always,
+                        "never" => rustpg_engine::runtime::RoadEncounters::Never,
+                        _ => rustpg_engine::runtime::RoadEncounters::Rolled,
                     }),
                     "crit" => game.set_crit_mode(match id.as_str() {
                         "always" => Some(true),
@@ -343,7 +343,7 @@ async fn game_main() {
         if is_quit_requested() {
             game.request_close();
         }
-        let mut watch = rustpg2d_engine::perf::Watch::start();
+        let mut watch = rustpg_engine::perf::Watch::start();
         game.frame();
         let work = watch.lap();
         if game.wants_quit() {
@@ -353,8 +353,8 @@ async fn game_main() {
             save_shot(&path);
         }
         next_frame().await;
-        if frames < 5 && rustpg2d_engine::perf::on() {
-            rustpg2d_engine::perf::say(&format!("load frame={frames} work_ms={work:.1} present_ms={:.1}", watch.lap()));
+        if frames < 5 && rustpg_engine::perf::on() {
+            rustpg_engine::perf::say(&format!("load frame={frames} work_ms={work:.1} present_ms={:.1}", watch.lap()));
         }
         frames += 1;
     }
@@ -369,12 +369,10 @@ struct Autoplay {
     held: Vec<KeyCode>,
     /// Keys held down across commands (`keydown` / `keyup`).
     sticky: Vec<KeyCode>,
-    /// Gamepad buttons held by `padhold`.
-    held_pad: Vec<rustpg2d_engine::runtime::input::Pad>,
     /// Screenshot to take after the next frame is drawn.
     shot: Option<String>,
     mouse: Option<Vec2>,
-    mouse_frames: std::collections::VecDeque<rustpg2d_engine::runtime::input::MouseInject>,
+    mouse_frames: std::collections::VecDeque<rustpg_engine::runtime::input::MouseInject>,
     /// Mouse buttons held down by `rhold` until its time is up.
     mouse_held: Vec<MouseButton>,
     /// Simulates the window's close button.
@@ -405,7 +403,7 @@ const FADE_PATIENCE: f32 = 1.0;
 /// (`press KEY now` doesn't wait: what a player does during the fade, e.g. F5 right after F9.)
 fn taps(cmd: &[String]) -> bool {
     let now = cmd.first().is_some_and(|c| c == "press") && cmd.get(2).is_some_and(|w| w == "now");
-    !now && matches!(cmd.first().map(String::as_str), Some("press" | "pad" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
+    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "rclickpx" | "clickenemy" | "talkto"))
 }
 
 /// A point given in screen pixels (a `shot`'s) as the game's pointer has it: in the interface's
@@ -434,12 +432,12 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), held_pad: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
     fn step(&mut self, game: &Game) -> bool {
-        use rustpg2d_engine::runtime::input::{inject, inject_mouse, inject_pad, key_from_name, MouseInject, Pad};
+        use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
         // Queued mouse frames (clicks, drags) play one per frame; afterwards the cursor rests.
         if let Some(f) = self.mouse_frames.pop_front() {
             self.mouse = Some(f.pos);
@@ -477,18 +475,15 @@ impl Autoplay {
         if self.timer > 0.0 {
             self.timer -= get_frame_time();
             inject(&[self.held.as_slice(), self.sticky.as_slice()].concat(), &[]);
-            inject_pad(&self.held_pad, &[]);
             return true;
         }
         self.held.clear();
-        self.held_pad.clear();
         if !self.mouse_held.is_empty() {
             let released = std::mem::take(&mut self.mouse_held);
             self.mouse_frames.push_back(MouseInject { pos: self.mouse.unwrap_or_default(), released, ..Default::default() });
             return true;
         }
         inject(&self.sticky, &[]);
-        inject_pad(&[], &[]);
         if self.cmds.front().is_some_and(|c| taps(c)) && fade_holds(&mut self.fade_wait, game.fading(), get_frame_time()) {
             return true;
         }
@@ -524,24 +519,6 @@ impl Autoplay {
                     inject(&down, &keys); // held too, so "shift+g" works
                     // Let one frame consume the press, then idle a little.
                     self.timer = 0.1;
-                    return true;
-                }
-                // pad BUTTON[+BUTTON]: press gamepad buttons (a b x y lb rb lt rt select start ls rs
-                // up down left right) · padhold BUTTON SECS: hold them
-                "pad" | "padhold" => {
-                    let buttons: Vec<Pad> = arg(1).split('+').filter_map(Pad::from_name).collect();
-                    if buttons.is_empty() {
-                        say!("[autoplay] pad: unknown button '{}'", arg(1));
-                        continue;
-                    }
-                    if arg(0) == "pad" {
-                        inject_pad(&buttons, &buttons);
-                        self.timer = 0.1;
-                    } else {
-                        inject_pad(&buttons, &[]);
-                        self.timer = secs(2);
-                        self.held_pad = buttons;
-                    }
                     return true;
                 }
                 // click X Y [right]: mouse click on a tile (tile coordinates)
@@ -727,7 +704,7 @@ impl Autoplay {
                 }
                 // type TEXT: typed characters (rest of the command, spaces kept)
                 "type" => {
-                    rustpg2d_engine::runtime::input::inject_text(&cmd[1..].join(" "));
+                    rustpg_engine::runtime::input::inject_text(&cmd[1..].join(" "));
                 }
                 "wait" => {
                     self.timer = secs(1);
@@ -799,14 +776,14 @@ fn save_shot(path: &str) {
     #[cfg(target_arch = "wasm32")]
     {
         let (w, h) = (shot.width as u32, shot.height as u32);
-        let mut img = rustpg2d_engine::imageio::Rgba::new(w, h);
+        let mut img = rustpg_engine::imageio::Rgba::new(w, h);
         // (Screen data comes bottom row first.)
         for y in 0..h {
             let src = ((h - 1 - y) * w * 4) as usize;
             img.px[(y * w * 4) as usize..((y + 1) * w * 4) as usize].copy_from_slice(&shot.bytes[src..src + (w * 4) as usize]);
         }
         match img.encode() {
-            Ok(png) => say!("[shot] {path} data:image/png;base64,{}", rustpg2d_engine::sys::base64(&png)),
+            Ok(png) => say!("[shot] {path} data:image/png;base64,{}", rustpg_engine::sys::base64(&png)),
             Err(e) => say!("[shot] {path} failed: {e}"),
         }
     }

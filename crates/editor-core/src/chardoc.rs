@@ -4,10 +4,10 @@
 //! it drops. The character workshop shows these as sections with links to where each is
 //! changed: the form's section below, or the map where it stands.
 
-use rustpg2d_engine::defs::CharacterDef;
-use rustpg2d_engine::entity::EntityKind;
-use rustpg2d_engine::events::Trigger;
-use rustpg2d_engine::map::Map;
+use rustpg_engine::defs::CharacterDef;
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::events::Trigger;
+use rustpg_engine::map::Map;
 
 use crate::words::count_of;
 use crate::Workspace;
@@ -45,7 +45,7 @@ pub struct CharacterDoc {
 
 /// What a trigger does, in words.
 fn event_words(t: &Trigger) -> String {
-    let none = |_: rustpg2d_engine::refactor::RefKind, _: &str| None;
+    let none = |_: rustpg_engine::refactor::RefKind, _: &str| None;
     let when = crate::events::trigger_summary(&serde_json::to_value(&t.on).unwrap_or_default(), &none);
     format!("When {when}: {}", count_of(t.actions.len(), "action"))
 }
@@ -170,7 +170,7 @@ mod tests {
         // With the creator off, a class on the hero is the hero's at a new game.
         ws.project.config.creation.enabled = false;
         let player = ws.project.config.player.clone();
-        ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().class = Some(rustpg2d_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
+        ws.project.db.characters.iter_mut().find(|c| c.id == player).unwrap().class = Some(rustpg_engine::classes::HeroClass { class: "wizard".into(), ..Default::default() });
         let hero = ws.character_doc(&player).unwrap();
         assert!(hero.rules[0].contains("creator is off") && hero.rules[0].contains(PLAYER_TAKEN) && hero.rules[0].contains(PLAYER_LEFT_OUT), "{:?}", hero.rules);
         assert!(PLAYER_LEFT_OUT.contains("armour class") && PLAYER_TAKEN.contains("hit points"));

@@ -5,8 +5,8 @@
 
 use eframe::egui;
 use editor_core::Workspace;
-use rustpg2d_engine::skills::{Shape, SpellDef, SpellRange};
-use rustpg2d_engine::srd::combat::FEET_PER_TILE;
+use rustpg_engine::skills::{Shape, SpellDef, SpellRange};
+use rustpg_engine::srd::combat::FEET_PER_TILE;
 
 /// The drawing's largest tile, in points (wide; a diamond is half as high).
 const MAX_TILE: f32 = 40.0;
@@ -187,7 +187,7 @@ impl SpellStage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustpg2d_engine::skills::Area;
+    use rustpg_engine::skills::Area;
 
     fn spell(range: SpellRange, shape: Shape, feet: u32) -> SpellDef {
         let mut d = SpellDef::new("s", "S", "", Default::default());
@@ -237,16 +237,16 @@ mod tests {
 
     #[test]
     fn the_script_aims_and_says_what_is_covered() {
-        let dir = std::env::temp_dir().join(format!("rustpg2d-spellshop-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-spellshop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         editor_core::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
-        ws.new_def(rustpg2d_engine::refactor::RefKind::Spell, "cone").unwrap();
-        let mut v = ws.def_value(rustpg2d_engine::refactor::RefKind::Spell, "cone").unwrap();
+        ws.new_def(rustpg_engine::refactor::RefKind::Spell, "cone").unwrap();
+        let mut v = ws.def_value(rustpg_engine::refactor::RefKind::Spell, "cone").unwrap();
         v["range"] = serde_json::json!("Caster");
         v["area"] = serde_json::json!({"shape": "Cone", "feet": 15});
-        ws.set_def_value(rustpg2d_engine::refactor::RefKind::Spell, "cone", v).unwrap();
+        ws.set_def_value(rustpg_engine::refactor::RefKind::Spell, "cone", v).unwrap();
         let mut stage = SpellStage::default();
         assert_eq!(stage.status(&ws, "cone"), "cone shape=cone size=15ft range=self tiles=11 aim=1,0");
         stage.word(&mut ws, "cone", &["aim".into(), "0".into(), "-1".into()]).unwrap();

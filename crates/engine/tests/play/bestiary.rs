@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rustpg2d_engine::gfx;
-use rustpg2d_engine::gfx::prelude::*;
-use rustpg2d_engine::project::Project;
-use rustpg2d_engine::render::model::{Gear, Models};
-use rustpg2d_engine::render::sketch;
+use rustpg_engine::gfx;
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::render::model::{Gear, Models};
+use rustpg_engine::render::sketch;
 
 #[test]
 fn every_creature_of_the_starter_library_fits_its_frame() {
@@ -20,10 +20,10 @@ fn every_creature_of_the_starter_library_fits_its_frame() {
     let db = &project.db;
     let read = |rel: &str| std::fs::read(root.join(rel));
     let models = Models::load(db, &read);
-    let out = std::env::var("RUSTPG2D_SKETCHES").ok();
-    let only: Option<Vec<String>> = std::env::var("RUSTPG2D_SKETCH_ONLY").ok().map(|s| s.split(',').map(str::to_string).collect());
+    let out = std::env::var("RUSTPG_SKETCHES").ok();
+    let only: Option<Vec<String>> = std::env::var("RUSTPG_SKETCH_ONLY").ok().map(|s| s.split(',').map(str::to_string).collect());
     // One sketch per model and what it holds (the colours don't change the pose's bounds).
-    let mut todo: BTreeMap<String, &rustpg2d_engine::defs::CharacterDef> = BTreeMap::new();
+    let mut todo: BTreeMap<String, &rustpg_engine::defs::CharacterDef> = BTreeMap::new();
     for d in &db.characters {
         if !d.appearance.has_look() || only.as_ref().is_some_and(|o| !o.contains(&d.id)) {
             continue;
@@ -68,7 +68,7 @@ fn every_creature_of_the_starter_library_fits_its_frame() {
                     px.extend_from_slice(&[mix(238.0, 52.0), mix(228.0, 36.0), mix(202.0, 24.0), 255]);
                 }
             }
-            let png = rustpg2d_engine::imageio::Rgba { w, h, px }.encode().unwrap();
+            let png = rustpg_engine::imageio::Rgba { w, h, px }.encode().unwrap();
             std::fs::write(format!("{dir}/{}.png", d.id), png).unwrap();
         }
     }

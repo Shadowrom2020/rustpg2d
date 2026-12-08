@@ -3611,4 +3611,25 @@
         frame_h: 184,
         scale: 2,
     ),
+    (
+        id: "block_plaster_panel_3",
+        image: "sprites/interiors/block_plaster_panel_3.png",
+        frame_w: 256,
+        frame_h: 384,
+        scale: 8,
+    ),
+    (
+        id: "block_grey_stone_wall_3",
+        image: "sprites/interiors/block_grey_stone_wall_3.png",
+        frame_w: 256,
+        frame_h: 384,
+        scale: 8,
+    ),
+    (
+        id: "block_timber_frame_2",
+        image: "sprites/interiors/block_timber_frame_2.png",
+        frame_w: 256,
+        frame_h: 384,
+        scale: 8,
+    ),
 ]

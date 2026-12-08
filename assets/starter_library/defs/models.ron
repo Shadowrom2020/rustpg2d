@@ -1974,6 +1974,289 @@
             ),
             (
                 anim: "idle",
+                clip: "Idle_11",
+                fps: 8.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hit_Reaction_1",
+                fps: 12.0,
+            ),
+            (
+                anim: "sit",
+                clip: "Chair_Sit_Idle_M",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "sneak",
+                clip: "Sneaky_Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "craft",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "chop",
+                clip: "Axe_Breathe_and_Look_Around",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_1h",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_2h",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_thrust",
+                clip: "Thrust_Slash",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_bow",
+                clip: "Draw_and_Shoot_from_Back",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_cast",
+                clip: "Right_Jab_from_Guard",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_unarmed",
+                clip: "Right_Jab_from_Guard",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle_1h",
+                clip: "Axe_Breathe_and_Look_Around",
+                fps: 8.0,
+            ),
+            (
+                anim: "idle_2h",
+                clip: "Axe_Breathe_and_Look_Around",
+                fps: 8.0,
+            ),
+            (
+                anim: "block_shield",
+                clip: "Sword_Parry_Backward_1",
+                fps: 12.0,
+            ),
+            (
+                anim: "block_weapon",
+                clip: "Sword_Parry",
+                fps: 12.0,
+            ),
+            (
+                anim: "block_2h",
+                clip: "Sword_Parry",
+                fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
+            (
+                anim: "carry",
+                clip: "Carry",
+                fps: 8.0,
+            ),
+            (
+                anim: "walk_carry",
+                clip: "Walk_carry",
+                fps: 12.0,
+            ),
+            (
+                anim: "rest_spear",
+                clip: "Rest_spear",
+                fps: 8.0,
+            ),
+            (
+                anim: "walk_spear",
+                clip: "Walk_spear",
+                fps: 12.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
+            (
+                anim: "die",
+                clip: "Dead",
+                fps: 12.0,
+            ),
+        ],
+    ),
+    (
+        id: "ogre",
+        name: "Ogre",
+        file: "models/ogre.glb",
+        shared_clips: [
+            "models/kit_clips.glb",
+            "models/troll.glb",
+        ],
+        height: 43.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walking",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle_11",
+                fps: 8.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hit_Reaction_1",
+                fps: 12.0,
+            ),
+            (
+                anim: "sit",
+                clip: "Chair_Sit_Idle_M",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "sneak",
+                clip: "Sneaky_Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "craft",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "chop",
+                clip: "Axe_Breathe_and_Look_Around",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_1h",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_2h",
+                clip: "Heavy_Hammer_Swing",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_thrust",
+                clip: "Thrust_Slash",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_bow",
+                clip: "Draw_and_Shoot_from_Back",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_cast",
+                clip: "Right_Jab_from_Guard",
+                fps: 12.0,
+            ),
+            (
+                anim: "attack_unarmed",
+                clip: "Right_Jab_from_Guard",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle_1h",
+                clip: "Axe_Breathe_and_Look_Around",
+                fps: 8.0,
+            ),
+            (
+                anim: "idle_2h",
+                clip: "Axe_Breathe_and_Look_Around",
+                fps: 8.0,
+            ),
+            (
+                anim: "block_shield",
+                clip: "Sword_Parry_Backward_1",
+                fps: 12.0,
+            ),
+            (
+                anim: "block_weapon",
+                clip: "Sword_Parry",
+                fps: 12.0,
+            ),
+            (
+                anim: "block_2h",
+                clip: "Sword_Parry",
+                fps: 12.0,
+            ),
+            (
+                anim: "read",
+                clip: "Read",
+                fps: 8.0,
+            ),
+            (
+                anim: "carry",
+                clip: "Carry",
+                fps: 8.0,
+            ),
+            (
+                anim: "walk_carry",
+                clip: "Walk_carry",
+                fps: 12.0,
+            ),
+            (
+                anim: "rest_spear",
+                clip: "Rest_spear",
+                fps: 8.0,
+            ),
+            (
+                anim: "walk_spear",
+                clip: "Walk_spear",
+                fps: 12.0,
+            ),
+            (
+                anim: "sweep",
+                clip: "Sweep_large_m",
+                fps: 20.0,
+            ),
+            (
+                anim: "die",
+                clip: "Dead",
+                fps: 12.0,
+            ),
+        ],
+    ),
+    (
+        id: "brute",
+        name: "Brute",
+        file: "models/brute.glb",
+        shared_clips: [
+            "models/kit_clips.glb",
+        ],
+        height: 43.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walking",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
                 clip: "Idle_3",
                 fps: 8.0,
             ),
@@ -2105,7 +2388,7 @@
                     (224, 172, 132),
                     (165, 127, 97),
                 ],
-                default: Some((126, 160, 140)),
+                default: Some((196, 160, 104)),
             ),
         ],
         playable: true,
@@ -10842,7 +11125,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -10920,7 +11203,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -10998,7 +11281,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -11049,7 +11332,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -11127,7 +11410,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -11178,7 +11461,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -11784,7 +12067,7 @@
             slot: "hair",
             style: "hair_short",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -11848,7 +12131,7 @@
             slot: "hair",
             style: "hair_long",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -11912,7 +12195,7 @@
             slot: "hair",
             style: "hair_ponytail",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -11976,7 +12259,7 @@
             slot: "hair",
             style: "hair_bun",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -12040,7 +12323,7 @@
             slot: "hair",
             style: "hair_mohawk",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -12104,7 +12387,7 @@
             slot: "beard",
             style: "beard_short",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -12168,7 +12451,7 @@
             slot: "beard",
             style: "beard_long",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -12212,7 +12495,7 @@
             slot: "headwear",
             style: "helmet",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -12279,7 +12562,7 @@
             slot: "headwear",
             style: "hood",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -14875,7 +15158,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -14953,7 +15236,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -15030,7 +15313,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -15108,7 +15391,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -15167,7 +15450,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -15226,7 +15509,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -15639,7 +15922,7 @@
             slot: "headwear",
             style: "straw_hat",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -15693,7 +15976,7 @@
             slot: "headwear",
             style: "chef_hat",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -15765,7 +16048,7 @@
             slot: "headwear",
             style: "wizard_hat",
             fits: [
-                "troll",
+                "brute",
                 "skeleton",
                 "skeleton_f",
                 "giant",
@@ -23774,7 +24057,7 @@
     (
         id: "hezrou",
         name: "Hezrou",
-        file: "models/troll.glb",
+        file: "models/brute.glb",
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -23929,7 +24212,7 @@
     (
         id: "nalfeshnee",
         name: "Nalfeshnee",
-        file: "models/troll.glb",
+        file: "models/brute.glb",
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -25576,7 +25859,7 @@
     (
         id: "ogre_zombie",
         name: "Ogre zombie",
-        file: "models/troll.glb",
+        file: "models/brute.glb",
         shared_clips: [
             "models/kit_clips.glb",
         ],
@@ -29227,7 +29510,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",
@@ -29287,7 +29570,7 @@
             fits: [
                 "orc",
                 "dragonborn",
-                "troll",
+                "brute",
                 "giant",
                 "fiend",
                 "orc_chief",

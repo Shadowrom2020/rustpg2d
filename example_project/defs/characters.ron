@@ -5248,7 +5248,7 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "troll",
+            model: "ogre",
             size: 150,
         ),
         stats: Some((

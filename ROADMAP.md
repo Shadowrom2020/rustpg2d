@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, and the harbour as a port town with a ship to board: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, and interiors with four walls and their own light: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -820,6 +820,76 @@ items are added as the user names them.
   and back, with too little money, at the wrong hour and from a save made at sea; the
   town's loading and frame times; the German translation complete; the manual's chapter on
   travel and the example's tour updated.
+
+- [ ] Interiors: four walls and their own light — `feature/interiors`
+
+  **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
+  draw them complete with 4 walls (not obscuring the characters) and look into interior
+  lighting. The interior lighting shouldn't come from the sun, it should come from the lights
+  and windows in the building".
+
+  **Goal.** A room is a room: closed on all four sides, with the near walls never in the way
+  of who stands behind them, and lit by its lamps, its fire and its windows: warm pools of
+  light, dim corners, daylight falling in through the panes and gone at night.
+
+  **Today.** The example's interiors are built with their two far walls only (the near ones
+  would hide the room), and an interior map is lit *always bright* (`MapLighting`) or by the
+  scene's sun as outdoors, with its shadows; walls drawn as blocks are cut down to a stub
+  where they hide the hero (`iso::hides`, `Game::block_cuts`), nowhere else.
+
+  **Design.** The defaults are the session's proposal.
+  - **A look study first,** on the tavern, the smithy and a small house: today beside the
+    variants below, by day, at dusk and at night, with the hero behind a near wall and
+    with people on both sides of it. The user chooses the way near walls are shown and the
+    light's mood before the rooms are rebuilt.
+  - **Four walls:** every room is built closed. The two near walls (toward the viewer) are
+    shown so nothing is hidden; the study compares (a) near walls always low (a knee-high
+    course with the doors' and windows' frames marked on it), (b) near walls whole where
+    nobody and nothing of use stands behind, opened where they would hide the hero, a
+    companion, a character or what the pointer is over, (c) near walls as a fine outline
+    only. Doors and windows in near walls stay usable and readable; walls between two rooms
+    of one map behave the same, so the room the hero is in is the one seen into.
+  - **Light from inside:** an interior no longer takes the sun. Its light is (1) its light
+    sources (lamps, candles, a hearth, a forge: warm, flickering where they burn, off when
+    put out), with shadows from the nearest few; (2) its windows: by day each lets in
+    daylight of the hour and the weather as a soft pool on the floor and the wall opposite,
+    at dusk orange, at night moonlight or none, and nothing through closed shutters; (3) a
+    low fill so nothing is pitch black unless the creator wants it. A room without window
+    or lamp is dark. Which side a window is on comes from the building, not from a guess:
+    an interior knows where its outside is.
+  - **Seen from outside** nothing is lost: the lit windows of 0.36.2 and the buildings made
+    see-through keep working, and a lamp put out inside darkens its window outside.
+  - **Creators:** the Build tool makes closed rooms (walls on four sides, a door where the
+    portal is); a map's *Lighting* gains *Indoors* (lights and windows) beside bright, day
+    and night, and dark; a window prop says how much light it lets in; the map view shows
+    near walls as the game does, with a switch to see them whole. A check names a room with
+    no light at all.
+  - **The example and the library:** every interior of the example rebuilt closed and lit
+    (the tavern and its upper floor, the smithy with the forge's glow, the shop, the bakery's
+    oven, the chapel's stained glass, the houses, the mill, the wizard's tower, the cabin of
+    the ship); the starter library's room structures the same.
+
+  **Engine.** To confirm with the user in a short plan after the study: how near walls are
+  opened (an extension of the block cut to every wall piece and to whoever stands behind);
+  the *Indoors* lighting (window light as area lights from the window props, shadows for a
+  few lights, no sun pass); `MapLighting::Indoors` and a window's light on `PropDef`.
+  **Breaking:** the look of every interior; maps set to *always bright* stay so until
+  changed.
+
+  **Touch points.** `render/scene3d.rs`, `render/lighting.rs`, `render/iso.rs` (`hides`),
+  `runtime/lights.rs`, `map/mod.rs` (`MapLighting`), `defs.rs` + `schema.rs`, the editor's
+  Build tool and map view (`editor-core/src/build.rs`, `mapedit.rs`, `studio/src/scene.rs`),
+  `problems.rs`, the example's interior maps, the starter library's wall sets, windows and
+  room structures, the golden picture of the house (`tests/golden/house.png`, the map
+  view's and the house's tab: looked at, then blessed).
+
+  **Example.** All interiors, as above.
+
+  **Verify.** The study's rooms again as built, at four hours of the day and in rain; the
+  hero, a companion and a character behind each near wall, and a door and a window in one
+  used; a lamp put out and lit again, inside and seen from outside; a windowless cellar;
+  frame times of the tavern against today's on the card, on lavapipe and in the web game;
+  the editor's map view; the manual's chapters on building and on light.
 
 ## 0.42.0 — Learning
 

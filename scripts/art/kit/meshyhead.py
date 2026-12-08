@@ -53,6 +53,8 @@ REMESH = 0.0011                                          # the remesh's cell (mo
 # Every number below is in the squared reference's units (x sideways, y up, z forward), read off pictures of it with a grid
 # (`S`, `G`, `B`: the jaw line's points, see `jawline`), except `size` (the head's height, chin to crown, in model units: chosen per race,
 # see the report of the 0.40 heads), `lift` and `dz` (model units) and `widen` (a factor).
+# (`lift` for the small folk: on the small build the kit's chin sits 11 mm under the top of the clothes' collar; the Meshy heads, with
+# real chins, need the neck the others have, about 2 cm of it between the chin and the collar)
 MESHY = {
     "hero": dict(ref="meshy-heads/out/human/human_meshy.glb", build="medium", chin=-0.05, size=.26, widen=1.08, forms=True,
                  S=(.26, -.05), G=(.12, .03), B=(-.33, .28),
@@ -82,12 +84,12 @@ MESHY = {
                   eye=dict(c=(0.176, 0.452), a=0.078, top=0.022, low=0.02, slant=0.0, iris=0.024),
                   brow=dict(pts=[(0.08, 0.52), (0.17, 0.535), (0.26, 0.525)], w=0.03),
                   mouth=dict(pts=[(0.0, 0.124), (0.09, 0.126), (0.17, 0.12)], w=0.012, lip=0.03)),
-    "halfling": dict(ref="meshy-heads/out/halfling/halfling_meshy.glb", build="small", chin=-0.18, size=.215, widen=1.02, neckw=1.2, forms=True,
+    "halfling": dict(ref="meshy-heads/out/halfling/halfling_meshy.glb", build="small", lift=.03, chin=-0.18, size=.215, widen=1.02, neckw=1.2, forms=True,
                      S=(.29, -.18), G=(.14, -.09), B=(-.38, .12),
                      eye=dict(c=(0.183, 0.39), a=0.095, top=0.038, low=0.025, slant=0.0, iris=0.034),
                      brow=dict(pts=[(0.07, 0.50), (0.17, 0.53), (0.29, 0.49)], w=0.03),
                      mouth=dict(pts=[(0.0, 0.092), (0.08, 0.094), (0.15, 0.09)], w=0.011, lip=0.028)),
-    "gnome": dict(ref="meshy-heads/out/gnome/gnome_meshy.glb", build="small", chin=-0.274, size=.227, widen=1.02, neckw=1.2, forms=True,
+    "gnome": dict(ref="meshy-heads/out/gnome/gnome_meshy.glb", build="small", lift=.03, chin=-0.274, size=.227, widen=1.02, neckw=1.2, forms=True,
                   S=(.20, -.205), G=(.04, -.05), B=(-.43, .12), under=[(.47, -.275), (.36, -.235), (.26, -.195), (.16, -.155), (.09, -.11)],
                   eye=dict(c=(0.187, 0.415), a=0.088, top=0.033, low=0.03, slant=0.0, iris=0.032),
                   brow=dict(pts=[(0.09, 0.50), (0.18, 0.515), (0.27, 0.505)], w=0.026),
@@ -186,7 +188,8 @@ def face_spec_kit(job, to_kit):
     kit head's middle, v up from the kit's chin), the reference's landmarks carried to the model by `to_kit`."""
     pl = job["place"]
     n = job["hn"]
-    o = [pl["kit_x"] - n * F.V / 2, pl["kit_chin"]]
+    # (the map's rows count from the chin as placed: a lifted head's face would otherwise run off the map's top, brows first)
+    o = [pl["kit_x"] - n * F.V / 2, pl["kit_chin"] + job.get("lift", 0.0)]
 
     def cell(x, y):
         q = to_kit([x, y, 0.0])[0]

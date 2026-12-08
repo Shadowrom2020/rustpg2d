@@ -434,6 +434,18 @@ def main():
         if w_ > 1e-3:
             g.add([i], float(w_), "REPLACE")
     SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("fillet_it", 30), use_volume_preserve=True, use_normalized=True, vertex_group="join")
+    # the column under the fillet is the loft's (no reference surface is kept there): smoothed whole, so the facets of the loft's long
+    # strips leave no ridges, which a nod lights up as pleats down the nape
+    q = get_co(ob.data) / K
+    dq = line_y(q[:, 2]) - q[:, 1]
+    zc_, rw_, rd_ = (np.interp(q[:, 1], R_[:, 0], R_[:, c]) for c in (1, 2, 3))
+    rho = np.sqrt(((q[:, 0] - nk["x"]) / rw_) ** 2 + ((q[:, 2] - zc_) / rd_) ** 2)
+    wc = smoothstep(f * .8, f * 2, dq) * (1 - smoothstep(1.4, 1.9, rho))
+    g2 = ob.vertex_groups.new(name="column")
+    for i, w_ in enumerate(wc):
+        if w_ > 1e-3:
+            g2.add([i], float(w_), "REPLACE")
+    SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("column_it", 40), use_volume_preserve=True, use_normalized=True, vertex_group="column")
     mem(f"filleted {len(ob.data.vertices)}")
     SM.apply(ob, "SMOOTH", factor=.5, iterations=2)
     ob.vertex_groups.clear()

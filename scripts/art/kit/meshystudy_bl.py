@@ -630,8 +630,9 @@ def beard_mask(h, style, tusks=None):
             dt = min(np.linalg.norm(p - np.array(t)) for t in tusks)
             m *= smoothstep(.012, .02, dt)
         return m
-    azs = np.linspace(-1.95, 1.95, 72)
-    els = np.linspace(-1.35, .45, 48)
+    # (rays about 2 mm apart on the face: coarser, the mask's edges come out as stairs of the grid)
+    azs = np.linspace(-1.95, 1.95, 180)
+    els = np.linspace(-1.35, .45, 120)
     outer, inner = [], []
     bm = bmesh.new()
     for az in azs:

@@ -134,7 +134,7 @@ fi
 # a window, which the client starts itself on a scratch project, library and home in
 # $WORK/agent-build) and plays it through: crates/studio/examples/mcp_build.rs.
 if [ -x "$BIN/rustpg-editor" ] && [ -x "$BIN/examples/mcp_build" ]; then
-  if BIN="$BIN" timeout 600 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" > "$WORK/mcp_build.log" 2>&1; then
+  if BIN="$BIN" timeout 900 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" > "$WORK/mcp_build.log" 2>&1; then
     echo "PASS a game built from an empty project by the agent client, played through"
   else
     echo "FAIL a game built from an empty project by the agent client:"; grep -v '^PASS' "$WORK/mcp_build.log"; failed=$((failed + 1))

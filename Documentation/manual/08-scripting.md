@@ -521,7 +521,7 @@ fn shrine_blessing() {
 | `stop_following(target)` | The companion leaves: on its own map it stays where it is, elsewhere it goes back to where it is placed. *(queued)* |
 | `is_companion(name)` | Whether the character with that name follows the player. |
 | `companion_count()` | How many companions follow the player. |
-| `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (G): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
+| `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (B): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
 | `order_of(name)` | How a companion fights: `"attack"`, `"defend"` or `"passive"` (`""` if no companion has that name). |
 | `is_staying(name)` | Whether a companion was told to stay where it is. |
 | `open_companion(target)` | Opens a companion's window — its gear and bag next to the player's inventory — once the running event is over, e.g. after a dialog's "Let me see your gear". *(queued)* |
@@ -626,7 +626,7 @@ another one becomes part of it.
 | `cutscene(function)` | Plays a cut-scene: the timeline of that id, else a script function of that name. *(queued)* |
 | `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y`. *(queued, blocks until it arrives)* |
 | `approach(target, other)` | Walks a character up to another one, stopping a tile before it (along the longer axis); then both face each other. *(queued, blocks)* |
-| `place(target, x, y)` | Puts a character (`"player"` too) on tile `x`, `y` at once. Saved for NPCs. *(queued)* |
+| `place(target, x, y)` | Puts a character on tile `x`, `y` at once: `"player"`, `SELF`, a placed character's name, or a character definition's id (the first on the map of that definition: one placed without a name, as a spawner's, e.g. `place("giant-rat", 12, 8)`). Saved for NPCs. *(queued)* |
 | `camera_to(x, y)` | Pans the camera to tile `x`, `y` over a second (easing in and out) and waits. It stays there while the event or cut-scene runs, then glides back to the player; a map change returns it at once. *(queued)* |
 | `camera_to(x, y, options)` | Options `#{ seconds: 2, easing: "in_out", zoom: 2, wait: false }`: easing `linear`, `in`, `out` or `in_out`; zoom 1 = usual, 2 = twice as close (0.25 to 4); `wait: false` goes on at once, e.g. a pan while a title card shows. *(queued)* |
 | `camera_follow(target)` / `camera_follow(target, options)` | Pans to a character (`SELF`, a name) and follows it as it walks; the same options. *(queued)* |

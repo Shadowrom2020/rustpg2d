@@ -111,6 +111,16 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Companion orders on B:** the companions' orders menu opens with B by default (it was G, which is also
+  *Drop item* in the inventory, so the Controls page showed G twice; O, the first choice, is the *Quest
+  glance* plugin's key). A key the player bound in Options stays as it is.
+- **The Japanese Controls rows read evenly:** *Interact / confirm* showed as 「調べる /決定」 (the half-width
+  slash between spaces drawn lopsided among Japanese characters); it and the rows *Back / close*,
+  *Sneak (on / off)* and *Minimap (show / hide)* take the full-width slash 「調べる／決定」, as the
+  file's other Japanese texts do.
+- **`place` finds a character by its definition:** `place("giant-rat", 12, 8)` (a script's, the
+  developer console's) puts the first character of that definition on the map there when none is
+  named so, as a spawner's characters and others placed without a name are.
 - **Mouse and keyboard only:** games made with R(ust)PG2D are played with the mouse and the
   keyboard, as the computer role-playing games the engine is made for (the user's decision of
   2026-12-01); controllers, consoles and the Steam Deck are not supported. Every piece of gamepad
@@ -522,6 +532,24 @@ own, both are released as 0.40.0.
   The starter library's pack id stays `rustpg2d.starter` (it is stored in libraries).
 
 ### Development
+- **The web game ends on the autoplay's `quit`:** it finishes its saves, prints `[autoplay] quit` to the
+  browser's console, stops its loop and closes its window where the browser lets a page do that;
+  `package-smoke.sh`'s web check waits for that line.
+- **`mcp_build` holds out on a busy machine:** it waits for the editor's port three minutes (and says
+  at once when the editor ended), connects again while the server doesn't answer, asks the tools that
+  change nothing again when the editor was too busy, plays a play-test from the start again when it
+  printed too few status lines, gives the editor's calls ten minutes (`RUSTPG_MCP_TIMEOUT`) and the
+  editor an hour; the smoke run gives it 15 minutes.
+- **Long agent calls keep their session:** the agent server's sessions ended after five minutes without
+  a message, also while a call of theirs still ran, so `kit_build` broke off after about five minutes
+  with an empty reply (and a play-test of 300 s was at the edge). A session now lives as long as the
+  kit's build may take and ten minutes more. `scripts/art/kit/apply.py` says plainly when a reply is
+  empty or cut off (wait for the build, then run again with `--no-build`) instead of failing on JSON.
+- **A play test no longer flaky:** `shots::a_shot_turned_by_shield_flies_past` rolled its fight's start
+  with the clock's dice and on some starts the mage felled the hero before Shield came up; the
+  start is seeded now.
+- **The world map's paths, one more:** the play test `world_paths` plays a route event by plain chance
+  (50 %, seeded) that runs a common event alone: not on a seed that rolls none, once on one that does.
 - **The tests' temporary homes are swept:** a test binary removes the homes of test runs that
   ended (`rustpg2d-under-test-PID` in the temp folder, about 240 MB when a library was installed
   in one) when it makes its own; nothing removed them before, and a day of test runs filled a

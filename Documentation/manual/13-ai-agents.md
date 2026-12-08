@@ -250,7 +250,8 @@ mine* (saving later overwrites the file). The editor's own saves never trigger t
 - *the editor did not answer within 120 s*: the editor's main thread was busy or blocked (a
   modal dialog, a long reload). The call is not cancelled; it may still run later. The limit is
   `RUSTPG_MCP_TIMEOUT` seconds in the editor's environment. `play_test` and `kit_build` run beside the editor
-  and have limits of their own (`timeout_secs`; `RUSTPG_KIT_TIMEOUT`).
+  and have limits of their own (`timeout_secs`; `RUSTPG_KIT_TIMEOUT`); a session stays open while they run
+  (as long as the kit's limit, at least an hour, and ten minutes more), so their answer arrives.
 - *internal error in TOOL … panicked*: a bug in the tool (please report it with the call). The
   editor keeps running; the call's undo step is closed, so read the map or definition again.
 - Nothing works: is a project open? `project_info` says so.

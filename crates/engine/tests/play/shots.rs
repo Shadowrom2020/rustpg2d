@@ -177,6 +177,9 @@ fn a_shot_turned_by_shield_flies_past() {
     }
     let (_tmp, mut game) = harbour_with("shots_shield", (19, 17), (25, 14), true);
     frames(&mut game, 5);
+    // (The fight's start, its initiative and the mage's first turns, from fixed dice too: a test thread's dice start
+    // from the clock, and a start where the mage's Fire Bolts felled the hero first ended the fight before the hero's turn.)
+    rustpg_engine::srd::dice::seed(1);
     // (The dice until the hero's shot hits and the mage's Shield turns it: a seed that does.)
     let mut shielded = false;
     for seed in 1..40 {

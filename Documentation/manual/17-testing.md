@@ -75,7 +75,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `talkto NAME` | Right-clicks the character named NAME (the rest of the command: `talkto Warden Elm`) where it stands now: the player walks there and talks (characters that wander). |
 | `status` | Prints one `[autoplay]` line with the game state (below). |
 | `shot NAME` | A PNG screenshot (play_test returns it as an image), opaque as players see the screen (a dimmed window's see-through pixels are made solid). |
-| `quit` | Ends the run (play_test appends it). |
+| `quit` | Ends the run (play_test appends it). The web game (`index.html?autoplay=…`) finishes the saves being written, prints `[autoplay] quit` to the browser's console, stops its loop and closes its window where the browser lets a page do that (a headless browser's only page): a script driving a browser waits for that line. |
 
 A fresh game starts with the title screen unless `--no-title` (play_test's default): then it
 begins on the chosen map and spawn, with the map's *Map enter* triggers and cut-scenes

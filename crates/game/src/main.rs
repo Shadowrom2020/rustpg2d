@@ -290,6 +290,15 @@ async fn game_main() {
     loop {
         if let Some(a) = &mut auto {
             if !a.step(&game) {
+                // The web game: the script's end said in the console for whoever waits on it (a browser doesn't
+                // end with the page), the loop stopped and the window closed where the browser lets it. (Not
+                // printed by the native game, whose end is the process's: scripts read its last status line.)
+                #[cfg(target_arch = "wasm32")]
+                {
+                    game.finish_writes();
+                    say!("[autoplay] quit");
+                    gfx::web::close();
+                }
                 break;
             }
             if std::mem::take(&mut a.close) {

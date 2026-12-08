@@ -82,6 +82,15 @@ fn reply_timeout() -> Duration {
     std::env::var("RUSTPG_MCP_TIMEOUT").ok().and_then(|s| s.parse::<u64>().ok()).map_or(Duration::from_secs(120), Duration::from_secs)
 }
 
+/// How long a session lives without a message (`rmcp`'s keep-alive, 5 minutes by default). A call that
+/// runs long sends nothing until its answer, and a session that ended meanwhile answers with an
+/// empty stream: `kit_build` broke off after five minutes so, and a `play_test` of 300 s was at the
+/// edge. So a session lives longer than the longest call: the kit's limit, at least an hour, and ten
+/// minutes more.
+fn session_keep_alive() -> Duration {
+    Duration::from_secs(super::kit::timeout().as_secs().max(3600) + 600)
+}
+
 /// A reply as MCP content: text first, then any PNG screenshots.
 pub fn to_result(reply: Reply) -> CallToolResult {
     match reply {
@@ -168,7 +177,9 @@ pub fn run(listener: std::net::TcpListener, stop: tokio::sync::oneshot::Receiver
         };
         let config = StreamableHttpServerConfig::default();
         let ct = config.cancellation_token.clone();
-        let service = StreamableHttpService::new(move || Ok(Handler::new(tx.clone())), LocalSessionManager::default().into(), config);
+        let mut sessions = LocalSessionManager::default();
+        sessions.session_config.keep_alive = Some(session_keep_alive());
+        let service = StreamableHttpService::new(move || Ok(Handler::new(tx.clone())), sessions.into(), config);
         let router = axum::Router::new().nest_service("/mcp", service);
         let serve = axum::serve(listener, router).into_future();
         tokio::select! {
@@ -198,5 +209,12 @@ mod tests {
         let cargo = include_str!("../../../../Cargo.toml");
         let version = cargo.split("[workspace.package]").nth(1).and_then(|s| s.lines().find_map(|l| l.strip_prefix("version = "))).expect("the workspace's version");
         assert_eq!(info.server_info.version, version.trim_matches('"'));
+    }
+
+    /// A session outlives its longest call: the kit's build (its limit) and a play-test (300 s at most).
+    #[test]
+    fn a_session_outlives_the_longest_call() {
+        let keep = session_keep_alive();
+        assert!(keep > super::super::kit::timeout() && keep > Duration::from_secs(300) && keep > Duration::from_secs(3600), "{keep:?}");
     }
 }

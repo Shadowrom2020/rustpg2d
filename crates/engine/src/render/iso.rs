@@ -61,6 +61,15 @@ pub fn screen_dir_to_world(d: Vec2) -> Vec2 {
     unproject(d).normalize_or_zero()
 }
 
+/// The movement keys held (x: left -1 / right +1, y: up -1 / down +1) as a direction in the world,
+/// normalized. One key walks straight along the screen (a diamond's corner to corner); two keys
+/// (up and right…) walk along a tile row, as the diamond's edge runs on the screen (2:1, not 45°),
+/// so the hero keeps to one row of tiles instead of drifting across them.
+pub fn keys_to_world(keys: Vec2) -> Vec2 {
+    let k = if keys.x != 0.0 && keys.y != 0.0 { vec2(keys.x, keys.y * 0.5) } else { keys };
+    screen_dir_to_world(k)
+}
+
 /// A world direction as the screen shows it (normalized).
 pub fn world_dir_to_screen(d: Vec2) -> Vec2 {
     project(d).normalize_or_zero()
@@ -670,6 +679,18 @@ mod tests {
         let right = screen_dir_to_world(vec2(1.0, 0.0));
         assert!(right.x > 0.0 && right.y < 0.0);
         assert!(world_dir_to_screen(vec2(1.0, 1.0)).distance(vec2(0.0, 1.0)) < 1e-5);
+    }
+
+    #[test]
+    fn two_keys_walk_along_a_row_of_tiles() {
+        // Up and right: the map's north (one column of tiles); down and left: south; and so on.
+        assert!(keys_to_world(vec2(1.0, -1.0)).distance(vec2(0.0, -1.0)) < 1e-5);
+        assert!(keys_to_world(vec2(-1.0, 1.0)).distance(vec2(0.0, 1.0)) < 1e-5);
+        assert!(keys_to_world(vec2(1.0, 1.0)).distance(vec2(1.0, 0.0)) < 1e-5);
+        assert!(keys_to_world(vec2(-1.0, -1.0)).distance(vec2(-1.0, 0.0)) < 1e-5);
+        // One key: straight along the screen as before.
+        assert_eq!(keys_to_world(vec2(0.0, -1.0)), screen_dir_to_world(vec2(0.0, -1.0)));
+        assert_eq!(keys_to_world(Vec2::ZERO), Vec2::ZERO);
     }
 
     #[test]

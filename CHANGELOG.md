@@ -248,6 +248,10 @@ own, both are released as 0.40.0.
   paths, fights and saves stay on the flat map's tiles (nothing new is saved), so a pier over water
   stands on tiles painted *Walkable*. `status` says `deck=` (the height under the hero and how many
   decks the map has). A map without such props draws as before.
+- **Two movement keys walk along a row of tiles:** up and right (and the other pairs) walk the map's
+  north, east, south or west straight along the diamonds' edges, as the Player's guide says; they
+  walked 45° on the screen, which drifts across the rows (from the harbour quay's (19,17) up and
+  right for 1.5 s ended at (17,11), now at (19,10)).
 
 ### Editor
 - **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are

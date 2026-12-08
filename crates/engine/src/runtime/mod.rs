@@ -3107,7 +3107,7 @@ impl Game {
             return;
         }
 
-        // The keys move along the screen: up is up the screen (the map's north-west).
+        // The keys move along the screen: up is up the screen (the map's north-west); two keys along a row of tiles.
         let mut keys = Vec2::ZERO;
         if input::act_down(Act::Left) {
             keys.x -= 1.0;
@@ -3121,7 +3121,7 @@ impl Game {
         if input::act_down(Act::Down) {
             keys.y += 1.0;
         }
-        let mut dir = render::iso::screen_dir_to_world(keys);
+        let mut dir = render::iso::keys_to_world(keys);
         let mut run = if input::act_down(Act::Run) { 1.8 } else { 1.0 };
         if dir != Vec2::ZERO {
             // Keyboard movement cancels click-to-move.

@@ -395,6 +395,9 @@ own, both are released as 0.40.0.
   starter library) rises out of the paving to just under the first plank and runs on under it; its top
   stood a little over the plank's end, a face in the shade that showed as a thin dark line along the
   foot close up.
+- **Tomas fishes at the pond:** his 17:30 stop stood on the pond's water (65,45), which no one can walk
+  to, so he fished on the village square where he was; it is on the bank just above it (65,44), facing
+  the water.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,

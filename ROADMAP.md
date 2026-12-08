@@ -811,6 +811,46 @@ items are added as the user names them.
   running, bending and swinging; every outfit on every build; the creator's previews and a
   village scene at game size; triangle counts against today's.
 
+- [ ] Tails back on tieflings and dragonborn — `feature/tails`
+
+  **Decided (the user, 2026-12-08).** "Due to the head rework, tieflings and dragonborn seem
+  to have lost their tails. This should be fixed in 0.41.0".
+
+  **Goal.** Every figure of a tailed race has its tail again: tieflings, dragonborn, and the
+  kit's fiend, imp and kobold if they lost theirs the same way; in every build, for both
+  sexes, under every outfit.
+
+  **Today.** The kit grows the tail out of the body its own heads are built with
+  (`scripts/art/kit/figure.py`: `body(tail=True)` and `tail()`, asked for by the race in
+  `kit.py`; a tailed figure has a death clip of its own, `clips.die_name`). The figures of
+  *Better heads* (0.40.0) stand on the Meshy heads' bodies, which are built without it.
+
+  **Design.** The defaults are the session's proposal.
+  - **The tail as the body's own part again,** for the bodies the new heads stand on: the
+    tiefling's slim with its tip, the dragonborn's thick at the root and tapering, in the
+    figure's skin colour (the tiefling's tip dark as its horns), sized by build.
+  - **It moves:** the tail's bones and their sway in the walk, run, idle and fight clips,
+    and the death clip, tried as they were made; nothing stiff.
+  - **Clothes make room:** robes, dresses and cloaks let the tail out or fall over it
+    without it cutting through, armour's skirt plates too; checked for every outfit.
+  - **With the body work:** built with *Kit body refinements* and the bodies from a
+    reference (the tail is part of the body those rebuild, as a low-poly mesh if that route
+    is chosen), so it is made once. If the user wants the tails sooner, the voxel route can
+    put them back on the 0.40.0 bodies as they are.
+
+  **Engine.** None expected (art built by the kit's scripts, applied to the starter library
+  and the example).
+
+  **Touch points.** `scripts/art/kit/figure.py` (`body`, `tail`), `meshyhead.py` and the
+  body the Meshy heads are built on, `kit.py` (the races), `clips.py` (the tail's motion,
+  the death clips), `build.py` / `apply.py`, the starter library's and the example's
+  figures.
+
+  **Verify.** Each tailed race, both sexes, every build: back and side views bare and in
+  every outfit; contact sheets (`model_sheet`) of walk, run, idle, attack and die looked at
+  for the tail's motion and for cloth cut through; in the game at game size from behind,
+  and in the creator's preview; the bestiary's fiend, imp and kobold.
+
 - [ ] The harbour becomes a port town, with a ship to board — `feature/port-town`
 
   **Decided (the user, 2026-12-08).** "The Harbor should be a real fantasy city. I want to

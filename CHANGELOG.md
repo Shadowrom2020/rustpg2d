@@ -8,6 +8,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Better heads and body types
+- **Better heads:** the kit's people have new heads (a cranium and a jaw from tables, a nose, lips, a chin,
+  brows, cheeks and ears; eyes, brows and mouth drawn on the finished mesh; a dragon's head as one wedge,
+  tusks as lower canines). Hair, beards, hats and helmets were built again against them. Library content:
+  the starter library's and the example's 1,170 kit files were rebuilt (`scripts/art/kit`); the colour
+  features (skin, lips, hair) still find their colours.
+- **Body types:** every playable body (human, elf, tiefling, dwarf, halfling, half-orc, dragonborn, each
+  for both sexes) exists in three more builds, *slim*, *sturdy* and *muscular*, on the same skeleton and
+  height, with an outfit of every style, and the cloak, built for each. The races list them (`bodies_male`
+  / `bodies_female`: average first), so the character creator's *Body* row offers them by the models'
+  names ("Human (muscular)"); the builds carry the skin colours of their race. Library content.
+- **Builds for the cast:** `cast(..., kind=...)` in the kit gives a figure of the cast a build; the
+  example's smith and town guard are muscular, the female guard, the innkeeper, baker and miller sturdy,
+  the elder, priest and wizard slim.
+- **Known:** the creator shows a build's name in English in every language (the *Body* row does not
+  translate a model's name).
+
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw
   the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the

@@ -281,6 +281,10 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   (a head that turns and nods without the neck breaking); the kept pictures blessed after being
   looked at; the manual's pictures of figures taken again.
 
+  **Status (2026-12-07, on `feature/better-figures`, not ticked: the look is for the maintainer to judge).**
+  The kit's heads are rebuilt and in the starter library and the example; the contact sheets and the
+  game's pictures are in `target/better-figures/` (not in git).
+
 - [ ] Body types: more builds for the kit's figures — `feature/body-types`
 
   **Decided (the user, 2026-12-04).** "The current body is a bit slim for paladins, fighters,
@@ -328,6 +332,12 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   armour (no body showing through gear, hands on weapons, the shared clips without stretched
   limbs); the creator walked through by autoplay for each build with its picture; a fight with
   mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
+
+  **Status (2026-12-07, on `feature/better-figures`, not ticked).** Four builds of every playable body
+  (slim, sturdy, muscular beside the average), outfits per build, the races list them, the creator's *Body*
+  row shows them as "Human (slim)"; the example's smith and guards are muscular, the innkeeper, baker and miller
+  sturdy, the elder, priest and wizard slim. Open: a class's suggested build, translated build names (the
+  creator's row does not translate a model's name: `creator.rs`, the *Body* row), the character workshop's presets.
 
 - [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 

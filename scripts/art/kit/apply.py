@@ -18,6 +18,7 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   asset library keeps them all);
 - with `--gear-only`, the editor builds only the gear (seconds; the figures and creatures stay
   as they are);
+- with `--no-build`, the kit was built already (a full build takes more than the 120 s the editor answers in: `--build-only` starts it and returns);
 - with `--library`, the models are also sent to the editor's asset library."""
 import json
 import os
@@ -173,7 +174,17 @@ def main():
     info = ed.call("project_info")
     root = re.search(r" at (.+?) \(engine build", info)
     # The editor builds the kit itself and takes everything in one go (or only the gear).
-    print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
+    if "--no-build" in sys.argv:
+        # (The editor answers a call within 120 s: a build of everything takes longer, and goes on after the call gave up. Start it
+        # with `--build-only`, wait for "Saved definitions" in the editor's log, then apply the rest with `--no-build`.)
+        print("the kit was built before")
+    else:
+        try:
+            print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
+        except SystemExit as e:
+            print(f"{e}\nthe build goes on in the editor: wait for it to say 'Saved definitions', then run again with --no-build")
+        if "--build-only" in sys.argv:
+            return
     defs = [dict(id=m[0]) for m in kit.everything()[0]]
     give_wares(ed)
     if root and os.path.exists(f"{root.group(1).strip()}/defs/items.ron"):

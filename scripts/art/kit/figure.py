@@ -1010,15 +1010,20 @@ class Figure:
         mid = n // 2
         c = (n - 1) / 2
         if style == "mohawk":
-            # A crest over the middle of the skull from the nape to the brow, standing up.
+            # A crest over the middle of the skull from just above the brow over the crown to the nape: highest in the middle and
+            # tapering at both ends (a version that stopped at three quarters of the skull looked like a tuft pinned to its back).
             w = max(3, u(1.0))
+            brow = hd["eye"] + hd["eh"]
             for i in range(mid - w // 2, mid - w // 2 + w):
-                for k in range(-TH, n):
+                for k in range(-TH, n + TH // 2):
+                    z = (k - c) / (n / 2)
+                    if abs(z) > 1.12:
+                        continue
+                    grow = u(1.0) + u(1.8) * max(0.0, 1 - z * z)
                     for j in range(rnd(n * .45), n + u(2.5)):
-                        z = (k - c) / (n / 2)
-                        if (i, j, k) in head.cells or z > .55:
+                        if (i, j, k) in head.cells or (z > .1 and j < brow + u(.75)):
                             continue
-                        if self.head_inside(i, j, k, grow=u(2) * (1 - max(0.0, z) * .8)) and (j > n * .6 or z < -.2):
+                        if self.head_inside(i, j, k, grow=grow) and (j > n * .6 or z < -.2):
                             v.set(i, j, k, HAIR)
         else:
             long = style == "long"
@@ -1052,12 +1057,14 @@ class Figure:
                             if ell(i + .5 - mid - .5, kk + .5 - (k - w / 2), 0, 0, r, r) <= 1.0:
                                 v.set(i, j, kk, TRIM if s_ >= length - max(2, u(.8)) else HAIR)
             if style == "bun":
+                # The ball sits on the back of the skull, its middle at the cap's surface (the dome falls away at the back, so a ball above
+                # the cap's top row hung in the air once the smoothing had rounded it).
                 b = u(3)
-                i0, j0, k0 = mid - b // 2, n - u(1), -TH - u(2)
+                i0, j0, k0 = mid - b // 2, n - u(1.75), -TH - u(1)
                 cb = (b - 1) / 2
                 for i in range(i0, i0 + b):
                     for j in range(j0, j0 + b):
-                        for k in range(k0, -TH + 2):
+                        for k in range(k0, k0 + b):
                             if ((i - i0 - cb) / (b / 2)) ** 2 + ((j - j0 - cb) / (b / 2)) ** 2 + ((k - k0 - cb) / (b / 2)) ** 2 <= 1.05:
                                 v.set(i, j, k, HAIR)
         m = Mesh(self.rig)

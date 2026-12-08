@@ -1447,6 +1447,18 @@ impl Workspace {
         text(msg)
     }
 
+    pub(crate) fn mcp_rename_file(&mut self, p: RenameFileParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let done = self.rename_file(&p.path, &p.to, p.force.unwrap_or(false))?;
+        self.mcp_after_write(done)
+    }
+
+    pub(crate) fn mcp_delete_file(&mut self, p: DeleteFileParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let done = self.delete_file(&p.path, p.force.unwrap_or(false))?;
+        self.mcp_after_write(done)
+    }
+
     pub(crate) fn mcp_write_asset(&mut self, p: WriteAssetParams) -> Result<Reply, String> {
         self.mcp_writable()?;
         let rel = p.path.trim().replace('\\', "/");

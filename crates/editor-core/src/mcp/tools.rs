@@ -372,6 +372,24 @@ pub struct CreateProjectParams {
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct RenameFileParams {
+    /// The file, relative to the project (sprites/, models/, sounds/, materials/, fonts/ or tilesets/), e.g. "sprites/old.png".
+    pub path: String,
+    /// Its new path in the project (an asset folder, the same file type).
+    pub to: String,
+    /// Rename even when a script or plugin mentions it (those can't be followed; default false).
+    pub force: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct DeleteFileParams {
+    /// The file, relative to the project (sprites/, models/, sounds/, materials/, fonts/ or tilesets/).
+    pub path: String,
+    /// Delete even when definitions, the settings, scripts or plugins still name it (default false).
+    pub force: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DeleteMapParams {
     /// The map's name (list_maps).
     pub map: String,
@@ -1148,6 +1166,12 @@ with_params {
     /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (sprites/, materials/, sounds/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
     #[tool]
     write_asset: WriteAsset(p: WriteAssetParams) => ed.mcp_write_asset(p), summary = format!("{} ({})", p.path, if p.base64.is_some() { "base64" } else { "copy" });
+    /// Renames or moves a file of the project's asset folders; the definitions and settings that name it follow (a script or plugin mentioning it stops the rename unless force). One undo step.
+    #[tool]
+    rename_file: RenameFile(p: RenameFileParams) => ed.mcp_rename_file(p), summary = format!("{} to {}", p.path, p.to);
+    /// Deletes a file of the project's asset folders: refused while anything names it unless force; a copy goes into editor/backup/ and Undo brings it back.
+    #[tool(annotations(destructive_hint = true))]
+    delete_file: DeleteFile(p: DeleteFileParams) => ed.mcp_delete_file(p), summary = p.path.clone();
 }
 }
 

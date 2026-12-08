@@ -326,6 +326,10 @@ own, both are released as 0.40.0.
   (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
   more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
   ground: false`) it reads a region or a whole map of any size.
+- **Agents rename and delete files:** `rename_file` renames or moves a file of the asset folders,
+  the definitions and settings that name it following, and `delete_file` deletes one (a copy kept in
+  `editor/backup/`); both refuse while a script names the file (and `delete_file` while anything
+  does) unless forced, and each is one step of *Undo*.
 - **`kit_build` waits for the whole build:** the figure kit's build runs beside the editor (the window
   and other calls go on) with a limit of its own, an hour (`RUSTPG_KIT_TIMEOUT` seconds), and its
   files are taken into the project when it ends; the editor's agents page shows the call going on.

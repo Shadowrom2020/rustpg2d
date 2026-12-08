@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, and figures with real shoulders and hands: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, and the harbour as a port town with a ship to board: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -744,6 +744,82 @@ items are added as the user names them.
   bow, a hammer, a broom, a fishing rod and a shield in the hand, close; the creator's
   previews and a village scene at game size; triangle counts and the game's frame time
   against today's.
+
+- [ ] The harbour becomes a port town, with a ship to board — `feature/port-town`
+
+  **Decided (the user, 2026-12-08).** "The Harbor should be a real fantasy city. I want to
+  replace the makeshift harbor with a fantasy port town that shows the potential and
+  capabilities of the engine. I'd also like a real ship lying in port players can board over a
+  plank, speak with the captain and book a fare to another place (island or another town)".
+
+  **Goal.** The example's showpiece: a fantasy port town a player wants to walk through and a
+  creator wants to take apart, and at its quay a ship that is a place: up the gangplank, a
+  word with the captain, a fare paid, and the voyage ends somewhere else.
+
+  **Today.** `harbour.map` is a quay with a pier, a few stalls and a moored rowing boat; the
+  ship is the vehicle `ship` of the world map (passage bought on the travel screen, 0.38),
+  with `ship_deck.map` and `gull_isle.map` as separate maps.
+
+  **Design.** The defaults are the session's proposal; a plan with a sketch of the town goes
+  to the user before it is built.
+  - **A plan and a look study first:** the town's layout as a drawn plan (districts, streets,
+    the waterfront, where the ship lies, the gates and the ways to the village and the world
+    map), a list of what has to be made new, and two or three mood pictures of the waterfront
+    built roughly. The user chooses and corrects before the building starts.
+  - **The town,** built with what the engine has and showing it off: a waterfront with stone
+    quays, piers and cranes (the raised decks of 0.40.0), warehouses, a harbour master's
+    office, a lighthouse (a round tower), a market square with stalls that keep hours, a
+    tavern and an inn with rooms, a temple, a shipwright's yard, town houses in rows with
+    upper floors, narrow lanes, bridges over a canal, town walls with a gate, street lamps
+    and lit windows at night, gulls and harbour sounds. Districts differ: the rich quarter,
+    the docks, the fishers' shacks.
+  - **Its people** live by the clock: dockers loading, fishers landing their catch, a watch
+    on patrol, merchants, sailors on shore leave in the tavern, children, a crier; schedules
+    and activities as *The world's people* leaves them. A few quests of the town's own
+    (a smuggled crate, a missing sailor, a debt at the tavern) and its shops' wares.
+  - **New art** as kits in the starter library, so a creator builds a port of their own:
+    town house and warehouse wall sets and roofs, quay and canal edges, a crane, crates,
+    barrels, nets, ropes, a lighthouse top, market awnings, a town wall and gate. Made as the
+    other props are (scripts; Meshy only with the user's word for the credits).
+  - **The ship in port:** a real hull lying at the quay, seen from the town (masts, furled
+    sails, rigging, a figurehead), with a gangplank from the quay to its deck that is walked
+    over (a ramp deck). The main deck is part of the town's map; below decks (the captain's
+    cabin, the hold) are rooms entered by a hatch and a door.
+  - **The captain and the fare:** talking to the captain offers the places the ship sails to
+    with their fares (in the example: Gull Isle, and a second town or island, small but
+    real, so there is somewhere to arrive); paying starts the voyage: the ship casts off (a
+    short scene), the journey runs as a world map journey does (hours pass, a chance of an
+    event at sea), and the party steps off the same ship's deck at the other port. The way
+    back is booked the same way there. A fare the party can't pay, a sailing that waits for
+    the tide (a set hour), and a quest that needs the passage are in the example.
+  - **Built on what exists:** the world map's passages and journeys (0.38), vehicles, zones,
+    dialogs with choices, cutscenes. Whether a dialog can offer and sell a passage today is
+    looked up first; if not, the smallest addition is proposed (likely one script function
+    or action: start a journey by a named passage from here, paid or free).
+  - **What happens to the old harbour:** it is replaced; its characters, quests, fishing
+    spot and stalls move into the town with their uids kept (saves name them). The village's
+    way to the harbour leads to the town's gate.
+  - **Size and speed:** the town is the example's largest map; its loading time and frame
+    time are measured against the village's (`scripts/perf/measure.sh`) and kept playable
+    on the web game.
+
+  **Engine.** None decided. Candidates to put to the user with the plan: the dialog-sold
+  passage above; a ship as a structure with a walkable deck over water, should the decks of
+  0.40.0 not carry it; anything the town's size shows up.
+
+  **Touch points.** The example's maps (`harbour.map` replaced, `ship_deck.map`,
+  `gull_isle.map`, a new port), `world_maps.ron`, `vehicles.ron`, characters, quests, shops
+  and scripts; the starter library's new kits and structures (`scripts/art/props/`);
+  `runtime/travel.rs`, `worldmap.rs`, `vehicles.rs`, `decks.rs` for what is looked up;
+  `lang/de.ron`; the manual's pictures and the README's.
+
+  **Example.** This item is the example.
+
+  **Verify.** A walk through every district by day and by night with pictures; every
+  character's day (the people check); each quest played through by autoplay; the voyage out
+  and back, with too little money, at the wrong hour and from a save made at sea; the
+  town's loading and frame times; the German translation complete; the manual's chapter on
+  travel and the example's tour updated.
 
 ## 0.42.0 — Learning
 

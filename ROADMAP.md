@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, and interiors with four walls and their own light: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, and interiors with four walls, rooms, levels and their own light: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -821,14 +821,18 @@ items are added as the user names them.
   town's loading and frame times; the German translation complete; the manual's chapter on
   travel and the example's tour updated.
 
-- [ ] Interiors: four walls and their own light — `feature/interiors`
+- [ ] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`
 
   **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
   draw them complete with 4 walls (not obscuring the characters) and look into interior
   lighting. The interior lighting shouldn't come from the sun, it should come from the lights
-  and windows in the building".
+  and windows in the building". And the same day: "Rooms and doors: Building interiors should
+  be divided more realistically with rooms and doors, stairs and levels (where applicable).
+  The variety of different houses for different purposes should be displayed".
 
-  **Goal.** A room is a room: closed on all four sides, with the near walls never in the way
+  **Goal.** A house is a house inside: rooms for what is done in them, doors between them,
+  stairs to a cellar or an upper floor where the building has one, and a smithy that is laid
+  out unlike a bakery or a rich merchant's home. A room is a room: closed on all four sides, with the near walls never in the way
   of who stands behind them, and lit by its lamps, its fire and its windows: warm pools of
   light, dim corners, daylight falling in through the panes and gone at night.
 
@@ -849,6 +853,28 @@ items are added as the user names them.
     companion, a character or what the pointer is over, (c) near walls as a fine outline
     only. Doors and windows in near walls stay usable and readable; walls between two rooms
     of one map behave the same, so the room the hero is in is the one seen into.
+  - **Rooms and doors:** an interior is divided as its use asks, not one hall with furniture
+    along the walls: a shop with its sales room, a store room behind and the keeper's
+    quarters; a tavern with its taproom, kitchen, cellar and guest rooms upstairs; a farmhouse
+    with one big kitchen-living room and a sleeping chamber; a smithy open to the forge with
+    a small room behind; a chapel's nave and sacristy; a merchant's house with a hall, a
+    study and bedrooms; a poor cottage of one room. Inner walls with doors that open and
+    close (and lock: a private room is a place a quest or a thief cares about), doorways
+    and curtains where there is no door. People use the rooms by the clock: the baker in the
+    bakehouse before dawn, the innkeeper's family upstairs at night.
+  - **Stairs and levels,** where the building has them from outside (a second row of
+    windows, a tower, a cellar hatch): stairs and ladders that are walked, each level a map
+    or a floor of one map as the engine does it best (looked up first: today upper floors
+    are maps of their own, joined by portals, as the tavern's and the wizard's tower's); the
+    study shows whether the level below can be glimpsed down a stairwell and whether a
+    level change needs a fade at all. Inside and outside agree: the floor plan fits the
+    building's footprint and its doors and windows sit where the outside shows them.
+  - **A variety of houses:** floor plans as structures in the starter library, a few of each
+    kind (cottage, farmhouse, town house, shop with living quarters, workshop, tavern and
+    inn, chapel, warehouse, tower, manor), each furnished for its purpose, so a creator
+    stamps a whole believable inside and changes it. The example shows them all: the
+    village's houses, and the port town's (*The harbour becomes a port town*), which is built
+    with these.
   - **Light from inside:** an interior no longer takes the sun. Its light is (1) its light
     sources (lamps, candles, a hearth, a forge: warm, flickering where they burn, off when
     put out), with shadows from the nearest few; (2) its windows: by day each lets in
@@ -862,15 +888,18 @@ items are added as the user names them.
   - **Creators:** the Build tool makes closed rooms (walls on four sides, a door where the
     portal is); a map's *Lighting* gains *Indoors* (lights and windows) beside bright, day
     and night, and dark; a window prop says how much light it lets in; the map view shows
-    near walls as the game does, with a switch to see them whole. A check names a room with
-    no light at all.
+    near walls as the game does, with a switch to see them whole; an inner wall and a door
+    in it are placed as easily as an outer one, and a floor above or below is made and joined
+    from the building's tab. A check names a room with no light at all, and one that no door
+    leads into.
   - **The example and the library:** every interior of the example rebuilt closed and lit
     (the tavern and its upper floor, the smithy with the forge's glow, the shop, the bakery's
     oven, the chapel's stained glass, the houses, the mill, the wizard's tower, the cabin of
     the ship); the starter library's room structures the same.
 
-  **Engine.** To confirm with the user in a short plan after the study: how near walls are
-  opened (an extension of the block cut to every wall piece and to whoever stands behind);
+  **Engine.** To confirm with the user in a short plan after the study: what rooms, inner
+  doors and levels need beyond today's walls, doors and portals (looked up first; none may
+  be needed); how near walls are opened (an extension of the block cut to every wall piece and to whoever stands behind);
   the *Indoors* lighting (window light as area lights from the window props, shadows for a
   few lights, no sun pass); `MapLighting::Indoors` and a window's light on `PropDef`.
   **Breaking:** the look of every interior; maps set to *always bright* stay so until
@@ -888,6 +917,9 @@ items are added as the user names them.
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the
   hero, a companion and a character behind each near wall, and a door and a window in one
   used; a lamp put out and lit again, inside and seen from outside; a windowless cellar;
+  every kind of house walked through door by door and floor by floor, a locked inner door,
+  a household's day (who is in which room at which hour), each floor plan stamped from the
+  library into an empty project;
   frame times of the tavern against today's on the card, on lavapipe and in the web game;
   the editor's map view; the manual's chapters on building and on light.
 

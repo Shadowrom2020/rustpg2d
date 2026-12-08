@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow first: 0.41.0, the user's request of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -333,7 +333,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.42.0).
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.43.0).
 
   **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
   gamepad works.
@@ -360,7 +360,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
     ignored and not written again).
   - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
     Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.42.0)
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.43.0)
     sets nothing up for it.
 
   **Decided while building.**
@@ -569,11 +569,88 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*
   holds only what is still so.
 
-## 0.41.0 — Learning
+## 0.41.0 — A world more beautiful
+
+The world's look, a piece at a time (the user's request of 2026-12-08: "move 0.41.0 back and
+create a new 0.41.0: A world more beautiful"; *Learning* and *Shipping* moved back by one). More
+items are added as the user names them.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+- [ ] Water: depth, reflection and a free flow — `feature/water`
+
+  **Decided (the user, 2026-12-08).** "Water I want a better water, with the illusion of depth
+  and simple reflection. Also should water flow more freely instead of the crude animations it
+  has now".
+
+  **Goal.** Water that reads as water: shallow and clear at the bank, deep and dark further
+  out, the sky and what stands at the bank mirrored in it, and a surface that moves without
+  steps or a visible repeat.
+
+  **Today.** Water is a ground material like grass (`render/ground.rs`): one painted texture of
+  four frames stepped by the clock (`MaterialDef::frames`, `fps`) and slid as a whole
+  (`scroll`), with a rim band and a shore fade (`rim`, `shore`: the distance to the bank is
+  already in the cell texture). Nothing is seen through it or in it, and the starter library's
+  ripple maps are unused (*Known gaps*).
+
+  **Design.** The defaults below are the session's proposal, not yet the user's: a look study
+  comes first and the user chooses from its pictures.
+  - **A look study first** (as for the painted look and the 3D scene): the harbour, the
+    village stream and the forest brook, each today and in two or three variants, by day, at
+    dusk and at night, still and in motion (a short clip or a strip of frames). It also
+    measures a frame's time on the card and on the web game.
+  - **Depth:** the colour and clearness follow the distance from the bank: at the edge the bed
+    (sand, pebbles: a bed texture of the material) shows through, wobbling a little with the
+    surface; further out it darkens to the deep colour. Piles, rocks and a boat's hull fade
+    below the surface instead of being cut off at it. No real depth is stored: the ground
+    stays flat, and a map needs no new painting.
+  - **Reflection, simple:** the sky's colour of the hour and the weather, a glint toward the
+    sun or the moon, and the mirrored shapes of what stands at or over the water (trees,
+    piers, bridges, buildings, lamps and lit windows at night, figures), broken up by the
+    surface's movement and fading with depth of view. One cheap way is chosen in the study (a
+    mirrored drawing of the scene's models into a smaller picture, or the screen's own picture
+    read mirrored); the web game and weak cards may get sky and glint only (a player's
+    option under *Graphics*).
+  - **Flow:** the stepped frames and the sliding texture leave. The surface is two or three
+    layers of ripples (the unused ripple maps) moving across each other and bent by noise, so
+    it never repeats or jumps. A still water (pond, harbour) drifts gently with the wind; a
+    stream runs in its direction, faster in the middle than at the bank, and turns with its
+    bed (the direction found from the water's own shape, with the material's `scroll` as the
+    creator's word where they want it otherwise). Foam where it meets the bank, piles and
+    rocks; rings where rain falls and where a figure wades or a bobber lands.
+  - **Creators:** a material's *Water* section in its form (colours of the shallows and the
+    deep, how far the bank's clearness reaches, the bed's texture, ripple size and speed,
+    reflection strength); the starter library's water, deep water, swamp and lava-like
+    materials set up with it, so a project gets it by updating the pack.
+  - **What stays:** fishing spots, shallows walked through, decks and bridges over water, the
+    minimap's and the world map's water.
+
+  **Engine.** To confirm with the user in a short plan after the study: `MaterialDef.water:
+  Option<Water>` (the section above; `frames` / `fps` / `scroll` keep working for materials
+  without it), the water's surface drawn in the 3D scene after the ground with the scene's
+  depth, and the mirrored picture. **Breaking:** the look of every map with water.
+
+  **Touch points.** `render/ground.rs` (the material's share, the shore distance),
+  `render/scene3d.rs` (the pass, what is mirrored), `gfx::material` (WGSL, WebGL2's limits),
+  `render/lighting.rs` and the weather (sun, moon, rain rings), `defs.rs` + `schema.rs`
+  (`SECTIONS`, `FILES`, `UNITS`), the editor's map view (`scene.rs` draws with the same pass),
+  the player's options, the golden pictures with water in them.
+
+  **Example.** The harbour, the village stream and pond, the forest brook, the mine's depths
+  (dark, still, a lamp's glint).
+
+  **Verify.** The study's places again with the built water, by day, dusk, night and in rain;
+  a strip of frames a second apart shows no jump and no repeat; a figure wading, the bobber,
+  a boat and the piers' piles; frame times against the study's (`RUSTPG_PERF=1`) on the card,
+  on lavapipe and in the web game; the editor's map view; the manual's materials chapter and
+  its pictures.
+
+## 0.42.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
-*A world to explore* (0.38.0) on 2026-12-01 and behind *Finer shapes* the same day).
+*A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
+*A world more beautiful* on 2026-12-08: it was 0.41.0 until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -633,7 +710,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.42.0 — Shipping
+## 0.43.0 — Shipping
 
 Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
 touch controls, phones in the browser and Android were dropped then, the user's decision: the

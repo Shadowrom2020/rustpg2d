@@ -31,6 +31,7 @@ import smooth as SM  # noqa: E402
 from figure import CLOTH, CLOTH_DARK, HAIR, LEATHER, METAL, METAL_DARK, TRIM  # noqa: E402
 
 K = 10.0
+SMOOTH_MAX = 100000             # the most vertices a remeshed piece keeps into the Laplacian smoothing (memory, see `finish`)
 
 
 def B(p):
@@ -188,6 +189,34 @@ def new_obj(name, bm):
     return ob
 
 
+def mem(tag):
+    """The process's memory now (a line for the log: each step's cost is seen)."""
+    rss = next((ln.split()[1] for ln in open("/proc/self/status") if ln.startswith("VmRSS")), "0")
+    print(f"MEM {tag} {int(rss) / 1048576:.2f} GB", flush=True)
+
+
+def thicken(ob, thickness):
+    """A surface given a thickness inwards. Never with the even offset: on a decimated or pushed-out surface (faces of no area, vertices on
+    one spot) it divides by the cosine of near right angles and throws vertices a hundred heads away (the reference hair once reached 30
+    model units, and the remesh that followed took 23 GB)."""
+    SM.apply(ob, "SOLIDIFY", thickness=thickness * K, offset=-1, use_even_offset=False)
+
+
+def guard(ob, voxel):
+    """Refuses a voxel remesh that would need more cells than a head piece ever does (a stray vertex far out, a spike, makes the box, and
+    OpenVDB's memory with it, explode: a 23 GB Blender once)."""
+    co = np.empty(len(ob.data.vertices) * 3)
+    ob.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    if not np.isfinite(co).all():
+        raise SystemExit(f"GUARD {ob.name}: vertices that are not finite")
+    lo, hi = co.min(0), co.max(0)
+    cells = float(np.prod((hi - lo) / voxel + 1))
+    print("GUARD", ob.name, "box", ((hi - lo) / K).round(3).tolist(), "cells %.1fM" % (cells / 1e6), flush=True)
+    if cells > 80e6 or ((hi - lo) / K > .6).any():
+        raise SystemExit(f"GUARD {ob.name}: the box {((hi - lo) / K).round(3).tolist()} (model units) needs {cells / 1e6:.0f}M cells of {voxel / K}: refused")
+
+
 def finish(ob, colour, voxel, smooth=4, faces=6000, extra=None):
     """Remeshed into one surface, smoothed a little, decimated, painted one colour (and `extra`: faces whose middle a test picks take
     another colour), exported."""
@@ -195,9 +224,18 @@ def finish(ob, colour, voxel, smooth=4, faces=6000, extra=None):
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     print("CURTAIN before", len(ob.data.vertices), flush=True)
+    guard(ob, voxel * K)
+    mem("before remesh")
     SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=voxel * K)
+    mem(f"remeshed {len(ob.data.vertices)}")
+    # (the Laplacian smoothing's solver grows much faster than the mesh: 390,000 vertices took more than 6 GB, the 2.9 million a spiky
+    # solidify once gave took 23 GB. Thinned to SMOOTH_MAX vertices first, it stays under 2 GB)
+    if smooth and len(ob.data.vertices) > SMOOTH_MAX:
+        SM.apply(ob, "DECIMATE", ratio=SMOOTH_MAX / len(ob.data.vertices))
+        mem(f"thinned {len(ob.data.vertices)}")
     if smooth:
         SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=.8, iterations=smooth, use_volume_preserve=True, use_normalized=True)
+        mem("smoothed")
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
@@ -535,7 +573,7 @@ def hair_ref(h, style):
     bm.free()
     # (the split part is a surface, open where it was cut from the head: given a thickness inwards it is a closed volume to remesh)
     bpy.context.view_layer.objects.active = ob
-    SM.apply(ob, "SOLIDIFY", thickness=.005 * K, offset=-1, use_even_offset=True)
+    thicken(ob, .005)
     return finish(ob, HAIR, .0012, smooth=3, faces=8000)
 
 
@@ -557,7 +595,7 @@ def beard_ref(h, style):
         bm.to_mesh(ob.data)
         bm.free()
     bpy.context.view_layer.objects.active = ob
-    SM.apply(ob, "SOLIDIFY", thickness=.004 * K, offset=-1, use_even_offset=True)
+    thicken(ob, .004)
     return finish(ob, HAIR, .0011, smooth=3, faces=7000)
 
 
@@ -824,7 +862,7 @@ def hood(h, variant):
     bm.faces.new([V[-1][i] for i in range(n)])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     ob = new_obj("hood", bm)
-    SM.apply(ob, "SOLIDIFY", thickness=.0045 * K, offset=-1, use_even_offset=True)
+    thicken(ob, .0045)
     # the bottom ring is open: the cape's lower edge; the opening
     ey0, eh = h.mouth_y + .38 * H, .52 * H
     cb = bmesh.new()

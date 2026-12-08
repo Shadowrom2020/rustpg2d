@@ -92,7 +92,11 @@ MESHY = {
                   eye=dict(c=(0.187, 0.415), a=0.088, top=0.033, low=0.03, slant=0.0, iris=0.032),
                   brow=dict(pts=[(0.09, 0.50), (0.18, 0.515), (0.27, 0.505)], w=0.026),
                   mouth=dict(pts=[(0.0, 0.039), (0.08, 0.041), (0.155, 0.04)], w=0.011, lip=0.024)),
-    "tiefling": dict(ref="meshy-heads/out/tiefling/tiefling_meshy.glb", build="medium", chin=-0.13, crown=.833, size=.255, widen=1.0, forms=True,
+    # (the second tiefling: the same face, new horns, round and ridged ram curls down behind the ears; its points carried onto the first
+    # bust's frame, `fit`, so the first's landmarks and square hold)
+    "tiefling": dict(ref="meshy-heads/out/tiefling/tiefling_meshy_v2.glb", square_ref="meshy-heads/out/tiefling/tiefling_meshy.glb",
+                     fit=dict(s=1.01803, t=[-.0000558, -.0066056, -.0034466],
+                              R=[[.9999864, -.0041294, .0031854], [.0041165, .9999834, .0040245], [-.0032020, -.0040114, .9999868]]), build="medium", chin=-0.13, crown=.833, size=.255, widen=1.0, forms=True,
                      S=(.23, -.13), G=(.10, .04), B=(-.29, .25),
                      eye=dict(c=(0.147, 0.397), a=0.067, top=0.017, low=0.016, slant=0.05, iris=0.02),
                      brow=dict(pts=[(0.06, 0.44), (0.15, 0.465), (0.24, 0.45)], w=0.024),
@@ -117,6 +121,10 @@ MESHY = {
                                 for x_, z_ in ((.12, .54), (.16, .46), (.19, .38), (.205, .30), (.215, .22))],
                               dict(path=[(.06, .57, .6), (.07, .58, .6), (.068, .59, .6)], radii=[.003, .008, .003], color="MOUTH", snap=-.0012, front=.0001)]),
 }
+
+# (the tiefling's curls shortened to one sweep, a variant for the user to choose: the horn cut where it comes down behind the ear and
+# tapered to a point again, `horn_cut` of meshyhead_bl.py)
+MESHY["tiefling_short"] = dict(MESHY["tiefling"], horn_cut=dict(c=(-.054, .523), r=(.19, .42), xmin=.42, ymin=.05, theta=215.0, taper=70.0))
 
 
 def jawline(m):
@@ -210,6 +218,14 @@ def read_ref(path):
     return np.concatenate(P), np.concatenate(N)
 
 
+def fitted(P, fit):
+    """A reference's points in the frame its landmarks were read in: a newer bust of the same face (Meshy's second tiefling, new horns)
+    carried onto the first by `fit`, the similarity found by fitting its face to the first's (s, R, t: p -> s R p + t)."""
+    if not fit:
+        return P
+    return fit["s"] * np.asarray(P, float) @ np.array(fit["R"]).T + np.array(fit["t"])
+
+
 def _nearest(q, p, chunk=1500):
     """Index of the nearest point of `p` for every point of `q` (brute force in chunks: a few thousand points)."""
     out = np.empty(len(q), np.int64)
@@ -240,9 +256,11 @@ def square(name, cache=None):
     m = MESHY[name]
     if cache and os.path.exists(cache):
         sq = json.load(open(cache))
-        if sq.get("ref") == m["ref"] and sq.get("sym") == m.get("sym"):
+        if sq.get("ref") == m["ref"] and sq.get("sym") == m.get("sym") and sq.get("fit") == m.get("fit"):
             return _with_pitch(sq, m.get("pitch", 0.0))
-    P, _ = read_ref(f"{refs()}/{m['ref']}")
+    # (a bust fitted onto an older one of the same face is squared as that one is: its own symmetry would weigh horns that are not mirror
+    # images of each other)
+    P = read_ref(f"{refs()}/{m['square_ref']}")[0] if m.get("square_ref") else fitted(read_ref(f"{refs()}/{m['ref']}")[0], m.get("fit"))
     chin, crown = m["chin"], float(P[:, 1].max()) if m.get("crown") is None else m["crown"]
     lo, hi = m.get("sym", (chin + .02, crown))
     rng = np.random.default_rng(7)
@@ -278,7 +296,7 @@ def square(name, cache=None):
         R = np.eye(3) + s * K_ + (1 - c) * K_ @ K_
     yaw = float(np.degrees(np.arctan2(-n[2], n[0])))
     roll = float(np.degrees(np.arctan2(n[1], n[0])))
-    sq = dict(ref=m["ref"], sym=m.get("sym"), R0=R.tolist(), o=o.tolist(), normal=n.tolist(), yaw=yaw, roll=roll,
+    sq = dict(ref=m["ref"], sym=m.get("sym"), fit=m.get("fit"), R0=R.tolist(), o=o.tolist(), normal=n.tolist(), yaw=yaw, roll=roll,
               icp_rms=float(np.sqrt((d[keep] ** 2).mean())), crown=crown)
     if cache:
         json.dump(sq, open(cache, "w"), indent=1)
@@ -513,7 +531,7 @@ def build_head(name, out):
                square=square(name, cache=f"{out}/.meshy/{name}_square.json"), jawline=jawline(m),
                neck=neck_rings(fig, size, lift, m.get("lean", NECK_LEAN)), chin=m["chin"], crown=m.get("crown"), size=size, widen=m.get("widen", 1.0),
                lift=lift, dz=m.get("dz", 0.0), cut=m.get("cut", .002), fillet=m.get("fillet", .02), fillet_it=m.get("fillet_it", 60), tuck=m.get("tuck", 2.0), loft_top=m.get("loft_top", 1.0), loft_bottom=m.get("loft_bottom", 1.0),
-               weights=m.get("weights", dict(below=.075, above=.02)), jaw=m.get("jaw"), tusks=m.get("tusks", []), cones=m.get("cones", []),
+               fit=m.get("fit"), horn_cut=m.get("horn_cut"), weights=m.get("weights", dict(base=.01, above=.02, power=1.0)), jaw=m.get("jaw"), tusks=m.get("tusks", []), cones=m.get("cones", []),
                eye=m["eye"], brow=m.get("brow"), mouth=m.get("mouth"), dragon=m.get("dragon", False), dragon_zmax=m.get("zmax", 9.0),
                smooth_all=m.get("smooth_all", 0), coarse=m.get("coarse", .003), forms=m.get("forms_add", []), smooth_after=m.get("smooth_after", 6), remesh=m.get("remesh", REMESH), faces=FACES, kit=HERE, steps=f"{out}/.meshy/{name}_steps")
     jp = f"{out}/.meshy/{name}.json"

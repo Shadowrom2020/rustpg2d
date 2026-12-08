@@ -49,6 +49,12 @@ def smoothstep(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def mem(tag):
+    """The process's memory now, a line of the log (each step's cost is seen)."""
+    rss = next((ln.split()[1] for ln in open("/proc/self/status") if ln.startswith("VmRSS")), "0")
+    print(f"STEP mem {tag}: {int(rss) / 1048576:.2f} GB", flush=True)
+
+
 def get_co(me):
     co = np.empty(len(me.vertices) * 3)
     me.vertices.foreach_get("co", co)
@@ -189,9 +195,10 @@ def main():
     ob.matrix_world = Matrix.Identity(4)
     me = ob.data
     info["reference_triangles"] = sum(len(q.vertices) - 2 for q in me.polygons)
+    mem(f"read {info['reference_triangles']}")
     # 1. squared; the jaw closed
     sq = job["square"]
-    p = MH.squared(get_co(me), sq)
+    p = MH.squared(MH.fitted(get_co(me), job.get("fit")), sq)
     tusks = [dict(t) for t in job["tusks"]]
     jl = np.array(job["jawline"], float)                         # (z, y) of the reference
     if job.get("jaw"):
@@ -215,6 +222,40 @@ def main():
             for key in ("a", "c", "b"):
                 if t.get(key) is not None:
                     t[key] = jaw_turn(np.array([t[key]], float), j, np.ones(1))[0].tolist()
+    if job.get("horn_cut"):
+        # (horns that curl round the ear, shortened to one sweep: in side view a ram's horn winds round a middle `c` (z, y); its points lie
+        # between the radii `r` from it, beyond `xmin` from the midline (the ears lie nearer the middle in side view, the skull nearer the
+        # midline), above `ymin`. Their angle about the middle grows along the horn (0 forward, 90 up, 180 back, 270 down): what lies past
+        # `theta` goes, and over the last `taper` degrees before it the horn's section shrinks to its middle, so it ends in a point)
+        hc = job["horn_cut"]
+        dz, dy = p[:, 2] - hc["c"][0], p[:, 1] - hc["c"][1]
+        rr = np.hypot(dz, dy)
+        th = np.degrees(np.arctan2(dy, dz)) % 360
+        horn = (rr > hc["r"][0]) & (rr < hc["r"][1]) & (np.abs(p[:, 0]) > hc["xmin"]) & (p[:, 1] > hc["ymin"]) & (th > 120)
+        # (a ring of the horn's surface at `theta` goes: the horn's end beyond it is then an island of its own, and islands other than the
+        # head go with the crumbs below; the ears, nearer the midline, are not touched)
+        cut_horn = horn & (np.abs(th - hc["theta"]) < 3)
+        t0 = hc["theta"] - hc["taper"]
+        for sg in (-1, 1):
+            side = horn & (np.sign(p[:, 0]) == sg) & (th > t0) & (th <= hc["theta"])
+            # (the horn's middle line: the middles of bins of angle, then per point the line's place at its angle, so the section shrinks
+            # smoothly along the horn)
+            bins = np.linspace(t0 - 10, hc["theta"] + 10, 21)
+            ac, mc = [], []
+            for a, b in zip(bins, bins[1:]):
+                sel = horn & (np.sign(p[:, 0]) == sg) & (th > a) & (th <= b)
+                if sel.sum() > 20:
+                    ac.append((a + b) / 2)
+                    mc.append(p[sel].mean(0))
+            if len(ac) < 3 or not side.any():
+                continue
+            mc = np.array(mc)
+            mid = np.stack([np.interp(th[side], ac, mc[:, c]) for c in range(3)], 1)
+            f = np.clip((hc["theta"] - th[side]) / hc["taper"], 0, 1) ** .65
+            p[side] = mid + (p[side] - mid) * f[:, None]
+        info["horn_cut"] = dict(points=int(horn.sum()), cut=int(cut_horn.sum()))
+    else:
+        cut_horn = np.zeros(len(p), bool)
     chin, crown = job["chin"], job["crown"] if job["crown"] is not None else float(p[:, 1].max())
     Hm = crown - chin
     band = (np.abs(p[:, 0]) < .04 * Hm) & (p[:, 1] > chin + .55 * Hm) & (p[:, 1] < chin + .8 * Hm)
@@ -244,7 +285,7 @@ def main():
     nk = job["neck"]
     R_ = np.array(nk["rings"])
     depth = line_y(p[:, 2]) - p[:, 1]
-    gone = (depth > job["cut"]) | (p[:, 1] < nk["join"])
+    gone = (depth > job["cut"]) | (p[:, 1] < nk["join"]) | cut_horn
     # (the tusks of the reference go too: clean cones take their place after the decimation)
     for t in tusks:
         if t.get("cut"):
@@ -333,7 +374,9 @@ def main():
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
         bpy.ops.export_scene.gltf(filepath=job["steps"] + "_cut.glb", export_format="GLB", use_selection=True, export_animations=False, export_texcoords=False, export_normals=False)
+    mem(f"cut and lofted {len(ob.data.vertices)}")
     SM.apply(ob, "REMESH", mode="VOXEL", voxel_size=job["remesh"] * K)
+    mem(f"remeshed {len(ob.data.vertices)}")
     if job.get("smooth_all"):
         # (a dragon's scales are surface, not shape: the reference's deep scale relief is smoothed away on a coarse remesh, leaving the head's
         # masses; the forms that made it a dragon (brow ridges...) are then built again as smooth tubes, `forms`, and joined by a remesh)
@@ -391,6 +434,7 @@ def main():
         if w_ > 1e-3:
             g.add([i], float(w_), "REPLACE")
     SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("fillet_it", 30), use_volume_preserve=True, use_normalized=True, vertex_group="join")
+    mem(f"filleted {len(ob.data.vertices)}")
     SM.apply(ob, "SMOOTH", factor=.5, iterations=2)
     ob.vertex_groups.clear()
     # 3. decimated; tusks; the face painted
@@ -419,6 +463,7 @@ def main():
     info["remeshed_triangles"] = len(ob.data.polygons)
     SM.apply(ob, "DECIMATE", ratio=min(1.0, job["faces"] / len(ob.data.polygons)))
     info["tris_before_face"] = sum(len(q_.vertices) - 2 for q_ in ob.data.polygons)
+    mem("decimated")
     spec = MH.face_spec_kit(job, to_kit)
     cones = []
     for t in tusks:
@@ -453,6 +498,7 @@ def main():
     spec = dict(spec, cones=cones)
     fjob = dict(face=spec, face_min=.22)
     added = SM.face_split(ob, fjob, K, dense, dense)
+    mem("face split")
     made = SM.add_cones(ob, fjob, K)
     count = SM.face_paint(ob, fjob, K, made)
     info["face_added"], info["painted"] = added, {str(k): v for k, v in count.items()}
@@ -468,7 +514,17 @@ def main():
     wt = job["weights"]
     # (above the jaw line the head; under it the neck; the blend reaches a little under the line so the skull's base and the jaw's angle
     # turn with the head and the nape bends over a band, not at a crease)
-    wh = smoothstep(-wt["below"], wt["above"], q[:, 1] - line_y(q[:, 2]))
+    if wt.get("base") is not None:
+        # (the whole neck shares the turn: from the collar's height, where the outfit holds it, up to the jaw line, the Head's weight rises
+        # smoothly, so a turn of 60 degrees twists the whole column a little instead of a narrow band a lot (no creases, no wrap), and a
+        # nod bends it over its length instead of pinching it under the skull)
+        y0 = nk["join"] + wt["base"]
+        y1 = line_y(q[:, 2]) + wt["above"]
+        u = np.clip((q[:, 1] - y0) / np.maximum(y1 - y0, 1e-6), 0, 1)
+        wh = u ** wt.get("power", 1.0)
+        wh = wh * wh * (3 - 2 * wh)
+    else:
+        wh = smoothstep(-wt["below"], wt["above"], q[:, 1] - line_y(q[:, 2]))
     gh, gn = ob.vertex_groups.new(name="Head"), ob.vertex_groups.new(name="neck")
     for i, w_ in enumerate(wh):
         if w_ > 1e-3:
@@ -487,6 +543,7 @@ def main():
         if a2 is not None:
             bpy.data.objects.remove(a2, do_unlink=True)
     SM.shade(ob, others, SM.REACH * K / 2)
+    mem("shaded")
     for o in others + [dense]:
         bpy.data.objects.remove(o, do_unlink=True)
     ob.data.transform(Matrix.Scale(1 / K, 4))

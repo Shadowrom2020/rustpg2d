@@ -96,6 +96,8 @@ class Head:
         top = P[:, 1] > self.chin + .45 * H
         self.back = float(P[top & (np.abs(rel) < .1 * H), 2].min())
         self.front = float(P[(P[:, 1] > self.chin + .5 * H) & (np.abs(rel) < .1 * H), 2].max())           # the brow's front
+        if L.get("front") is not None:
+            self.front = L["front"]               # (a dragon's: its snout reaches over half the head's height, the brow is behind it)
         # the skull's half width at the temples (no ears: above them)
         tb = P[:, 1] > self.chin + .78 * H
         self.half = float(np.abs(rel[tb]).max())
@@ -213,7 +215,7 @@ def guard(ob, voxel):
     lo, hi = co.min(0), co.max(0)
     cells = float(np.prod((hi - lo) / voxel + 1))
     print("GUARD", ob.name, "box", ((hi - lo) / K).round(3).tolist(), "cells %.1fM" % (cells / 1e6), flush=True)
-    if cells > 80e6 or ((hi - lo) / K > .6).any():
+    if cells > 80e6 or ((hi - lo) / K > .7).any():
         raise SystemExit(f"GUARD {ob.name}: the box {((hi - lo) / K).round(3).tolist()} (model units) needs {cells / 1e6:.0f}M cells of {voxel / K}: refused")
 
 

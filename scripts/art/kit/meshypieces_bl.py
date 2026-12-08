@@ -647,6 +647,10 @@ def shell_over(h, gap, edge, thick, az_n=96, el_n=34, flare=None, peak=None):
             el = el_c + (math.pi / 2 - .02 - el_c) * t
             d = h.dir(az, el)
             p = h.surf(d)
+            if job.get("bald"):
+                # (a dragon's crest spikes stand out of its skull: the shell goes over them, from the outermost surface along the ray)
+                hit = h.ray(h.C + d * .5, -d)
+                p = hit if hit is not None and np.linalg.norm(hit - h.C) > np.linalg.norm(p - h.C) else p
             r = np.linalg.norm(p - h.C) + gap
             q = h.C + d * r
             if flare is not None:
@@ -655,10 +659,13 @@ def shell_over(h, gap, edge, thick, az_n=96, el_n=34, flare=None, peak=None):
         rows.append(row)
     # (the radii smoothed: no dents from the skull's bumps)
     Rr = np.array([[np.linalg.norm(q - h.C) for q in row] for row in rows])
+    R0 = Rr.copy()
     D = np.array([[unit(q - h.C) for q in row] for row in rows])
     for _ in range(4):
         Rr = .25 * np.roll(Rr, 1, 1) + .5 * Rr + .25 * np.roll(Rr, -1, 1)
         Rr[1:-1] = .25 * Rr[:-2] + .5 * Rr[1:-1] + .25 * Rr[2:]
+        if job.get("bald"):
+            Rr = np.maximum(Rr, R0 - .4 * gap)          # (smoothed, still over the spikes' tips)
     rows = [[h.C + D[k, i] * Rr[k, i] for i in range(len(azs))] for k in range(el_n)]
     top_d = np.array([0, 1.0, 0])
     top = h.C + top_d * (np.mean(Rr[-1]))
@@ -847,7 +854,7 @@ def hood(h, coll, style):
     H = h.H
     C = h.C
     tight = style == "tight"
-    gap = (.004 if tight else .016) * sc + ear_gap(h) * .8
+    gap = (.004 if tight else .016) * sc
     na = 96
     azs = np.linspace(-math.pi, math.pi, na + 1)[:-1]
     y_top = h.crown + gap
@@ -855,10 +862,24 @@ def hood(h, coll, style):
     ys = np.linspace(y_hem, y_top - .004 * sc, 60)
     jaw_y = h.chin + .12 * H
     R = np.zeros((len(ys), na))
+    # (pointed ears, an elf's or a gnome's, come out through the hood: over their height it follows the skull, its reach just above and
+    # under them, instead of ballooning round them)
+    pointed = ear_gap(h) > 0
+    if pointed:
+        e0, e1 = h.ear_low - .012 * sc, h.ear_top + .015 * sc
+        skull = {i: max(coll.reach(az, e0, [h.tree]), coll.reach(az, e1, [h.tree])) for i, az in enumerate(azs)}
     for k, y in enumerate(ys):
         for i, az in enumerate(azs):
             if y > jaw_y:
                 hr = coll.reach(az, min(y, h.crown - .025 * H), [h.tree])
+                if pointed and e0 < y < e1:
+                    hr = min(hr, skull[i] + .004 * sc)
+                if job.get("horns") and y > h.ear_low:
+                    # (a tiefling's horns come out through the hood: above the ears it follows the skull, the first surface from inside)
+                    o = np.array([C[0], min(y, h.crown - .025 * H), C[2]])
+                    hit = h.ray(o, np.array([math.sin(az), 0.0, math.cos(az)]))
+                    if hit is not None:
+                        hr = min(hr, float(np.hypot(hit[0] - C[0], hit[2] - C[2])) + .004 * sc)
                 R[k, i] = hr + gap
                 if y > h.crown - .025 * H:
                     # (the top closes over the crown as a dome: no flat lid)
@@ -951,7 +972,8 @@ def hood(h, coll, style):
         tube(rb, rim, [(.0045 if tight else .0065) * sc] * len(rim), seg=10)
         rb.to_mesh(ob.data)
         rb.free()
-    return [finish(ob, CLOTH if not tight else CLOTH_DARK, .0012, smooth=3, faces=8000)]
+    # (a larger head's hood, the dragonborn's over the large build's shoulders, in coarser cells: the cloth has no detail that needs them)
+    return [finish(ob, CLOTH if not tight else CLOTH_DARK, .0012 * max(1.0, sc / 1.05), smooth=3, faces=8000)]
 
 
 def hat(h, coll, kind):
@@ -1080,7 +1102,9 @@ def hat(h, coll, kind):
             bb = ring_tube([q + unit(q - C) * .0025 * sc + np.array([0, .006 * sc, 0]) for q in r0], .0055 * sc, seg=10,
                            squash=[(np.array([0, 1.0, 0]), 1.4)] * (len(r0) + 2))
             parts.append(finish(new_obj("hatband", bb), LEATHER_DARK, .0008, smooth=1, faces=1500))
-    # the hair that shows under the hat
+    # the hair that shows under the hat (none on a dragon's head)
+    if job.get("bald"):
+        return parts
     y_of, ae = hair_line(h, "under")
     pole = np.array([h.x0, h.crown, h.back + .4 * (h.front - h.back)])
     th = hair_thick(h, "under", y_of, pole, n_ridge=36, full=.006, side=.005, nape=.0035, lip=.0022, tips=.004)
@@ -1099,6 +1123,59 @@ def join(parts, name):
         bpy.ops.object.join()
     parts[0].name = name
     return parts[0]
+
+
+# ---------------------------------------------------------------- the kit's pieces: weights, the armature, the shade
+HANGS = {("hair", "long"), ("hair", "ponytail"), ("hood", "cowl"), ("hood", "tight")}
+
+
+def skin(ob, kind, style, chin, arm):
+    """A piece made a kit piece: weighted to the Head bone, except what hangs below the chin (long hair, a ponytail, a hood's cape), which
+    goes over to the neck as it falls, so the head turns over it instead of swinging it through the shoulders; parented to the armature."""
+    gh, gn = ob.vertex_groups.new(name="Head"), ob.vertex_groups.new(name="neck")
+    hangs = (kind, style) in HANGS
+    for v in ob.data.vertices:
+        w = 1.0 if not hangs else float(smoothstep(chin - .05, chin + .01, v.co.z))         # (model units now: Blender's z is the model's y)
+        if w > 1e-3:
+            gh.add([v.index], w, "REPLACE")
+        if w < 1 - 1e-3:
+            gn.add([v.index], 1 - w, "REPLACE")
+    ob.parent = arm
+    am = ob.modifiers.new("Armature", "ARMATURE")
+    am.object = arm
+
+
+def kit_export(ob, arm, path):
+    """The file as the kit's pieces are: armature and mesh, the baked shade as vertex colours, no textures."""
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    arm.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_animations=False, export_yup=True, export_apply=False,
+                              export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_texcoords=False, export_tangents=False)
+    print("PIECE", path, len(ob.data.vertices), sum(len(p.vertices) - 2 for p in ob.data.polygons), flush=True)
+
+
+def kit_context(job):
+    """The armature (from the head's rig file) and the meshes the shade is baked against, in model units."""
+    SM = S.SM
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=job["rig"])
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == "ARMATURE")
+    for o in new:
+        if o.type == "MESH":
+            bpy.data.objects.remove(o, do_unlink=True)
+    others = []
+    for c in [job["head"]] + job.get("context", []):
+        a2, m2 = SM.load(c, 1.0)
+        for md in list(m2.modifiers):
+            m2.modifiers.remove(md)
+        m2.parent = None
+        m2.matrix_world = Matrix.Identity(4)
+        others.append(m2)
+        if a2 is not None:
+            bpy.data.objects.remove(a2, do_unlink=True)
+    return arm, others
 
 
 def main():
@@ -1122,7 +1199,7 @@ def main():
         if kind == "hair":
             parts = hair(h, coll, st, ears_out=ear_gap(h) > 0)
         elif kind == "beard":
-            parts = beard(h, coll, st, it.get("tusks"))
+            parts = beard(h, coll, st, it.get("tusks")) + (moustache(h) if it.get("moustache") else [])
         elif kind == "moustache":
             parts = moustache(h)
         elif kind == "helmet":
@@ -1134,7 +1211,16 @@ def main():
         else:
             raise SystemExit(f"no piece {kind}")
         ob = join(parts, it["file"])
-        export(ob, f"{job['out']}/{it['file']}.glb")
+        if job.get("rig"):
+            arm, others = kit_context(job)
+            # (the shade against the head and the outfit, as smooth.py bakes the kit's pieces: in the rest pose, before the armature)
+            S.SM.shade(ob, others, S.SM.REACH)
+            skin(ob, kind, st, h.chin, arm)
+            kit_export(ob, arm, f"{job['out']}/{it['file']}.glb")
+            for o in others + [arm]:
+                bpy.data.objects.remove(o, do_unlink=True)
+        else:
+            export(ob, f"{job['out']}/{it['file']}.glb")
         bpy.data.objects.remove(ob, do_unlink=True)
 
 

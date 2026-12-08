@@ -189,6 +189,51 @@ def fan_fill(bm, keep=()):
     return loops
 
 
+def despeckle(ob, cones, most=4):
+    """Specks of the face map's colours gone back to skin: a few faces of an eye's, a brow's or the mouth's colour with only skin round them
+    (a face deep in a crease under the eye takes the stroke's colour seen from the front: the dark dots under some of the women's eyes).
+    The shapes added for the face (`cones`: nostrils, a dragon's eyes) are left alone."""
+    me = ob.data
+    mats = [p.material_index for p in me.polygons]
+    skin = max(set(mats), key=mats.count)
+    keep = set()
+    for first, n, _ in cones:
+        keep.update(range(first, first + n))
+    nb = {}
+    for e in me.edges:
+        nb.setdefault(e.key, [])
+    for p in me.polygons:
+        for k in p.edge_keys:
+            nb.setdefault(k, []).append(p.index)
+    adj = [[] for _ in me.polygons]
+    for fs in nb.values():
+        for a_ in fs:
+            adj[a_] += [b_ for b_ in fs if b_ != a_]
+    seen, fixed = set(), 0
+    for p in me.polygons:
+        i = p.index
+        if mats[i] == skin or i in seen or i in keep:
+            continue
+        isl, stack = [i], [i]
+        seen.add(i)
+        while stack:
+            for j in adj[stack.pop()]:
+                if j not in seen and mats[j] == mats[i] and j not in keep:
+                    seen.add(j)
+                    isl.append(j)
+                    stack.append(j)
+                    if len(isl) > most:
+                        break
+        if len(isl) > most:
+            continue
+        rim = {mats[j] for f in isl for j in adj[f] if j not in isl}
+        if rim == {skin}:
+            for f in isl:
+                me.polygons[f].material_index = skin
+            fixed += 1
+    return fixed
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     info = dict(name=job["name"])
@@ -457,6 +502,31 @@ def main():
             g2.add([i], float(w_), "REPLACE")
     SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("column_it", 40), use_volume_preserve=True, use_normalized=True, vertex_group="column")
     mem(f"filleted {len(ob.data.vertices)}")
+    if job.get("spots"):
+        # (flaws of the reference smoothed away where they are: a spot is a disc (x, y) of radius r seen from the front (mirrored) or from
+        # the side (`side`: (z, y)), between the depths or widths of `span`; a dent in a temple, folds in a nape)
+        q = get_co(ob.data) / K
+        ws = np.zeros(len(q))
+        for sp in job["spots"]:
+            r = sp["r"] * s
+            if sp.get("side"):
+                c = to_kit(np.array([[0.0, sp["c"][1], sp["c"][0]]]))[0]
+                d = np.hypot(q[:, 2] - c[2], q[:, 1] - c[1])
+                lo, hi = sp.get("span", (-9.0, 9.0))
+                inside = (np.abs(q[:, 0] - nk["x"]) >= lo * s) & (np.abs(q[:, 0] - nk["x"]) <= hi * s)
+            else:
+                c = to_kit(np.array([[sp["c"][0], sp["c"][1], 0.0]]))[0]
+                d = np.hypot(np.abs(q[:, 0] - nk["x"]) - abs(c[0] - nk["x"]), q[:, 1] - c[1])
+                lo, hi = sp.get("span", (-9.0, 9.0))
+                zl = to_kit(np.array([[0.0, 0.0, lo], [0.0, 0.0, hi]]))[:, 2] if "span" in sp else (-9e9, 9e9)
+                inside = (q[:, 2] >= zl[0]) & (q[:, 2] <= zl[1])
+            ws = np.maximum(ws, np.where(inside, 1 - smoothstep(r * .5, r, d), 0.0))
+        g3 = ob.vertex_groups.new(name="spots")
+        for i, w_ in enumerate(ws):
+            if w_ > 1e-3:
+                g3.add([i], float(w_), "REPLACE")
+        SM.apply(ob, "LAPLACIANSMOOTH", lambda_factor=1.0, iterations=job.get("spots_it", 25), use_volume_preserve=True, use_normalized=True, vertex_group="spots")
+        info["spots"] = int((ws > 1e-3).sum())
     SM.apply(ob, "SMOOTH", factor=.5, iterations=2)
     ob.vertex_groups.clear()
     # 3. decimated; tusks; the face painted
@@ -483,7 +553,16 @@ def main():
     bm.to_mesh(ob.data)
     bm.free()
     info["remeshed_triangles"] = len(ob.data.polygons)
-    SM.apply(ob, "DECIMATE", ratio=min(1.0, job["faces"] / len(ob.data.polygons)))
+    # (the neck keeps more of its faces than the head: decimated as freely, its smooth column became long slivers, which a nod or a turn
+    # creased into pleats down the nape; a vertex group's weight scales how freely the collapse takes a vertex)
+    q = get_co(ob.data) / K
+    dq = line_y(q[:, 2]) - q[:, 1]
+    gd = ob.vertex_groups.new(name="dec")
+    wd = 1 - (1 - job.get("neck_keep", .45)) * smoothstep(-.004, .012, dq)
+    for i, w_ in enumerate(wd):
+        gd.add([i], float(w_), "REPLACE")
+    SM.apply(ob, "DECIMATE", ratio=min(1.0, job["faces"] / len(ob.data.polygons)), vertex_group="dec", vertex_group_factor=1.0)
+    ob.vertex_groups.clear()
     info["tris_before_face"] = sum(len(q_.vertices) - 2 for q_ in ob.data.polygons)
     mem("decimated")
     spec = MH.face_spec_kit(job, to_kit)
@@ -524,6 +603,7 @@ def main():
     made = SM.add_cones(ob, fjob, K)
     count = SM.face_paint(ob, fjob, K, made)
     info["face_added"], info["painted"] = added, {str(k): v for k, v in count.items()}
+    info["specks"] = despeckle(ob, made)
     # 4. weights, the armature, the shade
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=job["rig"])

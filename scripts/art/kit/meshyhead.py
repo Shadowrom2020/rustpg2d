@@ -57,6 +57,7 @@ REMESH = 0.0011                                          # the remesh's cell (mo
 # real chins, need the neck the others have, about 2 cm of it between the chin and the collar)
 MESHY = {
     "hero": dict(ref="meshy-heads/out/human/human_meshy.glb", build="medium", chin=-0.05, size=.26, widen=1.08, forms=True,
+                 spots=[dict(c=(.22, .68), r=.11, span=(-.05, .5))],      # (the dent in the temple: the reference's facets meet there)
                  S=(.26, -.05), G=(.12, .03), B=(-.33, .28),
                  eye=dict(c=(0.137, 0.49), a=0.068, top=0.025, low=0.021, slant=0.02, iris=0.023),
                  brow=dict(pts=[(0.070, 0.548), (0.140, 0.566), (0.215, 0.551)], w=0.026),
@@ -133,7 +134,9 @@ MESHY["tiefling"]["horn_cut"] = dict(c=(-.054, .523), r=(.19, .42), xmin=.42, ym
 # (the second dragonborn, 2026-12-08: a cleaner faceted head with sculpted brows and eyes, a longer snout; the first stays as `dragonborn_v1`)
 MESHY["dragonborn_v1"] = MESHY["dragonborn"]
 MESHY["dragonborn"] = dict(ref="meshy-heads/out/dragonborn/dragonborn_meshy_v2.glb", build="large", chin=0.0, crown=.86, size=.27, widen=1.0, neckw=1.15, forms=True,
-                           dragon=True,
+                           dragon=True, brow_front=.42,
+                           # (its long jaw reaches over the neck: the jaw's underside turns with the head whole, the neck's blend ends under it)
+                           weights=dict(base=.01, above=-.025, power=1.0),
                            # (cut under the jaw and, behind it, under the skull's crest plates: the plates that run on down its neck go, the kit's neck
                            # takes their place)
                            S=(.6, .0), G=(.28, .0), B=(-.38, .58), under=[(.8, .03), (.65, .005), (.5, -.005), (.38, -.005)],
@@ -151,17 +154,64 @@ MESHY["dragonborn"] = dict(ref="meshy-heads/out/dragonborn/dragonborn_meshy_v2.g
 # Landmarks read off the squared references as the men's were (refview pictures with a grid).
 F_REF = "meshy-heads/female/out"
 MESHY.update({
-    "heroine": dict(ref=f"{F_REF}/human/human_f_meshy.glb", build="medium", chin=-0.025, size=.247, widen=1.06, forms=True, female=True),
-    "elf_f": dict(ref=f"{F_REF}/elf/elf_f_meshy.glb", build="medium", chin=-0.012, size=.247, widen=1.0, forms=True, female=True),
-    "halfelf_f": dict(ref=f"{F_REF}/halfelf/halfelf_f_meshy.glb", build="medium", chin=-0.012, size=.247, widen=1.02, forms=True, female=True),
-    "dwarf_f": dict(ref=f"{F_REF}/dwarf/dwarf_f_meshy.glb", build="dwarf", chin=-0.15, size=.242, widen=1.04, forms=True, female=True),
-    "halfling_f": dict(ref=f"{F_REF}/halfling/halfling_f_meshy.glb", build="small", lift=.03, chin=-0.145, size=.204, widen=1.02, neckw=1.2, forms=True, female=True),
-    "gnome_f": dict(ref=f"{F_REF}/gnome/gnome_f_meshy.glb", build="small", lift=.03, chin=-0.20, size=.216, widen=1.02, neckw=1.2, forms=True, female=True),
-    "tiefling_f": dict(ref=f"{F_REF}/tiefling/tiefling_f_meshy.glb", build="medium", chin=-0.10, size=.242, widen=1.0, forms=True, female=True),
-    "orc_f": dict(ref=f"{F_REF}/halforc/halforc_f_meshy.glb", build="large", chin=-0.17, size=.257, widen=1.04, neckw=1.1, forms=True, female=True),
-    "dragonborn_f": dict(ref=f"{F_REF}/dragonborn/dragonborn_f_meshy.glb", build="large", chin=0.19, size=.257, widen=1.0, neckw=1.1, forms=True, dragon=True, female=True,
-                         pitch=12.0),
+    "heroine": dict(ref=f"{F_REF}/human/human_f_meshy.glb", build="medium", chin=-0.005, size=.247, widen=1.06, forms=True, female=True,
+                    S=(.27, -.03), G=(.13, .04), B=(-.31, .27),
+                    eye=dict(c=(0.135, 0.488), a=0.066, top=0.024, low=0.02, slant=0.02, iris=0.022),
+                    brow=dict(pts=[(0.06, 0.565), (0.14, 0.585), (0.225, 0.57)], w=0.022),
+                    mouth=dict(pts=[(0.0, 0.198), (0.06, 0.202), (0.11, 0.206)], w=0.010, lip=0.022)),
+    "elf_f": dict(ref=f"{F_REF}/elf/elf_f_meshy.glb", build="medium", chin=-0.07, size=.247, widen=1.0, forms=True, female=True,
+                  S=(.22, -.065), G=(.12, .02), B=(-.29, .27),
+                  eye=dict(c=(0.15, 0.465), a=0.08, top=0.02, low=0.02, slant=0.05, iris=0.022),
+                  brow=dict(pts=[(0.07, 0.51), (0.16, 0.535), (0.25, 0.52)], w=0.022),
+                  mouth=dict(pts=[(0.0, 0.125), (0.06, 0.127), (0.11, 0.13)], w=0.010, lip=0.02)),
+    "halfelf_f": dict(ref=f"{F_REF}/halfelf/halfelf_f_meshy.glb", build="medium", chin=-0.012, size=.247, widen=1.02, forms=True, female=True,
+                      S=(.25, -.012), G=(.12, .07), B=(-.30, .27),
+                      eye=dict(c=(0.14, 0.488), a=0.07, top=0.022, low=0.02, slant=0.03, iris=0.022),
+                      brow=dict(pts=[(0.06, 0.555), (0.14, 0.575), (0.24, 0.56)], w=0.022),
+                      mouth=dict(pts=[(0.0, 0.198), (0.06, 0.2), (0.11, 0.205)], w=0.010, lip=0.022)),
+    "dwarf_f": dict(ref=f"{F_REF}/dwarf/dwarf_f_meshy.glb", build="dwarf", chin=-0.145, size=.242, widen=1.04, forms=True, female=True,
+                    S=(.32, -.14), G=(.12, -.03), B=(-.40, .12),
+                    eye=dict(c=(0.17, 0.425), a=0.08, top=0.025, low=0.022, slant=0.0, iris=0.025),
+                    brow=dict(pts=[(0.08, 0.535), (0.17, 0.56), (0.30, 0.535)], w=0.028),
+                    mouth=dict(pts=[(0.0, 0.12), (0.08, 0.122), (0.16, 0.115)], w=0.012, lip=0.028)),
+    "halfling_f": dict(ref=f"{F_REF}/halfling/halfling_f_meshy.glb", build="small", lift=.03, chin=-0.135, size=.204, widen=1.02, neckw=1.2, forms=True, female=True,
+                       S=(.30, -.135), G=(.15, -.06), B=(-.37, .12),
+                       eye=dict(c=(0.185, 0.43), a=0.095, top=0.035, low=0.025, slant=0.0, iris=0.032),
+                       brow=dict(pts=[(0.08, 0.51), (0.19, 0.535), (0.31, 0.50)], w=0.026),
+                       mouth=dict(pts=[(0.0, 0.093), (0.07, 0.095), (0.14, 0.1)], w=0.011, lip=0.028)),
+    "gnome_f": dict(ref=f"{F_REF}/gnome/gnome_f_meshy.glb", build="small", lift=.03, chin=-0.18, size=.216, widen=1.02, neckw=1.2, forms=True, female=True,
+                    S=(.24, -.18), G=(.08, -.06), B=(-.43, .10),
+                    eye=dict(c=(0.17, 0.435), a=0.085, top=0.03, low=0.028, slant=0.0, iris=0.03),
+                    brow=dict(pts=[(0.07, 0.525), (0.17, 0.545), (0.29, 0.52)], w=0.024),
+                    mouth=dict(pts=[(0.0, 0.044), (0.08, 0.046), (0.15, 0.05)], w=0.011, lip=0.024)),
+    # (her curls cut to the men's short sweep, a little finer: the taper starts earlier)
+    "tiefling_f": dict(ref=f"{F_REF}/tiefling/tiefling_f_meshy.glb", build="medium", chin=-0.10, crown=.815, size=.242, widen=1.0, forms=True, female=True,
+                       S=(.22, -.09), G=(.10, .03), B=(-.29, .25),
+                       horn_cut=dict(c=(-.07, .52), r=(.30, .50), xmin=.32, ymin=.05, theta=215.0, taper=85.0),
+                       eye=dict(c=(0.15, 0.37), a=0.07, top=0.02, low=0.018, slant=0.05, iris=0.02),
+                       brow=dict(pts=[(0.06, 0.415), (0.15, 0.44), (0.24, 0.42)], w=0.022),
+                       mouth=dict(pts=[(0.0, 0.093), (0.06, 0.095), (0.11, 0.1)], w=0.010, lip=0.022)),
+    # (lips closed round two short tusks; her chin sits a little to her left, as Meshy made it: not mirrored)
+    "orc_f": dict(ref=f"{F_REF}/halforc/halforc_f_meshy.glb", build="large", chin=-0.20, size=.257, widen=1.04, neckw=1.1, forms=True, female=True,
+                  S=(.30, -.20), G=(.15, -.10), B=(-.36, .30),
+                  tusks=[dict(a=(0.165, 0.01, 0.44), c=(0.175, 0.08, 0.49), b=(0.185, 0.148, 0.52), r=(0.022,), profile=2.2, cut=1.6),
+                         dict(a=(0.12, 0.03, None), c=(0.121, 0.055, None), b=(0.12, 0.08, None), r=(0.01,), profile=1.8, cut=1.6)],
+                  eye=dict(c=(0.18, 0.40), a=0.085, top=0.025, low=0.024, slant=0.04, iris=0.024),
+                  brow=dict(pts=[(0.08, 0.44), (0.19, 0.47), (0.31, 0.47)], w=0.03),
+                  mouth=dict(pts=[(0.0, 0.01), (0.09, 0.012), (0.17, 0.01)], w=0.012, lip=0.03)),
+    # (pitched 12 degrees nose up: the concept's head was bowed; her scales smoothed as the first dragonborn's were)
+    "dragonborn_f": dict(ref=f"{F_REF}/dragonborn/dragonborn_f_meshy.glb", build="large", chin=0.14, crown=.95, size=.257, widen=1.0, neckw=1.1, forms=True,
+                         dragon=True, female=True, pitch=12.0, brow_front=.47, weights=dict(base=.01, above=-.025, power=1.0), smooth_all=100, coarse=.003, remesh=.0014,
+                         S=(.3, .14), G=(.12, .09), B=(-.42, .50), under=[(.55, .19), (.45, .16), (.35, .145), (.25, .135)],
+                         eye=dict(c=(0.23, 0.60), a=0.04, top=0.016, low=0.014, slant=0.0, iris=0.012), brow=None, mouth=None,
+                         cones=[dict(path=[(.25, .612, .43), (.25, .615, .40), (.25, .615, .33), (.25, .61, .30)], radii=[.005, .035, .035, .005],
+                                     color="DRAGON_EYE", snap=-.0012, side=.0001),
+                                dict(path=[(.25, .58, .365), (.25, .615, .367), (.25, .65, .365)], radii=[.002, .008, .002], color="EYE", snap=.0035, side=.0001),
+                                dict(path=[(.08, .29, .58), (.12, .30, .47), (.16, .32, .37), (.19, .35, .26), (.21, .39, .15), (.22, .42, .06)],
+                                     radii=[.007, .009, .009, .009, .008, .004], color="MOUTH", snap=-.0012, side=.0001),
+                                dict(path=[(.06, .395, .62), (.065, .41, .62), (.06, .425, .62)], radii=[.004, .012, .004], color="MOUTH", snap=-.0012, front=.0001)]),
 })
+
 
 def jawline(m):
     """The profile under which the bust is neck and clothes: from under the chin (a little under its lowest point `S`) back along the
@@ -569,7 +619,7 @@ def build_head(name, out):
                neck=neck_rings(fig, size, lift, m.get("lean", NECK_LEAN)), chin=m["chin"], crown=m.get("crown"), size=size, widen=m.get("widen", 1.0),
                lift=lift, dz=m.get("dz", 0.0), cut=m.get("cut", .002), fillet=m.get("fillet", .02), fillet_it=m.get("fillet_it", 60), tuck=m.get("tuck", 2.0), loft_top=m.get("loft_top", 1.0), loft_bottom=m.get("loft_bottom", 1.0),
                fit=m.get("fit"), horn_cut=m.get("horn_cut"), weights=m.get("weights", dict(base=.01, above=.02, power=1.0)), jaw=m.get("jaw"), tusks=m.get("tusks", []), cones=m.get("cones", []),
-               female=m.get("female", False), eye=m["eye"], brow=m.get("brow"), mouth=m.get("mouth"), dragon=m.get("dragon", False), dragon_zmax=m.get("zmax", 9.0),
+               female=m.get("female", False), spots=m.get("spots", []), eye=m["eye"], brow=m.get("brow"), mouth=m.get("mouth"), dragon=m.get("dragon", False), dragon_zmax=m.get("zmax", 9.0),
                smooth_all=m.get("smooth_all", 0), coarse=m.get("coarse", .003), forms=m.get("forms_add", []), smooth_after=m.get("smooth_after", 6), remesh=m.get("remesh", REMESH), faces=FACES, kit=HERE, steps=f"{out}/.meshy/{name}_steps")
     jp = f"{out}/.meshy/{name}.json"
     json.dump(job, open(jp, "w"), indent=1)
@@ -637,7 +687,82 @@ def build_pieces(name, out, info, only=None):
     return made
 
 
+# The pieces of the second way (meshypieces_bl.py): what each head wears, (kind of piece, style of meshypieces_bl.py, the kit's style).
+# Dragons wear headwear only; the women no beards (a beard is still a man's piece in the kit's cast).
+NEW_HAIR = [("hair", s, s) for s in F.HAIR_STYLES]
+NEW_BEARDS = [("beard", "short", "short"), ("beard", "long", "long")]
+NEW_HEADWEAR = [("helmet", "nasal", "helmet"), ("hood", "cowl", "hood"), ("hat", "straw_hat", "straw_hat"), ("hat", "chef_hat", "chef_hat"), ("hat", "wizard_hat", "wizard_hat")]
+
+
+def new_pieces_of(name):
+    m = MESHY[name]
+    return (NEW_HAIR + ([] if m.get("female") else NEW_BEARDS) if not m.get("dragon") else []) + NEW_HEADWEAR
+
+
+def build_new_pieces(name, out, only=None):
+    """Hair, beards and headwear built round the head itself (meshypieces_bl.py: volumes over the skull, hair and hoods laid over the
+    body), skinned to the head's armature and shaded against the head and its build's clothes: `out/models/kit_<kind>_<style>_<name>.glb`."""
+    m = MESHY[name]
+    info = json.load(open(f"{out}/.meshy/{name}_info.json"))
+    t = info["to_kit"]
+    ky = lambda y: (y - t["chin"]) * t["s"] + t["kit_chin"]  # noqa: E731
+
+    def tk(q):
+        return [q[0] * t["s"] * t["wid"] + t["kit_x"], (q[1] - t["chin"]) * t["s"] + t["kit_chin"], (q[2] - t["zback"]) * t["s"] + t["kit_back"]]
+    land = dict(x0=info["place"]["kit_x"], chin=t["kit_chin"], eye_y=ky(m["eye"]["c"][1]),
+                mouth_y=ky(m["mouth"]["pts"][0][1]) if m.get("mouth") else ky(m["eye"]["c"][1]) - .1,
+                brow_y=ky(m["brow"]["pts"][1][1]) if m.get("brow") else ky(m["eye"]["c"][1]) + .02,
+                front=tk((0.0, 0.0, m["brow_front"]))[2] if m.get("brow_front") is not None else None)
+    items = []
+    for kind, style, kstyle in new_pieces_of(name):
+        pid = piece_id(name, "headwear" if kind in ("helmet", "hood", "hat") else kind, kstyle)
+        if only and pid not in only:
+            continue
+        it = dict(kind=kind, style=style, file=pid)
+        if kind == "beard":
+            it["moustache"] = True
+            if m.get("tusks") and m["tusks"][0].get("c") is not None and m["tusks"][0]["a"][2] is not None:
+                tu = m["tusks"][0]
+                it["tusks"] = [tk((sg * tu[k][0], tu[k][1], tu[k][2])) for sg in (-1, 1) for k in ("a", "c", "b")]
+        items.append(it)
+    # (hair and hoods are laid over the build's smoothed clothes, built round the new neck first: on the voxel outfit their ends caught on its
+    # steps)
+    body = f"{out}/models/kit_clothes_{kit.tag(m['build'], m.get('female', False))}.glb"
+    if not os.path.exists(body):
+        raise SystemExit(f"{name}: build the outfits first (--outfits-only): {body} is missing")
+    job = dict(kit=HERE, body=body, head=f"{out}/models/{name}.glb", rig=f"{out}/.meshy/{name}_rig.glb", context=[body], out=f"{out}/models", name=name, land=land, items=items, bald=bool(m.get("dragon")), horns=name.startswith("tiefling"))
+    jp = f"{out}/.meshy/{name}_newpieces.json"
+    json.dump(job, open(jp, "w"), indent=1)
+    done = subprocess.run([blender(), "-b", "--factory-startup", "-P", f"{HERE}/meshypieces_bl.py", "--", jp], capture_output=True, text=True)
+    made = {}
+    for line in done.stdout.splitlines():
+        if line.startswith("PIECE "):
+            _, f, v, tr = line.split()
+            made[os.path.basename(f)[:-4]] = dict(vertices=int(v), triangles=int(tr), kb=os.path.getsize(f) // 1024)
+            print(f"  {os.path.basename(f)}: {v} vertices, {tr} triangles", flush=True)
+        elif line.startswith(("GUARD", "LAND")):
+            print("  " + line[:200], flush=True)
+    if len(made) != len(items):
+        raise SystemExit(f"the pieces of {name} failed:\n{done.stdout[-2000:]}\n{done.stderr[-3000:]}")
+    return made
+
+
 OUTFITS = ("clothes", "leather_armor")
+# (the outfits only the kit's own heads wear, the goblins', trolls', giants' and skeletons': not rebuilt round the Meshy heads' necks)
+NOT_MESHY = ("rags", "loincloth", "bones")
+
+
+def outfit_styles(name, kind=None):
+    """Every outfit the kit has for a head's build and sex (kit.OUTFIT_ONLY, ONLY_AVERAGE), less NOT_MESHY."""
+    m = MESHY[name]
+    build = m["build"] + (f"_{kind}" if kind else "")
+    out = []
+    for st in kit.OUTFIT_NAMES:
+        builds, sexes = kit.OUTFIT_ONLY.get(st, (None, None))
+        if st in NOT_MESHY or (builds and kit.family(build) not in builds) or (sexes and m.get("female", False) not in sexes) or (kind and st in kit.ONLY_AVERAGE):
+            continue
+        out.append(st)
+    return out
 
 
 def build_outfits(name, out, styles=OUTFITS, kind=None):
@@ -676,7 +801,12 @@ if __name__ == "__main__":
     for nm in names:
         if "--outfits-only" in args:
             kind = args[args.index("--kind") + 1] if "--kind" in args else None
-            json.dump(build_outfits(nm, out, kind=kind), open(f"{out}/.meshy/{nm}_outfits_info{'_' + kind if kind else ''}.json", "w"), indent=1)
+            kind = None if kind == "average" else kind
+            json.dump(build_outfits(nm, out, outfit_styles(nm, kind) if "--all-outfits" in args else OUTFITS, kind=kind), open(f"{out}/.meshy/{nm}_outfits_info{'_' + kind if kind else ''}.json", "w"), indent=1)
+            continue
+        if "--new-pieces" in args:
+            only = args[args.index("--only") + 1].split(",") if "--only" in args else None
+            json.dump(build_new_pieces(nm, out, only), open(f"{out}/.meshy/{nm}_newpieces_info.json", "w"), indent=1)
             continue
         info = build_head(nm, out) if "--pieces-only" not in args else json.load(open(f"{out}/.meshy/{nm}_info.json"))
         if "--head-only" not in args:

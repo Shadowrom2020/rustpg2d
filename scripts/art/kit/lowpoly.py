@@ -685,6 +685,15 @@ class Body:
                             q = m.P[ids[(ri, ci)]]
                             c = np.array([0, q[1], self.cz(q[1])])
                             m.P[ids[(ri, ci)]] = q + unit(q - c) * (.012 if ({"skirt", "faulds"} & {e[0] for e in o["extra"]}) else .004)
+        # (under a long skirt the hips are drawn in a little: hidden there, and a seat or a hip turned in a crouch stays under the cloth)
+        if belt and "skirt" in {e[0] for e in o["extra"]}:
+            yb = self.row_y(belt[0]) - .006 * self.tsc
+            for (ri, ci), i in ids.items():
+                q = m.P[i]
+                if q[1] < yb:
+                    k = .84 + .16 * max(0.0, 1 - (yb - q[1]) / (.025 * self.tsc)) ** 2
+                    c = np.array([0, q[1], self.cz(q[1])])
+                    m.P[i] = c + (q - c) * k
         for side in ("Left", "Right"):
             cs = PORT[side]
             t_, m_, b_ = (self.rows.index(n) for n in ("clav", "upper", "armpit"))
@@ -879,6 +888,8 @@ class Body:
             g = 1 + (self.k["swell"] - 1) * sw * .7
             fem = (1.06 if part == "T" and where < .5 else 1.0) if self.female else 1.0
             rl, rf = self.rl * kl * g * fem, self.rl * kf * g * fem
+            if part == "T" and "skirt" in {e[0] for e in o["extra"]}:
+                rl, rf = rl * .88, rf * .88         # (the thighs under a long skirt: a little thinner, hidden, so a raised knee stays inside)
             ww = {f"{side}{n}" if n != "Hips" else n: x for n, x in w.items()}
             ring = self.ring(m, c, L, Fv, rl, rf, angles, ww, th + (.004 if hem else 0))
             self.loft(m, prev, ring, col, inside=c)
@@ -1328,7 +1339,7 @@ class Body:
                 rown = "belt_top" if f < .1 else "belt" if f < .3 else "hip"
                 a, zf, zb = self.section(self.o["belt"][0] if i == 0 else rown)
                 # (from the belt it widens to the hips' width smoothly: no pouch under the belt)
-                g = smoothstep(0.0, .12, f)
+                g = smoothstep(0.0, .12 if flare <= .04 else .08, f)
                 a = a + (max(a, hipsec[0]) - a) * g
                 zf = zf + (max(zf, hipsec[1]) - zf) * g
                 zb = zb + (max(zb, hipsec[2]) - zb) * g
@@ -1337,17 +1348,20 @@ class Body:
                 long = flare > .04
                 kn = np.exp(-((y - knee) / (.12 * self.tsc)) ** 2) if long else 0.0
                 lap = np.exp(-((f - .15) / .1) ** 2) * .012 * self.tsc if long else 0.0
-                a, zf, zb = a + off + flare * f, zf + off + flare * f * .8 + .035 * self.tsc * kn + lap, zb + off + flare * f * .9
+                seat = np.exp(-((f - .25) / .15) ** 2) * .025 * self.tsc if long else 0.0     # (room for the seat when sitting)
+                a, zf, zb = a + off + flare * f + lap * .7, zf + off + flare * f * .8 + .035 * self.tsc * kn + lap, zb + off + flare * f * .9 + lap * 1.2 + seat
                 x = a * np.sign(s) * abs(s) ** (2 / 2.2)
                 z = (zf if c >= 0 else zb) * np.sign(c) * abs(c) ** (2 / 2.2) + (self.bumps("hip", th, yy) if c < 0 else 0)
                 # (lower down the skirt follows the legs: the front and the back too, each side with its own leg, so a raised knee takes the
                 # cloth in front of it along; and below the knee a little of the shin's turn)
-                legw = min(.98, f * (2.2 + 3.0 * max(0.0, c))) * (.95 + .05 * abs(s) ** .5)
+                legw = min(.98, f * ((3.0 + 3.0 * max(0.0, c) + 1.0 * max(0.0, -c)) if long else 2.2 + 3.0 * max(0.0, c))) * (.95 + .05 * abs(s) ** .5)
                 wl = smoothstep(-.2, .2, s)
                 # (a long skirt folds with the legs: above the knee with the thighs, below it with the shins, so sitting it lies over the
                 # lap and hangs down in front of the shins, crouching it follows the bent legs, lying it lies along them)
                 sh = smoothstep(knee + .05 * self.tsc, knee - .12 * self.tsc, y) * (.85 if c >= 0 else .7) if long else 0.0
-                w = {"Hips": 1 - legw, "LeftUpLeg": legw * wl * (1 - sh), "RightUpLeg": legw * (1 - wl) * (1 - sh), "LeftLeg": legw * wl * sh, "RightLeg": legw * (1 - wl) * sh}
+                # (the body's share follows the spine as the body under it does: a back bent forward takes the skirt's top along)
+                w = {n: x * (1 - legw) for n, x in self.spine_w(yy).items()}
+                w.update({"LeftUpLeg": legw * wl * (1 - sh), "RightUpLeg": legw * (1 - wl) * (1 - sh), "LeftLeg": legw * wl * sh, "RightLeg": legw * (1 - wl) * sh})
                 ring.append(m.v([x, yy, self.cz(top) + z], w))
             rings.append(ring)
         for i, (a, b) in enumerate(zip(rings, rings[1:])):

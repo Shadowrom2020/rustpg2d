@@ -598,6 +598,14 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   **Engine.** Each group's Rust changes said to the user in a short plan before they are made
   (CLAUDE.md, *Content first*). `MaterialDef` gains its second texture and detail map (new
   fields with serde defaults, their section in `schema.rs`); no other format change expected.
+  **Approved (the user, 2026-12-08: "also tackle the weak spots", "yes to all"):** a material's second
+  texture and detail map (`MaterialDef`, the ground shader); flat-lying props drawn from a model (the
+  Flat layer of `render/scene3d.rs`); the buildings' textures made on the loading thread; *Orders
+  (companions)* moved from G to O by default; the Japanese Controls row *Interact / confirm*; the web
+  runner exiting on `quit` when headless; the play test `world_paths` extended (test code); `mcp_build`
+  waiting and retrying under load. Order: the content groups first (the painted world, the props the 3D
+  work left, the runs never made), the bestiary's sketches, the spear and the software renderers' speed
+  after the low-poly bodies are applied.
 
   **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*

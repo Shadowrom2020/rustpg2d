@@ -436,6 +436,7 @@ own, both are released as 0.40.0.
   the water.
 
 ### Starter library
+- **The giant rat and the troll can be seen:** the textures of the giant rat and of Grumbold's troll (`demo_rat`, `demo_troll`) are lighter, with a lighter belly and a lighter rim along the back, so they show in the mine, at night and under a fight's tile marks; the kit troll's skin colour (`troll`, also the ogre) is a lighter grey-green.
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
   bring their German into a German project.

@@ -79,7 +79,7 @@ HEADS = {
     "dragonborn_f": head("Dragonborn (female)", "large", True, dict(dragon=True, tail=True), [], "#b8433a"),
     "goblin": head("Goblin", "small", race=dict(goblin=True), skins=GREENS, skin="#6f9a4a", outfit="rags"),
     "goblin_scout": head("Goblin scout", "small", True, dict(goblin=True), GREENS, "#6f9a4a", outfit="rags"),
-    "troll": head("Troll", "large", race=dict(troll=True), skins=[], skin="#5f7a80", outfit="loincloth"),
+    "troll": head("Troll", "large", race=dict(troll=True), skins=[], skin="#7ea08c", outfit="loincloth"),
     "skeleton": head("Skeleton", "medium", race=dict(skull=True), skins=[], skin="#e8e2cf", outfit="bones", playable=False),
     "skeleton_f": head("Skeleton f", "medium", True, dict(skull=True), [], "#e8e2cf", outfit="bones", playable=False),
     "giant": head("Giant", "large", hair="short", outfit="loincloth", playable=False),

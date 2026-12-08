@@ -61,7 +61,7 @@ PORT = {"Left": (3, 4, 5), "Right": (13, 12, 11)}          # (the shoulder's por
 P_ROWS = ("armpit", "upper", "clav")                       # (and its rows: the armpit, the middle, the cap)
 
 # The builds the study shows (the kit's kinds): slight = slim, standard = the average build, broad = muscular; how each shapes the body.
-KINDS = dict(slim=dict(wide=.88, deep=.88, chest=.95, limb=.84, bust=.8, apex=.004, swell=.7, glute=.85),
+KINDS = dict(slim=dict(wide=.88, deep=.88, chest=.95, limb=.88, bust=.8, apex=.004, swell=.7, glute=.85),
              medium=dict(),
              sturdy=dict(wide=1.12, deep=1.16, belly=1.35, limb=1.1, bust=1.15, apex=-.004, swell=.9),
              muscular=dict(wide=1.04, deep=1.06, chest=1.18, limb=1.16, bust=.95, swell=1.45, glute=1.1, shoulder=1.12))
@@ -100,6 +100,7 @@ VARIANTS = dict(
 )
 # Hands: how far the fingers wrap round the grip (degrees of the arc from the knuckles), whether they are four or one mitten.
 HANDS = dict(grip=dict(wrap=1.0, mitten=False), open=dict(wrap=.72, mitten=False), mitten=dict(wrap=.9, mitten=True))
+HAND = 1.1             # the hand's size to a real one's (a little larger, so it reads at the game's size)
 GRIP_R = .013          # the handle the fist closes round (model units; the engine's grip point is its middle)
 
 SKIN, CLOTH, CLOTH_DARK, TROUSERS, BOOTS = F.SKIN, F.CLOTH, F.CLOTH_DARK, F.TROUSERS, F.BOOTS
@@ -273,6 +274,10 @@ class Body:
         self.sex = "f" if self.female else "m"
         self.k = dict(wide=1.0, deep=1.0, chest=1.0, belly=1.0, limb=1.0, bust=1.0, apex=0.0, swell=1.0, glute=1.0, shoulder=1.0)
         self.k.update(KINDS[kind])
+        if self.female:
+            # (a woman's build is gentler: a strong woman's arms and shoulders gain half what a man's do)
+            for kk in ("limb", "swell", "shoulder", "chest"):
+                self.k[kk] = 1 + (self.k[kk] - 1) * .55
         self.va = dict(VARIANTS[variant])
         self.hand_kind = hand or self.va["hand"]
         self.o = OUT[outfit](self.female)
@@ -766,7 +771,7 @@ class Body:
         o = self.o
         col = o["hand"]
         hk = HANDS[self.hand_kind]
-        sc = (self.H / 1.76) * (.92 if self.female else 1.0) * (1 + (self.k["limb"] - 1) * .4)
+        sc = HAND * (self.H / 1.76) * (.92 if self.female else 1.0) * (1 + (self.k["limb"] - 1) * .4)
         glove = .004 if col != SKIN else 0.0
         # the hand's plane frame: p distal, q dorsal (the back of the hand), t along the handle (the thumb's side)
         p3 = unit(along - np.dot(along, t3) * t3)
@@ -800,7 +805,7 @@ class Body:
             fingers = [(0.0, .043, .027, .020, .0094)]
         bends = np.radians([62, 88, 40]) * hk["wrap"]
         for t, l1, l2, l3, r in fingers:
-            rr = r * (1 + (self.k["limb"] - 1) * .3)
+            rr = r * 1.12 * (1 + (self.k["limb"] - 1) * .3)
             p0 = np.array([pk - .012, qk - .003])
             d = unit(np.array([1.0, -.25]))                       # (out of the palm, a little toward its front)
             knuckle = np.array([pk + .004, qk - .004])
@@ -852,13 +857,13 @@ class Body:
         for side in ("Left", "Right"):
             S, u, f, lat = self.arm_frame(side)
             sg = 1 if side == "Left" else -1
-            c = S + np.array([0, .01, 0]) + lat * .01
+            c = S + np.array([0, .012, 0]) + lat * (.012 + self.va["out"] * .8)
             up = unit(np.array([sg * .55, 1.0, 0]))
             fr = np.array([0, 0, 1.0])
             fr = unit(fr - np.dot(fr, up) * up)
             sd = np.cross(up, fr)
             w = {f"{side}Arm": .7, f"{side}Shoulder": .3}
-            rad = (.072 if not self.female else .064) * self.k["shoulder"] ** .5 * (1 + (self.k["limb"] - 1) * .5)
+            rad = (.074 if not self.female else .066) * self.k["shoulder"] ** .5 * (1 + (self.k["limb"] - 1) * .5) * self.va["deltoid"]
             rings = []
             for lvl, (hgt, rr) in enumerate([(1.0, .15), (.85, .6), (.55, .9), (.2, 1.02), (-.15, 1.06)]):
                 ring = []

@@ -149,7 +149,7 @@ def hands_sheet():
             for hd in (False, True):
                 rows.append((f"{h}{', gauntlet' if o == 'plate' else ''}\n{'a handle' if hd else 'empty'}", ST.figure_files("hero", built[ST.spec("hero", "medium", "B", o, h, hd)][0])))
     rows_today = [("today\n(shirt)", fig_today("hero", "medium", "shirt")), ("today\n(plate)", fig_today("hero", "medium", "plate"))]
-    a = grid(rows_today + rows[:6], cols, f"{SHEETS}/1_hands_bare.png", title="Hands: today and the three hands (mitten, open, grip), bare; a handle where the engine puts one",
+    a = grid(rows_today + rows[:6], cols, f"{SHEETS}/1_hands_bare.png", title="Hands: today, and mitten, open, grip (a handle where the engine puts one)",
              size=(260, 260), cell=(200, 200), label_w=120)
     b = grid(rows[6:], cols, f"{SHEETS}/1_hands_plate.png", title="Hands in gauntlets (plate)", size=(260, 260), cell=(200, 200), label_w=120)
     return a, b

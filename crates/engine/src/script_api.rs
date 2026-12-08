@@ -461,7 +461,7 @@ pub const API: &[ApiFn] = api! {
     "cutscene"(function: Func) "Plays a script function as a cut-scene: HUD hidden, black bars, everyone else waits until its actions are done (queued)";
     "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y (queued, blocks until it arrives)";
     "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it; then both face each other (queued, blocks)";
-    "place"(target: Target, x: Num, y: Num) "Puts a character (or the player) on tile x, y at once (queued)";
+    "place"(target: Target, x: Num, y: Num) "Puts a character (by its name, else the first of that character definition; or the player) on tile x, y at once (queued)";
     "dim"(amount: Num, seconds: Num) "Darkens the scene to amount (0 = normal, 1 = deep night) over seconds, so lights show by day; a cut-scene's end brightens it again (queued)";
     "disable_spawners"(map: Map) "Switches off every enemy spawner of a map (\"\" = this one); their characters here vanish. Saved (queued)";
     "disable_spawners"(map: Map, zone: Text) "Switches off one spawner zone of a map by name (queued)";

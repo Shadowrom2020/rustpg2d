@@ -626,7 +626,7 @@ another one becomes part of it.
 | `cutscene(function)` | Plays a cut-scene: the timeline of that id, else a script function of that name. *(queued)* |
 | `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y`. *(queued, blocks until it arrives)* |
 | `approach(target, other)` | Walks a character up to another one, stopping a tile before it (along the longer axis); then both face each other. *(queued, blocks)* |
-| `place(target, x, y)` | Puts a character (`"player"` too) on tile `x`, `y` at once. Saved for NPCs. *(queued)* |
+| `place(target, x, y)` | Puts a character on tile `x`, `y` at once: `"player"`, `SELF`, a placed character's name, or a character definition's id (the first on the map of that definition: one placed without a name, as a spawner's, e.g. `place("giant-rat", 12, 8)`). Saved for NPCs. *(queued)* |
 | `camera_to(x, y)` | Pans the camera to tile `x`, `y` over a second (easing in and out) and waits. It stays there while the event or cut-scene runs, then glides back to the player; a map change returns it at once. *(queued)* |
 | `camera_to(x, y, options)` | Options `#{ seconds: 2, easing: "in_out", zoom: 2, wait: false }`: easing `linear`, `in`, `out` or `in_out`; zoom 1 = usual, 2 = twice as close (0.25 to 4); `wait: false` goes on at once, e.g. a pan while a title card shows. *(queued)* |
 | `camera_follow(target)` / `camera_follow(target, options)` | Pans to a character (`SELF`, a name) and follows it as it walks; the same options. *(queued)* |

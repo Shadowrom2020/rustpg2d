@@ -25,6 +25,56 @@ def table(head, rows):
     return out + "</table>\n"
 
 
+def kit4_section():
+    """The kit's fourth pass (phase A4): gear, cloaks, wings and bones on the light route; the tail, the loincloth, the robes' dark patch."""
+    p = f"{OUT}/kitbuild_stats4.json"
+    if not os.path.exists(p):
+        return ""
+    k = json.load(open(p))
+    t, n = k["today"], k["new"]
+    kinds = sorted(set(t) | set(n))
+    cell = lambda d: "-" if not d else f"{d['files']} files, {d['mb']} MB; {d['typ']:,} / {d['max']:,}"   # noqa: E731
+    nums = table(["kind (triangles a file: typical / largest)", "today's kit (the starter library)", "the fourth pass"],
+                 [[kk, cell(t.get(kk)), cell(n.get(kk))] for kk in kinds] + [["all", f"{k['today_total']['files']} files, {k['today_total']['mb']} MB",
+                                                                             f"{k['new_total']['files']} files, {k['new_total']['mb']} MB"], ["the build", "-", k["build"]]])
+    notes = """<p>Built into <code>target/kit-body-study/kitbuild/</code> from the committed sources; nothing applied. The third pass's files are kept in
+<code>kitbuild_a3/</code> for the comparisons.</p>
+<p><b>Gear (all 661 files, every kind):</b> <code>lightgear.py</code> makes each item's voxels a smooth surface (surface nets, then Taubin smoothing
+that keeps thin parts) and replaces what is held with a round handle on the grip line: 3 cm across, 3.5 cm for shafts of 1.2 m and more (spears,
+staffs, polearms, hoes). Blades are lofted with a fuller and a point; the shield's board stands 4 cm off a leather hand bar. The longest side, the
+grip point and the grip line are each item's as before, so the definitions (grip, scale, hold) are untouched; none needed a change to look right.
+Colours and colour names are kept (one primitive per colour). <b>Weak:</b> rings and other tiny jewellery keep a crinkled look; the sickle's blade
+keeps the voxels' wave; wands' shafts came out thinner than today's; the crossbows and the hand crossbow are still held round their stock (no slim
+grip in their shape); the rods are held in their flanged head, as today (a grip change in their definitions would fix that, not made).
+<b>Item icons:</b> the icons on the nine sheets rendered from the models (icons_weapons, icons_gear, icons_magic, icons_armour, icons_jewellery,
+icons_potions, icons_books, icons_food, icons_world: 537 items) would change if drawn again from the new models; none was redrawn.</p>
+<p><b>Cloaks, wings and bones</b> are modelled on the body (<code>lowpoly.py</code> pieces): the cloak lies on the upper back clear of plate,
+hangs straight below and widens to mid-calf, inside the arms; tieflings and dragonborn wear cloaks of their own split for the tail
+(<code>kit_cloak_&lt;head&gt;_&lt;kind&gt;</code>). The wings sit on the spine bones as today. Bones: spine, ribs, collarbones, pelvis, limbs with
+knobs. <b>Weak:</b> the cloak is narrower than today's mantle (it doesn't cover the shoulders' caps, so it never cuts them); in the blow the wings pass
+the head as today's do; a shield is shown in the hand, not slung on the back (the study renderer has no back hold).</p>
+<p><b>The dragonborn's tail</b> reaches about a quarter further (its path 12 % longer and a pointed tip added), tapering to a point: 15.6 px behind the
+figure's centre at rest at the game's size (the third pass's 12.9 px; a tile is 32), its lowest point about 15 px above the ground at rest.
+<b>The loincloth</b> is a belt with a front and a back flap, the hips bare at the sides. <b>The dark patch on robes:</b> the legs under robes and dresses
+were in the dark cloth from the knee down; where a leg came out of the skirt (walking from behind, the blow) it showed as a dark patch. They are now
+in the robe's own colour. The baked shade wasn't the cause (it shows without it too); the fold of the skirt between the legs in the hammer's blow
+stays a little darker (its shape).</p>
+<p><b>Still not light:</b> the 58 creatures, the nine voxel heads (fiend, giant, goblin, goblin scout, imp, kobold, skeleton, skeleton f, troll)
+and their 24 hair, beard and headwear files (<code>kit_hair_*_8/_10</code>, beards, hats, helmet, hood): those pieces were not done in this pass.</p>"""
+    sheets = sorted(f[:-4] for f in os.listdir(f"{OUT}/sheets") if f.startswith("k4_") and f.endswith(".png") and not f.endswith((".new.png", ".diff.png")))
+    say = dict(k4_attacks="The blow with each weapon at the game's size (drawn 3x) and close, today's above the new.",
+               k4_bones="The skeleton's bones and a bone devil's wings.", k4_tail="The dragonborn's tail close: the third pass's above the new.",
+               k4_tail_game="The tail at the game's size (model_sheet).")
+    imgs = "".join(img(s_, say.get(s_, {"k4_gear": "Held items in the fist, today's beside the new.", "k4_cloaks": "Cloaks and wings from behind.",
+                                          "k4_loincloth": "The loincloth on the figures that wear it.", "k4_robes": "Robes and dresses on the tailed heads in walk, the blow and sitting."}
+                                         .get(s_.rsplit("_", 1)[0], ""))) for s_ in sheets)
+    return f"""<h2>The kit, fourth pass</h2>
+{notes}
+{nums}
+{imgs}
+"""
+
+
 def kit3_section():
     """The kit's third pass (phase A3): every Meshy head's own outfits, gnomes, tails, rags and loincloths; built again, not applied."""
     p = f"{OUT}/kitbuild_stats3.json"
@@ -179,7 +229,7 @@ def main():
             ["triangles (in the shirt)", 16000, 10288, 12544, 12544], ["file (in the shirt)", "563 KB", "271 KB", "324 KB", "324 KB"]]) + table(
         ["the hand (round 2)", "the man", "the woman"], [["wrist to fingertip, stretched out", "0.193 m", "0.179 m"], ["the head's height (crown to chin)", "0.260 m", "0.247 m"],
                                                          ["hand to head", "0.74", "0.73"]])
-    kit = kit3_section() + kit2_section() + kit_section()
+    kit = kit4_section() + kit3_section() + kit2_section() + kit_section()
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kit bodies: the 0.41 look study</title>
 <style>body{{font:15px/1.5 sans-serif;max-width:1700px;margin:2em auto;padding:0 1em;color:#222}} img{{max-width:100%;border:1px solid #bbb}}

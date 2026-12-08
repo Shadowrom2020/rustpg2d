@@ -102,7 +102,7 @@ def _frame(a, f):
     return np.c_[a, f, np.cross(a, f)]
 
 
-def held(fig, pose, t, st, spec, hand="Right", height_px=None):
+def held(fig, pose, t, st, spec, hand="Right", height_px=None, root=None):
     """The item's triangles in the pose (P, T, C), as the engine puts it in `hand`."""
     rest = fig.sk.world()
     sk = fig.skeleton(pose, t)
@@ -128,7 +128,7 @@ def held(fig, pose, t, st, spec, hand="Right", height_px=None):
         out = np.array([grip[0], 0, grip[2]])
         out = out / max(np.linalg.norm(out), 1e-9)
         to_axis, to_front = np.array([0, 1.0, 0]), (np.array([0, 0, 1.0]) + out * .7)
-    g = glbmesh.load(f"{LIB}/{spec['file']}.glb")
+    g = glbmesh.load(f"{root or LIB}/{spec['file']}.glb")
     P = g["P"]
     front = np.array(spec["front"], float)
     if not front.any():
@@ -142,8 +142,8 @@ def held(fig, pose, t, st, spec, hand="Right", height_px=None):
 
 def cell_with(fig, pose, t, out, st, items=(), **kw):
     c = V.cell(fig, pose, t, out, stand=st, **kw)
-    for spec, hand in items:
-        c["meshes"].append(held(fig, pose, t, st, spec, hand))
+    for it in items:
+        c["meshes"].append(held(fig, pose, t, st, it[0], it[1], root=it[2] if len(it) > 2 else None))
     return c
 
 
@@ -153,7 +153,7 @@ def grid_cells(rows, cols, size):
     for label, fs, items in rows:
         fig, st, row = pk.Figure(fs), pk.stand_of(fs), []
         for pose, cl, t, yaw, focus in cols:
-            p = f"{SH.CELLS}/k_{SH.key(fs, [os.path.getmtime(f) for f in fs], pose, t, yaw, focus, size, [i[0]['file'] + i[1] for i in items])}.png"
+            p = f"{SH.CELLS}/k_{SH.key(fs, [os.path.getmtime(f) for f in fs], pose, t, yaw, focus, size, [i[0]['file'] + i[1] + (i[2] if len(i) > 2 else '') for i in items])}.png"
             if not os.path.exists(p):
                 cells.append(cell_with(fig, pose, t, p, st, items, yaw=yaw, focus=focus, size=size, pitch=8 if focus is None else 6))
             row.append(p)
@@ -541,6 +541,213 @@ def game3():
     return outs
 
 
+
+# ---------------------------------------------------------------- the fourth pass (k4_): gear, cloaks, wings, bones on the light route; the tail, the loincloth
+A3 = f"{OUT}/kitbuild_a3/models"           # (the third pass's files)
+GEARS = json.load(open(f"{KB}/gear.json"))
+
+
+def spec_any(file):
+    """An item's spec from the starter library's items, or (an item no definition holds) from the kit's gear list at size 1."""
+    try:
+        return item_spec(file)
+    except AttributeError:
+        g = next(x for x in GEARS if x["file"] == f"models/{file}.glb")
+        return dict(file=file, grip=g["grip"], axis=g["axis"], front=g["front"], size=1.0, hold="Grip")
+
+
+def held_names():
+    import lightgear
+    return [os.path.basename(g["file"])[:-4] for g in GEARS if lightgear.held(os.path.basename(g["file"])[:-4])]
+
+
+GEAR_COLS = [("rest", "", 0.0, -20, "hand")]
+PER_ROW, ROWS = 3, 9
+
+
+def gear_sheets():
+    """Every held item in the closed fist, close (thumb side): today's beside the new, three items a row."""
+    names_all = held_names()
+    fs = files("hero", "clothes")
+    outs = []
+    for part in range(0, len(names_all), PER_ROW * ROWS):
+        chunk = names_all[part:part + PER_ROW * ROWS]
+        rows, labels = [], []
+        for r in range(0, len(chunk), PER_ROW):
+            row = []
+            for it in chunk[r:r + PER_ROW]:
+                sp = spec_any(it)
+                hand = "Left" if sp["hold"] == "Strap" else "Right"
+                col = GEAR_COLS[0] if hand == "Right" else ("rest", "", 0.0, 25, "upper")
+                for root in (LIB, M):
+                    row += grid_cells([("hero", fs, ((sp, hand, root),))], [col], (200, 200))[0]
+            while len(row) < 2 * PER_ROW:
+                row.append(None)
+            rows.append(row)
+            labels.append("\n".join(chunk[r:r + PER_ROW]))
+        n = part // (PER_ROW * ROWS) + 1
+        outs.append(sheet(rows, f"k4_gear_{n}.png", f"Every held item in the closed fist ({n}): today's (left of each pair) beside the light route's; items left to right as named",
+                          ["today", "new"] * PER_ROW, labels, (200, 200), label_w=190))
+    return outs
+
+
+ATTACKS = [("iron_sword", "a sword"), ("axe", "an axe"), ("hammer", "a hammer"), ("spear", "a spear"), ("quarterstaff", "a staff"), ("bow", "a bow"), ("item_dagger", "a dagger"),
+           ("wooden_shield", "a shield")]
+
+
+def attacks():
+    """A figure at the game's size (about 40 px tall, drawn 2x) in the blow with each weapon, today's beside the new; close below."""
+    fs = files("hero", "leather_armor")
+    small, close, labels = [[], []], [[], []], []
+    for it, label in ATTACKS:
+        sp = spec_any(it)
+        items = lambda root: (((sp, "Left", root), (spec_any("iron_sword"), "Right", root)) if sp["hold"] == "Strap" else ((sp, "Right", root),))
+        for k, root in enumerate((LIB, M)):
+            small[k] += grid_cells([("hero", fs, items(root))], [("Right_Hand_Sword_Slash", "", .45, 25, None)], (60, 72))[0]
+            close[k] += grid_cells([("hero", fs, items(root))], [("Right_Hand_Sword_Slash", "", .45, 25, "upper")], (180, 216))[0]
+        labels.append(label)
+    # the small ones drawn at twice their size, pixel for pixel, as the game shows them
+    big = []
+    for row in small:
+        r = []
+        for p in row:
+            q = p[:-4] + "_x3.png"
+            Image.open(p).resize((180, 216), Image.NEAREST).save(q)
+            r.append(q)
+        big.append(r)
+    return sheet(big + close, "k4_attacks.png", "The blow with each weapon: at the game's size (about 60 px tall, drawn 3x) and close; today's above the new (the shield with a sword)",
+                 labels, ["today\n(game size)", "new\n(game size)", "today\n(close)", "new\n(close)"], (180, 216), label_w=100)
+
+
+def tailed(fid, root=M):
+    """A figure's files with the per-head cloak split for its tail."""
+    return files(fid, "clothes", root=root) + [f"{root}/kit_cloak_{fid}_medium.glb"]
+
+
+def today_cloak(fid, root=LIB):
+    fam, sex = fam_sex(fid)
+    return f"{root}/kit_cloak_{fam}_{sex}.glb"
+
+
+CLOAK_COLS = [("rest", "rest (back)", 0.0, 160, None), ("Walking", "walk (back)", .25, 160, None), ("Walking", "walk (side)", .25, 100, None),
+              ("Right_Hand_Sword_Slash", "the blow (back)", .45, 160, None), ("Heavy_Hammer_Swing", "hammer blow (side)", .8, 110, None)]
+
+
+def cloaks():
+    """Cloaks and wings from behind: at rest, walking, in the blow; today's above the new. With a tail, with a shield."""
+    rows, labels = [], []
+    shield = lambda root: ((spec_any("wooden_shield"), "Left", root),)
+    for fid, what in (("noble_m", "cloak"), ("scout", "cloak"), ("orc_chief", "cloak (plate)"), ("dragonborn", "cloak, tail"), ("tiefling_f", "cloak, tail"),
+                      ("noble_m", "cloak, shield"), ("deva", "feathered wings"), ("succubus", "bat wings, tail")):
+        for label, root in (("today", LIB), ("new", M)):
+            if fid in ("dragonborn", "tiefling_f"):
+                fs = files(fid, "clothes" if root == M else old_outfit(fid, "clothes", LIB), root=root) + [f"{M}/kit_cloak_{fid}_medium.glb" if root == M else today_cloak(fid)]
+            else:
+                sty = DEFS[outfit_of(fid)]["part"]["style"]
+                fs = files(fid, None if root == M else old_outfit(fid, sty, LIB), root=root, cloak=True)
+            rows += grid_cells([(fid, fs, shield(root) if "shield" in what else ())], CLOAK_COLS, (170, 230))
+            labels.append(f"{fid}\n{what}\n{label}")
+    outs = []
+    for k, part in enumerate(("a", "b")):
+        r, l = rows[k * 8:(k + 1) * 8], labels[k * 8:(k + 1) * 8]
+        outs.append(sheet(r, f"k4_cloaks_{part}.png", f"Cloaks and wings ({part}): from behind at rest, walking and in the blow; today's above the new", [c[1] for c in CLOAK_COLS], l,
+                          (170, 230), label_w=130))
+    return outs
+
+
+TAIL4_COLS = [("rest", "rest (side)", 0.0, 90, "all"), ("rest", "rest (back 3/4)", 0.0, 140, "all"), ("Walking", "walk (side)", .25, 100, "all"),
+              ("Chair_Sit_Idle_M", "sit (side)", .5, 90, "all"), ("die", "dead", 1.0, 60, "all")]
+
+
+def tail4():
+    """The dragonborn's tail: a quarter longer, to a point; the third pass's above the new, close; at the game's size below (model_sheet)."""
+    names, labels = [], []
+    for fid in ("dragonborn", "dragonborn_f"):
+        for label, root in (("third pass", A3), ("new", M)):
+            fs = files(fid, "clothes", root=root)
+            cols = [c if c[0] != "die" else (next(x["clip"] for x in DEFS[fid]["clips"] if x["anim"] == "die"),) + c[1:] for c in TAIL4_COLS]
+            names += grid_cells([(fid, fs, ())], cols, (200, 220))
+            labels.append(f"{fid}\n{label}")
+    a = sheet(names, "k4_tail.png", "The dragonborn's tail: the third pass's (blunt) above the new (a quarter longer, to a point)", [c[1] for c in TAIL4_COLS], labels, (200, 220))
+    rows = []
+    anims = [("idle", "Idle_3", .3), ("walk", "Walking", .25), ("sit", "Chair_Sit_Idle_M", .5), ("die", None, 1.0)]
+    for fid in ("dragonborn", "dragonborn_f"):
+        for label, root in (("third pass", A3), ("new", M)):
+            for facing in ("up", "left"):
+                rows.append((f"{fid}\n{label}\n{'behind' if facing == 'up' else 'side'}", stack_strips(files(fid, "clothes", root=root), anims, fid, facing, "tail4" + label.replace(" ", ""))))
+    from sheets_r2 import stack
+    b = stack(rows, "The dragonborn's tail at the game's size (model_sheet): idle, walk, sit, dead; the third pass's above the new", f"{SHEETS}/k4_tail_game.png", lw=140)
+    return a, b
+
+
+LOIN_COLS = [FRONT, ("rest", "back", 0.0, 180, None), ("Walking", "walk", .25, 40, None), ("Walking", "walk (back)", .25, 150, None), BLOW]
+
+
+def loincloths():
+    """The loincloth on every figure kind that wears it (one figure for each loincloth file): the third pass's above the new."""
+    seen, who = set(), []
+    for fid, d in sorted(DEFS.items()):
+        if "parts" not in d or d.get("part"):
+            continue
+        try:
+            o = outfit_of(fid)
+        except StopIteration:
+            continue
+        if DEFS[o]["part"]["style"] == "loincloth" and o not in seen:
+            seen.add(o)
+            who.append((fid, o))
+    names, labels = [], []
+    for fid, o in who:
+        for label, root in (("third pass", A3), ("new", M)):
+            fs = files(fid, root=root)
+            names += grid_cells([(fid, fs, ())], LOIN_COLS, (150, 210))
+            labels.append(f"{fid}\n{o[4:]}\n{label}")
+    outs, per = [], 8
+    for k in range(0, len(names), per):
+        n = k // per + 1
+        outs.append(sheet(names[k:k + per], f"k4_loincloth_{n}.png", f"The loincloth ({n}): a wrap, front and back flaps; third pass above, new below",
+                          [c[1] for c in LOIN_COLS], labels[k:k + per], (150, 210), label_w=150))
+    return outs
+
+
+ROBE_COLS = [("Walking", "walk (back)", .25, 160, None), ("Walking", "walk (back 3/4)", .55, 130, None), ("Walking", "walk (side)", .25, 100, None),
+             ("Right_Hand_Sword_Slash", "the blow (back)", .45, 160, None), ("Heavy_Hammer_Swing", "hammer (back)", .8, 170, None), ("Chair_Sit_Idle_M", "sit (back)", .5, 160, None)]
+
+
+def robes():
+    """The robe and the dress on the tailed heads, both sexes, walking, in the blow, sitting: the third pass's (dark patch) above the new."""
+    names, labels = [], []
+    for fid, st in (("dragonborn", "robe"), ("dragonborn_f", "robe"), ("dragonborn_f", "dress"), ("tiefling", "robe"), ("tiefling_f", "robe"), ("tiefling_f", "dress")):
+        for label, root in (("third pass", A3), ("new", M)):
+            names += grid_cells([(fid, files(fid, st, root=root), ())], ROBE_COLS, (160, 220))
+            labels.append(f"{fid}\n{st}\n{label}")
+    return [sheet(names[k:k + 6], f"k4_robes_{k // 6 + 1}.png", f"Robes and dresses ({k // 6 + 1}): legs under the skirt in the cloth's colour; third pass above, new below",
+                  [c[1] for c in ROBE_COLS], labels[k:k + 6], (160, 220), label_w=120) for k in range(0, len(names), 6)]
+
+
+def bones4():
+    """The skeleton's bones: today's (voxels) above the new."""
+    names, labels = [], []
+    for fid in ("skeleton", "bone_devil"):
+        for label, root in (("today", LIB), ("new", M)):
+            fs = files(fid, None if root == M else old_outfit(fid, "bones", LIB), root=root, cloak=True)
+            names += grid_cells([(fid, fs, ())], [FRONT, THREE, ("rest", "back", 0.0, 160, None), ("Walking", "walk", .25, 40, None), BLOW], (170, 240))
+            labels.append(f"{fid}\n{label}")
+    return sheet(names, "k4_bones.png", "The skeleton's bones and a bone devil's wings: today's above the new", ["front", "three-quarter", "back", "walk", "the blow"], labels, (170, 240))
+
+
+def robes_game():
+    """The dragonborn's robe at the game's size (model_sheet, with the baked shade): walk, an attack, craft, sit; the third pass's above the new."""
+    from sheets_r2 import stack
+    an = [("walk", "Walking", .25), ("attack", "Right_Hand_Sword_Slash", .45), ("craft", "Heavy_Hammer_Swing", .8), ("sit", "Chair_Sit_Idle_M", .5)]
+    rows = [(f"{fid}\nrobe\n{label}\n{facing}", stack_strips(files(fid, "robe", root=root), an, fid, facing, "robe4" + label.replace(" ", "")))
+            for fid in ("dragonborn", "dragonborn_f") for label, root in (("third pass", A3), ("new", M)) for facing in ("up", "down")]
+    return stack(rows, "Robes at the game's size (model_sheet, baked shade): walk, attack, craft, sit; the third pass's above the new", f"{SHEETS}/k4_robes_game.png", lw=140)
+
+
+ALL4 = dict(k4_robes_game=robes_game, k4_gear=gear_sheets, k4_attacks=attacks, k4_cloaks=cloaks, k4_tail=tail4, k4_loincloth=loincloths, k4_robes=robes, k4_bones=bones4)
+
+
 ALL3 = dict(k3_gnomes_men=lambda: gnomes("men"), k3_gnomes_women=lambda: gnomes("women"), k3_necks_a=lambda: necks("a"), k3_necks_b=lambda: necks("b"),
             k3_tails_tiefling=lambda: tails("tiefling"), k3_tails_dragonborn=lambda: tails("dragonborn"), k3_tails_game=tails_game, k3_pieces=pieces, k3_game=game3)
 
@@ -551,4 +758,4 @@ ALL = dict(races_bare=lambda: races("bare"), races_clothes=lambda: races("clothe
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
-        {**ALL, **ALL2, **ALL3}[n]()
+        {**ALL, **ALL2, **ALL3, **ALL4}[n]()

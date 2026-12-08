@@ -148,7 +148,7 @@ encounters and vehicles, plugin keys, round ground). Their record is [CHANGELOG.
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md);
 the notes written while they were built are in git history (`ROADMAP.md` before its clean-ups of
 2026-11-30, 2026-12-05 and 2026-12-06).
-Done and waiting for its release with 0.40.0: *In three dimensions* (0.39.0). Next: *Finer shapes* (0.40.0).
+Done and waiting for their release with 0.41.0: *In three dimensions* (0.39.0) and *Finer shapes* (0.40.0, but for what its two open items say). Next: *A world more beautiful* (0.41.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -157,7 +157,7 @@ and each item's *Engine* line names the addition. When an item starts, confirm i
 the user in a short plan before changing Rust code (CLAUDE.md, *Content first*). Build whatever
 can be content as content: the library and example parts of each item.
 
-## 0.39.0 — In three dimensions (done, released with 0.40.0)
+## 0.39.0 — In three dimensions (done, released with 0.41.0)
 
 The world is drawn as a 3D scene and still looks as it did: the same isometric view, the same
 painted look (the user's request of 2026-12-04: "remove the 2d drawing stuff and move to full 3D
@@ -194,6 +194,12 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 2026-12-01) and gets its new name, R(ust)PG, a bed gives a long rest, and the weak spots 0.39.0 left are mended (the user's requests of
 2026-12-06). 0.39.0 (*In three dimensions*) has no release of its own: 0.40.0 is the release of both. *Finer figures and better shading*, planned here first, shipped with *A new look*
 (0.37.0).
+
+**No release of its own** (the user, 2026-12-08: "we could just commit everything into develop, skip the release for
+0.40.0 and start 0.41.0 right away"): 0.40.0's work stays on `develop`, 0.41.0 is built on top of it there, and
+0.41.0 is the release of 0.39.0, 0.40.0 and 0.41.0 together; the CHANGELOG's *Unreleased* carries all three until
+then. What is still open in the two unticked items below (*Body types*: a class's suggested build, the workshop's
+presets; *The weak spots that remain*) is done within 0.41.0, before its release.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -562,6 +568,9 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
   - **Speed where there is no graphics card:** software renderers and the web game run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
     buildings' textures made on the loading thread is the proposal in *Known gaps*).
+    *Waits for 0.41.0 (the user, 2026-12-08: "skip the 2nd, lighter figure mesh for now and wait what 0.41.0
+    brings"):* if *Kit body refinements* builds the kit as low-poly meshes, the figures are light already and
+    this is dropped; it is looked at again after that item's study.
     *Proposal, not decided: lighter figure meshes.* The kit's figures are about 32,000 triangles
     each (the square's 10 figures are 320,000 of its 377,000). The kit's smoothing
     (`scripts/art/kit/smooth.py`) writes a second mesh of about an eighth (some 4,000 triangles)
@@ -598,7 +607,8 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 
 The world's look, a piece at a time (the user's request of 2026-12-08: "move 0.41.0 back and
 create a new 0.41.0: A world more beautiful"; *Learning* and *Shipping* moved back by one). More
-items are added as the user names them.
+items are added as the user names them. It is built on `develop` on top of 0.40.0's work and is the release
+of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No release of its own*).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 

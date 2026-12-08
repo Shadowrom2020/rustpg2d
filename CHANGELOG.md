@@ -387,6 +387,10 @@ own, both are released as 0.40.0.
   further north (10,15), Rook the deserter waits off the path (21,14, was 18,19), and the rat den lies
   three tiles further south (from row 31, its edge was on the path): a hero walking in from the village
   reaches the bridge before a fight (it started two tiles in).
+- **The pier ramp's foot without a dark edge:** the lip at the ramp's foot (`pier_ramp_3d`, also in the
+  starter library) rises out of the paving to just under the first plank and runs on under it; its top
+  stood a little over the plank's end, a face in the shade that showed as a thin dark line along the
+  foot close up.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,

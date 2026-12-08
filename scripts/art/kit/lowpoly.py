@@ -80,25 +80,21 @@ KINDS = dict(slim=dict(wide=.88, deep=.88, chest=.95, limb=.88, bust=.8, apex=.0
 # (round 2: the upper arm swells to the biceps and triceps, narrows to the elbow; the forearm is widest a third below the elbow and
 # narrows to a slim wrist, wider across the palm's width than through it)
 ARM = [("U", .20, 1.16, 1.10, 1.0, {"Arm": .9, "Shoulder": .1}),
-       ("U", .45, 1.00, 1.05, .9, {"Arm": 1.0}),
-       ("U", .66, .96, 1.08, 1.0, {"Arm": 1.0}),
+       ("U", .60, .98, 1.08, 1.0, {"Arm": 1.0}),
        ("U", .88, .84, .88, .3, {"Arm": .85, "ForeArm": .15}),
        ("U", 1.0, .80, .80, 0, {"Arm": .5, "ForeArm": .5}),
        ("L", .12, .94, .90, .7, {"Arm": .12, "ForeArm": .88}),
        ("L", .33, 1.00, .92, 1.0, {"ForeArm": 1.0}),
-       ("L", .60, .80, .74, .5, {"ForeArm": 1.0}),
        ("L", .85, .56, .58, .1, {"ForeArm": 1.0}),
        ("L", .98, .47, .52, 0, {"ForeArm": .7, "Hand": .3})]
 ARM_R = .0635         # the arm's radius (model units) on the average man's build
 # Leg rings along the thigh (T) and the shin (S): (where, lateral, front radius as shares of LEG_R, swell share, weights)
 LEG = [("T", .10, 1.0, 1.0, .3, {"UpLeg": .85, "Hips": .15}),
-       ("T", .40, .95, .96, .9, {"UpLeg": 1.0}),
-       ("T", .72, .80, .82, .7, {"UpLeg": 1.0}),
+       ("T", .50, .90, .92, .9, {"UpLeg": 1.0}),
        ("T", .93, .66, .68, 0, {"UpLeg": .8, "Leg": .2}),
        ("T", 1.0, .63, .63, 0, {"UpLeg": .5, "Leg": .5}),
        ("S", .08, .62, .64, .2, {"UpLeg": .15, "Leg": .85}),
        ("S", .28, .74, .78, 1.0, {"Leg": 1.0}),
-       ("S", .55, .58, .58, .5, {"Leg": 1.0}),
        ("S", .82, .40, .42, 0, {"Leg": 1.0}),
        ("S", 1.0, .39, .40, 0, {"Leg": .7, "Foot": .3})]
 LEG_R = .093
@@ -113,6 +109,7 @@ VARIANTS = dict(
 # Hands: how far the fingers wrap round the grip (degrees of the arc from the knuckles), whether they are four or one mitten.
 # Hands (round 2): `four` separate fingers, or `block`: the index apart and the other three as one block with grooves between them.
 HANDS = dict(four=dict(block=False), block=dict(block=True))
+FINGER_CAGE = .9      # (the fingers aren't subdivided: their rounded boxes a little slimmer than the cage a subdivision would shrink)
 HAND = 1.13            # the hand's size to a real one's (a little larger, so it reads at the game's size)
 HOLE = .0075           # the empty fist's hole (a slit): the fingers close round this radius
 GRIP_R = .013          # the handle the fist closes round (model units; the engine's grip point is its middle)
@@ -126,8 +123,9 @@ LINEN = "#d8ccb4"                 # (the study's underclothes)
 # shoulder or hip, 1 the elbow or knee, 2 the wrist or ankle). A hem is raised where a garment ends over something thinner. `belt`:
 # (row, colour, buckle colour or None); `extra`: pieces of their own, (name, arguments) of a `x_<name>` method; `drape`: how much cloth
 # hangs from a woman's bust rather than following its fold.
-def _o(torso, arm, leg, hand=SKIN, foot=SKIN, sole=None, belt=None, extra=(), drape=0.0, boot=None):
-    return dict(torso=torso, arm=arm, leg=leg, hand=hand, foot=foot, sole=sole, belt=belt, extra=[e if isinstance(e, tuple) else (e, {}) for e in extra], drape=drape, boot=boot)
+def _o(torso, arm, leg, hand=SKIN, foot=SKIN, sole=None, belt=None, extra=(), drape=0.0, boot=None, shoulder=None):
+    return dict(torso=torso, arm=arm, leg=leg, hand=hand, foot=foot, sole=sole, belt=belt, extra=[e if isinstance(e, tuple) else (e, {}) for e in extra], drape=drape, boot=boot,
+                shoulder=shoulder)
 
 
 M = F  # (the kit's colours, figure.py: the colour features match them exactly)
@@ -145,9 +143,11 @@ def _clothes(f, buckle=True):
 
 
 def _chain(f, arm=None):
-    return _o([("crotch", M.MAIL, .010), ("trap", M.MAIL_DARK, .010)], arm or [(0, M.MAIL, .009), (.6, CLOTH, .006), (1.3, M.LEATHER_DARK, .009)],
+    # (the shoulders: a plain piece of darker mail over the cap and the top of the arm, a little thicker, its edge raised)
+    return _o([("crotch", M.MAIL, .010), ("trap", M.MAIL_DARK, .010)],
+              arm or [(0, M.MAIL_DARK, .013), (.3, M.MAIL, .009), (.6, CLOTH, .006), (1.3, M.LEATHER_DARK, .009)],
               [(0, M.MAIL, .010), (.24, M.MAIL_DARK, .010), (.3, TROUSERS, .005), (1.3, BOOTS, .010)], foot=BOOTS, sole=M.SOLE,
-              belt=_belt(f, M.LEATHER_DARK, M.METAL), extra=[("pauldrons", dict(kind="mail"))], drape=.7, boot=1.3)
+              belt=_belt(f, M.LEATHER_DARK, M.METAL), drape=.7, boot=1.3, shoulder=M.MAIL_DARK)
 
 
 KIT_OUT = dict(
@@ -169,8 +169,8 @@ KIT_OUT = dict(
                              extra=[("panel", dict(colour=M.LEATHER_DARK, top="chest", legs=.75))], drape=.45 if f else .7, boot=1.45),
     dress=lambda f: _o([("crotch", CLOTH, .006), NECK], [(0, CLOTH, .006), (.55, SKIN, 0)], [(0, CLOTH, .004), (.9, CLOTH_DARK, .004), (1.7, BOOTS, .008)], foot=BOOTS, sole=M.SOLE,
                        belt=_belt(f, CLOTH_DARK, None), extra=[("skirt", dict(colour=CLOTH, hem=CLOTH_DARK))], drape=.5, boot=1.7),
-    tabard=lambda f: dict(_chain(f, arm=[(0, M.MAIL, .009), (1.55, M.LEATHER_DARK, .009)]),
-                          extra=[("pauldrons", dict(kind="mail")), ("panel", dict(colour=CLOTH, top="clav", legs=.45, back=True, trim=M.TRIM))]),
+    tabard=lambda f: dict(_chain(f, arm=[(0, M.MAIL_DARK, .013), (.3, M.MAIL, .009), (1.55, M.LEATHER_DARK, .009)]),
+                          extra=[("panel", dict(colour=CLOTH, top="clav", legs=.45, back=True, trim=M.TRIM))]),
     doublet=lambda f: _o([("crotch", CLOTH, .007), ("trap", CLOTH_DARK, .009)], [(0, CLOTH_DARK, .012), (.2, CLOTH, .007), (1.8, M.TRIM, .009)],
                          [(0, CLOTH, .006), (.2, CLOTH_DARK, .005), (1.5, BOOTS, .010)], foot=BOOTS, sole=M.SOLE, belt=_belt(f, M.LEATHER, M.TRIM),
                          extra=[("buttons", dict(colour=M.TRIM))], drape=.6, boot=1.5),
@@ -186,6 +186,13 @@ OUT = dict(
     plate=KIT_OUT["plate_armor"],
     **KIT_OUT,
 )
+
+
+def thin_out(stations, near=.09):
+    """A limb's rings without the plain ones a hem's pair of rings stands close to (the hem's rings carry the shape there; the joints'
+    own rings, at 0 and 1 of a bone, stay)."""
+    hems = [(p, w) for p, w, kl, *_ in stations if kl is None]
+    return [t for t in stations if t[2] is None or t[1] in (0.0, 1.0) or not any(p == t[0] and abs(w - t[1]) < near for p, w in hems)]
 
 
 def zone(zs, s):
@@ -621,6 +628,10 @@ class Body:
     # --- building
     def mesh(self, subdivide_once=True):
         m = Poly(self.joints)
+        # (small pieces and flat ones are not subdivided: the fingers, buckles, buttons, the strap, panels; they are modelled as they
+        # are drawn, so the triangles go where the body bends and its outline shows)
+        self._late = Poly(self.joints)
+        self._seams = []
         o = self.o
         R, C = len(self.rows), len(COLS)
         ids = {}
@@ -662,6 +673,8 @@ class Body:
                 col = self.tzone(ri + .5)[0]
                 if belt and self.rows[ri] == belt[0]:
                     col = belt[1]
+                if o["shoulder"] and self.rows[ri] in ("upper", "clav") and any({ci, c2} & set(PORT[sd]) for sd in PORT):
+                    col = o["shoulder"]            # (a shoulder piece over the cap: the quads round the shoulder's port)
                 m.f([ids[q] for q in quad], col, inside=np.array([0, y, self.cz(y)]))
         # the belt: the band's rows pushed out a little
         if belt:
@@ -695,7 +708,11 @@ class Body:
         if belt and belt[2]:
             self.x_buckle(m, belt[2])
         orient(m)
-        return subdivide(m) if subdivide_once else m
+        out = subdivide(m) if subdivide_once else m
+        orient(self._late)
+        out.merge(self._late)
+        out.seams = self._seams
+        return out
 
     def torso_weights(self, ri, ci, pt):
         w = dict(self.spine_w(pt[1]))
@@ -769,6 +786,7 @@ class Body:
         for s0, cc, tt in o["arm"][1:]:
             part, where = ("U", s0) if s0 <= 1 else ("L", s0 - 1)
             stations += [(part, where - .025, None, None, None, None), (part, where + .02, None, None, None, None)]
+        stations = thin_out(stations)
         stations.sort(key=lambda t: (0 if t[0] == "U" else 1, t[1]))
         for part, where, kl, kf, sw, w in stations:
             if kl is None:                      # (a hem: the radii and weights of the rings round it)
@@ -835,6 +853,7 @@ class Body:
         for s0, cc, tt in o["leg"][1:]:
             part, where = ("T", s0) if s0 <= 1 else ("S", s0 - 1)
             stations += [(part, where - .02, None, None, None, None), (part, where + .015, None, None, None, None)]
+        stations = thin_out(stations)
         stations.sort(key=lambda t: (0 if t[0] == "T" else 1, t[1]))
         prev, prev_s = loop, 0.0
         for part, where, kl, kf, sw, w in stations:
@@ -879,8 +898,8 @@ class Body:
         z0, z1 = Fo[2] - .062 * fem, toe[2] + (.03 if shoe else .02)
         # rings in planes across the foot: (z share, half width, top, bottom)
         top_ankle = Fo[1] + (.03 if shoe else .018)
-        secs = [(0.0, .022, .05, .012), (.08, .034, top_ankle - .01, .0), (.25, .036, top_ankle, .0), (.45, .040, .072, 0.0), (.70, .044, .048, 0.0),
-                (.88, .041, .036, .0), (1.0, .028, .026, .006)]
+        secs = [(0.0, .022, .05, .012), (.08, .034, top_ankle - .01, .0), (.25, .036, top_ankle, .0), (.72, .044, .046, 0.0),
+                (1.0, .030, .028, .006)]
         rings = []
         for t, hw, top, bot in secs:
             z = z0 + (z1 - z0) * t
@@ -929,6 +948,10 @@ class Body:
         # the forearm's end: closed (the hand is set into it)
         ac, _ = zone(o["arm"], 2.0)
         wc = np.mean([m.P[i] for i in wrist], axis=0)
+        # (where the palm comes out of the forearm both surfaces get the same normals, those of the wrist's own section: no line at the join)
+        ra = max(abs(np.dot(np.array(m.P[i]) - wc, lat2)) for i in wrist)
+        rb = max(abs(np.dot(np.array(m.P[i]) - wc, f2)) for i in wrist)
+        self._seams.append((wc, u2, lat2, f2, ra, rb))
         inner = [m.v(wc + (np.array(m.P[i]) - wc) * .55 + u2 * .014, dict(zip(self.joints, m.W[i]))) for i in wrist]
         self.loft(m, list(wrist), inner, ac, inside=wc)
         m.f(inner, ac, inside=wc - u2 * .03)
@@ -949,7 +972,7 @@ class Body:
         ws = sc / 1.08
         rows = [(-dG - .022, .0, .019, .025, 0, 0), (-dG + .002, .003, .0205, .0285, 0, 0), (-dG + .022, .009, .019, .036, .004, .007), (-dG * .45, .016, .016, .038, .004, .011),
                 (-.014, .022, .0135, .040, .002, .007), (.004, .023, .0115, .041, 0, .002), (knuck_p + .004, knuck_q + .003, .0105, .039, 0, 0)]
-        ring_n = 12
+        ring_n = 8
         prev = None
         for k, (p, qc, hq, ht, heel, then) in enumerate(rows):
             hq, ht = hq * ws + glove, ht * ws + glove
@@ -1004,14 +1027,14 @@ class Body:
                 thick.append(th_f * (1.0 - .06 * kk) * (.8 if kk == 2 else 1.0))
             P3 = [H(pp[0], pp[1], t) for pp in pts]
             U3 = [unit(u[0] * p3 + u[1] * q3) for u in ups]
-            self.ptube(m, P3, U3, t3, widths, thick, [g * ws for g in grooves], col, hw)
+            self.ptube(self._late, P3, U3, t3, [x * FINGER_CAGE for x in widths], [x * FINGER_CAGE for x in thick], [g * ws for g in grooves], col, hw)
         # the thumb: out of the palm's thumb side by its pad, forward and round the handle on the palm's side, over the index's middle
         tsc = sc / 1.08
         tp = [(-dG * .62, .010, .020), (-dG * .42, -.004, .033), (-.020, -.022, .037), (.000, -.036, .031), (.013, -.042 - .001, .018)]
         tp = [H(p * tsc, q - (th_f - .0185) - glove, t * tsc) for p, q, t in tp]
         trs = [.0165, .0158, .0124, .0110, .0094]
         U = [unit(q3 * -1 + t3 * .4)] * len(tp)
-        self.ptube(m, tp, U, None, [2 * (r * tsc + glove) for r in trs], [2 * (r * tsc + glove) * .9 for r in trs], [], col, hw, n=8)
+        self.ptube(self._late, tp, U, None, [2 * (r * tsc + glove) * FINGER_CAGE for r in trs], [2 * (r * tsc + glove) * .9 * FINGER_CAGE for r in trs], [], col, hw, n=8)
         if self.handle:
             self.tube(m, [G - t3 * .12, G + t3 * .16], [GRIP_R, GRIP_R], q3, "#7a5a3a", hw, sides=8)
 
@@ -1112,7 +1135,7 @@ class Body:
         rb = self.rows.index(self.o["belt"][0])
         q = (np.array(m.P[self._ids[(rb, 0)]]) + np.array(m.P[self._ids[(rb + 1, 0)]])) / 2
         ts = self.tsc ** .7
-        self.block(m, q + np.array([0, 0, .003]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), (.016 * ts, .016 * ts, .006), colour, self.surf_w(q))
+        self.block(self._late, q + np.array([0, 0, .003]), np.array([0, 0, 1.0]), np.array([1.0, 0, 0]), (.016 * ts, .016 * ts, .006), colour, self.surf_w(q))
 
     def x_buttons(self, m, colour):
         """A row of buttons down the front, from over the belt to the collar."""
@@ -1120,37 +1143,54 @@ class Body:
         for y in np.linspace(self.row_y(self.o["belt"][0]) + .05 * self.tsc, self.row_y("clav") - .025 * self.tsc, 5):
             p, n = self.surf(y, 0.0)
             p = p + n * (self.th_at(y) + .002)
-            self.block(m, p, n, np.array([1.0, 0, 0]), (.007 * ts, .007 * ts, .004), colour, self.surf_w(p))
+            self.block(self._late, p, n, np.array([1.0, 0, 0]), (.007 * ts, .007 * ts, .004), colour, self.surf_w(p))
+
+    def z_at(self, y, x, sgn):
+        """The torso's front (sgn 1) or back (-1) surface's depth at height y and across x (between the cage's columns)."""
+        degs = [-90, -66, -42, -20, 0, 20, 42, 66, 90] if sgn > 0 else [90, 114, 138, 160, 180, 200, 222, 246, 270]
+        sp = [self.surf(y, d)[0] for d in degs]
+        X, Z = np.array([q[0] for q in sp]), np.array([q[2] for q in sp])
+        o = np.argsort(X)
+        return float(np.interp(x, X[o], Z[o]))
 
     def x_strap(self, m, colour):
-        """A strap across the chest from the right hip over the left shoulder and down the back."""
+        """A strap across the chest from the right hip over the left shoulder and down the back: straight as a strap lies when pulled
+        over the chest (only lifted where the body stands out under it), flat and a little wide."""
         ts = self.tsc
         yb = self.row_y(self.o["belt"][0]) + .045 * ts
-        pts, ups, ws = [], [], []
-
-        def put(p, n):
-            pts.append(p)
-            ups.append(n)
-            ws.append(self.surf_w(p))
-        for t in np.linspace(0, 1, 7):
-            y = yb + (self.row_y("clav") - .012 * ts - yb) * t
-            p, n = self.surf(y, -62 + 104 * t)
-            put(p + n * (self.th_at(y) + .003), n)
         rt = self.rows.index("trap")
-        for ci in PORT["Left"]:
-            q = np.array(m.P[self._ids[(rt, ci)]])
-            n = unit(np.array([.35, 1.0, 0]) + np.array([0, 0, .6 * np.cos(np.radians(COLS[ci]))]))
-            put(q + n * .004, n)
-        for t in np.linspace(0, 1, 7):
-            y = self.row_y("clav", "b") - .012 * ts + (yb - self.row_y("clav", "b") + .012 * ts) * t
-            p, n = self.surf(y, 138 + 110 * t)
-            put(p + n * (self.th_at(y) + .003), n)
-        w = .030 * ts ** .8
-        self.ptube(m, pts, ups, None, [w] * len(pts), [.007] * len(pts), [], colour, ws, n=None)
+        top = [np.array(m.P[self._ids[(rt, ci)]]) for ci in PORT["Left"]]
+        pts, ups = [], []
+        for sgn, (y0, d0) in ((1, (yb, -62)), (-1, (yb, -118))):
+            p0 = self.surf(y0, d0)[0]
+            p1 = top[0] if sgn > 0 else top[-1]
+            run = []
+            for t in np.linspace(0, 1, 9)[:-1]:
+                q = p0 + (p1 - p0) * t
+                z = self.z_at(q[1], q[0], sgn) + sgn * (self.th_at(q[1]) + .004)
+                run.append(np.array([q[0], q[1], z if sgn * z > sgn * q[2] else q[2]]))
+            # (pulled straight: depth smoothed along the strap, never under the body)
+            zs = np.array([q[2] for q in run])
+            sm = np.convolve(np.r_[zs[0], zs, zs[-1]], [1 / 3] * 3, "valid")
+            run = [np.array([q[0], q[1], sgn * max(sgn * a, sgn * b)]) for q, a, b in zip(run, sm, zs)]
+            run = run if sgn > 0 else run[::-1]
+            pts += [("f" if sgn > 0 else "b", q) for q in run]
+            if sgn > 0:
+                for q in top:
+                    pts.append(("t", q + unit(np.array([.35, 1.0, 0])) * .005))
+        P = [q for _, q in pts]
+        for k, (where, q) in enumerate(pts):
+            c = np.array([0, q[1], self.cz(q[1])])
+            ups.append(unit(np.array([.35, 1.0, 0])) if where == "t" else unit((q - c) * np.array([1, 0, 1])))
+        ws = [self.surf_w(q) for q in P]
+        w = .038 * ts ** .8
+        self.ptube(self._late, P, ups, None, [w] * len(P), [.007] * len(P), [], colour, ws)
 
     def x_panel(self, m, colour, top, legs, back=False, trim=None):
         """A panel hanging in front (an apron) and behind (a tabard's): from the row `top` down past the crotch by `legs` of the thigh,
-        lying on the body and hanging straight where the body falls away under it; a slab with a thickness, its edges `trim`."""
+        lying on the body and hanging straight where the body falls away under it; a slab with a thickness, its edges `trim`. Flat: not
+        subdivided."""
+        m = self._late
         ts = self.tsc
         top = top if top in self.rows else SAME[top]
         hip, knee = self.p("LeftUpLeg")[1], self.p("LeftLeg")[1]
@@ -1241,23 +1281,23 @@ class Body:
     def _dome(self, m, c, up, fr, sd, rad, prof, colour, rim, w, top=True):
         rings = []
         for hgt, rr in prof:
-            rings.append([m.v(c + up * hgt * rad * .7 + rad * rr * (np.cos(a) * fr * 1.05 + np.sin(a) * sd), w) for a in 2 * np.pi * np.arange(10) / 10])
+            rings.append([m.v(c + up * hgt * rad * .7 + rad * rr * (np.cos(a) * fr * 1.05 + np.sin(a) * sd), w) for a in 2 * np.pi * np.arange(8) / 8])
         for a, b in zip(rings, rings[1:]):
-            for k in range(10):
-                m.f([a[k], a[(k + 1) % 10], b[(k + 1) % 10], b[k]], colour, inside=c - up * .05)
+            for k in range(8):
+                m.f([a[k], a[(k + 1) % 8], b[(k + 1) % 8], b[k]], colour, inside=c - up * .05)
         if top:
             t = m.v(c + up * rad * .74, w)
-            for k in range(10):
-                m.f([rings[0][k], rings[0][(k + 1) % 10], t], colour, inside=c - up * .05)
+            for k in range(8):
+                m.f([rings[0][k], rings[0][(k + 1) % 8], t], colour, inside=c - up * .05)
         else:
-            inner0 = [m.v(c + up * prof[0][0] * rad * .7 + rad * prof[0][1] * .88 * (np.cos(a) * fr * 1.05 + np.sin(a) * sd), w) for a in 2 * np.pi * np.arange(10) / 10]
-            for k in range(10):
-                m.f([rings[0][k], rings[0][(k + 1) % 10], inner0[(k + 1) % 10], inner0[k]], rim, inside=c - up * .2)
+            inner0 = [m.v(c + up * prof[0][0] * rad * .7 + rad * prof[0][1] * .88 * (np.cos(a) * fr * 1.05 + np.sin(a) * sd), w) for a in 2 * np.pi * np.arange(8) / 8]
+            for k in range(8):
+                m.f([rings[0][k], rings[0][(k + 1) % 8], inner0[(k + 1) % 8], inner0[k]], rim, inside=c - up * .2)
         # the rim's underside, a thin lip back toward the arm
         hl, rl = prof[-1]
-        inner = [m.v(c + up * hl * rad * .7 + rad * rl * .86 * (np.cos(a) * fr * 1.05 + np.sin(a) * sd), w) for a in 2 * np.pi * np.arange(10) / 10]
-        for k in range(10):
-            m.f([rings[-1][k], rings[-1][(k + 1) % 10], inner[(k + 1) % 10], inner[k]], rim, inside=c - up * .2)
+        inner = [m.v(c + up * hl * rad * .7 + rad * rl * .86 * (np.cos(a) * fr * 1.05 + np.sin(a) * sd), w) for a in 2 * np.pi * np.arange(8) / 8]
+        for k in range(8):
+            m.f([rings[-1][k], rings[-1][(k + 1) % 8], inner[(k + 1) % 8], inner[k]], rim, inside=c - up * .2)
 
     def x_faulds(self, m):
         """Plate's skirt from the belt over the hips: one plate and a narrow dark edge."""
@@ -1267,7 +1307,7 @@ class Body:
 
     def x_skirt(self, m, colour, hem):
         ts = self.tsc
-        self._skirt(m, top=self.row_y(self.o["belt"][0]) - .002, bottom=self.p("LeftFoot")[1] + .01 * ts, flare=.11 * ts, colors=(colour,), bands=6, off=.006,
+        self._skirt(m, top=self.row_y(self.o["belt"][0]) - .002, bottom=self.p("LeftFoot")[1] + .01 * ts, flare=.065 * ts, colors=(colour,), bands=6, off=.006,
                     hem=hem, hem_h=.035 * ts)
 
     def _skirt(self, m, top, bottom, flare, colors, bands, off, hem=None, hem_h=0.0):
@@ -1292,16 +1332,21 @@ class Body:
                 a = a + (max(a, hipsec[0]) - a) * g
                 zf = zf + (max(zf, hipsec[1]) - zf) * g
                 zb = zb + (max(zb, hipsec[2]) - zb) * g
-                # (round the knees a long skirt stands out a little more in front, where a bent knee pushes it)
-                kn = np.exp(-((y - knee) / (.12 * self.tsc)) ** 2) if flare > .05 else 0.0
-                a, zf, zb = a + off + flare * f, zf + off + flare * f * .8 + .05 * self.tsc * kn, zb + off + flare * f * .9
+                # (round the knees a long skirt stands out a little more in front, where a bent knee pushes it; under the belt it stands off
+                # the thighs' fronts a little, which a raised knee pushes forward)
+                long = flare > .04
+                kn = np.exp(-((y - knee) / (.12 * self.tsc)) ** 2) if long else 0.0
+                lap = np.exp(-((f - .15) / .1) ** 2) * .012 * self.tsc if long else 0.0
+                a, zf, zb = a + off + flare * f, zf + off + flare * f * .8 + .035 * self.tsc * kn + lap, zb + off + flare * f * .9
                 x = a * np.sign(s) * abs(s) ** (2 / 2.2)
                 z = (zf if c >= 0 else zb) * np.sign(c) * abs(c) ** (2 / 2.2) + (self.bumps("hip", th, yy) if c < 0 else 0)
                 # (lower down the skirt follows the legs: the front and the back too, each side with its own leg, so a raised knee takes the
                 # cloth in front of it along; and below the knee a little of the shin's turn)
-                legw = min(.97, f * (1.7 + 3.0 * max(0.0, c))) * (.93 + .07 * abs(s) ** .5)
-                wl = smoothstep(-.22, .22, s)
-                sh = .25 * smoothstep(knee, knee - .15 * self.tsc, y) if flare > .05 else 0.0
+                legw = min(.98, f * (2.2 + 3.0 * max(0.0, c))) * (.95 + .05 * abs(s) ** .5)
+                wl = smoothstep(-.2, .2, s)
+                # (a long skirt folds with the legs: above the knee with the thighs, below it with the shins, so sitting it lies over the
+                # lap and hangs down in front of the shins, crouching it follows the bent legs, lying it lies along them)
+                sh = smoothstep(knee + .05 * self.tsc, knee - .12 * self.tsc, y) * (.85 if c >= 0 else .7) if long else 0.0
                 w = {"Hips": 1 - legw, "LeftUpLeg": legw * wl * (1 - sh), "RightUpLeg": legw * (1 - wl) * (1 - sh), "LeftLeg": legw * wl * sh, "RightLeg": legw * (1 - wl) * sh}
                 ring.append(m.v([x, yy, self.cz(top) + z], w))
             rings.append(ring)
@@ -1332,7 +1377,7 @@ class Body:
             lat2 = unit(-sg * np.cross(u2, f2))
             stations = [(-.1, 1.0, {"Arm": .7, "ForeArm": .3}), (.0, 1.04, {"Arm": .5, "ForeArm": .5}), (.35, 1.25, {"ForeArm": 1.0}), (.7, 1.55, {"ForeArm": 1.0}),
                         (.95, 1.8, {"ForeArm": .9, "Hand": .1}), (1.0, 1.82, {"ForeArm": .9, "Hand": .1})]
-            angles = np.linspace(0, 2 * np.pi, 11)[:-1]
+            angles = np.linspace(0, 2 * np.pi, 9)[:-1]
             rings = []
             for k, (t, s, w) in enumerate(stations):
                 c = E + (Wr - E) * t
@@ -1341,13 +1386,13 @@ class Body:
                 rings.append([m.v(c + r * (np.cos(a) * lat2 + np.sin(a) * f2), {f"{side}{n}": x for n, x in w.items()}) for a in angles])
             for i, (a, b) in enumerate(zip(rings, rings[1:])):
                 col = F.TRIM if i == len(rings) - 2 else CLOTH
-                for k in range(10):
-                    m.f([a[k], a[(k + 1) % 10], b[(k + 1) % 10], b[k]], col, inside=E + (Wr - E) * stations[i][0])
+                for k in range(8):
+                    m.f([a[k], a[(k + 1) % 8], b[(k + 1) % 8], b[k]], col, inside=E + (Wr - E) * stations[i][0])
             last = rings[-1]
             c = E + (Wr - E) * 1.0
             inner = [m.v(c + (np.array(m.P[k]) - c) * .88 - u2 * .01, {f"{side}ForeArm": .9, f"{side}Hand": .1}) for k in last]
-            for k in range(10):
-                m.f([last[k], last[(k + 1) % 10], inner[(k + 1) % 10], inner[k]], F.TRIM, inside=c + u2 * .1)
+            for k in range(8):
+                m.f([last[k], last[(k + 1) % 8], inner[(k + 1) % 8], inner[k]], F.TRIM, inside=c + u2 * .1)
 
     # --- writing
     def export(self, path, ao=None, subdivide_once=True):
@@ -1362,6 +1407,17 @@ def write_mesh(m, rig, path, ao=None):
     W = np.array(m.W, float)
     T, TC = triangles(m)
     N = vertex_normals(P, T)
+    for wc, u, lat, fr, ra, rb in getattr(m, "seams", []):
+        q = P - wc
+        d = q @ u
+        x, y = q @ lat, q @ fr
+        near = (np.hypot(x / ra, y / rb) < 1.6) & (d > -.03) & (d < .035)
+        ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))  # noqa: E731
+        k = (ss(-.03, -.012, d) * ss(.035, .016, d))[near]
+        nr = np.outer(x[near] / ra ** 2, lat) + np.outer(y[near] / rb ** 2, fr)
+        nr = nr / np.maximum(np.linalg.norm(nr, axis=1, keepdims=True), 1e-12)
+        nn = N[near] * (1 - k[:, None]) + nr * k[:, None]
+        N[near] = nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-12)
     world = rig.world()
     out = Bin()
     ibm = np.array([np.linalg.inv(world[n]).T.flatten() for n in rig.joints], np.float32)

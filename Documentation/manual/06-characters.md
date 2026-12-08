@@ -579,7 +579,7 @@ the player:
 - They fight beside the player in [turn-based fights](09-gameplay.md#health-and-combat): the player
   plays their turns, or the AI when it was told so; they regain HP slowly when nothing hunts them.
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
-- **Orders** (G): *I command* (the default: the player plays its turns in fights), *AI
+- **Orders** (B): *I command* (the default: the player plays its turns in fights), *AI
   fights* (the AI plays them), *Stay here* (wait on the spot, back at the post after a fight),
   *Follow me* and *Gear…*. The *Companion order* action and `order(name, …)` also know *passive*
   (an AI-played companion only dodges in fights).

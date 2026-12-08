@@ -157,7 +157,7 @@ fn crier_talk() {
 // stop_following(target) sends it home; is_companion(name) tells.
 fn guard_talk() {
     if is_companion("guard") {
-        // Orders (also from the orders menu, G): order(name, "attack" | "defend" | "passive" |
+        // Orders (also from the orders menu, B): order(name, "attack" | "defend" | "passive" |
         // "stay" | "follow"); order_of(name) / is_staying(name) tell what it does now.
         let wait = if is_staying("guard") { "Come along again" } else { "Wait here" };
         let fight = if order_of("guard") == "passive" { "Fight with me again" } else { "Stay out of fights" };

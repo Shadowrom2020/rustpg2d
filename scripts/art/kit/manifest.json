@@ -121,6 +121,14 @@
    "triangles": 404,
    "vertices": 648
   },
+  "models/brute.glb": {
+   "colors": 6,
+   "sha256": "120a9ba571907edd824965910ab1ab5b6513dc221e77f6f2818bcb3b7e3b3977",
+   "shape": "strong",
+   "smoothed_from": "c37da4dd7fac888677bba52bc3b1c635456923b54cdb2cf47632edb52ba3489f",
+   "triangles": 11506,
+   "vertices": 6886
+  },
   "models/cat.glb": {
    "colors": 5,
    "creature": true,
@@ -9352,14 +9360,6 @@
    "triangles": 16000,
    "vertices": 8673
   },
-  "models/ogre.glb": {
-   "colors": 6,
-   "sha256": "120a9ba571907edd824965910ab1ab5b6513dc221e77f6f2818bcb3b7e3b3977",
-   "shape": "strong",
-   "smoothed_from": "c37da4dd7fac888677bba52bc3b1c635456923b54cdb2cf47632edb52ba3489f",
-   "triangles": 11506,
-   "vertices": 6886
-  },
   "models/open_book.glb": {
    "colors": 4,
    "gear": true,
@@ -9756,5 +9756,5 @@
   "meshyhead_bl.py",
   "meshypieces_bl.py"
  ],
- "sources": "c2350a59cc81e8ab62c6694015968cd1b9a216a18514b11e211423c1a32cb9f7"
+ "sources": "61a4c4fbfe6b5265aedb4b597fd35016d46fa1b088eac904292b8430171ad82e"
 }

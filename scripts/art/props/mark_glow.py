@@ -1,4 +1,4 @@
-"""python3 scripts/art/props/mark_glow.py IN.glb OUT.glb [--cool] [--min N] [--hue N] [--green N] [--factor F] [--mask MASK.png]
+"""python3 scripts/art/props/mark_glow.py IN.glb OUT.glb [--cool | --stained] [--min N] [--hue N] [--green N] [--value N] [--factor F] [--mask MASK.png]
 
 Marks the parts of a model that glow when its glow is painted into its colour texture (a lamp's
 glass, a fire, a candle's flame, a crystal): the texels bright enough and of the glow's colour are
@@ -11,6 +11,10 @@ Needs Pillow and numpy.
   copper painted as warm and as bright.
 - `--cool` (crystals, glowing mushrooms, a pale flower): the brighter of green and blue >= `--min`
   (170) and blue - red >= `--hue` (10; below 0 lets a pale, almost white colour through).
+- `--stained` (coloured glass: a stained-glass window): any strongly coloured texel, its saturation
+  ((brightest - darkest channel) / brightest, 0..255) >= `--min` and its brightest channel >= `--value`
+  (40), so the lead between the panes and the pale stone round them stay dark; the glow is the
+  texel's own colour lifted to full brightness (dark painted glass still shines in its colour).
 
 The edge is soft: a texel just past a limit glows a little, one 15 past it fully. The emissive
 factor is `--factor` (0.6: what glows then keeps about the colour it was painted with; 1 makes it
@@ -29,7 +33,7 @@ import sys
 import numpy as np
 from PIL import Image
 
-DEFAULTS = dict(cool=False, min=170, hue=10, green=None, factor=0.6)
+DEFAULTS = dict(cool=False, stained=False, min=170, hue=10, green=None, value=40, factor=0.6)
 
 # The rules the example's and the starter library's glowing models were marked with (each mask looked
 # at; the painted props' own are painted.py's GLOW). Warm unless "cool".
@@ -47,6 +51,9 @@ MARKED = {
     "glow_mushrooms_3d": dict(cool=True, min=130, hue=30),
     "shrine_glowing_3d": dict(cool=True, min=140, hue=30),
     "moonpetal_3d": dict(cool=True, min=205, hue=-10),
+    "window_stained_glass_3d": dict(stained=True, min=90, factor=0.8),
+    "window_stained_glass_dusk_3d": dict(stained=True, min=90, factor=0.55),
+    "window_stained_glass_night_3d": dict(stained=True, min=90, factor=0.3),
 }
 
 
@@ -55,9 +62,12 @@ def soft(v):
     return np.clip(v / 30.0 + 0.5, 0.0, 1.0)
 
 
-def weights(rgb, cool=False, min=170, hue=10, green=None, **_):
+def weights(rgb, cool=False, stained=False, min=170, hue=10, green=None, value=40, **_):
     """How much each texel glows (0..1), by the rules above."""
     r, g, b = (rgb[..., i].astype(np.float64) for i in range(3))
+    if stained:
+        hi, lo = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+        return soft((hi - lo) / np.maximum(hi, 1.0) * 255.0 - min) * soft(hi - value)
     if cool:
         w = soft(np.maximum(g, b) - min) * soft(b - r - hue)
     else:
@@ -99,7 +109,10 @@ def mark(glb, **rules):
     base = Image.fromarray(np.ascontiguousarray(rgb), "RGB")
     # A texel cut out (alpha mask) is never drawn: nothing to glow there.
     w = weights(rgb, **rules) * (rgba[..., 3] >= 128)
-    glow = Image.fromarray((rgb * w[..., None] + 0.5).astype(np.uint8), "RGB")
+    lit = rgb.astype(np.float64)
+    if rules["stained"]:
+        lit = lit / np.maximum(lit.max(axis=-1, keepdims=True), 1.0) * 255.0
+    glow = Image.fromarray((lit * w[..., None] + 0.5).astype(np.uint8), "RGB")
     png = io.BytesIO()
     glow.save(png, "PNG", optimize=True)
     png = png.getvalue()
@@ -129,7 +142,9 @@ def main():
         a = rest[i]
         if a == "--cool":
             rules["cool"] = True
-        elif a in ("--min", "--hue", "--green"):
+        elif a == "--stained":
+            rules["stained"] = True
+        elif a in ("--min", "--hue", "--green", "--value"):
             rules[a[2:]], i = int(rest[i + 1]), i + 1
         elif a == "--factor":
             rules["factor"], i = float(rest[i + 1]), i + 1

@@ -58,7 +58,11 @@ edges:
   few tiles inside its border (the water's shallows, lighter and greener toward the land);
 - a **second texture** in soft patches and a large **detail picture** of light and dark keep a big
   meadow or beach from showing its texture's repeat (the starter library's grass, meadow, sand and
-  dirt, the example's village and harbour);
+  dirt, the example's village and harbour); the starter library's natural ground has a painted
+  variant of its picture as its second texture (dirt, cobblestone, forest floor, leaf litter, tall
+  and flower grass, snow, mud, the cave floor), and its liquids a ripple map laid small as their
+  detail picture (water, swamp water, the waterfall pool, dungeon water, the canal, lava); floors
+  laid along the cells keep one picture;
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.

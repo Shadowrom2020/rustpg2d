@@ -17,6 +17,11 @@ pub struct Region {
 
 /// The region an agent asked for, clipped to the map; without one, the whole map when it fits.
 pub fn region(map_w: u32, map_h: u32, x: Option<u32>, y: Option<u32>, w: Option<u32>, h: Option<u32>) -> Result<Region, String> {
+    region_up_to(map_w, map_h, x, y, w, h, MAX_CELLS)
+}
+
+/// [`region`] with a limit of its own (`u32::MAX`: any size; a reply without grids lists what is on the whole map).
+pub fn region_up_to(map_w: u32, map_h: u32, x: Option<u32>, y: Option<u32>, w: Option<u32>, h: Option<u32>, max_cells: u32) -> Result<Region, String> {
     let (x, y) = (x.unwrap_or(0), y.unwrap_or(0));
     if x >= map_w || y >= map_h {
         return Err(format!("{x},{y} is outside the map ({map_w}x{map_h})"));
@@ -26,8 +31,8 @@ pub fn region(map_w: u32, map_h: u32, x: Option<u32>, y: Option<u32>, w: Option<
     if w == 0 || h == 0 {
         return Err("the region is empty".into());
     }
-    if w * h > MAX_CELLS {
-        return Err(format!("the region {w}x{h} has more than {MAX_CELLS} tiles: ask for a part (e.g. w 80, h 50) or several calls"));
+    if w.saturating_mul(h) > max_cells {
+        return Err(format!("the region {w}x{h} has more than {max_cells} tiles: ask for a part (e.g. w 80, h 50) or several calls, or only its objects (collision false, ground false: any size)"));
     }
     Ok(Region { x, y, w, h })
 }

@@ -582,74 +582,6 @@ impl Workspace {
     }
 
     /// `kit_build`: runs the figure kit's build script and takes its models into the project.
-    pub(crate) fn mcp_kit_build(&mut self, p: KitBuildParams) -> Result<Reply, String> {
-        self.mcp_writable()?;
-        let kit = std::env::var_os("RUSTPG_KIT").map(std::path::PathBuf::from).or_else(|| crate::repo_mode::root().map(|r| r.join("scripts/art/kit"))).filter(|k| k.join("build.py").is_file());
-        let kit = kit.ok_or("the figure kit's sources (scripts/art/kit with build.py) aren't here: start the editor in the R(ust)PG repository, or set RUSTPG_KIT to the kit's folder")?;
-        let out = std::env::temp_dir().join(format!("rustpg-kit-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&out);
-        let python = std::env::var("RUSTPG_PYTHON").unwrap_or_else(|_| "python3".into());
-        let ids = p.ids.clone().unwrap_or_default();
-        let run = std::process::Command::new(&python).arg(kit.join("build.py")).arg("--out").arg(&out).args(&ids).output().map_err(|e| format!("starting {python}: {e} (the kit needs python3 with numpy)"))?;
-        let said = format!("{}{}", String::from_utf8_lossy(&run.stdout), String::from_utf8_lossy(&run.stderr));
-        if !run.status.success() {
-            let _ = std::fs::remove_dir_all(&out);
-            return Err(format!("the kit's build failed:\n{}", said.trim()));
-        }
-        /// How the kit says an item model is held (`gear.json`).
-        #[derive(serde::Deserialize)]
-        struct Hold {
-            file: String,
-            grip: [f32; 3],
-            axis: [f32; 3],
-            front: [f32; 3],
-        }
-        let take = || -> Result<(usize, Vec<rustpg_engine::defs::ModelDef>, Vec<Hold>), String> {
-            let defs: Vec<rustpg_engine::defs::ModelDef> = serde_json::from_str(&std::fs::read_to_string(out.join("kit.json")).map_err(|e| format!("reading kit.json: {e}"))?).map_err(|e| format!("kit.json: {e}"))?;
-            let holds: Vec<Hold> = match std::fs::read_to_string(out.join("gear.json")) {
-                Ok(t) => serde_json::from_str(&t).map_err(|e| format!("gear.json: {e}"))?,
-                Err(_) => Vec::new(),
-            };
-            let dir = self.project.root.join("models");
-            std::fs::create_dir_all(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-            let mut files = 0;
-            for f in std::fs::read_dir(out.join("models")).map_err(|e| e.to_string())?.flatten() {
-                std::fs::copy(f.path(), dir.join(f.file_name())).map_err(|e| format!("copying {}: {e}", f.path().display()))?;
-                rustpg_engine::render::shared::forget(&dir.join(f.file_name()));
-                files += 1;
-            }
-            Ok((files, defs, holds))
-        };
-        let taken = take();
-        let _ = std::fs::remove_dir_all(&out);
-        let (files, defs, holds) = taken?;
-        if !ids.is_empty() && defs.is_empty() && holds.is_empty() {
-            return Err(format!("the kit has no model named {}", ids.join(", ")));
-        }
-        let names: Vec<String> = defs.iter().map(|d| d.id.clone()).collect();
-        for d in defs {
-            match self.project.db.models.iter_mut().find(|m| m.id == d.id) {
-                Some(m) => *m = d,
-                None => self.project.db.models.push(d),
-            }
-        }
-        // The gear: every item that uses one of its model files is held as the kit says.
-        let mut held = 0;
-        for h in &holds {
-            for it in self.project.db.items.iter_mut() {
-                if let Some(m) = it.model.as_mut().filter(|m| m.file == h.file) {
-                    (m.grip, m.axis, m.front) = (h.grip, h.axis, h.front);
-                    held += 1;
-                }
-            }
-        }
-        self.project.db.reindex();
-        self.defs_dirty = true;
-        self.reload_assets();
-        let shown = if names.len() > 12 { format!("{} … ({} models)", names[..12].join(", "), names.len()) } else { names.join(", ") };
-        self.mcp_after_write(format!("Built {files} files of the figure kit and wrote their definitions: {shown}; {held} item(s) hold the kit's {} item model(s) as it says. Look at one with model_sheet and check it with model_check.", holds.len()))
-    }
-
     pub(crate) fn mcp_model_info(&mut self, p: ModelInfoParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let d = self.project.db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, self.project.db.models.iter().map(|m| m.id.as_str()))))?.clone();
@@ -1513,6 +1445,18 @@ impl Workspace {
         self.save_all();
         let msg = self.project_to_library(&assets, p.replace.unwrap_or(false), p.drop_script_triggers.unwrap_or(false), p.replace_dependencies.unwrap_or(false)).map_err(|e| format!("{e:#}"))?;
         text(msg)
+    }
+
+    pub(crate) fn mcp_rename_file(&mut self, p: RenameFileParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let done = self.rename_file(&p.path, &p.to, p.force.unwrap_or(false))?;
+        self.mcp_after_write(done)
+    }
+
+    pub(crate) fn mcp_delete_file(&mut self, p: DeleteFileParams) -> Result<Reply, String> {
+        self.mcp_writable()?;
+        let done = self.delete_file(&p.path, p.force.unwrap_or(false))?;
+        self.mcp_after_write(done)
     }
 
     pub(crate) fn mcp_write_asset(&mut self, p: WriteAssetParams) -> Result<Reply, String> {

@@ -18,7 +18,7 @@ run village_day  "settime 12; wait 2"                       --no-title --map vil
 run village_dusk "settime 19; wait 2"                       --no-title --map village --pos 816,400
 run village_night "settime 23; wait 2"                      --no-title --map village --pos 1296,560
 run forest       "settime 10; wait 2"                       --no-title --map forest --pos 304,656
-run fight        "seed 5; wait 2; waitturn 30; wait 1"      --no-title --map forest --pos 304,656
+run fight        "seed 5; wait 2; waitturn 30; wait 1"      --no-title --map forest --pos 368,496
 run mine         "wait 2"                                   --no-title --map mine
 run tavern       "wait 2"                                   --no-title --map tavern
 run house        "wait 2"                                   --no-title --map house --spawn start

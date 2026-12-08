@@ -64,6 +64,11 @@ pub struct GetMapParams {
     pub ground: Option<bool>,
     /// Print the map's own triggers as JSON (what set_triggers with owner {"map":true} replaces; default false).
     pub triggers: Option<bool>,
+    /// Only the decorations whose prop id contains this text (e.g. "pine", "pier_deck"); the counts too.
+    pub decor_kind: Option<String>,
+    /// List the decorations from this one on (0 = the first; default 0): each call lists up to 200, in rows from
+    /// the top, and says where the next page starts.
+    pub decor_from: Option<usize>,
 }
 
 /// A stroke of the Ground tool: points in tiles (fractions allowed; 0.5 = a tile's middle).
@@ -364,6 +369,24 @@ pub struct CreateProjectParams {
     pub creator: Option<bool>,
     /// The hero's sex: "ask" (the player chooses; default), "male" or "female".
     pub sex: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct RenameFileParams {
+    /// The file, relative to the project (sprites/, models/, sounds/, materials/, fonts/ or tilesets/), e.g. "sprites/old.png".
+    pub path: String,
+    /// Its new path in the project (an asset folder, the same file type).
+    pub to: String,
+    /// Rename even when a script or plugin mentions it (those can't be followed; default false).
+    pub force: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct DeleteFileParams {
+    /// The file, relative to the project (sprites/, models/, sounds/, materials/, fonts/ or tilesets/).
+    pub path: String,
+    /// Delete even when definitions, the settings, scripts or plugins still name it (default false).
+    pub force: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -846,6 +869,8 @@ macro_rules! mcp_tools {
         pub enum Call {
             $( $pvar, )*
             $( $wvar($wparams), )*
+            /// Takes a finished figure kit build into the project (`kit_build`'s second half, no tool of its own).
+            KitTake(Box<super::kit::KitBuilt>),
         }
 
         impl Call {
@@ -854,6 +879,7 @@ macro_rules! mcp_tools {
                 match self {
                     $( Call::$pvar => stringify!($pname), )*
                     $( Call::$wvar(_) => stringify!($wname), )*
+                    Call::KitTake(_) => "kit_build",
                 }
             }
         }
@@ -882,6 +908,7 @@ macro_rules! mcp_tools {
                 match call {
                     $( Call::$pvar => $pexec, )*
                     $( Call::$wvar($pb) => $wexec, )*
+                    Call::KitTake(built) => $ed.mcp_kit_take(*built),
                 }
             }
         }
@@ -953,7 +980,7 @@ with_params {
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
     #[tool(annotations(read_only_hint = true))]
     model_check: ModelCheck(p: ModelCheckParams) => ed.mcp_model_check(p);
-    /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). Saves.
+    /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). The build runs beside the editor for at most an hour (RUSTPG_KIT_TIMEOUT seconds); the call answers when it is done. Saves.
     #[tool]
     kit_build: KitBuild(p: KitBuildParams) => ed.mcp_kit_build(p);
     /// Animates an unrigged model (an animal, a monster: Meshy rigs only people) with a rig template: the template's skeleton is stretched over the model and its walk, idle, attack and hurt clips play. Also turns the model to face the front and moves single joints. Returns the fitted joints; check the result with a play test or the Models tab. Saves.
@@ -1139,6 +1166,12 @@ with_params {
     /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (sprites/, materials/, sounds/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
     #[tool]
     write_asset: WriteAsset(p: WriteAssetParams) => ed.mcp_write_asset(p), summary = format!("{} ({})", p.path, if p.base64.is_some() { "base64" } else { "copy" });
+    /// Renames or moves a file of the project's asset folders; the definitions and settings that name it follow (a script or plugin mentioning it stops the rename unless force). One undo step.
+    #[tool]
+    rename_file: RenameFile(p: RenameFileParams) => ed.mcp_rename_file(p), summary = format!("{} to {}", p.path, p.to);
+    /// Deletes a file of the project's asset folders: refused while anything names it unless force; a copy goes into editor/backup/ and Undo brings it back.
+    #[tool(annotations(destructive_hint = true))]
+    delete_file: DeleteFile(p: DeleteFileParams) => ed.mcp_delete_file(p), summary = p.path.clone();
 }
 }
 

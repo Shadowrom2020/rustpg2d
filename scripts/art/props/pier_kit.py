@@ -258,14 +258,28 @@ def piece_deck_end(b):
     b.box(B(14.6, -33.6, TOP - 5.0), B(16.4, 33.6, TOP + 0.2), grain="y", region=BEAM)
 
 
+def deck_first_plank_end(prof, x0=-16.0, x1=16.0):
+    """Where the top of a deck run's first plank ends at x0 (x, height): it is turned along `prof` about its
+    middle, as `deck_run` lays it."""
+    n = max(1, int(round((x1 - x0) / (PLANK_W + GAP))))
+    w = (x1 - x0) / n
+    a, c = x0 + GAP / 2, x0 + w - GAP / 2
+    m = (a + c) / 2
+    ang = math.atan2(prof(c) - prof(a), c - a)
+    return m - (m - a) * math.cos(ang), prof(m) - (m - a) * math.sin(ang)
+
+
 def piece_ramp(b):
     """The way up from the quay: planks rising from the ground at its back (-x) to the deck's top at its front,
     on a sill."""
     prof = lambda x: max(0.15, TOP * (x + 16) / 32.0)
     deck_run(b, -16, 16, -32, 32, prof, beam_h=3.0)
-    # The lip at the foot: a bevelled board whose top rises out of the ground to the first plank (no hard edge on
-    # the paving).
-    b.box(B(-23.0, -33.0, -3.0), B(-15.0, 33.0, 0.5), grain="y", region=BEAM, tilt=(-15.0, 0.5, math.atan2(1.1, 8.0)))
+    # The lip at the foot: a bevelled board whose top rises out of the ground (at its outer edge, x -23) to just
+    # under the first plank's end, and runs on under that plank, so that no face of it stands up in front of the
+    # plank (its top stood 0.4 px over the plank's end: a thin dark edge in the shade along the foot).
+    ex, ez = deck_first_plank_end(prof)
+    ez -= 0.03
+    b.box(B(-23.0, -33.0, -3.0), B(ex + 1.5, 33.0, ez), grain="y", region=BEAM, tilt=(ex, ez, math.atan2(ez + 0.06, ex + 23.0)))
     for y in (-32.8, 32.8):
         beam_along(b, -16, 16, y, 1.6, 3.0, prof, under=0.2, pieces=4)
 

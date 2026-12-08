@@ -234,9 +234,14 @@ own, both are released as 0.40.0.
   bolt flies in a straight line from the hand that shoots, throws or casts (a creature without hands:
   the front of its body at its chest's height) to the target's chest, at whatever height each stands
   (a pier's deck, a bridge's top, a troll, a halfling), turned along its way as the screen shows it;
-  a miss flies past the shoulder and on. They flew at a fixed height over the ground before, from
-  the feet's tile to the target's. A spell at a spot or an area flies to the ground there; the
-  sprites a script sends flying leave from the hero's hand too. The status field `shots=` lists them.
+  a miss passes clear of the target as the screen shows it, over its head or beside its shoulder
+  (farther from a big creature, nearer a small one), and flies on; a hit that a reaction turns into a
+  miss after the shot left (Shield) flies past the same way, and the hero's reaction window holds the
+  shot in the air until it is answered. They flew at a fixed height over the ground before, from the
+  feet's tile to the target's. A spell at a spot or an area flies to the ground there, and its impact
+  shows when the bolt gets there (where the bolt ends when a spell attack misses), no longer at once;
+  the dice, the damage and the turns are as before. The sprites a script sends flying leave from the
+  hero's hand too. The status field `shots=` lists them.
 - **Piers and bridges to stand on:** a prop can be **walked on** (`walk_on` in its definition, *Walked
   on* in its form: a height, a shape along its facing, *Flat*, *Ramp*, *Arch* or *Sag* with a dip,
   and a footstep sound of its own). Whoever stands on its hitbox is drawn standing on its top, with
@@ -248,6 +253,14 @@ own, both are released as 0.40.0.
   paths, fights and saves stay on the flat map's tiles (nothing new is saved), so a pier over water
   stands on tiles painted *Walkable*. `status` says `deck=` (the height under the hero and how many
   decks the map has). A map without such props draws as before.
+- **Two movement keys walk along a row of tiles:** up and right (and the other pairs) walk the map's
+  north, east, south or west straight along the diamonds' edges, as the Player's guide says; they
+  walked 45° on the screen, which drifts across the rows (from the harbour quay's (19,17) up and
+  right for 1.5 s ended at (17,11), now at (19,10)).
+- **A bow walks to where it sees the foe:** a click on a foe out of reach in a fight (and autoplay's
+  `turn attack`) walks to the nearest tile from which one of the hero's attacks reaches it (a bow:
+  in range with a line of sight, the one with less cover first), no longer always up next to it: a
+  foe hidden behind the harbour's fish stall was shot from beside it, at disadvantage.
 
 ### Editor
 - **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are
@@ -309,6 +322,19 @@ own, both are released as 0.40.0.
   map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
   is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
   a tile caught on its posts).
+- **Agents read every decoration of a big map:** `get_map` lists the decorations 200 a call
+  (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
+  more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
+  ground: false`) it reads a region or a whole map of any size.
+- **Agents rename and delete files:** `rename_file` renames or moves a file of the asset folders,
+  the definitions and settings that name it following, and `delete_file` deletes one (a copy kept in
+  `editor/backup/`); both refuse while a script names the file (and `delete_file` while anything
+  does) unless forced, and each is one step of *Undo*.
+- **`kit_build` waits for the whole build:** the figure kit's build runs beside the editor (the window
+  and other calls go on) with a limit of its own, an hour (`RUSTPG_KIT_TIMEOUT` seconds), and its
+  files are taken into the project when it ends; the editor's agents page shows the call going on.
+  It ran on the editor's main thread, so a build of more than a few figures froze the editor and the
+  agent got *did not answer within 120 s*.
 
 ### Example
 - **A pier and bridges built in 3D:** the harbour's pier stands on piles 12 px over the water, a ramp
@@ -370,6 +396,17 @@ own, both are released as 0.40.0.
   greener and fuller, the dead trees darker with solid boughs, the young spruce fuller, the birches with
   lighter trunks and no stray leaf pixels), and a dead oak stands by the village graveyard, off the
   path.
+- **The forest path starts quietly:** the giant rat that saw the hero from the entrance (9,21) sleeps
+  further north (10,15), Rook the deserter waits off the path (21,14, was 18,19), and the rat den lies
+  three tiles further south (from row 31, its edge was on the path): a hero walking in from the village
+  reaches the bridge before a fight (it started two tiles in).
+- **The pier ramp's foot without a dark edge:** the lip at the ramp's foot (`pier_ramp_3d`, also in the
+  starter library) rises out of the paving to just under the first plank and runs on under it; its top
+  stood a little over the plank's end, a face in the shade that showed as a thin dark line along the
+  foot close up.
+- **Tomas fishes at the pond:** his 17:30 stop stood on the pond's water (65,45), which no one can walk
+  to, so he fished on the village square where he was; it is on the bank just above it (65,44), facing
+  the water.
 
 ### Starter library
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,

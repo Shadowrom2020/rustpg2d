@@ -4,6 +4,7 @@
 
 pub mod doc;
 pub mod art;
+pub mod assetfiles;
 pub mod cleanup;
 pub mod commands;
 pub mod cutscene;

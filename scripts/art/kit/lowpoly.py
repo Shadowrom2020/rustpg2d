@@ -66,43 +66,47 @@ P_ROWS = ("armpit", "upper", "clav")                       # (and its rows: the 
 KINDS = dict(slim=dict(wide=.88, deep=.88, chest=.95, limb=.88, bust=.8, apex=.004, swell=.7, glute=.85),
              medium=dict(),
              sturdy=dict(wide=1.12, deep=1.16, belly=1.35, limb=1.1, bust=1.15, apex=-.004, swell=.9),
-             muscular=dict(wide=1.04, deep=1.06, chest=1.18, limb=1.16, bust=.95, swell=1.45, glute=1.1, shoulder=1.12))
+             muscular=dict(wide=1.09, deep=1.09, chest=1.24, limb=1.18, bust=.95, swell=1.28, glute=1.12, shoulder=1.17))
 
 # Arm rings along the upper arm (U, 0..1 shoulder to elbow) and the forearm (L, 0..1 elbow to wrist): (where, lateral and front radius
 # as shares of the arm's radius, the share of the build's swell they take, weights). The first ring after the port is the deltoid's.
+# (round 2: the upper arm swells to the biceps and triceps, narrows to the elbow; the forearm is widest a third below the elbow and
+# narrows to a slim wrist, wider across the palm's width than through it)
 ARM = [("U", .20, 1.16, 1.10, 1.0, {"Arm": .9, "Shoulder": .1}),
-       ("U", .45, 1.02, 1.00, .6, {"Arm": 1.0}),
-       ("U", .70, .93, 1.04, 1.0, {"Arm": 1.0}),
-       ("U", .90, .86, .90, .3, {"Arm": .85, "ForeArm": .15}),
-       ("U", 1.0, .82, .80, 0, {"Arm": .5, "ForeArm": .5}),
-       ("L", .12, .92, .86, .6, {"Arm": .12, "ForeArm": .88}),
-       ("L", .35, .88, .80, 1.0, {"ForeArm": 1.0}),
-       ("L", .70, .70, .64, .4, {"ForeArm": 1.0}),
-       ("L", .98, .46, .62, 0, {"ForeArm": .7, "Hand": .3})]
-ARM_R = .051          # the arm's radius (model units) on the average man's build
+       ("U", .45, 1.00, 1.05, .9, {"Arm": 1.0}),
+       ("U", .66, .96, 1.08, 1.0, {"Arm": 1.0}),
+       ("U", .88, .84, .88, .3, {"Arm": .85, "ForeArm": .15}),
+       ("U", 1.0, .80, .80, 0, {"Arm": .5, "ForeArm": .5}),
+       ("L", .12, .94, .90, .7, {"Arm": .12, "ForeArm": .88}),
+       ("L", .33, 1.00, .92, 1.0, {"ForeArm": 1.0}),
+       ("L", .60, .80, .74, .5, {"ForeArm": 1.0}),
+       ("L", .85, .56, .58, .1, {"ForeArm": 1.0}),
+       ("L", .98, .47, .52, 0, {"ForeArm": .7, "Hand": .3})]
+ARM_R = .057          # the arm's radius (model units) on the average man's build
 # Leg rings along the thigh (T) and the shin (S): (where, lateral, front radius as shares of LEG_R, swell share, weights)
 LEG = [("T", .10, 1.0, 1.0, .3, {"UpLeg": .85, "Hips": .15}),
-       ("T", .40, .90, .92, .8, {"UpLeg": 1.0}),
-       ("T", .75, .74, .76, .5, {"UpLeg": 1.0}),
-       ("T", .93, .64, .66, 0, {"UpLeg": .8, "Leg": .2}),
-       ("T", 1.0, .62, .62, 0, {"UpLeg": .5, "Leg": .5}),
-       ("S", .08, .60, .62, 0, {"UpLeg": .15, "Leg": .85}),
-       ("S", .28, .64, .68, 1.0, {"Leg": 1.0}),
-       ("S", .60, .50, .50, .4, {"Leg": 1.0}),
-       ("S", .88, .40, .40, 0, {"Leg": 1.0}),
-       ("S", 1.0, .40, .40, 0, {"Leg": .7, "Foot": .3})]
-LEG_R = .085
+       ("T", .40, .95, .96, .9, {"UpLeg": 1.0}),
+       ("T", .72, .80, .82, .7, {"UpLeg": 1.0}),
+       ("T", .93, .66, .68, 0, {"UpLeg": .8, "Leg": .2}),
+       ("T", 1.0, .63, .63, 0, {"UpLeg": .5, "Leg": .5}),
+       ("S", .08, .62, .64, .2, {"UpLeg": .15, "Leg": .85}),
+       ("S", .28, .74, .78, 1.0, {"Leg": 1.0}),
+       ("S", .55, .58, .58, .5, {"Leg": 1.0}),
+       ("S", .82, .40, .42, 0, {"Leg": 1.0}),
+       ("S", 1.0, .39, .40, 0, {"Leg": .7, "Foot": .3})]
+LEG_R = .089
 
 # The shoulder variants (the study's): how much cap the deltoid has, how it is set on the torso, the collarbones, the trapezius, the
 # armpit, the arms' taper; and the hand each is shown with.
 VARIANTS = dict(
-    A=dict(name="A: soft", deltoid=.90, cap=.034, out=.010, clav=.0, trap=.006, pit=.064, taper=.45, blades=.002, pecs=.6, hand="mitten"),
-    B=dict(name="B: defined", deltoid=1.02, cap=.046, out=.020, clav=.005, trap=.016, pit=.076, taper=1.0, blades=.007, pecs=1.0, hand="open"),
-    C=dict(name="C: athletic", deltoid=1.16, cap=.054, out=.028, clav=.007, trap=.026, pit=.084, taper=1.6, blades=.011, pecs=1.5, hand="grip"),
+    A=dict(name="A: soft", deltoid=.90, cap=.034, out=.010, clav=.0, trap=.006, pit=.064, taper=.45, blades=.002, pecs=.6, hand="block"),
+    B=dict(name="B: defined", deltoid=1.02, cap=.050, out=.022, clav=.005, trap=.020, pit=.076, taper=1.0, blades=.007, pecs=1.0, hand="four", square=.012),
+    C=dict(name="C: athletic", deltoid=1.16, cap=.054, out=.028, clav=.007, trap=.026, pit=.084, taper=1.6, blades=.011, pecs=1.5, hand="four"),
 )
 # Hands: how far the fingers wrap round the grip (degrees of the arc from the knuckles), whether they are four or one mitten.
-HANDS = dict(grip=dict(wrap=1.0, mitten=False), open=dict(wrap=.72, mitten=False), mitten=dict(wrap=.9, mitten=True))
-HAND = 1.1             # the hand's size to a real one's (a little larger, so it reads at the game's size)
+# Hands (round 2): `four` separate fingers, or `block`: the index apart and the other three as one block with grooves between them.
+HANDS = dict(four=dict(block=False), block=dict(block=True))
+HAND = 1.13            # the hand's size to a real one's (a little larger, so it reads at the game's size)
 GRIP_R = .013          # the handle the fist closes round (model units; the engine's grip point is its middle)
 
 SKIN, CLOTH, CLOTH_DARK, TROUSERS, BOOTS = F.SKIN, F.CLOTH, F.CLOTH_DARK, F.TROUSERS, F.BOOTS
@@ -120,7 +124,7 @@ OUT = dict(
     bare=lambda f: _o([("crotch", LINEN, .002), ("belt", SKIN, 0)] + ([("ribs", LINEN, .002), ("armpit", SKIN, 0)] if f else []),
                       [(0, SKIN, 0)], [(0, LINEN, .002), (.14, SKIN, 0)], drape=.25 if f else 0),
     shirt=lambda f: _o([("crotch", CLOTH, .006)], [(0, CLOTH, .006), (1.42, SKIN, 0)], [(0, CLOTH, .006), (.26, TROUSERS, .005), (1.45, BOOTS, .010)],
-                       foot=BOOTS, sole=F.SOLE, belt=("belt", F.LEATHER, F.METAL), drape=.7, boot=1.45),
+                       foot=BOOTS, sole=F.SOLE, belt=("belt_top" if f else "belt", F.LEATHER, F.METAL), drape=.45 if f else .7, boot=1.45),
     plate=lambda f: _o([("crotch", F.METAL, .016), ("belt_top", F.METAL_DARK, .016), ("ribs", F.METAL, .018)],
                        [(0, F.METAL, .014), (.7, F.METAL_DARK, .014), (1.0, F.METAL, .014)],
                        [(0, F.METAL, .016), (.9, F.METAL_DARK, .016), (1.12, F.METAL, .016)], hand=F.METAL_DARK, foot=F.METAL_DARK, sole=F.METAL_DARK,
@@ -190,6 +194,53 @@ class Poly:
         self.W += other.W
         self.F += [[i + base for i in f] for f in other.F]
         self.FC += other.FC
+
+
+def orient(m):
+    """Turns faces so each piece's faces agree with their neighbours across shared edges, and each piece faces outward (its signed volume
+    positive): the `inside` points alone leave some faces near the shoulder's port turned wrong (round 2: their normals cancelled into dark
+    folds)."""
+    from collections import defaultdict, deque
+    edges = defaultdict(list)
+    for fi, f in enumerate(m.F):
+        for k in range(len(f)):
+            a, b = f[k], f[(k + 1) % len(f)]
+            edges[(min(a, b), max(a, b))].append(fi)
+    seen = [False] * len(m.F)
+    P = np.array(m.P)
+
+    def has(f, a, b):
+        return any(f[k] == a and f[(k + 1) % len(f)] == b for k in range(len(f)))
+    for start in range(len(m.F)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        comp, q = [start], deque([start])
+        while q:
+            fi = q.popleft()
+            f = m.F[fi]
+            for k in range(len(f)):
+                a, b = f[k], f[(k + 1) % len(f)]
+                nb = edges[(min(a, b), max(a, b))]
+                if len(nb) != 2:
+                    continue
+                g = nb[0] if nb[1] == fi else nb[1]
+                if seen[g]:
+                    continue
+                if has(m.F[g], a, b):
+                    m.F[g] = m.F[g][::-1]
+                seen[g] = True
+                comp.append(g)
+                q.append(g)
+        vol = 0.0
+        for fi in comp:
+            f = m.F[fi]
+            for k in range(1, len(f) - 1):
+                vol += np.dot(P[f[0]], np.cross(P[f[k]], P[f[k + 1]]))
+        if vol < 0:
+            for fi in comp:
+                m.F[fi] = m.F[fi][::-1]
+    return m
 
 
 def subdivide(m):
@@ -406,6 +457,8 @@ class Body:
         x = a * np.sign(s) * abs(s) ** (2 / p)
         z = (zf if c >= 0 else zb) * np.sign(c) * abs(c) ** (2 / p)
         z += self.bumps(name, th, y)
+        if name == "clav":
+            y += self.va.get("square", 0.0) * (.5 if self.female else 1.0) * side ** 2 * .8
         x += np.sign(s) * off * abs(s) ** .5
         z += np.sign(c) * off * abs(c) ** .5
         return np.array([x, y, self.cz(y) + z])
@@ -471,13 +524,14 @@ class Body:
         cap, pit = va["cap"] * self.k["shoulder"] ** .5, va["pit"]
         d = va["deltoid"] * (1 + (self.k["swell"] - 1) * .25)
         rn = self.rows[ri]
+        sq = va.get("square", 0.0) * (.5 if self.female else 1.0)
         if rn == "clav":     # the top: the deltoid's cap and the acromion
             q = [S + X * (-.012 + va["out"] * .3) + Y * (cap - .006) + Z * .042 * d, S + X * va["out"] * d + Y * cap, S + X * (-.016 + va["out"] * .3) + Y * (cap - .01) - Z * .048 * d][j]
         elif rn == "upper":   # the front and back of the shoulder, where the chest's and the back's muscles run into the arm
             q = [S + X * (-.032) + Y * (-.012) + Z * .056 * d, None, S + X * (-.034) + Y * (-.014) - Z * .058 * d][j]
         else:           # the armpit's folds and its hollow
             q = [S + X * (-.050) + Y * (-pit * .92) + Z * .046, S + X * (-.060) + Y * (-pit - .01) + Z * .002, S + X * (-.054) + Y * (-pit * .9) - Z * .050][j]
-        q = np.array(q, float)
+        q = np.array(q, float) + Y * (sq if rn == "clav" else sq * .5 if rn == "upper" else 0.0)
         if off:
             o = unit(q - (S - X * .05 - Y * .02))
             q = q + o * off
@@ -558,6 +612,7 @@ class Body:
             self.hand(m, side)
         for ex in o["extra"]:
             getattr(self, "x_" + ex)(m)
+        orient(m)
         return subdivide(m) if subdivide_once else m
 
     def torso_weights(self, ri, ci, pt):
@@ -592,7 +647,8 @@ class Body:
             return {f"{side}Arm": .66 if j == 1 else .5, f"{side}Shoulder": .34 if j == 1 else .38, "Spine": 0 if j == 1 else .12}
         if self.rows[ri] == "upper":
             return {f"{side}Arm": .52, f"{side}Shoulder": .2, "Spine": .28}
-        return {f"{side}Arm": .42 if j == 1 else .34, f"{side}Shoulder": .08, "Spine": .5 if j == 1 else .58}
+        # (round 2: the armpit's back fold goes more with the arm, so a raised arm doesn't fold the back's skin over itself there)
+        return {f"{side}Arm": [.40, .42, .48][j], f"{side}Shoulder": [.12, .08, .16][j], "Spine": [.48, .50, .36][j]}
 
     def ring(self, m, c, l, f, rl, rf, angles, w, n_off=0.0):
         """Vertices of a ring round centre c in the plane (l, f) at the given angles (radians from l toward f)."""
@@ -772,69 +828,133 @@ class Body:
         return G, unit(rot @ t), along
 
     def hand(self, m, side):
-        """The palm from the wrist to the knuckles, its heel and the thumb's mound; four fingers (or a mitten) curled round the grip; the
-        thumb at its own angle over them."""
+        """The hand (round 2): a palm with thickness, a heel and the thumb's pad, as wide as the wrist and a half; the thumb grown out of
+        the palm's side and laid over the fingers on the palm's side; four fingers side by side with a knuckle row (or the index apart and
+        the other three as one grooved block), curled round the handle the engine puts a little past the wrist. Its own closed piece,
+        set into the forearm's end (which is closed)."""
         wrist, angles, lat2, f2, u2 = self._wrist[side]
         G, t3, along = self.grip(side)
         W = self.p(f"{side}Hand")
         o = self.o
         col = o["hand"]
-        hk = HANDS[self.hand_kind]
+        # the forearm's end: closed (the hand is set into it)
+        ac, _ = zone(o["arm"], 2.0)
+        wc = np.mean([m.P[i] for i in wrist], axis=0)
+        inner = [m.v(wc + (np.array(m.P[i]) - wc) * .55 + u2 * .014, dict(zip(self.joints, m.W[i]))) for i in wrist]
+        self.loft(m, list(wrist), inner, ac, inside=wc)
+        m.f(inner, ac, inside=wc - u2 * .03)
+        hk = HANDS.get(self.hand_kind, HANDS["four"])
         sc = HAND * (self.H / 1.76) * (.92 if self.female else 1.0) * (1 + (self.k["limb"] - 1) * .4)
         glove = .004 if col != SKIN else 0.0
-        # the hand's plane frame: p distal, q dorsal (the back of the hand), t along the handle (the thumb's side)
         p3 = unit(along - np.dot(along, t3) * t3)
         q3 = unit(lat2 - np.dot(lat2, t3) * t3 - np.dot(lat2, p3) * p3)
-        H = lambda p, q, t: G + sc * (p * p3 + q * q3 + t * t3)        # noqa: E731
+        H = lambda p, q, t: G + p * p3 + q * q3 + t * t3          # noqa: E731  (absolute: p distal, q dorsal, t the thumb's side)
+        dG = float(np.dot(G - W, p3))
         hw = {f"{side}Hand": 1.0}
-        # palm: rings across p from the wrist to the knuckles; its inner face lies a handle's radius palmar of the grip's axis at the
-        # knuckles, the wrist a little bent back (as a fist holds), so the handle lies in the fingers: (p, q of the middle, half thickness,
-        # half width, the heel's swell, the forearm's weight)
-        Rq = GRIP_R / sc + .002
-        stations = [(-.058, .004, .019, .032, .0, .3), (-.032, .011, .0185, .039, .007, 0), (-.004, .019, .016, .043, .006, 0), (.020, Rq + .0125, .0135, .044, .003, 0)]
-        prev = wrist
-        knuck = None
-        for k, (p, qc, hq, ht, heel, wf) in enumerate(stations):
+        # the fingers' circle round the handle (in p, q): the knuckles at 45 degrees from the back of the hand
+        th_f = .0185 * sc + glove * 2                 # (a finger's thickness)
+        rc = GRIP_R + th_f / 2 + .0012
+        th0 = np.radians(44)
+        knuck_p, knuck_q = rc * np.sin(th0), rc * np.cos(th0)
+        # the palm: rounded rings from inside the forearm to the knuckles (p, centre q, half thickness, half width, heel, thenar)
+        ws = sc / 1.08
+        rows = [(-dG - .022, .0, .019, .025, 0, 0), (-dG + .002, .003, .0205, .0285, 0, 0), (-dG + .022, .009, .019, .036, .004, .007), (-dG * .45, .016, .016, .038, .004, .011),
+                (-.014, .022, .0135, .040, .002, .007), (.004, .023, .0115, .041, 0, .002), (knuck_p + .004, knuck_q + .003, .0105, .039, 0, 0)]
+        ring_n = 12
+        prev = None
+        for k, (p, qc, hq, ht, heel, then) in enumerate(rows):
+            hq, ht = hq * ws + glove, ht * ws + glove
             ring = []
-            for a in angles:
+            for j in range(ring_n):
+                a = 2 * np.pi * j / ring_n
                 ca, sa = np.cos(a), np.sin(a)
-                r = 1.0 / np.sqrt((ca / (hq + glove)) ** 2 + (sa / (ht + glove)) ** 2)
-                qq, tt = r * ca, r * sa
-                if ca < -.3:                                                  # (the heel of the palm and the thumb's mound)
-                    qq -= heel * (-ca) * (1.5 if sa > .2 else 1.0)
-                ring.append(m.v(H(p, qc + qq, tt), {f"{side}Hand": 1 - wf, f"{side}ForeArm": wf}))
-            self.loft(m, prev, ring, col, inside=H(p, qc, 0))
+                e = 2.6
+                r = 1.0 / ((abs(ca) ** e + abs(sa) ** e) ** (1 / e))
+                qq, tt = hq * ca * r, ht * sa * r
+                if ca < 0:                       # (the palm's side: the heel, and the thumb's pad toward the thumb)
+                    qq -= (heel + then * max(0.0, sa) ** 1.5) * (-ca) * ws
+                if k == len(rows) - 1 and ca > .3:
+                    qq += .002                   # (the knuckle row rises a little)
+                ring.append(m.v(H(p, qc + qq, tt), {f"{side}Hand": .7, f"{side}ForeArm": .3} if k == 0 else hw))
+            if prev is not None:
+                self.loft(m, prev, ring, col, inside=H(p, qc, 0))
+            else:
+                m.f(ring[::-1], col, inside=H(p + .02, qc, 0))
             prev = ring
-            knuck = (p, qc)
-        m.f(prev[::-1], col, inside=H(knuck[0] - .02, knuck[1], 0))
-        # fingers: three bones each, from inside the palm; the joints bend round the grip's axis (a fist closes on the handle; `open` less)
-        pk, qk = knuck
-        fingers = [(.027, .040, .025, .020, .0086), (.009, .044, .028, .021, .0090), (-.009, .041, .026, .020, .0085), (-.027, .033, .020, .017, .0074)]
-        if hk["mitten"]:
-            fingers = [(0.0, .043, .027, .020, .0094)]
-        bends = np.radians([62, 88, 40]) * hk["wrap"]
-        for t, l1, l2, l3, r in fingers:
-            rr = r * 1.12 * (1 + (self.k["limb"] - 1) * .3)
-            p0 = np.array([pk - .012, qk - .003])
-            d = unit(np.array([1.0, -.25]))                       # (out of the palm, a little toward its front)
-            knuckle = np.array([pk + .004, qk - .004])
-            pts, rad = [p0, knuckle], [rr * 1.08, rr * 1.12]
-            cur = knuckle
-            for L, bend, kk in zip((l1, l2, l3), bends, (1.0, .9, .8)):
-                c, s_ = np.cos(-bend), np.sin(-bend)
-                d = np.array([c * d[0] - s_ * d[1], s_ * d[0] + c * d[1]])
-                pts.append(cur + d * L * .5)
-                rad.append(rr * kk * .96)
-                cur = cur + d * L
-                pts.append(cur)
-                rad.append(rr * kk * (1.02 if L != l3 else .82))
-            wide = (.036 if hk["mitten"] else 0.0)
-            self.tube(m, [H(pp[0], pp[1], t) for pp in pts], [x + glove for x in rad], t3, col, hw, sides=6, wide=wide)
-        # the thumb: from its mound on the palm's front, forward along the handle and round over the fingers
-        tp = [H(-.062, .008, .018), H(-.044, .001, .034), H(-.027, -.010, .045), H(-.014, -.021, .047), H(-.005, -.029, .041)]
-        self.tube(m, tp, [.0165 + glove, .0150 + glove, .0112 + glove, .0097 + glove, .0084 + glove], q3, col, hw, sides=6)
+        m.f(prev, col, inside=H(rows[-1][0] - .02, rows[-1][1], 0))
+        # the fingers: (t, lengths of the three bones, width) index first; they lie side by side
+        fw = .0215 * ws
+        fingers = [(.0305, (.041, .025, .018), 1.0), (.0095, (.045, .028, .019), 1.04), (-.0115, (.042, .026, .018), .97), (-.031, (.033, .020, .016), .86)]
+        if hk["block"]:
+            ts = [f[0] for f in fingers[1:]]
+            fingers = [fingers[0], (float(np.mean(ts)), (.043, .026, .018), 2.87, [(ts[0] + ts[1]) / 2 - np.mean(ts), (ts[1] + ts[2]) / 2 - np.mean(ts)])]
+        for fdef in fingers:
+            t, lens, wk = fdef[0], fdef[1], fdef[2]
+            grooves = fdef[3] if len(fdef) > 3 else []
+            t = t * ws
+            lens = [x * sc for x in lens]
+            ang = th0
+            # the path: from inside the palm, the knuckle, then round the handle bone by bone
+            def at(an, r=rc):
+                return np.array([r * np.sin(an), r * np.cos(an)])
+            pts = [np.array([knuck_p - .016, knuck_q + .004]), at(th0, rc + .001)]
+            widths = [fw * wk * .98, fw * wk * 1.04]
+            thick = [th_f * 1.05, th_f * 1.12]
+            ups = [np.array([.2, 1.0]), at(th0) / rc]
+            for kk, L in enumerate(lens):
+                da = L / rc * (.97 if kk < 2 else .9)
+                mid = ang + da / 2
+                ang = ang + da
+                pts.append(at(mid, rc + .0006))
+                ups.append(at(mid) / rc)
+                widths.append(fw * wk * (.98 - .04 * kk))
+                thick.append(th_f * (.98 - .05 * kk))
+                pts.append(at(ang, rc + (.0012 if kk < 2 else -.0005)))
+                ups.append(at(ang) / rc)
+                widths.append(fw * wk * (1.0 - .05 * kk) * (.82 if kk == 2 else 1.0))
+                thick.append(th_f * (1.0 - .06 * kk) * (.8 if kk == 2 else 1.0))
+            P3 = [H(pp[0], pp[1], t) for pp in pts]
+            U3 = [unit(u[0] * p3 + u[1] * q3) for u in ups]
+            self.ptube(m, P3, U3, t3, widths, thick, [g * ws for g in grooves], col, hw)
+        # the thumb: out of the palm's thumb side by its pad, forward and round the handle on the palm's side, over the index's middle
+        tsc = sc / 1.08
+        tp = [(-dG * .62, .010, .020), (-dG * .42, -.004, .033), (-.020, -.022, .037), (.000, -.036, .031), (.013, -.042 - .001, .018)]
+        tp = [H(p * tsc, q - (th_f - .0185) - glove, t * tsc) for p, q, t in tp]
+        trs = [.0165, .0158, .0124, .0110, .0094]
+        U = [unit(q3 * -1 + t3 * .4)] * len(tp)
+        self.ptube(m, tp, U, None, [2 * (r * tsc + glove) for r in trs], [2 * (r * tsc + glove) * .9 for r in trs], [], col, hw, n=8)
         if self.handle:
             self.tube(m, [G - t3 * .12, G + t3 * .16], [GRIP_R, GRIP_R], q3, "#7a5a3a", hw, sides=8)
+
+    def ptube(self, m, pts, ups, across, widths, thick, grooves, color, w, n=None):
+        """A closed tube of rounded-box rings along points: thickness along each point's `ups`, width across it (along `across` where
+        given); `grooves`: offsets across where the top and the bottom are pressed in (fingers grown together as one block)."""
+        pts = [np.asarray(p, float) for p in pts]
+        rings = []
+        for i, (c, uu) in enumerate(zip(pts, ups)):
+            d = unit(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)])
+            a = unit(uu - np.dot(uu, d) * d)
+            b = unit(np.cross(d, a)) if across is None else unit(across - np.dot(across, d) * d - np.dot(across, a) * a)
+            hw_, ht_ = widths[i] / 2, thick[i] / 2
+            xs = sorted(set([-.62, 0.0, .62] if not grooves else [-.8, -.45, .45, .8] + [g / hw_ for g in grooves] + [g / hw_ + dd for g in grooves for dd in (-.17, .17)]))
+            top = []
+            for x in xs:
+                e = 2.4
+                y = (1 - min(abs(x), .999) ** e) ** (1 / e)
+                dent = any(abs(x - g / hw_) < 1e-6 for g in grooves)
+                top.append((x, y * (.72 if dent else 1.0)))
+            prof = [(1.0, 0.0)] + [(x, y) for x, y in reversed(top)] + [(-1.0, 0.0)] + [(x, -y) for x, y in top]
+            ring = [m.v(c + b * x * hw_ + a * y * ht_, w) for x, y in prof]
+            rings.append(ring)
+        k = len(rings[0])
+        for ra, rb, c in zip(rings, rings[1:], pts):
+            for j in range(k):
+                m.f([ra[j], ra[(j + 1) % k], rb[(j + 1) % k], rb[j]], color, inside=c)
+        tip = m.v(pts[-1] + unit(pts[-1] - pts[-2]) * min(widths[-1], thick[-1]) * .35, w)
+        base = m.v(pts[0] - unit(pts[1] - pts[0]) * min(widths[0], thick[0]) * .35, w)
+        for j in range(k):
+            m.f([rings[-1][j], rings[-1][(j + 1) % k], tip], color, inside=pts[-1])
+            m.f([rings[0][j], rings[0][(j + 1) % k], base], color, inside=pts[0])
 
     def tube(self, m, pts, radii, up, color, w, sides=6, wide=0.0):
         """A closed tube along points (each ring across the path, `up` its reference), capped at both ends; `wide`: stretched along `up`
@@ -917,9 +1037,10 @@ class Body:
                 a, zf, zb = max(a, hipsec[0]) + off + flare * f, (zf + off + flare * f * .8), (zb + off + flare * f * .9)
                 x = a * np.sign(s) * abs(s) ** (2 / 2.2)
                 z = (zf if c >= 0 else zb) * np.sign(c) * abs(c) ** (2 / 2.2) + (self.bumps("hip", th, yy) if c < 0 else 0)
-                legw = min(.6, f * .75) * abs(s) ** .5
-                side = "Left" if s > 0 else "Right"
-                w = {"Hips": 1 - legw, f"{side}UpLeg": legw}
+                # (lower down the skirt follows the legs: the front and the back too, shared between the two legs)
+                legw = min(.92, f * 1.25) * (.75 + .25 * abs(s) ** .5)
+                wl = smoothstep(-.35, .35, s)
+                w = {"Hips": 1 - legw, "LeftUpLeg": legw * wl, "RightUpLeg": legw * (1 - wl)}
                 ring.append(m.v([x, yy, self.cz(top) + z], w))
             rings.append(ring)
         for i, (a, b) in enumerate(zip(rings, rings[1:])):
@@ -1025,3 +1146,35 @@ if __name__ == "__main__":
     out = a[0]
     b = Body(*a[1:5])
     print(json.dumps(b.export(out)))
+
+
+def abducted(b, m, deg=90.0):
+    """The body's vertices with both arms raised sideways by `deg` (the shoulder bones half as far): the pose the armpit's shade is baked
+    in as well, so a fold that only the rest pose closes isn't baked dark."""
+    P, Wt = np.array(m.P, float), np.array(m.W, float)
+    out = np.zeros_like(P)
+    for j, name in enumerate(b.joints):
+        w = Wt[:, j:j + 1]
+        if not w.any():
+            continue
+        side = "Left" if name.startswith("Left") else "Right" if name.startswith("Right") else None
+        if side is None or not any(k in name for k in ("Shoulder", "Arm", "Hand")):
+            out += w * P
+            continue
+        sg = 1 if side == "Left" else -1
+        a = np.radians(deg * (.5 if name.endswith("Shoulder") else 1.0)) * sg
+        S = b.p(f"{side}Arm")
+        R = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1.0]])
+        out += w * ((P - S) @ R.T + S)
+    return out
+
+
+def armpit_mask(b, P):
+    """How much a vertex is the armpit's (1 at its hollow, 0 a hand's breadth away)."""
+    mk = np.zeros(len(P))
+    for side, sg in (("Left", 1), ("Right", -1)):
+        S = b.p(f"{side}Arm")
+        c = S + np.array([-sg * .045, -.075, 0])
+        d = np.linalg.norm((P - c) * np.array([1, .8, .9]), axis=1)
+        mk = np.maximum(mk, np.array([1 - smoothstep(.05, .13, x) for x in d]))
+    return mk

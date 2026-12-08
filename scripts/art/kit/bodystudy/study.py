@@ -71,9 +71,12 @@ def build_light(specs, ao=True):
             g = glbmesh.load(f"{LIB}/{h}.glb")
             arrays[f"CP{i}"], arrays[f"CT{i}"] = g["P"].astype(np.float32), g["T"].astype(np.int32)
             hk[h] = i
+        n = len(meshes)
         for k, (sp, b, m, P, T) in enumerate(meshes):
             arrays[f"P{k}"], arrays[f"T{k}"], arrays[f"ctx{k}"] = P.astype(np.float32), T.astype(np.int32), np.array([hk[sp[0]]])
-        arrays["n"] = np.array(len(meshes))
+            # (and the same body with its arms raised sideways: the armpit's shade is taken from there, round 2)
+            arrays[f"P{n + k}"], arrays[f"T{n + k}"], arrays[f"ctx{n + k}"] = L.abducted(b, m).astype(np.float32), T.astype(np.int32), np.array([hk[sp[0]]])
+        arrays["n"] = np.array(2 * n)
         os.makedirs(f"{OUT}/tmp", exist_ok=True)
         fd, job = tempfile.mkstemp(suffix=".npz", dir=f"{OUT}/tmp")
         os.close(fd)
@@ -84,7 +87,11 @@ def build_light(specs, ao=True):
         if r.returncode != 0 or not os.path.exists(res):
             raise SystemExit(f"shade failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
         got = np.load(res)
-        aos = {k: got[f"ao{k}"] for k in range(len(meshes))}
+        aos = {}
+        for k, (sp, b, m, P, T) in enumerate(meshes):
+            mk = L.armpit_mask(b, P)
+            rest, up = got[f"ao{k}"], got[f"ao{n + k}"]
+            aos[k] = rest * (1 - mk) + np.maximum(rest, up) * mk
         os.remove(job)
         os.remove(res)
         print(f"  shaded {len(meshes)} light meshes in {time.time() - t1:.0f} s", flush=True)

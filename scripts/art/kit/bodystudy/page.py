@@ -48,6 +48,13 @@ def main():
     measured = table(["build", "sex", "stature m", "head m", "heads tall", "apex: heads from the crown", "apex share", "chin to apex, heads", "crotch share", "knee share"], mrows)
     refs = table(["landmark", "men", "women"], [[k, __import__("lowpoly").REF["m"].get(k, "-"), __import__("lowpoly").REF["f"].get(k, "-")]
                                                 for k in ("notch", "chest", "apex", "pec_low", "fold", "ribs", "waist", "belt", "crotch")])
+    r2_numbers = "<p>Measured on the files (widths at 90 % of the vertices round the bone, metres; the standard man bare):</p>\n" + table(
+        ["", "today (its shirt)", "round 1", "round 2", "round 2, broad"], [
+            ["upper arm, the middle", .144, .110, .120, .167], ["forearm, a third below the elbow (widest)", .119, .083, .105, .155],
+            ["wrist", .095, .056, .057, .068], ["calf, widest", .145, .117, .137, .174],
+            ["triangles (in the shirt)", 16000, 10288, 12544, 12544], ["file (in the shirt)", "563 KB", "271 KB", "324 KB", "324 KB"]]) + table(
+        ["the hand (round 2)", "the man", "the woman"], [["wrist to fingertip, stretched out", "0.193 m", "0.179 m"], ["the head's height (crown to chin)", "0.260 m", "0.247 m"],
+                                                         ["hand to head", "0.74", "0.73"]])
     doc = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Kit bodies: the 0.41 look study</title>
 <style>body{{font:15px/1.5 sans-serif;max-width:1700px;margin:2em auto;padding:0 1em;color:#222}} img{{max-width:100%;border:1px solid #bbb}}
@@ -58,6 +65,27 @@ the example or the starter library. The heads are today's Meshy heads with their
 Close-ups are Blender renders of the posed files (the shared clips fitted as the engine fits them); the sheets "at the game's size" are drawn by the engine's
 <code>model_sheet</code>.</p>
 
+<h2>Round 2</h2>
+<p>On the light route, variant B only, after the first look: the hands remodelled (two kinds), the arms and legs given their swell by build
+and the broad build made broad, B's shoulders squarer, the dark fold at the back of the raised armpit gone, the robe's skirt weighted to the
+legs, the women's shirt belted at the waist. Round 1's files are kept beside round 2's.</p>
+{r2_numbers}
+{img("r2_hands_bare", "The hands close from four sides: today, round 1, and round 2's two kinds (four fingers; the index with the other three as one grooved block), empty and round a handle where the engine puts one. Empty, the fist shows the handle's hole end on: the hand has no finger bones, so one shape both rests and grips.")}
+{img("r2_hands_plate_women", "The two kinds in gauntlets, and the woman's hands round a handle.")}
+{img("r2_hands_game", "The hands at the game's size (shown at twice its pixels): idle and the hammer.")}
+{img("r2_B_men_bare", "B of round 1 beside B of round 2, the standard and the broad man, bare, five poses: the limbs' swell, the broad build, the hands.")}
+{img("r2_B_men_shirt", "The same in the shirt.")}
+{img("r2_B_women_bare", "The women, bare.")}
+{img("r2_B_women_shirt", "The women in the shirt: now belted at the waist.")}
+{img("r2_close_men_bare", "Close: the squarer shoulder of round 2, and the raised arm from behind (round 1's dark fold at the back of the armpit is gone).")}
+{img("r2_close_women_bare", "Close, the women.")}
+{img("r2_game_men_bare", "At the game's size: today, then round 1 and round 2, standard and broad.")}
+{img("r2_game_men_shirt", "At the game's size, in the shirt.")}
+{img("r2_game_women_bare", "At the game's size, the women.")}
+{img("r2_game_women_shirt", "At the game's size, the women in the shirt.")}
+{img("r2_robe", "The robe on round 2's B: the skirt's lower half follows the legs (also at the front and the back); a knee still shows through in the deepest part of the hammer's blow.")}
+
+<h2>Round 1</h2>
 <h2>1. Shoulders, arms, hands</h2>
 <p>Variants: <b>A soft</b> (small deltoid cap, mitten hand), <b>B defined</b> (deltoid cap, collarbones, the armpit, a tapering arm, an open hand),
 <b>C athletic</b> (a larger cap, shoulder blades, a stronger taper, a gripping hand). All keep the rig and the grip line: no new bones.</p>

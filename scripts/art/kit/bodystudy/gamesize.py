@@ -16,7 +16,7 @@ ENV = dict(os.environ, HOME=f"{OUT}/game/home", RUSTPG_SETTINGS_DIR=f"{OUT}/game
 
 
 def model_sheet(files, out, facing, anims="idle,walk,craft", moments=6):
-    if os.path.exists(out):
+    if os.path.exists(out) and os.path.getmtime(out) > max(os.path.getmtime(f) for f in files):
         return out
     args = [SHEET, out, files[0]] + [x for f in files[1:] for x in ("--part", f)] + ["--shared", f"{ST.LIB}/kit_clips.glb", "--anims", anims,
                                                                                     "--clip", "craft=Heavy_Hammer_Swing", "--facing", facing, "--moments", str(moments),

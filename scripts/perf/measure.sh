@@ -38,7 +38,7 @@ if [ -f "$PROJECT/maps/arena.map" ]; then
   MAP_A=${MAP_A:-start:start} MAP_B=${MAP_B:-outskirts:start} FIGHT_ARGS=${FIGHT_ARGS:---map arena --spawn start}
 else
   # (The forest and the wilds, 1024 x 1024: entering the village would play its intro.)
-  MAP_A=${MAP_A:-forest:west} MAP_B=${MAP_B:-wilds:start} FIGHT_ARGS=${FIGHT_ARGS:---map forest --pos 304,656}
+  MAP_A=${MAP_A:-forest:west} MAP_B=${MAP_B:-wilds:start} FIGHT_ARGS=${FIGHT_ARGS:---map forest --pos 368,496}
 fi
 WALK=${WALK:-hold right 4}
 # SCENARIOS="idle walk fight mapchange" (default all; `idle` alone for loading).

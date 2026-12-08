@@ -64,6 +64,11 @@ pub struct GetMapParams {
     pub ground: Option<bool>,
     /// Print the map's own triggers as JSON (what set_triggers with owner {"map":true} replaces; default false).
     pub triggers: Option<bool>,
+    /// Only the decorations whose prop id contains this text (e.g. "pine", "pier_deck"); the counts too.
+    pub decor_kind: Option<String>,
+    /// List the decorations from this one on (0 = the first; default 0): each call lists up to 200, in rows from
+    /// the top, and says where the next page starts.
+    pub decor_from: Option<usize>,
 }
 
 /// A stroke of the Ground tool: points in tiles (fractions allowed; 0.5 = a tile's middle).

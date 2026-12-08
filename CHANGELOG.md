@@ -322,6 +322,10 @@ own, both are released as 0.40.0.
   map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
   is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
   a tile caught on its posts).
+- **Agents read every decoration of a big map:** `get_map` lists the decorations 200 a call
+  (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
+  more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
+  ground: false`) it reads a region or a whole map of any size.
 
 ### Example
 - **A pier and bridges built in 3D:** the harbour's pier stands on piles 12 px over the water, a ramp

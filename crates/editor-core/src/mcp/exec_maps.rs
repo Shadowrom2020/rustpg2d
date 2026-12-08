@@ -156,7 +156,9 @@ impl Workspace {
 
     pub(crate) fn mcp_get_map(&mut self, p: GetMapParams) -> Result<Reply, String> {
         let map = self.mcp_read_map(&p.map)?;
-        let r = grid::region(map.width, map.height, p.x, p.y, p.w, p.h)?;
+        // (Without grids the reply is a list: any region, the whole map of any size.)
+        let grids = p.collision.unwrap_or(true) || p.ground.unwrap_or(true);
+        let r = grid::region_up_to(map.width, map.height, p.x, p.y, p.w, p.h, if grids { grid::MAX_CELLS } else { u32::MAX })?;
         let mut out = format!(
             "map \"{}\" {}x{} tiles; materials: {}; {} decorations; music {}; lighting {:?}; weather {:?}; fog of war {}; map triggers {}\n",
             map.name,
@@ -186,7 +188,7 @@ impl Workspace {
             out += &render_ground(&map, &r);
         }
         if p.objects.unwrap_or(true) && !map.decor.is_empty() {
-            out += &render_decor(&map, &r, self.ts());
+            out += &render_decor(&map, &r, self.ts(), p.decor_kind.as_deref().unwrap_or(""), p.decor_from.unwrap_or(0));
         }
         if p.objects.unwrap_or(true) {
             out += &grid::render_objects(&map, &r, self.ts());
@@ -1109,21 +1111,33 @@ fn render_ground(map: &Map, r: &grid::Region) -> String {
 }
 
 /// The decorations of a region: a count per prop and layer, and each one when there are few.
-fn render_decor(map: &Map, r: &grid::Region, ts: f32) -> String {
-    let inside: Vec<&rustpg_engine::decor::Decor> = map
+/// Decorations one `get_map` lists at most (`decor_from` pages on).
+const DECOR_PAGE: usize = 200;
+
+/// The decorations in the region (those whose prop id contains `kind`): a count per prop and layer, then from the
+/// `from`-th on (in rows from the top, then from the left) up to [`DECOR_PAGE`] of them, and where the next page
+/// starts. (Until 0.40 a region with more than 60 listed none: a big map couldn't be read whole.)
+fn render_decor(map: &Map, r: &grid::Region, ts: f32, kind: &str, from: usize) -> String {
+    let mut inside: Vec<&rustpg_engine::decor::Decor> = map
         .decor
         .iter()
         .filter(|d| d.x as f32 >= r.x as f32 * ts && (d.x as f32) < (r.x + r.w) as f32 * ts && d.y as f32 >= r.y as f32 * ts && (d.y as f32) < (r.y + r.h) as f32 * ts)
+        .filter(|d| map.decor_defs.get(d.def as usize).is_some_and(|id| id.contains(kind)))
         .collect();
+    inside.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
     let mut counts: std::collections::BTreeMap<(String, String), usize> = Default::default();
     for d in &inside {
         *counts.entry((map.decor_defs[d.def as usize].clone(), d.layer.label().to_lowercase())).or_default() += 1;
     }
-    let mut out = format!("decorations here: {} ({})\n", inside.len(), counts.iter().map(|((p, l), n)| format!("{p} x{n} {l}")).collect::<Vec<_>>().join(", "));
-    if inside.len() <= 60 {
-        for d in inside {
-            out += &format!("D {} @{:.2},{:.2}{}{}\n", map.decor_defs[d.def as usize], d.x as f32 / ts, d.y as f32 / ts, if d.flip { " flipped" } else { "" }, if d.layer == rustpg_engine::decor::DecorLayer::Sorted { String::new() } else { format!(" {}", d.layer.label().to_lowercase()) });
-        }
+    let which = if kind.is_empty() { String::new() } else { format!(" with \"{kind}\" in their id") };
+    let mut out = format!("decorations here{which}: {} ({})\n", inside.len(), counts.iter().map(|((p, l), n)| format!("{p} x{n} {l}")).collect::<Vec<_>>().join(", "));
+    let page: Vec<_> = inside.iter().skip(from).take(DECOR_PAGE).collect();
+    for d in &page {
+        out += &format!("D {} @{:.2},{:.2}{}{}\n", map.decor_defs[d.def as usize], d.x as f32 / ts, d.y as f32 / ts, if d.flip { " flipped" } else { "" }, if d.layer == rustpg_engine::decor::DecorLayer::Sorted { String::new() } else { format!(" {}", d.layer.label().to_lowercase()) });
+    }
+    let next = from + page.len();
+    if next < inside.len() {
+        out += &format!("listed decorations {from}..{} of {}: decor_from {next} lists the next ones (decor_kind narrows them)\n", next.max(1) - 1, inside.len());
     }
     out
 }
@@ -1169,6 +1183,47 @@ mod tests {
             Ok(_) => "(not text)".into(),
             Err(e) => format!("Error: {e}"),
         }
+    }
+
+    /// `get_map` lists every decoration of a big map: a page of 200 at a time (`decor_from`), only those of a
+    /// kind (`decor_kind`), and the objects of a map larger than a grid's limit when no grid is asked for.
+    #[test]
+    fn an_agent_reads_every_decoration_of_a_big_map() {
+        let dir = std::env::temp_dir().join(format!("rustpg-mcp-decor-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.create_map("wood", 120, 60, None).unwrap();
+        {
+            let map = &mut ws.doc.as_mut().unwrap().map;
+            map.decor_defs = vec!["pine".into(), "oak".into()];
+            // 250 pines and 30 oaks, one a tile.
+            for k in 0..280 {
+                let d = rustpg_engine::decor::Decor { def: u16::from(k >= 250), x: (k % 100) * 32 + 16, y: (k / 100) * 32 + 31, flip: false, state: 0, layer: Default::default() };
+                map.decor.push(d);
+            }
+        }
+        let get = |ws: &mut Workspace, kind: Option<&str>, from: Option<usize>, grids: bool| {
+            let p = GetMapParams { map: None, x: None, y: None, w: if grids { Some(100) } else { None }, h: if grids { Some(10) } else { None }, collision: Some(grids), objects: None, ground: Some(grids), triggers: None, decor_kind: kind.map(String::from), decor_from: from };
+            said(ws.mcp_get_map(p))
+        };
+        let lines = |t: &str| t.lines().filter(|l| l.starts_with("D ")).count();
+        let first = get(&mut ws, None, None, true);
+        assert_eq!(lines(&first), 200, "{first}");
+        assert!(first.contains("decorations here: 280") && first.contains("decor_from 200"), "{first}");
+        let rest = get(&mut ws, None, Some(200), true);
+        assert_eq!(lines(&rest), 80, "the rest");
+        assert!(!rest.contains("decor_from"), "no page after the last: {rest}");
+        let oaks = get(&mut ws, Some("oak"), None, true);
+        assert_eq!(lines(&oaks), 30);
+        assert!(oaks.lines().filter(|l| l.starts_with("D ")).all(|l| l.starts_with("D oak ")), "{oaks}");
+        // The whole 120 x 60 map (more than a grid's 4000 tiles): refused with grids, listed without.
+        let p = GetMapParams { map: None, x: None, y: None, w: None, h: None, collision: None, objects: None, ground: None, triggers: None, decor_kind: None, decor_from: None };
+        assert!(said(ws.mcp_get_map(p)).starts_with("Error:"));
+        let all = get(&mut ws, Some("pine"), Some(200), false);
+        assert_eq!(lines(&all), 50, "{all}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// `delete_map`: an unknown map is named with suggestions, the start map stays, one led to

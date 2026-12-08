@@ -1959,7 +1959,7 @@ impl Game {
         if let Some(p) = &spec.projectile {
             let (hand, _) = self.body_points(who, spec.offhand);
             let (_, chest) = self.body_points(target, false);
-            self.fly_visual(hand, chest, roll.hit, p.clone());
+            self.fly_visual(hand, chest, roll.hit, self.who_look_scale(target), p.clone());
         }
         self.audio.play(&self.project.config.sfx.attack);
         // A thrown weapon leaves the hand and lands next to the target (hit or miss).
@@ -1986,6 +1986,8 @@ impl Game {
         let mode = roll.mode;
         let to = self.who_pos(target);
         if self.ac_reaction(target, react, &roll) {
+            // (Its shot, flying at the chest, passes by instead.)
+            self.shot_turns_to_miss();
             if let Some(l) = self.fight.as_mut().and_then(|c| c.log.iter_mut().rev().find(|l| **l == logged)) {
                 l.push_str(&format!(" > {}", crate::lang::tr_ui("miss")));
             }

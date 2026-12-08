@@ -234,9 +234,14 @@ own, both are released as 0.40.0.
   bolt flies in a straight line from the hand that shoots, throws or casts (a creature without hands:
   the front of its body at its chest's height) to the target's chest, at whatever height each stands
   (a pier's deck, a bridge's top, a troll, a halfling), turned along its way as the screen shows it;
-  a miss flies past the shoulder and on. They flew at a fixed height over the ground before, from
-  the feet's tile to the target's. A spell at a spot or an area flies to the ground there; the
-  sprites a script sends flying leave from the hero's hand too. The status field `shots=` lists them.
+  a miss passes clear of the target as the screen shows it, over its head or beside its shoulder
+  (farther from a big creature, nearer a small one), and flies on; a hit that a reaction turns into a
+  miss after the shot left (Shield) flies past the same way, and the hero's reaction window holds the
+  shot in the air until it is answered. They flew at a fixed height over the ground before, from the
+  feet's tile to the target's. A spell at a spot or an area flies to the ground there, and its impact
+  shows when the bolt gets there (where the bolt ends when a spell attack misses), no longer at once;
+  the dice, the damage and the turns are as before. The sprites a script sends flying leave from the
+  hero's hand too. The status field `shots=` lists them.
 - **Piers and bridges to stand on:** a prop can be **walked on** (`walk_on` in its definition, *Walked
   on* in its form: a height, a shape along its facing, *Flat*, *Ramp*, *Arch* or *Sag* with a dip,
   and a footstep sound of its own). Whoever stands on its hitbox is drawn standing on its top, with

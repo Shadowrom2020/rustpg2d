@@ -770,7 +770,7 @@ all a hero can pick or prepare in its levels), and Fireball and a few others for
 monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
 **look** of its own (*Look* in the spell's form): an animated impact where it lands (an area's
-the size of the area), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
+the size of the area; after a flying sprite, when it gets there), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
 Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite and explosion.
 Fire Bolt, Ray of Frost, Cure Wounds, Shocking Grasp and Heroism play
 [animations](05-database.md#animations) built on their sheets (with particles, a flash of the

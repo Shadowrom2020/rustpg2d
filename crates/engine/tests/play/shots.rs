@@ -34,6 +34,11 @@ fn first_shot(game: &Game) -> Option<Shot> {
 /// A game on a scratch copy of the example: a foe (the example's guard, staying where it stands) on
 /// the harbour at tile `foe`, the hero at tile `hero` with a bow and arrows in hand, at noon.
 fn harbour_with_a_foe(scratch: &str, hero: (i32, i32), foe: (i32, i32)) -> (Scratch, Game) {
+    harbour_with(scratch, hero, foe, false)
+}
+
+/// [`harbour_with_a_foe`], the foe a mage (the SRD's) when `mage`: it knows Fire Bolt and Shield, nothing else.
+fn harbour_with(scratch: &str, hero: (i32, i32), foe: (i32, i32), mage: bool) -> (Scratch, Game) {
     let tmp = Scratch::new(scratch);
     let root = tmp.join("proj");
     example_copy(&root);
@@ -53,6 +58,14 @@ fn harbour_with_a_foe(scratch: &str, hero: (i32, i32), foe: (i32, i32)) -> (Scra
     let mut def = project.db.character("guard").expect("the example's guard").clone();
     (def.id, def.name, def.hostile, def.faction) = ("shot_foe".into(), "Foe".into(), true, "monsters".into());
     def.triggers.clear();
+    if mage {
+        let mut block = rustpg_engine::srd::npc_template("mage").expect("the SRD's mage").clone();
+        block.hp = 60;
+        if let Some(sc) = &mut block.spellcasting {
+            sc.spells.retain(|s| s.spell == "fire-bolt" || s.spell == "shield");
+        }
+        (def.stats, def.max_hp) = (Some(block), 60);
+    }
     project.db.characters.push(def);
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
@@ -153,4 +166,59 @@ fn a_bow_walks_round_the_stall_not_up_to_the_foe() {
     assert!((x - 19).abs().max((y - 17).abs()) <= 2, "a step or two from where it stood: {tile}");
     let shot = first_shot(&game).unwrap();
     assert!((shot.from.0 - (x as f32 + 0.5)).abs() < 0.6, "from the hero: {shot:?}");
+}
+
+/// A shot that a reaction turns into a miss after it left the bow (the foe's Shield) flies past the foe as a miss
+/// does, not on to its chest.
+#[test]
+fn a_shot_turned_by_shield_flies_past() {
+    if !crate::common::start("shots::a_shot_turned_by_shield_flies_past", 640, 360, 1.0 / 30.0) {
+        return;
+    }
+    let (_tmp, mut game) = harbour_with("shots_shield", (19, 17), (25, 14), true);
+    frames(&mut game, 5);
+    // (The dice until the hero's shot hits and the mage's Shield turns it: a seed that does.)
+    let mut shielded = false;
+    for seed in 1..40 {
+        assert!(until_the_heros_turn(&mut game), "the hero's turn: {}", field(&game, "combat"));
+        rustpg_engine::srd::dice::seed(seed);
+        let said = game.turn_command("attack Foe");
+        assert!(said.contains("ok"), "the hero shoots: {said}");
+        assert!(until(&mut game, 60, |g| first_shot(g).is_some()), "an arrow flies: shots={}", field(&game, "shots"));
+        let shot = first_shot(&game).unwrap();
+        let log = game.turn_command("log 2");
+        let at_chest = (shot.to.0 - 25.5).abs() < 0.5 && (shot.to.1 - 14.97).abs() < 0.5;
+        if log.contains("Shield") {
+            assert!(!at_chest, "turned by Shield, it flies past: {shot:?} {log}");
+            shielded = true;
+            break;
+        }
+        assert_eq!(at_chest, !log.contains(": miss"), "a hit ends at the chest, a miss past: {shot:?} {log}");
+        assert!(until(&mut game, 300, |g| field(g, "shots") == "-"), "the arrow is gone");
+        let _ = game.turn_command("end");
+    }
+    assert!(shielded, "the mage cast Shield once");
+}
+
+/// A spell's impact shows when its bolt arrives, not while it flies (the mage's Fire Bolt at the hero).
+#[test]
+fn a_bolts_impact_waits_for_the_bolt() {
+    if !crate::common::start("shots::a_bolts_impact_waits_for_the_bolt", 640, 360, 1.0 / 30.0) {
+        return;
+    }
+    let (_tmp, mut game) = harbour_with("shots_bolt", (19, 17), (25, 14), true);
+    frames(&mut game, 5);
+    rustpg_engine::srd::dice::seed(1);
+    assert!(until_the_heros_turn(&mut game), "the hero's turn: {}", field(&game, "combat"));
+    let _ = game.turn_command("end");
+    assert!(until(&mut game, 600, |g| field(g, "shots").contains("fire-bolt")), "the mage casts Fire Bolt: {}", game.turn_command("log 4"));
+    let mut flying = 0;
+    while field(&game, "shots").contains("fire-bolt") {
+        assert!(!field(&game, "fx").contains("fire"), "no burst while the bolt flies: fx={} shots={}", field(&game, "fx"), field(&game, "shots"));
+        flying += 1;
+        frames(&mut game, 1);
+        assert!(flying < 300, "the bolt arrives");
+    }
+    assert!(flying > 3, "it flew a while: {flying} frames");
+    assert!(until(&mut game, 5, |g| field(g, "fx").contains("fire")), "the burst when it arrives: fx={}", field(&game, "fx"));
 }

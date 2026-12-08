@@ -209,8 +209,9 @@ def hair_line(h, style):
     t = lambda y: (y - h.chin) / h.H  # noqa: E731
     et = t(h.ear_top)
     if style in ("long",):
-        # (the locks hang from over the ears and the back of the head: the scalp goes on under them down to the nape)
-        keys = [(0, .80), (.45, .78), (ae - .6, .69), (ae - .42, et - .02), (ae - .15, et - .04), (ae + .25, et - .1), (ae + .6, .45), (2.5, .38), (math.pi, .36)]
+        # (the locks hang from over the ears and the back of the head: the scalp goes on under them down to the nape; the front edge
+        # arches up at the temples, as a hairline does, instead of running straight across)
+        keys = [(0, .81), (.3, .80), (.6, .755), (ae - .6, .70), (ae - .42, et - .02), (ae - .15, et - .04), (ae + .25, et - .1), (ae + .6, .45), (2.5, .38), (math.pi, .36)]
     elif style == "ponytail":
         keys = [(0, .80), (.45, .78), (ae - .55, .69), (ae - .32, et + .03), (ae, et + .07), (ae + .38, et + .02), (ae + .62, .40), (2.5, .34), (math.pi, .32)]
     elif style == "bun":
@@ -300,13 +301,18 @@ def hanging(h, coll, bm, y_of, rng, length, ears_out=False):
                     stop[i] = k                                             # (the shoulder: the hair rests on it and ends)
                     break
                 base[i, k:] = np.maximum(base[i, k:], Rb[i, k] + .006 * sc)
+    # (where the shoulders stop the hair, the stops smoothed round the head: neighbouring columns end together, no steps)
+    stop_f = stop.astype(float)
+    for _ in range(6):
+        stop_f = np.minimum(stop_f, .25 * np.roll(stop_f, 1) + .5 * stop_f + .25 * np.roll(stop_f, -1))
+    stop = stop_f.astype(int)
     lens = rng.random(npan + 1)
     for pnl in range(npan):
         a_lo = edge + span * pnl / npan
         a_hi = edge + span * (pnl + 1) / npan
         mid = (a_lo + a_hi) / 2
         half = (a_hi - a_lo) / 2 * 1.22                                    # (each wider than its place: they overlap)
-        layer = (pnl % 2) * .0045 * sc
+        layer = (pnl % 2) * .0075 * sc + .002 * sc * rng.random()          # (every other one further out: masses, not a sheet)
         back = max(0.0, -math.cos(mid))
         L = (.55 + .45 * back) * (.85 + .15 * lens[pnl])                  # (its share of the longest length)
         nu = 15
@@ -320,16 +326,17 @@ def hanging(h, coll, bm, y_of, rng, length, ears_out=False):
             tip = abs(math.sin(math.pi * npts * (u + 1) / 2)) ** .7
             Lu = L - (1 - tip) * .045 - .012 * abs(u) ** 2
             last = min(stop[i], ny)
+            end_t = min(Lu, (last - 1) / (ny - 1))                          # (where this column ends: its length, or the shoulder)
             col = []
             for k in range(ny):
                 t = k / (ny - 1)
                 if t > Lu or k >= last:
                     break
-                tt = t / max(Lu, 1e-3)
+                tt = t / max(end_t, 1e-3)                                    # (the taper runs to the column's own end: no blunt ends)
                 lens_ = math.sqrt(max(0.0, 1 - u * u))                     # (the section: thickest in the middle, nothing at its sides)
                 groove = 1 - .35 * (1 - (.5 + .5 * math.cos(3 * math.pi * u)) ** .6)
                 fade_in = smoothstep(Y[0], Y[0] - .05 * sc, Y[k])           # (it grows out of the scalp)
-                thick = .011 * sc * (.25 + .75 * lens_) * groove * (1 - .6 * smoothstep(.6, 1.0, tt)) * fade_in + .0004
+                thick = .013 * sc * (.25 + .75 * lens_) * groove * (1 - .8 * smoothstep(.55, 1.0, tt)) * fade_in + .0004
                 r = base[i, k] + layer * fade_in + .003 * sc * math.sin(math.pi * min(1.0, tt * 1.2)) * fade_in
                 r -= .004 * sc * smoothstep(.75, 1.0, tt)                   # (the ends curl in a little, towards the body)
                 d = np.array([math.sin(az), 0, math.cos(az)])
@@ -363,8 +370,9 @@ def hair(h, coll, style, ears_out=False):
         pole = np.array([h.x0 + .25 * h.half, h.crown - .05 * h.H, h.back + .3 * (h.front - h.back)])
         th = hair_thick(h, style, y_of, pole, n_ridge=38, full=.015, side=.0065, nape=.0032, lip=.0022, tips=.006, front=.004)
     elif style == "long":
-        pole = np.array([h.x0, h.crown, h.back + .62 * (h.front - h.back)])
-        th = hair_thick(h, style, y_of, pole, n_ridge=40, full=.012, side=.010, nape=.009, lip=.0024, tips=.003)
+        # (parted at the side, near the front: the locks sweep back and down from the parting, no straight fringe across the brow)
+        pole = np.array([h.x0 + .38 * h.half, h.crown - .06 * h.H, h.back + .78 * (h.front - h.back)])
+        th = hair_thick(h, style, y_of, pole, n_ridge=40, full=.012, side=.010, nape=.009, lip=.0016, tips=.007, front=.003)
     elif style in ("ponytail", "bun"):
         tie = np.array([h.x0, h.chin + (.66 if style == "ponytail" else .86) * h.H, h.back - .004])
         pole = tie
@@ -457,15 +465,20 @@ def mohawk(h, coll):
         nrm = h.normal(p)
         back = unit(np.cross([1.0, 0, 0], nrm))
         hgt = (.03 + .022 * math.sin(math.pi * min(1.0, u * 1.15))) * sc * (1 - .6 * smoothstep(.65, 1, u)) * (.88 + .24 * rng.random())
-        for j in (-1, 1):
+        # (three locks a row fanning out, the outer ones leaning off the middle and lower, rows staggered: from behind a crest of
+        # separate points, not one slab)
+        for j in (-1, 0, 1):
             pts, rr = [], []
-            off = np.array([1.0, 0, 0]) * j * w * .28
-            hh = hgt * (1 - .12 * (j > 0))
+            jj = j + (.35 if k % 2 else -.35) * (j == 0)
+            off = np.array([1.0, 0, 0]) * jj * w * .42
+            lean = np.array([1.0, 0, 0]) * jj * .45
+            hh = hgt * ((1.0 if j == 0 else .72) * (.85 + .3 * rng.random())) * (1 - .1 * (k % 2))
             for i in range(10):
                 t = i / 9
-                pts.append(p + off * (1 - .5 * t) + nrm * (hh * t + .002) + back * (hh * .8 * t * t))
-                rr.append((.016 * (1 - .75 * t ** 1.2) + .0008) * sc)
-            tube(bm, pts, rr, seg=12, flat=[(np.array([1.0, 0, 0]), .3)] * len(pts))
+                pts.append(p + off * (1 - .3 * t) + nrm * (hh * t + .002) + back * (hh * .75 * t * t) + lean * hh * t * t)
+                rr.append(((.013 if j else .015) * (1 - .82 * t ** 1.1) + .0007) * sc)
+            ax = unit(np.array([1.0, 0, 0]) + lean * .8)
+            tube(bm, pts, rr, seg=12, flat=[(ax, .38)] * len(pts))
     ob = new_obj("mohawk", bm)
     return [finish(ob, HAIR, .0009, smooth=2, faces=7000)]
 
@@ -507,7 +520,7 @@ def beard(h, coll, style, tusks=None):
             m *= smoothstep(.85, 1.1, math.hypot(ex, ey))
         if tusks:
             dt = min(np.linalg.norm(p - np.array(t)) for t in tusks)
-            m *= smoothstep(.012, .02, dt)
+            m *= smoothstep(.0055, .0105, dt)                              # (close round the tusk: no ring of bare skin)
         return m
     # the bottom edge (model y by azimuth): under the chin at the front, rising along the jaw to behind its angle; lower and pointed for
     # the long beard; its points
@@ -597,13 +610,15 @@ def beard(h, coll, style, tusks=None):
         # drawn together to a point, the middle ones longest
         rng = np.random.default_rng(4)
         # (one wide mass of seven strands from the chin, narrowing to a point; behind it two narrower ones from the jaw's sides)
-        for a, w0, L, th_, z_ in ((0.0, .115, .2, .025, .0), (-.45, .07, .12, .02, -.012), (.45, .07, .12, .02, -.012)):
+        # (five overlapping masses, wide, graded in length from the middle: they merge into one beard instead of separate pieces)
+        for a, w0, L, th_, z_ in ((0.0, .11, .2, .026, .0), (-.24, .095, .17, .024, -.004), (.24, .095, .17, .024, -.004),
+                                  (-.48, .085, .125, .021, -.011), (.48, .085, .125, .021, -.011)):
             el = h.el_at_height(a, chin + .008 * sc + .03 * sc * abs(a))
             p = h.at(a, el, -.006 * sc) + np.array([0, 0, z_ * sc])
             L *= sc
             path = drape(coll, p, np.array([-.15 * math.sin(a), -1.0, .12]), 24, L / 24, th_ * sc * .55 + .004, stiff=(.6, .15))
             widths = [w0 * sc * (1 - .8 * (i / 24) ** 1.3) for i in range(len(path))]
-            lock(bm, coll, path, widths, th_ * sc, strands=7 if a == 0 else 4, rng=rng, tip=.25, ends=(.82, 1.0), root=.08)
+            lock(bm, coll, path, widths, th_ * sc, strands=6 if a == 0 else 5, rng=rng, tip=.25, ends=(.82, 1.0), root=.08)
     ob = new_obj("beard", bm)
     return [finish(ob, HAIR, .001, smooth=4, faces=7000 if style != "long" else 9000)]
 
@@ -884,6 +899,11 @@ def hood(h, coll, style):
                 if y > h.crown - .025 * H:
                     # (the top closes over the crown as a dome: no flat lid)
                     R[k, i] *= max(.18, math.sqrt(max(0.0, (y_top - y) / (y_top - h.crown + .025 * H))))
+                if job.get("bald"):
+                    # (a dragon's crest: the spikes stand up over the skull at every height, the cloth stays over them)
+                    rs = coll.reach(az, y, [h.tree])
+                    if rs > 0:
+                        R[k, i] = max(R[k, i], rs + .6 * gap)
             else:
                 R[k, i] = 0.0
     # from the jaw down: the cloth falls from what is above it (towards the front it may lean in under the chin, `slope`), and lies on
@@ -1134,8 +1154,18 @@ def skin(ob, kind, style, chin, arm):
     goes over to the neck as it falls, so the head turns over it instead of swinging it through the shoulders; parented to the armature."""
     gh, gn = ob.vertex_groups.new(name="Head"), ob.vertex_groups.new(name="neck")
     hangs = (kind, style) in HANGS
+    # (a hood's front, under the chin, stays with the head further down: turned, the jaw would otherwise come out through the cloth that
+    # stayed with the neck, the skin showing at the opening's bottom; its back and its cape go over to the neck as before)
+    fz = None
+    if kind == "hood":
+        up = [-v.co.y for v in ob.data.vertices if v.co.z > chin]
+        fz = (float(np.mean(up)), float(np.max(up))) if up else None
     for v in ob.data.vertices:
-        w = 1.0 if not hangs else float(smoothstep(chin - .05, chin + .01, v.co.z))         # (model units now: Blender's z is the model's y)
+        lo, hi = chin - .05, chin + .01
+        if fz is not None:
+            f = float(smoothstep(fz[0], fz[0] + .5 * (fz[1] - fz[0]), -v.co.y))
+            lo, hi = lo - .05 * f, hi - .045 * f
+        w = 1.0 if not hangs else float(smoothstep(lo, hi, v.co.z))         # (model units now: Blender's z is the model's y)
         if w > 1e-3:
             gh.add([v.index], w, "REPLACE")
         if w < 1 - 1e-3:

@@ -6187,115 +6187,20 @@
         clips: [
             (
                 anim: "walk",
-                clip: "Walk",
+                clip: "cattle_Fwalk",
                 fps: 12.0,
             ),
             (
                 anim: "idle",
-                clip: "Idle",
+                clip: "cattle_idle01",
                 fps: 8.0,
             ),
             (
-                anim: "attack",
-                clip: "Attack",
-                fps: 12.0,
-            ),
-            (
-                anim: "hurt",
-                clip: "Hurt",
-                fps: 12.0,
-            ),
-            (
                 anim: "die",
-                clip: "Die",
+                clip: "cattle_dead",
                 fps: 12.0,
             ),
         ],
-        features: [
-            (
-                name: "fur",
-                shades: [
-                    (232, 226, 212),
-                ],
-            ),
-        ],
-        rig: Some((
-            template: "rig_quadruped",
-            joints: [
-                (
-                    joint: "BackLeg_L",
-                    offset: (-0.0249, -0.0364, -0.2154),
-                ),
-                (
-                    joint: "BackLeg_R",
-                    offset: (0.0249, -0.0364, -0.2154),
-                ),
-                (
-                    joint: "BackPaw_L",
-                    offset: (-0.0249, 0.0022, -0.2281),
-                ),
-                (
-                    joint: "BackPaw_R",
-                    offset: (0.0249, 0.0022, -0.2281),
-                ),
-                (
-                    joint: "BackShin_L",
-                    offset: (-0.0249, -0.0478, -0.2488),
-                ),
-                (
-                    joint: "BackShin_R",
-                    offset: (0.0249, -0.0478, -0.2488),
-                ),
-                (
-                    joint: "FrontLeg_L",
-                    offset: (-0.0249, -0.0364, -0.0162),
-                ),
-                (
-                    joint: "FrontLeg_R",
-                    offset: (0.0249, -0.0364, -0.0162),
-                ),
-                (
-                    joint: "FrontPaw_L",
-                    offset: (-0.0249, 0.0022, -0.0162),
-                ),
-                (
-                    joint: "FrontPaw_R",
-                    offset: (0.0249, 0.0022, -0.0162),
-                ),
-                (
-                    joint: "FrontShin_L",
-                    offset: (-0.0249, -0.0478, 0.0076),
-                ),
-                (
-                    joint: "FrontShin_R",
-                    offset: (0.0249, -0.0478, 0.0076),
-                ),
-                (
-                    joint: "Head",
-                    offset: (0.0, -0.1212, -0.042),
-                ),
-                (
-                    joint: "Hips",
-                    offset: (0.0, -0.046, -0.1916),
-                ),
-                (
-                    joint: "Neck",
-                    offset: (0.0, -0.0071, 0.0162),
-                ),
-                (
-                    joint: "Spine",
-                    offset: (0.0, -0.069, -0.1039),
-                ),
-                (
-                    joint: "Tail",
-                    offset: (0.0, 0.0389, -0.3506),
-                ),
-                (
-                    joint: "TailTip",
-                    offset: (0.0, -0.2148, -0.1573),
-                ),
-            ],
-        )),
     ),
     (
         id: "wolf",
@@ -42421,7 +42326,7 @@
     (
         id: "gorgon",
         name: "Gorgon",
-        file: "models/cow.glb",
+        file: "models/bull.glb",
         height: 27.5,
         clips: [
             (

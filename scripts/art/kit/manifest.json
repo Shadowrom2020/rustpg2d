@@ -121,6 +121,15 @@
    "triangles": 404,
    "vertices": 648
   },
+  "models/bull.glb": {
+   "colors": 5,
+   "creature": true,
+   "sha256": "60389a26269e8eb8aba29b5959901b6ba7649ed1d3cb91d3a737a9b0f2e5e4d1",
+   "shape": "strong",
+   "smoothed_from": "0ef8c8ae005bd317a7959e06e1abea11a50b4c12a153f7c0c28976d199be30ee",
+   "triangles": 16000,
+   "vertices": 8458
+  },
   "models/cat.glb": {
    "colors": 5,
    "creature": true,
@@ -156,15 +165,6 @@
    "smoothed_from": "827243bc5eb4c2df1dc624e905fbd7632581135308201e203fc5d4029688f373",
    "triangles": 15998,
    "vertices": 9577
-  },
-  "models/cow.glb": {
-   "colors": 5,
-   "creature": true,
-   "sha256": "60389a26269e8eb8aba29b5959901b6ba7649ed1d3cb91d3a737a9b0f2e5e4d1",
-   "shape": "strong",
-   "smoothed_from": "0ef8c8ae005bd317a7959e06e1abea11a50b4c12a153f7c0c28976d199be30ee",
-   "triangles": 16000,
-   "vertices": 8458
   },
   "models/crab.glb": {
    "colors": 3,
@@ -9756,5 +9756,5 @@
   "meshyhead_bl.py",
   "meshypieces_bl.py"
  ],
- "sources": "d775de94e28ae1adf919461bd1ac79958ff93996e57fca9ee0932b66c01e5885"
+ "sources": "200118bfbbee65f102a322eb320121fc345dae13a326bc8e3abb64dc7c1d91b7"
 }

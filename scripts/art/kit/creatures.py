@@ -1052,7 +1052,7 @@ def flying_sword():
 # file (under models/, without .glb): (its builder, the rig template that animates it)
 CREATURES = {
     "wolf": (wolf, "rig_quadruped"), "dog": (dog, "rig_quadruped"), "cat": (cat, "rig_quadruped"), "rat": (rat, "rig_quadruped"), "bear": (bear, "rig_quadruped"), "boar": (boar, "rig_quadruped"),
-    "sheep": (sheep, "rig_quadruped"), "cow": (cow, "rig_quadruped"), "horse": (horse, "rig_quadruped"), "big_cat": (big_cat, "rig_quadruped"), "lion": (lambda: big_cat(mane=True), "rig_quadruped"),
+    "sheep": (sheep, "rig_quadruped"), "bull": (cow, "rig_quadruped"), "horse": (horse, "rig_quadruped"), "big_cat": (big_cat, "rig_quadruped"), "lion": (lambda: big_cat(mane=True), "rig_quadruped"),
     "tiger": (lambda: big_cat(stripes=True), "rig_quadruped"), "dragon_wyrmling": (wyrm, "rig_dragon"), "dragon_young": (lambda: wyrm(1.0, elder=True), "rig_dragon"),
     "spider": (spider, "rig_quadruped"), "chicken": (chicken, "rig_bird"), "bat": (flyer, "rig_flyer"), "bird": (lambda: flyer("bird"), "rig_flyer"),
     "slime": (blob, "rig_blob"), "gel_cube": (lambda: blob("#9fd6c8", cube=True), "rig_blob"), "ghost": (ghost, "rig_floating"), "wisp": (wisp, "rig_floating"),

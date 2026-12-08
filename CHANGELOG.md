@@ -437,6 +437,7 @@ own, both are released as 0.40.0.
 
 ### Starter library
 - **The giant rat and the troll can be seen:** the textures of the giant rat and of Grumbold's troll (`demo_rat`, `demo_troll`) are lighter, with a lighter belly and a lighter rim along the back, so they show in the mine, at night and under a fight's tile marks; the kit troll's skin colour (`troll`, also the ogre) is a lighter grey-green.
+- **A new cow:** the cow (`cow`) is a textured 3D model (15,521 triangles, its texture kept as supplied, 2048 px down to the engine's 1024 on import; its idle is `cattle_idle01`, its walk `cattle_Fwalk` (the head-down walk), its death `cattle_dead`; it has no attack or hurt clip: cows can't be fought). The kit's sculpt of the old cow goes on as `models/bull.glb` for the Gorgon only. Library content.
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
   bring their German into a German project.

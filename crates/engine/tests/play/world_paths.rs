@@ -200,6 +200,64 @@ fn an_event_by_chance_runs_a_common_event_and_turns_the_boat_back() {
     assert!(turned > 0.0 && turned < there && (away - 2.0 * turned as f64).abs() < 0.1, "{away} hours away, turned after {turned} of {there}");
 }
 
+/// `rolls=` of the journey for the route event `id`: `ID@NEXT/AT` (`AT` `-`: not this stretch).
+fn event_roll(game: &Game, id: &str) -> Option<String> {
+    let j = said(game, "journey");
+    let rolls = j.split(' ').find_map(|f| f.strip_prefix("rolls="))?.trim_end_matches('}').to_string();
+    rolls.split(',').find(|r| r.starts_with(&format!("{id}@"))).map(str::to_string)
+}
+
+#[test]
+fn an_event_by_plain_chance_runs_its_common_event_where_the_seeded_dice_say() {
+    if !crate::common::start("world_paths::an_event_by_plain_chance_runs_its_common_event_where_the_seeded_dice_say", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_event_chance");
+    // The coast road with an event of its own instead of the storm: a common event alone (no script function), 50 % a day.
+    let mut game = start(&tmp, |p| {
+        p.db.common_events.push(CommonEventDef { id: "paths_common".into(), name: "Paths".into(), actions: vec![Action::SetVar { name: "paths_common".into(), op: VarOp::Add, value: 1 }], ..Default::default() });
+        route(p, "coast_road").events = vec![RouteEvent { id: "gulls".into(), when: When::Chance { chance: 50.0, every: 24.0 }, common: "paths_common".into(), ..Default::default() }];
+    });
+    game.set_road_encounters(RoadEncounters::Never);
+    game.save_game("before").expect("saved");
+    game.finish_writes();
+
+    // Seed after seed: the first that rolls no event is travelled to the harbour without it, the first that rolls one
+    // runs the common event at the hour the dice gave, once, and the journey goes on to the harbour.
+    let (mut quiet, mut met) = (false, false);
+    for seed in 1..200u64 {
+        game.load_game("before").expect("the save loads");
+        settled(&mut game);
+        rustpg_engine::srd::dice::seed(seed);
+        game.run_script("paths_coast");
+        assert!(until(&mut game, 60, |g| event_roll(g, "gulls").is_some()), "the journey rolls the event: {}", said(&game, "journey"));
+        let roll = event_roll(&game, "gulls").unwrap();
+        assert!(roll.starts_with("gulls@24.0/"), "one stretch of a day rolled at the start: {roll}");
+        let comes = !roll.ends_with("/-");
+        if (comes && met) || (!comes && quiet) {
+            continue;
+        }
+        let at: Option<f32> = comes.then(|| roll.rsplit('/').next().unwrap().parse().unwrap());
+        if let Some(at) = at {
+            assert!((0.0..6.0).contains(&at), "inside the six hours: {roll} (seed {seed})");
+            assert!(until(&mut game, 800, |g| g.world.var("paths_common") == 1), "the event comes up (seed {seed}, {roll}): {}", said(&game, "journey"));
+            let j = said(&game, "journey");
+            assert!(j.contains("ran=gulls") && !j.contains("gulls@"), "run once, not rolled again: {j}");
+            let walked = game.world.journey.as_ref().map(|j| j.done).unwrap();
+            assert!((walked - at).abs() < 0.1, "where the dice said: {walked} h, rolled {at}");
+        }
+        assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+        settled(&mut game);
+        assert_eq!(said(&game, "map"), "harbour", "seed {seed}: {roll}");
+        assert_eq!(game.world.var("paths_common"), comes as i64, "the common event ran {} (seed {seed}: {roll})", if comes { "once" } else { "not at all" });
+        (quiet, met) = (quiet || !comes, met || comes);
+        if quiet && met {
+            break;
+        }
+    }
+    assert!(quiet && met, "a seed without the event ({quiet}) and one with it ({met})");
+}
+
 #[test]
 fn the_boat_refuses_too_many_and_too_heavy_a_load() {
     if !crate::common::start("world_paths::the_boat_refuses_too_many_and_too_heavy_a_load", 640, 360, 1.0 / 20.0) {

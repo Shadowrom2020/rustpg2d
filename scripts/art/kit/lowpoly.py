@@ -1662,11 +1662,11 @@ class Body:
         open at the breastbone, a pelvis, thin limbs with knobs at the joints, hands and feet."""
         ts = self.tsc
         col = F.SKIN
-        r = .011 * ts * self.lf
+        r = .019 * ts * self.lf                                     # (bones as stout as today's voxel ones)
         # the spine: a column up the back
         ys = np.linspace(self.row_y("crotch") + .02 * ts, self.p("neck")[1] + .01 * ts, 9)
         pts = [np.array([0.0, y, self._back_z(y, 0.0) + self.th_at(y) + .022 * ts]) for y in ys]
-        self.tube(m, pts, [r * 1.3] * len(pts), np.array([0, 0, 1.0]), col, [self.spine_w(p[1]) for p in pts], sides=6)
+        self.tube(m, pts, [r * 1.1] * len(pts), np.array([0, 0, 1.0]), col, [self.spine_w(p[1]) for p in pts], sides=6)
         # the ribs: rings round the chest, two rows of rib and a gap, open at the front
         yl, yh = self.row_y("waist") + .01 * ts, self.row_y("clav") - .02 * ts
         k = 0
@@ -1678,25 +1678,29 @@ class Body:
             ring = [self.surf(y, d)[0] for d in degs]
             ring = [np.array([q[0] * .92, q[1], self.cz(y) + (q[2] - self.cz(y)) * .9]) for q in ring]
             for side in (ring[:9], ring[9:]):
-                self.tube(m, [ring[8]] + side if side is ring[9:] else side + [ring[9]], [r * .7] * (len(side) + 1), np.array([0, 1.0, 0]), col,
+                self.tube(m, [ring[8]] + side if side is ring[9:] else side + [ring[9]], [r * .5] * (len(side) + 1), np.array([0, 1.0, 0]), col,
                           [self.spine_w(y)] * (len(side) + 1), sides=5)
         # the pelvis: a ring at the hips
         yp = self.row_y("hip")
         ring = [self.surf(yp, d)[0] for d in range(0, 360, 30)]
         ring = [np.array([q[0] * .9, q[1], self.cz(yp) + (q[2] - self.cz(yp)) * .85]) for q in ring]
-        self.tube(m, ring + [ring[0]], [r * 1.2] * (len(ring) + 1), np.array([0, 1.0, 0]), col, [{"Hips": 1.0}] * (len(ring) + 1), sides=6)
+        self.tube(m, ring + [ring[0]], [r * 1.0] * (len(ring) + 1), np.array([0, 1.0, 0]), col, [{"Hips": 1.0}] * (len(ring) + 1), sides=6)
+        # the collarbones and shoulder blades' ridge: from shoulder to shoulder over the top of the ribs
+        la, ra = self.p("LeftArm"), self.p("RightArm")
+        mid = np.array([0.0, (la[1] + ra[1]) / 2 + .005 * ts, self.cz((la[1] + ra[1]) / 2)])
+        self.tube(m, [la, mid, ra], [r * .9, r * .8, r * .9], np.array([0, 0, 1.0]), col, [{"LeftShoulder": 1.0}, self.spine_w(mid[1]), {"RightShoulder": 1.0}], sides=6)
         # the limbs
         for s in ("Left", "Right"):
             for a_, b_ in (("Arm", "ForeArm"), ("ForeArm", "Hand"), ("UpLeg", "Leg"), ("Leg", "Foot")):
                 pa, pb = self.p(f"{s}{a_}"), self.p(f"{s}{b_}")
-                rr = r * (1.0 if "Arm" in a_ or "Fore" in a_ else 1.25)
+                rr = r * (.85 if "Arm" in a_ or "Fore" in a_ else 1.05)
                 self.tube(m, [pa, pb], [rr, rr * .85], np.array([0, 0, 1.0]), col, [{f"{s}{a_}": 1.0}, {f"{s}{a_}": 1.0}], sides=6)
-                self.tube(m, [pb - (pb - pa) * .06, pb + (pb - pa) * .06], [rr * 1.5, rr * 1.5], np.array([0, 0, 1.0]), col, [{f"{s}{b_}": .5, f"{s}{a_}": .5}] * 2, sides=6)
+                self.tube(m, [pb - (pb - pa) * .06, pb + (pb - pa) * .06], [rr * 1.35, rr * 1.35], np.array([0, 0, 1.0]), col, [{f"{s}{b_}": .5, f"{s}{a_}": .5}] * 2, sides=6)
             h0, h1 = self.p(f"{s}Hand"), self.p(f"{s}Hand_End")
-            self.tube(m, [h0, h1], [r * 1.6, r * 1.1], np.array([0, 0, 1.0]), col, [{f"{s}Hand": 1.0}] * 2, sides=6, wide=r * 1.4)
+            self.tube(m, [h0, h1], [r * 1.1, r * .8], np.array([0, 0, 1.0]), col, [{f"{s}Hand": 1.0}] * 2, sides=6, wide=r * 1.1)
             fo = self.p(f"{s}Foot")
             toe = fo + np.array([0, -fo[1] * .7, .11 * ts])
-            self.tube(m, [fo, toe], [r * 1.7, r * 1.2], np.array([0, 1.0, 0]), col, [{f"{s}Foot": 1.0}] * 2, sides=6, wide=r * 1.2)
+            self.tube(m, [fo, toe], [r * 1.2, r * .9], np.array([0, 1.0, 0]), col, [{f"{s}Foot": 1.0}] * 2, sides=6, wide=r * 1.0)
 
     def export(self, path, ao=None, subdivide_once=True):
         """Writes the body as a `.glb` on the build's skeleton: a primitive per colour, normals smooth across colours, `ao` (per vertex,

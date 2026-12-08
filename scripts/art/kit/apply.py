@@ -18,8 +18,10 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   asset library keeps them all);
 - with `--gear-only`, the editor builds only the gear (seconds; the figures and creatures stay
   as they are);
-- with `--no-build`, the kit was built already (a full build takes more than the 120 s the editor answers in: `--build-only` starts it and returns);
+- with `--no-build`, the kit was built already (`--build-only` builds it and stops: `kit_build` answers when the build is
+  taken, at most `RUSTPG_KIT_TIMEOUT` seconds, an hour by default; a reply that breaks off says to run again with `--no-build`);
 - with `--library`, the models are also sent to the editor's asset library."""
+import http.client
 import json
 import os
 import re
@@ -49,11 +51,26 @@ class Editor:
         if self.sid:
             h["Mcp-Session-Id"] = self.sid
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=h, method="POST")
-        with urllib.request.urlopen(req, timeout=600) as r:
-            self.sid = r.headers.get("Mcp-Session-Id") or self.sid
-            raw = r.read().decode()
-        msgs = [json.loads(line[5:]) for line in raw.splitlines() if line.startswith("data:") and line[5:].strip()]
-        return msgs or ([json.loads(raw)] if raw.strip() else [])
+        # (A reply cut off, or none: the caller says so plainly; an empty list is "nothing came back".)
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                self.sid = r.headers.get("Mcp-Session-Id") or self.sid
+                raw = r.read().decode(errors="replace")
+        except (OSError, http.client.HTTPException) as e:
+            raise SystemExit(f"{body.get('method')}: no answer from the editor ({e})")
+        msgs = []
+        for line in raw.splitlines():
+            if line.startswith("data:") and line[5:].strip():
+                try:
+                    msgs.append(json.loads(line[5:]))
+                except ValueError:
+                    pass
+        if not msgs and raw.strip():
+            try:
+                msgs = [json.loads(raw)]
+            except ValueError:
+                pass
+        return msgs
 
     def call(self, tool, **args):
         for m in self.post({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": args}}):
@@ -64,7 +81,7 @@ class Editor:
                 if m["result"].get("isError"):
                     raise SystemExit(f"{tool} {args.get('def', {}).get('id', args.get('path', ''))}: {text}")
                 return text
-        return ""
+        raise SystemExit(f"{tool}: the editor's reply was empty (the call may have run longer than its session)")
 
 
 def wear_of(entry):
@@ -175,8 +192,8 @@ def main():
     root = re.search(r" at (.+?) \(engine build", info)
     # The editor builds the kit itself and takes everything in one go (or only the gear).
     if "--no-build" in sys.argv:
-        # (The editor answers a call within 120 s: a build of everything takes longer, and goes on after the call gave up. Start it
-        # with `--build-only`, wait for "Saved definitions" in the editor's log, then apply the rest with `--no-build`.)
+        # (`kit_build` answers once the build is taken into the project. Should its reply break off, the build goes on in the
+        # editor: wait for "Saved definitions" in the editor's log, then apply the rest with `--no-build`.)
         print("the kit was built before")
     else:
         try:

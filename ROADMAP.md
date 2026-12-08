@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, and interiors with four walls, rooms, levels and their own light: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, interiors with four walls, rooms, levels and their own light, and the forest's ways to the wilds and the mine: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -892,6 +892,14 @@ items are added as the user names them.
     in it are placed as easily as an outer one, and a floor above or below is made and joined
     from the building's tab. A check names a room with no light at all, and one that no door
     leads into.
+  - **The town's interiors are reworked in this release** (the user, 2026-12-08: "The town
+    interiors should also be reworked in 0.41.0"): every inside of Emberbrook as it stands
+    today (`tavern` and `tavern_upper`, `smithy`, `shop`, `bakery`, `apothecary`, `chapel`,
+    `mill`, `farmhouse`, `house`, `stone_house`, `home_mira`, `finn_cottage`,
+    `crier_cottage`, `wizard_tower` and its upper floor, `wayside`) is laid out anew with
+    rooms, doors and levels as above, not only given its missing walls; what stands and who
+    lives in them keep their uids, and the quests and schedules that name a spot inside are
+    moved with it and played through again.
   - **The example and the library:** every interior of the example rebuilt closed and lit
     (the tavern and its upper floor, the smithy with the forge's glow, the shop, the bakery's
     oven, the chapel's stained glass, the houses, the mill, the wizard's tower, the cabin of
@@ -922,6 +930,61 @@ items are added as the user names them.
   library into an empty project;
   frame times of the tavern against today's on the card, on lavapipe and in the web game;
   the editor's map view; the manual's chapters on building and on light.
+
+- [ ] The forest's ways out: the wilds to the north-east, the mine in a mountain's foot — `feature/forest-ways`
+
+  **Decided (the user, 2026-12-08).** "The entrance to the mine and the wilds in the forest
+  map need a rework too. I would like to move the wilds zoning spot to the north-east of the
+  forest map, the hero then travels to the wilds map and appears on the western edge of the
+  wilds map. some stuff must be moved on the wilds map then. The entrance to the old mine
+  should be moved to the northern edge of the forest map too, it should look like a small
+  mountain with a mine entrance in it (like the foot of a mountain, just a few tiles wide and
+  more natural)".
+
+  **Goal.** The forest's two ways on read as places: a track that leaves the forest to the
+  north-east and comes out on the wilds' western edge, and on the forest's northern edge the
+  foot of a mountain with the old mine's mouth in it.
+
+  **Design.** The user's words fix the places; the rest are the session's defaults. A small
+  plan (the two maps from above with the old and the new spots marked) is shown first.
+  - **The way to the wilds:** the forest's exit zone moves to its north-east corner, with a
+    track leading to it from the forest path (a signpost where it forks, the trees thinning
+    toward the edge). On the wilds map the arrival is on the western edge, facing east; the
+    way back is there too. What stands in the way or belonged to the old arrival is moved:
+    the spawn and the return zone, the camp or whatever marked the old entry, monsters and
+    encounter zones so that nobody is attacked on arriving (the breathing room the forest's
+    path got in 0.40.0's fixes), paths and scatter so that the west edge reads as where one
+    comes from. Entities keep their uids; nothing a save names is deleted.
+  - **The mine's mouth:** on the forest's northern edge a few tiles of mountain foot: rock
+    rising out of the forest floor with scree, boulders and roots at its base, darker and
+    steeper toward the map's edge so it reads as the start of something bigger, the mine's
+    mouth set into it with timber props, a rail stub and a cart, a lantern, old tailings. It
+    looks grown, not built: irregular in outline, a few tiles wide. Made from what the
+    library has (rock materials, cliff and boulder props, the round ground of 0.38); a new
+    piece or two (a mine mouth set in rock, a cliff foot kit) if the look needs them, and
+    those go into the starter library as a structure *Mine entrance in a mountain's foot*.
+  - **The old spots** are cleared and grown over (trees, undergrowth), the path that led to
+    them rerouted; the village's and the world map's ways that name the forest's exits still
+    arrive where they should; quests, the crier's hints and dialogs that say where the mine
+    or the wilds lie ("east of the bridge") are read through and corrected, in German too.
+  - **Old saves:** a save made on the old spots still loads with the party somewhere
+    walkable (compatibility is not kept before 1.0.0, but a save standing in a tree is
+    avoided where it costs nothing).
+
+  **Engine.** None (content: maps, zones, props, a structure).
+
+  **Touch points.** `forest.map`, `wilds.map`, `mine.map` (its exit's target), the example's
+  scripts, quests and dialogs naming the places, `world_maps.ron` if a route names a spot,
+  `lang/de.ron`, the starter library (new pieces, the structure), the smoke and performance
+  scripts' forest positions (`scripts/ci/smoke.sh`, `scripts/perf/measure.sh`,
+  `scripts/studio/shots.sh`), the manual's pictures of the forest.
+
+  **Example.** This item is the example.
+
+  **Verify.** By autoplay: from the village through the forest to the wilds and back, and
+  into the mine and out, each arrival pictured; the mountain's foot by day, at dusk and at
+  night, close and at game size; no fight within the first seconds of arriving in the wilds;
+  the quests that send the hero to the mine or the wilds played through; the smoke run.
 
 ## 0.42.0 — Learning
 

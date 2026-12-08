@@ -1,7 +1,7 @@
 import sys, os, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import glbmesh, kit, figure as F
-LIB = "/home/shadowrom/Projects/rust2d/.claude/worktrees/kit-body/assets/starter_library/models"
+LIB = os.path.normpath(os.path.dirname(os.path.abspath(__file__)) + "/../../../../assets/starter_library/models")
 heads = dict(medium=("hero", "heroine"), dwarf=("dwarf", "dwarf_f"), small=("halfling", "halfling_f"), large=("orc", "orc_f"))
 def apex(o, rig, female):
     P = o["P"]

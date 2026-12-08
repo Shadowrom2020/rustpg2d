@@ -38,8 +38,8 @@ def today(name, kind, outfit):
     return f"{LIB}/kit_{st}_{t}_{'f' if name == 'heroine' else 'm'}.glb"
 
 
-def light_path(name, kind, variant, outfit, hand=None, handle=False):
-    return f"{MODELS}/lp_{name}_{kind}_{variant}_{outfit}{'_' + hand if hand else ''}{'_h' if handle else ''}.glb"
+def light_path(name, kind, variant, outfit, hand=None, handle=False, ref=True):
+    return f"{MODELS}/lp_{name}_{kind}_{variant}_{outfit}{'_' + hand if hand else ''}{'_h' if handle else ''}{'' if ref else '_oldprop'}.glb"
 
 
 def build_light(specs, ao=True):
@@ -58,7 +58,7 @@ def build_light(specs, ao=True):
     meshes, heads = [], {}
     t0 = time.time()
     for sp in todo:
-        b = L.Body(sp[0], sp[1], sp[2], sp[3], hand=sp[4], handle=sp[5])
+        b = L.Body(sp[0], sp[1], sp[2], sp[3], hand=sp[4], handle=sp[5], ref=sp[6] if len(sp) > 6 else True)
         m = b.mesh()
         P, T = np.array(m.P), L.triangles(m)[0]
         meshes.append((sp, b, m, P, T))
@@ -97,8 +97,9 @@ def build_light(specs, ao=True):
     return out
 
 
-def spec(name, kind="medium", variant="B", outfit="bare", hand=None, handle=False):
-    return (name, kind, variant, outfit, hand, handle)
+def spec(name, kind="medium", variant="B", outfit="bare", hand=None, handle=False, ref=True):
+    """(`ref` False: today's proportions on the light mesh, for the proportions sheet.)"""
+    return (name, kind, variant, outfit, hand, handle) + (() if ref else (False,))
 
 
 def figure_files(name, body, hair=True):

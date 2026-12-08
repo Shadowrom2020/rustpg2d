@@ -1,0 +1,110 @@
+"""The study's page: python3 page.py -> $STUDY_OUT/study.html (the sheets, a sentence each, the numbers)."""
+import html
+import json
+import os
+import subprocess
+import sys
+
+import study as ST
+
+OUT = ST.OUT
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def img(name, text):
+    p = f"sheets/{name}.png"
+    if not os.path.exists(f"{OUT}/{p}"):
+        return ""
+    return f'<h3>{html.escape(name)}</h3>\n<p>{html.escape(text)}</p>\n<p><a href="{p}"><img src="{p}" alt="{html.escape(name)}"></a></p>\n'
+
+
+def table(head, rows):
+    out = "<table><tr>" + "".join(f"<th>{html.escape(str(h))}</th>" for h in head) + "</tr>\n"
+    for r in rows:
+        out += "<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in r) + "</tr>\n"
+    return out + "</table>\n"
+
+
+def main():
+    r = json.load(open(f"{OUT}/routes/routes.json"))
+    t, v, li = r["today"], r["voxel"], r["light"]
+    routes = table(["", "today's route (today's body)", "voxel route (the light body voxelised, smoothed as today)", "light route (the light body)"], [
+        ["triangles in the file", t["file"]["triangles"], v["file"]["triangles"], li["file"]["triangles"]],
+        ["vertices in the file", t["file"]["vertices"], v["file"]["vertices"], li["file"]["vertices"]],
+        ["file size", f"{t['file']['bytes'] // 1024} KB", f"{v['file']['bytes'] // 1024} KB", f"{li['file']['bytes'] // 1024} KB"],
+        ["first stage (Python)", f"voxels: {t['voxels']['seconds']} s, {t['voxels']['peak_mb']} MB, {t['voxels']['triangles']} triangles",
+         f"voxelising: {v['voxels']['seconds']} s, {v['voxels']['peak_mb']} MB, {v['voxels']['cells']} cells, {v['voxels']['triangles']} triangles",
+         f"the mesh: {li['build']['seconds']} s, {li['build']['peak_mb']} MB"],
+        ["Blender stage", f"smooth.py: {t['smooth']['seconds']} s, peak {t['smooth']['peak_mb']} MB", f"smooth.py: {v['smooth']['seconds']} s, peak {v['smooth']['peak_mb']} MB",
+         f"the shade only (ao_bl.py): {li['shade']['seconds']} s, peak {li['shade']['peak_mb']} MB"],
+        ["the build's peak memory", f"{max(t['smooth']['peak_mb'], t['voxels']['peak_mb'])} MB", f"{max(v['smooth']['peak_mb'], v['voxels']['peak_mb'])} MB",
+         f"{max(li['shade']['peak_mb'], li['build']['peak_mb'])} MB"],
+        ["the build's time", f"{round(t['voxels']['seconds'] + t['smooth']['seconds'], 1)} s", f"{round(v['voxels']['seconds'] + v['smooth']['seconds'], 1)} s",
+         f"{round(li['build']['seconds'] + li['shade']['seconds'], 1)} s"]])
+    p = json.load(open(f"{OUT}/proportions.json"))
+    prop = table(["figure", "chest front / bust apex as a share of the stature"], [[f"{who}: {k}", x] for who, d in p.items() for k, x in d.items()])
+    meas = subprocess.run([sys.executable, f"{HERE}/measure_today.py"], capture_output=True, text=True).stdout.strip().splitlines()
+    mrows = [ln.split() for ln in meas[1:]]
+    measured = table(["build", "sex", "stature m", "head m", "heads tall", "apex: heads from the crown", "apex share", "chin to apex, heads", "crotch share", "knee share"], mrows)
+    refs = table(["landmark", "men", "women"], [[k, __import__("lowpoly").REF["m"].get(k, "-"), __import__("lowpoly").REF["f"].get(k, "-")]
+                                                for k in ("notch", "chest", "apex", "pec_low", "fold", "ribs", "waist", "belt", "crotch")])
+    doc = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Kit bodies: the 0.41 look study</title>
+<style>body{{font:15px/1.5 sans-serif;max-width:1700px;margin:2em auto;padding:0 1em;color:#222}} img{{max-width:100%;border:1px solid #bbb}}
+table{{border-collapse:collapse;margin:1em 0}} td,th{{border:1px solid #bbb;padding:3px 8px;text-align:left;vertical-align:top}} th{{background:#eee}}</style></head><body>
+<h1>Kit bodies: the 0.41 look study</h1>
+<p>Two roadmap items as one study: <em>Kit body refinements</em> and <em>Bodies remodelled from a proper reference</em>. Nothing here is applied to the kit,
+the example or the starter library. The heads are today's Meshy heads with their hair; the light bodies are built by <code>scripts/art/kit/lowpoly.py</code>.
+Close-ups are Blender renders of the posed files (the shared clips fitted as the engine fits them); the sheets "at the game's size" are drawn by the engine's
+<code>model_sheet</code>.</p>
+
+<h2>1. Shoulders, arms, hands</h2>
+<p>Variants: <b>A soft</b> (small deltoid cap, mitten hand), <b>B defined</b> (deltoid cap, collarbones, the armpit, a tapering arm, an open hand),
+<b>C athletic</b> (a larger cap, shoulder blades, a stronger taper, a gripping hand). All keep the rig and the grip line: no new bones.</p>
+{img("1_shoulders_men_bare", "The standard man bare (today has no bare body: its shirt) in five poses: look at the cap of the shoulder and the armpit with the arms raised, and the elbow in the hammer swing.")}
+{img("1_shoulders_women_bare", "The same for the standard woman.")}
+{img("1_shoulders_close_men_bare", "Close: the cap, the collarbone and the armpit from the front, the side and behind, raised and with the arms out.")}
+{img("1_shoulders_close_women_bare", "Close, the woman.")}
+{img("1_shoulders_men_shirt", "In the shirt: the sleeve follows the cap.")}
+{img("1_shoulders_women_shirt", "In the shirt, the woman.")}
+{img("1_shoulders_men_plate", "In plate: the pauldrons sit on the cap and follow it.")}
+{img("1_shoulders_women_plate", "In plate, the woman.")}
+{img("1_shoulders_men_robe", "In a robe: wide sleeves and a skirt over the legs.")}
+{img("1_shoulders_women_robe", "In a robe, the woman.")}
+{img("1_builds_men_bare", "Slight, standard and broad, at rest and raised: the variants on each build.")}
+{img("1_builds_women_bare", "The builds, the woman: a broad woman gains about half of what a broad man gains.")}
+{img("1_builds_men_shirt", "The builds in the shirt.")}
+{img("1_builds_women_shirt", "The builds in the shirt, the woman.")}
+{img("1_hands_bare", "The hands close: today's, then mitten, open and grip, empty and round a handle where the engine puts one (the grip line along the thumb).")}
+{img("1_hands_plate", "The hands in gauntlets.")}
+{img("1_game_men_shirt", "At the game's size: idle, walk and the hammer (craft), facing the camera and from the side. Do the variants still differ here?")}
+{img("1_game_women_shirt", "At the game's size, the woman.")}
+{img("1_game_men_plate", "At the game's size in plate.")}
+{img("1_game_women_plate", "At the game's size in plate, the woman.")}
+
+<h2>2. Low-poly against voxel</h2>
+<p>One body and one outfit (the standard man in his shirt) three ways: today's kit file as it is built; the light body of variant B voxelised on the kit's
+grain (0.045 / 4 m) and smoothed by <code>smooth.py</code> exactly as today's outfits (so the same shape through today's route); and the light body written
+directly. Every Blender run went through the 8 GB wrapper; the peaks are the processes' largest resident sizes.</p>
+{routes}
+{img("2_routes_bends", "Where it bends: the raised shoulder, the elbow (reaching, the hammer up), the knee (sitting, the blow). Look at the belt and the cuffs of the voxel route, and at the edges at the shoulder.")}
+{img("2_routes_game", "The three at the game's size.")}
+
+<h2>3. Proportions from the reference</h2>
+<p>The reference's landmarks as shares of the standing height (an artists' adult canon of about 7.5 heads; the roadmap has no table of its own, these were written for the study).
+The kit's Meshy heads stay as they are, so the figures stay about 6.8 to 6.9 heads tall; the landmarks are placed by stature.</p>
+{refs}
+{img("3_proportions_women", "Blue: the reference's landmarks; red: the bust's apex as measured on each file. Today's apex lies under the reference's line (the complaint: the breasts sit too low); the light body with today's heights shows the same, the remodelled one meets it.")}
+{img("3_proportions_men", "The same for men: today's chest front measures higher than the reference (its fullest part is the upper chest at the armpit); the remodelled one has the chest at the reference's height.")}
+<h3>Measured: the chest's front on each sheet's figure</h3>
+{prop}
+<h3>Measured: today's kit, every build (scripts/art/kit/bodystudy/measure_today.py)</h3>
+{measured}
+</body></html>
+"""
+    open(f"{OUT}/study.html", "w").write(doc)
+    print("wrote", f"{OUT}/study.html")
+
+
+if __name__ == "__main__":
+    main()

@@ -44,6 +44,8 @@ from kitlib import Bin, write_glb  # noqa: E402
 REF = dict(
     m=dict(notch=.818, chest=.727, pec_low=.700, ribs=.655, waist=.600, belt=.565, crotch=.478),
     f=dict(notch=.818, apex=.722, fold=.685, ribs=.652, waist=.622, belt=.570, crotch=.470))
+# Today's kit, measured (bodystudy/measure_today.py, the standard build): the chest's front at its fullest, the bust's apex.
+TODAY_CHEST = dict(m=.753, f=.706)
 # Half widths (a), front (zf) and back (zb) reach of the torso's rings, as shares of the standing height; m and f. The bideltoid width
 # (across the shoulders' caps) is about a quarter of the height for a man (0.255), a little less for a woman (0.235); the hips' about a
 # fifth (0.19, 0.21); the waist 0.155 and 0.14. Each row: name -> (a, zf, zb).
@@ -283,7 +285,14 @@ class Body:
         self.o = OUT[outfit](self.female)
         self.H = crown(name) if prop is None else prop
         self.stand = self.H
-        self.ref = REF[self.sex]
+        self.ref = dict(REF[self.sex])
+        if not ref:
+            # (today's kit: the chest's or the bust's front at its measured share of the stature, bodystudy/measure_today.py; the rows
+            # below it move with it)
+            top = "apex" if self.female else "chest"
+            d = TODAY_CHEST[self.sex] - self.ref[top]
+            for row in (("apex", "fold") if self.female else ("chest", "pec_low")):
+                self.ref[row] += d
         self.rows = ROWS[self.sex]
         self.joints = [self.rig.nodes[n]["name"] for n in self.rig.joints]
         self.nk = MH.neck_rings(self.fig, MH.MESHY[name]["size"], MH.MESHY[name].get("lift", 0.0))

@@ -925,4 +925,5 @@ def main():
         bpy.data.objects.remove(ob, do_unlink=True)
 
 
-main()
+if __name__ == "__main__":         # (meshypieces_bl.py imports the helpers)
+    main()

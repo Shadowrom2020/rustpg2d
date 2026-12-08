@@ -226,7 +226,13 @@ def smooth(out, files, models, previous=None, full=False):
         def voxels(mid):
             path = f"{tmp}/vox/{mid}.glb"
             if not os.path.exists(path):
-                makers[mid]().export(path, check=False)
+                make = makers.get(mid)
+                if make is None and mid.startswith("kit_clothes_") and tag_of(mid):
+                    # (a build's voxel clothes, which cloaks and wings are shaded against: no longer a model of the kit where only Meshy
+                    # heads wear that build, whose outfits are light meshes of their own)
+                    t = tag_of(mid)
+                    make = lambda b=t[:-2], s=t.endswith("_f"): kit.F.Figure(kit.build_of(b, s)).outfit("clothes")  # noqa: E731
+                make().export(path, check=False)
             return path
         jobs = []
         for f in sorted(files):

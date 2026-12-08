@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow first: 0.41.0, the user's request of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, and people who work, sit and walk believably: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -644,6 +644,55 @@ items are added as the user names them.
   a boat and the piers' piles; frame times against the study's (`RUSTPG_PERF=1`) on the card,
   on lavapipe and in the web game; the editor's map view; the manual's materials chapter and
   its pictures.
+
+- [ ] The world's people: what every character does, and how it looks — `feature/living-people`
+
+  **Decided (the user, 2026-12-08).** "the smith brom isn't hitting the ambos correctly. We
+  should look at the animations and behavior of all NPCs so the world behaves correctly".
+
+  **Goal.** Whoever is watched in Emberbrook does something believable: the hammer lands on
+  the anvil, the broom on the floor, the sitter on the chair; nobody works at thin air, walks
+  into a wall, stands in a doorway all day or sleeps beside the bed.
+
+  **Design.** The defaults are the session's proposal.
+  - **An audit first, of everyone:** each character of the example followed through a whole
+    day with the clock run fast (`RUSTPG_AUTOPLAY`, the schedule's and the activities' status
+    lines), a close picture at every stop and of every activity (`ActivityKind`: craft, farm,
+    chop, mine, sweep, fish, read), of sitting, sleeping, eating, keeping a stall, patrolling,
+    and of the monsters' and animals' idling. The result is a table, a line a character and
+    stop: where they stand and face, what the tool or hand meets, whether the clip and its
+    effect (sparks, chips, dust, the bobber) fall on the same moment, how they get there and
+    away. The user sees the table and the worst pictures before the mending starts.
+  - **Brom at the anvil** is the first line: where he stands and faces against the anvil's
+    top, which hand holds the hammer, the clip's lowest point against the anvil's height, the
+    sparks' place and moment.
+  - **Mending, content first:** a stop moved or turned, a use spot or a work spot on the prop
+    (`PropDef::use_spot`), a schedule's hours, the clip chosen for an activity, a tool given
+    to the hand. What the kit's clips can't show (a hammer blow that ends at a set height, a
+    two-handed sweep) is a new or mended clip of the kit (`scripts/art/kit`).
+  - **What content can't mend is proposed, not built:** likely candidates are an activity
+    aimed at a thing (the character stands at the prop's work spot, faces it, and the stroke
+    ends on its top whatever the heights), effects timed by the clip instead of the clock, and
+    a status line that says for each character what it does and at what. Each is put to the
+    user with the audit's pictures (CLAUDE.md, *Content first*).
+  - **It stays so:** a check that walks the example's schedules and fails when a stop can't be
+    reached or an activity has nothing to work at, and the same as a line in the editor's
+    Problems for a creator's own project.
+  - **After the new figures:** the audit's pictures are taken with the figures of 0.40.0
+    (*Better heads*, *Body types*) in place: other builds reach differently.
+
+  **Engine.** None decided; the audit's proposals, each confirmed by the user.
+
+  **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
+  `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,
+  the starter library's props (work and use spots), the kit's clips, `editor-core` `problems.rs`.
+
+  **Example.** Everyone in Emberbrook, the harbour, the farm and the mine; the starter
+  library's working props.
+
+  **Verify.** The audit's table again after the mending, every line with its picture; Brom's
+  blow as a strip of frames from two sides; a whole day run through without a character
+  stuck (the check above); the manual's chapter on schedules and activities.
 
 ## 0.42.0 — Learning
 

@@ -778,6 +778,14 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     *Body types*), and before the lighter second mesh and the bestiary and manual pictures
     are redone, so those are made once. The audit of *The world's people* uses these figures.
 
+  - **Chosen (the user, 2026-12-08, after the look study's two rounds; `target/kit-body-study/study.html`,
+    scripts in `scripts/art/kit/lowpoly.py` and `scripts/art/kit/bodystudy/`):** the kit is built as
+    low-poly meshes; the shoulder of variant B as in round 2 (the standard build a little sturdier,
+    between round 2's and the voxel kit's); hands with four fingers; the empty fist closed tighter
+    (a slit where a handle sits; no second hand shape, no finger bones); bust and chest at the
+    reference's heights for both sexes (*Bodies remodelled from a proper reference*, done with this
+    rebuild as one).
+
   **Engine.** None expected (art built by the kit's scripts, applied to the starter library
   and the example); a change to the rig or to how items are gripped would be proposed first.
 

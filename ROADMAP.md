@@ -745,6 +745,52 @@ items are added as the user names them.
   previews and a village scene at game size; triangle counts and the game's frame time
   against today's.
 
+- [ ] Female bodies, remodelled from a proper reference — `feature/female-bodies`
+
+  **Decided (the user, 2026-12-08).** "The breasts of some female bodies seem to be too low
+  on the chest. We should remoddel the bodies from a proper reference".
+
+  **Goal.** The kit's women have believable bodies in every build: the chest where it sits
+  on a real ribcage, shoulders, waist, hips and legs in proportion to one another, the same
+  under a shirt, a dress, leather and plate.
+
+  **Today.** The female bodies are the kit's own shapes (`scripts/art/kit/figure.py`), made
+  without a reference; on some builds the breasts sit too low on the chest. Which builds and
+  races, and by how much, is the first thing the study measures.
+
+  **Design.** The defaults are the session's proposal.
+  - **A reference first:** proportions of the female figure taken from an anatomy reference
+    for artists (landmarks as shares of the body's height: collarbones, the chest's line,
+    the ribcage's lower edge, waist, hips, crotch, knees), written down as a table the kit's
+    script reads, for each build and adapted to each race's stature (dwarf, halfling and
+    gnome are no scaled-down humans). A Meshy body as a shape reference, as the heads were
+    made, is an option the study offers with its credits; it needs the user's word.
+  - **A look study,** before the kit is rebuilt: today beside the remodelled bodies, every
+    build, front, three-quarter and side, bare (the kit's underclothes) and in a shirt, a
+    dress, leather armour and plate, close and at game size; the user chooses.
+  - **The body:** the chest set on the ribcage at the reference's height and shaped by build
+    (never the same shape scaled), the ribcage, waist and hips remodelled with it, the back
+    and the shoulder blades to match; modest and plain, as the rest of the kit.
+  - **Clothes and armour follow:** every outfit is rebuilt round the new body, so cloth
+    drapes from the chest and armour has room without a moulded shape.
+  - **With the other figure work:** together with *Kit body refinements* (one study, one
+    rebuild of the outfits, if the user agrees), on the kit as 0.40.0 leaves it, and before
+    the lighter second mesh and the bestiary and manual pictures are redone. The men's
+    bodies are checked against the same kind of reference on the way and what is found is
+    reported, not changed unasked.
+
+  **Engine.** None expected (art built by the kit's scripts, applied to the starter library
+  and the example).
+
+  **Touch points.** `scripts/art/kit/figure.py` (the female torso, the outfits), `kitlib.py`
+  (proportions by build and race, weights), `smooth.py`, `gear.py`, `build.py` / `apply.py`,
+  the kit's manifest, the starter library's and the example's figures.
+
+  **Verify.** The study's views again on the rebuilt kit, every build and race; each clip as
+  a contact sheet (`model_sheet`) looked at for the chest and the waist when walking,
+  running, bending and swinging; every outfit on every build; the creator's previews and a
+  village scene at game size; triangle counts against today's.
+
 - [ ] The harbour becomes a port town, with a ship to board — `feature/port-town`
 
   **Decided (the user, 2026-12-08).** "The Harbor should be a real fantasy city. I want to

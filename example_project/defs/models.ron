@@ -76896,6 +76896,8 @@
         file: "models/door_front_open_3d.glb",
         height: 48.0,
         stand: 96.0,
+    ),
+    (
         id: "rubble_3d",
         name: "Rubble (3D)",
         file: "models/rubble_3d.glb",

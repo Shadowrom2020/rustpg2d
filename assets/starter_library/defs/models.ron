@@ -96101,6 +96101,8 @@
         file: "models/door_front_open_3d.glb",
         height: 48.0,
         stand: 96.0,
+    ),
+    (
         id: "mine_mouth_3d",
         name: "Mine mouth in rock (3D)",
         file: "models/mine_mouth_3d.glb",

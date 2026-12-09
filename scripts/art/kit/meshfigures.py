@@ -185,7 +185,7 @@ def main():
     args = sys.argv[1:]
     out = args[args.index("--out") + 1]
     steps = args[args.index("--steps") + 1].split(",") if "--steps" in args else ["body", "clips"]
-    wanted = [a for k, a in enumerate(args) if not a.startswith("--") and args[k - 1] not in ("--out", "--steps")] or list(B.BODIES)
+    wanted = [a for k, a in enumerate(args) if not a.startswith("--") and args[k - 1] not in ("--out", "--steps", "--styles")] or list(B.BODIES)
     os.makedirs(f"{out}/models", exist_ok=True)
     state = json.load(open(f"{out}/meshfigures.json")) if os.path.exists(f"{out}/meshfigures.json") else {}
     import garments
@@ -203,10 +203,14 @@ def main():
         if "clips" in steps:
             st["clips"] = clip_maps(bid, clips(bid, body, out))
         if "outfits" in steps:
-            st["outfits"] = garments.build_all(bid, body, out, full, palette)
+            styles = args[args.index("--styles") + 1].split(",") if "--styles" in args else None
+            made = garments.build_all(bid, body, out, full, palette, styles)
+            old = [d for d in st.get("pieces", []) if d["id"] not in {m["id"] for m in made}]
+            st["pieces"] = old + made
         if "heads" in steps:
             import headpieces
-            st["heads"] = headpieces.build_all(bid, body, out)
+            made = headpieces.build_all(bid, body, out)
+            st["pieces"] = [d for d in st.get("pieces", []) if d["id"] not in {m["id"] for m in made}] + made
         json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)
 
 

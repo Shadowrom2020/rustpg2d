@@ -459,6 +459,30 @@ def write_piece(path, body, name, P, N, T, J, W, C=None, UV=None, image=None, mi
     j = skeleton_json(body, b, name)
     P = np.asarray(P, np.float32)
     J = np.asarray(J)
+    T = np.asarray(T, int)
+    if image is None:
+        # (plain colours: each primitive its own vertices, so the engine, which reads a primitive's whole attributes, gets each once)
+        prim_of = np.asarray(prim_of)
+        order = np.argsort(prim_of, kind="stable")
+        T, prim_of = T[order], prim_of[order]
+        Ps, Ns, Js, Ws, Cs, Ts, ranges = [], [], [], [], [], [], []
+        n = 0
+        for k in range(len(colours)):
+            tt = T[prim_of == k]
+            if not len(tt):
+                continue
+            used = np.unique(tt)
+            idx = -np.ones(len(P), int)
+            idx[used] = np.arange(len(used))
+            Ps.append(P[used]); Ns.append(np.asarray(N)[used]); Js.append(J[used]); Ws.append(np.asarray(W)[used])
+            if C is not None:
+                Cs.append(np.asarray(C)[used])
+            Ts.append(idx[tt] + n)
+            ranges.append((k, len(used)))
+            n += len(used)
+        P, N, J, W = np.vstack(Ps), np.vstack(Ns), np.vstack(Js), np.vstack(Ws)
+        C = np.concatenate(Cs) if C is not None else None
+        return _write_split(path, body, b, j, name, P, N, J, W, C, Ts, ranges, colours)
     attrs = {"POSITION": b.add(P, "VEC3", 5126, 34962, minmax=True), "NORMAL": b.add(unit(np.asarray(N, float)).astype(np.float32), "VEC3", 5126, 34962),
              "JOINTS_0": b.add(J.astype(np.uint8), "VEC4", 5121, 34962)}
     Wq = np.asarray(W, float)
@@ -504,3 +528,33 @@ def sub(body, tris):
     idx = -np.ones(len(body.P), int)
     idx[used] = np.arange(len(used))
     return body.P[used], body.N[used], idx[T], body.J[used], body.W[used], body.UV[used], used
+
+
+def _write_split(path, body, b, j, name, P, N, J, W, C, Ts, ranges, colours):
+    """Plain-coloured primitives, each with its own range of the vertices (attributes per primitive)."""
+    prims, mats = [], []
+    start = 0
+    Wq = np.asarray(W, float)
+    Wq = Wq / np.maximum(Wq.sum(1, keepdims=True), 1e-9)
+    q = np.round(Wq * 255).astype(np.int32)
+    q[np.arange(len(q)), q.argmax(1)] += 255 - q.sum(1)
+    q = q.clip(0, 255).astype(np.uint8)
+    Nn = unit(np.asarray(N, float)).astype(np.float32)
+    for (k, cnt), tt in zip(ranges, Ts):
+        sl = slice(start, start + cnt)
+        attrs = {"POSITION": b.add(np.asarray(P[sl], np.float32), "VEC3", 5126, 34962, minmax=True), "NORMAL": b.add(Nn[sl], "VEC3", 5126, 34962),
+                 "JOINTS_0": b.add(np.asarray(J[sl]).astype(np.uint8), "VEC4", 5121, 34962), "WEIGHTS_0": b.add(q[sl], "VEC4", 5121, 34962, normalized=True)}
+        if C is not None:
+            c = np.c_[np.repeat(np.asarray(C[sl], float)[:, None], 3, 1), np.ones(cnt)]
+            attrs["COLOR_0"] = b.add(np.round(c.clip(0, 1) * 255).astype(np.uint8), "VEC4", 5121, 34962, normalized=True)
+        local = (tt - start).ravel()
+        ix = b.add(local.astype(np.uint16), "SCALAR", 5123, 34963)
+        rgb = colours[k]
+        mats.append({"name": "#%02x%02x%02x" % tuple(rgb), "pbrMetallicRoughness": {"baseColorFactor": [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, 1], "metallicFactor": 0, "roughnessFactor": 1}})
+        prims.append({"attributes": attrs, "indices": ix, "material": len(mats) - 1})
+        start += cnt
+    j["materials"] = mats
+    j["meshes"] = [{"name": name, "primitives": prims}]
+    j["accessors"], j["bufferViews"] = b.accs, b.views
+    j["buffers"] = [{"byteLength": len(b.data)}]
+    return write_glb(path, j, b.data)

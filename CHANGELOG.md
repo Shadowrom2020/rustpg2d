@@ -76,8 +76,24 @@ own, both are released as 0.40.0.
   pine's stump is a model too. They are lit by the sun from its side and cast their shadows from their shapes;
   hitboxes, collision, felling, logs and regrowing are unchanged. A model stands on the middle of its hitbox, so
   a placed pine shows half its hitbox's depth further back than its picture did. 104 to 216 triangles a tree;
-  the forest's scene went from 154,000 to 177,000 triangles at the same frame time. The other trees and the
-  herb bush stay pictures. Library content (the example's pines the same).
+  the forest's scene went from 154,000 to 177,000 triangles at the same frame time. The birches, willows and the
+  other trees and the herb bush stay pictures. Library content (the example's pines the same). Mended since:
+  a thin stick of trunk no longer shows through the needles or above a crown's top (the trunk ends low in the
+  crown in a point). Known: a faint thin line can still show down the middle of a pine or an oak at game size
+  (cards standing edge-on to the view); it needs an engine-side fix (a proposal).
+- **Oaks are 3D models too:** the big oak, the young oak and every shape variant (slim, broad, tall, young,
+  lopsided of both) and the autumn oak, with their stumps, are built from their paintings by
+  `scripts/art/props/trees.py`: the painting on four upright half-cards (from the front the painted outline,
+  trunk and first boughs), a trunk and boughs, and the crown's mass as eighteen clumps of leaves (cards cut
+  from the painted crown, each as bright as the crown on the whole, set round its middle), 226 triangles a tree,
+  the stumps 78 to 118. Hitboxes, collision, felling (three or five axe strokes), logs, apples and regrowing are
+  unchanged; the dead oak, the birches and the willows stay pictures. The study's pale leaf patches and its
+  light-green stripe on the trunk are mended (patches picked from the crown's middling leaves and brought to its
+  brightness, the bark taken from bark colours only). Library content (the example's the same).
+- **The crossbows', spear's and lance's models rebuilt for their grips:** `crossbow`, `crossbow-hand`,
+  `crossbow-heavy`, `lance` and `spear` (the kit's gear script had new grips since the commit before; the files
+  had not been built again) are built from the script, so the hand closes on the grip. Library content (the
+  example's crossbow, heavy crossbow and spear the same).
 - **A long weapon stands on the ground at rest:** a spear, glaive, halberd, lance or pike held upright out of a
   fight (`rest_spear`, `walk_spear`) no longer hangs with its butt at the knees: the items' *Grip* sits near
   the middle of the shaft (the spear's 26 to 44.5 of 93, the glaive's and halberd's 29 to 46, the lance's 25

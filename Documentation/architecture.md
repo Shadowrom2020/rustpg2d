@@ -2463,11 +2463,12 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
   from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
-  The other trees (oaks, birches, willows, the apple, palm and dead trees, the spruces, `oak_crown`)
+  The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
+  half-cards, a trunk and boughs, eighteen clumps of leaves cut from the painted crown). The other trees
+  (birches, willows, the apple, palm and dead trees, the spruces, `oak_crown`)
   and three plants stay pictures, lit by the sun as cards and not from its side: the herb bush (two
   generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
-  as well as a card); dune grass lies flat. An oak built the same way, its crown of leaf clumps, is a
-  study (`trees.py oak_tree big_oak`, not in the library). No tree sways in the wind (pictures didn't
+  as well as a card); dune grass lies flat. A card standing edge-on to the view draws as a sliver a pixel wide; a faint thin line down some crowns at game size remains (`padded` in `trees.py` only helps in the model sheet), open for an engine-side fix. No tree sways in the wind (pictures didn't
   either; the scene has no wind for models). A model stands on the middle of its hitbox, a picture
   on its front edge: a placed pine stands half its hitbox's depth further back than its picture did
   (8 px for the big pine, 16 px for the small pines' tile). The wilds' load with the pine models was

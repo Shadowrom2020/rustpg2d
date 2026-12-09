@@ -68,8 +68,10 @@ the young pine and the small pine with all their shapes, the snowy pine and the 
 the **reeds** are 3D models built by a script from their paintings (`scripts/art/props/trees.py`: the
 painting itself on upright cards round the trunk, so from the front a tree shows its painted
 outline, and tiers of branches cut from it that give the crown depth from above; a felled pine's
-stump is a model of its own); the other trees (oaks, birches, willows, the apple, palm and dead
-trees, the spruces), the herb bush and the tumbleweed stay pictures, as do the props that lie flat
+stump is a model of its own); the **oaks** (the big oak and the young oak with all their shapes, the
+autumn oak) are built by the same script, their crown as clumps of leaves cut from the painted crown;
+the other trees (birches, willows, the apple, palm and dead trees, the spruces), the herb bush and the
+tumbleweed stay pictures, as do the props that lie flat
 (bones, animal skull, dune grass, snow drift, lily pads); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the

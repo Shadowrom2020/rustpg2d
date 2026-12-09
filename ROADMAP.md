@@ -582,10 +582,12 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     two snowy pines) and the reeds are models built from their paintings by
     `scripts/art/props/trees.py` (104 to 216 triangles, the stumps 78 to 118, the reeds 16), the
     felled pines' stumps too; the spruces (`spruce`, `spruce_young`), the other conifers, stay
-    pictures. The oak's second round is a study, **not applied**: `trees.py oak_tree big_oak`,
-    its crown of leaf clumps beside the painting in `target/trees-as-models/page.html` (not tracked),
-    waiting for the user's word. Stays: the herb bush and the tumbleweed as pictures; no wind sway
-    (none for pictures either).
+    pictures. The oak's second round (the user, 2026-12-09: "Oak: apply") is **done**: the big and
+    the young oak, their five shapes each and the autumn oak are models (`trees.py`: the painting on
+    half-cards, a trunk and boughs, eighteen clumps of leaves from the painted crown; 226 triangles,
+    the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'
+    thin trunk stick mended (a faint line down some crowns from edge-on cards remains: needs an engine proposal). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
+    willows as pictures; no wind sway (none for pictures either).
   - **Speed where there is no graphics card:** software renderers and the web game run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
     buildings' textures made on the loading thread is the proposal in *Known gaps*).
@@ -821,7 +823,8 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   kobold: their faces are painted in the smoothing, a light mesh would lose them) and the 58 sculpted
   creatures (a later item). Weak spots left: a pendant's chain (the amulet) still wobbly; a hand
   swinging back in the walk touches the cloak's edge; the cloak's collar shows as a ring from the side;
-  a skeleton's bones slimmer than before (crossbows: their grips moved to the stock's middle, 2026-12-09).
+  a skeleton's bones slimmer than before (crossbows: their grips moved to the stock's middle, 2026-12-09:
+  the models of the crossbows, spear and lance are built for them now, **grips done**).
 
 
   **Decided (the user, 2026-12-08).** "The arms seem to be mere tubes that loosely attach to

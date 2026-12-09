@@ -464,6 +464,15 @@ own, both are released as 0.40.0.
 - **Tomas fishes at the pond:** his 17:30 stop stood on the pond's water (65,45), which no one can walk
   to, so he fished on the village square where he was; it is on the bank just above it (65,44), facing
   the water.
+- **The exits' doors and the cave entrance are models again** (also in the starter library): the
+  wooden, arched and dungeon doors and the cave entrance, laid in the *Flat* layer where an exit is,
+  lie there as their models (on their backs) instead of as pictures; their models and icons as before
+  they became pictures again.
+- **The lever's states apart:** the lever's knob is red when it is off and green when it is on (its
+  model, picture and the source picture in `scripts/art/props/pictures/`), also in the starter library;
+  at the game's size the knob leaning left or right alone was hard to tell apart.
+- **The forge's fire only glows:** its glow is marked by a stricter rule (`mark_glow.py`'s `MARKED`),
+  so no orange specks on its stones light up; also in the starter library.
 
 ### Starter library
 - **The painted variants and the ripples in use:** the natural ground materials have their painted
@@ -513,6 +522,11 @@ own, both are released as 0.40.0.
   leaves) and **Young Dead Tree**, each with a stump (a cut face with rings) and its German name. The
   *Forest* scatter set brings them all (the old trees about 40 %, the variants 40 %, the new species 20 %,
   the autumn oak and the dead trees rare), and a new *Grove* set brushes light birch woods.
+- **The ice block and the small cactus read as before:** their models' textures are graded so that at
+  the game's size the ice shows its white cracks and the light inside (it looked like blue stone) and
+  the cactus its lighter green (it was darker than its picture); `scripts/art/props/retexture.py`. The
+  frozen bush stays as it is: its model reads better than its old picture.
+- **The candle ledge's flames glow, not its wax:** its glow is marked from the flames only.
 
 ### The engine is renamed R(ust)PG
 - **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no

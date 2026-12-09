@@ -497,6 +497,7 @@ own, both are released as 0.40.0.
   agent got *did not answer within 120 s*.
 
 ### Example
+- **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.
 - **The painted world mended:** the ground's painted variants are used: dirt, cobblestone, the
   forest floor, leaf litter, tall and flower grass, snow and the cave floor mix a second painted
   picture of themselves in soft patches (the look study's `_b` pictures, those darker than their
@@ -589,6 +590,7 @@ own, both are released as 0.40.0.
   so no orange specks on its stones light up; also in the starter library.
 
 ### Starter library
+- **Beds:** the sleeper lies 8 px nearer the foot of the `bed` and `inn_bed`, so the head is on the pillow.
 - **The painted variants and the ripples in use:** the natural ground materials have their painted
   variant as second texture (mud too), the liquids their ripple maps as a detail picture laid small
   (water, swamp water, the waterfall pool, lava; dungeon water and the canal the water's); the water

@@ -493,6 +493,7 @@
         "Photo mode": "Tryb zdjęć",
         "Move the camera freely and take pictures": "Swobodnie przesuwaj kamerę i rób zdjęcia",
         "Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {}   H: hide yourself   E / Space: take picture   Esc: back": "Tryb zdjęć   Strzałki / przeciągnij: ruch   Kółko / + -: zoom {}x   [ ]: godzina {}   H: ukryj się   E / Spacja: zdjęcie   Esc: wstecz",
+        "Hold Space: fast forward": "Przytrzymaj Spację: przewijanie",
         "Photo: {}": "Zdjęcie: {}",
         "could not be saved ({})": "nie udało się zapisać ({})",
         "Burning": "Podpalenie",

@@ -106,6 +106,13 @@ own, both are released as 0.40.0.
   do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
   A test keeps it so (`every_piece_of_hair_takes_the_hair_colour`: every hair, beard and headwear piece that
   shows the hair's colours has a `hair` feature whose shades are colours of its model).
+- **Fast forward in cut-scenes:** holding Space while a cut-scene plays runs the world eight steps a frame (each
+  an ordinary frame's step, so walks and the camera stay smooth), shows each dialog line whole and goes on after
+  a short moment by itself; a choice still waits for the player, and Space keeps its other meanings outside
+  cut-scenes. The lower black bar says *Hold Space: fast forward* (brighter while held; a line in every
+  built-in language). The example's intro is over in about four seconds with Space held. `status` prints
+  `fast=on|off` beside `cutscene=`. The black bars no longer flicker by a pixel once they are in (they
+  overshot and came back each frame).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

@@ -492,6 +492,7 @@
         "Photo mode": "Mode photo",
         "Move the camera freely and take pictures": "Déplacez la caméra librement et prenez des photos",
         "Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {}   H: hide yourself   E / Space: take picture   Esc: back": "Mode photo   Flèches / glisser : déplacer   Molette / + - : zoom {}x   [ ] : heure {}   H : vous cacher   E / Espace : photo   Échap : retour",
+        "Hold Space: fast forward": "Maintenir Espace : avance rapide",
         "Photo: {}": "Photo : {}",
         "could not be saved ({})": "impossible d'enregistrer ({})",
         "Burning": "Brûlure",

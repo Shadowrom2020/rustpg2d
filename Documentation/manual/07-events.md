@@ -576,6 +576,14 @@ moved to; dialogs, sounds and emotions are left out), then it plays on, in the P
 the west edge while the camera pans over the village and the *Emberbrook* sign fades in and out,
 then the guard comes over, hops for joy and talks.
 
+**Fast forward.** The player may hold **Space** while a cut-scene plays (the lower black bar says
+*Hold Space: fast forward*, brighter while it is held): the world runs eight steps a frame (walks,
+waits, the camera, fades and cues all eight times as fast, each step as an ordinary frame's, so nothing
+jumps), a dialog line shows whole at once and goes on by itself after a short moment, and a *Choice*
+always waits for the player. Keys and clicks count only once per frame meanwhile, and Space keeps its
+other meanings outside cut-scenes. The example's intro takes about thirty seconds read line by line, a
+few with Space held.
+
 The action **Run alongside** (*Cut-scenes and effects*) runs its own list of actions next to the
 event's: the event goes on at once. Cut-scenes use it for cues that don't wait.
 

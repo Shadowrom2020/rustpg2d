@@ -81,7 +81,8 @@ own `[game]` / `[events]` messages, and `error:` lines.
 
 A fresh game starts with the title screen unless `--no-title` (play_test's default): then it
 begins on the chosen map and spawn, with the map's *Map enter* triggers and cut-scenes
-(`cutscene=` in `status` while one plays; `press e` advances its dialogs).
+(`cutscene=` in `status` while one plays; `press e` advances its dialogs, `keydown space` fast forwards it
+until `keyup space`).
 
 ## The `status` line
 
@@ -95,7 +96,7 @@ gpu=CALLS/PASSES:MS
 astar=searches/nodes …
 menu=title|pause|options:TAB|…|-
 autosave=none|pending|saved
-cutscene=NAME|-
+cutscene=NAME dim=N fast=on|off|-
 ui_hidden=…
 battle=off|on:SECS[who in combat]
 music_fade=GAIN[>next][<old:GAIN] (`<old:GAIN` while a crossfade fades the old track out)

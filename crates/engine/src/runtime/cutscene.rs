@@ -4,6 +4,9 @@
 //! moves (`walk_to`, `approach`, `place`, `move_by`, `face`, dialogs, waits ...). Its end
 //! (`EndCutscene`, queued after its actions) restores the HUD.
 //!
+//! Holding Space fast-forwards it ([`FAST_FORWARD`] steps of the world a frame; its lines show
+//! whole and go on by themselves, a choice waits): [`Game::step`].
+//!
 //! Positions are tiles: `walk_to("guard", 12, 8)` walks onto tile 12, 8 (feet near its bottom,
 //! like patrol points).
 
@@ -17,6 +20,9 @@ use crate::events::runner::ActionCtx;
 const BAR: f32 = 0.09;
 /// Seconds the bars take to slide in / out.
 const SLIDE: f32 = 0.4;
+/// Steps of the world a frame while Space fast-forwards a cut-scene (each a frame's time: walks,
+/// the camera and waits keep their paths, only sooner).
+pub(super) const FAST_FORWARD: u32 = 8;
 
 #[derive(Default)]
 pub(super) struct CutsceneState {
@@ -30,6 +36,8 @@ pub(super) struct CutsceneState {
     dim: f32,
     dim_target: f32,
     dim_rate: f32,
+    /// Space fast-forwards the cut-scene now.
+    fast: bool,
 }
 
 /// Color of a fully dimmed scene (like a deep night outdoors).
@@ -46,6 +54,13 @@ struct Playing {
 impl Game {
     pub(super) fn cutscene_active(&self) -> bool {
         self.cutscene.playing.is_some()
+    }
+
+    /// Whether Space fast-forwards the playing cut-scene (held, no menu open over it); remembered
+    /// for the hint and `status`.
+    pub(super) fn cutscene_fast_forward(&mut self) -> bool {
+        self.cutscene.fast = self.cutscene_active() && !self.menu_open() && super::input::down(KeyCode::Space);
+        self.cutscene.fast
     }
 
     pub(super) fn begin_cutscene(&mut self, name: &str) {
@@ -118,7 +133,8 @@ impl Game {
         c.dim += step * (c.dim_target - c.dim).signum();
         let target = if self.cutscene.playing.is_some() { 1.0 } else { 0.0 };
         let step = dt / SLIDE;
-        self.cutscene.bars = if self.cutscene.bars < target { (self.cutscene.bars + step).min(1.0) } else { (self.cutscene.bars - step).max(0.0) };
+        // (In, out, or staying: a bar that is in stays in.)
+        self.cutscene.bars = if self.cutscene.bars < target { (self.cutscene.bars + step).min(target) } else { (self.cutscene.bars - step).max(target) };
     }
 
     /// The black bars (screen space).
@@ -131,6 +147,16 @@ impl Game {
         let h = (sh * BAR * t * (2.0 - t)).round(); // ease out
         draw_rectangle(0.0, 0.0, sw, h, BLACK);
         draw_rectangle(0.0, sh - h, sw, h, BLACK);
+        // The hint in the lower bar, at its right (once the bars are in).
+        if self.cutscene.playing.is_some() && t >= 1.0 {
+            let _font = super::text::role(super::text::Role::Hud);
+            let size = (16.0 * super::ui::text_scale()).round().min(h * 0.6);
+            let hint = "Hold Space: fast forward";
+            let w = super::text::measure_text(hint, None, size as u16, 1.0).width;
+            // (On the black bar: the skin's light text, softer until Space is held.)
+            let colour = if self.cutscene.fast { super::skin::highlight() } else { let c = super::skin::normal(); Color::new(c.r * 0.75, c.g * 0.75, c.b * 0.75, c.a) };
+            super::text::draw_text(hint, sw - w - 24.0, sh - h / 2.0 + size * 0.35, size, colour);
+        }
     }
 
     /// Where a target ("player", "self", a name) stands.
@@ -226,6 +252,7 @@ impl Game {
     /// For `Game::status()`: the cut-scene playing, or "-".
     pub(super) fn cutscene_status(&self) -> String {
         let name = self.cutscene.playing.as_ref().map_or("-".into(), |p| p.name.clone());
-        format!("{name} dim={:.2}", self.cutscene.dim)
+        let fast = if self.cutscene.playing.is_some() { if self.cutscene.fast { " fast=on" } else { " fast=off" } } else { "" };
+        format!("{name} dim={:.2}{fast}", self.cutscene.dim)
     }
 }

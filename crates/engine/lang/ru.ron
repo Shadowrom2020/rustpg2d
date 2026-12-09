@@ -493,6 +493,7 @@
         "Photo mode": "Фоторежим",
         "Move the camera freely and take pictures": "Свободно двигайте камеру и делайте снимки",
         "Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {}   H: hide yourself   E / Space: take picture   Esc: back": "Фоторежим   Стрелки / перетаскивание: движение   Колесо / + -: масштаб {}x   [ ]: время {}   H: скрыть себя   E / Пробел: снимок   Esc: назад",
+        "Hold Space: fast forward": "Удерживайте Пробел: перемотка",
         "Photo: {}": "Снимок: {}",
         "could not be saved ({})": "не удалось сохранить ({})",
         "Burning": "Горение",

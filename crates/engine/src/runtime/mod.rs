@@ -2704,8 +2704,23 @@ impl Game {
     /// [`Game::frame`] does before it draws. Whoever shows the game itself (an editor's Play
     /// panel) calls it by hand: more than once a frame to fast-forward, with a part of the time
     /// for slow motion, once for a single step.
+    /// Holding Space during a cut-scene runs it [`cutscene::FAST_FORWARD`] steps at once (the
+    /// steps after the first don't see this frame's presses again).
     pub fn step(&mut self, real: f32) {
+        let fast = self.cutscene_fast_forward();
+        self.ui.fast_forward = fast;
         self.update(real.min(0.05));
+        for _ in 1..if fast { cutscene::FAST_FORWARD } else { 1 } {
+            if !self.cutscene_active() {
+                break;
+            }
+            input::hush_presses(true);
+            self.update(real.min(0.05));
+            input::hush_presses(false);
+        }
+        if !fast {
+            self.ui.fast_forward = false;
+        }
     }
 
     /// `RUSTPG_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N

@@ -493,6 +493,7 @@
         "Photo mode": "拍照模式",
         "Move the camera freely and take pictures": "自由移动镜头并拍照",
         "Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {}   H: hide yourself   E / Space: take picture   Esc: back": "拍照模式   方向键 / 拖动：移动   滚轮 / + -：缩放 {}x   [ ]：时间 {}   H：隐藏自己   E / 空格：拍照   Esc：返回",
+        "Hold Space: fast forward": "按住空格：快进",
         "Photo: {}": "照片：{}",
         "could not be saved ({})": "无法保存（{}）",
         "Burning": "燃烧",

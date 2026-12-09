@@ -126,3 +126,26 @@ fn a_start_with_a_cutscene_instead_never_plays_the_intro() {
     out_and_back_by_travel(&mut game);
     assert!(!intro_plays(&mut game), "back from the harbour: no intro");
 }
+
+/// Space held through the intro fast forwards it: the world runs eight steps a frame, its lines show
+/// whole and go on by themselves, and it is over within a few seconds (about thirty without it).
+#[test]
+fn space_held_fast_forwards_the_intro() {
+    if !crate::common::start("intro::space_held_fast_forwards_the_intro", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("intro_fast");
+    let mut game = start(&tmp, None);
+    settled(&mut game, "village");
+    assert!(intro_plays(&mut game), "a new game opens with the intro: {}", game.status());
+    assert_eq!(field(&game, "fast"), "off", "no fast forward without Space: {}", game.status());
+    // Without Space five seconds pass and the intro still plays (its first line waits for the player).
+    frames(&mut game, 100);
+    assert_eq!(field(&game, "cutscene"), "intro", "the intro waits without Space: {}", game.status());
+    inject(&[KeyCode::Space], &[]);
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "fast"), "on", "Space held: fast forward: {}", game.status());
+    assert!(until(&mut game, 160, |g| field(g, "cutscene") == "-"), "with Space held the intro is over within eight seconds: {}", game.status());
+    inject(&[], &[]);
+    frames(&mut game, 2);
+}

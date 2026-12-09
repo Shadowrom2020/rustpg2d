@@ -813,6 +813,16 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   sparks' place (drawn over Brom's head when he faces Up, about 40 px from the hammer), effects timed and placed by the clip, an
   activity aimed at a thing (the anvil's face is beyond a smith's reach from the tile in front: the blow bends far over it), the
   status line per character, the schedule check, the Down-facing sitter drawn in front of its seat.
+  Engine parts done the same day (`feature/people-engine`, approved by the user 2026-12-09: "People: Do the engine
+  parts"; the pictures in `target/people-engine/page.html`): effects from the tool's tip at the clip's stroke mark
+  (`ClipMap::hit`; the kit's `Forge_` and `Hoe_` marked), an activity's own animation and its prop (`Activity::anim`,
+  `at`), a prop's work spot (`PropDef::work_spot`: the anvil, the dough table and the millstone; the anvil back where it
+  stood), the kind *Working* (Bram and Jorun knead), the status line `work=`, the schedule check (Problems and the test
+  `the_examples_schedules_can_be_walked`; the chapel's table moved off Ansel's way). The sitters were content: the
+  seats' spots sat a Down-facing sitter on the seat's front edge and a sideways one beside its seat, and the chairs'
+  seats stood above the kit's seat height (chairs 24 world pixels high now, spots over the seats). Still open: the
+  audit again after the new figures; the starter's stools and pews keep their old spots (unused in the example,
+  not checked); a `knead` row in the model check's list of extra animations.
 
   **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
   `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,

@@ -156,6 +156,8 @@ crops=[…]
 doors=[name:open|closed[:locked]@x,y …]
 homes=[map …]
 furniture=[map:prop@x,y …]
+activities=[name:kind@x,y …] (characters at work now: the kind of their activity, the tile)
+work=[who:kind:anim>clip@thing[+spot]/stop:facing …] (what each character at work does and at what: the activity's kind, the animation it plays and the model's clip for it (`-` without one), the prop it works at (`-` for none; `+spot` while it stands on the prop's work spot), the stop's hour (`-` for an activity of its own, all day) and where it faces: `brom:craft:craft>Forge_medium_m@anvil+spot/07:00:up`)
 lang=CODE
 units=metric|imperial:"SPEED" (the units the game's texts show lengths and weights in, metric for every language but English, and the hero's speed as the character sheet writes it: `metric:"9 m"`, `imperial:"30 ft"`)
 fonts=[role:font …] (the roles `ui`, `dialog`, `hud`, `title`, `map`, the maps' lettering, and `number`, numbers in windows and the HUD: the project's font of the role, else the one built into the game, `sans`, `serif`, `sans_medium`, `title`, `lettering` or `numbers`; `builtin` = none of them, ProggyClean)

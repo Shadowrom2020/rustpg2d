@@ -114,6 +114,7 @@ impl Game {
         out.debug("homes", self.homes_status());
         out.debug("furniture", self.furniture_status());
         out.debug("activities", self.activities_status());
+        out.debug("work", self.work_status());
         out.put("day", self.world.day);
         out.put("parallax", {
             let (a, m) = (&self.assets, &self.loaded.map.parallax);

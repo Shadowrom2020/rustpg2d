@@ -220,7 +220,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 1.0),
+            offset: (0.0, -3.2),
             facing: Down,
             sleep_until: 7.0,
             cover: (
@@ -247,7 +247,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, -8.0),
+            offset: (0.0, -4.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -274,7 +274,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (2.0, -1.0),
+            offset: (-0.4, -3.2),
             facing: Left,
             sleep_until: 7.0,
             cover: (
@@ -301,7 +301,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (-2.0, -1.0),
+            offset: (0.4, -3.2),
             facing: Right,
             sleep_until: 7.0,
             cover: (
@@ -328,7 +328,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (0.0, -2.0),
             facing: Down,
             sleep_until: 7.0,
             cover: (
@@ -889,6 +889,10 @@
         ],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 18.0),
+            facing: Up,
+        )),
         low: true,
         model: "anvil_3d",
         map_symbol: Furniture,
@@ -2227,6 +2231,10 @@
         ],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 7.0),
+            facing: Up,
+        )),
         model: "millstone_3d",
         map_symbol: Furniture,
     ),
@@ -2382,6 +2390,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, -21.0),
+            facing: Down,
+        )),
         low: true,
         model: "dough_table_3d",
         map_symbol: Furniture,

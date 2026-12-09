@@ -488,6 +488,8 @@ pub struct ClipMap {
     pub fps: f32,
     /// Attacks: where in the clip (0..1) the blow lands, a shot is loosed or a block is up; None =
     /// [`DEFAULT_HIT`]. The attack plays up to it during the wind-up and on from it in the swing.
+    /// Work (an activity's clip): where the stroke lands, when its sparks, chips or dust fly from
+    /// the tool's head (None: at the clip's start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit: Option<f32>,
 }
@@ -1466,6 +1468,11 @@ pub struct PropDef {
     /// Furniture: where and how a character uses it (sits, lies, stands at it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub use_spot: Option<UseSpot>,
+    /// Work: where a character working at it stands (an activity's *At*: the smith at the anvil,
+    /// the baker at the dough table), from its feet, and the way it faces; turned with the copy.
+    /// None: the worker stays at its stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_spot: Option<WorkSpot>,
     /// Gathering: hitting it with a tool gives items (ore veins, trees, bushes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gather: Option<Gather>,
@@ -1971,6 +1978,7 @@ impl Default for PropDef {
             lock: None,
             light: None,
             use_spot: None,
+            work_spot: None,
             gather: None,
             regrow: None,
             plot: false,
@@ -2089,6 +2097,19 @@ pub struct UseSpot {
     /// ...else this is shown ("" = "You can't use that now.").
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub refuse_text: String,
+}
+
+/// Where a character working at a prop stands (`PropDef::work_spot`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WorkSpot {
+    /// The worker's feet from the prop's feet (world pixels, x right, y down), for the prop
+    /// facing down.
+    #[serde(default)]
+    pub offset: [f32; 2],
+    /// The way the worker faces (toward the prop).
+    #[serde(default)]
+    pub facing: crate::entity::Facing,
 }
 
 fn default_wake() -> f32 {
@@ -2260,10 +2281,22 @@ impl PropDef {
     /// is lain on along it, a turned chair sat on facing its new way). The spot turns about the
     /// hitbox's middle, as the model does. None without a use spot.
     pub fn use_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
-        use crate::entity::Facing;
         let spot = self.use_spot.as_ref()?;
+        Some(self.spot_facing((spot.offset, spot.facing), f))
+    }
+
+    /// Where a character working at a copy facing `f` stands from its feet and the way it faces
+    /// ([`PropDef::work_spot`], turned as [`PropDef::use_spot_facing`]). None without a work spot.
+    pub fn work_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
+        let spot = self.work_spot.as_ref()?;
+        Some(self.spot_facing((spot.offset, spot.facing), f))
+    }
+
+    /// A spot (offset from the feet, facing) of the prop facing down, turned for a copy facing `f`.
+    fn spot_facing(&self, (offset, facing): ([f32; 2], crate::entity::Facing), f: crate::entity::Facing) -> ([f32; 2], crate::entity::Facing) {
+        use crate::entity::Facing;
         if !self.turns() || f == Facing::Down {
-            return Some((spot.offset, spot.facing));
+            return (offset, facing);
         }
         // (The models' yaw of a facing, `render::model::facing_yaw`, in exact quarters: sin, cos.)
         let (s, c) = match f {
@@ -2273,10 +2306,10 @@ impl PropDef {
             Facing::Down => (0.0, 1.0),
         };
         let turn = |x: f32, y: f32| (x * c + y * s, -x * s + y * c);
-        let (x, y) = turn(spot.offset[0], spot.offset[1] + self.hitbox[1] / 2.0);
-        let (dx, dy) = spot.facing.dir();
+        let (x, y) = turn(offset[0], offset[1] + self.hitbox[1] / 2.0);
+        let (dx, dy) = facing.dir();
         let (dx, dy) = turn(dx, dy);
-        Some(([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(spot.facing)))
+        ([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(facing))
     }
 
     /// Where the picture stands for a prop at `feet` ([`PropDef::picture_offset`]; mirrored

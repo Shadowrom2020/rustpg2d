@@ -147,8 +147,9 @@ clips already there keep theirs (a new clip only adds to the file).
   `Heavy_Hammer_Swing`): a one-handed blow with the smith's hand hammer (`gear.py` `hammer`, the item
   `hammer`, 12 world pixels: `SMITH_HAMMER`), the figure facing its way. The loop is 1.1 seconds, the
   engine's hammer stroke, and starts with the hammer's face on the anvil (`FORGE_ANVIL`: 22 world pixels
-  high, `FORGE_REACH` in front of the feet), so the sparks the engine throws at the stroke's start fall on
-  the blow; it rests there a moment, is lifted beside the head (the hips and back straightening, the right
+  high, `FORGE_REACH` in front of the feet), so the sparks fall on the blow: the engine throws them from the
+  hammer's head at the clip's stroke mark (`FORGE_HIT`, the share of the loop where it lands: 0.0, written
+  into the model rows as `hit` by `kit.py`'s `WORK_HITS`); it rests there a moment, is lifted beside the head (the hips and back straightening, the right
   shoulder drawn back) and comes down faster and faster. The left hand holds the work on the anvil. The
   hips bend over the anvil and the back leans: a clip can't step forward (the engine keeps a clip's hips
   over the figure's place), and the anvil's face is a long reach away. Solved for each build (`forge_shape`,
@@ -157,18 +158,19 @@ clips already there keep theirs (a new clip only adds to the file).
 - **`Hoe_<build>_<m|f>`** (the animation `farm`, the activity *Farm*; before 0.41 the figures had no farm
   clip and stood still): the hoe (`hoe(72)`) in both hands, the right one at its grip near the end, the left
   lower on the shaft; a 1.5 second loop that starts with the blade in the ground `HOE_REACH` (24) world
-  pixels in front, where the engine throws the soil specks; lifted until the blade is high in front of the
+  pixels in front, where the engine throws the soil specks from the blade (`HOE_HIT`, the stroke mark, 0.0); lifted until the blade is high in front of the
   head, then brought down, the hips and back bending into the blow. `HOE_*` in `clips.py`.
 - **`Sit_<build>_<m|f>`** (the animation `sit`; before 0.41 the bought `Chair_Sit_Idle_M`, which spends
   most of its loop bent forward with the elbows on the knees): the bought sit's first key with the back
   upright and leaning back a little, the head level, the hands on the thighs, a slow breath. The hips are
-  where the bought sit put the medium man's, for every build: the chairs' seats don't shrink, so a child's
+  where the bought sit put the medium man's, for every build (the starter's chairs, 24 world pixels high, have
+  their seats there): the chairs' seats don't shrink, so a child's
   or a halfling's legs hang and it sits on the seat instead of sinking behind it, and a long-legged build
   raises its knees until its feet are off the floor. `SIT_*` in `clips.py`.
 - **`Knead_<build>_<m|f>`** (the animation `knead`): both hands on a table's top (`KNEAD_TABLE`, 24 world
   pixels), pushed away and folded back, the body leaning into the push, a 1.5 second loop: for a baker at
-  the dough table or a miller at the millstone. No activity plays it yet (an activity plays the clip of its
-  kind, and every kind but *Read* throws its own effect); the figures carry it for the day one does.
+  the dough table or a miller at the millstone: an activity of the kind *Working* with the animation `knead`
+  plays it (since 0.41: the example's Bram and Jorun).
 
 ### Builds
 

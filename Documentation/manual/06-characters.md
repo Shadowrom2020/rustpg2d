@@ -532,14 +532,35 @@ bench in the afternoon and sleeps in the elder's guest bed at night.
 ![The fisher at the pond, with his rod, line and bobber](../images/game-fishing.webp)
 
 Characters can be seen **doing** something: *fishing, hoeing, hammering, chopping wood, mining,
-sweeping* or *reading*, at a schedule stop or all day where they're placed (the Inspector's *Daily life* › *Activity*),
-with an optional tool in the hand. They stay at their spot, work in place with small effects (the
-fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open book whose pages
-turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
-nothing is produced. Each worker keeps its own beat (neighbours don't strike together), and a 3D
-model plays its activity's clip on that beat: a clip as long as the activity's stroke (hoeing 1.5
-seconds, hammering 1.1, chopping 1.5, mining 1.5, sweeping 0.9) starts each time the stroke's
-particles are thrown, so make the clip's first frame the blow.
+sweeping* or *reading*, or simply *working* (below), at a schedule stop or all day where they're
+placed (the Inspector's *Daily life* › *Activity*), with an optional tool in the hand. They stay at
+their spot, work in place with small effects (the fishing line and bobber, soil specks, sparks on the
+anvil, wood chips, dust, an open book whose pages turn), and turn to the player for a few seconds when
+talked to. Activities are only for the look: nothing is produced. Each worker keeps its own beat
+(neighbours don't strike together), and a 3D model plays its activity's clip on that beat: one stroke
+of the clip is one stroke of the work (without a clip, hoeing takes 1.5 seconds, hammering 1.1,
+chopping 1.5, mining 1.5, sweeping 0.9).
+
+**When and where the effect comes** (since 0.41): the sparks, chips, specks and dust fly from the tool's
+far end (the hammer's head, the hoe's blade, the broom's head), or from the hand when there is no tool,
+at the moment the stroke lands. The moment is the clip's **stroke mark**: the model's clip row for the
+animation has *Hit* (the share of the clip, 0 to 1, where the stroke lands; the same field marks an
+attack's hit). Without it the stroke lands at the clip's start, so make the first frame the blow or set
+the mark. The kit's `craft` and `farm` clips carry their marks.
+
+An activity has two more fields:
+
+- **Animation**: the clip it plays instead of its kind's (an animation of the model, e.g. `knead`);
+  a model without it plays the kind's.
+- **At**: the name of a prop on the same map that the character works at. If the prop's definition has a
+  **work spot** (*Behaviour* section: a place beside the prop and the direction to face there, like a chair's
+  spot to sit), the character steps onto that spot and faces that way while it works, wherever its stop
+  is; it steps back when the stop ends. Without a work spot, the stop's own tile and facing count.
+
+The kind **Working** plays its animation (its own, or none) and throws no effect: kneading dough,
+grinding at a millstone. In the example, Bram kneads at his `dough_table` at dawn and Jorun at the
+`millstone` at noon, both with the kit's `knead` clip, and Brom hammers `at` the `anvil`. The starter
+library's anvil, dough table and millstone have work spots.
 
 A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
 instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
@@ -567,8 +588,10 @@ bending into it, a stroke every 1.5 seconds (the example's Hal, Beth and Wren).
 
 The kit's figures **sit upright** (`sit`, since 0.41): the back straight against the chair's back, the
 hands on the thighs. Every build sits at the same seat height, so a child's or a halfling's feet hang
-above the floor and it shows above the table instead of sinking behind the chair. The figures also have
-a `knead` clip (both hands working at a table's top) that no activity plays yet.
+above the floor and it shows above the table instead of sinking behind the chair. A seat's spot (*Behaviour*
+› offset) puts the hips over the middle of its seat: the starter library's chairs (24 world pixels high
+since 0.41, their seats at the kit's seat height) and benches have theirs there, so a sitter facing the
+viewer sits on the seat, not in front of it or half behind its edge.
 
 ## Merchants
 

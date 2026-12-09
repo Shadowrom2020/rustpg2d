@@ -1402,6 +1402,206 @@ pub fn compact(glb: &[u8], keep_mesh: bool) -> Result<Vec<u8>> {
     write_glb(&root, bin)
 }
 
+/// A texture's triangles in UV space, and whether something forbids filling its padding ([`mend`]).
+type Island = (Vec<[[f32; 2]; 3]>, bool);
+
+/// A model file mended where that is safe, and what was found: vertices whose normal has no length
+/// (the card lights them as nothing: black or blue specks) take the normal of the faces round them;
+/// a base-colour texture whose space between its UV islands is transparent or a colour far from the
+/// islands' (black: the mipmaps bleed it into the islands' edges as dark seams) has that space filled
+/// with the islands' own colours (dilated; the islands themselves unchanged; only textures of opaque
+/// materials whose UVs stay inside the picture, without `KHR_texture_transform`). The lines say what
+/// was found (none: nothing to mend, the bytes are the file's own).
+pub fn mend(glb: &[u8]) -> Result<(Vec<u8>, Vec<String>)> {
+    use gltf::json::validation::USize64;
+    use gltf::json::Index;
+    let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
+    let Some(mut bin) = g.blob.clone() else { return Ok((glb.to_vec(), Vec::new())) };
+    let blob = bin.clone();
+    let buf = |b: gltf::Buffer| (b.index() == 0 && matches!(b.source(), gltf::buffer::Source::Bin)).then_some(blob.as_slice());
+    let mut said = Vec::new();
+    // Normals without a length, by the faces round them (written over in place: same size).
+    let mut mended_normals = 0usize;
+    let mut done: Vec<usize> = Vec::new();
+    // (Per image: its triangles' UVs, and whether something forbids filling it.)
+    let mut islands: std::collections::HashMap<usize, Island> = std::collections::HashMap::new();
+    let transformed = g.document.extensions_used().any(|e| e == "KHR_texture_transform");
+    for mesh in g.document.meshes() {
+        for p in mesh.primitives().filter(|p| p.mode() == gltf::mesh::Mode::Triangles) {
+            let r = p.reader(buf);
+            let Some(pos) = r.read_positions().map(|i| i.collect::<Vec<[f32; 3]>>()) else { continue };
+            let tris: Vec<[usize; 3]> = match r.read_indices() {
+                Some(ix) => ix.into_u32().map(|i| i as usize).collect::<Vec<_>>().as_chunks::<3>().0.to_vec(),
+                None => (0..pos.len() / 3).map(|k| [3 * k, 3 * k + 1, 3 * k + 2]).collect(),
+            };
+            let tris: Vec<[usize; 3]> = tris.into_iter().filter(|t| t.iter().all(|&i| i < pos.len())).collect();
+            // The base colour's UVs.
+            let pbr = p.material().pbr_metallic_roughness();
+            if let Some(info) = pbr.base_color_texture() {
+                let image = info.texture().source().index();
+                let opaque = p.material().alpha_mode() == gltf::material::AlphaMode::Opaque;
+                let uvs: Option<Vec<[f32; 2]>> = r.read_tex_coords(info.tex_coord()).map(|t| t.into_f32().collect());
+                let e = islands.entry(image).or_insert_with(|| (Vec::new(), false));
+                match uvs {
+                    Some(uv) if opaque && !transformed && uv.len() == pos.len() => {
+                        if uv.iter().any(|t| !(-0.001..=1.001).contains(&t[0]) || !(-0.001..=1.001).contains(&t[1])) {
+                            e.1 = true;
+                        }
+                        e.0.extend(tris.iter().map(|t| [uv[t[0]], uv[t[1]], uv[t[2]]]));
+                    }
+                    _ => e.1 = true,
+                }
+            }
+            let Some(acc) = p.get(&gltf::Semantic::Normals) else { continue };
+            if done.contains(&acc.index()) || acc.sparse().is_some() || acc.data_type() != gltf::accessor::DataType::F32 || acc.dimensions() != gltf::accessor::Dimensions::Vec3 {
+                continue;
+            }
+            let Some(view) = acc.view().filter(|v| buf(v.buffer()).is_some()) else { continue };
+            done.push(acc.index());
+            let Some(normals) = r.read_normals().map(|i| i.collect::<Vec<[f32; 3]>>()) else { continue };
+            let bad: Vec<usize> = normals.iter().enumerate().filter(|(_, n)| Vec3::from(**n).length().is_nan() || Vec3::from(**n).length() <= 1e-6).map(|(k, _)| k).collect();
+            if bad.is_empty() {
+                continue;
+            }
+            let mut sum = vec![Vec3::ZERO; pos.len()];
+            for t in &tris {
+                let [a, b, c] = t.map(|i| Vec3::from(pos[i]));
+                let n = (b - a).cross(c - a);
+                for &i in t {
+                    sum[i] += n;
+                }
+            }
+            let stride = view.stride().unwrap_or(12);
+            let start = view.offset() + acc.offset();
+            for k in bad {
+                let n = sum[k].normalize_or_zero();
+                if n == Vec3::ZERO {
+                    continue;
+                }
+                let at = start + k * stride;
+                for (c, v) in n.to_array().into_iter().enumerate() {
+                    if let Some(dst) = bin.get_mut(at + c * 4..at + c * 4 + 4) {
+                        dst.copy_from_slice(&v.to_le_bytes());
+                    }
+                }
+                mended_normals += 1;
+            }
+        }
+    }
+    if mended_normals > 0 {
+        said.push(format!("{mended_normals} vertices had a normal of no length (lit as nothing: dark or blue specks); they take the normal of the faces round them"));
+    }
+    // Textures: the space between the islands.
+    let mut filled: Vec<(usize, Vec<u8>)> = Vec::new();
+    let mut keys: Vec<usize> = islands.keys().copied().collect();
+    keys.sort();
+    for k in keys {
+        let (tris, forbidden) = &islands[&k];
+        if *forbidden || tris.is_empty() {
+            continue;
+        }
+        let Some(img) = g.document.images().nth(k) else { continue };
+        let gltf::image::Source::View { view, .. } = img.source() else { continue };
+        let Some(bytes) = buf(view.buffer()).and_then(|b| b.get(view.offset()..view.offset() + view.length())) else { continue };
+        let Ok(im) = Image::from_file_with_format(bytes, None) else { continue };
+        if let Some((px, n)) = fill_padding(&im, tris) {
+            said.push(format!("texture {k}: {n} pixels between its UV islands were transparent or far from the islands' colours (seams at a distance); that space holds the islands' own colours"));
+            if let Ok(png) = (crate::imageio::Rgba { w: im.width as u32, h: im.height as u32, px }).encode() {
+                filled.push((k, png));
+            }
+        }
+    }
+    if said.is_empty() {
+        return Ok((glb.to_vec(), said));
+    }
+    let mut root = g.document.into_json();
+    for (k, png) in filled {
+        while !bin.len().is_multiple_of(4) {
+            bin.push(0);
+        }
+        let v = gltf::json::buffer::View { buffer: Index::new(0), byte_length: USize64(png.len() as u64), byte_offset: Some(USize64(bin.len() as u64)), byte_stride: None, target: None, extensions: None, extras: Default::default(), name: None };
+        bin.extend_from_slice(&png);
+        root.buffer_views.push(v);
+        if let Some(im) = root.images.get_mut(k) {
+            im.buffer_view = Some(Index::new(root.buffer_views.len() as u32 - 1));
+            im.mime_type = Some(gltf::json::image::MimeType("image/png".into()));
+        }
+    }
+    if let Some(b) = root.buffers.first_mut() {
+        b.byte_length = USize64(bin.len() as u64);
+    }
+    Ok((write_glb(&root, bin)?, said))
+}
+
+/// Texture `im`'s pixels with the space outside the islands `tris` (UV triangles) filled with the
+/// islands' colours (each pixel the colour of the nearest island pixel), when that space needs it:
+/// the pixels just outside the islands are transparent or far from the colour inside. None: it is
+/// filled already (or nothing is inside). With the number of pixels found wrong.
+fn fill_padding(im: &Image, tris: &[[[f32; 2]; 3]]) -> Option<(Vec<u8>, usize)> {
+    let (w, h) = (im.width as usize, im.height as usize);
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let mut inside = vec![false; w * h];
+    for t in tris {
+        let p = t.map(|uv| Vec2::new(uv[0] * w as f32, uv[1] * h as f32));
+        let area = (p[1] - p[0]).perp_dot(p[2] - p[0]);
+        if area.abs() < 1e-9 {
+            // (A sliver: its corners.)
+            for q in p {
+                inside[(q.y.floor().clamp(0.0, h as f32 - 1.0) as usize) * w + q.x.floor().clamp(0.0, w as f32 - 1.0) as usize] = true;
+            }
+            continue;
+        }
+        let lo = p[0].min(p[1]).min(p[2]).floor().max(Vec2::ZERO);
+        let hi = p[0].max(p[1]).max(p[2]).ceil().min(Vec2::new(w as f32, h as f32));
+        for y in lo.y as usize..hi.y as usize {
+            for x in lo.x as usize..hi.x as usize {
+                // (A pixel whose square the triangle touches: its middle within half a pixel's diagonal of each edge.)
+                let c = Vec2::new(x as f32 + 0.5, y as f32 + 0.5);
+                let ok = (0..3).all(|e| {
+                    let (a, b) = (p[e], p[(e + 1) % 3]);
+                    let d = (b - a).perp_dot(c - a) * area.signum() / (b - a).length().max(1e-6);
+                    d >= -0.71
+                });
+                if ok {
+                    inside[y * w + x] = true;
+                }
+            }
+        }
+    }
+    let px = &im.bytes;
+    let n_in = inside.iter().filter(|i| **i).count();
+    if n_in == 0 || n_in == w * h {
+        return None;
+    }
+    // Each outside pixel the colour of the nearest island pixel (a breadth-first fill), opaque.
+    let mut out = px.clone();
+    let mut seen = inside.clone();
+    let mut queue: std::collections::VecDeque<usize> = (0..w * h).filter(|&i| inside[i]).collect();
+    while let Some(i) = queue.pop_front() {
+        let (x, y) = (i % w, i / w);
+        let next = [(x > 0).then(|| i - 1), (x + 1 < w).then(|| i + 1), (y > 0).then(|| i - w), (y + 1 < h).then(|| i + w)];
+        for j in next.into_iter().flatten() {
+            if !seen[j] {
+                seen[j] = true;
+                out.copy_within(i * 4..i * 4 + 3, j * 4);
+                out[j * 4 + 3] = 255;
+                queue.push_back(j);
+            }
+        }
+    }
+    // What needs it: outside pixels transparent or far from that colour (black between the
+    // islands), a tenth of the outside at least (a texture filled by hand, with a mask of its own,
+    // differs in places: the example's cow by a twentieth).
+    let outside = w * h - n_in;
+    let wrong = (0..w * h).filter(|&i| !inside[i] && (px[i * 4 + 3] < 200 || (0..3).any(|c| (px[i * 4 + c] as i32 - out[i * 4 + c] as i32).abs() > 64))).count();
+    if wrong == 0 || wrong * 10 < outside {
+        return None;
+    }
+    Some((out, wrong))
+}
+
 /// A glTF binary of `root` and its binary chunk `bin`: header, JSON chunk (padded with spaces),
 /// BIN chunk (padded with zeros).
 fn write_glb(root: &gltf::json::Root, mut bin: Vec<u8>) -> Result<Vec<u8>> {
@@ -1968,5 +2168,75 @@ mod stand_tests {
         let (twice, _) = stand_on_ground(&fixed).unwrap();
         let (lo2, _) = Model::load(&twice).unwrap().bounds();
         assert!((lo2 - lo).length() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod mend_tests {
+    use super::*;
+
+    #[test]
+    fn the_space_between_uv_islands_is_filled_with_their_colours() {
+        // An 8 x 8 texture: a red island in the top left half, black around it.
+        let mut im = Image::gen_image_color(8, 8, gfx::color::BLACK);
+        let island = [[0.0, 0.0], [0.5, 0.0], [0.0, 0.5]];
+        for y in 0..8 {
+            for x in 0..8 {
+                if x + y <= 5 {
+                    im.bytes[(y * 8 + x) * 4..(y * 8 + x) * 4 + 4].copy_from_slice(&[200, 30, 30, 255]);
+                }
+            }
+        }
+        let (px, wrong) = fill_padding(&im, &[island]).expect("the black around the island is found");
+        assert!(wrong > 0);
+        // The island stays; the rest takes its red, opaque.
+        assert_eq!(&px[0..4], &[200, 30, 30, 255]);
+        assert_eq!(&px[(7 * 8 + 7) * 4..(7 * 8 + 7) * 4 + 4], &[200, 30, 30, 255]);
+        // Filled already: nothing to do.
+        assert!(fill_padding(&Image { bytes: px, width: 8, height: 8 }, &[island]).is_none());
+    }
+
+    #[test]
+    fn normals_without_a_length_take_the_faces_normal() {
+        // The example's cow (mended once by hand): nothing to mend.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_project/models/cow.glb");
+        let glb = std::fs::read(path).unwrap();
+        let (same, said) = mend(&glb).unwrap();
+        assert!(said.is_empty(), "{said:?}");
+        assert_eq!(same, glb);
+        // Five of its normals zeroed: mended, and nothing else said.
+        let g = gltf::Gltf::from_slice(&glb).unwrap();
+        let acc = g.document.meshes().flat_map(|m| m.primitives().collect::<Vec<_>>()).find_map(|p| p.get(&gltf::Semantic::Normals)).unwrap();
+        let view = acc.view().unwrap();
+        let (start, stride) = (view.offset() + acc.offset(), view.stride().unwrap_or(12));
+        let mut bin = g.blob.clone().unwrap();
+        for k in 0..5 {
+            bin[start + k * stride..start + k * stride + 12].fill(0);
+        }
+        let broken = write_glb(&g.document.clone().into_json(), bin).unwrap();
+        let (mended, said) = mend(&broken).unwrap();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with("5 vertices"), "{said:?}");
+        let g = gltf::Gltf::from_slice(&mended).unwrap();
+        let blob = g.blob.clone().unwrap();
+        let p = g.document.meshes().flat_map(|m| m.primitives().collect::<Vec<_>>()).find(|p| p.get(&gltf::Semantic::Normals).is_some()).unwrap();
+        let normals: Vec<[f32; 3]> = p.reader(|_| Some(blob.as_slice())).read_normals().unwrap().take(5).collect();
+        assert!(normals.iter().all(|n| (Vec3::from(*n).length() - 1.0).abs() < 1e-3), "{normals:?}");
+        assert!(mend(&mended).unwrap().1.is_empty(), "mended once is enough");
+    }
+
+    /// The cow and the ogre before their mending by hand (`RUSTPG_MEND_DIR` holds `oldcow.glb`,
+    /// `oldogre.glb`): what the import finds and mends now.
+    #[test]
+    #[ignore]
+    fn the_old_cow_and_ogre() {
+        let Ok(dir) = std::env::var("RUSTPG_MEND_DIR") else { return };
+        for f in ["oldcow.glb", "oldogre.glb"] {
+            let glb = std::fs::read(format!("{dir}/{f}")).unwrap();
+            let (out, said) = mend(&glb).unwrap();
+            println!("{f}: {said:?}");
+            std::fs::write(format!("{dir}/mended_{f}"), &out).unwrap();
+            assert!(mend(&out).unwrap().1.is_empty());
+        }
     }
 }

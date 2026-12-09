@@ -251,6 +251,9 @@ pub struct Cell {
     /// front at the chest's height (a rat's snout): world pixels from its feet at size 1 (x east, y up, z south).
     /// What it shoots or casts leaves from there.
     pub hands: [Vec3; 2],
+    /// [`Cell::hands`] in the cell (cell pixels, as [`Cell::tips`]): where the work of a hand
+    /// without a tool lands.
+    pub grips: [Vec2; 2],
     /// Its chest (the spine's upper bone; without one the middle of its body at three fifths of its height), as
     /// [`Cell::hands`]: where a shot at it goes.
     pub chest: Vec3,
@@ -2803,9 +2806,10 @@ fn cell_of(l: &Loaded, p: &Posed, s: &Shot) -> Cell {
     let tips = p.held.iter().map(|(_, id, tip)| (id.clone(), to_px(*tip) + vec2(1.0, 1.0) - off)).collect();
     // (The pose's space turned back to the world's, as the scene draws it, in world pixels.)
     let world = Mat4::from_scale(Vec3::splat(l.def.height.max(4.0) / l.height)) * Mat4::from_rotation_y(-ISO_TURN);
+    let grips = p.hands.map(|h| to_px(h) + vec2(1.0, 1.0) - off);
     let hands = p.hands.map(|h| world.transform_point3(h));
     let chest = world.transform_point3(p.chest);
-    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, hands, chest, drawn, px: PX * s.k, live: None }
+    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, hands, grips, chest, drawn, px: PX * s.k, live: None }
 }
 
 /// A camera drawing into a picture in its texture's own pixels (y down as sampled).
@@ -3171,7 +3175,7 @@ mod tests {
     fn pictures_go_oldest_first_past_their_memory() {
         let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32 };
         // A picture of 1024 x 1024 takes 4 MB.
-        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
+        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], grips: [Vec2::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
         let mut c = Cache::default();
         let most = PICTURES_MB / 4;
         for n in 0..most as u32 {

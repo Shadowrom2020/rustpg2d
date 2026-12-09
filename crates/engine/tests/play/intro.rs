@@ -149,3 +149,22 @@ fn space_held_fast_forwards_the_intro() {
     inject(&[], &[]);
     frames(&mut game, 2);
 }
+
+/// A save loaded right after a new game started (before its first frame ran the queued *Map
+/// enter*): the new game's intro doesn't play on the loaded one. (A save of 0.35, from before the
+/// intro, in the village: the intro hasn't run in it, so the queued event would have started it.)
+#[test]
+fn a_save_loaded_at_once_doesnt_play_the_new_games_intro() {
+    if !crate::common::start("intro::a_save_loaded_at_once_doesnt_play_the_new_games_intro", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("intro_load");
+    let mut game = start(&tmp, None);
+    let old = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/saves/save-0.35.0.ron")).expect("the 0.35 save");
+    let save = old.replace("current_map: \"house\"", "current_map: \"village\"").replace("player_pos: (252.37074, 287.0)", "player_pos: (720.0, 560.0)");
+    std::fs::create_dir_all(tmp.join("proj/saves")).unwrap();
+    std::fs::write(tmp.join("proj/saves/before.ron"), save).unwrap();
+    game.load_game("before").expect("the save loads");
+    settled(&mut game, "village");
+    assert!(!intro_plays(&mut game), "the loaded game has no intro: {}", game.status());
+}

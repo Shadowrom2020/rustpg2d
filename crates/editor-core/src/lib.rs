@@ -47,6 +47,7 @@ pub mod refs;
 pub mod rename;
 pub mod repo_mode;
 pub mod schema;
+pub mod schedulecheck;
 pub mod scripts;
 pub mod scriptfind;
 pub mod search;

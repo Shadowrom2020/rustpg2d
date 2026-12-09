@@ -346,6 +346,12 @@ struct RtEntity {
     act_facing: Facing,
     act_pause: f32,
     act_cycle: u32,
+    /// Where it stood before it stepped to the work spot of what it works at (`activities.rs`):
+    /// it goes on from there when the work ends.
+    work_from: Option<Vec2>,
+    /// Where its last work stroke landed, from its feet (the tool's head in the pose of that
+    /// moment): its sparks, chips or dust fly from there (`activities.rs`).
+    act_land: Option<Vec2>,
     /// Using furniture (a schedule stop with a prop).
     npc_seat: Option<furniture::NpcSeat>,
     /// A visitor from another map (its schedule brought it here).
@@ -412,6 +418,23 @@ struct RtEntity {
     /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
     /// holding the loot in `WorldState::containers` under this entity's own uid).
     corpse: Option<u32>,
+}
+
+/// The longest step of the world (seconds): a slower frame moves it on by this much.
+const MAX_STEP: f32 = 0.05;
+/// The most steps a slow frame takes during a cut-scene (a fifth of a second: a longer hitch
+/// slows it, it doesn't skip a part of the scene).
+const SLOW_FRAME_STEPS: u32 = 4;
+
+/// The steps a frame of `real` seconds takes: one of at most [`MAX_STEP`]; during a cut-scene as
+/// many as keep real time, up to [`SLOW_FRAME_STEPS`]. (How many, and each one's seconds.)
+fn frame_steps(real: f32, cutscene: bool) -> (u32, f32) {
+    let real = real.max(0.0);
+    if !cutscene || real <= MAX_STEP {
+        return (1, real.min(MAX_STEP));
+    }
+    let n = ((real / MAX_STEP).ceil() as u32).clamp(1, SLOW_FRAME_STEPS);
+    (n, (real / n as f32).min(MAX_STEP))
 }
 
 impl RtEntity {
@@ -1346,6 +1369,8 @@ impl Game {
             act_facing: facing,
             act_pause: 0.0,
             act_cycle: 0,
+            work_from: None,
+            act_land: None,
             item_cd: 0.0,
             flash: 0.0,
             hurt: 0.0,
@@ -2716,16 +2741,20 @@ impl Game {
     /// for slow motion, once for a single step.
     /// Holding Space during a cut-scene runs it [`cutscene::FAST_FORWARD`] steps at once (the
     /// steps after the first don't see this frame's presses again).
+    /// A cut-scene keeps real time in a slow frame: it takes up to [`SLOW_FRAME_STEPS`] steps of at
+    /// most a twentieth of a second ([`frame_steps`]).
     pub fn step(&mut self, real: f32) {
         let fast = self.cutscene_fast_forward();
         self.ui.fast_forward = fast;
-        self.update(real.min(0.05));
-        for _ in 1..if fast { cutscene::FAST_FORWARD } else { 1 } {
+        let (steps, dt) = frame_steps(real, self.cutscene_active());
+        self.update(dt);
+        for k in 1..if fast { cutscene::FAST_FORWARD * steps } else { steps } {
             if !self.cutscene_active() {
                 break;
             }
+            // (Presses count once, in the frame's first step.)
             input::hush_presses(true);
-            self.update(real.min(0.05));
+            self.update(if k < steps { dt } else { real.min(MAX_STEP) });
             input::hush_presses(false);
         }
         if !fast {
@@ -4246,6 +4275,9 @@ impl Game {
         let pos = vec2(world.player_pos.0, world.player_pos.1);
         self.adopt_world(world);
         self.runner.clear();
+        // Events queued for the game left (a new game's map enter, its intro) don't run on the
+        // loaded one: entering the save's map queues its own.
+        self.pending_events.clear();
         self.reset_common_events();
         self.reset_roadside();
         self.reset_camera();
@@ -5031,7 +5063,7 @@ impl Game {
                 // Models play the activity's clip ("fish", "farm"…) on its stroke clock, so a clip as
                 // long as the stroke meets its effects; figures swing their arms.
                 let col = self.activity_frame(i).unwrap_or(0);
-                let pose = (e.body.facing, paperdoll::Anim::Extra(act.kind.id(), col));
+                let pose = (e.body.facing, paperdoll::Anim::Extra(self.activity_anim(i, &act), col));
                 let gear = self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref());
                 self.draw_character_at(&e.appearance, &gear, pose, self.work_clock(i), e.body.pos, tint)
             }
@@ -5805,5 +5837,27 @@ mod food_tests {
         assert_eq!(r.station_state, "");
         let it: crate::defs::ItemDef = ron::from_str(r#"(id: "apple", name: "Apple", icon: (sheet: "items", frame: 3))"#).unwrap();
         assert!(!it.food);
+    }
+}
+
+#[cfg(test)]
+mod step_tests {
+    use super::{frame_steps, MAX_STEP, SLOW_FRAME_STEPS};
+
+    #[test]
+    fn a_cutscene_keeps_real_time_in_a_slow_frame() {
+        // A frame at 60 fps or 20 fps: one step, cut-scene or not.
+        assert_eq!(frame_steps(1.0 / 60.0, true), (1, 1.0 / 60.0));
+        assert_eq!(frame_steps(0.05, true), (1, 0.05));
+        // 10 fps: the world one twentieth (slowed), a cut-scene two of them (real time).
+        assert_eq!(frame_steps(0.1, false), (1, MAX_STEP));
+        let (n, dt) = frame_steps(0.1, true);
+        assert!(n == 2 && (dt * n as f32 - 0.1).abs() < 1e-6);
+        // 7 fps: three steps of a 21st.
+        let (n, dt) = frame_steps(1.0 / 7.0, true);
+        assert!(n == 3 && dt <= MAX_STEP && (dt * 3.0 - 1.0 / 7.0).abs() < 1e-6);
+        // A hitch of two seconds: at most a fifth of a second of the scene goes by.
+        assert_eq!(frame_steps(2.0, true), (SLOW_FRAME_STEPS, MAX_STEP));
+        assert_eq!(frame_steps(-1.0, true), (1, 0.0));
     }
 }

@@ -26,7 +26,7 @@ thread_local! {
     static CLIPS: RefCell<HashMap<String, &'static str>> = RefCell::new(HashMap::new());
 }
 
-fn interned(clip: &str) -> &'static str {
+pub(super) fn interned(clip: &str) -> &'static str {
     CLIPS.with(|c| *c.borrow_mut().entry(clip.to_string()).or_insert_with(|| Box::leak(clip.to_string().into_boxed_str())))
 }
 
@@ -69,6 +69,14 @@ impl Game {
         match w {
             Walker::Player => None,
             Walker::Entity(uid) => self.loaded.entities.iter().position(|e| e.uid == uid),
+        }
+    }
+
+    /// Whether `w` is on its way to a tile it will reach (`RtEntity::walks`).
+    fn route_walking(&self, w: Walker) -> bool {
+        match w {
+            Walker::Player => self.player.move_target.is_some(),
+            Walker::Entity(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.walks() && e.body.move_target.is_some()),
         }
     }
 
@@ -169,8 +177,10 @@ impl Game {
             }
             return true;
         }
-        // Walking a tile: wait until it is there.
-        if self.walker_body(who).is_some_and(|b| b.move_target.is_some()) {
+        // Walking a tile: wait until it is there. (Only one that really moves: a character away
+        // on its schedule or inactive never reaches its target, and its route would wait for
+        // ever, holding the event that waits for it; as `blocked` counts walkers.)
+        if self.route_walking(who) {
             return true;
         }
         let r = &self.routes[k];

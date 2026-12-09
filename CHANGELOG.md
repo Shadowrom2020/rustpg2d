@@ -117,6 +117,11 @@ own, both are released as 0.40.0.
   character on the map, also of one switched off or indoors on its schedule, which never walks and so never
   arrives: such a stale target held the scene for ever. Only characters that really walk count now (the same
   rule the frame's movement uses). Play test `cutscene_wait`.
+- **The frame's time by system is honest about the grade:** with `RUSTPG_PERF=1` the world's drawing is sent to
+  the graphics card under a span of its own, `draw_submit`, before the colour grade, whose copy of the screen
+  sent it before and was charged for it (on a software renderer most of a frame: the house on lavapipe showed
+  `draw_grade` at 11.5 ms, now `draw_grade` 0.7 ms and `draw_submit` 11 to 15 ms). Without the report nothing
+  changes in a frame.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

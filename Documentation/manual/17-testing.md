@@ -322,7 +322,9 @@ waits for them), `events`, `quests`, `player`,
 change), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
 `draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
 (characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays`,
-`draw_lights`, `draw_weather`, `draw_hud`.
+`draw_lights`, `draw_weather`, `draw_submit` (the world's drawing sent to the graphics card, with
+`RUSTPG_PERF` alone: on a software renderer most of a frame's time; without the report the colour
+grade's copy of the screen sends it), `draw_grade` (the colour grade and vignette), `draw_hud`.
 
 The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`
 lines for the project's pictures and models), `editor first_map_tab` (the first map drawn in a

@@ -4702,6 +4702,13 @@ impl Game {
         // Rain, snow, fog over the lit scene (and in save thumbnails).
         self.draw_weather(view, scene_light);
         drop(t);
+        // `RUSTPG_PERF`: the world's deferred drawing goes to the card under a span of its own; the
+        // grade's screen copy would send it otherwise and be charged for it. (Off, the copy sends
+        // it as before: no frame does anything more.)
+        if crate::perf::on() {
+            let _t = crate::perf::span("draw_submit");
+            gfx::flush();
+        }
         // The colour grade and the vignette over the world (saves' thumbnails and photos too).
         let t = crate::perf::span("draw_grade");
         self.grade.apply();

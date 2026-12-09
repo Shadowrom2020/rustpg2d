@@ -2449,9 +2449,12 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   software adapter starts): the square 37 to 48 ms a frame (0.38: 34 to 80; 0.39's first measuring:
   50), 216,707 triangles in 97 draws with 8 figures; the house 18 ms (0.38: 10.5 to 11.5; 22 to 23
   at 0.39's first measuring), 60,097 triangles; the forest in a fight 71 ms, 210,186 triangles in
-  400 draws. About four fifths of a frame is the grade pass (`draw_grade` 29 to 38 ms of the
-  square's 37 to 48; the scene's own CPU work `scene3d` 0.7 to 0.9 ms): that is where the CPU waits
-  for the software renderer, so the cost is the card's work, not the engine's. The first frame on the
+  400 draws. About four fifths of a frame was charged to the grade pass (`draw_grade` 29 to 38 ms of the
+  square's 37 to 48; the scene's own CPU work `scene3d` 0.7 to 0.9 ms): it was the world's drawing sent to
+  the software renderer by the grade's screen copy, so the cost is the card's work, not the engine's nor the
+  grade's. Since 2026-12-09 the report sends it under a span of its own first, `draw_submit` (the house on
+  lavapipe in the debug build: `draw_grade` 11.4 to 11.7 ms before; after, `draw_submit` 10.9 to 14.9 ms and
+  `draw_grade` 0.6 to 0.8 ms). The first frame on the
   square takes 829 ms there (394 ms on the NVIDIA card). The web game on SwiftShader (headless Brave,
   a 780 x 443 window): 112 to 227 ms a frame in the village (4 to 9 fps; 223 ms at 0.39's first
   measuring), 285,564 triangles on entering, the CPU side 6 to 47 ms of it. The figures' triangles

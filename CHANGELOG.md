@@ -32,8 +32,32 @@ own, both are released as 0.40.0.
   colours no skin choice changes. Library content: the starter library grows from 396 MB to 454 MB (627 figure files).
 - **The creator's *Body* row is translated** (the body's name in the game's language; the bodies a race
   offers are collected for translation).
-- **Known:** the tailed races (tiefling, dragonborn) have no tail on the new heads (planned for 0.41.0);
-  small flaws listed in ROADMAP.md (*Better heads*) are left for a later pass.
+- **Known:** small flaws listed in ROADMAP.md (*Better heads*) are left for a later pass (the tails came back
+  with *Figures as light meshes* below).
+
+### Figures as light meshes
+- **Real shoulders, better hands, bodies from a reference:** the kit's bodies and every outfit are modelled
+  directly as low-poly meshes (`scripts/art/kit/lowpoly.py`) instead of sculpted voxels smoothed by Blender:
+  a shoulder with a rounded cap, collarbones and an armpit, arms that taper and swell by build, hands with a
+  thumb and four fingers whose fist closes round a held item (the grip line unchanged, so items sit where they
+  did), chest, bust, waist and hips at an anatomy reference's heights for women and men. A body or outfit has
+  about half the triangles it had (an outfit about 8,000 on average, at most 9,900, instead of 16,000). Library content.
+- **Outfits for each playable head:** the outfits are built for each playable race's head and build
+  (`kit_clothes_tiefling_f_medium`…), so collars fit each neck; the races' bodies wear their own.
+- **Tails are back** on tieflings and dragonborn, for both sexes and every build, under every outfit; their
+  cloaks have a slit the tail comes out of.
+- **Cloaks** lie over both shoulders with a collar and a clasp, as wide as the shoulders and a little wider
+  at the hem, to mid-calf (they were a strip down the back).
+- **Gear, hair and headwear as light meshes:** every item model, and the hair, beards and headwear of the
+  kit's own heads, are rounded meshes made from their voxels (round grips and shafts, bevelled blades,
+  guards, pommels and axe and hammer heads, rings as rings, the sickle's blade one curve), at the same size
+  and grip.
+- **Still smoothed voxels:** the kit's own heads (goblins, the brute, skeletons, giant, fiend, imp, kobold)
+  and the 58 sculpted creatures.
+- **Sizes:** the starter library grows from 482 MB to 531 MB and the example from 415 MB to 456 MB (the
+  outfits of each playable head; the item models are larger as meshes, 22 MB instead of 7 MB).
+- **Applying the kit** (`scripts/art/kit/apply.py`) removes the kit's pieces the build no longer makes when
+  nothing names them (the build-named outfits the per-head ones replaced).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

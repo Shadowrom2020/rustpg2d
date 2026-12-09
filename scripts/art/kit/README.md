@@ -9,7 +9,15 @@ agent server serves it as `rustpg://docs/figure-kit`).
 
 ## The look
 
-- **Sculpted in voxels, two per pixel, then smoothed.** The game draws a person 80 image pixels
+- **Light meshes (since 0.41).** The bodies and every outfit, the cloaks, wings and a skeleton's bones are modelled directly as
+  low-poly meshes (`lowpoly.py`: sections swept along the bones, modelled caps and joins, one Catmull-Clark subdivision; the shade
+  baked by Blender, `lowpoly_ao.py`); the gear, the hair, beards and headwear of the kit's own heads are their voxels turned into
+  one rounded surface (`lightgear.py`: surface nets and relaxing, bevelled boxes for the block-like parts, a torus for a ring, a
+  curve for a sickle's blade) at the voxels' exact bounds, so held items keep their size and grip. Neither needs the voxel remesh
+  and reduction below. What still goes the voxel way: the kit's own heads (goblins, the brute, skeletons, giant, fiend, imp,
+  kobold: their faces are painted in the smoothing) and the sculpted creatures. The playable races' heads and their hair and
+  headwear are the reference busts' (below).
+- **Sculpted in voxels, two per pixel, then smoothed** (the kit's own heads and the creatures, before 0.41 everything). The game draws a person 80 image pixels
   tall at its usual size (40 world pixels, two image pixels each), more on large screens and in
   photo mode. A kit voxel is 0.01125 model units at a height of 1.7 (`figure.R` = 4: twice the
   first kit's grain, `R0` = 2, on each axis), half such a pixel, so a face, a hand's thumb, a hem
@@ -68,11 +76,13 @@ body and its pieces in one pose and recolours them together.
   of them (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `kit.meshy_pieces`; dragons wear headwear only)
   and the outfits with their collars round those necks. It needs the busts (not in the repository) and hours of Blender, so `build.py`
   doesn't run it: it takes these files from `$KIT_MESHY` (a `meshyhead.py --out` folder) or, without it, from the starter library when the
-  file is the manifest's (`meshy`: true there). `MESHY_NOT_OUTFITS` (rags, loincloth, bones) are still built from voxels. The tailed
-  races have no tail on these heads yet (0.41.0).
+  file is the manifest's (`meshy`: true there). The outfits of every build are `lowpoly.py`'s; since 0.41 a tiefling's and a
+  dragonborn's body carries its tail again (`lowpoly.py`, the dragonborn's `DRAGON_TAIL` thick at the root), and their cloaks are
+  built for each tailed head with a slit the tail comes out of (`kit_cloak_<head>_<build>`, `kit.TAILED_CLOAKS`).
 - **Head pieces fit a head size** (the kit's own heads: goblins, trolls, skeletons, giants, fiends, imps). Heads are 22 voxels, the small build's 18, so hair, beards and
   headwear come in two sizes and fit every body with that head. They are named by the first
-  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to. Their cut edges (a hair line, a hat's rim) are relaxed along themselves (`smooth.relax_edge`).
+  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to. Since 0.41 they are light meshes made from their
+  voxels (`lightgear.piece_light`, `build.py` `HEAD_PIECES`), not smoothed against a plain head. Their cut edges (a hair line, a hat's rim) are relaxed along themselves (`smooth.relax_edge`).
 - **Slots:** `outfit`, `hair`, `beard`, `headwear`, `cloak`. A figure wears one piece per slot.
 - **Styles** name a piece across bodies: `clothes`, `leather_armor`, `chain_mail`, `plate_armor`,
   `robe`, `apron`, `smith_apron`, `dress`, `tabard`, `doublet`, `rags`, `loincloth`, `bones`,
@@ -176,7 +186,9 @@ along +Y with its handle at the bottom and is thin along Z; its builder returns 
 how it is held: the hold point, the direction from it to the far end, and the front (a blade's
 edge, an axe's head, a bow's back, a shield's face). The front also decides how the inventory icon
 shows it: the icon looks at the plane of the direction and the front. `kit_build` gives these to
-every item that uses the model file; the items keep their size and their hold style.
+every item that uses the model file; the items keep their size and their hold style. `build.py` writes each item as a light mesh
+made from those voxels (`lightgear.light`: a handle as a round tube on the grip line, block-like parts as bevelled boxes, a ring
+band as a torus, a sickle's blade as a curve, the rest one relaxed surface; `OPTS` per item), at exactly the voxels' bounds.
 
 After changing an item model, render its icon again (the item workshop's *Render its icon*, the
 editor script's `itemshop icon` with the item's tab in front, or the command `assets.render_icons
@@ -343,8 +355,8 @@ or one hair style then needs Blender for nothing, or for that style's two files.
 sources, so start it in the repository or with `RUSTPG_KIT=<this folder>`). It then gives
 armour, clothing, cloaks, helmets and hoods the style they show when worn, points the small races
 and the tiefling at their bodies and removes what the kit retired, and gives the library's monsters and animals their models.
-Model files nothing uses any
-more are deleted by hand afterwards. It also gives every item of `items.py` the project has its model. Run it twice:
+The kit's pieces the build no longer
+makes (`manifest.json` doesn't list them) are removed with their files when nothing else names them. It also gives every item of `items.py` the project has its model. Run it twice:
 once for the example (the editor started in the repository root; add `--used-creatures --used-items`:
 the example keeps only the creatures and item models it uses) and once for the starter library
 (the editor opened on `assets/starter_library` with `RUSTPG_FOLDER_PROJECTS=1`). `--gear-only`

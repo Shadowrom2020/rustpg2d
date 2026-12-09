@@ -582,6 +582,12 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     *Waits for 0.41.0 (the user, 2026-12-08: "skip the 2nd, lighter figure mesh for now and wait what 0.41.0
     brings"):* if *Kit body refinements* builds the kit as low-poly meshes, the figures are light already and
     this is dropped; it is looked at again after that item's study.
+    *Measured after *Kit body refinements* (2026-12-09, debug build, NVIDIA, vsync off, three runs each):*
+    the village square's scene went from 246,148 to 216,707 triangles (8 figures) and its frame from
+    1.1 to 1.2 ms to 1.0 ms. The bodies and outfits halved (an outfit about 8,000 triangles instead of
+    16,000), but the playable heads and their hair (the Meshy busts, 7,000 to 11,000 each, not rebuilt)
+    now carry most of a figure, so the proposal is **not dropped**: a lighter mesh of the heads and
+    their hair is what would still pay.
     *Proposal, not decided: lighter figure meshes.* The kit's figures are about 32,000 triangles
     each (the square's 10 figures are 320,000 of its 377,000). The kit's smoothing
     (`scripts/art/kit/smooth.py`) writes a second mesh of about an eighth (some 4,000 triangles)
@@ -752,7 +758,20 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   blow as a strip of frames from two sides; a whole day run through without a character
   stuck (the check above); the manual's chapter on schedules and activities.
 
-- [ ] Kit body refinements: real shoulders, better hands — `feature/kit-body`
+- [x] Kit body refinements: real shoulders, better hands — `feature/kit-body`
+
+  **Done (2026-12-09, `feature/kit-body`).** The kit's bodies and every outfit are light meshes
+  (`lowpoly.py`): shoulder variant B, four fingers, the fist closed round the grip line, outfits for
+  each playable head; the gear and the hair and headwear of the kit's own heads are light meshes made
+  from their voxels (`lightgear.py`); cloaks remade over both shoulders. Applied to the starter library
+  and the example; the study's sheets are in `target/kit-body-study/` (`study.html`). Still smoothed
+  voxels: the kit's own heads (goblin, goblin_scout, brute, skeleton, skeleton_f, giant, fiend, imp,
+  kobold: their faces are painted in the smoothing, a light mesh would lose them) and the 58 sculpted
+  creatures (a later item). Weak spots left: a pendant's chain (the amulet) still wobbly; a hand
+  swinging back in the walk touches the cloak's edge; the cloak's collar shows as a ring from the side;
+  a skeleton's bones slimmer than before; crossbows still held at the stock's end (a grip under the
+  stock would change the items' hold point, a definition change).
+
 
   **Decided (the user, 2026-12-08).** "The arms seem to be mere tubes that loosely attach to
   the torso, let's give the figures real shoulders. The hands are quite ugly too, we should
@@ -822,7 +841,11 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   previews and a village scene at game size; triangle counts and the game's frame time
   against today's.
 
-- [ ] Bodies remodelled from a proper reference: the women's, and the men's with them — `feature/female-bodies`
+- [x] Bodies remodelled from a proper reference: the women's, and the men's with them — `feature/female-bodies`
+
+  **Done with *Kit body refinements* (2026-12-09, `feature/kit-body`):** both sexes' bodies and every
+  outfit rebuilt with the reference's landmarks (`lowpoly.py` `REF`), every build and race.
+
 
   **Decided (the user, 2026-12-08).** "The breasts of some female bodies seem to be too low
   on the chest. We should remoddel the bodies from a proper reference". And, the same day:
@@ -877,7 +900,13 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   running, bending and swinging; every outfit on every build; the creator's previews and a
   village scene at game size; triangle counts against today's.
 
-- [ ] Tails back on tieflings and dragonborn — `feature/tails`
+- [x] Tails back on tieflings and dragonborn — `feature/tails`
+
+  **Done with *Kit body refinements* (2026-12-09, `feature/kit-body`):** the tail is part of the
+  tiefling's and the dragonborn's light bodies, both sexes, every build, under every outfit; their
+  cloaks are built for each tailed head with a slit for the tail. The kit's fiend, imp and kobold keep
+  the tails of their voxel head files (not looked at again in this pass).
+
 
   **Decided (the user, 2026-12-08).** "Due to the head rework, tieflings and dragonborn seem
   to have lost their tails. This should be fixed in 0.41.0".

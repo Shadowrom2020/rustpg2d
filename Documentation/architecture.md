@@ -2445,12 +2445,20 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   reads as gone rather than see-through (the forest's pines).
 
 What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
-- Software renderers and the web game pay for the scene, accepted by the maintainer on 2026-12-06:
-  lavapipe 21 to 22 ms a frame in the house (0.38: 10.5 to 11.5) and 50 ms at the pond and on the
-  square (0.38: 34 to 80), with shadows and smoothing off as a software adapter starts; the web game on
-  SwiftShader 223 ms a frame (on the card through ANGLE 1.7 ms, 1.4 before). The figures' triangles
-  are most of it (320,000 of the square's 377,000): lighter figure meshes are a proposal in the
-  roadmap.
+- Software renderers and the web game pay for the scene, accepted by the maintainer on 2026-12-06,
+  measured again on 2026-12-09 after the low-poly kit (release build, 1280 x 720, lavapipe in a
+  container under Xvfb, three runs of the village square, 3D without shadows and smoothing as a
+  software adapter starts): the square 37 to 48 ms a frame (0.38: 34 to 80; 0.39's first measuring:
+  50), 216,707 triangles in 97 draws with 8 figures; the house 18 ms (0.38: 10.5 to 11.5; 22 to 23
+  at 0.39's first measuring), 60,097 triangles; the forest in a fight 71 ms, 210,186 triangles in
+  400 draws. About four fifths of a frame is the grade pass (`draw_grade` 29 to 38 ms of the
+  square's 37 to 48; the scene's own CPU work `scene3d` 0.7 to 0.9 ms): that is where the CPU waits
+  for the software renderer, so the cost is the card's work, not the engine's. The first frame on the
+  square takes 829 ms there (394 ms on the NVIDIA card). The web game on SwiftShader (headless Brave,
+  a 780 x 443 window): 112 to 227 ms a frame in the village (4 to 9 fps; 223 ms at 0.39's first
+  measuring), 285,564 triangles on entering, the CPU side 6 to 47 ms of it. The figures' triangles
+  are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
+  and their hair are what is left to lighten (ROADMAP, 0.40.0's *The weak spots that remain*).
 - The trees (oaks, pines, the apple, palm and dead tree, the snowy pines, `oak_crown`) and four
   plants stay pictures, not models, so the sun lights them as cards and not from its side: the herb
   bush (two generated models came out sparser and browner), reeds and tumbleweed (thin, read as
@@ -2492,7 +2500,60 @@ leaves this list.
 - since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
 - since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
   DirectX 12 or on a Mac: the Windows and macOS package jobs run on release pull requests only, and
-  the test Mac was not used.
+  the test Mac was not used. (It ran on the Windows binaries under Wine, on Wine's Vulkan, on
+  lavapipe and in a browser on SwiftShader on 2026-12-09: below.)
+
+Checked on 2026-12-09 (the runs *Never run on the 3D scene* named, `feature/weak-spots-runs`; release
+builds of `develop` at the low-poly kit, on the RTX 4060 desktop, scratch homes, settings, libraries
+and browser profile; the pictures and logs are not tracked):
+- **The web game** (`cargo build --release --target wasm32-unknown-unknown -p rustpg-game`, `cargo
+  xtask-web`, the example exported by the Publishing page, `python3 -m http.server`, headless Brave
+  with SwiftShader): title, the creator's five steps (`press e`, `press enter`, then up twice and
+  enter on *Start adventure*), the village (the intro's dialog took about ten `press e` on the desktop, twenty-eight were sent; the
+  web game has no `--dev`, so no console and no fight was reached), a walk, by day and at 22:00
+  (`settime 22`: the lamp's light and a lit window drawn), `quit` printing `[autoplay] quit` and no
+  browser left running afterwards. Frames 112 to 227 ms (above), the example made in 2,280 ms after
+  its pack (909 ms) and sounds (469 ms), the first frame 482 ms, the 138 models the first map needs
+  loaded in 498 ms and the rest (1,593) after, 4 ms a frame. Sizes over the web: `data.pack` 475.6 MB
+  (the whole example; its files of the troll, the ogre and the cow are 6.3, 6.0 and 2.6 MB), the wasm 19.9 MB, its loader 154 KB. The exports of the Publishing page: Linux 461.2
+  MB, Windows 458.8 MB, web 453.6 MB (7 files), AppImage 302.7 MB.
+- **Lavapipe** (the container of `scripts/perf/measure.Dockerfile`; mount the binaries at a path
+  of their own, `-v target/release:/b:ro`: the same path as on the host did not show the folder inside
+  the container): the numbers above; the editor's kept pictures (`snapshots`, `mapview::ui_tests::
+  the_canvas_*`, `dialogpreview`: 5 tests, the worst `screen_items` 0.580 % of 1.0 % allowed, `map_house`
+  0.288 % of 0.5 %) and the engine's `headless::the_example_draws_without_a_window` (`house.png`
+  0.078 % of 0.5 %, the minimap 2.263 % of 5 %) all pass with `RUSTPG_ALLOW_SOFTWARE=1
+  RUSTPG_GPU_TESTS=1`.
+- **Windows binaries under Wine 11.23** (cross-built in a throwaway `debian:trixie` container with
+  `gcc-mingw-w64-x86-64`, the host's 1.100.1 toolchain mounted read only and the crates vendored with
+  `cargo vendor`, so the container needs no network but for `apt`; release, 5 min 32 s; a scratch
+  `WINEPREFIX` made with `WINEDLLOVERRIDES="mscoree,mshtml="`, without it `wineboot` waited on its
+  Mono prompt for six minutes): `scripts/ci/package-smoke.sh` with wrapper scripts that start the
+  exes passes all ten checks (the game's title, a clean exit, a map and its picture; the editor's
+  agent server and its off screen picture of the village, its window opening the village, a clean
+  exit). wgpu took Wine's Vulkan on the NVIDIA card, not DirectX 12 (`[gfx] NVIDIA GeForce RTX 4060
+  (Vulkan, DiscreteGpu …)`), so DirectX 12 is still unchecked. The village square at night drew its
+  lit windows and lamps; frames 1.3 ms at the title and 4.6 ms in the village at night (through
+  XWayland), the first frame 430 ms, the game made in 836 ms.
+- **The exports of the Publishing page**, run: the Linux folder's game and the AppImage (also
+  without `--appimage-extract-and-run`) reach the title and the village in 0.57 to 0.59 s, the Windows
+  export under Wine in 0.89 s; the web export in the browser (above). The macOS export is refused
+  before it starts, in a sentence that names the missing `rustpg-game-macos` and where it goes (the
+  pre-flight's `stop`), as designed without a Mac runner; no macOS app was made or run.
+- **Props that exist only in the starter library** (the ice block, the small and the round cactus,
+  the candle ledge, the frozen bush, the snowman, the snowy rock, the desert rock, bog mushrooms, the
+  swamp log and stump, a skull pile, an animal skull, rubble, the wall lantern, the small and the tall
+  snowy pine, dune grass, tumbleweed, reeds, lily pads, the broken, the stone and the sandstone pillar,
+  a cobweb, the dead tree, the snow drift: 27 of them) in a project made with `project new`, added
+  through the Library tab's words, placed with `map.place`, the map's lighting set to *Outdoor*
+  (`map.settings /lighting/mode Outdoor`) and the calendar plugin added (a project made with
+  `project new` has neither, so it stays bright at every hour): all 27 draw, by day and at 23:00,
+  at 0.6 to 0.7 ms a frame. At night the wall lantern lights its patch of grass; the candle ledge's
+  three candles stay grey and unlit (their flames show by day): its glow is not marked
+  (`mark_glow.py`), still open.
+- Model sheets of the troll, the ogre and the cow (`model_sheet`, release, GPU): all three load and
+  play walk, idle, attack and hurt. None of them stands on a map of the example, so they were not
+  seen in a running game.
 
 Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
 only Vulkan device is lavapipe, without `RUSTPG_ALLOW_SOFTWARE` (an Arch Linux container):

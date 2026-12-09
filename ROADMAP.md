@@ -588,6 +588,9 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     16,000), but the playable heads and their hair (the Meshy busts, 7,000 to 11,000 each, not rebuilt)
     now carry most of a figure, so the proposal is **not dropped**: a lighter mesh of the heads and
     their hair is what would still pay.
+    *Measured again 2026-12-09 (release, three runs):* lavapipe 37 to 48 ms on the square (216,707 triangles),
+    18 ms in the house, 71 ms in the forest's fight; the web game on SwiftShader 112 to 227 ms; four fifths of
+    a software frame is the grade pass waiting for the renderer (`architecture.md` *Known gaps*).
     *Proposal, not decided: lighter figure meshes.* The kit's figures are about 32,000 triangles
     each (the square's 10 figures are 320,000 of its 377,000). The kit's smoothing
     (`scripts/art/kit/smooth.py`) writes a second mesh of about an eighth (some 4,000 triangles)
@@ -602,6 +605,13 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     can't: a Windows machine with a card, the user's hand test); the Windows editor; exports for
     Windows and macOS from the Publishing page; the library-only props in a running game;
     `mcp_build`'s job given to a model that knows nothing of the project.
+    *Run on 2026-12-09* (`feature/weak-spots-runs`; numbers and what was seen in `Documentation/architecture.md`
+    §8, *Known gaps*, *Checked on 2026-12-09*): the web game (title, village, a walk, day and night; no fight
+    reached: no console there), lavapipe (the game and the kept pictures, all pass), the Windows game and editor
+    under Wine (the package smoke passes; on Wine's Vulkan, so not DirectX 12), the exports of the Publishing
+    page for Linux (AppImage and folder), Windows (under Wine) and the web run, macOS refused plainly without a
+    runner, 27 library-only props by day and at night (found: the candle ledge has no glow at night). Still
+    never run: DirectX 12, macOS, a real Windows machine, `mcp_build`'s job by a model that knows nothing.
   - **The world map's unplayed paths:** read the play test `world_paths` against this list and
     add what is missing: an encounter by plain chance (a fixed seed), a route event as a common
     event and by chance, `journey_turn_back`, turning back with a vehicle, the seats and load

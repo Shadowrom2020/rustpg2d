@@ -637,6 +637,16 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   `shots::a_shot_turned_by_shield_flies_past` made deterministic; the autoplay console's `place` finding a
   character by its definition's id; the editor's `kit_build` tool no longer breaking off after five minutes
   (and `apply.py` saying so plainly on an empty reply).
+  Added with the user's word on 2026-12-09 ("1. yes … 11. fix"): the bestiary's sketches in
+  `render/sketch.rs` (faces get their lines, tiny creatures fill more of the frame, striped textures no
+  longer drawn as colour stripes); and the engine faults found on the way, each looked into first and
+  mended the smallest way: a project made with `project new` never getting night, `--lang ja` falling
+  back to English on the example, a dragonborn's ancestry colour recolouring the clothing, the software
+  renderers' speed (the grade pass). Content of the same day: trees as models (pine and reeds; the oak
+  another round; the herb bush stays a picture), cows on the farm, the grips of crossbows and rods, a look
+  at the intro cutscene that never ended in a scripted run. Hezrou, Nalfeshnee and the ogre zombie keep
+  `brute` until the user supplies models; heads and hair stay as they are; the manual's pictures and the
+  README banner are retaken once, at the end of 0.41.0.
 
   **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*

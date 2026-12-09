@@ -449,8 +449,8 @@
         detail: "materials/painted/water_ripples.png",
         detail_size: 3.0,
         water: Some((
-            deep: (16, 46, 30),
-            shallow: (44, 86, 50),
+            deep: (26, 82, 104),
+            shallow: (92, 146, 150),
             clearness: 18.0,
             flow: 50.0,
             foam: 0.25,

@@ -77528,4 +77528,52 @@
             ],
         )),
     ),
+    (
+        id: "rubble_3d",
+        name: "Rubble (3D)",
+        file: "models/rubble_3d.glb",
+        height: 18.1,
+    ),
+    (
+        id: "mine_mouth_3d",
+        name: "Mine mouth in rock (3D)",
+        file: "models/mine_mouth_3d.glb",
+        height: 72.1,
+    ),
+    (
+        id: "mountain_foot_low_3d",
+        name: "Mountain foot (low) (3D)",
+        file: "models/mountain_foot_low_3d.glb",
+        height: 42.8,
+    ),
+    (
+        id: "mountain_foot_mid_3d",
+        name: "Mountain foot (middle) (3D)",
+        file: "models/mountain_foot_mid_3d.glb",
+        height: 64.9,
+    ),
+    (
+        id: "mountain_foot_high_3d",
+        name: "Mountain foot (high) (3D)",
+        file: "models/mountain_foot_high_3d.glb",
+        height: 98.7,
+    ),
+    (
+        id: "mine_rails_3d",
+        name: "Rail stub (3D)",
+        file: "models/mine_rails_3d.glb",
+        height: 7.3,
+    ),
+    (
+        id: "ore_cart_3d",
+        name: "Ore cart (3D)",
+        file: "models/ore_cart_3d.glb",
+        height: 19.2,
+    ),
+    (
+        id: "wall_lantern_3d",
+        name: "Wall lantern (3D)",
+        file: "models/wall_lantern_3d.glb",
+        height: 30.3,
+    ),
 ]

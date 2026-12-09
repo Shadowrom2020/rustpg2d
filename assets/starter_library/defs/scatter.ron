@@ -190,4 +190,17 @@
         flip: true,
         layer: Sorted,
     ),
+    (
+        id: "mountain_foot_bits",
+        name: "Mountain foot bits",
+        props: [
+            ("small_rock", 3),
+            ("rubble", 2),
+            ("boulder", 1),
+        ],
+        density: 0.16,
+        spacing: 26.0,
+        flip: true,
+        layer: Sorted,
+    ),
 ]

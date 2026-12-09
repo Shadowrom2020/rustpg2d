@@ -1028,7 +1028,7 @@ picture twice as large) into a picture of its own laid over the screen; the came
 view's own projection (`view_matrix`), so a mesh lands where a picture of it would. The ground is part
 of the scene (`ground`: its chunks with their materials and edges, the 2D ground's own shader
 functions), and what lies flat on it (flat decorations, ground patches, the fish) goes into a picture
-the screen's size (`flats_begin`) laid into the terrain. What is marked on the ground (a fight's
+the screen's size (`flats_begin`) laid into the terrain. A prop drawn from a model while the flats are drawn (the map's *Flat* layer, a flat prop) is no picture: `Assets::draw_prop` hands it to `scene3d::lying`, and `begin` takes it into the scene as a mesh lying on the ground (`lying_matrix`: turned about its box's middle so its thinnest measure is upright, pressed to `LYING_HEIGHT`, 0.6 px; lit as the ground faces the sky, `vs_main`'s `extra.z` −1; casting no shadow, and left out of what pushes cards forward). What is marked on the ground (a fight's
 tiles, zones, traps, the editor's tools) is drawn after the scene, over everything. The depth buffer
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
@@ -1268,6 +1268,7 @@ triangles clipped to each slice. A pose's frame is the model's standard frame gr
 sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the standard frame inside
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
+**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). For buildings that work is done at the start instead (0.40, *The weak spots that remain*): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`) side by side on the loading threads; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (a first cold run 385; these with the change's first version, which held the full levels), and on a busier machine 332 to 338 before against 210 to 211 with the version kept; the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) are still made when first drawn: their levels would be held as long as a model is, for every model loaded.
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
 `@lying:<item>` made from the item's mesh when it is first drawn, a live pose in the scene casting
 the sun's shadow, with a faint contact patch (`Assets::draw_item`, `draw_item_contact`, `item_rect`:
@@ -2420,13 +2421,8 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
   time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
-  their definitions (their textures in the first frame, below), not shared either.
-- The first frame on the square takes 270 to 280 ms (release, 2026-12-06; 250 to 280 with 0.38's
-  drawing): the buildings' textures are made then. The atlases of 8x pictures rendered as poses,
-  which stalled 0.37's first sight of the village (1.2 to 1.5 s in a debug build), left with
-  `3d-cleanup`; the first frame was not measured again in a debug build. Proposed and not made:
-  the buildings' texture images made on the loading thread, handed to the main thread as the
-  models' are.
+  their definitions (their textures' levels made side by side at the start, `Levels`), not shared
+  either.
 - The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of

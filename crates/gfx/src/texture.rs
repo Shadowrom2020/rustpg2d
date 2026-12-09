@@ -180,6 +180,25 @@ impl Image {
         }
     }
 
+    /// How many levels [`Image::mip_chain`] makes of this picture when asked for `levels`.
+    pub fn mip_chain_len(&self, levels: u32) -> u32 {
+        let most = 32 - (self.width as u32).max(self.height as u32).max(1).leading_zeros();
+        levels.clamp(1, most)
+    }
+
+    /// The levels of a mipmapped texture of this picture, at most `levels` ([`Image::half`] each
+    /// after the first; no further than 1 x 1): what [`Texture2D::from_mips`] uploads. CPU work only,
+    /// for any thread.
+    pub fn mip_chain(&self, levels: u32) -> Vec<Image> {
+        let n = self.mip_chain_len(levels);
+        let mut chain = vec![self.clone()];
+        for _ in 1..n {
+            let next = chain[chain.len() - 1].half();
+            chain.push(next);
+        }
+        chain
+    }
+
     /// The picture at half its size (rounded down, as a texture's next mipmap level), each pixel
     /// the mean of the two by two it covers, colours weighed by their alpha (a clear pixel's
     /// colour doesn't darken its neighbours).
@@ -338,16 +357,19 @@ impl Texture2D {
     /// filtered texture then blends the levels nearest the size it is drawn at instead of skipping
     /// pixels (no shimmer). A third more memory; [`Texture2D::update`] only changes the first level.
     pub fn from_image_mipmapped(image: &Image, levels: u32) -> Texture2D {
+        let chain = image.mip_chain(levels);
+        Texture2D::from_mips(image, &chain[1..])
+    }
+
+    /// A texture filtered linearly whose first level is `first` and whose further levels are
+    /// `rest` (each half the last: the tail of [`Image::mip_chain`], which any thread may make);
+    /// only the upload is done here.
+    pub fn from_mips(first: &Image, rest: &[Image]) -> Texture2D {
         let ctx = get_context();
-        let (w, h) = (image.width as u32, image.height as u32);
-        let most = 32 - w.max(h).max(1).leading_zeros();
-        let n = levels.clamp(1, most);
-        let t = Texture2D::create_with(&ctx.gpu, w, h, false, FilterMode::Linear, n);
-        t.write_level(&ctx.gpu, 0, 0, 0, w, h, &image.bytes);
-        let mut level = image.clone();
-        for k in 1..n {
-            level = level.half();
-            t.write_level(&ctx.gpu, k, 0, 0, level.width as u32, level.height as u32, &level.bytes);
+        let (w, h) = (first.width as u32, first.height as u32);
+        let t = Texture2D::create_with(&ctx.gpu, w, h, false, FilterMode::Linear, 1 + rest.len() as u32);
+        for (k, level) in std::iter::once(first).chain(rest).enumerate() {
+            t.write_level(&ctx.gpu, k as u32, 0, 0, level.width as u32, level.height as u32, &level.bytes);
         }
         t
     }
@@ -753,6 +775,21 @@ pub fn set_default_filter_mode(filter: FilterMode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A mipmap chain halves down to the levels asked for, no further than 1 x 1, each level the
+    /// last one's half.
+    #[test]
+    fn a_mip_chain_halves_each_level() {
+        let img = Image { bytes: (0..8 * 4 * 4).map(|i| (i * 7 % 251) as u8).collect(), width: 8, height: 4 };
+        let chain = img.mip_chain(6);
+        assert_eq!(chain.iter().map(|l| (l.width, l.height)).collect::<Vec<_>>(), [(8, 4), (4, 2), (2, 1), (1, 1)]);
+        assert_eq!(img.mip_chain_len(6), 4);
+        assert_eq!(img.mip_chain(2).len(), 2);
+        assert_eq!(chain[0].bytes, img.bytes);
+        for k in 1..chain.len() {
+            assert_eq!(chain[k].bytes, chain[k - 1].half().bytes);
+        }
+    }
 
     /// Bleeding as it is defined: every pass walks the whole picture, and a clear pixel beside
     /// coloured ones takes their mean.

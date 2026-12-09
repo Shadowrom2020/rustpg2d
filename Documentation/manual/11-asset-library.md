@@ -51,11 +51,11 @@ three pictures each, as three props: `plaster_panel_thin`, `plaster_panel_thin_b
 doors, rugs and carpet runners and the windows put on walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
 pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
 pixels a world pixel, as large in the world as before; the props that were such pictures until
-0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,
-ropes, tombstones and grave crosses, the blue door, the dungeon torch) are **3D
-models made from those pictures**, painted with them as the view saw them, their icons rendered
-from the models (the wooden, arched and dungeon doors and the cave entrance stay pictures: they lie
-flat on the floor at exits, as decorations in the *Flat* layer, which shows pictures only); the
+0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever
+(its knob red when off, green when on), ropes, tombstones and grave crosses, the doors, the cave
+entrance, the dungeon torch) are **3D models made from those pictures**, painted with them as the view saw them, their icons rendered
+from the models (the wooden, arched and dungeon doors and the cave entrance lie flat on the floor
+at exits, as decorations in the *Flat* layer: since 0.40 their models lie there on their backs); the
 rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
 the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
 scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the

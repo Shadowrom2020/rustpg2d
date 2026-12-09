@@ -506,7 +506,9 @@ impl Assets {
     /// Draws prop `p` in state `state` facing `facing` (props that turn: a 3D model) standing at
     /// `feet` (the hitbox's bottom middle), mirrored when `flip`; `frame` frames further into its
     /// sheet (pictures). A model stands on the middle of its hitbox: drawn through an upright
-    /// camera at `feet`, that ground offset goes where the isometric view shows it. False when
+    /// camera at `feet`, that ground offset goes where the isometric view shows it; drawn while the
+    /// flats are ([`scene3d::flats_begin`]: the map's *Flat* layer, flat props) it lies there
+    /// ([`scene3d::lying`]). False when
     /// nothing could be drawn (a model not rendered yet, a missing sheet).
     #[allow(clippy::too_many_arguments)]
     pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
@@ -519,6 +521,12 @@ impl Assets {
             // In the scene: the model itself, standing where its picture would.
             if scene3d::capturing() && gl_current_material().is_none() {
                 scene3d::prop(&model, feet + off, model::facing_yaw(facing), flip, tint);
+                return true;
+            }
+            // On the ground (the map's Flat layer, a flat prop): the model lying there, under
+            // everything standing.
+            if scene3d::in_flats() && gl_current_material().is_none() {
+                scene3d::lying(&model, feet + off, model::facing_yaw(facing), flip, tint);
                 return true;
             }
             let Some(cell) = self.models.pose(db, &req) else { return false };

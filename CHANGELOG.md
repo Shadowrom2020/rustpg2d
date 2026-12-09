@@ -71,6 +71,16 @@ own, both are released as 0.40.0.
   their walls, the windows' glow, a torch, the wares on the stalls) cast none from the sun either
   and get no soft patch where they stand; their meshes, blocks and pictures are left out of the
   shadow map.
+- **The first frame on a map with buildings is quicker:** the buildings' textures (bled, with their
+  mipmap levels) are made side by side while the game loads instead of in the first frame that shows
+  them, which only uploads them: the first frame on the village square took 249 to 259 ms and takes
+  about 160 (release; on a busier machine 332 to 338 against 210 to 211; loading the buildings takes
+  about 35 to 50 ms longer, side by side).
+- **Props on the ground drawn from their models:** a prop with a 3D model placed in a map's *Flat*
+  layer (*On the ground*), or one that *lies flat on the ground*, is drawn from its model lying on
+  the ground under everyone: laid on its thinnest side (an upright door on its back), pressed flat
+  and lit as the ground; it casts no shadow. Before, the *Flat* layer showed pictures only and such
+  a prop showed nothing. Props drawn as pictures are drawn as before.
 - **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
   everything (drawn again only when something moved or the sun stepped); by night the moon's faint
   one, with the night's light as today; lamps light the faces turned to them; something faded over
@@ -479,6 +489,15 @@ own, both are released as 0.40.0.
 - **Tomas fishes at the pond:** his 17:30 stop stood on the pond's water (65,45), which no one can walk
   to, so he fished on the village square where he was; it is on the bank just above it (65,44), facing
   the water.
+- **The exits' doors and the cave entrance are models again** (also in the starter library): the
+  wooden, arched and dungeon doors and the cave entrance, laid in the *Flat* layer where an exit is,
+  lie there as their models (on their backs) instead of as pictures; their models and icons as before
+  they became pictures again.
+- **The lever's states apart:** the lever's knob is red when it is off and green when it is on (its
+  model, picture and the source picture in `scripts/art/props/pictures/`), also in the starter library;
+  at the game's size the knob leaning left or right alone was hard to tell apart.
+- **The forge's fire only glows:** its glow is marked by a stricter rule (`mark_glow.py`'s `MARKED`),
+  so no orange specks on its stones light up; also in the starter library.
 
 ### Starter library
 - **The painted variants and the ripples in use:** the natural ground materials have their painted
@@ -528,6 +547,11 @@ own, both are released as 0.40.0.
   leaves) and **Young Dead Tree**, each with a stump (a cut face with rings) and its German name. The
   *Forest* scatter set brings them all (the old trees about 40 %, the variants 40 %, the new species 20 %,
   the autumn oak and the dead trees rare), and a new *Grove* set brushes light birch woods.
+- **The ice block and the small cactus read as before:** their models' textures are graded so that at
+  the game's size the ice shows its white cracks and the light inside (it looked like blue stone) and
+  the cactus its lighter green (it was darker than its picture); `scripts/art/props/retexture.py`. The
+  frozen bush stays as it is: its model reads better than its old picture.
+- **The candle ledge's flames glow, not its wax:** its glow is marked from the flames only.
 
 ### The engine is renamed R(ust)PG
 - **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no

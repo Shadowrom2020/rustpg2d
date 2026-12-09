@@ -113,6 +113,10 @@ own, both are released as 0.40.0.
   built-in language). The example's intro is over in about four seconds with Space held. `status` prints
   `fast=on|off` beside `cutscene=`. The black bars no longer flicker by a pixel once they are in (they
   overshot and came back each frame).
+- **A cut-scene no longer waits for characters that never move:** a walk's wait counted the targets of every
+  character on the map, also of one switched off or indoors on its schedule, which never walks and so never
+  arrives: such a stale target held the scene for ever. Only characters that really walk count now (the same
+  rule the frame's movement uses). Play test `cutscene_wait`.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

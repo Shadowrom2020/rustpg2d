@@ -125,6 +125,38 @@ def B(gx, gy, h=0.0):
     return (gx, -gy, h)
 
 
+def clip_cells(pts, uvs, wrap_v=True):
+    """Cuts a face (3D points with texture coordinates) at whole texture coordinates, each piece's coordinates moved
+    into 0..1: the game samples a model's texture clamped to its edge (it doesn't repeat), so a face whose
+    coordinates ran past 1 would smear the texture's last row instead of repeating it. Returns [(pts, uvs)]."""
+    def clip(poly, axis, value, keep_above):
+        out = []
+        for i in range(len(poly)):
+            p, q = poly[i], poly[(i + 1) % len(poly)]
+            pin = (p[1][axis] >= value) if keep_above else (p[1][axis] <= value)
+            qin = (q[1][axis] >= value) if keep_above else (q[1][axis] <= value)
+            if pin:
+                out.append(p)
+            if pin != qin:
+                t = (value - p[1][axis]) / (q[1][axis] - p[1][axis])
+                out.append((tuple(p[0][k] + (q[0][k] - p[0][k]) * t for k in range(3)), tuple(p[1][k] + (q[1][k] - p[1][k]) * t for k in range(2))))
+        return out
+    poly = list(zip(pts, uvs))
+    us, vs = [uv[0] for uv in uvs], [uv[1] for uv in uvs]
+    eps = 1e-6
+    cells_u = range(math.floor(min(us) + eps), max(math.ceil(max(us) - eps), math.floor(min(us) + eps) + 1))
+    cells_v = range(math.floor(min(vs) + eps), max(math.ceil(max(vs) - eps), math.floor(min(vs) + eps) + 1)) if wrap_v else [0]
+    pieces = []
+    for ku in cells_u:
+        for kv in cells_v:
+            piece = clip(clip(poly, 0, ku, True), 0, ku + 1, False)
+            if wrap_v and piece:
+                piece = clip(clip(piece, 1, kv, True), 1, kv + 1, False)
+            if len(piece) >= 3:
+                pieces.append(([p for p, _ in piece], [(uv[0] - ku, uv[1] - (kv if wrap_v else 0)) for _, uv in piece]))
+    return pieces
+
+
 class Builder:
     """Faces gathered into one mesh, each with uvs into a region of the atlas: u runs along (texels, repeating),
     v across within the region."""
@@ -139,18 +171,17 @@ class Builder:
         it by its normal)."""
         r0, n = region
         off = rnd() * 300.0
-        verts = [self.bm.verts.new(B(*p)) for p in pts]
-        f = self.bm.faces.new(verts)
-        for loop, (a, c) in zip(f.loops, uvs):
-            u = (off + a * TEX) / ATLAS
-            row = r0 + 0.5 + min(max(c * TEX, 0.0), n - 1.0)
-            loop[self.uv].uv = (u, 1.0 - row / ATLAS)
-        if out is not None:
-            f.normal_update()
-            o = B(*out)
-            if f.normal.x * o[0] + f.normal.y * o[1] + f.normal.z * o[2] < 0:
-                f.normal_flip()
-        return f
+        coords = [((off + a * TEX) / ATLAS, 1.0 - (r0 + 0.5 + min(max(c * TEX, 0.0), n - 1.0)) / ATLAS) for a, c in uvs]
+        for piece, cs in clip_cells(pts, coords, wrap_v=False):
+            verts = [self.bm.verts.new(B(*p)) for p in piece]
+            f = self.bm.faces.new(verts)
+            for loop, uv in zip(f.loops, cs):
+                loop[self.uv].uv = uv
+            if out is not None:
+                f.normal_update()
+                o = B(*out)
+                if f.normal.x * o[0] + f.normal.y * o[1] + f.normal.z * o[2] < 0:
+                    f.normal_flip()
 
     def box(self, lo, hi, region, grain="x"):
         """An axis-aligned box from lo to hi (game coordinates), its texture's grain along `grain`."""

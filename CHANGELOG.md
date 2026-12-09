@@ -50,7 +50,8 @@ own, both are released as 0.40.0.
 - **The first frame on a map with buildings is quicker:** the buildings' textures (bled, with their
   mipmap levels) are made side by side while the game loads instead of in the first frame that shows
   them, which only uploads them: the first frame on the village square took 249 to 259 ms and takes
-  160 to 163 (release; loading the buildings takes 33 to 50 ms longer, side by side).
+  about 160 (release; on a busier machine 332 to 338 against 210 to 211; loading the buildings takes
+  about 35 to 50 ms longer, side by side).
 - **Props on the ground drawn from their models:** a prop with a 3D model placed in a map's *Flat*
   layer (*On the ground*), or one that *lies flat on the ground*, is drawn from its model lying on
   the ground under everyone: laid on its thinnest side (an upright door on its back), pressed flat

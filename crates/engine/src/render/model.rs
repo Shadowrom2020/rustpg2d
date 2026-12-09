@@ -1401,10 +1401,12 @@ impl Models {
     /// front from the viewer toward the right), seen `elevation` degrees from above, scaled to fit
     /// `fit` image pixels (`pad` pixels of clear room on every side included) by what it draws,
     /// what it holds and wears counted, at most `max_scale` image pixels per world pixel (the
-    /// game draws it at one, times its look's size). Rendered now and read back from the GPU:
-    /// make it once and keep what is made from it.
+    /// game draws it at one, times its look's size); when that keeps it smaller than fitted, it is
+    /// drawn at `least + (1 - least) * allowed / fitted` of the fitted size instead, so every pose
+    /// fills at least `least` of the room and a smaller one still looks smaller. Rendered now and read back from the GPU: make it
+    /// once and keep what is made from it.
     #[allow(clippy::too_many_arguments)]
-    pub fn still(&self, db: &Database, req: &PoseReq, yaw: &dyn Fn(Vec3) -> f32, elevation: f32, fit: Vec2, max_scale: f32, pad: u32) -> Option<Still> {
+    pub fn still(&self, db: &Database, req: &PoseReq, yaw: &dyn Fn(Vec3) -> f32, elevation: f32, fit: Vec2, max_scale: f32, least: f32, pad: u32) -> Option<Still> {
         let look = self.look_of(req.look);
         let req = &PoseReq { look: &look, ..*req };
         let l = self.get(&req.look.model)?;
@@ -1428,8 +1430,13 @@ impl Models {
         }
         let size = (hi - lo).truncate().max(Vec2::splat(1e-4));
         let room = fit - Vec2::splat(2.0 * pad as f32 + 1.0);
-        // Image pixels per model unit: fitted, and no more than `max_scale` per world pixel.
-        let k = (room.x / size.x).min(room.y / size.y).min(max_scale * l.ppu / PX).max(1e-3);
+        // Image pixels per model unit: fitted, and no more than `max_scale` per world pixel, unless
+        // that is less than `least` of fitted (then between the two: a rat fills more of the
+        // frame, a bat a little less).
+        let fitted = (room.x / size.x).min(room.y / size.y);
+        let most = max_scale * l.ppu / PX;
+        let least = least.clamp(0.0, 1.0);
+        let k = if most < fitted { fitted * (least + (1.0 - least) * most / fitted) } else { fitted }.max(1e-3);
         let (w, h) = ((size.x * k).ceil() as u32 + 2 * pad, (size.y * k).ceil() as u32 + 2 * pad);
         // The camera looks at the middle of the bounds, from just in front of the nearest point.
         let mid = (lo + hi) / 2.0;

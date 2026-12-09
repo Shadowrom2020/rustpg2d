@@ -70,6 +70,13 @@ own, both are released as 0.40.0.
   each candle, which glows in its colour, the wax glows faintly warm (`mark_glow.py`'s new `--wax`, kept in its
   table) and the prop lights its surroundings like the candle stand (a flickering light of radius 2.5). Library
   content.
+- **The bestiary's ink sketches** draw faces, small creatures larger and patterned hides as forms: the small
+  dark marks of a face (eyes, brows, a mouth, nostrils, darker than both sides of them) get their lines, also
+  near the outline, where a face of a few pixels used to come out blank; the steps of a striped or mottled
+  texture (the troll's, the ogre's, the cow's, a tiger's stripes) no longer draw lines, spots or patches of
+  hatching (a colour line or a mark counts only where the colours round it are smooth and such lines don't
+  crowd; dark colours shade by whole areas); a creature that five times its size leaves small (a bat, an imp,
+  a spider) fills at least about 60 % of the frame, a smaller one still a little less.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

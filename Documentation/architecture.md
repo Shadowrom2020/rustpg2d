@@ -1268,6 +1268,7 @@ triangles clipped to each slice. A pose's frame is the model's standard frame gr
 sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the standard frame inside
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
+**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). For buildings that work is done at the start instead (0.40, *The weak spots that remain*): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`) side by side on the loading threads; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (on a busier machine 332 to 421 against 210 to 232); the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) are still made when first drawn: their levels would be held as long as a model is, for every model loaded.
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
 `@lying:<item>` made from the item's mesh when it is first drawn, a live pose in the scene casting
 the sun's shadow, with a faint contact patch (`Assets::draw_item`, `draw_item_contact`, `item_rect`:
@@ -2420,13 +2421,8 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
   time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
-  their definitions (their textures in the first frame, below), not shared either.
-- The first frame on the square takes 270 to 280 ms (release, 2026-12-06; 250 to 280 with 0.38's
-  drawing): the buildings' textures are made then. The atlases of 8x pictures rendered as poses,
-  which stalled 0.37's first sight of the village (1.2 to 1.5 s in a debug build), left with
-  `3d-cleanup`; the first frame was not measured again in a debug build. Proposed and not made:
-  the buildings' texture images made on the loading thread, handed to the main thread as the
-  models' are.
+  their definitions (their textures' levels made side by side at the start, `Levels`), not shared
+  either.
 - The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
   faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
   in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of

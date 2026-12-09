@@ -76869,4 +76869,32 @@
         file: "models/autumn_oak_stump_3d.glb",
         height: 14.2,
     ),
+    (
+        id: "door_room_3d",
+        name: "Door (3D)",
+        file: "models/door_room_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
+    (
+        id: "door_room_open_3d",
+        name: "Door, open (3D)",
+        file: "models/door_room_open_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
+    (
+        id: "door_front_3d",
+        name: "Front Door (3D)",
+        file: "models/door_front_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
+    (
+        id: "door_front_open_3d",
+        name: "Front Door, open (3D)",
+        file: "models/door_front_open_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
 ]

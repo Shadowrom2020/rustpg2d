@@ -163,7 +163,7 @@ structures in your own games.
 | **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character, a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
 | **Players make their own character** | Ticked, a new game starts in the character creator (name, look, race, class, abilities). Off at first: the game starts with the hero as you made it. |
 | **The hero** | *Chosen by the player* (in the creator; without it the hero is male), *Always male* or *Always female*. A female hero made with the basics has the heroine's figure and is called *Heroine*. |
-| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. |
+| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. It lies outdoors: day and night come with the clock (its *Lighting* in the map's settings; a new map you make later is always bright until you choose). |
 
 **Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. All of
 these can be changed later, with the rest of what a game is (the inventory's

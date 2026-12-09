@@ -77,6 +77,9 @@ own, both are released as 0.40.0.
   hatching (a colour line or a mark counts only where the colours round it are smooth and such lines don't
   crowd; dark colours shade by whole areas); a creature that five times its size leaves small (a bat, an imp,
   a spider) fills at least about 60 % of the frame, a smaller one still a little less.
+- **A new project has day and night:** its first map, `start`, is made outdoors (*Lighting: Outdoor*) instead of
+  always bright, so the night falls there as in the example (the home screen's new game, `project new` /
+  `project empty`, the agents' `create_project`).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

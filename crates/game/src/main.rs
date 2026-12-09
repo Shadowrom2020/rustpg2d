@@ -37,6 +37,26 @@ fn default_root() -> (PathBuf, bool) {
     }
 }
 
+/// The game's usage (`--help`).
+const USAGE: &str = "usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]\n       rustpg-game --help | --version | --engine-build";
+
+/// What `--help` / `-h` (the usage) and `--version` / `-V` print; None for any other start.
+fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            // (A value that happens to look like one is a value.)
+            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" => {
+                args.next();
+            }
+            "-h" | "--help" => return Some(USAGE.to_string()),
+            "-V" | "--version" => return Some(format!("rustpg-game {}", env!("CARGO_PKG_VERSION"))),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The project folder given on the command line, if any.
 fn root_arg() -> Option<PathBuf> {
     let mut args = std::env::args().skip(1);
@@ -74,10 +94,6 @@ fn parse_args() -> Result<(PathBuf, StartOptions)> {
                 let (x, y) = v.split_once(',').context("--pos expects X,Y")?;
                 start.pos = Some(vec2(x.trim().parse()?, y.trim().parse()?));
             }
-            "-h" | "--help" => {
-                println!("usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]");
-                std::process::exit(0);
-            }
             s if s.starts_with('-') => bail!("unknown option {s}"),
             s => root = PathBuf::from(s),
         }
@@ -103,6 +119,11 @@ fn window_conf() -> gfx::conf::Conf {
     rustpg_engine::desktop::startup("The game");
     if std::env::args().any(|a| a == "--engine-build") {
         println!("{}", rustpg_engine::ENGINE_BUILD);
+        std::process::exit(0);
+    }
+    // `--help` / `--version`: said before anything is read or a window opens.
+    if let Some(text) = help_or_version(std::env::args().skip(1)) {
+        println!("{text}");
         std::process::exit(0);
     }
     // The window is titled with the game's name.
@@ -819,5 +840,17 @@ mod tests {
         assert!(!taps(&["wait".into(), "1".into()]) && !taps(&["hold".into(), "right".into()]));
         // `press KEY now` goes during the fade.
         assert!(!taps(&["press".into(), "f5".into(), "now".into()]));
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    #[test]
+    fn help_and_version_are_said_before_anything_opens() {
+        let said = |args: &[&str]| super::help_or_version(args.iter().map(|a| a.to_string()));
+        assert_eq!(said(&["--help"]).as_deref(), Some(super::USAGE));
+        assert_eq!(said(&["game", "-h"]).as_deref(), Some(super::USAGE));
+        assert_eq!(said(&["--version"]), Some(format!("rustpg-game {}", env!("CARGO_PKG_VERSION"))));
+        assert_eq!(said(&["game", "--map", "village"]), None);
     }
 }

@@ -257,6 +257,14 @@ pub struct Activity {
     /// The tool it works with (the fishing line comes from it); "" = none.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tool: String,
+    /// The animation it plays at work ("" = its kind's: "craft", "farm"…), e.g. "knead": its
+    /// model's clip of that name, else the kind's.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub anim: String,
+    /// What it works at: the name of a prop on its map ("" = nothing). It stands at that prop's
+    /// work spot facing it (the prop's *Work spot*); a prop without one changes nothing.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub at: String,
 }
 
 /// What a character is seen doing (`Activity`).
@@ -270,10 +278,13 @@ pub enum ActivityKind {
     Mine,
     Sweep,
     Read,
+    /// Working without an effect of its own (kneading, grinding): plays the activity's own
+    /// animation, else stands at its work.
+    Work,
 }
 
 impl ActivityKind {
-    pub const ALL: [ActivityKind; 7] = [ActivityKind::Fish, ActivityKind::Farm, ActivityKind::Craft, ActivityKind::Chop, ActivityKind::Mine, ActivityKind::Sweep, ActivityKind::Read];
+    pub const ALL: [ActivityKind; 8] = [ActivityKind::Fish, ActivityKind::Farm, ActivityKind::Craft, ActivityKind::Chop, ActivityKind::Mine, ActivityKind::Sweep, ActivityKind::Read, ActivityKind::Work];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -284,6 +295,7 @@ impl ActivityKind {
             ActivityKind::Mine => "mine",
             ActivityKind::Sweep => "sweep",
             ActivityKind::Read => "read",
+            ActivityKind::Work => "work",
         }
     }
 
@@ -296,6 +308,7 @@ impl ActivityKind {
             ActivityKind::Mine => "Mining",
             ActivityKind::Sweep => "Sweeping",
             ActivityKind::Read => "Reading",
+            ActivityKind::Work => "Working (its own animation, no effect)",
         }
     }
 }

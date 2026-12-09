@@ -1062,6 +1062,11 @@ fn main() -> std::process::ExitCode {
     rustpg_engine::perf::start();
     // (Windows: output to the console it was started from, a message box when it panics.)
     rustpg_engine::desktop::startup("The R(ust)PG editor");
+    // `--help` / `--version`: said, and nothing opened or read (no settings, no library).
+    if let Some(text) = help_or_version(std::env::args().skip(1)) {
+        println!("{text}");
+        return std::process::ExitCode::SUCCESS;
+    }
     // Started in a checkout of R(ust)PG: the asset library is the starter library's folder.
     editor_core::repo_mode::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1077,6 +1082,24 @@ fn main() -> std::process::ExitCode {
         // (No graphics adapter, no display: said in a message box on Windows too.)
         Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e.to_string()),
     }
+}
+
+/// What `rustpg-editor --help` / `-h` (the usage) and `--version` / `-V` print; None for any other
+/// start.
+fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
+    for a in args {
+        match a.as_str() {
+            "-h" | "--help" => {
+                return Some(format!(
+                    "R(ust)PG Studio {}\n\nusage: rustpg-editor [PROJECT_DIR] [--map NAME [--spawn NAME]]\n       rustpg-editor --headless [PROJECT_DIR] [--mcp PORT] [--seconds N]\n       rustpg-editor --help | --version\n\nWithout a project: the example of the checkout it is started in (repository mode), else the home screen.\n--headless: no window; the agent server (MCP) on PORT works on the project. RUSTPG_STUDIO_SCRIPT drives the window for tests.",
+                    env!("CARGO_PKG_VERSION")
+                ))
+            }
+            "-V" | "--version" => return Some(format!("rustpg-editor {}", env!("CARGO_PKG_VERSION"))),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// R(ust)PG's emblem (a sword on a shield), the 0.35 editor's window icon too.
@@ -1228,5 +1251,18 @@ mod tests {
         }
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    #[test]
+    fn help_and_version_are_said_without_opening_anything() {
+        let said = |args: &[&str]| super::help_or_version(args.iter().map(|a| a.to_string()));
+        assert!(said(&["--help"]).is_some_and(|t| t.contains("usage: rustpg-editor") && t.contains("--headless")));
+        assert_eq!(said(&["some/project", "-h"]), said(&["--help"]));
+        assert_eq!(said(&["--version"]), Some(format!("rustpg-editor {}", env!("CARGO_PKG_VERSION"))));
+        assert_eq!(said(&["-V"]), said(&["--version"]));
+        assert_eq!(said(&["example_project", "--map", "village"]), None);
     }
 }

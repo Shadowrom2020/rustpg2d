@@ -611,7 +611,10 @@ after loading.
 The runner (`crates/game/src/main.rs`) is a future run by `gfx::window::run`: each turn it applies
 the autoplay script's step, calls `Game::frame` and ends with `next_frame().await`. `Game::frame` is
 `step(get_frame_time())` then `draw()`; `step(real)` runs
-`update(dt)` with `dt` = the frame time capped at 50 ms (variable step). A host that shows the game
+`update(dt)` with `dt` = the frame time capped at 50 ms (variable step); during a cut-scene a longer
+frame is played as up to four such steps (`runtime::frame_steps`), so a scene keeps real time down to
+5 frames a second, while play keeps one capped step (a slow frame slows the game, rather than jumping
+a fight's or a walker's movement). A host that shows the game
 itself calls `step` (several times a frame to fast-forward, with part of the time for slow motion)
 and `draw` on its own. `update` runs, in order:
 

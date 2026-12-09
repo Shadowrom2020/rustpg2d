@@ -43,10 +43,24 @@ pub const CLIP_CHOICES: [(&str, u32, &str, f32, Option<f32>); 11] = [
 
 impl Workspace {
     /// Compacts model file `rel` of the project in place (`model::compact`; kept when that fails
-    /// or isn't smaller) and returns its bytes.
+    /// or isn't smaller) and returns its bytes. A file with its mesh is mended first where that is
+    /// safe (`model::mend`: normals without a length, black or transparent space between the
+    /// texture's islands), said on the log.
     pub fn compact_file(&self, rel: &str, keep_mesh: bool) -> anyhow::Result<Vec<u8>> {
         let path = self.project.root.join(rel);
-        let bytes = std::fs::read(&path)?;
+        let mut bytes = std::fs::read(&path)?;
+        if keep_mesh {
+            match rustpg_engine::model::mend(&bytes) {
+                Ok((mended, said)) if !said.is_empty() => {
+                    eprintln!("[models] {rel} mended: {}", said.join("; "));
+                    std::fs::write(&path, &mended)?;
+                    rustpg_engine::render::shared::forget(&path);
+                    bytes = mended;
+                }
+                Ok(_) => {}
+                Err(e) => eprintln!("[models] {rel} not looked over for mending: {e:#}"),
+            }
+        }
         match rustpg_engine::model::compact(&bytes, keep_mesh) {
             Ok(small) if small.len() < bytes.len() => {
                 std::fs::write(&path, &small)?;

@@ -58,10 +58,14 @@ impl Workspace {
             return Checked { error: Some(why), ..Default::default() };
         };
         let piece = def.part.is_some();
-        let lines: Vec<(bool, String)> = lines.into_iter().map(|l| match l.strip_prefix("! ") {
+        let mut lines: Vec<(bool, String)> = lines.into_iter().map(|l| match l.strip_prefix("! ") {
             Some(p) => (true, p.to_string()),
             None => (false, l),
         }).collect();
+        // What an import mends (`model::mend`): found in the file, mended when it is imported again.
+        if let Ok((_, found)) = std::fs::read(self.project.root.join(&def.file)).map_err(anyhow::Error::from).and_then(|b| rustpg_engine::model::mend(&b)) {
+            lines.extend(found.into_iter().map(|f| (true, format!("{}: {f} when the file is imported again", def.file).replace("; that space holds", "; that space would hold").replace("; they take", "; they would take"))));
+        }
         let missing = if piece { Vec::new() } else { BASE.iter().filter(|a| def.clip_of(a).is_none_or(|c| !info.clips.iter().any(|k| k.0 == c.clip))).map(|a| a.to_string()).collect() };
         Checked { error: None, lines, clips: info.clips, rigged: info.rigged, piece, missing }
     }

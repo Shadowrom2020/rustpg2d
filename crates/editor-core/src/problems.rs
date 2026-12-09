@@ -645,6 +645,7 @@ impl Workspace {
         let mut out = Vec::new();
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
+        self.schedule_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
         self.script_problems(&mut out);
@@ -1065,6 +1066,16 @@ impl Workspace {
             for m in self.maps.iter().filter(|m| !reached.contains(*m)) {
                 out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {m}"), text: format!("can't be reached: no portal, transition, map edge, world map, trigger or script leads here from the start map {start}"), target: Target::Map(m.clone()) });
             }
+        }
+    }
+
+    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
+    /// to work at that isn't there, work at nothing.
+    fn schedule_problems(&self, out: &mut Vec<Problem>) {
+        let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
+        for i in crate::schedulecheck::check(&self.project.db, &maps) {
+            let severity = if i.error { Severity::Error } else { Severity::Warning };
+            out.push(Problem { severity, area: Area::Maps, place: format!("map {}: {}", i.map, i.who), text: i.text, target: Target::Entity(i.map.clone(), i.uid) });
         }
     }
 

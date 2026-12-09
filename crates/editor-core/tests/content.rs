@@ -267,3 +267,16 @@ fn every_piece_of_hair_takes_the_hair_colour() {
         eprintln!("{root}: {checked} pieces of hair take the hair colour");
     }
 }
+
+/// Everyone's day in the example can be walked: every schedule stop is reached, the furniture and
+/// the things worked at are there, and nobody works at thin air (`schedulecheck`, the lines
+/// Problems shows a creator for a project of their own).
+#[test]
+fn the_examples_schedules_can_be_walked() {
+    let p = Project::load(&repo().join("example_project")).expect("the example loads");
+    let maps: std::collections::BTreeMap<String, rustpg_engine::map::Map> = p.list_maps().into_iter().filter_map(|n| Some((n.clone(), p.load_map(&n).ok()?))).collect();
+    assert!(maps.len() > 20, "the example's maps are read");
+    let issues = rustpg_editor_core::schedulecheck::check(&p.db, &maps);
+    let lines: Vec<String> = issues.iter().map(|i| format!("{} on {} (#{}): {}", i.who, i.map, i.uid, i.text)).collect();
+    assert!(lines.is_empty(), "{} stops to mend:\n{}", lines.len(), lines.join("\n"));
+}

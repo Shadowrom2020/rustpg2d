@@ -16,6 +16,8 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
 - with `--used-creatures`, the creature models no character of the project uses are removed
   again, with `--used-items` the item models no item uses (a game carries what it shows; the
   asset library keeps them all);
+- the kit's pieces the build no longer makes (renamed or retired) are removed with their files when nothing
+  else of the project names them;
 - with `--gear-only`, the editor builds only the gear (seconds; the figures and creatures stay
   as they are);
 - with `--no-build`, the kit was built already (`--build-only` builds it and stops: `kit_build` answers when the build is
@@ -183,6 +185,33 @@ def give_wares(ed):
     print(f"{n} wares props written")
 
 
+def prune(ed, root):
+    """The kit's pieces the build no longer makes (renamed or retired: the build-named outfits the per-head ones replaced) go, with
+    their files, when nothing of the project names them any more (a project's own figure that wears one keeps it)."""
+    built = {os.path.basename(k)[:-4] for k in json.load(open(f"{HERE}/manifest.json"))["files"]}
+    old = sorted(f[:-4] for f in os.listdir(f"{root}/models") if f.startswith("kit_") and f.endswith(".glb") and f[:-4] not in built)
+    texts = []
+    for d, _, fs in os.walk(root):
+        if os.sep + "saves" in d or d.endswith(os.sep + "models"):
+            continue
+        texts += [(os.path.join(d, f), open(os.path.join(d, f), errors="replace").read()) for f in fs if f.endswith((".ron", ".rhai", ".json"))]
+    n = 0
+    for m in old:
+        # (Its own definition names it once.)
+        named = sum(t.count(f'"{m}"') for _, t in texts) - 1
+        if named > 0:
+            continue
+        try:
+            ed.call("delete_def", kind="models", id=m, force=True)
+        except SystemExit:
+            pass
+        path = f"{root}/models/{m}.glb"
+        if os.path.exists(path):
+            os.remove(path)
+        n += 1
+    print(f"removed {n} kit pieces the build no longer makes ({len(old) - n} still named, kept)")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
@@ -272,6 +301,8 @@ def main():
         for f in gone:
             os.remove(f"{root.group(1).strip()}/models/{f}.glb")
         print(f"removed {len(gone)} item model files no item uses")
+    if root:
+        prune(ed, root.group(1).strip())
     races = ed.call("list_defs", kind="races")
     for race, (m, f) in kit.RACE_BODIES.items():
         if re.search(rf"(?m)^\W*{race}\b", races):

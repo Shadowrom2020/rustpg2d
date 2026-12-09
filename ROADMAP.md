@@ -576,6 +576,16 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     flat drawn from a model too (the Flat layer draws pictures only: doors as exit markers,
     bones); the glow's thresholds per model looked at again where specks show (forge, hearth,
     the candle ledge's wax).
+    *Trees, after the pilot (the user, 2026-12-09: models for the pine and the reeds, another round
+    for the oak, the herb bush stays a picture):* **done** for the pines and the reeds: every pine
+    of the example and the starter library (big, young and small pines with all their shapes, the
+    two snowy pines) and the reeds are models built from their paintings by
+    `scripts/art/props/trees.py` (104 to 216 triangles, the stumps 78 to 118, the reeds 16), the
+    felled pines' stumps too; the spruces (`spruce`, `spruce_young`), the other conifers, stay
+    pictures. The oak's second round is a study, **not applied**: `trees.py oak_tree big_oak`,
+    its crown of leaf clumps beside the painting in `target/trees-as-models/page.html` (not tracked),
+    waiting for the user's word. Stays: the herb bush and the tumbleweed as pictures; no wind sway
+    (none for pictures either).
   - **Speed where there is no graphics card:** software renderers and the web game run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
     buildings' textures made on the loading thread is the proposal in *Known gaps*).

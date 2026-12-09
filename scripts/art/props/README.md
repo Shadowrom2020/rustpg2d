@@ -21,3 +21,11 @@ and write the starter history.
   made from the *Plank deck* material (`pier_kit_atlas.png`, embedded in each model as a JPEG); it prints
   each model's height for its model definition. The props walked on carry `walk_on` (the manual's
   *Props*: decks, piers and bridges).
+- `python3 scripts/art/props/trees.py assets/starter_library OUT_DIR [PROP...]`: the 3D models of the
+  pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
+  `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from
+  their paintings (`sprites/painted/`): four upright half-cards of the painting round the axis, branch
+  tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots
+  as a crossed card. It writes `report.json` with each model's height for its model definition (named
+  after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). `oak_tree` and `big_oak`, named, build the
+  oak study (a crown of leaf clumps), which is not in the library.

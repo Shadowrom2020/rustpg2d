@@ -1060,6 +1060,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -1084,6 +1085,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_3d",
         map_symbol: Conifer,
     ),
     (
@@ -3284,6 +3286,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -3308,6 +3311,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_3d",
         map_symbol: Conifer,
     ),
     (
@@ -3583,6 +3587,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "small_pine_3d",
         map_symbol: Conifer,
     ),
     (
@@ -5604,6 +5609,7 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "snowy_pine_3d",
         map_symbol: Conifer,
     ),
     (
@@ -5620,6 +5626,7 @@
         triggers: [],
         container: None,
         lock: None,
+        model: "snowy_small_pine_3d",
         map_symbol: Conifer,
     ),
     (
@@ -5939,6 +5946,7 @@
         container: None,
         lock: None,
         obscures: true,
+        model: "reeds_3d",
     ),
     (
         id: "dead_tree",
@@ -7832,6 +7840,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_slim_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -7856,6 +7865,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_slim_3d",
         map_symbol: Conifer,
     ),
     (
@@ -7875,6 +7885,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_broad_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -7899,6 +7910,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_broad_3d",
         map_symbol: Conifer,
     ),
     (
@@ -7918,6 +7930,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_tall_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -7942,6 +7955,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_tall_3d",
         map_symbol: Conifer,
     ),
     (
@@ -7961,6 +7975,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_young_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -7985,6 +8000,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_young_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8004,6 +8020,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_crooked_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -8028,6 +8045,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_crooked_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8047,6 +8065,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_dense_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -8071,6 +8090,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_dense_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8090,6 +8110,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_slim_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -8114,6 +8135,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_slim_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8133,6 +8155,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_broad_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -8157,6 +8180,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_broad_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8176,6 +8200,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_tall_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -8200,6 +8225,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_tall_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8219,6 +8245,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_crooked_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -8243,6 +8270,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_crooked_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8262,6 +8290,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_dense_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -8286,6 +8315,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_dense_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8480,6 +8510,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "small_pine_slim_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8497,6 +8528,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "small_pine_broad_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8514,6 +8546,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "small_pine_tall_3d",
         map_symbol: Conifer,
     ),
     (

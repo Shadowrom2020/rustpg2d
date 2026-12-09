@@ -60,6 +60,15 @@ own, both are released as 0.40.0.
   nothing names them (the build-named outfits the per-head ones replaced).
 
 ### Two weak spots
+- **Pines and reeds are 3D models:** every pine (the big pine, the young pine and the small pine with all their
+  shapes, the snowy pine and the small snowy pine) and the reeds are models built from their paintings by
+  `scripts/art/props/trees.py`: the painting on four upright half-cards round the trunk (from the front the
+  painted outline), tiers of branches cut from it that give the crown depth seen from above, a trunk; a felled
+  pine's stump is a model too. They are lit by the sun from its side and cast their shadows from their shapes;
+  hitboxes, collision, felling, logs and regrowing are unchanged. A model stands on the middle of its hitbox, so
+  a placed pine shows half its hitbox's depth further back than its picture did. 104 to 216 triangles a tree;
+  the forest's scene went from 154,000 to 177,000 triangles at the same frame time. The other trees and the
+  herb bush stay pictures. Library content (the example's pines the same).
 - **A long weapon stands on the ground at rest:** a spear, glaive, halberd, lance or pike held upright out of a
   fight (`rest_spear`, `walk_spear`) no longer hangs with its butt at the knees: the items' *Grip* sits near
   the middle of the shaft (the spear's 26 to 44.5 of 93, the glaive's and halberd's 29 to 46, the lance's 25

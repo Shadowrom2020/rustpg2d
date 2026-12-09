@@ -1628,7 +1628,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let mut shown: Vec<usize> = (0..in_patches.len()).filter(|&k| overlap(in_patches[k].bounds(), seen_ground)).collect();
         shown.sort_by(|&a, &b| in_patches[a].center().distance_squared(v.target).total_cmp(&in_patches[b].center().distance_squared(v.target)));
         shown.truncate(PATCHES);
-        let mut casters: Vec<(Mat4, [f32; 4], [f32; 2], [f32; 4])> = if opts.shadows && !shadows {
+        let mut casters: Vec<CasterView> = if opts.shadows && !shadows {
             in_casters.iter().filter_map(|c| caster_view(c, &near, &shown, opts.shadow_size, sky.softness)).take(super::interior::CASTERS).collect()
         } else {
             Vec::new()
@@ -1829,6 +1829,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
     })
 }
 
+/// What [`caster_view`] gives a caster: its matrix, its sun for the shadow pass, which light it is to the shader, where and how to look.
+type CasterView = (Mat4, [f32; 4], [f32; 2], [f32; 4]);
+
 /// The camera of light caster `c` inside a building ([`indoor`]) for its part of a shadow map
 /// `size` texels a side (a square of half its side), with the frame's lamps `near` and the
 /// patches the shader has (`shown`: their numbers among those given): its matrix (wgpu's clip
@@ -1836,7 +1839,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
 /// sun's direction, w 1), which light it is to the shader (1 a lamp, 2 a patch; its number) and
 /// its row of where and how to look (left filled in by the caller; width, a texel, the depth's
 /// bias). None when its light isn't among them.
-fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size: u32, softness: f32) -> Option<(Mat4, [f32; 4], [f32; 2], [f32; 4])> {
+fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size: u32, softness: f32) -> Option<CasterView> {
     let texel = softness.clamp(0.0, 4.0).max(0.5) / size.max(1) as f32;
     match *c {
         super::interior::Caster::Lamp { under, height, radius } => {

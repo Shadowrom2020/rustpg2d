@@ -6,7 +6,7 @@
 
 use rustpg_engine::gfx::prelude::*;
 use rustpg_engine::project::Project;
-use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::input::{inject, key_from_name};
 use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
@@ -17,17 +17,6 @@ fn press(game: &mut Game, name: &str) {
     frames(game, 1);
     inject(&[], &[]);
     frames(game, 2);
-}
-
-/// A left click on tile (x, y): the hero walks there.
-fn click_tile(game: &mut Game, x: f32, y: f32) {
-    let pos = game.tile_to_screen(x, y);
-    inject_mouse(Some(MouseInject { pos, pressed: vec![MouseButton::Left], down: vec![MouseButton::Left], ..Default::default() }));
-    frames(game, 1);
-    inject_mouse(Some(MouseInject { pos, released: vec![MouseButton::Left], ..Default::default() }));
-    frames(game, 1);
-    inject_mouse(None);
-    frames(game, 1);
 }
 
 fn settled(game: &mut Game, map: &str) {
@@ -56,12 +45,19 @@ fn start(tmp: &Scratch, start: Option<&str>) -> Game {
     game
 }
 
-/// Into the house (a script's teleport), then out of its door on foot (its portal, a tile below
-/// the spot one arrives at): the village entered again.
+/// Into the house (a script's teleport), then out of its door (0.41: E at the door in front of the
+/// spot one arrives at): the village entered again.
 fn out_and_back_by_the_door(game: &mut Game) {
     game.run_script("intro_house");
     settled(game, "house");
-    click_tile(game, 6.0, 9.0);
+    leave_by_the_door(game);
+}
+
+/// Out of the house by its door, just south of the spot one arrives at: turned to it (the closed door
+/// stops the step), E goes through.
+fn leave_by_the_door(game: &mut Game) {
+    press(game, "down");
+    press(game, "e");
     settled(game, "village");
 }
 
@@ -103,12 +99,10 @@ fn the_villages_intro_plays_at_a_new_game_and_never_again() {
     settled(&mut game, "house");
     game.save_game("house").expect("saved in the house");
     game.finish_writes();
-    click_tile(&mut game, 6.0, 9.0);
-    settled(&mut game, "village");
+    leave_by_the_door(&mut game);
     game.load_game("house").expect("the save loads");
     settled(&mut game, "house");
-    click_tile(&mut game, 6.0, 9.0);
-    settled(&mut game, "village");
+    leave_by_the_door(&mut game);
     assert!(!intro_plays(&mut game), "a save loaded, the village entered: no intro");
 }
 

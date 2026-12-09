@@ -89,7 +89,7 @@ impl Game {
         for e in self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
             let Some(p) = self.project.db.prop(&e.def).filter(|p| p.window <= 0.0) else { continue };
             let Some(spec) = e.light.clone().or_else(|| p.state_light(e.state).cloned()) else { continue };
-            let lift = self.assets.sprite_size(&p.state_look(e.state).0, ts).y * 0.65;
+            let lift = self.assets.sprite_size(p.state_look(e.state).0, ts).y * 0.65;
             let l = render::lighting::Light::of(e.body.pos, lift, &spec);
             out.push((l.under, l.height, spec.radius * ts));
         }

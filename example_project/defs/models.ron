@@ -76945,4 +76945,58 @@
         file: "models/wall_lantern_3d.glb",
         height: 30.3,
     ),
+    (
+        id: "ship_hull_3d",
+        name: "Merchant ship\'s hull (3D)",
+        file: "models/ship_hull_3d.glb",
+        height: 86.0,
+    ),
+    (
+        id: "ship_mast_3d",
+        name: "Ship\'s mast, sail furled (3D)",
+        file: "models/ship_mast_3d.glb",
+        height: 235.0,
+    ),
+    (
+        id: "ship_mast_set_3d",
+        name: "Ship\'s mast, sail set (3D)",
+        file: "models/ship_mast_set_3d.glb",
+        height: 235.0,
+    ),
+    (
+        id: "ship_gangplank_3d",
+        name: "Gangplank (3D)",
+        file: "models/ship_gangplank_3d.glb",
+        height: 44.6,
+    ),
+    (
+        id: "town_wall_3d",
+        name: "Town wall (3D)",
+        file: "models/town_wall_3d.glb",
+        height: 90.0,
+    ),
+    (
+        id: "town_wall_back_3d",
+        name: "Town wall, battlements to the south (3D)",
+        file: "models/town_wall_back_3d.glb",
+        height: 90.0,
+    ),
+    (
+        id: "town_wall_tower_3d",
+        name: "Town wall tower (3D)",
+        file: "models/town_wall_tower_3d.glb",
+        height: 152.0,
+    ),
+    (
+        id: "town_gatehouse_3d",
+        name: "Gatehouse (3D)",
+        file: "models/town_gatehouse_3d.glb",
+        height: 160.0,
+    ),
+    (
+        id: "town_wall_stairs_3d",
+        name: "Town wall stair (3D)",
+        file: "models/town_wall_stairs_3d.glb",
+        height: 74.0,
+    ),
 ]

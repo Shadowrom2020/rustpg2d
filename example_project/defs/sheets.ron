@@ -2755,4 +2755,52 @@
         frame_h: 63,
         scale: 2,
     ),
+    (
+        id: "ship_hull_picture",
+        image: "sprites/prop_pictures/ship_hull.png",
+        frame_w: 300,
+        frame_h: 195,
+    ),
+    (
+        id: "ship_mast_picture",
+        image: "sprites/prop_pictures/ship_mast.png",
+        frame_w: 300,
+        frame_h: 215,
+    ),
+    (
+        id: "ship_gangplank_picture",
+        image: "sprites/prop_pictures/ship_gangplank.png",
+        frame_w: 68,
+        frame_h: 24,
+    ),
+    (
+        id: "town_wall_picture",
+        image: "sprites/prop_pictures/town_wall.png",
+        frame_w: 162,
+        frame_h: 164,
+    ),
+    (
+        id: "town_wall_back_picture",
+        image: "sprites/prop_pictures/town_wall_back.png",
+        frame_w: 162,
+        frame_h: 154,
+    ),
+    (
+        id: "town_wall_tower_picture",
+        image: "sprites/prop_pictures/town_wall_tower.png",
+        frame_w: 193,
+        frame_h: 228,
+    ),
+    (
+        id: "town_gatehouse_picture",
+        image: "sprites/prop_pictures/town_gatehouse.png",
+        frame_w: 284,
+        frame_h: 290,
+    ),
+    (
+        id: "town_wall_stairs_picture",
+        image: "sprites/prop_pictures/town_wall_stairs.png",
+        frame_w: 114,
+        frame_h: 88,
+    ),
 ]

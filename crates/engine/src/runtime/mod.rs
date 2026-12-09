@@ -414,6 +414,16 @@ struct RtEntity {
     corpse: Option<u32>,
 }
 
+impl RtEntity {
+    /// Whether `update_entities` moves it this frame: a character that is here and active. Only
+    /// such a one gets to its `move_target`; one that is away (indoors on its schedule) or
+    /// inactive keeps a target it never reaches, so a cut-scene's wait for the walkers
+    /// (`blocked`) counts only these.
+    fn walks(&self) -> bool {
+        self.active && !self.away && self.kind == EntityKind::Character
+    }
+}
+
 struct Loaded {
     map: Map,
     solid: Vec<bool>,
@@ -3908,7 +3918,8 @@ impl Game {
                 }
                 continue;
             }
-            if !e.active || e.kind != EntityKind::Character {
+            // (Away and frozen: inactive as well, so never moved either.)
+            if !e.walks() {
                 continue;
             }
             // Outside the fight while it has no world time to give: standing still.
@@ -4691,6 +4702,13 @@ impl Game {
         // Rain, snow, fog over the lit scene (and in save thumbnails).
         self.draw_weather(view, scene_light);
         drop(t);
+        // `RUSTPG_PERF`: the world's deferred drawing goes to the card under a span of its own; the
+        // grade's screen copy would send it otherwise and be charged for it. (Off, the copy sends
+        // it as before: no frame does anything more.)
+        if crate::perf::on() {
+            let _t = crate::perf::span("draw_submit");
+            gfx::flush();
+        }
         // The colour grade and the vignette over the world (saves' thumbnails and photos too).
         let t = crate::perf::span("draw_grade");
         self.grade.apply();
@@ -5728,7 +5746,8 @@ impl ActionHost for Game {
     }
 
     fn blocked(&mut self) -> bool {
-        let walking = self.player.move_target.is_some() || self.loaded.entities.iter().any(|e| e.body.move_target.is_some());
+        // (Only those that really move: a stale target of one away or inactive would hold it for ever.)
+        let walking = self.player.move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
         if !walking {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();

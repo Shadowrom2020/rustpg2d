@@ -113,6 +113,22 @@ own, both are released as 0.40.0.
   built-in language). The example's intro is over in about four seconds with Space held. `status` prints
   `fast=on|off` beside `cutscene=`. The black bars no longer flicker by a pixel once they are in (they
   overshot and came back each frame).
+- **A cut-scene no longer waits for characters that never move:** a walk's wait counted the targets of every
+  character on the map, also of one switched off or indoors on its schedule, which never walks and so never
+  arrives: such a stale target held the scene for ever. Only characters that really walk count now (the same
+  rule the frame's movement uses). Play test `cutscene_wait`.
+- **The frame's time by system is honest about the grade:** with `RUSTPG_PERF=1` the world's drawing is sent to
+  the graphics card under a span of its own, `draw_submit`, before the colour grade, whose copy of the screen
+  sent it before and was charged for it (on a software renderer most of a frame: the house on lavapipe showed
+  `draw_grade` at 11.5 ms, now `draw_grade` 0.7 ms and `draw_submit` 11 to 15 ms). Without the report nothing
+  changes in a frame.
+- **The cow without its dark and blue specks:** 40 vertices of the cow's model (legs, belly, face) had a normal
+  of length zero, which the card lights as nothing: black or blue specks and a black triangle under the eye in
+  the game and the bestiary's sketch. They have the normal of the faces round them now. The texture's space
+  between its UV islands was opaque black, which the model's mipmaps blended into the islands' edges as dark
+  seams at a distance; it holds the islands' own colours now (dilated, the islands themselves unchanged). The
+  ogre's texture had the same black between its islands and is mended the same way; the troll's was already
+  filled. The cow's light patches are painted in its texture and stay. Library content (the example the same).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

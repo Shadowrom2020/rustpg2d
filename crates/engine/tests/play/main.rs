@@ -27,6 +27,7 @@ mod corpses;
 mod counters;
 mod cover;
 mod cutscene_pointer;
+mod cutscene_wait;
 mod death;
 mod decks;
 mod doors;

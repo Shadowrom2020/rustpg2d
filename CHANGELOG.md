@@ -78,6 +78,11 @@ own, both are released as 0.40.0.
   Lordly Might can be held in play, and both sit right in the hand, so their grips stay.
 - **More cows on the farm:** three cows graze on the meadow beside the farm's pen (the pen's own cow stays), where
   the road passes the bridge; they wander as the cow's definition says. Example content.
+- **Hair colours reach the new heads' hair and beards again:** the Meshy heads' 80 hair pieces, 16 beards and 68
+  hats and hoods had no colour features (their Blender-made material names ended in `.001`, so the kit's
+  build found no shade to recolour), so the creator's hair colour and a character's default (the elder's white
+  hair and beard) never showed; they have the `hair` (and the hats' `clothing`) feature as the older pieces
+  do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

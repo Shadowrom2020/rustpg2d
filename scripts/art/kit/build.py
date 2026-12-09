@@ -32,6 +32,7 @@ smoothing they are taken as they are when their inputs didn't change: `light_fro
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -92,9 +93,10 @@ def glb_counts(path):
 
 
 def glb_colours(path):
-    """The colours a kit model has (its materials are named by them)."""
+    """The colours a kit model has (its materials are named by them; a Blender import may add a `.001` to a name: the Meshy heads' hair,
+    beards and hats came with `#5a3a22.001`, which matched no feature's shade, so a chosen hair colour never reached them)."""
     j, _ = kitlib.read_glb(path)
-    return [m["name"] for m in j.get("materials", [])]
+    return [re.sub(r"\.\d+$", "", m["name"]) for m in j.get("materials", [])]
 
 
 def meshy_file(path, rel, previous):

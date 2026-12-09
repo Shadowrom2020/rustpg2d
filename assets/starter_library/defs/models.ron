@@ -58356,6 +58356,26 @@
         name: "Short hair (Human)",
         file: "models/kit_hair_short_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -58406,6 +58426,26 @@
         name: "Long hair (Human)",
         file: "models/kit_hair_long_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -58456,6 +58496,26 @@
         name: "Ponytail hair (Human)",
         file: "models/kit_hair_ponytail_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -58506,6 +58566,26 @@
         name: "Bun hair (Human)",
         file: "models/kit_hair_bun_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -58556,6 +58636,26 @@
         name: "Mohawk hair (Human)",
         file: "models/kit_hair_mohawk_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -58606,6 +58706,26 @@
         name: "Short beard (Human)",
         file: "models/kit_beard_short_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -58656,6 +58776,26 @@
         name: "Long beard (Human)",
         file: "models/kit_beard_long_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -58758,6 +58898,26 @@
         name: "Hood (Human)",
         file: "models/kit_hood_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -58810,6 +58970,14 @@
         name: "Straw hat (Human)",
         file: "models/kit_straw_hat_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -58862,6 +59030,14 @@
         name: "Baker\'s hat (Human)",
         file: "models/kit_chef_hat_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -58914,6 +59090,32 @@
         name: "Wizard\'s hat (Human)",
         file: "models/kit_wizard_hat_hero.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -58966,6 +59168,26 @@
         name: "Short hair (Human (female))",
         file: "models/kit_hair_short_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -59002,6 +59224,26 @@
         name: "Long hair (Human (female))",
         file: "models/kit_hair_long_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -59038,6 +59280,26 @@
         name: "Ponytail hair (Human (female))",
         file: "models/kit_hair_ponytail_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -59074,6 +59336,26 @@
         name: "Bun hair (Human (female))",
         file: "models/kit_hair_bun_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -59110,6 +59392,26 @@
         name: "Mohawk hair (Human (female))",
         file: "models/kit_hair_mohawk_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -59184,6 +59486,26 @@
         name: "Hood (Human (female))",
         file: "models/kit_hood_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -59222,6 +59544,14 @@
         name: "Straw hat (Human (female))",
         file: "models/kit_straw_hat_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -59260,6 +59590,14 @@
         name: "Baker\'s hat (Human (female))",
         file: "models/kit_chef_hat_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -59298,6 +59636,32 @@
         name: "Wizard\'s hat (Human (female))",
         file: "models/kit_wizard_hat_heroine.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -59336,6 +59700,26 @@
         name: "Short hair (Elf)",
         file: "models/kit_hair_short_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -59354,6 +59738,26 @@
         name: "Long hair (Elf)",
         file: "models/kit_hair_long_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -59372,6 +59776,26 @@
         name: "Ponytail hair (Elf)",
         file: "models/kit_hair_ponytail_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -59390,6 +59814,26 @@
         name: "Bun hair (Elf)",
         file: "models/kit_hair_bun_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -59408,6 +59852,26 @@
         name: "Mohawk hair (Elf)",
         file: "models/kit_hair_mohawk_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -59426,6 +59890,26 @@
         name: "Short beard (Elf)",
         file: "models/kit_beard_short_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -59444,6 +59928,26 @@
         name: "Long beard (Elf)",
         file: "models/kit_beard_long_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -59482,6 +59986,26 @@
         name: "Hood (Elf)",
         file: "models/kit_hood_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -59502,6 +60026,14 @@
         name: "Straw hat (Elf)",
         file: "models/kit_straw_hat_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -59522,6 +60054,14 @@
         name: "Baker\'s hat (Elf)",
         file: "models/kit_chef_hat_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -59542,6 +60082,32 @@
         name: "Wizard\'s hat (Elf)",
         file: "models/kit_wizard_hat_elf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -59562,6 +60128,26 @@
         name: "Short hair (Elf (female))",
         file: "models/kit_hair_short_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -59581,6 +60167,26 @@
         name: "Long hair (Elf (female))",
         file: "models/kit_hair_long_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -59600,6 +60206,26 @@
         name: "Ponytail hair (Elf (female))",
         file: "models/kit_hair_ponytail_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -59619,6 +60245,26 @@
         name: "Bun hair (Elf (female))",
         file: "models/kit_hair_bun_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -59638,6 +60284,26 @@
         name: "Mohawk hair (Elf (female))",
         file: "models/kit_hair_mohawk_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -59678,6 +60344,26 @@
         name: "Hood (Elf (female))",
         file: "models/kit_hood_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -59699,6 +60385,14 @@
         name: "Straw hat (Elf (female))",
         file: "models/kit_straw_hat_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -59720,6 +60414,14 @@
         name: "Baker\'s hat (Elf (female))",
         file: "models/kit_chef_hat_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -59741,6 +60443,32 @@
         name: "Wizard\'s hat (Elf (female))",
         file: "models/kit_wizard_hat_elf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -59762,6 +60490,26 @@
         name: "Short hair (Half-elf)",
         file: "models/kit_hair_short_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -59779,6 +60527,26 @@
         name: "Long hair (Half-elf)",
         file: "models/kit_hair_long_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -59796,6 +60564,26 @@
         name: "Ponytail hair (Half-elf)",
         file: "models/kit_hair_ponytail_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -59813,6 +60601,26 @@
         name: "Bun hair (Half-elf)",
         file: "models/kit_hair_bun_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -59830,6 +60638,26 @@
         name: "Mohawk hair (Half-elf)",
         file: "models/kit_hair_mohawk_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -59847,6 +60675,26 @@
         name: "Short beard (Half-elf)",
         file: "models/kit_beard_short_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -59864,6 +60712,26 @@
         name: "Long beard (Half-elf)",
         file: "models/kit_beard_long_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -59900,6 +60768,26 @@
         name: "Hood (Half-elf)",
         file: "models/kit_hood_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -59919,6 +60807,14 @@
         name: "Straw hat (Half-elf)",
         file: "models/kit_straw_hat_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -59938,6 +60834,14 @@
         name: "Baker\'s hat (Half-elf)",
         file: "models/kit_chef_hat_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -59957,6 +60861,32 @@
         name: "Wizard\'s hat (Half-elf)",
         file: "models/kit_wizard_hat_halfelf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -59976,6 +60906,26 @@
         name: "Short hair (Half-elf (female))",
         file: "models/kit_hair_short_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -59993,6 +60943,26 @@
         name: "Long hair (Half-elf (female))",
         file: "models/kit_hair_long_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -60010,6 +60980,26 @@
         name: "Ponytail hair (Half-elf (female))",
         file: "models/kit_hair_ponytail_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -60027,6 +61017,26 @@
         name: "Bun hair (Half-elf (female))",
         file: "models/kit_hair_bun_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -60044,6 +61054,26 @@
         name: "Mohawk hair (Half-elf (female))",
         file: "models/kit_hair_mohawk_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -60080,6 +61110,26 @@
         name: "Hood (Half-elf (female))",
         file: "models/kit_hood_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -60099,6 +61149,14 @@
         name: "Straw hat (Half-elf (female))",
         file: "models/kit_straw_hat_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -60118,6 +61176,14 @@
         name: "Baker\'s hat (Half-elf (female))",
         file: "models/kit_chef_hat_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -60137,6 +61203,32 @@
         name: "Wizard\'s hat (Half-elf (female))",
         file: "models/kit_wizard_hat_halfelf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -60156,6 +61248,26 @@
         name: "Short hair (Tiefling)",
         file: "models/kit_hair_short_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -60176,6 +61288,26 @@
         name: "Long hair (Tiefling)",
         file: "models/kit_hair_long_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -60196,6 +61328,26 @@
         name: "Ponytail hair (Tiefling)",
         file: "models/kit_hair_ponytail_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -60216,6 +61368,26 @@
         name: "Bun hair (Tiefling)",
         file: "models/kit_hair_bun_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -60236,6 +61408,26 @@
         name: "Mohawk hair (Tiefling)",
         file: "models/kit_hair_mohawk_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -60256,6 +61448,26 @@
         name: "Short beard (Tiefling)",
         file: "models/kit_beard_short_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -60276,6 +61488,26 @@
         name: "Long beard (Tiefling)",
         file: "models/kit_beard_long_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -60318,6 +61550,26 @@
         name: "Hood (Tiefling)",
         file: "models/kit_hood_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -60340,6 +61592,14 @@
         name: "Straw hat (Tiefling)",
         file: "models/kit_straw_hat_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -60362,6 +61622,14 @@
         name: "Baker\'s hat (Tiefling)",
         file: "models/kit_chef_hat_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -60384,6 +61652,32 @@
         name: "Wizard\'s hat (Tiefling)",
         file: "models/kit_wizard_hat_tiefling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -60406,6 +61700,26 @@
         name: "Short hair (Tiefling (female))",
         file: "models/kit_hair_short_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -60426,6 +61740,26 @@
         name: "Long hair (Tiefling (female))",
         file: "models/kit_hair_long_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -60446,6 +61780,26 @@
         name: "Ponytail hair (Tiefling (female))",
         file: "models/kit_hair_ponytail_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -60466,6 +61820,26 @@
         name: "Bun hair (Tiefling (female))",
         file: "models/kit_hair_bun_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -60486,6 +61860,26 @@
         name: "Mohawk hair (Tiefling (female))",
         file: "models/kit_hair_mohawk_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -60528,6 +61922,26 @@
         name: "Hood (Tiefling (female))",
         file: "models/kit_hood_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -60550,6 +61964,14 @@
         name: "Straw hat (Tiefling (female))",
         file: "models/kit_straw_hat_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -60572,6 +61994,14 @@
         name: "Baker\'s hat (Tiefling (female))",
         file: "models/kit_chef_hat_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -60594,6 +62024,32 @@
         name: "Wizard\'s hat (Tiefling (female))",
         file: "models/kit_wizard_hat_tiefling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -60616,6 +62072,26 @@
         name: "Short hair (Dwarf)",
         file: "models/kit_hair_short_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -60635,6 +62111,26 @@
         name: "Long hair (Dwarf)",
         file: "models/kit_hair_long_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -60654,6 +62150,26 @@
         name: "Ponytail hair (Dwarf)",
         file: "models/kit_hair_ponytail_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -60673,6 +62189,26 @@
         name: "Bun hair (Dwarf)",
         file: "models/kit_hair_bun_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -60692,6 +62228,26 @@
         name: "Mohawk hair (Dwarf)",
         file: "models/kit_hair_mohawk_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -60711,6 +62267,26 @@
         name: "Short beard (Dwarf)",
         file: "models/kit_beard_short_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -60730,6 +62306,26 @@
         name: "Long beard (Dwarf)",
         file: "models/kit_beard_long_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -60770,6 +62366,26 @@
         name: "Hood (Dwarf)",
         file: "models/kit_hood_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -60791,6 +62407,14 @@
         name: "Straw hat (Dwarf)",
         file: "models/kit_straw_hat_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -60812,6 +62436,14 @@
         name: "Baker\'s hat (Dwarf)",
         file: "models/kit_chef_hat_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -60833,6 +62465,32 @@
         name: "Wizard\'s hat (Dwarf)",
         file: "models/kit_wizard_hat_dwarf.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -60854,6 +62512,26 @@
         name: "Short hair (Dwarf (female))",
         file: "models/kit_hair_short_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -60871,6 +62549,26 @@
         name: "Long hair (Dwarf (female))",
         file: "models/kit_hair_long_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -60888,6 +62586,26 @@
         name: "Ponytail hair (Dwarf (female))",
         file: "models/kit_hair_ponytail_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -60905,6 +62623,26 @@
         name: "Bun hair (Dwarf (female))",
         file: "models/kit_hair_bun_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -60922,6 +62660,26 @@
         name: "Mohawk hair (Dwarf (female))",
         file: "models/kit_hair_mohawk_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -60958,6 +62716,26 @@
         name: "Hood (Dwarf (female))",
         file: "models/kit_hood_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -60977,6 +62755,14 @@
         name: "Straw hat (Dwarf (female))",
         file: "models/kit_straw_hat_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -60996,6 +62782,14 @@
         name: "Baker\'s hat (Dwarf (female))",
         file: "models/kit_chef_hat_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -61015,6 +62809,32 @@
         name: "Wizard\'s hat (Dwarf (female))",
         file: "models/kit_wizard_hat_dwarf_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -61034,6 +62854,26 @@
         name: "Short hair (Halfling)",
         file: "models/kit_hair_short_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -61053,6 +62893,26 @@
         name: "Long hair (Halfling)",
         file: "models/kit_hair_long_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -61072,6 +62932,26 @@
         name: "Ponytail hair (Halfling)",
         file: "models/kit_hair_ponytail_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -61091,6 +62971,26 @@
         name: "Bun hair (Halfling)",
         file: "models/kit_hair_bun_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -61110,6 +63010,26 @@
         name: "Mohawk hair (Halfling)",
         file: "models/kit_hair_mohawk_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -61129,6 +63049,26 @@
         name: "Short beard (Halfling)",
         file: "models/kit_beard_short_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -61148,6 +63088,26 @@
         name: "Long beard (Halfling)",
         file: "models/kit_beard_long_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -61188,6 +63148,26 @@
         name: "Hood (Halfling)",
         file: "models/kit_hood_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -61209,6 +63189,14 @@
         name: "Straw hat (Halfling)",
         file: "models/kit_straw_hat_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -61230,6 +63218,14 @@
         name: "Baker\'s hat (Halfling)",
         file: "models/kit_chef_hat_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -61251,6 +63247,32 @@
         name: "Wizard\'s hat (Halfling)",
         file: "models/kit_wizard_hat_halfling.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -61272,6 +63294,26 @@
         name: "Short hair (Halfling (female))",
         file: "models/kit_hair_short_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -61291,6 +63333,26 @@
         name: "Long hair (Halfling (female))",
         file: "models/kit_hair_long_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -61310,6 +63372,26 @@
         name: "Ponytail hair (Halfling (female))",
         file: "models/kit_hair_ponytail_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -61329,6 +63411,26 @@
         name: "Bun hair (Halfling (female))",
         file: "models/kit_hair_bun_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -61348,6 +63450,26 @@
         name: "Mohawk hair (Halfling (female))",
         file: "models/kit_hair_mohawk_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -61388,6 +63510,26 @@
         name: "Hood (Halfling (female))",
         file: "models/kit_hood_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -61409,6 +63551,14 @@
         name: "Straw hat (Halfling (female))",
         file: "models/kit_straw_hat_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -61430,6 +63580,14 @@
         name: "Baker\'s hat (Halfling (female))",
         file: "models/kit_chef_hat_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -61451,6 +63609,32 @@
         name: "Wizard\'s hat (Halfling (female))",
         file: "models/kit_wizard_hat_halfling_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -61472,6 +63656,26 @@
         name: "Short hair (Gnome)",
         file: "models/kit_hair_short_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -61489,6 +63693,26 @@
         name: "Long hair (Gnome)",
         file: "models/kit_hair_long_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -61506,6 +63730,26 @@
         name: "Ponytail hair (Gnome)",
         file: "models/kit_hair_ponytail_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -61523,6 +63767,26 @@
         name: "Bun hair (Gnome)",
         file: "models/kit_hair_bun_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -61540,6 +63804,26 @@
         name: "Mohawk hair (Gnome)",
         file: "models/kit_hair_mohawk_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -61557,6 +63841,26 @@
         name: "Short beard (Gnome)",
         file: "models/kit_beard_short_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -61574,6 +63878,26 @@
         name: "Long beard (Gnome)",
         file: "models/kit_beard_long_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -61610,6 +63934,26 @@
         name: "Hood (Gnome)",
         file: "models/kit_hood_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -61629,6 +63973,14 @@
         name: "Straw hat (Gnome)",
         file: "models/kit_straw_hat_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -61648,6 +64000,14 @@
         name: "Baker\'s hat (Gnome)",
         file: "models/kit_chef_hat_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -61667,6 +64027,32 @@
         name: "Wizard\'s hat (Gnome)",
         file: "models/kit_wizard_hat_gnome.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -61686,6 +64072,26 @@
         name: "Short hair (Gnome (female))",
         file: "models/kit_hair_short_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -61703,6 +64109,26 @@
         name: "Long hair (Gnome (female))",
         file: "models/kit_hair_long_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -61720,6 +64146,26 @@
         name: "Ponytail hair (Gnome (female))",
         file: "models/kit_hair_ponytail_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -61737,6 +64183,26 @@
         name: "Bun hair (Gnome (female))",
         file: "models/kit_hair_bun_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -61754,6 +64220,26 @@
         name: "Mohawk hair (Gnome (female))",
         file: "models/kit_hair_mohawk_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -61790,6 +64276,26 @@
         name: "Hood (Gnome (female))",
         file: "models/kit_hood_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -61809,6 +64315,14 @@
         name: "Straw hat (Gnome (female))",
         file: "models/kit_straw_hat_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -61828,6 +64342,14 @@
         name: "Baker\'s hat (Gnome (female))",
         file: "models/kit_chef_hat_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -61847,6 +64369,32 @@
         name: "Wizard\'s hat (Gnome (female))",
         file: "models/kit_wizard_hat_gnome_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -61866,6 +64414,26 @@
         name: "Short hair (Half-orc)",
         file: "models/kit_hair_short_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -61889,6 +64457,26 @@
         name: "Long hair (Half-orc)",
         file: "models/kit_hair_long_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -61912,6 +64500,26 @@
         name: "Ponytail hair (Half-orc)",
         file: "models/kit_hair_ponytail_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -61935,6 +64543,26 @@
         name: "Bun hair (Half-orc)",
         file: "models/kit_hair_bun_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -61958,6 +64586,26 @@
         name: "Mohawk hair (Half-orc)",
         file: "models/kit_hair_mohawk_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -61981,6 +64629,26 @@
         name: "Short beard (Half-orc)",
         file: "models/kit_beard_short_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_short",
@@ -62004,6 +64672,26 @@
         name: "Long beard (Half-orc)",
         file: "models/kit_beard_long_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "beard",
             style: "beard_long",
@@ -62052,6 +64740,26 @@
         name: "Hood (Half-orc)",
         file: "models/kit_hood_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -62077,6 +64785,14 @@
         name: "Straw hat (Half-orc)",
         file: "models/kit_straw_hat_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -62102,6 +64818,14 @@
         name: "Baker\'s hat (Half-orc)",
         file: "models/kit_chef_hat_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -62127,6 +64851,32 @@
         name: "Wizard\'s hat (Half-orc)",
         file: "models/kit_wizard_hat_orc.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -62152,6 +64902,26 @@
         name: "Short hair (Half-orc (female))",
         file: "models/kit_hair_short_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_short",
@@ -62169,6 +64939,26 @@
         name: "Long hair (Half-orc (female))",
         file: "models/kit_hair_long_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_long",
@@ -62186,6 +64976,26 @@
         name: "Ponytail hair (Half-orc (female))",
         file: "models/kit_hair_ponytail_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_ponytail",
@@ -62203,6 +65013,26 @@
         name: "Bun hair (Half-orc (female))",
         file: "models/kit_hair_bun_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_bun",
@@ -62220,6 +65050,26 @@
         name: "Mohawk hair (Half-orc (female))",
         file: "models/kit_hair_mohawk_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+            ),
+        ],
         part: Some((
             slot: "hair",
             style: "hair_mohawk",
@@ -62256,6 +65106,26 @@
         name: "Hood (Half-orc (female))",
         file: "models/kit_hood_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -62275,6 +65145,14 @@
         name: "Straw hat (Half-orc (female))",
         file: "models/kit_straw_hat_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "straw_hat",
@@ -62294,6 +65172,14 @@
         name: "Baker\'s hat (Half-orc (female))",
         file: "models/kit_chef_hat_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "chef_hat",
@@ -62313,6 +65199,32 @@
         name: "Wizard\'s hat (Half-orc (female))",
         file: "models/kit_wizard_hat_orc_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [
+                    (90, 58, 34),
+                ],
+            ),
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -62355,6 +65267,26 @@
         name: "Hood (Dragonborn)",
         file: "models/kit_hood_dragonborn.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -62424,6 +65356,26 @@
         name: "Wizard\'s hat (Dragonborn)",
         file: "models/kit_wizard_hat_dragonborn.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",
@@ -62466,6 +65418,26 @@
         name: "Hood (Dragonborn (female))",
         file: "models/kit_hood_dragonborn_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "hood",
@@ -62523,6 +65495,26 @@
         name: "Wizard\'s hat (Dragonborn (female))",
         file: "models/kit_wizard_hat_dragonborn_f.glb",
         height: 40.0,
+        features: [
+            (
+                name: "clothing",
+                shades: [
+                    (63, 111, 176),
+                ],
+                colors: [
+                    (47, 79, 143),
+                    (143, 47, 47),
+                    (47, 111, 63),
+                    (111, 79, 47),
+                    (95, 47, 111),
+                    (200, 160, 48),
+                    (48, 48, 56),
+                    (216, 208, 192),
+                    (47, 127, 143),
+                    (176, 90, 32),
+                ],
+            ),
+        ],
         part: Some((
             slot: "headwear",
             style: "wizard_hat",

@@ -780,6 +780,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
     }
     for d in &mut db.materials {
         r.fix(RefKind::Sound, &mut d.step);
+        if let Some(w) = &mut d.water {
+            r.fix(RefKind::Material, &mut w.bed);
+        }
     }
     for d in &mut db.scatter {
         for (p, _) in &mut d.props {
@@ -1070,7 +1073,10 @@ pub fn refs_of_scatter(d: &crate::decor::ScatterDef) -> Vec<(RefKind, String)> {
 }
 
 pub fn refs_of_material(d: &crate::ground::MaterialDef) -> Vec<(RefKind, String)> {
-    if d.step.is_empty() { vec![] } else { vec![(RefKind::Sound, d.step.clone())] }
+    let mut out = if d.step.is_empty() { vec![] } else { vec![(RefKind::Sound, d.step.clone())] };
+    // (Water's bed: the ground seen through its shallows.)
+    out.extend(d.water.iter().filter(|w| !w.bed.is_empty()).map(|w| (RefKind::Material, w.bed.clone())));
+    out
 }
 
 /// A model needs its rig template and, a body, its own pieces. (A piece doesn't need the bodies

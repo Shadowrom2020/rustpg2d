@@ -23,6 +23,10 @@ pub struct Settings {
     /// [`Settings::shadows`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub smoothing: Option<bool>,
+    /// The world in three dimensions: what stands at or over water mirrored in it (None: as the
+    /// device suits, as [`Settings::shadows`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reflections: Option<bool>,
     pub show_fps: bool,
     /// Volumes 0..1.
     pub master_volume: f32,
@@ -69,7 +73,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, reflections: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
 }
 

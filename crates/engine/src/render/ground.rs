@@ -275,7 +275,7 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
         if (vals[0] == 0.0) {
             return vec4<f32>(0.0);
         }
-        return shore(vals[0], texel(vals[0], world, fw), depth);
+        return surface(vals[0], world, fw, depth);
     }
     // The materials there with how much of the area round the point each covers (smoothly: the
     // cells' B-spline weights, so the fade between two runs half a tile wide), up to six.
@@ -328,7 +328,7 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
         let bv = mv[bi];
         var tex = vec4<f32>(0.0);
         if (bv != 0.0) {
-            tex = shore(bv, texel(bv, world, fw), depth);
+            tex = surface(bv, world, fw, depth);
         }
         // (Mixed premultiplied: a clear texture's colour doesn't show at its edge.)
         tex = vec4<f32>(tex.rgb * tex.a, tex.a);
@@ -392,8 +392,11 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
                 a = smoothstep(0.44, 0.58, ww);
                 let band = smoothstep(0.5 - rw, 0.5 - rw * 0.25, ww) * (1.0 - a);
                 col = mix(col, vec4<f32>(rim.rgb, 1.0), band * 0.8);
-                let shallow = (1.0 - smoothstep(0.52, 0.95, ww)) * 0.5;
-                tex = vec4<f32>(mix(tex.rgb, tex.rgb * 0.8 + vec3<f32>(0.10, 0.13, 0.11) * tex.a, shallow), tex.a);
+                // (Water drawn as water has shallows of its own: `render/water.rs`.)
+                if (info(bv, 10.0).r <= 0.0) {
+                    let shallow = (1.0 - smoothstep(0.52, 0.95, ww)) * 0.5;
+                    tex = vec4<f32>(mix(tex.rgb, tex.rgb * 0.8 + vec3<f32>(0.10, 0.13, 0.11) * tex.a, shallow), tex.a);
+                }
             }
         }
         col = mix(col, tex, a);
@@ -409,7 +412,9 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
 pub(crate) use ground_wgsl;
 
 /// The ground shader (WGSL; the declarations of uniforms and textures are written in front by
-/// `load_material`): [`ground_wgsl`]'s `ground_at` on a chunk's quad.
+/// `load_material`): [`ground_wgsl`]'s `ground_at` on a chunk's quad, each material's `surface` its
+/// texture with its shore fade (water too: only the scene's shader draws it as water,
+/// `render/water.rs`).
 const SHADER: &str = concat!(
     r#"
 struct VertexOutput {
@@ -429,6 +434,10 @@ fn vs_main(v: VertexInput) -> VertexOutput {
 "#,
     ground_wgsl!(),
     r#"
+fn surface(v: f32, world: vec2<f32>, fw: f32, d: f32) -> vec4<f32> {
+    return shore(v, texel(v, world, fw), d);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let c = ground_at(in.uv * CELLS * CELL);
@@ -448,6 +457,9 @@ pub struct SceneGround {
     pub noise: Texture2D,
     pub atlas_px: Vec2,
     pub chunks: Vec<(Texture2D, Vec2, Vec2)>,
+    /// The map's water field (`render::water`): its texture, world pixels a texel, its size in
+    /// texels, and whether any of its water is in view. None without water.
+    pub water: Option<(Texture2D, f32, Vec2, bool)>,
 }
 
 /// The ground shader, the material atlas and table of the map being drawn, and the chunks'
@@ -470,6 +482,13 @@ pub struct GroundRenderer {
     /// Which cell values lie over their neighbours ([`MaterialDef::lies_over`]), as the cell
     /// textures were made with.
     overs: Vec<bool>,
+    /// What the water field is made from ([`super::water::Kinds`]: by cell value, the water, the
+    /// decks, the beds), for the map's materials as last prepared.
+    kinds: Option<std::rc::Rc<super::water::Kinds>>,
+    /// The map's water field and what it was made of (the map, its ground's and decorations'
+    /// edits, the kinds); when it was made (seconds).
+    water: Option<(u64, Option<std::rc::Rc<super::water::Field>>)>,
+    water_made: f64,
 }
 
 struct Chunk {
@@ -534,6 +553,7 @@ impl GroundRenderer {
     pub fn reset(&mut self) {
         self.chunks.clear();
         self.built = None;
+        self.water = None;
     }
 
     fn shader(&mut self) -> Option<Material> {
@@ -597,14 +617,25 @@ impl GroundRenderer {
         }
         let n = map.materials.len().min(MAX_MATERIALS);
         let fallback = super::placeholder(64, 64);
-        let materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map.materials[k]))).collect();
+        let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map.materials[k]))).collect();
+        // The beds the water looks name that the map doesn't use: in the table after its own.
+        let mut ids: Vec<String> = map.materials.iter().take(n).cloned().collect();
+        for k in 0..n {
+            let bed = materials[k].water.as_ref().map(|w| w.bed.clone()).unwrap_or_default();
+            if !bed.is_empty() && !ids.contains(&bed) && ids.len() < 2 * MAX_MATERIALS {
+                if let Some(d) = db.material(&bed) {
+                    ids.push(bed);
+                    materials.push(d.clone());
+                }
+            }
+        }
         // The pictures: each material's texture (its frames side by side), then the second
         // textures and detail pictures that are loaded (`owner`: whose, and which of the two).
         let mut pictures: Vec<(std::borrow::Cow<Image>, u32)> = materials
             .iter()
             .enumerate()
             .map(|(k, def)| {
-                let img = images.get(&map.materials[k]).or_else(|| images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), std::borrow::Cow::Borrowed);
+                let img = images.get(&ids[k]).or_else(|| images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), std::borrow::Cow::Borrowed);
                 (img, def.frames.max(1) as u32)
             })
             .collect();
@@ -672,7 +703,12 @@ impl GroundRenderer {
                 put(v, 2, [r.color[0], r.color[1], r.color[2], r.width.clamp(1, 8)]);
             }
             let flow = |f: f32| (f.clamp(-127.0, 127.0) + 128.0).round() as u8;
-            put(v, 3, [flow(def.scroll[0]), flow(def.scroll[1]), slot.frames as u8, (def.fps.clamp(0.0, 25.5) * 10.0).round() as u8]);
+            // (Water drawn as water: the first frame still, as its bed would be.)
+            if def.water.is_some() {
+                put(v, 3, [128, 128, slot.frames as u8, 0]);
+            } else {
+                put(v, 3, [flow(def.scroll[0]), flow(def.scroll[1]), slot.frames as u8, (def.fps.clamp(0.0, 25.5) * 10.0).round() as u8]);
+            }
             // Texels per world pixel (sixteenths; a halved picture has half), the slot's side
             // (eighths), whether its repetition is broken up (not on floors laid along the cells).
             let texels = def.texels.clamp(0.0625, 15.9) / (1u32 << halved[k]) as f32;
@@ -680,19 +716,36 @@ impl GroundRenderer {
             // The second texture's patches (quarter tiles) and share, the detail picture's size
             // (tiles); rows 5 and 6 hold the two pictures' places when they are loaded.
             put(v, 7, [(def.patch_size.clamp(0.25, 63.0) * 4.0).round() as u8, (def.second_share.clamp(0.0, 1.0) * 255.0).round() as u8, def.detail_size.clamp(1.0, 255.0).round() as u8, 0]);
-            if let Some(s) = def.shore.filter(|_| def.shore_cells() > 0) {
+            if let Some(s) = def.shore.filter(|_| def.shore_cells() > 0 && def.water.is_none()) {
                 put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
                 put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
             }
+            // The water look (`render/water.rs`): (water, -, foam, reflect), (the shallows'
+            // colour, how far the bed shows in pixels), (the deep colour, the flow in quarter
+            // pixels a second).
+            if let Some(w) = &def.water {
+                let unit = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+                put(v, 10, [255, 0, unit(w.foam), unit(w.reflect)]);
+                put(v, 11, [w.shallow[0], w.shallow[1], w.shallow[2], w.clearness.clamp(0.0, 255.0).round() as u8]);
+                put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
+            }
         }
+        let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
+        for (k, def) in materials.iter().enumerate().take(n) {
+            kinds.water[k + 1] = def.water.is_some();
+            kinds.deck[k + 1] = def.lies_over;
+            let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
+            kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);
+        }
+        self.kinds = Some(std::rc::Rc::new(kinds));
         for (i, &(k, row)) in owner.iter().enumerate() {
-            put(k + 1, row, place(&slots[n + i]));
+            put(k + 1, row, place(&slots[materials.len() + i]));
         }
         // The cells keep their distances to the border of the materials with a shore: when those
         // change, every cell texture is made again.
         let (mut shores, mut overs) = (vec![0u8; 256], vec![false; 256]);
-        for (k, def) in materials.iter().enumerate() {
-            shores[k + 1] = def.shore_cells();
+        for (k, def) in materials.iter().enumerate().take(n) {
+            shores[k + 1] = if def.water.is_some() { 0 } else { def.shore_cells() };
             overs[k + 1] = def.lies_over;
         }
         if shores != self.shores || overs != self.overs {
@@ -755,7 +808,43 @@ impl GroundRenderer {
         let noise = self.noise();
         let (atlas, info, atlas_px) = self.atlas.clone()?;
         let chunks = self.chunks_in(map, view);
-        Some(SceneGround { atlas, info, noise, atlas_px, chunks })
+        let water = self.water_field(map).map(|f| (f.texture.clone(), f.px, f.size, f.seen(view)));
+        Some(SceneGround { atlas, info, noise, atlas_px, chunks, water })
+    }
+
+    /// The water field of `map` ([`super::water::build`]), made again when its ground, its
+    /// decorations or its materials changed; while they keep changing (a brush stroke in the
+    /// editor) at most four times a second. None without water.
+    fn water_field(&mut self, map: &Map) -> Option<std::rc::Rc<super::water::Field>> {
+        use std::hash::{Hash, Hasher};
+        let kinds = self.kinds.clone()?;
+        if !kinds.water.iter().any(|w| *w) {
+            self.water = None;
+            return None;
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        (&map.name, map.width, map.height, std::rc::Rc::as_ptr(&kinds) as usize).hash(&mut h);
+        let (cw, ch) = map.ground.chunks_size();
+        for cy in 0..ch {
+            for cx in 0..cw {
+                map.ground.rev(cx, cy).hash(&mut h);
+            }
+        }
+        for d in &map.decor {
+            (d.x, d.y).hash(&mut h);
+        }
+        let key = h.finish();
+        let now = get_time();
+        match &self.water {
+            Some((k, f)) if *k == key => return f.clone(),
+            Some((_, f)) if f.is_some() && now - self.water_made < 0.25 && now >= self.water_made => return f.clone(),
+            _ => {}
+        }
+        let _t = crate::perf::span("water_field");
+        let field = super::water::build(map, &kinds).map(|d| std::rc::Rc::new(super::water::Field::upload(&d)));
+        self.water = Some((key, field.clone()));
+        self.water_made = now;
+        field
     }
 
     /// The chunks of `map` with ground in or round them inside `view`: each one's cell texture

@@ -597,6 +597,10 @@ const LABELS: &[(&str, &str)] = &[
     ("MaterialDef.detail", "Detail picture"),
     ("MaterialDef.shore", "Shore fade"),
     ("MaterialDef.lies_over", "Lies over its neighbours"),
+    ("MaterialDef.water", "Drawn as water"),
+    ("WaterLook.deep", "Deep colour"),
+    ("WaterLook.shallow", "Shallow colour"),
+    ("WaterLook.bed", "Bed"),
     ("SkinDef.map", "Maps on parchment"),
     ("FontRoles.map", "Map lettering"),
     ("FontRoles.number", "Numbers"),
@@ -838,7 +842,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ),
     (
         "MaterialDef",
-        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps")],
+        &[("Basics", "id name texture texels priority map_kind"), ("Variety", "second_texture patch_size second_share detail detail_size"), ("Edges", "edge edge_noise rim shore lies_over"), ("Walking", "walk difficult step"), ("Movement", "scroll frames fps"), ("Water", "water")],
     ),
     ("ScatterDef", &[("Scatter set", "id name props density spacing flip layer")]),
     ("FontDef", &[("Font", "id name file pixel scale offset_y"), ("Licence", "license credit")]),
@@ -1072,6 +1076,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("StepGoal.Talk.character", &[Character]),
         ("StructureDef.decor_defs", &[Prop]),
         ("StructureDef.materials", &[Material]),
+        ("WaterLook.bed", &[Material]),
         ("Terrain.battle_map", &[Map]),
         ("TitleBackground.Map.map", &[Map]),
         ("TitleBackground.Picture.sheet", &[Sheet]),
@@ -1191,6 +1196,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("NineSlice.corner", "px", 0.0, f64::NAN),
     // Speeds in world pixels a second.
     ("CharacterDef.speed", "px/s", 0.0, f64::NAN), ("PatrolRoute.speed", "px/s", 0.0, f64::NAN), ("MaterialDef.scroll", "px/s", f64::NAN, f64::NAN),
+    ("WaterLook.clearness", "px", 0.0, 320.0), ("WaterLook.flow", "px/s", 0.0, 200.0), ("WaterLook.foam", "", 0.0, 1.0), ("WaterLook.reflect", "", 0.0, 1.0),
     ("Ranged.speed", "px/s", 0.0, f64::NAN), ("Action.ScrollText.speed", "px/s", 0.0, f64::NAN), ("ParallaxLayer.drift", "px/s", f64::NAN, f64::NAN),
     // Percentages and parts of one.
     ("LootEntry.chance", "%", 0.0, 100.0), ("ShopSpec.sell_rate", "%", 0.0, f64::NAN), ("Appearance.size", "%", 0.0, f64::NAN), ("TriggerOn.HpBelow.percent", "%", 0.0, 100.0),

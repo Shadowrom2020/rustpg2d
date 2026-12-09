@@ -17,6 +17,7 @@ pub mod shared;
 pub mod sketch;
 pub mod parallax;
 pub mod scene3d;
+pub mod water;
 pub mod weather;
 
 use std::collections::HashMap;

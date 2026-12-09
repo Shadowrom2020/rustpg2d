@@ -32,10 +32,16 @@
 //!
 //! Options (natively the environment; the web game `index.html?3d_aa=ss…`):
 //! `RUSTPG_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
-//! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048). Without them the player's choices in the
-//! Options (*Shadows*, *Smoothing*: [`set_choices`]) count, else a graphics card draws with MSAA
-//! and shadows, a software renderer and the web game without either (the user's decision of
-//! 2026-12-06).
+//! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048); `RUSTPG_3D_REFLECTIONS=0` / `1`
+//! (`3d_reflections`: what stands at the water mirrored in it). Without them the player's choices in the
+//! Options (*Shadows*, *Smoothing*, *Water reflections*: [`set_choices`]) count, else a graphics card draws with MSAA,
+//! shadows and reflections, a software renderer and the web game without any (the user's decisions of
+//! 2026-12-06 and 2026-12-09).
+//!
+//! Water (`render::water`): a material with a water look is drawn by the ground's `surface` as water;
+//! with reflections on and water in view, what stands is drawn a second time mirrored through the water's
+//! plane into a picture of half the screen's size the water reads ([`finish`]); the lamps' streaks on the
+//! water go into the glow, added after the light map ([`draw_glow`]).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -67,20 +73,29 @@ pub struct Options {
     pub smoothing: Smoothing,
     pub shadows: bool,
     pub shadow_size: u32,
+    /// What stands at or over water is mirrored in it (`render::water`).
+    pub reflections: bool,
 }
 
-/// The player's choices in the Options (`Settings::shadows`, `smoothing`; None: the device's).
-static CHOICES: std::sync::Mutex<(Option<bool>, Option<bool>)> = std::sync::Mutex::new((None, None));
+/// The player's choices in the Options (`Settings::shadows`, `smoothing`, `reflections`; None: the
+/// device's).
+static CHOICES: std::sync::Mutex<(Option<bool>, Option<bool>, Option<bool>)> = std::sync::Mutex::new((None, None, None));
 
-/// The player's choices of *Shadows* and *Smoothing* (Options › Graphics; None: the device's
-/// default). The environment's options still go first.
-pub fn set_choices(shadows: Option<bool>, smoothing: Option<bool>) {
-    *CHOICES.lock().unwrap_or_else(|e| e.into_inner()) = (shadows, smoothing);
+/// The player's choices of *Shadows*, *Smoothing* and *Water reflections* (Options › Graphics;
+/// None: the device's default). The environment's options still go first.
+pub fn set_choices(shadows: Option<bool>, smoothing: Option<bool>, reflections: Option<bool>) {
+    *CHOICES.lock().unwrap_or_else(|e| e.into_inner()) = (shadows, smoothing, reflections);
 }
 
-/// The environment's and the device's options: smoothing and shadows (None: not said), whether
-/// the device takes both, the shadow map's size.
-type BaseOptions = (Option<Smoothing>, Option<bool>, bool, u32);
+/// Sets only the reflections' choice (None: the device's default), the others kept: the
+/// autoplay's `reflections on|off|auto`.
+pub fn set_reflections(reflections: Option<bool>) {
+    CHOICES.lock().unwrap_or_else(|e| e.into_inner()).2 = reflections;
+}
+
+/// The environment's and the device's options: smoothing, shadows and reflections (None: not
+/// said), whether the device takes them, the shadow map's size.
+type BaseOptions = (Option<Smoothing>, Option<bool>, Option<bool>, bool, u32);
 
 /// The options: the environment's (the web game's address), else the player's choices
 /// ([`set_choices`]), else a graphics card's defaults (MSAA, shadows), or none of either on a
@@ -88,7 +103,7 @@ type BaseOptions = (Option<Smoothing>, Option<bool>, bool, u32);
 /// is known then).
 pub fn options() -> Options {
     static BASE: std::sync::OnceLock<BaseOptions> = std::sync::OnceLock::new();
-    let (aa, shadows, full, shadow_size) = *BASE.get_or_init(|| {
+    let (aa, shadows, reflections, full, shadow_size) = *BASE.get_or_init(|| {
         // (Tests take the card's defaults on any adapter: their kept pictures are the same on a
         // card and on a software renderer, as CI's.)
         let full = crate::paths::under_test().is_some() || (!cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter()));
@@ -99,14 +114,16 @@ pub fn options() -> Options {
             _ => None,
         };
         let shadows = option("RUSTPG_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
+        let reflections = option("RUSTPG_3D_REFLECTIONS", "3d_reflections").map(|v| v != "0");
         let size = option("RUSTPG_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
-        (aa, shadows, full, size)
+        (aa, shadows, reflections, full, size)
     });
-    let (chosen_shadows, chosen_smoothing) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+    let (chosen_shadows, chosen_smoothing, chosen_reflections) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
     Options {
         smoothing: aa.unwrap_or(if chosen_smoothing.unwrap_or(full) { Smoothing::Msaa4 } else { Smoothing::None }),
         shadows: shadows.or(chosen_shadows).unwrap_or(full),
         shadow_size,
+        reflections: reflections.or(chosen_reflections).unwrap_or(full),
     }
 }
 
@@ -526,17 +543,19 @@ pub struct Sky {
     pub fixed: bool,
     /// How soft the shadows' edges are (`ProjectConfig::shadow_softness`: 1 as the engine draws them).
     pub softness: f32,
+    /// How hard it rains (0..1): rings on the water, a greyer sky in it.
+    pub rain: f32,
 }
 
 impl Sky {
     /// The sky of a map lit `l` at `hour`, the project's shadows `softness` soft.
     pub fn of(l: crate::map::MapLighting, hour: f32, softness: f32) -> Sky {
-        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness }
+        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0 }
     }
 
     /// Outdoors at `hour`, the sun moving, the shadows as soft as the engine draws them.
     pub fn outdoor(hour: f32) -> Sky {
-        Sky { hour, outdoor: true, fixed: false, softness: 1.0 }
+        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0 }
     }
 }
 
@@ -961,6 +980,12 @@ struct State {
     /// The pass figures are drawn into pictures with (the interface: [`figure_picture`]), with
     /// pictures of its own.
     pictures: Option<Scene>,
+    /// The pass the scene is drawn mirrored with, into the water's reflections (`render::water`).
+    mirror: Option<Scene>,
+    /// The last frame's glow (the lamps' streaks on water), until [`draw_glow`] adds it.
+    glow: Option<Texture2D>,
+    /// Adds the glow over the screen.
+    add: Material,
     composite: Material,
     /// The last frame's pictures (tests read them).
     picture: Option<Texture2D>,
@@ -1040,6 +1065,10 @@ pub struct Stats {
     pub shadow_drawn: bool,
     /// Lamps lighting the surfaces from their side ([`lamps`]).
     pub lamps: usize,
+    /// The map has water (`render::water`) and it was in view.
+    pub water: bool,
+    /// What stands at the water was drawn mirrored into its reflections.
+    pub mirrored: bool,
 }
 
 /// Premultiplied alpha (the scene's picture over the screen).
@@ -1059,6 +1088,8 @@ impl State {
         let ground_quad = SceneMesh::new(&[v(vec3(0.0, 0.0, 0.0), Vec2::ZERO, Vec3::Y), v(vec3(1.0, 0.0, 0.0), vec2(1.0, 0.0), Vec3::Y), v(vec3(1.0, 0.0, 1.0), Vec2::ONE, Vec3::Y), v(vec3(0.0, 0.0, 1.0), vec2(0.0, 1.0), Vec3::Y)], &[0, 1, 2, 0, 2, 3]);
         let pipeline = PipelineParams { color_blend: Some(PREMULTIPLIED), alpha_blend: Some(PREMULTIPLIED), ..Default::default() };
         let composite = load_material(ShaderSource::Wgsl { source: gfx::material::DEFAULT_SHADER }, MaterialParams { pipeline_params: pipeline, uniforms: vec![], textures: vec![] }).ok()?;
+        let added = BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::One);
+        let add = load_material(ShaderSource::Wgsl { source: gfx::material::DEFAULT_SHADER }, MaterialParams { pipeline_params: PipelineParams { color_blend: Some(added), alpha_blend: Some(BlendState::new(Equation::Add, BlendFactor::Zero, BlendFactor::One)), ..Default::default() }, uniforms: vec![], textures: vec![] }).ok()?;
         Some(State {
             scene,
             meshes: HashMap::new(),
@@ -1070,6 +1101,9 @@ impl State {
             nothing: Texture2D::from_rgba8(1, 1, &[0, 0, 0, 0]),
             figure_meshes: HashMap::new(),
             pictures: None,
+            mirror: None,
+            glow: None,
+            add,
             composite,
             picture: None,
             marks: None,
@@ -1383,6 +1417,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         });
         let plane = |y: f32| Mat4::from_translation(vec3(region.x, y, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h));
         let mut extras: Vec<Texture2D> = Vec::new();
+        // The map's water field (`render::water`) and the chunks' instances (the glow is drawn on them).
+        let mut water: Option<(Texture2D, f32, Vec2, bool)> = None;
+        let mut chunk_draws: Vec<(Texture2D, u32)> = Vec::new();
         // (The flats on the screen when no chunk takes them.)
         let mut flats_on_screen = flats.clone();
         if let Some(g) = &ground {
@@ -1390,11 +1427,15 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 instances.push(Instance { model: cols(Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * Mat4::from_scale(vec3(size.x, 1.0, size.y))), tint: [1.0; 4], extra: [origin.x, origin.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
                 let n = instances.len() as u32;
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
+                chunk_draws.push((texture.clone(), n - 1));
             }
+            water = g.water.clone();
             instances.push(Instance { model: cols(plane(-0.5)), tint: [1.0; 4], extra: [region.x, region.y, g.atlas_px.x, g.atlas_px.y], ..Default::default() });
             let n = instances.len() as u32;
             groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(st.nothing.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
-            extras = vec![g.atlas.clone(), g.info.clone(), g.noise.clone(), flats.as_ref().map_or_else(|| st.nothing.clone(), |f| f.texture.clone())];
+            let (ripples, foam) = super::water::textures();
+            let field = water.as_ref().map_or_else(|| st.nothing.clone(), |w| w.0.clone());
+            extras = vec![g.atlas.clone(), g.info.clone(), g.noise.clone(), flats.as_ref().map_or_else(|| st.nothing.clone(), |f| f.texture.clone()), field, st.nothing.clone(), ripples, foam];
             stats.chunks = g.chunks.len();
             flats_on_screen = None;
         } else {
@@ -1577,7 +1618,18 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             None => (WHITE, Vec::new()),
         };
         stats.lamps = near.len();
-        let globals = Globals {
+        // The water: seen this frame, mirrored with the player's reflections; the lamps' streaks
+        // on it glow after the light map.
+        let water_seen = water.as_ref().is_some_and(|w| w.3);
+        stats.water = water_seen;
+        let mirrored = water_seen && opts.reflections;
+        if water_seen && !near.is_empty() {
+            for (texture, k) in &chunk_draws {
+                groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: *k..*k + 1, kind: Kind::Glow, casts: false, part: None });
+            }
+        }
+        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_ref().map(|w| (w.1, w.2)));
+        let mut globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),
             // (w: how strong the shadows are, on the models' key light.)
@@ -1610,11 +1662,39 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 }
                 rows
             },
+            water: water_rows(super::water::Pass::Plain),
         };
         let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && shadows, part: g.part.clone() }).collect();
         stats.draws = draws.len();
         stats.mesh_mb = (st.meshes.values().flatten().map(|e| e.mesh.bytes()).sum::<u64>() + st.figure_meshes.values().flatten().map(|(m, _)| m.bytes()).sum::<u64>()) as f64 / (1024.0 * 1024.0);
         let (w, h) = (screen_width().round().max(1.0) as u32, screen_height().round().max(1.0) as u32);
+        // What stands drawn mirrored through the water's plane, half the screen's size, without
+        // lamps and shadows (what is under the water left out: `mirror_cut`), for the water to read.
+        if mirrored {
+            let _t = crate::perf::span("water_mirror");
+            if st.mirror.is_none() {
+                st.mirror = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the water's reflections: {e}")).ok();
+            }
+            let (mw, mh) = ((w / 2).max(1), (h / 2).max(1));
+            let mut mg = globals.clone();
+            mg.view_proj = (vp * Mat4::from_scale(vec3(1.0, -1.0, 1.0))).to_cols_array();
+            mg.camera = [back.x, -back.y, back.z, 0.0];
+            mg.time = [mg.time[0], 1.0 / mw as f32, 1.0 / mh as f32, 0.0];
+            mg.ambient[3] = 0.0;
+            mg.sun[3] = 0.0;
+            mg.water = water_rows(super::water::Pass::Mirror);
+            let mdraws: Vec<SceneDraw> = draws.iter().filter(|d| matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth | Kind::Faded)).map(|d| SceneDraw { mesh: d.mesh, texture: d.texture, instances: d.instances.clone(), kind: d.kind, casts: false, part: d.part.clone() }).collect();
+            let picture = st.mirror.as_mut().map(|m| {
+                let refs: Vec<&Texture2D> = extras.iter().collect();
+                let frame = SceneFrame { width: mw, height: mh, smoothing: Smoothing::None, shadow_size: 0, shadow_redraw: false, globals: &mg.bytes(), instances: &instances, bones: &bones, draws: &mdraws, extras: &refs };
+                m.draw(&frame).picture
+            });
+            if let Some(p) = picture {
+                extras[5] = p;
+                globals.water = water_rows(super::water::Pass::Mirrored);
+                stats.mirrored = true;
+            }
+        }
         let extra_refs: Vec<&Texture2D> = extras.iter().collect();
         let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, shadow_redraw: redraw, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
         let pictures = st.scene.draw(&frame);
@@ -1638,6 +1718,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         gl_use_default_material();
         st.picture = Some(pictures.picture);
         st.marks = pictures.marks;
+        st.glow = pictures.glow;
         st.last = stats;
         st.frames += 1;
         if st.frames % 600 == 1 {
@@ -1937,6 +2018,7 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
             ambient: [1.0, 1.0, 1.0, 0.0],
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
+            water: [[0.0; 4]; 5],
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
         let frame = SceneFrame { width: w, height: h, smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
@@ -1946,6 +2028,7 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
 }
 
 /// The scene shader's globals ([`SHADER`]'s `Globals`).
+#[derive(Clone)]
 struct Globals {
     view_proj: [f32; 16],
     light: [f32; 16],
@@ -1965,13 +2048,15 @@ struct Globals {
     /// Three rows a lamp ([`LAMPS`]): (under it x, y, its circle's radius, its height), (its
     /// colour, its strength), (its circle's middle x, y, -, -).
     lamps: [[f32; 4]; 3 * LAMPS],
+    /// The water's rows (`render::water::globals`).
+    water: [[f32; 4]; 5],
 }
 
 impl Globals {
     /// As the shader reads them (the engine has no bytemuck: the numbers one by one).
     fn bytes(&self) -> Vec<u8> {
         let parts: [&[f32]; 11] = [&self.view_proj, &self.light, &self.key, &self.sun, &self.shade, &self.sky, &self.earth, &self.key_color, &self.camera, &self.time, &self.ambient];
-        let rows = self.to_ground.iter().chain(&self.lamps).flat_map(|r| r.iter());
+        let rows = self.to_ground.iter().chain(&self.lamps).chain(&self.water).flat_map(|r| r.iter());
         parts.iter().flat_map(|p| p.iter()).chain(rows).flat_map(|f| f.to_ne_bytes()).collect()
     }
 }
@@ -1998,6 +2083,8 @@ struct Globals {
     // A lamp: (under it x, z, its circle's radius, its height), (its colour, its strength),
     // (its circle's middle x, y, -, -).
     lamps: array<vec4<f32>, 24>,
+    // The water's (`render::water::globals`).
+    water: array<vec4<f32>, 5>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var Bones: texture_2d<f32>;
@@ -2008,7 +2095,8 @@ struct Globals {
 @group(1) @binding(3) var EmissiveSampler: sampler;
 @group(2) @binding(0) var ShadowMap: texture_depth_2d;
 @group(2) @binding(1) var ShadowSampler: sampler_comparison;
-// The ground's (`fs_terrain`): the materials' atlas and table, the noise, what lies on the ground.
+// The ground's: the materials' atlas and table, the noise, what lies on the ground (the water's
+// four textures follow, `render/water.rs`).
 @group(3) @binding(0) var Atlas: texture_2d<f32>;
 @group(3) @binding(1) var AtlasSampler: sampler;
 @group(3) @binding(2) var Info: texture_2d<f32>;
@@ -2325,7 +2413,7 @@ fn emitted(i: VertexOut) -> vec3<f32> {
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i)) {
+    if (c.a < 0.5 || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     // (The pictures a sketch is made from, `Still`: its colours, normals or depth.)
@@ -2339,7 +2427,7 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
         let z = clamp(i.clip.z, 0.0, 1.0);
         return vec4<f32>(z, fract(z * 255.0), 0.0, 1.0);
     }
-    return vec4<f32>(solid_light(i, c.rgb) + e, 1.0);
+    return vec4<f32>(submerge(i.world, normalize(i.n), solid_light(i, c.rgb) + e), 1.0);
 }
 
 // A see-through mesh's depth (no colour is written).
@@ -2358,14 +2446,14 @@ fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
 fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i)) {
+    if (c.a < 0.5 || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     let a = clamp(i.tint.a, 0.0, 1.0);
     if (i.extra.w > 0.5) {
         return vec4<f32>(i.tint.rgb * a, a);
     }
-    return vec4<f32>((solid_light(i, c.rgb) + e) * a, a);
+    return vec4<f32>(submerge(i.world, normalize(i.n), solid_light(i, c.rgb) + e) * a, a);
 }
 
 @fragment
@@ -2381,7 +2469,7 @@ fn fs_card(i: VertexOut) -> @location(0) vec4<f32> {
         c = vec4<f32>(c.rgb * c.a, c.a);
     }
     c = c * i.tint;
-    if (c.a < 0.02) {
+    if (c.a < 0.02 || mirror_cut(i.world)) {
         discard;
     }
     // (Looked up a little toward the sun: the card doesn't shade itself.)
@@ -2418,10 +2506,12 @@ fn fs_terrain(i: VertexOut) -> @location(0) vec4<f32> {
     u.Origin = i.extra.xy;
     u.AtlasPx = i.extra.zw;
     u._Time = vec4<f32>(g.time.x, 0.0, 0.0, 0.0);
+    let dark = 1.0 - g.shade.x * (1.0 - lit_at(i.world));
+    frag = i.clip.xy;
+    ground_dark = dark;
     let ground = ground_at(i.world.xz - i.extra.xy);
     let flats = textureSampleLevel(Flats, FlatsSampler, i.clip.xy * g.time.yz, 0.0);
     let c = flats + vec4<f32>(ground.rgb * ground.a, ground.a) * (1.0 - flats.a);
-    let dark = 1.0 - g.shade.x * (1.0 - lit_at(i.world));
     return vec4<f32>(c.rgb * dark, c.a);
 }
 
@@ -2492,8 +2582,40 @@ fn fs_shadow(i: VertexOut) {
     }
 }
 "#,
-    super::ground::ground_wgsl!()
+    super::ground::ground_wgsl!(),
+    super::water::water_wgsl!()
 );
+
+/// Adds the last frame's glow (the lamps' streaks on the water) over the screen: called after the
+/// light map is multiplied in, so the night doesn't dim them. Once a frame; nothing when the frame
+/// had none.
+pub fn draw_glow() {
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(st) = s.as_mut() else { return };
+        let Some(glow) = st.glow.take() else { return };
+        push_camera_state();
+        set_default_camera();
+        gl_use_material(&st.add);
+        draw_texture_ex(&glow, 0.0, 0.0, WHITE, DrawTextureParams { dest_size: Some(vec2(screen_width(), screen_height())), ..Default::default() });
+        gl_use_default_material();
+        pop_camera_state();
+    });
+}
+
+/// The water as the `status` line says it (`water=`): `reflections` (what stands at the water was
+/// mirrored in it last frame), `plain` (water in view, without them: the Options or the device),
+/// `-` (no water in view).
+pub fn water_said() -> &'static str {
+    let s = last_stats();
+    if s.mirrored {
+        "reflections"
+    } else if s.water {
+        "plain"
+    } else {
+        "-"
+    }
+}
 
 /// The last frame's picture of the scene (premultiplied; tests).
 pub fn last_picture() -> Option<Texture2D> {
@@ -3328,7 +3450,7 @@ mod tests {
     #[test]
     fn the_shader_has_room_for_the_lamps() {
         assert!(SHADER.contains(&format!("lamps: array<vec4<f32>, {}>", 3 * LAMPS)));
-        let g = Globals { view_proj: [0.0; 16], light: [0.0; 16], key: [0.0; 4], sun: [0.0; 4], shade: [0.0; 4], sky: [0.0; 4], earth: [0.0; 4], key_color: [0.0; 4], camera: [0.0; 4], time: [0.0; 4], ambient: [0.0; 4], to_ground: [[0.0; 4]; 2], lamps: [[0.0; 4]; 3 * LAMPS] };
+        let g = Globals { view_proj: [0.0; 16], light: [0.0; 16], key: [0.0; 4], sun: [0.0; 4], shade: [0.0; 4], sky: [0.0; 4], earth: [0.0; 4], key_color: [0.0; 4], camera: [0.0; 4], time: [0.0; 4], ambient: [0.0; 4], to_ground: [[0.0; 4]; 2], lamps: [[0.0; 4]; 3 * LAMPS], water: [[0.0; 4]; 5] };
         assert!(g.bytes().len() <= 1024, "gfx::scene binds 1024 bytes of globals: {}", g.bytes().len());
     }
 

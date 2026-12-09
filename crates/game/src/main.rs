@@ -745,6 +745,12 @@ impl Autoplay {
                 "spawners" => say!("[autoplay] spawners: {}", game.spawner_status()),
                 // window W H: asks for a window of W x H pixels (the view follows its size)
                 "window" => request_new_screen_size(arg(1).parse().unwrap_or(1280.0), arg(2).parse().unwrap_or(720.0)),
+                // reflections on|off|auto: the water's reflections switched (auto: the device's default)
+                "reflections" => rustpg_engine::render::scene3d::set_reflections(match arg(1) {
+                    "on" => Some(true),
+                    "off" => Some(false),
+                    _ => None,
+                }),
                 // settime H: jump to a time of day (hours)
                 // settime H: the hour · settime +H: H hours later (days pass, props regrow)
                 "settime" => match arg(1).strip_prefix('+') {

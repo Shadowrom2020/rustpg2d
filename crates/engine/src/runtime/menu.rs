@@ -57,6 +57,8 @@ enum Opt {
     Shadows,
     /// Smooth edges (the world in three dimensions).
     Smoothing,
+    /// What stands at the water mirrored in it.
+    Reflections,
     ShowFps,
     Master,
     Music,
@@ -86,7 +88,7 @@ enum Opt {
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::Reflections, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
     ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
@@ -115,6 +117,7 @@ impl Opt {
             Opt::InterfaceSize => s.interface_size = d.interface_size,
             Opt::Shadows => s.shadows = d.shadows,
             Opt::Smoothing => s.smoothing = d.smoothing,
+            Opt::Reflections => s.reflections = d.reflections,
             Opt::ShowFps => s.show_fps = d.show_fps,
             Opt::Master => s.master_volume = d.master_volume,
             Opt::Music => s.music_volume = d.music_volume,
@@ -785,6 +788,7 @@ impl Game {
             Opt::InterfaceSize => "Interface size",
             Opt::Shadows => "Shadows",
             Opt::Smoothing => "Smoothing",
+            Opt::Reflections => "Water reflections",
             Opt::ShowFps => "Show FPS",
             Opt::Master => "Master volume",
             Opt::Music => "Music volume",
@@ -822,6 +826,7 @@ impl Game {
             // (What is drawn: the player's choice, else the device's.)
             Opt::Shadows => on(crate::render::scene3d::options().shadows),
             Opt::Smoothing => on(crate::render::scene3d::options().smoothing != gfx::scene::Smoothing::None),
+            Opt::Reflections => on(crate::render::scene3d::options().reflections),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
             Opt::QuestMarkers => on(s.quest_markers),
@@ -861,6 +866,7 @@ impl Game {
             Opt::ShowFps => s.show_fps = !s.show_fps,
             Opt::Shadows => s.shadows = Some(!crate::render::scene3d::options().shadows),
             Opt::Smoothing => s.smoothing = Some(crate::render::scene3d::options().smoothing == gfx::scene::Smoothing::None),
+            Opt::Reflections => s.reflections = Some(!crate::render::scene3d::options().reflections),
             Opt::ScreenEffects => s.screen_effects = !s.screen_effects,
             Opt::DamageNumbers => s.damage_numbers = !s.damage_numbers,
             Opt::QuestMarkers => s.quest_markers = !s.quest_markers,
@@ -992,7 +998,7 @@ impl Game {
             }
         }
         let s = self.settings.clone();
-        crate::render::scene3d::set_choices(s.shadows, s.smoothing);
+        crate::render::scene3d::set_choices(s.shadows, s.smoothing, s.reflections);
         self.audio.set_volumes(s.effects(), s.music());
         self.audio.set_ambience_volume(s.ambience());
         if self.fullscreen != Some(s.fullscreen) {
@@ -1701,7 +1707,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 21, "every option has a tab");
+        assert_eq!(seen.len(), 22, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

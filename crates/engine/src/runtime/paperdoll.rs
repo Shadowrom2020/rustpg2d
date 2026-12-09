@@ -48,7 +48,7 @@ impl Game {
     /// along (`ProjectConfig::eight_facings`), else none.
     pub(super) fn walk_turn(&self, body: &super::Body, anim: Anim) -> i8 {
         // (The walks of what is held, `walk_carry` and `walk_spear`, turn as the plain walk does.)
-        if !self.project.config.eight_facings || !body.moving || !matches!(anim, Anim::Walking(_) | Anim::Extra("walk_carry" | "walk_spear", _)) {
+        if !self.project.config.eight_facings || !body.moving || !matches!(anim, Anim::Walking(_) | Anim::Extra("walk_carry" | "walk_spear" | "run", _)) {
             return 0;
         }
         crate::render::model::diagonal_turn(body.facing, body.heading)
@@ -151,6 +151,10 @@ impl Game {
             // Sneaking: the model's sneak clip, else the (slowed) walk.
             if self.sneaking() && self.player_appearance().is_some_and(|a| self.has_anim(&a, "sneak")) {
                 return Anim::Extra("sneak", 0);
+            }
+            // Running (the fast pace): the model's run clip, else the walk.
+            if self.hero_fast_pace() && self.player_appearance().is_some_and(|a| self.has_anim(&a, "run")) {
+                return Anim::Extra("run", 0);
             }
             Anim::Walking((self.player.anim * 100.0) as u32)
         } else {

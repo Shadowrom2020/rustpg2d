@@ -12,7 +12,8 @@ diagonal it is drawn turned halfway between two of them (*Eight facings* on the 
 page, on by default). It plays its clips by itself:
 **walk**, **idle** (standing), its **attack**, **hurt** (when hit), **die** (defeated: see below), **sit** and **sleep** on
 furniture, the activities (`fish`, `farm`, `craft`, `chop`, `mine`, `sweep`, `read`), **sneak**
-(the player sneaking; without it the walk, slowed) and what it plays for what it holds (since
+(the player sneaking; without it the walk, slowed), **run** (since 0.41: the player at the fast pace,
+Shift held; without it the walk) and what it plays for what it holds (since
 0.38): **carry** and **walk_carry** carrying a prop (the arms around it), **rest_spear** and
 **walk_spear** out of a fight with a spear or polearm in hand (held upright); a model without a
 clip for one of them plays idle, or the plain walk (sitting and lying without a clip show the standing pose,
@@ -54,6 +55,18 @@ in its *Bodies* (average first) and the character creator's *Body* row offers th
 names; the outfits and the cloak are built for each build, so worn armour and clothes fit every one.
 A character of a project gets a build by a model of that build (`blacksmith`, `guard`: the kit's
 `cast(kind=...)`). A build is a look only.
+
+**Builds by bone scaling** (since 0.41): a model's **Build: bone scales** (*Build and hands* in its
+form) lists bones of its skeleton by name, each with a **width** and a **depth** factor: the flesh
+round that bone is made that much wider (sideways at rest; for a bone that runs sideways, an arm,
+up and down) and deeper (front to back), about the joint; the joints stay where they are, so every
+clip fits unchanged, and the pieces worn on it (outfits, cloaks) widen with it. A build is then a
+model of its own on the same file (slim: the spine and limbs at 0.9; sturdy: the lower spine
+deeper). The human man and woman of the starter library have their builds this way; the kit's other
+races keep their builds as meshes of their own. **Where the hands hold** (the same section, since
+0.41): two parts of the standing height, how far past the wrist along the forearm and how far toward
+the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
+closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
 
 ### Demo figures
 
@@ -111,6 +124,16 @@ imported in the model workshop.
   what the creator's first choice shows: for art whose own colours don't suit it. In the example the
   playable models and the villagers have skin, hair and clothing; two placed villagers wear their
   own colours.
+- **A feature with a mask** (since 0.41) is for painted textures, whose skin is no handful of exact
+  colours: its **Mask picture** is a PNG of the project laid out like the model's texture (the same
+  size, or at least the same shape), white where the texel belongs to the feature, black where not,
+  grey for part of it. A chosen colour then tints the masked texels instead of replacing shades:
+  each becomes as much lighter or darker than the chosen colour as it was than the masked part's
+  average, so the painted light, shade and detail stay (skin tones on a painted body: lips and nails
+  left out of the mask keep their paint). Such a feature needs no shades. Pieces worn on the body
+  with a masked feature of the same name (a bare arm in a sleeveless outfit) take the body's colour
+  the same way. The model check says what the mask covers, and a mask it can't read or that doesn't
+  fit the texture.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it

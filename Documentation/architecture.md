@@ -1339,7 +1339,15 @@ downsized to `model::TEXTURE_MAX` (1024; 0.36 reduced them to 32 colours), and g
 mipmaps and their clear texels bled (`model_texture`); colour features pick exact shades of them
 (`recolor.rs`: each shade by its brightness relative to the feature's middle shade), so a model
 with features keeps a texture of few colours (the figure kit's); models without textures get a
-palette texel per material.
+palette texel per material. A feature with a **mask** (0.41, `ColorFeature::mask`) works on painted
+textures instead: the mask picture is read where the model loads (`feature_masks`, with the masked
+texels' mean colour), and `texture_for` tints the masked texels by chosen / mean per channel
+(`tint_masked`), blended by the mask. **Builds by bone scaling** (`ModelDef::bone_scales`) are kept
+as one matrix per scaled node (`Core::shape`, `shape_of`: a scale about the joint across the bone,
+in bind space, moved into the bone's own space) that `Core::skin_world` multiplies into the pose's
+world transforms for skinning only: the body's and its pieces' bones (live and CPU), never the
+joints that hands, grips, the back and the hips are read from. `ModelDef::grip` moves the hands'
+grip point (`hand_grip`) along the forearm and toward the palm (`HandBone::palm`).
 **Buildings** (`building.rs`) are props with a `BuildingShape`: `building::build` makes a still
 `Model` (`Model::still`: one joint, no clips; units are tiles, x east, y up, z south, the origin in
 the footprint's middle) from the hitbox, walls, roof planes, door and window quads and chimney

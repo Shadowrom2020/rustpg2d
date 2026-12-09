@@ -8,6 +8,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Figures from meshes (engine)
+- **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
+  texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade
+  (skin tones on painted bodies). Such a feature needs no exact shades; pieces take the body's colour through their own
+  mask. The model check says what a mask covers and when one can't be read or doesn't fit the texture.
+- **Builds by bone scaling** (`ModelDef.bone_scales`, *Build: bone scales*): bones named with a width and depth factor
+  make the flesh round them wider or narrower about the joint; the joints stay, so every clip fits, and pieces worn on
+  the body widen with it. A build is a model of its own on the same file.
+- **Where the hands hold** (`ModelDef.grip`): how far past the wrist and toward the palm a hand holds things, in parts of
+  the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
+- **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
+
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
   from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the

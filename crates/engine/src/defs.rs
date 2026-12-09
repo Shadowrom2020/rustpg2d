@@ -201,6 +201,14 @@ pub struct ColorFeature {
     /// without colours); None = the art's own shades. For art whose own colours don't suit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<[u8; 3]>,
+    /// A picture of the project laid out like the model's texture (`models/hero_skin.png`), for
+    /// painted textures whose colours aren't a few exact shades: its red channel says how much of
+    /// each texel belongs to the feature (white all of it, black none). The chosen colour then tints
+    /// those texels instead of replacing shades: each is made as much lighter or darker than the
+    /// chosen colour as it was than the masked part's average, so the painted light, shade and
+    /// detail stay (skin tones on a painted body). *Shades* may be empty then. Empty: no mask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mask: String,
 }
 
 impl ColorFeature {
@@ -401,6 +409,35 @@ pub struct ModelDef {
     /// A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
+    /// A build of the body by its bones: each listed bone's flesh made wider or narrower across
+    /// the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build
+    /// is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bone_scales: Vec<BoneScale>,
+    /// Where the hands hold things, in parts of the standing height: how far past the wrist along
+    /// the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the
+    /// palm). None: 0.041 along the forearm, on its line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grip: Option<[f32; 2]>,
+}
+
+/// How a build widens one bone ([`ModelDef::bone_scales`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct BoneScale {
+    /// The bone's name in the model's skeleton (`Spine01`, `LeftArm`; upper or lower case alike).
+    pub bone: String,
+    /// Times the width across the bone: sideways at rest (for a bone that runs sideways, an arm,
+    /// up and down). 1 = as built.
+    #[serde(default = "one_f32")]
+    pub width: f32,
+    /// Times the depth across the bone: front to back at rest. 1 = as built.
+    #[serde(default = "one_f32")]
+    pub depth: f32,
+}
+
+fn one_f32() -> f32 {
+    1.0
 }
 
 /// What makes a model a piece ([`ModelDef::part`]): its bones are the body's (matched by name),
@@ -510,7 +547,7 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new() }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.

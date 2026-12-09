@@ -169,6 +169,10 @@ pub fn anim_req(anim: super::character::Anim, now: f32) -> (&'static str, f32, b
     }
 }
 
+/// Where a hand holds things when its model doesn't say ([`ModelDef::grip`]): past the wrist along
+/// the forearm, toward the palm, in parts of the standing height.
+const DEFAULT_GRIP: [f32; 2] = [0.07 / 1.7, 0.0];
+
 /// A grip axis that doesn't run back into the forearm (`along` = wrist from the elbow): a
 /// clip's fist turned over in a thrust would otherwise point a spear at the wearer's elbow.
 fn out_of_fist(axis: Vec3, along: Vec3) -> Vec3 {
@@ -341,12 +345,14 @@ struct PoseKey {
     px: u16,
 }
 
-/// A hand bone and the local axis of its thumb side (the grip axis).
+/// A hand bone and the local axes of its thumb side (the grip axis) and of its palm (the side
+/// that faces the body at rest: where a closed fist's hole is, [`ModelDef::grip`]).
 #[derive(Clone, Copy, Debug)]
 struct HandBone {
     node: usize,
     parent: Option<usize>,
     thumb: Vec3,
+    palm: Vec3,
 }
 
 /// A loaded model: what was read from its files and worked out once ([`Core`], shared with the
@@ -410,6 +416,132 @@ struct Core {
     /// A still model's lowest point at rest (model units above its origin, the ground it stands
     /// on); 0 for figures.
     lowest: f32,
+    /// The masks of its colour features that have one ([`crate::defs::ColorFeature::mask`]), read
+    /// where the model loads; and what was wrong with the masks it couldn't use (the model check).
+    masks: Vec<FeatureMask>,
+    mask_notes: Vec<String>,
+    /// Its build by bone scaling ([`ModelDef::bone_scales`]): per scaled node, the matrix its
+    /// world transform is multiplied by for skinning ([`Core::skin_world`]).
+    shape: Vec<(usize, Mat4)>,
+}
+
+/// A colour feature's mask at the texture's size (a byte per texel) and the masked part's mean
+/// colour (what a chosen colour is measured against).
+#[derive(Clone)]
+struct FeatureMask {
+    name: String,
+    mask: Vec<u8>,
+    mean: [f32; 3],
+}
+
+impl Core {
+    /// The node transforms a pose's mesh is skinned with: `world` ([`Model::pose`]) with the build's
+    /// bone scales ([`ModelDef::bone_scales`]) put in; the joints themselves stay where they are.
+    /// Pieces worn on the body are skinned with the same, so they widen with it.
+    fn skin_world<'a>(&self, world: &'a [Mat4]) -> std::borrow::Cow<'a, [Mat4]> {
+        if self.shape.is_empty() {
+            return std::borrow::Cow::Borrowed(world);
+        }
+        let mut w = world.to_vec();
+        for (n, m) in &self.shape {
+            if let Some(x) = w.get_mut(*n) {
+                *x *= *m;
+            }
+        }
+        std::borrow::Cow::Owned(w)
+    }
+}
+
+/// The skinning matrices of `def`'s bone scales on `model`: for each scaled bone (by name, upper
+/// or lower case alike) the scale about its joint in the bind pose, across the bone (`width`:
+/// sideways, or up and down for a bone that runs sideways; `depth`: front to back), as a matrix in
+/// the bone's own space: `world * it * inverse_bind` = `world * inverse_bind * scale`.
+fn shape_of(def: &ModelDef, model: &Model) -> Vec<(usize, Mat4)> {
+    let mut out = Vec::new();
+    for b in &def.bone_scales {
+        let Some(n) = model.nodes.iter().position(|x| x.name.eq_ignore_ascii_case(&b.bone)) else { continue };
+        let Some(k) = model.joints.iter().position(|&j| j == n) else { continue };
+        let ib = model.inverse_bind[k];
+        let bind = ib.inverse();
+        let p = bind.w_axis.truncate();
+        // Along the bone: to its first child joint, else its own Y axis.
+        let child = model.joints.iter().enumerate().find(|(_, &j)| model.nodes[j].parent == Some(n)).map(|(kc, _)| model.inverse_bind[kc].inverse().w_axis.truncate() - p);
+        let d = child.filter(|c| c.length() > 1e-6).unwrap_or_else(|| bind.y_axis.truncate()).normalize_or(Vec3::Y);
+        let across = |a: Vec3| a - d * a.dot(d);
+        let side = if across(Vec3::X).length() > 0.3 { across(Vec3::X) } else { across(Vec3::Y) }.normalize_or_zero();
+        let front = d.cross(side).normalize_or_zero();
+        let outer = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
+        let s3 = Mat3::IDENTITY + outer(side) * (b.width.clamp(0.1, 10.0) - 1.0) + outer(front) * (b.depth.clamp(0.1, 10.0) - 1.0);
+        let scale = Mat4::from_translation(p) * Mat4::from_mat3(s3) * Mat4::from_translation(-p);
+        out.push((n, ib * scale * bind));
+    }
+    out
+}
+
+/// The masks of `def`'s colour features read for texture `image`, and a line for each that
+/// couldn't be used (the model check says it).
+fn feature_masks(def: &ModelDef, image: Option<&Image>, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> (Vec<FeatureMask>, Vec<String>) {
+    let (mut out, mut notes) = (Vec::new(), Vec::new());
+    let masked: Vec<_> = def.features.iter().filter(|f| !f.mask.is_empty()).collect();
+    if masked.is_empty() {
+        return (out, notes);
+    }
+    let Some(img) = image else {
+        notes.push("! its colour features have masks, but it has no texture to tint".to_string());
+        return (out, notes);
+    };
+    let (w, h) = (img.width as u32, img.height as u32);
+    for f in masked {
+        let m = match read(&f.mask).map_err(|e| e.to_string()).and_then(|b| crate::imageio::Rgba::decode(&b).map_err(|e| e.to_string())) {
+            Ok(m) => m,
+            Err(e) => {
+                notes.push(format!("! colour feature {}: its mask {} can't be read ({e})", f.name, f.mask));
+                continue;
+            }
+        };
+        if (m.w as u64 * h as u64).abs_diff(m.h as u64 * w as u64) > (m.w.max(m.h) as u64) {
+            notes.push(format!("! colour feature {}: its mask {} is {}x{}, the texture {w}x{h}: not the same shape, the mask won't lie on it", f.name, f.mask, m.w, m.h));
+        }
+        let m = if (m.w, m.h) == (w, h) { m } else { m.resized(w, h) };
+        let mask: Vec<u8> = (0..(w * h) as usize).map(|i| m.px[i * 4]).collect();
+        let (mut sum, mut wsum) = ([0f64; 3], 0f64);
+        for (i, px) in img.bytes.as_chunks::<4>().0.iter().enumerate() {
+            let k = mask[i] as f64 / 255.0;
+            if k > 0.5 {
+                for c in 0..3 {
+                    sum[c] += px[c] as f64 * k;
+                }
+                wsum += k;
+            }
+        }
+        if wsum <= 0.0 {
+            notes.push(format!("! colour feature {}: its mask {} covers nothing", f.name, f.mask));
+            continue;
+        }
+        let mean = sum.map(|v| (v / wsum).max(1.0) as f32);
+        out.push(FeatureMask { name: f.name.clone(), mask, mean });
+    }
+    (out, notes)
+}
+
+/// Tints the masked texels of `rgba` by each masked feature's chosen colour (`chosen`: feature
+/// name -> colour): each channel scaled by the chosen colour over the masked part's mean, as much as
+/// the mask says, so the painted light and shade stay.
+fn tint_masked(rgba: &mut [u8], masks: &[FeatureMask], chosen: &[(&str, [u8; 3])]) {
+    for m in masks {
+        let Some((_, c)) = chosen.iter().find(|(n, _)| *n == m.name) else { continue };
+        let ratio = [c[0] as f32 / m.mean[0], c[1] as f32 / m.mean[1], c[2] as f32 / m.mean[2]];
+        for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let k = m.mask.get(i).copied().unwrap_or(0) as f32 / 255.0;
+            if k <= 0.0 {
+                continue;
+            }
+            for ch in 0..3 {
+                let v = px[ch] as f32;
+                px[ch] = (v + (v * ratio[ch] - v) * k).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
 }
 
 /// The pieces the figure of `look` shows on body model `body`, as model ids in slot order: the
@@ -1524,10 +1656,20 @@ impl Models {
         let colors: std::collections::HashSet<[u8; 3]> = l.texture.as_ref().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
         out.push(match colors.len() {
             0 => "! no texture and no coloured materials".to_string(),
-            n if n > 64 && !l.def.features.is_empty() => format!("! {n} colours in its texture: colour features match exact colours, reduce it to a small palette (32 or fewer)"),
+            n if n > 64 && l.def.features.iter().any(|f| f.mask.is_empty() && !f.shades.is_empty()) => format!("! {n} colours in its texture: colour features match exact colours, reduce it to a small palette (32 or fewer)"),
             n => format!("{n} colours"),
         });
-        for f in &l.def.features {
+        out.extend(l.mask_notes.iter().cloned());
+        for m in &l.masks {
+            let share = m.mask.iter().map(|&v| v as f64).sum::<f64>() / (255.0 * m.mask.len().max(1) as f64);
+            out.push(format!("colour feature {}: its mask covers {:.0} % of the texture, average #{:02x}{:02x}{:02x}", m.name, share * 100.0, m.mean[0] as u8, m.mean[1] as u8, m.mean[2] as u8));
+        }
+        for b in &l.def.bone_scales {
+            if !l.shape.iter().any(|(n, _)| m.nodes.get(*n).is_some_and(|x| x.name.eq_ignore_ascii_case(&b.bone))) {
+                out.push(format!("! bone scale {}: the model has no such bone", b.bone));
+            }
+        }
+        for f in l.def.features.iter().filter(|f| f.mask.is_empty()) {
             for s in f.shades.iter().filter(|s| !colors.contains(*s)) {
                 out.push(format!("! colour feature {}: its shade #{:02x}{:02x}{:02x} is no colour of the model", f.name, s[0], s[1], s[2]));
             }
@@ -1741,7 +1883,7 @@ impl Models {
         let (clip, _, time) = clip_frame(l, &req);
         let world = l.model.pose(clip.as_deref().and_then(|n| l.model.clip(n)), time);
         let mut skinned = Vec::new();
-        l.model.skin(&world, &mut skinned);
+        l.model.skin(&l.skin_world(&world), &mut skinned);
         let vertices = skinned.iter().zip(&l.model.vertices).map(|((p, n), v)| Vertex { position: *p, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
         Some(StillMesh {
             vertices,
@@ -1926,7 +2068,8 @@ impl Models {
         if l.def == effective(def, l.fitted.as_deref()) {
             return true;
         }
-        if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips {
+        let masks = |d: &ModelDef| d.features.iter().map(|f| (f.name.clone(), f.mask.clone())).filter(|(_, m)| !m.is_empty()).collect::<Vec<_>>();
+        if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || masks(&l.def) != masks(def) {
             return false;
         }
         if l.def.rig != def.rig {
@@ -1944,6 +2087,7 @@ impl Models {
         }
         l.height = standing(def, &l.model);
         (l.frame, l.ppu, l.target_y) = layout(def, l.height);
+        l.shape = shape_of(def, &l.model);
         // A piece shows on other models' poses, and a body's own pieces are part of its poses.
         let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
         l.def = effective(def, l.fitted.as_deref());
@@ -2059,7 +2203,7 @@ static SHARED: super::shared::Cache<CoreKey, Core> = super::shared::Cache::new()
 /// the files' bytes: any thread.
 fn load_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<std::sync::Arc<Core>> {
     let template = def.rig.as_ref().and_then(|r| defs.iter().find(|d| d.id == r.template)).filter(|t| t.id != def.id);
-    let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).collect::<Vec<_>>();
+    let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).chain(d.features.iter().filter(|f| !f.mask.is_empty()).map(|f| f.mask.clone())).collect::<Vec<_>>();
     let stamps: Option<Vec<_>> = files(def).iter().chain(template.map(files).unwrap_or_default().iter()).map(|f| stamp(f)).collect();
     let Some(stamps) = stamps else { return read_one(def, defs, read).map(std::sync::Arc::new) };
     let key = (def.clone(), template.cloned(), stamps);
@@ -2093,7 +2237,9 @@ fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
         let fit = model.fit_rig(&template, rig.turn, &def.nudges())?;
         fitted = Some(Box::new(Fitted { base: std::mem::replace(&mut model, fit), template, clips: tdef.clips.clone() }));
     }
-    Ok(core_of(def, model, fitted))
+    let mut core = core_of(def, model, fitted);
+    (core.masks, core.mask_notes) = feature_masks(def, core.texture.as_ref(), read);
+    Ok(core)
 }
 
 /// What loading `n` makes, and how long it took (ms): any thread.
@@ -2181,8 +2327,11 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
         let fore = parent.map_or(Vec3::ZERO, |p| (wrist - rest[p].w_axis.truncate()).normalize_or_zero());
         let axes = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
         let across = axes.into_iter().filter(|a| (rot * *a).normalize_or_zero().dot(fore).abs() < 0.7);
-        let thumb = across.max_by(|a, b| (rot * *a).normalize_or_zero().z.total_cmp(&(rot * *b).normalize_or_zero().z))?;
-        Some(HandBone { node, parent, thumb })
+        let thumb = across.clone().max_by(|a, b| (rot * *a).normalize_or_zero().z.total_cmp(&(rot * *b).normalize_or_zero().z))?;
+        // The palm: square to the thumb and the forearm, toward the body's middle.
+        let inward = if wrist.x < 0.0 { Vec3::X } else { -Vec3::X };
+        let palm = across.filter(|a| a.dot(thumb).abs() < 0.5).max_by(|a, b| (rot * *a).normalize_or_zero().dot(inward).total_cmp(&(rot * *b).normalize_or_zero().dot(inward))).unwrap_or(Vec3::ZERO);
+        Some(HandBone { node, parent, thumb, palm })
     };
     let hands = [hand("right"), hand("left")];
     let back = back_bone(&model, &rest);
@@ -2196,7 +2345,8 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
+    let shape = shape_of(def, &model);
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape }
 }
 
 /// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
@@ -2391,7 +2541,14 @@ pub fn premul(tint: Color) -> Color {
 /// own (an orc's green skin on the hands of its clothes).
 fn feature_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelDef>) -> Vec<(&'a [[u8; 3]], [u8; 3])> {
     let of_body = |name: &str| body.and_then(|b| b.features.iter().find(|f| f.name == name)).and_then(|f| f.default);
-    def.features.iter().filter_map(|f| look.colors.get(&f.name).copied().or_else(|| of_body(&f.name)).or(f.default).map(|c| (f.shades.as_slice(), c))).collect()
+    def.features.iter().filter(|f| f.mask.is_empty()).filter_map(|f| look.colors.get(&f.name).copied().or_else(|| of_body(&f.name)).or(f.default).map(|c| (f.shades.as_slice(), c))).collect()
+}
+
+/// The colours of `def`'s masked colour features ([`crate::defs::ColorFeature::mask`]) the look
+/// gives them, as [`feature_colors`] finds them: (feature, colour).
+fn masked_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelDef>) -> Vec<(&'a str, [u8; 3])> {
+    let of_body = |name: &str| body.and_then(|b| b.features.iter().find(|f| f.name == name)).and_then(|f| f.default);
+    def.features.iter().filter(|f| !f.mask.is_empty()).filter_map(|f| look.colors.get(&f.name).copied().or_else(|| of_body(&f.name)).or(f.default).map(|c| (f.name.as_str(), c))).collect()
 }
 
 /// The texture of `l` in the colours of `look` (its colour features recoloured).
@@ -2402,8 +2559,9 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
         return Some(t.clone());
     }
     let features = feature_colors(&l.def, look, body);
+    let tints = if l.masks.is_empty() { Vec::new() } else { masked_colors(&l.def, look, body) };
     // (Made ready where the model was: only the upload is left.)
-    if let Some((levels, image)) = features.is_empty().then(|| l.levels.borrow_mut().take()).flatten().zip(l.texture.as_ref()) {
+    if let Some((levels, image)) = (features.is_empty() && tints.is_empty()).then(|| l.levels.borrow_mut().take()).flatten().zip(l.texture.as_ref()) {
         let t = levels.upload(image, l.emissive.as_ref());
         l.textures.borrow_mut().insert(key, t.clone());
         return Some(t);
@@ -2411,6 +2569,9 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     let mut img = l.texture.clone()?;
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
+    }
+    if !tints.is_empty() {
+        tint_masked(&mut img.bytes, &l.masks, &tints);
     }
     let t = model_texture(Some(&img), l.emissive.as_ref());
     l.textures.borrow_mut().insert(key, t.clone());
@@ -2489,8 +2650,10 @@ impl Posed {
 fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Posed {
     let clip_ref = clip.and_then(|n| l.model.clip(n));
     let world = l.model.pose(clip_ref, time);
+    // (Skinned with the build's bone scales; the joints, for the hands and what is held, as posed.)
+    let sw = l.skin_world(&world);
     let mut skinned = Vec::new();
-    l.model.skin(&world, &mut skinned);
+    l.model.skin(&sw, &mut skinned);
     let extra = if req.bust { 0.0 } else { req.turn as f32 * std::f32::consts::FRAC_PI_4 + ISO_TURN };
     let yaw = facing_yaw(req.facing) + extra + clip.and_then(|n| l.align.get(n)).copied().unwrap_or(0.0);
     let turn = Mat4::from_rotation_y(yaw);
@@ -2503,14 +2666,14 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         })
         .collect();
     // The same as meshes with their bones (a live pose): the body's joints in the pose.
-    let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * world[j] * *ib).collect();
+    let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * sw[j] * *ib).collect();
     let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones }];
     // The pieces it wears, in the body's pose.
     let pieces: Vec<Mesh> = parts
         .iter()
         .map(|p| {
             let bind = p.binds.borrow_mut().entry(l.def.id.clone()).or_insert_with(|| std::rc::Rc::new(p.model.bind_to(&l.model))).clone();
-            p.model.skin_on(&world, &bind, &mut skinned);
+            p.model.skin_on(&sw, &bind, &mut skinned);
             let vertices = skinned
                 .iter()
                 .zip(&p.model.vertices)
@@ -2521,7 +2684,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                 .collect();
             let texture = texture_for(p, req.look, Some(&l.def));
             // (As `Model::skin_on`: a joint the body lacks stays where it was bound.)
-            let bones = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| world.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
+            let bones = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| sw.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
             live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones });
             Mesh { vertices, indices: p.model.indices.clone(), texture }
         })
@@ -2536,13 +2699,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     // The hands: grip point (a little past the wrist), grip axis and the forearm's direction
     // (where the knuckles point), in model space after the turn.
     let hand = |hb: &Option<HandBone>| -> Option<(Vec3, Vec3, Vec3)> {
-        let hb = (*hb)?;
-        let m = world[hb.node];
-        let wrist = m.w_axis.truncate();
-        let elbow = hb.parent.map_or(wrist - Vec3::Y, |p| world[p].w_axis.truncate());
-        let along = (wrist - elbow).normalize_or_zero();
-        let grip = wrist + along * (0.07 * l.height / 1.7);
-        let axis = Mat3::from_mat4(m).mul_vec3(hb.thumb).normalize_or_zero();
+        let (grip, axis, along) = hand_grip(l, &(*hb)?, &world);
         Some((turn.transform_point3(grip), turn.transform_vector3(axis), turn.transform_vector3(along)))
     };
     let hands3 = [hand(&l.hands[0]), hand(&l.hands[1])];
@@ -2642,6 +2799,19 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     }
     let (hands, chest) = body_points(l, &world, turn, &vertices, &hands3);
     Posed { vertices, pieces, held, hands, chest, turn, world, target, parts: live }
+}
+
+/// A hand's grip in a pose (`world`, model space): the point it holds things at ([`ModelDef::grip`]:
+/// past the wrist along the forearm, toward the palm), the grip axis (its thumb's side) and the
+/// forearm's direction (where the knuckles point).
+fn hand_grip(l: &Core, hb: &HandBone, world: &[Mat4]) -> (Vec3, Vec3, Vec3) {
+    let m = world[hb.node];
+    let wrist = m.w_axis.truncate();
+    let elbow = hb.parent.map_or(wrist - Vec3::Y, |p| world[p].w_axis.truncate());
+    let along = (wrist - elbow).normalize_or_zero();
+    let [reach, palm] = l.def.grip.unwrap_or(DEFAULT_GRIP);
+    let grip = wrist + along * (reach * l.height) + Mat3::from_mat4(m).mul_vec3(hb.palm).normalize_or_zero() * (palm * l.height);
+    (grip, Mat3::from_mat4(m).mul_vec3(hb.thumb).normalize_or_zero(), along)
 }
 
 /// The hands and the chest of a pose ([`Cell::hands`], [`Cell::chest`]) in its space: `vertices` its body turned,
@@ -3080,8 +3250,8 @@ mod tests {
     #[test]
     fn a_feature_without_a_chosen_colour_takes_its_default() {
         use crate::defs::ColorFeature;
-        let skin = ColorFeature { name: "skin".into(), shades: vec![[195, 152, 90]], colors: vec![], default: Some([194, 152, 120]) };
-        let hair = ColorFeature { name: "hair".into(), shades: vec![[249, 187, 47]], colors: vec![], default: None };
+        let skin = ColorFeature { name: "skin".into(), shades: vec![[195, 152, 90]], colors: vec![], default: Some([194, 152, 120]), mask: String::new() };
+        let hair = ColorFeature { name: "hair".into(), shades: vec![[249, 187, 47]], colors: vec![], default: None, mask: String::new() };
         let def = ModelDef { features: vec![skin, hair], ..ModelDef::new("m", "models/m.glb") };
         // No colours chosen: the skin takes its default, the hair stays as drawn.
         let none = Appearance::default();
@@ -3139,9 +3309,112 @@ mod tests {
         assert!(parts_of(&db, "helmet", &plain, &none).is_empty());
     }
 
+    /// A masked colour feature tints only the masked texels, each channel by the chosen colour over
+    /// the masked part's mean, so a texel twice as bright as the mean stays twice as bright; a piece
+    /// takes the body's default through its mask.
+    #[test]
+    fn a_masked_feature_tints_its_texels_and_keeps_their_shading() {
+        // Two skin texels (mean 100 grey), one painted cloth texel left out by the mask.
+        let mut px = vec![50, 50, 50, 255, 150, 150, 150, 255, 10, 200, 30, 255];
+        let masks = [FeatureMask { name: "skin".into(), mask: vec![255, 255, 0], mean: [100.0, 100.0, 100.0] }];
+        tint_masked(&mut px, &masks, &[("skin", [200, 100, 50])]);
+        assert_eq!(px, vec![100, 50, 25, 255, 255, 150, 75, 255, 10, 200, 30, 255]);
+        // Half masked: halfway between the painted and the tinted colour.
+        let mut half = vec![100, 100, 100, 255];
+        tint_masked(&mut half, &[FeatureMask { name: "skin".into(), mask: vec![128], mean: [100.0, 100.0, 100.0] }], &[("skin", [200, 100, 0])]);
+        assert_eq!(half, vec![150, 100, 50, 255]);
+        // Through the mask, not as shades; a piece takes the body's default first.
+        let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default, mask: "models/m_skin.png".into() };
+        let body = ModelDef { features: vec![skin(Some([90, 58, 36]))], ..ModelDef::new("body", "models/body.glb") };
+        let piece = ModelDef { features: vec![skin(None)], ..ModelDef::new("arms", "models/arms.glb") };
+        let look = Appearance::default();
+        assert!(feature_colors(&piece, &look, Some(&body)).is_empty());
+        assert_eq!(masked_colors(&piece, &look, Some(&body)), vec![("skin", [90, 58, 36])]);
+        assert!(masked_colors(&piece, &look, None).is_empty());
+    }
+
+    /// The masks are read with the model: its mean over the masked texels; a mask that can't be
+    /// read is said by the model check, not an error.
+    #[test]
+    fn a_features_mask_is_read_with_the_model() {
+        let img = Image { bytes: vec![200, 100, 50, 255, 0, 0, 0, 255], width: 2, height: 1 };
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 2, 1);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            e.write_header().unwrap().write_image_data(&[255, 255, 255, 255, 0, 0, 0, 255]).unwrap();
+        }
+        let f = |mask: &str| crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default: None, mask: mask.into() };
+        let def = ModelDef { features: vec![f("models/mask.png"), f("models/gone.png")], ..ModelDef::new("m", "models/m.glb") };
+        let (masks, notes) = feature_masks(&def, Some(&img), &|p: &str| if p == "models/mask.png" { Ok(png.clone()) } else { Err(std::io::Error::other("no such file")) });
+        assert_eq!(masks.len(), 1);
+        assert_eq!((masks[0].mask.clone(), masks[0].mean), (vec![255, 0], [200.0, 100.0, 50.0]));
+        assert!(notes.len() == 1 && notes[0].contains("models/gone.png"), "{notes:?}");
+        let (_, notes) = feature_masks(&def, None, &|_| Ok(png.clone()));
+        assert!(notes[0].contains("no texture"));
+    }
+
+    /// A build's bone scale widens the flesh round its bone about the joint, in every pose, and
+    /// leaves the joints and the other bones' flesh where they were; a piece worn on the body is
+    /// skinned with the same and widens with it.
+    #[test]
+    fn a_bone_scale_widens_its_bones_flesh_and_the_pieces_on_it() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let plain = ModelDef::new("m", "models/m.glb");
+        let built = ModelDef { bone_scales: vec![crate::defs::BoneScale { bone: "root".into(), width: 2.0, depth: 1.0 }], ..plain.clone() };
+        let a = read_one(&plain, &[], &|_| Ok(glb.clone())).unwrap();
+        let b = read_one(&built, &[], &|_| Ok(glb.clone())).unwrap();
+        for clip in [None, a.model.clip("bend")] {
+            let world = a.model.pose(clip, 0.3);
+            assert_eq!(world, b.model.pose(clip, 0.3), "the joints stay");
+            let (mut pa, mut pb) = (Vec::new(), Vec::new());
+            a.model.skin(&a.skin_world(&world), &mut pa);
+            b.model.skin(&b.skin_world(&world), &mut pb);
+            // (Vertices 0 and 1 hang on the root, 2 on the upper bone.)
+            let wide = |p: &[(Vec3, Vec3)]| (p[0].0 - p[1].0).length();
+            assert!((wide(&pb) - 2.0 * wide(&pa)).abs() < 1e-4, "{} {}", wide(&pa), wide(&pb));
+            assert!((pa[2].0 - pb[2].0).length() < 1e-5);
+            // The same mesh worn as a piece on the built body.
+            let mut on = Vec::new();
+            a.model.skin_on(&b.skin_world(&world), &a.model.bind_to(&b.model), &mut on);
+            assert!((wide(&on) - wide(&pb)).abs() < 1e-5);
+        }
+    }
+
+    /// The grip lies past the wrist along the forearm, by default on its line; a model's own
+    /// [`ModelDef::grip`] moves it toward the palm, the side of the hand that faces the body.
+    #[test]
+    fn a_hand_grips_where_the_model_says_toward_the_palm() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut model = Model::load(&glb).unwrap();
+        // (The two bones as a right forearm and hand, moved off the middle to x = 0.5.)
+        for n in &mut model.nodes {
+            n.name = match n.name.as_str() {
+                "Root" => "RightForeArm".into(),
+                "Upper" => "RightHand".into(),
+                o => o.to_string(),
+            };
+        }
+        let at = model.nodes.iter().position(|n| n.name == "RightForeArm").unwrap();
+        model.nodes[at].t.x = 0.5;
+        let def = ModelDef { stand: 2.0, ..ModelDef::new("m", "models/m.glb") };
+        let core = core_of(&def, model.clone(), None);
+        let hb = core.hands[0].expect("a right hand");
+        let world = core.model.pose(None, 0.0);
+        let (grip, axis, along) = hand_grip(&core, &hb, &world);
+        let wrist = world[hb.node].w_axis.truncate();
+        assert!((along - Vec3::Y).length() < 1e-5 && (axis - Vec3::Z).length() < 1e-5, "{along} {axis}");
+        assert!((grip - (wrist + Vec3::Y * DEFAULT_GRIP[0] * 2.0)).length() < 1e-5);
+        let core = core_of(&ModelDef { grip: Some([0.1, 0.05]), ..def }, model, None);
+        let (grip, ..) = hand_grip(&core, &hb, &world);
+        // (The palm faces the body's middle: toward -x for a hand right of it.)
+        assert!((grip - (wrist + Vec3::Y * 0.2 - Vec3::X * 0.1)).length() < 1e-5, "{grip}");
+    }
+
     #[test]
     fn a_piece_takes_the_bodys_default_colour_before_its_own() {
-        let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![[224, 172, 132]], colors: vec![], default };
+        let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![[224, 172, 132]], colors: vec![], default, mask: String::new() };
         let orc = ModelDef { features: vec![skin(Some([125, 154, 98]))], ..ModelDef::new("orc", "models/orc.glb") };
         let clothes = ModelDef { features: vec![skin(None)], ..ModelDef::new("clothes", "models/clothes.glb") };
         let mut look = Appearance::default();

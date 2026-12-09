@@ -1272,9 +1272,9 @@
         value: 20,
         model: Some((
             file: "models/hammer.glb",
-            grip: (0.0, 8.0, 0.0),
+            grip: (0.0, 6.0, 0.0),
             axis: (0.0, 1.0, 0.0),
-            size: 20.0,
+            size: 12.0,
             front: (1.0, 0.0, 0.0),
         )),
         tool: "hammer",

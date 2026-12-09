@@ -99,6 +99,86 @@ SPEAR_GRIP = (0.25, 0.98, 0.24)
 SPEAR_LEAN = 6.0
 SPEAR_APART = 0.3
 
+# The smith's blow (`Forge_<build>_<m|f>`, the animation `craft`): one blow a loop of FORGE_PERIOD
+# seconds, the engine's hammer stroke (`stroke(ActivityKind::Craft)` in `runtime/activities.rs`),
+# which throws its sparks from the stroke's start: the loop starts with the hammer on the anvil.
+# The hammer (`gear.py` `smith_hammer`, the item `hammer`): its size (world pixels), voxels long, the
+# grip's voxel, the head's middle (voxels up the handle) and half its length along the face.
+FORGE_PERIOD = 1.1
+FORGE_FPS = 20
+SMITH_HAMMER = dict(size=12.0, voxels=24, grip=6, head=20.5, half=4.5)
+# The anvil (the prop `anvil`, its model 22 world pixels tall: the face) and where its face is struck:
+# world pixels in front of the smith's feet (its work spot, a tile's middle; the anvil's prop stands on
+# the tile in front, at its lower edge, so the near end of its face is about 22 pixels on). A clip can't
+# step forward: the engine keeps a clip's hips over the figure's place.
+FORGE_ANVIL = 22.0
+FORGE_REACH = 23.0
+# The handle's angle above the forward horizontal (degrees) at the blow and at the top of the lift;
+# the right grip at the top (right of the middle, height, forward: parts of the standing height);
+# the blow's moments (parts of the loop): resting on the anvil until, lifted by, held up until.
+FORGE_TILT = (-8.0, 80.0)
+FORGE_TOP = (0.13, 0.8, 0.08)
+FORGE_TIMES = (0.05, 0.55, 0.68)
+# The lean over the anvil (degrees: Spine, Spine01, Spine02) and its more at the blow; the right
+# shoulder drawn back at the top (degrees about the up axis); the head bowed (neck, head).
+FORGE_LEAN = ((6.0, 6.0, 5.0), 12.0)
+FORGE_TWIST = -8.0
+# The hips bent forward over the anvil (the legs stay; degrees at the blow and at the top).
+FORGE_HIPS = (20.0, 8.0)
+FORGE_BOW = (8.0, 12.0)
+# The left hand holds the work on the anvil (with tongs it hasn't got): left of the middle, above
+# the face, forward (parts of FORGE_REACH).
+FORGE_HOLD = (0.08, 0.04, 0.9)
+
+# The hoe stroke (`Hoe_<build>_<m|f>`, the animation `farm`): a loop of HOE_PERIOD seconds, the
+# engine's farm stroke, whose soil specks fly from the stroke's start at about HOE_REACH world pixels
+# in front of the feet: the loop starts with the blade in the ground there. The hoe (`gear.py` `hoe(72)`):
+# its size, voxels long, the grip's voxel, the blade (voxels from the handle along the front, its
+# span up the handle).
+HOE_PERIOD = 1.5
+HOE_FPS = 20
+HOE = dict(size=36.0, voxels=72, grip=20, out=10, span=(64, 72))
+HOE_REACH = 24.0
+# The handle's angle above the forward horizontal at the blow and at the top; the right grip at the
+# top (parts of the standing height); the stroke's moments (as FORGE_TIMES); the shaft between the
+# hands (of the hoe's length).
+HOE_TILT = (-50.0, 62.0)
+HOE_TOP = (0.1, 0.78, 0.16)
+HOE_TIMES = (0.1, 0.62, 0.78)
+HOE_HANDS = 0.16
+# The handle slants in toward the middle (the right hand is at the right side, the blade lands in front).
+HOE_INWARD = 0.14
+# Bending into it: the hips pitched forward (the legs stay), the spine's lean (Spine, Spine01,
+# Spine02) at the blow and at the top; the head bowed.
+HOE_HIPS = (18.0, 3.0)
+HOE_LEAN = ((8.0, 6.0, 5.0), (2.0, 1.0, 1.0))
+HOE_BOW = (8.0, 10.0)
+
+# Sitting upright (`Sit_<build>_<m|f>`, the animation `sit`): the bought sit's hips and legs (its
+# first key, the content's seats are fitted to it), the hips at the medium body's height whatever the
+# build (the chairs' seats don't shrink: a child's feet hang), the back upright and leaning back a
+# little (degrees), the head level, the hands on the thighs (along the thigh from the hip, and above
+# it: parts of the standing height). A breath (degrees of Spine02) every SIT_PERIOD seconds.
+SIT_SOURCE = "Chair_Sit_Idle_M"
+SIT_BACK = 4.0
+SIT_HANDS = (0.62, 0.05)
+SIT_PERIOD = 4.0
+SIT_FPS = 8
+SIT_BREATH = 1.2
+
+# Kneading or grinding (`Knead_<build>_<m|f>`, the animation `knead`): both hands at a table's top
+# (KNEAD_TABLE world pixels high, KNEAD_REACH in front of the feet), pushed away and folded back,
+# the body leaning into the push; a loop of KNEAD_PERIOD seconds.
+KNEAD_PERIOD = 1.5
+KNEAD_FPS = 20
+KNEAD_TABLE = 22.0
+KNEAD_REACH = 14.0
+KNEAD_PUSH = 7.0
+KNEAD_APART = 0.07
+KNEAD_LEAN = ((5.0, 4.0, 3.0), (11.0, 8.0, 6.0))
+KNEAD_HIPS = (3.0, 9.0)
+KNEAD_BOW = (10.0, 12.0)
+
 
 def quat(m):
     """A rotation matrix as a quaternion (x, y, z, w)."""
@@ -521,6 +601,317 @@ def sweep_clip(doc, data, body, stand, out):
     return channels, samplers
 
 
+def px_unit(stand):
+    """Model units a world pixel is on a figure `stand` units tall (`build.py`: drawn
+    round(40 * stand / 1.7) world pixels tall)."""
+    return stand / (round(40 * stand / 1.70 * 2) / 2)
+
+
+def held_grip(pose, stand, side="Right"):
+    """A hand as the engine holds a *Grip* item in it (`render/model.rs`): (the grip point past the
+    wrist, the item's axis: the thumb's unless that runs back into the forearm, the item's front:
+    where the forearm points, square to the axis)."""
+    w = pose.world(pose.i(f"{side}Hand"))
+    along = w[:3, 3] - pose.at(f"{side}ForeArm")
+    along /= np.linalg.norm(along)
+    g = w[:3, 3] + along * 0.07 * stand / 1.7
+    thumb = w[:3, :3] @ np.array([0.0, 0.0, 1.0])
+    axis = thumb if np.dot(thumb, along) >= -0.5 else -thumb
+    front = along - axis * np.dot(along, axis)
+    n = np.linalg.norm(front)
+    return g, axis, (front / n if n > 1e-6 else np.array([0.0, -1.0, 0.0]))
+
+
+def thumb_to(pose, side, direction):
+    """Turns hand `side` so its thumb axis (the engine's grip axis) runs along `direction`."""
+    i = pose.i(f"{side}Hand")
+    rot = pose.world(i)[:3, :3]
+    pose.set_world_rotation(i, swing(rot @ np.array([0.0, 0.0, 1.0]), direction) @ rot)
+
+
+def loop_phase(t, times):
+    """How far a work stroke is raised (0: struck, 1: at the top) at part `t` of its loop: resting
+    until `times[0]`, lifted (eased) until `times[1]`, held until `times[2]`, then brought down,
+    faster and faster, to the loop's end."""
+    a, b, c = times
+    if t < a:
+        return 0.0
+    if t < b:
+        return smooth((t - a) / (b - a))
+    if t < c:
+        return 1.0
+    u = (t - c) / (1.0 - c)
+    return 1.0 - u * u
+
+
+def sagittal(deg):
+    """A direction in the figure's middle plane, `deg` degrees above the forward horizontal."""
+    a = np.radians(deg)
+    return np.array([0.0, np.sin(a), np.cos(a)])
+
+
+def lean_body(pose, lean, hips=0.0, twist=0.0, bow=(0.0, 0.0)):
+    """Bends the upper body forward (degrees about the figure's side axis: the hips with the legs
+    kept, then Spine, Spine01, Spine02), turns the shoulders (`twist`, about the up axis) and bows
+    the head (neck, Head)."""
+    up, left = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0])
+    if hips:
+        legs = {n: pose.world(pose.i(n))[:3, :3] for n in ("LeftUpLeg", "RightUpLeg")}
+        pose.turn_world("Hips", left, hips)
+        for n, rot in legs.items():
+            pose.set_world_rotation(pose.i(n), rot)
+    for bone, deg in zip(("Spine", "Spine01", "Spine02"), lean):
+        pose.turn_world(bone, up, twist / 3)
+        pose.turn_world(bone, left, deg)
+    for bone, deg in zip(("neck", "Head"), bow):
+        pose.turn_world(bone, left, deg)
+
+
+def forge_shape(stand):
+    """The smith's blow for a figure `stand` units tall: the keys' poses, and where each put the
+    hammer (for checks: the head's middle and its lowest point, by key)."""
+    px = px_unit(stand)
+    vox = SMITH_HAMMER["size"] * px / SMITH_HAMMER["voxels"]
+    head = (SMITH_HAMMER["head"] - SMITH_HAMMER["grip"]) * vox
+    half = SMITH_HAMMER["half"] * vox
+    keys = round(FORGE_PERIOD * FORGE_FPS)
+    up, left = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0])
+    anvil, reach = FORGE_ANVIL * px, FORGE_REACH * px
+    placed = []
+
+    def pose_at(pose, s, raised):
+        lean_body(pose, [d + FORGE_LEAN[1] * (1 - s) / 3 for d in FORGE_LEAN[0]], hips=FORGE_HIPS[0] + (FORGE_HIPS[1] - FORGE_HIPS[0]) * s, twist=FORGE_TWIST * s, bow=FORGE_BOW)
+        # The handle's way, the right grip: at the blow the head's face on the anvil, at the top
+        # beside the head; between them on an arc bulging up.
+        way = sagittal(FORGE_TILT[0] + (FORGE_TILT[1] - FORGE_TILT[0]) * s)
+        x = -FORGE_TOP[0] * stand
+        strike = np.array([x, anvil + half + raised, reach]) - sagittal(FORGE_TILT[0]) * head
+        top = np.array([x, max(FORGE_TOP[1] * stand, strike[1] + 0.3 * stand), FORGE_TOP[2] * stand])
+        g = strike + (top - strike) * s + up * 0.08 * stand * np.sin(np.pi * s)
+        pose.reach("Right", g, GRIP_PAST_WRIST * stand / 1.7, -up - left * 0.7 - np.array([0, 0, 0.2]))
+        thumb_to(pose, "Right", way)
+        # The left hand on the work.
+        hold = np.array([FORGE_HOLD[0] * stand, anvil + FORGE_HOLD[1] * stand, reach * FORGE_HOLD[2]])
+        pose.reach("Left", hold, GRIP_PAST_WRIST * stand / 1.7, -up + left * 0.7 - np.array([0, 0, 0.3]))
+        thumb_to(pose, "Left", np.array([-0.4, 0.0, 1.0]))
+
+    def shape(pose, k):
+        s = loop_phase((k % keys) / keys, FORGE_TIMES)
+        # The face of the head is raised or lowered until its lowest corner is on the anvil (the
+        # engine turns the face with the forearm).
+        start = ([t.copy() for t in pose.t], [r.copy() for r in pose.r])
+        raised = 0.0
+        for _ in range(4):
+            pose.t, pose.r = [t.copy() for t in start[0]], [r.copy() for r in start[1]]
+            pose_at(pose, s, raised)
+            g, axis, front = held_grip(pose, stand)
+            mid = g + axis * head
+            low = min((mid + front * half)[1], (mid - front * half)[1])
+            if s > 0 or abs(low - anvil) < 1e-4:
+                break
+            raised -= low - anvil
+        placed.append((mid, low))
+
+    return shape, keys, placed
+
+
+def hoe_shape(stand):
+    """The hoe stroke for a figure `stand` units tall: the keys' poses, and the blade's lowest point
+    by key (for checks: (its place, its height))."""
+    px = px_unit(stand)
+    vox = HOE["size"] * px / HOE["voxels"]
+    keys = round(HOE_PERIOD * HOE_FPS)
+    up, left = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0])
+    hands = HOE_HANDS * HOE["size"] * px
+    placed = []
+
+    def blade(pose):
+        g, axis, front = held_grip(pose, stand)
+        pts = [g + axis * (y - HOE["grip"]) * vox + front * HOE["out"] * vox for y in HOE["span"]]
+        return min(pts, key=lambda p: p[1])
+
+    def pose_at(pose, s, raised):
+        lean = [a + (b - a) * s for a, b in zip(*HOE_LEAN)]
+        lean_body(pose, lean, hips=HOE_HIPS[0] + (HOE_HIPS[1] - HOE_HIPS[0]) * s, bow=HOE_BOW)
+        way = sagittal(HOE_TILT[0] + (HOE_TILT[1] - HOE_TILT[0]) * s) + np.array([HOE_INWARD, 0.0, 0.0])
+        way /= np.linalg.norm(way)
+        x = -HOE_TOP[0] * stand
+        # At the blow: the grip back along the handle from the blade's place on the ground.
+        far = (HOE["span"][1] - HOE["grip"]) * vox
+        down = sagittal(HOE_TILT[0]) + np.array([HOE_INWARD, 0.0, 0.0])
+        strike = np.array([0.0, raised, HOE_REACH * px]) - down / np.linalg.norm(down) * far
+        top = np.array([-HOE_TOP[0] * stand, HOE_TOP[1] * stand, HOE_TOP[2] * stand])
+        g = strike + (top - strike) * s + up * 0.06 * stand * np.sin(np.pi * s)
+        pose.reach("Right", g, GRIP_PAST_WRIST * stand / 1.7, -up - left * 0.6 - np.array([0, 0, 0.3]))
+        thumb_to(pose, "Right", way)
+        # The left hand lower on the shaft (toward the blade), across the body.
+        g2, axis, _ = held_grip(pose, stand)
+        pose.reach("Left", g2 + axis * hands, GRIP_PAST_WRIST * stand / 1.7, -up * 0.6 + left * 0.8 - np.array([0, 0, 0.4]))
+        thumb_to(pose, "Left", axis)
+
+    def shape(pose, k):
+        s = loop_phase((k % keys) / keys, HOE_TIMES)
+        start = ([t.copy() for t in pose.t], [r.copy() for r in pose.r])
+        raised = 0.0
+        for _ in range(4):
+            pose.t, pose.r = [t.copy() for t in start[0]], [r.copy() for r in start[1]]
+            pose_at(pose, s, raised)
+            low = blade(pose)
+            if s > 0 or abs(low[1]) < 1e-4:
+                break
+            raised -= low[1]
+        placed.append(low)
+
+    return shape, keys, placed
+
+
+def knead_shape(stand):
+    """Kneading (or turning a quern) for a figure `stand` units tall: both hands on the table's top,
+    pushed away with the heels of the hands and drawn back folding, the body leaning into the push.
+    Returns the shape, its keys and the hands' places by key."""
+    px = px_unit(stand)
+    keys = round(KNEAD_PERIOD * KNEAD_FPS)
+    up, left = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0])
+    placed = []
+
+    def shape(pose, k):
+        t = (k % keys) / keys
+        # Pushed away in the first half (eased), folded back over the top in the second.
+        push = smooth(t / 0.5) if t < 0.5 else 1.0 - smooth((t - 0.5) / 0.5)
+        lift = 0.0 if t < 0.5 else np.sin(np.pi * (t - 0.5) / 0.5) * 2.5 * px
+        lean_body(pose, [a + (b - a) * push for a, b in zip(*KNEAD_LEAN)], hips=KNEAD_HIPS[0] + (KNEAD_HIPS[1] - KNEAD_HIPS[0]) * push, bow=KNEAD_BOW)
+        z = (KNEAD_REACH + KNEAD_PUSH * push) * px
+        y = KNEAD_TABLE * px + 1.0 * px + lift
+        for side, sx in (("Left", 1.0), ("Right", -1.0)):
+            g = np.array([sx * KNEAD_APART * stand, y, z])
+            pose.reach(side, g, GRIP_PAST_WRIST * stand / 1.7, -up + left * sx * 0.8 - np.array([0, 0, 0.3]))
+            # The palms down, the fingers forward: the thumb axis inward.
+            thumb_to(pose, side, np.array([-sx, -0.3, 0.3]))
+        placed.append((pose.at("LeftHand"), pose.at("RightHand")))
+
+    return shape, keys, placed
+
+
+WORK_CHANGED = ["Hips", "LeftUpLeg", "RightUpLeg", "Spine", "Spine01", "Spine02", "neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand"]
+# The kit's work clips made for each build and sex: name prefix -> (its shape maker, frames a second).
+WORK = {"Forge": (forge_shape, FORGE_FPS), "Hoe": (hoe_shape, HOE_FPS), "Knead": (knead_shape, KNEAD_FPS)}
+
+
+def work_name(kind, build, female):
+    """A work clip of a build's figures (`Forge`, `Hoe`, `Knead`, `Sit`; `kit.py` maps their
+    animations `craft`, `farm`, `knead`, `sit` to them)."""
+    return f"{kind}_{build}_{'f' if female else 'm'}"
+
+
+def work_clip(doc, data, body, stand, out, kind):
+    """A work clip of WORK for a body: the idle's first frame, shaped, a key a frame; the bones it
+    doesn't move keep the idle's first frame. Returns (channels, samplers) as `sweep_clip`."""
+    make, fps = WORK[kind]
+    tracks = idle_tracks(doc, data)
+    shape, keys, _ = make(stand)
+    rots = posed_keys(doc, tracks, [0] * (keys + 1), shape, WORK_CHANGED, body)
+    times = out.add(np.arange(keys + 1, dtype=np.float32) / fps, "SCALAR", 5126, minmax=True)
+    still = out.add(np.array([0.0, keys / fps], np.float32), "SCALAR", 5126, minmax=True)
+    channels, samplers = [], []
+    for (node, path), (_, _, values) in tracks.items():
+        name = doc["nodes"][node].get("name", "")
+        if name in rots and path == "rotation":
+            samplers.append((times, out.add(np.array(rots[name], np.float32), "VEC4", 5126)))
+        else:
+            samplers.append((still, out.add(np.array([values[0], values[0]], np.float32), "VEC4" if path == "rotation" else "VEC3", 5126)))
+        channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+    return channels, samplers
+
+
+SIT_CHANGED = ["Spine", "Spine01", "Spine02", "neck", "Head", "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"]
+
+
+def sit_shape(doc, body, stand, seat):
+    """Sitting upright for a body: the bought sit's first key with the hips at `seat` (where the
+    engine puts them, model units), the back upright, the head level, the hands on the thighs, a
+    breath. Returns the shape, its keys and the hips' place to write (the engine's fit undone)."""
+    keys = round(SIT_PERIOD * SIT_FPS)
+    up, left = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0])
+    root = doc["skins"][0]["joints"][0]
+    placed = []
+
+    def shape(pose, k):
+        i = pose.i("Hips")
+        pose.t[i] = np.array(seat, float)
+        # A long-legged build's feet would go into the floor: its knees rise until the ankles are
+        # as high as standing.
+        for side in ("Left", "Right"):
+            for _ in range(20):
+                if pose.at(f"{side}Foot")[1] >= 0.1 * stand / 1.75:
+                    break
+                pose.turn_world(f"{side}UpLeg", left, -2.0)
+                pose.turn_world(f"{side}Leg", left, 2.0)
+        # The back: from the hips to the neck straight up, leaning back a little; then breathing.
+        hips, neck = pose.at("Spine"), pose.at("neck")
+        want = turn(left, -SIT_BACK) @ up
+        pose.set_world_rotation(pose.i("Spine"), swing(neck - hips, want) @ pose.world(pose.i("Spine"))[:3, :3])
+        pose.turn_world("Spine02", left, SIT_BREATH * np.sin(2 * np.pi * k / keys))
+        # The head level: the neck to the head's top straight up.
+        n0, top = pose.at("neck"), pose.at("head_end")
+        pose.set_world_rotation(pose.i("neck"), swing(top - n0, up) @ pose.world(pose.i("neck"))[:3, :3])
+        # The hands on the thighs, the elbows at the sides.
+        for side, sx in (("Left", 1.0), ("Right", -1.0)):
+            hip, knee = pose.at(f"{side}UpLeg"), pose.at(f"{side}Leg")
+            g = hip + (knee - hip) * SIT_HANDS[0] + up * SIT_HANDS[1] * stand + left * sx * 0.01 * stand
+            pose.reach(side, g, GRIP_PAST_WRIST * stand / 1.7, -up * 0.5 + left * sx * 0.5 - np.array([0, 0, 0.6]))
+            thumb_to(pose, side, np.array([-sx * 0.5, 0.0, 1.0]))
+        placed.append(pose.t[i].copy())
+
+    return shape, keys, placed, root
+
+
+def sit_clip(doc, data, body, stand, out, seat):
+    """A `Sit` clip for a body (its skeleton's node translations, its standing height, where the
+    engine is to put its hips): see `sit_shape`. Returns (channels, samplers)."""
+    tracks = idle_tracks(doc, data, SIT_SOURCE)
+    shape, keys, placed, root = sit_shape(doc, body, stand, seat)
+    rots = posed_keys(doc, tracks, [0] * (keys + 1), shape, SIT_CHANGED, body)
+    # The engine places the root at dt + (v - st) * |dt| / |st| (`add_clips_retargeted`).
+    st, dt = np.array(doc["nodes"][root]["translation"], float), np.array(body[root], float)
+    k = np.linalg.norm(dt) / np.linalg.norm(st)
+    hips = np.array([st + (p - dt) / k for p in placed], np.float32)
+    times = out.add(np.arange(keys + 1, dtype=np.float32) / SIT_FPS, "SCALAR", 5126, minmax=True)
+    still = out.add(np.array([0.0, keys / SIT_FPS], np.float32), "SCALAR", 5126, minmax=True)
+    channels, samplers = [], []
+    for (node, path), (_, _, values) in tracks.items():
+        name = doc["nodes"][node].get("name", "")
+        if name in rots and path == "rotation":
+            samplers.append((times, out.add(np.array(rots[name], np.float32), "VEC4", 5126)))
+        elif node == root and path == "translation":
+            samplers.append((times, out.add(hips, "VEC3", 5126)))
+        else:
+            samplers.append((still, out.add(np.array([values[0], values[0]], np.float32), "VEC4" if path == "rotation" else "VEC3", 5126)))
+        channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+    return channels, samplers
+
+
+def sit_seat(doc, data):
+    """Where the bought sit puts the medium man's hips (model units): every build's seat."""
+    tracks = idle_tracks(doc, data, SIT_SOURCE)
+    root = doc["skins"][0]["joints"][0]
+    body = family_bodies()[("medium", False)][0]
+    st, dt = np.array(doc["nodes"][root]["translation"], float), np.array(body[root], float)
+    v = np.array(tracks[(root, "translation")][2][0], float)
+    return dt + (v - st) * np.linalg.norm(dt) / np.linalg.norm(st)
+
+
+def family_bodies():
+    """The kit's skeletons by (family, female): (node translations, standing height)."""
+    import figure
+    import kit
+    out = {}
+    for build in kit.FAMILIES:
+        for female in (False, True):
+            b = kit.build_of(build, female)
+            out[(build, female)] = ([n["t"] for n in Rig().proportions(**b.get("rig", {})).nodes], figure.Figure(b).stand())
+    return out
+
+
 def ground_points(build, female):
     """The voxel corners of a build's plain figure (its head and its clothes) with their bones:
     (points, joint indices, weights, the joints' inverse bind matrices) for finding where a pose
@@ -678,6 +1069,14 @@ def write(path):
             for front in (False, True):
                 channels, samplers = die_clip(doc, data, body, build, female, out, front)
                 doc["animations"].append({"name": die_name(build, female, front), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
+    # (Added after the clips that were there, so theirs keep their bytes.)
+    seat = sit_seat(doc, data)
+    for (build, female), (body, stand) in family_bodies().items():
+        for kind in WORK:
+            channels, samplers = work_clip(doc, data, body, stand, out, kind)
+            doc["animations"].append({"name": work_name(kind, build, female), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
+        channels, samplers = sit_clip(doc, data, body, stand, out, seat)
+        doc["animations"].append({"name": work_name("Sit", build, female), "channels": channels, "samplers": [{"input": i, "output": o, "interpolation": "LINEAR"} for i, o in samplers]})
     doc["buffers"] = [{"byteLength": len(out.data)}]
     write_glb(path, doc, out.data)
 

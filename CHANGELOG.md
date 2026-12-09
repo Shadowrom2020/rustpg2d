@@ -498,6 +498,18 @@ own, both are released as 0.40.0.
 
 ### Example
 - **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.
+- **The smith's blow, hoeing and sitting upright:** the kit's figures have clips of their own for hammering,
+  hoeing and sitting (one for each build, `scripts/art/kit/clips.py`). Hammering (`craft`) is a one-handed blow
+  that keeps facing the anvil and brings the hammer's face down onto the anvil's top in front, the left hand
+  holding the work, a blow every 1.1 seconds with the hammer down as the sparks fly (it was the bought
+  two-handed swing, which turned the body away and ended on the floor beside the feet). Hoeing (`farm`) puts the
+  blade into the ground in front where the soil flies, the body bending into it (the figures stood still with
+  the hoe before). Sitting (`sit`) is upright, the back against the chair's back and the hands on the thighs
+  (the bought sit bent forward with the elbows on the knees most of the time), at the same seat height for every
+  build, so a child sits on the chair instead of sinking behind it. A kneading clip (`knead`, both hands at a
+  table's top) is made but no activity plays it yet. The **Smith's Hammer** is a hand hammer now (12 world pixels
+  long instead of 20, a smaller head). In the example Brom's anvil stands 3 pixels nearer his work spot. Library
+  and example content.
 - **The painted world mended:** the ground's painted variants are used: dirt, cobblestone, the
   forest floor, leaf litter, tall and flower grass, snow and the cave floor mix a second painted
   picture of themselves in soft patches (the look study's `_b` pictures, those darker than their

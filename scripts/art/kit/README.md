@@ -55,7 +55,7 @@ agent server serves it as `rustpg://docs/figure-kit`).
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Forge_`, `Hoe_`, `Sit_`, `Knead_<build>_<m\|f>`: the smith's blow, hoeing, sitting upright, kneading; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
 | A **build**: proportions and widths | `BUILDS` in `kit.py`: four families of proportions (medium, dwarf, small, large) and in each the average build (the family's own name) and `slim`, `sturdy`, `muscular` (`medium_slim`, `dwarf_muscular`…), each for men and women | bone lengths of the body and of its outfits; a build is a figure of its own (`hero_slim`) |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
@@ -143,6 +143,32 @@ clips already there keep theirs (a new clip only adds to the file).
   fists). A Meshy figure plays them from its own clip file, made on its own skeleton (a shared clip
   turns its hands by the kit rig's rest, and the thumb no longer points up): `python3 clips.py held
   models/demo_guard_clips.glb Idle_3 walking_2` adds them to the demo guard's.
+- **`Forge_<build>_<m|f>`** (the animation `craft`, the activity *Craft*; since 0.41, before it the bought
+  `Heavy_Hammer_Swing`): a one-handed blow with the smith's hand hammer (`gear.py` `hammer`, the item
+  `hammer`, 12 world pixels: `SMITH_HAMMER`), the figure facing its way. The loop is 1.1 seconds, the
+  engine's hammer stroke, and starts with the hammer's face on the anvil (`FORGE_ANVIL`: 22 world pixels
+  high, `FORGE_REACH` in front of the feet), so the sparks the engine throws at the stroke's start fall on
+  the blow; it rests there a moment, is lifted beside the head (the hips and back straightening, the right
+  shoulder drawn back) and comes down faster and faster. The left hand holds the work on the anvil. The
+  hips bend over the anvil and the back leans: a clip can't step forward (the engine keeps a clip's hips
+  over the figure's place), and the anvil's face is a long reach away. Solved for each build (`forge_shape`,
+  the face's lowest corner put on the anvil's height as the engine turns the hammer with the forearm); a
+  small build can't reach so far and so high and strikes short. The numbers are the `FORGE_*` in `clips.py`.
+- **`Hoe_<build>_<m|f>`** (the animation `farm`, the activity *Farm*; before 0.41 the figures had no farm
+  clip and stood still): the hoe (`hoe(72)`) in both hands, the right one at its grip near the end, the left
+  lower on the shaft; a 1.5 second loop that starts with the blade in the ground `HOE_REACH` (24) world
+  pixels in front, where the engine throws the soil specks; lifted until the blade is high in front of the
+  head, then brought down, the hips and back bending into the blow. `HOE_*` in `clips.py`.
+- **`Sit_<build>_<m|f>`** (the animation `sit`; before 0.41 the bought `Chair_Sit_Idle_M`, which spends
+  most of its loop bent forward with the elbows on the knees): the bought sit's first key with the back
+  upright and leaning back a little, the head level, the hands on the thighs, a slow breath. The hips are
+  where the bought sit put the medium man's, for every build: the chairs' seats don't shrink, so a child's
+  or a halfling's legs hang and it sits on the seat instead of sinking behind it, and a long-legged build
+  raises its knees until its feet are off the floor. `SIT_*` in `clips.py`.
+- **`Knead_<build>_<m|f>`** (the animation `knead`): both hands on a table's top (`KNEAD_TABLE`, 24 world
+  pixels), pushed away and folded back, the body leaning into the push, a 1.5 second loop: for a baker at
+  the dough table or a miller at the millstone. No activity plays it yet (an activity plays the clip of its
+  kind, and every kind but *Read* throws its own effect); the figures carry it for the day one does.
 
 ### Builds
 

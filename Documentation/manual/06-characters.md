@@ -556,6 +556,20 @@ and carries its head across the ground from the right to the middle and back a l
 ground, a stroke every 0.9 seconds: the dust comes off where the stroke ends. The example's miller sweeps by the mill
 and Ida in front of her house in the morning.
 
+A smith with the starter library's **Smith's Hammer** (a hand hammer, 12 world pixels long) hammers
+with the kit's `craft` clip (one for each build): facing its way, it brings the hammer down in front
+of it with one hand onto an anvil's face (22 world pixels high, about 22 in front of its feet), the
+other hand holding the work, and lifts it beside the head again, a blow every 1.1 seconds, the hammer
+on the anvil as the sparks fly. Stand the smith on the tile in front of the anvil, facing it, with the
+anvil at that tile's edge: the example's Brom works so in the smithy. A farmer with the **Hoe** hoes
+with the `farm` clip: the blade comes down into the ground in front, where the soil flies, the body
+bending into it, a stroke every 1.5 seconds (the example's Hal, Beth and Wren).
+
+The kit's figures **sit upright** (`sit`, since 0.41): the back straight against the chair's back, the
+hands on the thighs. Every build sits at the same seat height, so a child's or a halfling's feet hang
+above the floor and it shows above the table instead of sinking behind the chair. The figures also have
+a `knead` clip (both hands working at a table's top) that no activity plays yet.
+
 ## Merchants
 
 To make every copy of a character a trader, open its tab and, in the form's *Gear* section,

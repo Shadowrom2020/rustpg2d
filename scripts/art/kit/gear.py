@@ -85,13 +85,16 @@ def axe(length):
     return v, (0, 8, 0), (0, 1, 0), (1, 0, 0)
 
 
-def hammer(length):
+def hammer(length, half=6, h=8, grip=8, top=1):
+    """A hammer: its head `2 * half + 1` voxels across, `h` tall, its faces bright. The smith's
+    (`hammer`, 0.41) is a hand hammer: a short handle and a small head (`clips.SMITH_HAMMER` is
+    measured on it: the smith's blow lands its face on the anvil)."""
     v = grid()
     rod(v, 0, length, WOOD)
-    v.box((-6, 7), (length - 9, length - 1), (-3, 3), METAL_DARK)
-    for x in (-6, 6):
-        v.box((x, x + 1), (length - 9, length - 1), (-3, 3), METAL)
-    return v, (0, 8, 0), (0, 1, 0), (1, 0, 0)
+    v.box((-half, half + 1), (length - h - top, length - top), (-3, 3), METAL_DARK)
+    for x in (-half, half):
+        v.box((x, x + 1), (length - h - top, length - top), (-3, 3), METAL)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def pickaxe(length):
@@ -290,7 +293,7 @@ GEAR = {
     "spear": lambda: spear(96),
     "quarterstaff": lambda: staff(92),
     "axe": lambda: axe(52),
-    "hammer": lambda: hammer(40),
+    "hammer": lambda: hammer(24, half=4, h=7, grip=6, top=0),
     "pickaxe": lambda: pickaxe(48),
     "hoe": lambda: hoe(72),
     "broom": lambda: broom(72),

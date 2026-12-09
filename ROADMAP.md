@@ -790,6 +790,14 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   hoe clip that reaches the ground, kneading and grinding clips (kit clips), the engine proposals (an activity aimed at a thing, effects
   timed by the clip, a status line per character), the schedule check and its Problems line, and a look again at the sit clip, which
   leans forward (small children on chairs, a Down-facing sitter drawn in front of its seat); the audit after the new figures.
+  Kit clips made the same day (`feature/people-clips`, the pictures in `target/people-clips/page.html`): `Forge_` (the smith's
+  one-handed blow onto the anvil's face, the hammer down as the sparks fly; the Smith's Hammer a hand hammer; Brom's anvil 3 px
+  nearer), `Hoe_` (the blade into the ground where the soil flies), `Sit_` (upright, hands on the thighs, one seat height for every
+  build: Lotte sits on her chair) and `Knead_` (made, played by no activity: an activity plays its kind's clip and every kind but
+  *Read* throws its own effect). Still open: the kneading's wiring (an activity's own clip, or a kind without an effect), the
+  sparks' place (drawn over Brom's head when he faces Up, about 40 px from the hammer), effects timed and placed by the clip, an
+  activity aimed at a thing (the anvil's face is beyond a smith's reach from the tile in front: the blow bends far over it), the
+  status line per character, the schedule check, the Down-facing sitter drawn in front of its seat.
 
   **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
   `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,

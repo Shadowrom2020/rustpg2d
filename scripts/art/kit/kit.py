@@ -297,6 +297,9 @@ CLIPS = [("walk", "Walking", 12), ("idle", "Idle_3", 8), ("hurt", "Hit_Reaction"
          ("block_2h", "Sword_Parry", 12), ("read", "Read", 8), ("carry", "Carry", 8), ("walk_carry", "Walk_carry", 12), ("rest_spear", "Rest_spear", 8),
          ("walk_spear", "Walk_spear", 12)]
 CLIP_FILE = "models/kit_clips.glb"
+# Where in the loop a work clip's stroke lands (the clip mapping's `hit`): the engine throws its effect then,
+# from the tool's head.
+WORK_HITS = {"craft": clips.FORGE_HIT, "farm": clips.HOE_HIT}
 
 
 def build_clips(build, female, tail=False):
@@ -543,7 +546,7 @@ def everything():
         else:
             parts += [f"kit_{'cloak' if f['cloak'] is True else f['cloak']}_{t}"] if f["cloak"] else []
         colors = f["colors"]
-        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r)) for a, c, r in CLIPS + build_clips(build, female, bool(f["race"].get("tail")))], parts=parts,
+        d = dict(id=fid, name=f["name"], _file=f["base"], shared_clips=[CLIP_FILE], clips=[dict(anim=a, clip=c, fps=float(r), **({"hit": WORK_HITS[a]} if a in WORK_HITS else {})) for a, c, r in CLIPS + build_clips(build, female, bool(f["race"].get("tail")))], parts=parts,
                  _features=[("skin", [F.SKIN, F.MOUTH, F.BELLY, F.LIP], f["skins"] if f["base"] == fid or f["playable"] else None, colors.get("skin", f["skin"])), ("hair", [F.HAIR], None, colors.get("hair")),
                             ("clothing", [], None, colors.get("clothing")), ("wings", [], None, colors.get("wings"))],
                  _stand=(build, female), _scale=f.get("scale", 1.0) / size_class(fid), _head=(build, female, f["race"]))

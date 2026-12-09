@@ -384,11 +384,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -566,11 +568,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -749,11 +753,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -932,11 +938,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -1116,11 +1124,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -1299,11 +1309,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -1482,11 +1494,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -1662,11 +1676,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -1844,11 +1860,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -2018,11 +2036,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -2474,11 +2494,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -2640,11 +2662,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -2818,11 +2842,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -2997,11 +3023,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -3178,11 +3206,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -3357,11 +3387,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -3536,11 +3568,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -3713,11 +3747,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -3892,11 +3928,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -4066,11 +4104,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -4245,11 +4285,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -4424,11 +4466,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -4603,11 +4647,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -4782,11 +4828,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -4958,11 +5006,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -5137,11 +5187,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -5316,11 +5368,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -5494,11 +5548,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -5672,11 +5728,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -5851,11 +5909,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -6031,11 +6091,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -6208,11 +6270,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -6745,11 +6809,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -7250,11 +7316,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -7416,11 +7484,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -9717,11 +9787,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -9898,11 +9970,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -10080,11 +10154,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -10262,11 +10338,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -10445,11 +10523,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -10609,11 +10689,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -10774,11 +10856,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -10953,11 +11037,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -11132,11 +11218,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -11311,11 +11399,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -11489,11 +11579,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -11668,11 +11760,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -11848,11 +11942,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -12028,11 +12124,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -12208,11 +12306,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -12388,11 +12488,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -12566,11 +12668,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -14373,11 +14477,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -14554,11 +14660,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -14726,11 +14834,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -14898,11 +15008,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -15064,11 +15176,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -15244,11 +15358,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -15418,11 +15534,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -15597,11 +15715,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -15775,11 +15895,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -15955,11 +16077,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -16129,11 +16253,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -16303,11 +16429,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -16483,11 +16611,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -16658,11 +16788,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -16832,11 +16964,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -17009,11 +17143,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -17187,11 +17323,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -17357,11 +17495,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -17534,11 +17674,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -17714,11 +17856,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -17889,11 +18033,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -18069,11 +18215,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -18244,11 +18392,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -18424,11 +18574,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -18604,11 +18756,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -18783,11 +18937,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -18956,11 +19112,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -19131,11 +19289,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -19312,11 +19472,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -19498,11 +19660,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -19673,11 +19837,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -19849,11 +20015,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -20028,11 +20196,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -20200,11 +20370,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -20378,11 +20550,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -20550,11 +20724,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -20728,11 +20904,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -20906,11 +21084,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -21091,11 +21271,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -21256,11 +21438,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -21430,11 +21614,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -21602,11 +21788,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -21772,11 +21960,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -21944,11 +22134,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -22122,11 +22314,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -22294,11 +22488,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -22472,11 +22668,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -22650,11 +22848,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -22822,11 +23022,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -22987,11 +23189,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -23158,11 +23362,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -23333,11 +23539,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -23511,11 +23719,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -23685,11 +23895,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -23857,11 +24069,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -24032,11 +24246,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -24207,11 +24423,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -24386,11 +24604,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -24561,11 +24781,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -24734,11 +24956,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -24899,11 +25123,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -25071,11 +25297,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -25243,11 +25471,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -25415,11 +25645,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -25588,11 +25820,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -25761,11 +25995,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -25934,11 +26170,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -26107,11 +26345,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -26280,11 +26520,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -26451,11 +26693,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -26616,11 +26860,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -26781,11 +27027,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -26946,11 +27194,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -27120,11 +27370,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -27285,11 +27537,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -27451,11 +27705,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -27625,11 +27881,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -27799,11 +28057,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -27971,11 +28231,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -28962,25 +29224,25 @@
         id: "chair_3d",
         name: "Chair (3D)",
         file: "models/chair_3d.glb",
-        height: 30.0,
+        height: 24.0,
     ),
     (
         id: "chair_left_3d",
         name: "Chair (facing left) (3D)",
         file: "models/chair_left_3d.glb",
-        height: 30.0,
+        height: 24.0,
     ),
     (
         id: "chair_right_3d",
         name: "Chair (facing right) (3D)",
         file: "models/chair_right_3d.glb",
-        height: 30.0,
+        height: 24.0,
     ),
     (
         id: "chair_up_3d",
         name: "Chair (facing up) (3D)",
         file: "models/chair_up_3d.glb",
-        height: 30.0,
+        height: 24.0,
     ),
     (
         id: "chest_3d",
@@ -30408,11 +30670,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -30590,11 +30854,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -30772,11 +31038,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -30954,11 +31222,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -31137,11 +31407,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -31320,11 +31592,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -31503,11 +31777,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -31686,11 +31962,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -31869,11 +32147,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -32052,11 +32332,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -32236,11 +32518,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -32420,11 +32704,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -32604,11 +32890,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -32785,11 +33073,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -32966,11 +33256,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -33147,11 +33439,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -33329,11 +33623,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -33511,11 +33807,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -33693,11 +33991,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -33876,11 +34176,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -34059,11 +34361,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -34242,11 +34546,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -34425,11 +34731,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -34608,11 +34916,13 @@
                 anim: "craft",
                 clip: "Forge_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_dwarf_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -34791,11 +35101,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -34973,11 +35285,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -35155,11 +35469,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -35337,11 +35653,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -35520,11 +35838,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -35703,11 +36023,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -35886,11 +36208,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -36066,11 +36390,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -36246,11 +36572,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -36426,11 +36754,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -36608,11 +36938,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -36790,11 +37122,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -36972,11 +37306,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -37138,11 +37474,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -37304,11 +37642,13 @@
                 anim: "craft",
                 clip: "Forge_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -37470,11 +37810,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -37637,11 +37979,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -37804,11 +38148,13 @@
                 anim: "craft",
                 clip: "Forge_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_large_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -38310,11 +38656,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -38492,11 +38840,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -38675,11 +39025,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -38857,11 +39209,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -39040,11 +39394,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -39222,11 +39578,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -39404,11 +39762,13 @@
                 anim: "craft",
                 clip: "Forge_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -39586,11 +39946,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -39769,11 +40131,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -39952,11 +40316,13 @@
                 anim: "craft",
                 clip: "Forge_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_medium_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -40135,11 +40501,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -40317,11 +40685,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -40499,11 +40869,13 @@
                 anim: "craft",
                 clip: "Forge_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_m",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -40681,11 +41053,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -40864,11 +41238,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",
@@ -41047,11 +41423,13 @@
                 anim: "craft",
                 clip: "Forge_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "farm",
                 clip: "Hoe_small_f",
                 fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "sit",

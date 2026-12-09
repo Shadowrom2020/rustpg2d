@@ -2460,11 +2460,18 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   measuring), 285,564 triangles on entering, the CPU side 6 to 47 ms of it. The figures' triangles
   are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
   and their hair are what is left to lighten (ROADMAP, 0.40.0's *The weak spots that remain*).
-- The trees (oaks, pines, the apple, palm and dead tree, the snowy pines, `oak_crown`) and four
-  plants stay pictures, not models, so the sun lights them as cards and not from its side: the herb
-  bush (two generated models came out sparser and browner), reeds and tumbleweed (thin, read as
-  well as cards); dune grass lies flat. The trees wait for a pilot and a measure of the wilds'
-  60,000 on the card and on lavapipe (ROADMAP, 0.40.0's *The weak spots that remain*).
+- The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
+  from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
+  axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
+  The other trees (oaks, birches, willows, the apple, palm and dead trees, the spruces, `oak_crown`)
+  and three plants stay pictures, lit by the sun as cards and not from its side: the herb bush (two
+  generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
+  as well as a card); dune grass lies flat. An oak built the same way, its crown of leaf clumps, is a
+  study (`trees.py oak_tree big_oak`, not in the library). No tree sways in the wind (pictures didn't
+  either; the scene has no wind for models). A model stands on the middle of its hitbox, a picture
+  on its front edge: a placed pine stands half its hitbox's depth further back than its picture did
+  (8 px for the big pine, 16 px for the small pines' tile). The wilds' load with the pine models was
+  measured on the card only (ROADMAP, 0.40.0's *The weak spots that remain*).
 - The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
   thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
   flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model

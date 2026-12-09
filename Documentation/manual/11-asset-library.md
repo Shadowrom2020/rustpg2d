@@ -63,9 +63,14 @@ ore veins), the herbs and bushes (berry bush, feverleaf, bitterroot, moonpetal) 
 snow, desert, swamp and ruin props (snowy rock, ice block, snowman, frozen bush, cacti, desert rock,
 pillars, swamp stump and log, bog mushrooms, rubble, skull pile, wall lantern, candle ledge, purple
 arched door) are 3D models generated from their pictures, a model for each state that looked
-different (the forge lit and out, a vein mined out, a herb picked); trees, the herb bush, the
-tumbleweed and the reeds stay pictures, as do the props that lie flat (bones, animal skull, dune
-grass, snow drift, lily pads); and a
+different (the forge lit and out, a vein mined out, a herb picked); the **pines** (the big pine,
+the young pine and the small pine with all their shapes, the snowy pine and the small snowy pine) and
+the **reeds** are 3D models built by a script from their paintings (`scripts/art/props/trees.py`: the
+painting itself on upright cards round the trunk, so from the front a tree shows its painted
+outline, and tiers of branches cut from it that give the crown depth from above; a felled pine's
+stump is a model of its own); the other trees (oaks, birches, willows, the apple, palm and dead
+trees, the spruces), the herb bush and the tumbleweed stay pictures, as do the props that lie flat
+(bones, animal skull, dune grass, snow drift, lily pads); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on

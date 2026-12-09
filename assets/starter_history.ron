@@ -20923,6 +20923,146 @@
                 ],
             },
         ),
+        "model:big_pine_3d": (
+            defs: [
+                10155775804156671982,
+            ],
+            files: {
+                "models/big_pine_3d.glb": [
+                    12983065632572569525,
+                ],
+            },
+        ),
+        "model:big_pine_broad_3d": (
+            defs: [
+                1831826748639768287,
+            ],
+            files: {
+                "models/big_pine_broad_3d.glb": [
+                    7042183688406999537,
+                ],
+            },
+        ),
+        "model:big_pine_broad_stump_3d": (
+            defs: [
+                8802490134090096688,
+            ],
+            files: {
+                "models/big_pine_broad_stump_3d.glb": [
+                    15359398987675426975,
+                ],
+            },
+        ),
+        "model:big_pine_crooked_3d": (
+            defs: [
+                17699726273614452550,
+            ],
+            files: {
+                "models/big_pine_crooked_3d.glb": [
+                    5741289283606423461,
+                ],
+            },
+        ),
+        "model:big_pine_crooked_stump_3d": (
+            defs: [
+                16657246094597131803,
+            ],
+            files: {
+                "models/big_pine_crooked_stump_3d.glb": [
+                    7888085733939952732,
+                ],
+            },
+        ),
+        "model:big_pine_dense_3d": (
+            defs: [
+                17377253799601704922,
+            ],
+            files: {
+                "models/big_pine_dense_3d.glb": [
+                    341713723920977124,
+                ],
+            },
+        ),
+        "model:big_pine_dense_stump_3d": (
+            defs: [
+                9814268198884113125,
+            ],
+            files: {
+                "models/big_pine_dense_stump_3d.glb": [
+                    5597070719453786140,
+                ],
+            },
+        ),
+        "model:big_pine_slim_3d": (
+            defs: [
+                3224698590053608765,
+            ],
+            files: {
+                "models/big_pine_slim_3d.glb": [
+                    15690737912962266402,
+                ],
+            },
+        ),
+        "model:big_pine_slim_stump_3d": (
+            defs: [
+                7243679570613431819,
+            ],
+            files: {
+                "models/big_pine_slim_stump_3d.glb": [
+                    1220759230022099178,
+                ],
+            },
+        ),
+        "model:big_pine_stump_3d": (
+            defs: [
+                3803520160465184427,
+            ],
+            files: {
+                "models/big_pine_stump_3d.glb": [
+                    16585701909219706342,
+                ],
+            },
+        ),
+        "model:big_pine_tall_3d": (
+            defs: [
+                4295420462271836555,
+            ],
+            files: {
+                "models/big_pine_tall_3d.glb": [
+                    14671939598058180904,
+                ],
+            },
+        ),
+        "model:big_pine_tall_stump_3d": (
+            defs: [
+                4319643022675772933,
+            ],
+            files: {
+                "models/big_pine_tall_stump_3d.glb": [
+                    16767379029409642801,
+                ],
+            },
+        ),
+        "model:big_pine_young_3d": (
+            defs: [
+                14437341975816251527,
+            ],
+            files: {
+                "models/big_pine_young_3d.glb": [
+                    15172200479655687350,
+                ],
+            },
+        ),
+        "model:big_pine_young_stump_3d": (
+            defs: [
+                17854066356423794934,
+            ],
+            files: {
+                "models/big_pine_young_stump_3d.glb": [
+                    11062819628213772473,
+                ],
+            },
+        ),
         "model:bitterroot_3d": (
             defs: [
                 17361307473003697732,
@@ -49841,6 +49981,126 @@
                 ],
             },
         ),
+        "model:pine_tree_3d": (
+            defs: [
+                18225375181710908723,
+            ],
+            files: {
+                "models/pine_tree_3d.glb": [
+                    13349381386443025857,
+                ],
+            },
+        ),
+        "model:pine_tree_broad_3d": (
+            defs: [
+                5368712969850831133,
+            ],
+            files: {
+                "models/pine_tree_broad_3d.glb": [
+                    18438071314454480598,
+                ],
+            },
+        ),
+        "model:pine_tree_broad_stump_3d": (
+            defs: [
+                5200441660392627602,
+            ],
+            files: {
+                "models/pine_tree_broad_stump_3d.glb": [
+                    4887481689340217713,
+                ],
+            },
+        ),
+        "model:pine_tree_crooked_3d": (
+            defs: [
+                14618281778468744487,
+            ],
+            files: {
+                "models/pine_tree_crooked_3d.glb": [
+                    5259143881280145585,
+                ],
+            },
+        ),
+        "model:pine_tree_crooked_stump_3d": (
+            defs: [
+                172904826593790305,
+            ],
+            files: {
+                "models/pine_tree_crooked_stump_3d.glb": [
+                    7430151491414596125,
+                ],
+            },
+        ),
+        "model:pine_tree_dense_3d": (
+            defs: [
+                9062556364057866421,
+            ],
+            files: {
+                "models/pine_tree_dense_3d.glb": [
+                    15359280513195633471,
+                ],
+            },
+        ),
+        "model:pine_tree_dense_stump_3d": (
+            defs: [
+                275938767853197791,
+            ],
+            files: {
+                "models/pine_tree_dense_stump_3d.glb": [
+                    3294032737938983006,
+                ],
+            },
+        ),
+        "model:pine_tree_slim_3d": (
+            defs: [
+                18279228063476285285,
+            ],
+            files: {
+                "models/pine_tree_slim_3d.glb": [
+                    5130630936077916009,
+                ],
+            },
+        ),
+        "model:pine_tree_slim_stump_3d": (
+            defs: [
+                6049439353637788401,
+            ],
+            files: {
+                "models/pine_tree_slim_stump_3d.glb": [
+                    15189676838605118760,
+                ],
+            },
+        ),
+        "model:pine_tree_stump_3d": (
+            defs: [
+                16881021032889282229,
+            ],
+            files: {
+                "models/pine_tree_stump_3d.glb": [
+                    5709799959901775306,
+                ],
+            },
+        ),
+        "model:pine_tree_tall_3d": (
+            defs: [
+                1213112308706411531,
+            ],
+            files: {
+                "models/pine_tree_tall_3d.glb": [
+                    13939969149656428098,
+                ],
+            },
+        ),
+        "model:pine_tree_tall_stump_3d": (
+            defs: [
+                9619593312986730239,
+            ],
+            files: {
+                "models/pine_tree_tall_stump_3d.glb": [
+                    15113816030438830329,
+                ],
+            },
+        ),
         "model:pit_fiend": (
             defs: [
                 1893093975766799762,
@@ -50198,6 +50458,16 @@
                     8565366960706387581,
                     11359986701003012551,
                     16052153669644141331,
+                ],
+            },
+        ),
+        "model:reeds_3d": (
+            defs: [
+                5991826243209152577,
+            ],
+            files: {
+                "models/reeds_3d.glb": [
+                    18022450366517309559,
                 ],
             },
         ),
@@ -50923,6 +51193,46 @@
                 ],
             },
         ),
+        "model:small_pine_3d": (
+            defs: [
+                7569032009605908167,
+            ],
+            files: {
+                "models/small_pine_3d.glb": [
+                    11725418183251253267,
+                ],
+            },
+        ),
+        "model:small_pine_broad_3d": (
+            defs: [
+                7249037508161984211,
+            ],
+            files: {
+                "models/small_pine_broad_3d.glb": [
+                    10212914310075067144,
+                ],
+            },
+        ),
+        "model:small_pine_slim_3d": (
+            defs: [
+                16004816332604646280,
+            ],
+            files: {
+                "models/small_pine_slim_3d.glb": [
+                    12005928880678131936,
+                ],
+            },
+        ),
+        "model:small_pine_tall_3d": (
+            defs: [
+                6655484232884348386,
+            ],
+            files: {
+                "models/small_pine_tall_3d.glb": [
+                    25929834098975210,
+                ],
+            },
+        ),
         "model:small_rock_3d": (
             defs: [
                 15523816229577728489,
@@ -50983,6 +51293,26 @@
             files: {
                 "models/snowman_3d.glb": [
                     8815676377099703079,
+                ],
+            },
+        ),
+        "model:snowy_pine_3d": (
+            defs: [
+                3459432255044877757,
+            ],
+            files: {
+                "models/snowy_pine_3d.glb": [
+                    1017184628003635200,
+                ],
+            },
+        ),
+        "model:snowy_small_pine_3d": (
+            defs: [
+                11522569454272493561,
+            ],
+            files: {
+                "models/snowy_small_pine_3d.glb": [
+                    9682237049421490283,
                 ],
             },
         ),
@@ -53577,6 +53907,7 @@
                 6937722261132863971,
                 11562188148287904707,
                 15023305044929298501,
+                17163800639903610748,
             ],
             lang: {
                 "de": [
@@ -53587,6 +53918,7 @@
         "prop:big_pine_broad": (
             defs: [
                 1142843174163759094,
+                16180065658975749796,
             ],
             lang: {
                 "de": [
@@ -53596,6 +53928,7 @@
         ),
         "prop:big_pine_crooked": (
             defs: [
+                1280000315351919366,
                 2629254029392839022,
             ],
             lang: {
@@ -53607,6 +53940,7 @@
         "prop:big_pine_dense": (
             defs: [
                 10275588003567597802,
+                14544087532108174458,
             ],
             lang: {
                 "de": [
@@ -53616,6 +53950,7 @@
         ),
         "prop:big_pine_slim": (
             defs: [
+                2003830671053704822,
                 16467342745485737896,
             ],
             lang: {
@@ -53626,6 +53961,7 @@
         ),
         "prop:big_pine_tall": (
             defs: [
+                3813213392927445790,
                 12109619712910573408,
             ],
             lang: {
@@ -53638,6 +53974,7 @@
             defs: [
                 1210026657521538962,
                 1410934971121383885,
+                15716905835598402635,
             ],
             lang: {
                 "de": [
@@ -55688,6 +56025,7 @@
             defs: [
                 1185870893559361348,
                 6598348969427044047,
+                8213257763980498986,
                 10897932405523632883,
             ],
             lang: {
@@ -55698,6 +56036,7 @@
         ),
         "prop:pine_tree_broad": (
             defs: [
+                8925659205190009490,
                 12834268228344524820,
             ],
             lang: {
@@ -55708,6 +56047,7 @@
         ),
         "prop:pine_tree_crooked": (
             defs: [
+                3604948431682163584,
                 12110943056186295394,
             ],
             lang: {
@@ -55718,6 +56058,7 @@
         ),
         "prop:pine_tree_dense": (
             defs: [
+                15547792395690949604,
                 17684859044242855214,
             ],
             lang: {
@@ -55729,6 +56070,7 @@
         "prop:pine_tree_slim": (
             defs: [
                 1581960088425611572,
+                4304919175382110972,
             ],
             lang: {
                 "de": [
@@ -55738,6 +56080,7 @@
         ),
         "prop:pine_tree_tall": (
             defs: [
+                10563219200429216412,
                 10742689638036750348,
             ],
             lang: {
@@ -55966,6 +56309,7 @@
             defs: [
                 1695171454531927344,
                 4101193770459715245,
+                14914523988244218947,
             ],
             lang: {
                 "de": [
@@ -56244,6 +56588,7 @@
         ),
         "prop:small_pine": (
             defs: [
+                59852091109918770,
                 1832971482435158326,
                 3963869338608680048,
                 3969221168699342809,
@@ -56256,6 +56601,7 @@
         ),
         "prop:small_pine_broad": (
             defs: [
+                6025090171615522570,
                 13830040033609272990,
             ],
             lang: {
@@ -56266,6 +56612,7 @@
         ),
         "prop:small_pine_slim": (
             defs: [
+                3547317369208441558,
                 4196081005594502573,
             ],
             lang: {
@@ -56277,6 +56624,7 @@
         "prop:small_pine_tall": (
             defs: [
                 2379948661615868499,
+                14784868399425433330,
             ],
             lang: {
                 "de": [
@@ -56364,6 +56712,7 @@
                 1236330115673982076,
                 5842791105271320000,
                 14982050121741080841,
+                16748405202683422705,
             ],
             lang: {
                 "de": [
@@ -56374,6 +56723,7 @@
         "prop:snowy_small_pine": (
             defs: [
                 2950321453476564591,
+                6917992778774845459,
                 7886653513890462546,
                 8766423259697791242,
             ],

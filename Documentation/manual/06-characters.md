@@ -34,13 +34,13 @@ picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by 
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
 own shows as the **mannequin** (a plain wooden figure; the engine has one built in).
 
-The starter library's and the example's **people** are figures built by script (sculpted in
-voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
-limbs, hands and faces and their shade baked into the model's vertex colours), the
+The starter library's and the example's **people** are figures built by script (since 0.41 their
+bodies, clothes, armour and cloaks modelled directly as low-poly meshes, about half the triangles
+of the smoothed voxel figures before; their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
-townspeople, guards, bandits, goblins, the ogre and skeletons (the troll is a textured model of its own). The kit also builds the 20 item
+townspeople, guards, bandits, goblins, the brute (the ogre zombie's and some fiends' figure) and skeletons (the troll and the ogre are textured models of their own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
-modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures, their
+modelled with Meshy from hand-drawn pictures of earlier versions. The kit's figures, their
 pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
 replaced in a later release: the look the figures will be replaced by is that of the four **demo
 figures** below, and the Library tab marks every placeholder with the word *Placeholder*. A game
@@ -169,33 +169,44 @@ green skin on the hands of its clothes).
 The 3D models' own tab (*Show all* in the Project browser) sorts them into playable figures, figures,
 pieces and rig templates.
 
-**The figure kit.** The starter library's people are built this way, sculpted in voxels and
-smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, hems and buckles
-have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
-flat colours that colour features change):
+**The figure kit.** The starter library's people are built this way. Since 0.41 the bodies and
+what is worn on them are **low-poly meshes** modelled directly (shoulders with a rounded cap and an
+armpit, arms that taper and swell by build, hands with a thumb and four fingers that close round
+what they hold), and the gear, hair and headwear of the kit's own heads are rounded meshes made from
+their voxels; before 0.41 everything was sculpted in voxels and smoothed, as the kit's own heads
+and the creatures still are. The shade of their folds and hollows is baked into the models' vertex
+colours, under the flat colours that colour features change:
 
 - **Heads** of the races: since 0.40 the playable races' (human, elf, half-elf, dwarf, halfling,
   gnome, half-orc, tiefling, dragonborn, each a man and a woman) are made from sculpted reference
   heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
   keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
-  the other monsters' heads are the kit's own voxel heads. Every playable head has its own hair
-  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
-  tailed races (tiefling, dragonborn) show no tail on the new heads yet.
+  the other monsters' heads are the kit's own heads, still sculpted in voxels and smoothed (their
+  faces are painted in that step). Every playable head has its own hair
+  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). Since
+  0.41 tieflings and dragonborn have their **tails** again (a tiefling's slim with a dark tip, a
+  dragonborn's thick at the root), in every build and under every outfit.
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
-  dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them.
+  dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
+  since 0.41 for each playable head too (`kit_clothes_tiefling_f_medium`: the collar round that
+  head's neck, a tail where the race has one), so a race's bodies wear their own.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
   a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
-- **Cloaks.**
-- **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
+- **Cloaks:** lying over both shoulders with a collar and a clasp at the throat, as wide as the
+  shoulders at the top and a little wider at the hem, to mid-calf; for tieflings and dragonborn one
+  per build with a slit the tail comes out of.
+- **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
+  light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
+  as rings; the same size and grip as before), built by
   family (potions and vials, scrolls and books, food, coins, gems and
   jewellery, keys, wands and staffs, bags, rope, lights, adventuring gear, armour and clothes
   folded, ammunition, instruments, tool kits, herbs and materials, weapons, magic oddments, mounts and ships): about
-  660 small files in 7 MB, drawn on the ground and in the hands
+  660 small files in 22 MB, drawn on the ground and in the hands
   ([Database › Items](05-database.md#items)).
 
 The 108 figures of the cast are definitions over these: a baker is the human head with an apron,
 a baker's hat, a short beard and pale clothing. Together (since 0.40, with the builds and the pieces of
-every playable head) 627 files in 236 MB that share one file of
+every playable head, since 0.41 the outfits of each playable head) 1,140 files in 272 MB that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
 prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.

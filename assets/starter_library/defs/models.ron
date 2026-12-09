@@ -95696,4 +95696,40 @@
         file: "models/autumn_oak_stump_3d.glb",
         height: 14.2,
     ),
+    (
+        id: "mine_mouth_3d",
+        name: "Mine mouth in rock (3D)",
+        file: "models/mine_mouth_3d.glb",
+        height: 70.0,
+    ),
+    (
+        id: "mountain_foot_low_3d",
+        name: "Mountain foot (low) (3D)",
+        file: "models/mountain_foot_low_3d.glb",
+        height: 34.0,
+    ),
+    (
+        id: "mountain_foot_mid_3d",
+        name: "Mountain foot (middle) (3D)",
+        file: "models/mountain_foot_mid_3d.glb",
+        height: 58.0,
+    ),
+    (
+        id: "mountain_foot_high_3d",
+        name: "Mountain foot (high) (3D)",
+        file: "models/mountain_foot_high_3d.glb",
+        height: 86.0,
+    ),
+    (
+        id: "mine_rails_3d",
+        name: "Rail stub (3D)",
+        file: "models/mine_rails_3d.glb",
+        height: 4.0,
+    ),
+    (
+        id: "ore_cart_3d",
+        name: "Ore cart (3D)",
+        file: "models/ore_cart_3d.glb",
+        height: 18.0,
+    ),
 ]

@@ -354,6 +354,10 @@ struct Loaded {
     textures: RefCell<HashMap<u64, Texture2D>>,
     /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
     binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
+    /// Its texture made ready for the card where the model was made (a building's, side by side
+    /// at the start: [`Levels::of`]), taken by the first frame that draws it, which only uploads
+    /// it; None: made when first drawn.
+    levels: RefCell<Option<Levels>>,
 }
 
 impl std::ops::Deref for Loaded {
@@ -1045,12 +1049,35 @@ impl Models {
     /// through `read`.
     fn add_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
         let others = neighbours(db, None);
-        for p in db.props.iter().filter(|p| p.model.is_empty()) {
-            let Some(shape) = &p.building else { continue };
-            let built = crate::building::build_joined(shape, p.hitbox, picture, &others);
-            let id = crate::building::model_id(&p.id);
-            let def = building_def(&id, &p.name, built.height);
-            self.loaded.insert(id, ready(loaded(&def, db, built.model, None)));
+        // Their meshes and pictures here (the pictures are read through `picture`), then each
+        // made a model with its texture ready for the card side by side ([`Levels`]: a
+        // building's texture is large, and the first frame showing it only uploads it).
+        let built: Vec<std::sync::Mutex<Option<(ModelDef, Model)>>> = db
+            .props
+            .iter()
+            .filter(|p| p.model.is_empty())
+            .filter_map(|p| {
+                let shape = p.building.as_ref()?;
+                let built = crate::building::build_joined(shape, p.hitbox, picture, &others);
+                let id = crate::building::model_id(&p.id);
+                Some(std::sync::Mutex::new(Some((building_def(&id, &p.name, built.height), built.model))))
+            })
+            .collect();
+        let cores = super::loading::run_side_by_side(&built, super::loading::threads_now(), &|b| {
+            let (def, mut model) = b.lock().ok()?.take()?;
+            // (Its texture bled here, as the card's first level: every other use of it reads only
+            // its drawn texels.)
+            if let Some(t) = model.texture.as_mut() {
+                t.bleed(4);
+            }
+            let core = core_of(&def, model, None);
+            let levels = core.texture.as_ref().map(|t| Levels::of(t, core.emissive.as_ref()));
+            Some((core, levels))
+        });
+        for (core, levels) in cores.into_iter().flatten() {
+            let l = Loaded::of(std::sync::Arc::new(core));
+            *l.levels.borrow_mut() = levels;
+            self.loaded.insert(l.def.id.clone(), ready(l));
         }
     }
 
@@ -2162,9 +2189,40 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
 }
 
+/// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
+/// and the emissive's), made on any thread: the first level is the texture itself, its colour
+/// bled into its clear texels already ([`Image::bleed`]).
+struct Levels {
+    colour: Vec<Image>,
+    glow: Vec<Image>,
+}
+
+impl Levels {
+    /// The levels of `image` (bled) and `glow` after their first.
+    fn of(image: &Image, glow: Option<&Image>) -> Levels {
+        let rest = |i: &Image| {
+            let n = i.mip_chain_len(MIP_LEVELS) as usize;
+            std::iter::successors(Some(i.half()), |l| Some(l.half())).take(n - 1).collect::<Vec<_>>()
+        };
+        Levels { colour: rest(image), glow: glow.map_or_else(Vec::new, rest) }
+    }
+
+    /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels.
+    fn upload(&self, image: &Image, glow: Option<&Image>) -> Texture2D {
+        let t = Texture2D::from_mips(image, &self.colour);
+        if let Some(g) = glow {
+            t.set_emissive(Texture2D::from_mips(g, &self.glow));
+        }
+        t
+    }
+}
+
+/// How many mipmap levels a model's texture has ([`model_texture`]).
+const MIP_LEVELS: u32 = 6;
+
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()) }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None) }
     }
 }
 
@@ -2333,8 +2391,14 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if let Some(t) = l.textures.borrow().get(&key) {
         return Some(t.clone());
     }
-    let mut img = l.texture.clone()?;
     let features = feature_colors(&l.def, look, body);
+    // (Made ready where the model was: only the upload is left.)
+    if let Some((levels, image)) = features.is_empty().then(|| l.levels.borrow_mut().take()).flatten().zip(l.texture.as_ref()) {
+        let t = levels.upload(image, l.emissive.as_ref());
+        l.textures.borrow_mut().insert(key, t.clone());
+        return Some(t);
+    }
+    let mut img = l.texture.clone()?;
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
@@ -2348,18 +2412,20 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
 /// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
 /// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way).
 fn model_texture(image: Option<&Image>, glow: Option<&Image>) -> Texture2D {
-    let t = match image {
+    match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
-            Texture2D::from_image_mipmapped(&img, 6)
+            Levels::of(&img, glow).upload(&img, glow)
         }
-        None => Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]),
-    };
-    if let Some(g) = glow {
-        t.set_emissive(Texture2D::from_image_mipmapped(g, 6));
+        None => {
+            let t = Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]);
+            if let Some(g) = glow {
+                t.set_emissive(Texture2D::from_image_mipmapped(g, MIP_LEVELS));
+            }
+            t
+        }
     }
-    t
 }
 
 /// A pose put together for drawing: the body's vertices turned to its facing, the pieces it

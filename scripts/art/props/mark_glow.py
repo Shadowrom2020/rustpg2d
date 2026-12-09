@@ -20,7 +20,7 @@ The edge is soft: a texel just past a limit glows a little, one 15 past it fully
 factor is `--factor` (0.6: what glows then keeps about the colour it was painted with; 1 makes it
 whiter). The new PNG goes into the binary chunk as an image of its own with the colour texture's
 sampler, so the texture coordinates stay the same; a material that already glows is marked again
-from scratch. Works on a glb with one textured material (PNG or JPEG). `--mask` writes the colour
+from scratch, its glow picture replaced in place (the same rules give the same file back). Works on a glb with one textured material (PNG or JPEG). `--mask` writes the colour
 texture beside the mask, to look at before keeping it.
 
 `painted.py` marks the models it writes with `mark()` (its table GLOW).
@@ -41,11 +41,15 @@ MARKED = {
     "wall_torch_3d": dict(min=200),
     "campfire_lit_3d": dict(min=200, hue=90),
     "oven_3d": dict(min=215, hue=100),
-    "forge_3d": dict(hue=60, green=120),
+    # 0.40: stricter (hue 60, green 120 lit orange specks on the chimney's stones by day)
+    "forge_3d": dict(hue=70, green=140),
+    # (looked at again in 0.40 by day, dusk and night: no specks on the stones; stricter rules only
+    # dimmed the fire, the texture's flames lying in many small islands)
     "hearth_3d": dict(min=200, hue=80),
     "fireplace_3d": dict(hue=60),
     "wall_lantern_3d": dict(min=190),
-    "candle_ledge_3d": dict(),
+    # 0.40: the flames only (the default lit the white wax too), at full strength
+    "candle_ledge_3d": dict(hue=90, green=140, factor=1.0),
     "crystal_3d": dict(cool=True, min=125, hue=15),
     "blue_crystal_3d": dict(cool=True),
     "glow_mushrooms_3d": dict(cool=True, min=130, hue=30),
@@ -116,16 +120,31 @@ def mark(glb, **rules):
     png = io.BytesIO()
     glow.save(png, "PNG", optimize=True)
     png = png.getvalue()
-    while len(blob) % 4:
-        blob.append(0)
-    j["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)})
-    blob += png
-    j["images"].append({"bufferView": len(j["bufferViews"]) - 1, "mimeType": "image/png"})
-    new_tex = {"source": len(j["images"]) - 1}
-    if "sampler" in tex:
-        new_tex["sampler"] = tex["sampler"]
-    j["textures"].append(new_tex)
-    mat["emissiveTexture"] = {"index": len(j["textures"]) - 1}
+    old = mat.get("emissiveTexture")
+    if old is not None and j["textures"][old["index"]]["source"] != tex["source"]:
+        # Marked before: its glow picture is replaced where it lies (the buffer laid out again), so
+        # marking again leaves no old picture behind in the file.
+        swap = j["images"][j["textures"][old["index"]]["source"]]["bufferView"]
+        out = bytearray()
+        for k, v in enumerate(j["bufferViews"]):
+            o = v.get("byteOffset", 0)
+            data = png if k == swap else bytes(blob[o:o + v["byteLength"]])
+            while len(out) % 4:
+                out.append(0)
+            v["byteOffset"], v["byteLength"] = len(out), len(data)
+            out += data
+        blob = out
+    else:
+        while len(blob) % 4:
+            blob.append(0)
+        j["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)})
+        blob += png
+        j["images"].append({"bufferView": len(j["bufferViews"]) - 1, "mimeType": "image/png"})
+        new_tex = {"source": len(j["images"]) - 1}
+        if "sampler" in tex:
+            new_tex["sampler"] = tex["sampler"]
+        j["textures"].append(new_tex)
+        mat["emissiveTexture"] = {"index": len(j["textures"]) - 1}
     mat["emissiveFactor"] = [rules["factor"]] * 3
     mat.get("extensions", {}).pop("KHR_materials_emissive_strength", None)
     return join(j, blob), base, glow, int((w > 0).sum())

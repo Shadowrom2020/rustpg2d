@@ -120,6 +120,8 @@ struct Solid {
     seq: u32,
     /// Only this part of the model ([`model::StillMesh::parts`]: a round room's sector).
     part: Option<usize>,
+    /// Lying flat on the ground under everything standing ([`lying`]).
+    lie: bool,
 }
 
 /// A block (a wall piece, a counter) as a box.
@@ -241,6 +243,9 @@ pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     gfx::scene::begin_capture(materials);
     let mut c = Capture { view, anchor: view.target, anchors: Vec::new(), lifts: Vec::new(), slots: Vec::new(), solids: Vec::new(), blocks: Vec::new(), cards: Vec::new(), panes: Vec::new(), figures: Vec::new(), quiet: Default::default() };
     c.open_slot();
+    // (What was laid on the ground from a model while the flats were drawn: under everything.)
+    let lying = LAYERS.with(|l| std::mem::take(&mut l.borrow_mut().lying));
+    c.solids.extend(lying.into_iter().map(|(model, origin, yaw, flip, tint)| Solid { model, origin, yaw, flip, tint, seq: 0, part: None, lie: true }));
     CAPTURE.with(|k| *k.borrow_mut() = Some(c));
     CAPTURING.with(|c| c.set(true));
 }
@@ -297,7 +302,7 @@ fn with_capture(f: impl FnOnce(&mut Capture)) {
 pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None, lie: false });
     });
 }
 
@@ -306,7 +311,7 @@ pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
 pub fn prop_part(model: &str, part: usize, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part) });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part), lie: false });
     });
 }
 
@@ -381,6 +386,8 @@ struct Layers {
     flats: Option<RenderTarget>,
     /// Drawn this frame.
     flats_drawn: bool,
+    /// Models laid on the ground while the flats were drawn ([`lying`]), for the coming scene.
+    lying: Vec<(String, Vec2, f32, bool, Color)>,
 }
 
 thread_local! {
@@ -417,7 +424,47 @@ pub fn flats_begin() {
         into_layer(&mut l.flats);
         l.in_flats = true;
         l.flats_drawn = true;
+        l.lying.clear();
     });
+}
+
+/// Whether what is drawn now lies on the ground ([`flats_begin`] .. [`flats_end`]).
+pub fn in_flats() -> bool {
+    LAYERS.with(|l| l.borrow().in_flats)
+}
+
+/// How high (world pixels) a model laid on the ground ([`lying`]) is pressed: a hair over the
+/// ground, so it is under the feet of whoever stands on it.
+pub const LYING_HEIGHT: f32 = 0.6;
+
+/// 3D model `model` lying flat on the ground of the coming scene, under everything standing, as a
+/// picture drawn in the flats would (a prop in a map's *Flat* layer, a flat prop: a door marking an
+/// exit, bones, lily pads): laid on its thinnest side (an upright board on its back; what is already
+/// low as it stands), pressed to [`LYING_HEIGHT`] and lit as the ground faces the sky; its middle at
+/// ground point `origin`, turned `yaw`, mirrored when `flip`, tinted. It casts no shadow. Called while
+/// the flats are drawn ([`flats_begin`]); [`begin`] takes it into the scene.
+pub fn lying(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
+    LAYERS.with(|l| l.borrow_mut().lying.push((model.to_string(), origin, yaw, flip, tint)));
+}
+
+/// How a model lies ([`lying`]) in its own coordinates, before [`solid_matrix`]: turned about its
+/// box's middle so its thinnest measure is upright, its bottom `lift` over the ground, pressed to
+/// `height` (both in the model's units) at most, its middle where the box's was.
+fn lying_matrix(b: &Bounds, lift: f32, height: f32) -> Mat4 {
+    let (size, c) = (b.hi - b.lo, (b.lo + b.hi) / 2.0);
+    let turn = if size.y <= size.x && size.y <= size.z {
+        Mat4::IDENTITY
+    } else if size.z <= size.x {
+        // (On its back: its front, +z, faces the sky.)
+        Mat4::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+    } else {
+        Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2)
+    };
+    let centred = turn * Mat4::from_translation(-c);
+    let corners = Bounds { lo: b.lo, hi: b.hi, scale: 1.0, yaw: 0.0 }.corners(centred);
+    let (lo, hi) = corners.iter().fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.y), hi.max(p.y)));
+    let press = (height / (hi - lo).max(1e-6)).min(1.0);
+    Mat4::from_translation(vec3(c.x, lift, c.z)) * Mat4::from_scale(vec3(1.0, press, 1.0)) * Mat4::from_translation(vec3(0.0, -lo, 0.0)) * centred
 }
 
 /// Back to the screen after [`flats_begin`].
@@ -1241,12 +1288,13 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         // that cast no shadow). (In the list of what is see-through, `casts` is whether its depth
         // casts its shadow.)
         let quiet = |seq: u32| cap.quiet.contains(&seq);
-        // (The model, its part, see-through, casting no shadow; its copies.)
+        // (The model, its part, see-through, casting no shadow; its copies. What lies flat casts
+        // none.)
         #[allow(clippy::type_complexity)]
         let mut by_model: Vec<(String, Option<usize>, bool, bool, Vec<&Solid>)> = Vec::new();
         let mut at: HashMap<(&str, Option<usize>, bool, bool), usize> = HashMap::new();
         for s in &cap.solids {
-            let key = (s.model.as_str(), s.part, see_through(s.tint), quiet(s.seq));
+            let key = (s.model.as_str(), s.part, see_through(s.tint), s.lie || quiet(s.seq));
             match at.get(&key) {
                 Some(&k) => by_model[k].4.push(s),
                 None => {
@@ -1267,6 +1315,14 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             };
             let start = instances.len() as u32;
             for s in list {
+                // (Lying flat: under everything, so nothing standing is pushed in front of it; lit
+                // as the ground, `vs_main`'s extra.z.)
+                if s.lie {
+                    let scale = e.bounds.scale.max(1e-6);
+                    let m = solid_matrix(s.origin, s.yaw, s.flip, &e.bounds) * lying_matrix(&e.bounds, 0.05 / scale, LYING_HEIGHT / scale);
+                    instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [0.0, 0.0, -1.0, 0.0], ..Default::default() });
+                    continue;
+                }
                 let m = Mat4::from_translation(Vec3::Y * cap.lift_of(s.seq)) * solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
                 seen.push(seen_of(&bounds.corners(m), s.seq));
                 instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
@@ -2004,6 +2060,10 @@ fn vs_main(v: VertexIn) -> VertexOut {
     o.uv = v.uv;
     o.color = v.color;
     o.n = (m * vec4<f32>(v.normal.xyz, 0.0)).xyz;
+    // (A model lying pressed flat, `lying`: its faces turned to the sky, as the ground's.)
+    if (v.extra.z < -0.5) {
+        o.n = vec3<f32>(0.0, 1.0, 0.0);
+    }
     o.world = p.xyz;
     o.tint = v.tint;
     o.extra = v.extra;
@@ -2453,6 +2513,30 @@ pub fn last_marks() -> Option<Texture2D> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A model laid on the ground lies on its thinnest side, pressed to the height asked, its
+    /// bottom at the lift, its middle where the box's was: an upright board on its back, a low heap
+    /// as it stands.
+    #[test]
+    fn a_model_lies_on_its_thinnest_side_pressed_flat() {
+        let measure = |b: Bounds| {
+            let m = lying_matrix(&b, 0.1, 0.6);
+            let c = b.corners(m);
+            let (lo, hi) = c.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+            (lo, hi)
+        };
+        // A door: 30 wide, 40 high, 3 deep, standing on the ground in the middle of its footprint.
+        let (lo, hi) = measure(Bounds { lo: vec3(-15.0, 0.0, -1.5), hi: vec3(15.0, 40.0, 1.5), scale: 1.0, yaw: 0.0 });
+        assert!((lo.y - 0.1).abs() < 1e-4 && (hi.y - 0.7).abs() < 1e-4, "{lo} {hi}");
+        assert!((hi.x - lo.x - 30.0).abs() < 1e-3 && (hi.z - lo.z - 40.0).abs() < 1e-3, "on its back: as wide, as long as it was high ({lo} {hi})");
+        assert!(((lo.x + hi.x) / 2.0).abs() < 1e-4 && ((lo.z + hi.z) / 2.0).abs() < 1e-4);
+        // A low heap of bones keeps its footprint; one lower than asked isn't raised.
+        let (lo, hi) = measure(Bounds { lo: vec3(-10.0, 0.0, -4.0), hi: vec3(10.0, 0.3, 4.0), scale: 1.0, yaw: 0.0 });
+        assert!((hi.x - lo.x - 20.0).abs() < 1e-3 && (hi.z - lo.z - 8.0).abs() < 1e-3 && (hi.y - lo.y - 0.3).abs() < 1e-4, "{lo} {hi}");
+        // Thinnest across: on its side.
+        let (lo, hi) = measure(Bounds { lo: vec3(-1.0, 0.0, -10.0), hi: vec3(1.0, 30.0, 10.0), scale: 1.0, yaw: 0.0 });
+        assert!((hi.x - lo.x - 30.0).abs() < 1e-3 && (hi.z - lo.z - 20.0).abs() < 1e-3 && (hi.y - 0.7).abs() < 1e-4, "{lo} {hi}");
+    }
 
     /// The see-through cover asks a picture what it covers: a figure behind it where it is drawn,
     /// not one in front of it, nor one beside it where the picture is clear.

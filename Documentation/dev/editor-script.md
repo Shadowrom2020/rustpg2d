@@ -190,8 +190,9 @@ nothing.
 - `mapview CX CY ZOOM` the view.
 - `maptool select|terrain|place|build|zones|collision` a tool (a tool's panel moves the map's
   picture: `wait 0.5` before the next `mapclick`, or it lands beside the tile).
-- `mapopt grid|zones|collision|light|weather|parallax|ground|scenery|things on|off [HOUR]` what is
-  shown.
+- `mapopt grid|zones|collision|light|weather|parallax|walls|ground|scenery|things on|off [HOUR]` what is
+  shown (`walls on`: inside a building the near walls whole, *Walls whole*; off: low, as the game
+  draws them; the `[mapview]` line says `walls=whole|low`).
 - `mapplace KIND ID` the Place tool's choice (character, prop, item, structure, scatter).
 - `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).

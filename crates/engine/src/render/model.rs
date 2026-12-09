@@ -1283,6 +1283,14 @@ impl Models {
         Some(l.lowest * l.def.height / l.height.max(1e-3))
     }
 
+    /// How high the lowest and the highest point of still model `id` are above the ground it
+    /// stands on (world pixels): a window's sill and top. None for figures and for models not
+    /// loaded.
+    pub fn span(&self, id: &str) -> Option<(f32, f32)> {
+        let l = self.get(id).filter(|l| l.model.clips.is_empty() && l.model.joints.len() <= 1)?;
+        Some((l.lowest * l.def.height / l.height.max(1e-3), l.def.height))
+    }
+
     pub fn frame_size(&self, id: &str) -> Option<(f32, f32)> {
         self.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }

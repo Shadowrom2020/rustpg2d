@@ -270,7 +270,7 @@ behind whoever walks in front of it, and blocks nothing. **By the hour** its gla
 by day, glowing with the evening sky at dusk (18:00 to 21:00), dark at night (21:00 to 6:00; states by the clock,
 [Definitions › Props](05-database.md#props)); by day and at dusk a soft light falls into the room
 in front of it (seen where the map isn't *Always bright*), at night none. The example's interiors
-with windows (the chapel too) are lit *Outdoor* for that, at a *Night darkness* of 90 %: their
+(the chapel too) are lit *Indoors* for that ([Inside a building](#inside-a-building)): their
 hearths, ovens, the forge, candle stands and wall torches light them at night. On
 a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
 window goes down with it: it isn't drawn while its piece is a stub (its light stays) and is back
@@ -409,6 +409,36 @@ Select nothing (Esc) and the Inspector shows the map's settings.
 | **Always bright** | The default: no darkness. |
 | **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn, towards its *Night colour*. The game shows the time of day. |
 | **Dark (dungeon, cave)** | Constant darkness; at 100 % only light sources show anything. |
+| **Indoors** | The inside of a building (since 0.41): no sun and no sun shadows; a dim fill (16 %) where nothing lights, daylight through the windows by the hour, lamps and fires. Its rooms' near walls are drawn low ([Inside a building](#inside-a-building)). |
+
+#### Inside a building
+
+A map lit **Indoors** (since 0.41) is the inside of a building, and its walls make **rooms**: a room
+is floor closed all round by wall pieces (props drawn as blocks at least 40 px high, thin or whole)
+and doors, found by itself when the map is entered and again when its walls change. One gap to the
+map's edge and it is no room. What the view looks at from the south-east hides behind a room's
+**near walls** (its south and east walls, and an inner wall with a room north or west of it): those
+are always drawn as a low course (6 px) that shows where the wall runs, the same at every moment,
+and what hangs on them (windows, torches) isn't drawn. The far walls (north and west) stand whole.
+A door that is the way out (in a portal *left by its door*, [Objects and zones](04-objects-and-zones.md))
+stands whole in its low wall, to be seen and clicked; the starter library's *Door* and *Front
+Door* are 3D models (a frame filling the wall's thickness and height, a leaf that swings open)
+that turn to fit a wall running either way. The editor draws the walls the same way; *Walls whole*
+under **Layers** stands them up to build them.
+
+**Light inside:** no sun shines and nothing casts the sun's shadow. Where nothing lights it a room
+has a dim fill (16 % of the light), so its corners are dark. **Windows** let in the day: a prop
+whose *Lets in light* (`window`) is above 0 (the library's windows: *Window* 1, *Leaded* 0.9,
+*Stained glass* 0.6, *Shuttered* 0.5) lights its room by day as much as its windows let in
+together (at most a third), a band of sky light falls on the floor in front of it, and where the
+sun stands on its outside a **patch of sunlight** shaped like the window (its mullions in it)
+falls through it onto the floor (and a little up the far wall), moving with the hour (in the
+morning from the east, in the afternoon from the west) and warm at dusk; rain dims it, at night
+the windows give nothing but a hint of moon. Lamps, candles and fires light it as on any map.
+With *Shadows* on (Options › Graphics, not in the web game) the nearest one or two lamps or sunlit
+windows to the hero cast shadows of what stands in their light (a lamp's from just over its top,
+so the lamp itself casts none). No rain or snow falls inside; the map's own *Weather* is the
+weather outside its windows (rain dims the daylight and is heard, softer).
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
 the player's equipped light. Each light has a radius in tiles, a colour, a strength and optionally a
@@ -433,7 +463,7 @@ dark: untick *Windows lit at night* in its *Building* section ([Definitions ›
 Props](05-database.md#props)). The *Window glow* prop (an invisible light placed by hand beside a
 window, which older projects use) is still in the library; on a building with lit windows it
 would glow twice. An interior lit *Outdoor* is light by day and gets darker at night
-like the world outside (the example's houses, at a *Night darkness* of 90 %: a room is dark at
+like the world outside (the example's houses until 0.41, now *Indoors*: a room is dark at
 night where no light reaches, with a candle stand by the door, the beds and the tables, a wall
 torch where people work, the hearth or the oven). The *Night colour* (since 0.36.2, a colour well
 beside *Night darkness*) is what an *Outdoor* map's unlit places turn to at midnight with the

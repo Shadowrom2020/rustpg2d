@@ -178,6 +178,12 @@ pub enum LightMode {
     Outdoor,
     /// Always `darkness` (1 = pitch black: only light sources show anything).
     Dark,
+    /// Inside a building: no sun and no sun shadows; the rooms are lit by their lamps, candles
+    /// and fires and by the daylight that falls in through their windows (windows are props with
+    /// *Lets in light*): bright by day, warm at dusk, at night only the lamps. Corners no light
+    /// reaches stay dim, never pitch black. The near walls of every closed room are drawn low,
+    /// so nobody inside is hidden. `darkness` is not used.
+    Indoors,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

@@ -131,7 +131,9 @@ ai=[def:hunting|fleeing|regroup|returning@x,y …]
 bestiary=[…]
 dialog_log=N
 time=HH:MM
-light=…
+light=Bright|Outdoor|Dark|Indoors (the map's *Lighting*)
+room=N/COUNT:TILES|- (inside a building, a map lit *Indoors*: the room the hero stands in, of how many the map has, its size in tiles, `2/3:48`; `-` outside every closed room or on other maps)
+indoor=windows:N,patches:N,sun:N,casters:N|- (inside a building: its windows, the patches of daylight they let in now, how many of those are the sun's own, and the lights that cast shadows in the last frame, the nearest one or two lamps or windows; `-` on other maps)
 sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
 shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
 smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG_3D_AA=ss`)

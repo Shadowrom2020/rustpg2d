@@ -748,6 +748,103 @@ def robes_game():
 ALL4 = dict(k4_robes_game=robes_game, k4_gear=gear_sheets, k4_attacks=attacks, k4_cloaks=cloaks, k4_tail=tail4, k4_loincloth=loincloths, k4_robes=robes, k4_bones=bones4)
 
 
+# ---------------------------------------------------------------- the fifth pass (k5_): the cloak, the voxel heads' pieces, the gear's details
+A4 = f"{OUT}/kitbuild_a4/models"           # (the fourth pass's files)
+
+CLOAK5_COLS = [("rest", "rest (front)", 0.0, 20, None), ("rest", "rest (back)", 0.0, 160, None), ("Walking", "walk (back)", .25, 160, None),
+               ("Walking", "walk (side)", .25, 100, None), ("Right_Hand_Sword_Slash", "the blow (back)", .45, 160, None), ("Heavy_Hammer_Swing", "hammer (side)", .8, 110, None)]
+
+
+def cloak_files(fid, root):
+    """A figure with its cloak from `root` (today's library, the fourth pass's or the fifth's)."""
+    tailed = fid in ("dragonborn", "dragonborn_f", "tiefling", "tiefling_f")
+    if root == LIB:
+        if tailed:
+            return files(fid, old_outfit(fid, "clothes", LIB), root=LIB) + [today_cloak(fid)]
+        sty = DEFS[outfit_of(fid)]["part"]["style"]
+        return files(fid, old_outfit(fid, sty, LIB), root=LIB, cloak=True)
+    if tailed:
+        return files(fid, "clothes", root=root) + [f"{root}/kit_cloak_{fid}_medium.glb"]
+    return files(fid, None, root=root, cloak=True)
+
+
+def cloaks5():
+    rows, labels = [], []
+    for fid, what in (("noble_m", "cloak"), ("orc_chief", "cloak over plate"), ("scout", "cloak"), ("dragonborn", "cloak, tail"), ("tiefling_f", "cloak, tail")):
+        for label, root in (("today", LIB), ("fourth pass", A4), ("fifth pass", M)):
+            rows += grid_cells([(fid, cloak_files(fid, root), ())], CLOAK5_COLS, (150, 210))
+            labels.append(f"{fid}\n{what}\n{label}")
+    outs = []
+    for k, part in ((0, "a"), (1, "b")):
+        r, l_ = rows[k * 9:(k + 1) * 9], labels[k * 9:(k + 1) * 9]
+        outs.append(sheet(r, f"k5_cloaks_{part}.png", f"Cloaks ({part}): today, the fourth pass, the fifth (over the shoulders, a collar)", [c[1] for c in CLOAK5_COLS], l_,
+                          (150, 210), label_w=130))
+    return outs
+
+
+PIECES5 = [("hair_short", "giant", "kit_loincloth_large_m"), ("hair_long", "giant", "kit_loincloth_large_m"), ("hair_bun", "skeleton_f", "kit_robe_medium_f"),
+           ("hair_ponytail", "skeleton_f", "kit_robe_medium_f"), ("hair_mohawk", "giant", "kit_loincloth_large_m"), ("beard_long", "giant", "kit_loincloth_large_m"),
+           ("beard_short", "fiend", "kit_robe_large_m"), ("helmet", "giant", "kit_plate_armor_large_m"), ("hood", "skeleton", "kit_robe_medium_m"),
+           ("wizard_hat", "fiend", "kit_robe_large_m"), ("straw_hat", "giant", "kit_loincloth_large_m"), ("chef_hat", "fiend", "kit_robe_large_m")]
+SMALL5 = {"giant": "goblin", "skeleton_f": "goblin_scout", "skeleton": "goblin", "fiend": "imp"}
+SMALL_OUT = {"goblin": "kit_rags_small_m", "goblin_scout": "kit_rags_small_f", "imp": "kit_rags_small_m"}
+
+
+def heads5():
+    """The voxel heads' hair, beards and headwear (sizes 10 and 8) on their heads: today's (smoothed voxels) beside the light route's."""
+    cols = [("rest", "", 0.0, 30, "head"), ("rest", "", 0.0, 150, "head")]
+    rows, labels = [], []
+    for piece, head, outfit in PIECES5:
+        r = []
+        for n, h, o in (("10", head, outfit), ("8", SMALL5[head], SMALL_OUT[SMALL5[head]])):
+            for root in (LIB, M):
+                fs = [f"{M}/{h}.glb", f"{M}/{o}.glb", f"{root}/kit_{piece}_{n}.glb"]
+                r += grid_cells([(h, fs, ())], cols, (150, 150))[0]
+        rows.append(r)
+        labels.append(f"{piece.replace('_', ' ')}\n{head} / {SMALL5[head]}")
+    cl = ["size 10 today", "back", "size 10 new", "back", "size 8 today", "back", "size 8 new", "back"]
+    return [sheet(rows[k:k + 6], f"k5_heads_{k // 6 + 1}.png", f"The voxel heads' pieces ({k // 6 + 1}): today's (smoothed voxels) and the light route's", cl, labels[k:k + 6],
+                  (150, 150), label_w=150) for k in range(0, len(rows), 6)]
+
+
+GEAR5 = ["iron_sword", "item_dagger", "item_rapier", "item_greatsword", "hammer", "item_warhammer", "item_maul", "axe", "item_handaxe", "item_greataxe", "item_mace",
+         "item_morningstar", "item_sickle", "item_wand_fireballs", "item_wand_plain", "item_crossbow_hand", "crossbow", "item_crossbow_heavy"]
+
+
+def gear5():
+    """The gear's details close in the fist: today's, the fourth pass's and the fifth's (bevelled blocks, a clean sickle, wands' thickness)."""
+    fs = files("hero", "clothes")
+    rows, labels = [], []
+    for r in range(0, len(GEAR5), 2):
+        row = []
+        for it in GEAR5[r:r + 2]:
+            sp = spec_any(it)
+            for root in (LIB, A4, M):
+                row += grid_cells([("hero", fs, ((sp, "Right", root),))], [("rest", "", 0.0, -20, "upper")], (190, 190))[0]
+        rows.append(row)
+        labels.append("\n".join(GEAR5[r:r + 2]))
+    return sheet(rows, "k5_gear.png", "Gear in the hand: today, the fourth pass, the fifth (bevelled blocks, rings and the sickle modelled, wands as thick as today's)",
+                 ["today", "4th", "5th"] * 2, labels, (190, 190), label_w=150)
+
+
+def rings5():
+    """Rings and small jewellery, close in the hand: today's, the fourth pass's, the fifth's."""
+    its = ["item_ring_platinum", "item_ring_signet", "item_ring_fire_command", "item_ring_mind_shielding", "item_amulet_health", "item_brooch_shielding"]
+    rows, labels = [], []
+    for r in range(0, len(its), 2):
+        row = []
+        for it in its[r:r + 2]:
+            sp = spec_any(it)
+            for root in (LIB, A4, M):
+                row += grid_cells([("hero", files("hero", "clothes"), ((sp, "Right", root),))], [("rest", "", 0.0, -20, "hand")], (190, 190))[0]
+        rows.append(row)
+        labels.append("\n".join(its[r:r + 2]))
+    return sheet(rows, "k5_rings.png", "Rings and jewellery in the hand: today, the fourth pass, the fifth", ["today", "4th", "5th"] * 2, labels, (190, 190), label_w=190)
+
+
+ALL5 = dict(k5_cloaks=cloaks5, k5_heads=heads5, k5_gear=gear5, k5_rings=rings5)
+
+
 ALL3 = dict(k3_gnomes_men=lambda: gnomes("men"), k3_gnomes_women=lambda: gnomes("women"), k3_necks_a=lambda: necks("a"), k3_necks_b=lambda: necks("b"),
             k3_tails_tiefling=lambda: tails("tiefling"), k3_tails_dragonborn=lambda: tails("dragonborn"), k3_tails_game=tails_game, k3_pieces=pieces, k3_game=game3)
 
@@ -758,4 +855,4 @@ ALL = dict(races_bare=lambda: races("bare"), races_clothes=lambda: races("clothe
 
 if __name__ == "__main__":
     for n in sys.argv[1:] or ALL:
-        {**ALL, **ALL2, **ALL3, **ALL4}[n]()
+        {**ALL, **ALL2, **ALL3, **ALL4, **ALL5}[n]()

@@ -6801,6 +6801,7 @@
         snap: 32,
         model: "window_plain_3d",
         shadow: false,
+        window: 1.0,
     ),
     (
         id: "window_leaded",
@@ -6854,6 +6855,7 @@
         snap: 32,
         model: "window_leaded_3d",
         shadow: false,
+        window: 0.9,
     ),
     (
         id: "window_stained_glass",
@@ -6907,6 +6909,7 @@
         snap: 32,
         model: "window_stained_glass_3d",
         shadow: false,
+        window: 0.6,
     ),
     (
         id: "window_shuttered",
@@ -6960,6 +6963,7 @@
         snap: 32,
         model: "window_shuttered_3d",
         shadow: false,
+        window: 0.5,
     ),
     (
         id: "jetty_wooden",

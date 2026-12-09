@@ -80,6 +80,9 @@ own, both are released as 0.40.0.
 - **A new project has day and night:** its first map, `start`, is made outdoors (*Lighting: Outdoor*) instead of
   always bright, so the night falls there as in the example (the home screen's new game, `project new` /
   `project empty`, the agents' `create_project`).
+- **`--lang` takes the engine's own languages:** `rustpg-game --lang ja` on a game that doesn't offer Japanese
+  (the example offers English and German) started in English; now any language built into the engine is
+  taken (the menus, windows and HUD in it, the content as written). An unknown code still falls back.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

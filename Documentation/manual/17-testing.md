@@ -16,7 +16,9 @@ somewhere specific; `--dev` adds the developer console and live script reloading
 start without the map's *Map enter* triggers (those that run *once* count as run: the map's intro
 doesn't play when the hero comes back), `--cutscene-at SECS` from that moment of its timeline
 (the timeline's *Play from here*); `--load FILE` starts from a save file (the editor's *Play from
-here with the test setup* writes one). A crafted save in `saves/quick.ron` loaded with `press f9`
+here with the test setup* writes one); `--lang CODE` plays in a language the game offers, or in one
+the engine has built in (`de`, `es`, `fr`, `it`, `ja`, `pl`, `pt-br`, `ru`, `zh-hans`: its menus and
+windows in it, the game's content as written; `status` prints `lang=`). A crafted save in `saves/quick.ron` loaded with `press f9`
 starts in a precise situation (loading never fires *Map enter* triggers; what it leaves out has its
 default: without `abilities` the hero has 10 in each).
 

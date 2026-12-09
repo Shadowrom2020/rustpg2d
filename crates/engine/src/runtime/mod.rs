@@ -1182,8 +1182,10 @@ impl Game {
         game.load_achievements();
         game.settings = crate::settings::Settings::load(&game.project.config.name);
         // The language: --lang, else the player's choice, else the system's if the game has it.
+        // (--lang also takes a language the engine has built in that the game doesn't offer: the
+        // runtime's own texts in it, the game's content as written.)
         let offered = |c: &str| game.languages.iter().any(|(o, _)| o == c);
-        let lang = start.lang.clone().filter(|c| offered(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
+        let lang = start.lang.clone().filter(|c| offered(c) || crate::lang::is_builtin(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
         // (Else the game's own language: its units, metric unless it is English, and the runtime's
         // texts in it when the engine has them.)
         let code = lang.unwrap_or_else(|| game.project.config.language.clone());

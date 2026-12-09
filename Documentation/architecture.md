@@ -1028,7 +1028,7 @@ picture twice as large) into a picture of its own laid over the screen; the came
 view's own projection (`view_matrix`), so a mesh lands where a picture of it would. The ground is part
 of the scene (`ground`: its chunks with their materials and edges, the 2D ground's own shader
 functions), and what lies flat on it (flat decorations, ground patches, the fish) goes into a picture
-the screen's size (`flats_begin`) laid into the terrain. What is marked on the ground (a fight's
+the screen's size (`flats_begin`) laid into the terrain. A prop drawn from a model while the flats are drawn (the map's *Flat* layer, a flat prop) is no picture: `Assets::draw_prop` hands it to `scene3d::lying`, and `begin` takes it into the scene as a mesh lying on the ground (`lying_matrix`: turned about its box's middle so its thinnest measure is upright, pressed to `LYING_HEIGHT`, 0.6 px; lit as the ground faces the sky, `vs_main`'s `extra.z` −1; casting no shadow, and left out of what pushes cards forward). What is marked on the ground (a fight's
 tiles, zones, traps, the editor's tools) is drawn after the scene, over everything. The depth buffer
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another

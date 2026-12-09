@@ -133,7 +133,10 @@ as an **object** instead ([Objects and zones](04-objects-and-zones.md)).
 
 Each piece lies on a **layer**: *Flat* (on the ground, under everyone: rugs, puddles), *Sorted* (in
 front of or behind characters by its feet: trees, rocks, walls, houses) or *Above* (over everyone:
-treetops, roofs, arches); a prop that *lies flat on the ground* is *Flat* by itself.
+treetops, roofs, arches); a prop that *lies flat on the ground* is *Flat* by itself. A prop with
+a 3D model on the *Flat* layer lies on the ground under everyone: its model laid on its thinnest
+side (an upright door on its back, a door marking an exit), pressed flat and lit as the ground,
+casting no shadow (since 0.40).
 
 **Place** (N) puts everything down: pick a prop, a character, an item, a structure or a scatter
 set in its panel (searched, by kind), then click the map. What a prop is decides how it goes down:

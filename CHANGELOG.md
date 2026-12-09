@@ -47,6 +47,11 @@ own, both are released as 0.40.0.
   their walls, the windows' glow, a torch, the wares on the stalls) cast none from the sun either
   and get no soft patch where they stand; their meshes, blocks and pictures are left out of the
   shadow map.
+- **Props on the ground drawn from their models:** a prop with a 3D model placed in a map's *Flat*
+  layer (*On the ground*), or one that *lies flat on the ground*, is drawn from its model lying on
+  the ground under everyone: laid on its thinnest side (an upright door on its back), pressed flat
+  and lit as the ground; it casts no shadow. Before, the *Flat* layer showed pictures only and such
+  a prop showed nothing. Props drawn as pictures are drawn as before.
 - **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
   everything (drawn again only when something moved or the sun stepped); by night the moon's faint
   one, with the night's light as today; lamps light the faces turned to them; something faded over

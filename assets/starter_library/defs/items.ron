@@ -506,7 +506,7 @@
         value: 35,
         model: Some((
             file: "models/spear.glb",
-            grip: (0.0, 26.0, 0.0),
+            grip: (0.0, 44.5, 0.0),
             axis: (0.0, 1.0, 0.0),
             size: 48.0,
             front: (1.0, 0.0, 0.0),
@@ -4555,7 +4555,7 @@
         value: 20,
         model: Some((
             file: "models/item_glaive.glb",
-            grip: (0.0, 29.0, 0.0),
+            grip: (0.0, 46.0, 0.0),
             axis: (0.0, 1.0, 0.0),
             size: 48.0,
             front: (1.0, 0.0, 0.0),
@@ -4683,7 +4683,7 @@
         value: 20,
         model: Some((
             file: "models/item_halberd.glb",
-            grip: (0.0, 29.0, 0.0),
+            grip: (0.0, 46.0, 0.0),
             axis: (0.0, 1.0, 0.0),
             size: 48.0,
             front: (1.0, 0.0, 0.0),
@@ -4725,7 +4725,7 @@
         value: 10,
         model: Some((
             file: "models/item_lance.glb",
-            grip: (0.0, 25.0, 0.0),
+            grip: (0.0, 53.0, 0.0),
             axis: (0.0, 1.0, 0.0),
             size: 50.0,
             front: (1.0, 0.0, 0.0),
@@ -4845,7 +4845,7 @@
         value: 5,
         model: Some((
             file: "models/item_pike.glb",
-            grip: (0.0, 36.0, 0.0),
+            grip: (0.0, 49.0, 0.0),
             axis: (0.0, 1.0, 0.0),
             size: 60.0,
             front: (1.0, 0.0, 0.0),

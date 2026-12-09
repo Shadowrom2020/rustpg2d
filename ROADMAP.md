@@ -651,6 +651,9 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   fast-forwarded while Space is held (`runtime/cutscene.rs`); a content test that every hair and beard
   piece carries its `hair` colour feature; the kit's gear script brought in step with the crossbows' grips.
   The user supplies a female and a male base mesh for the torsos (plain meshes; the kit's rig stays).
+  And ("1. yes 2. approved"): a cut-scene no longer waiting for characters that are away and never move
+  (`blocked()` in `runtime/mod.rs`); the frame's time measured so the world's drawing is not charged to the
+  grade pass; the cow's stray patches looked into.
 
   **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*

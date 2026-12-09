@@ -100,12 +100,14 @@ SPEAR_LEAN = 6.0
 SPEAR_APART = 0.3
 
 # The smith's blow (`Forge_<build>_<m|f>`, the animation `craft`): one blow a loop of FORGE_PERIOD
-# seconds, the engine's hammer stroke (`stroke(ActivityKind::Craft)` in `runtime/activities.rs`),
-# which throws its sparks from the stroke's start: the loop starts with the hammer on the anvil.
+# seconds, the engine's hammer stroke (`stroke(ActivityKind::Craft)` in `runtime/activities.rs`): the loop
+# starts with the hammer on the anvil, the moment FORGE_HIT marks (the clip mapping's `hit`, part of the
+# loop: `kit.py` writes it), when the engine throws the sparks from the hammer's head.
 # The hammer (`gear.py` `smith_hammer`, the item `hammer`): its size (world pixels), voxels long, the
 # grip's voxel, the head's middle (voxels up the handle) and half its length along the face.
 FORGE_PERIOD = 1.1
 FORGE_FPS = 20
+FORGE_HIT = 0.0
 SMITH_HAMMER = dict(size=12.0, voxels=24, grip=6, head=20.5, half=4.5)
 # The anvil (the prop `anvil`, its model 22 world pixels tall: the face) and where its face is struck:
 # world pixels in front of the smith's feet (its work spot, a tile's middle; the anvil's prop stands on
@@ -131,12 +133,13 @@ FORGE_BOW = (8.0, 12.0)
 FORGE_HOLD = (0.08, 0.04, 0.9)
 
 # The hoe stroke (`Hoe_<build>_<m|f>`, the animation `farm`): a loop of HOE_PERIOD seconds, the
-# engine's farm stroke, whose soil specks fly from the stroke's start at about HOE_REACH world pixels
-# in front of the feet: the loop starts with the blade in the ground there. The hoe (`gear.py` `hoe(72)`):
+# engine's farm stroke; the loop starts with the blade in the ground about HOE_REACH world pixels in front
+# of the feet, the moment HOE_HIT marks, when the engine throws the soil specks from the blade. The hoe (`gear.py` `hoe(72)`):
 # its size, voxels long, the grip's voxel, the blade (voxels from the handle along the front, its
 # span up the handle).
 HOE_PERIOD = 1.5
 HOE_FPS = 20
+HOE_HIT = 0.0
 HOE = dict(size=36.0, voxels=72, grip=20, out=10, span=(64, 72))
 HOE_REACH = 24.0
 # The handle's angle above the forward horizontal at the blow and at the top; the right grip at the

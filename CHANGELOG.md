@@ -455,8 +455,22 @@ own, both are released as 0.40.0.
   `turn attack`) walks to the nearest tile from which one of the hero's attacks reaches it (a bow:
   in range with a line of sight, the one with less cover first), no longer always up next to it: a
   foe hidden behind the harbour's fish stall was shot from beside it, at disadvantage.
+- **A save loaded right after *New game* doesn't play the new game's intro:** loading clears the events
+  still waiting to start (the new game's intro among them), so they no longer ran on the loaded game.
+- **A move route waits only for someone who can walk:** a route's step that moved a character away, out of
+  sight or a prop (which nothing moves) waited for ever, and so did an event waiting for the route; the step
+  now ends as a blocked one does.
+- **A cut-scene keeps time in a slow frame:** below 20 frames a second, a frame of a cut-scene is played in
+  up to four steps of at most 0.05 s, so its moves, waits and camera keep real time (the rest of the game
+  still plays a slow frame as one capped step).
+- **`--help`, `-h` and `--version`** print the usage or the version and end, for the game and the editor
+  (the editor started a window with them; the game read `-h` alone).
 
 ### Editor
+- **A model is mended when it is imported:** normals of zero length are made again from the faces around
+  them, and a texture's padding (the parts no triangle uses, transparent or a colour of its own that a
+  smaller picture blends in at the islands' edges) is filled with its islands' colours. *Check the model*
+  says what an import would mend (`model_check` too).
 - **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are
   water, rock or something solid (paint them *Walkable* with the Collision tool).
 - **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
@@ -529,6 +543,29 @@ own, both are released as 0.40.0.
   files are taken into the project when it ends; the editor's agents page shows the call going on.
   It ran on the editor's main thread, so a build of more than a few figures froze the editor and the
   agent got *did not answer within 120 s*.
+
+### People at work
+- **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
+  tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's
+  stroke lands: the clip row's *Hit* marks it (the share of the clip; without it the clip's start), and the
+  stroke takes as long as the clip (they came from a fixed place in front of the feet on a fixed beat). The
+  kit's `craft` and `farm` clips carry their marks. Library and example content.
+- **An activity at a thing:** an activity can name the prop it works *at* (a prop of the same map, by name)
+  and its own **animation**; a prop can have a **work spot** (*Behaviour*: a place beside it and the way to
+  face there, as a chair's spot to sit), where a character working at it stands and faces while it works.
+  A new kind, **Working**, plays its animation without an effect. The starter library's anvil, dough table and
+  millstone have work spots; in the example Brom hammers at the anvil from its work spot (the anvil back where
+  it stood), and Bram at his dough table and Jorun at the millstone knead with the kit's `knead` clip.
+- **`status` says what each worker does:** `work=` who:kind:anim>clip@thing[+spot]/stop:facing.
+- **The schedules are checked:** Problems lists a schedule stop off its map or out of reach from where the
+  character is placed, furniture or an activity's prop its map doesn't have, and (a warning) work at nothing;
+  a test walks the example's schedules. In the example the chapel's table and chair stood across Ansel's room
+  and closed it off: they moved, and the chair faces up to the table.
+- **Sitters on their seats:** a seat's spot put a sitter facing the viewer at the seat's front edge, and one
+  facing left or right beside the seat, half behind its side; and the chairs' seats were higher than the
+  kit's seat height, so the thighs sank into them. The starter library's chairs are 24 world pixels high
+  (30 before) and their and the benches' spots are over their seats. Library and example content.
+- **The wilds' sign** reads as a sign in the world, in German too.
 
 ### Example
 - **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.

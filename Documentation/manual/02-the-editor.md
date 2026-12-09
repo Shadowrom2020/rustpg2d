@@ -272,8 +272,12 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   missing maps, spawns or zones, spawners of unknown characters; unknown ids and compile errors
   in scripts; entries a map or definitions file had to leave out when it was loaded (they are lost
   when the file is saved again);
+  characters' daily schedules that can't be kept (since 0.41): a stop off its map or on a tile no one
+  can walk to from where the character is placed, a stop on furniture its map doesn't have or that has no
+  spot to use, an activity *at* a prop the map doesn't have;
 - **warnings** (probably not what you meant): maps no portal, transition, map edge, world map, event or
-  script leads to from the start map, quests without stages, script functions defined twice,
+  script leads to from the start map, quests without stages, an activity that works at nothing (a
+  smith, a farmer, a woodcutter, a miner or a worker with no *At* and nothing on its tile or in front of it), script functions defined twice,
   untranslated texts and leftover translations per language, and what *Publishing* checks before
   an export (the start spawn, the player character, languages without a file).
 

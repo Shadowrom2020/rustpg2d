@@ -116,6 +116,7 @@ impl Game {
         s.current = Some(k);
         s.walker = Walker::default();
         e.npc_seat = None;
+        e.work_from = None;
         if s.map_of(k) != here {
             s.elsewhere = true;
             s.arrived = true;
@@ -176,6 +177,7 @@ impl Game {
             let target = s.map_of(now).to_string();
             let elsewhere = s.elsewhere;
             self.npc_stand_up(i);
+            self.leave_work(i);
             let entry = (elsewhere && target == here).then(|| self.exit_to(&prev).or_else(|| self.exit_to(&self.loaded.entities[i].schedule.as_ref().map_or(String::new(), |s| s.home.clone())))).flatten();
             let stop_tile = self.loaded.entities[i].schedule.as_ref().map(|s| (s.stops[now].x, s.stops[now].y)).unwrap_or_default();
             let entry_pos = entry.map(|t| self.tile_spot(t));
@@ -264,6 +266,7 @@ impl Game {
     /// character stays where it is and does what its definition says).
     pub(super) fn set_schedule(&mut self, i: usize, on: bool) {
         self.npc_stand_up(i);
+        self.leave_work(i);
         let e = &mut self.loaded.entities[i];
         let Some(s) = &mut e.schedule else {
             eprintln!("[game] {} has no schedule", e.def);

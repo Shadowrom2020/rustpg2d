@@ -784,6 +784,13 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
 
   **Engine.** None decided; the audit's proposals, each confirmed by the user.
 
+  **Status.** Audit done 2026-12-09 (55 characters, 119 lines, the table and pictures in `target/living-people/page.html`), content mended
+  the same day: the tavern's sitters, the beds' pillows, the benches, Hal's, Beth's and Wren's farm stops, Jorun's and Bram's work
+  (standing, no hammer clip), Ansel's book and bed, the cow and the sheep, Finnick's chair. What remains: Brom's blow at the anvil, a
+  hoe clip that reaches the ground, kneading and grinding clips (kit clips), the engine proposals (an activity aimed at a thing, effects
+  timed by the clip, a status line per character), the schedule check and its Problems line, and a look again at the sit clip, which
+  leans forward (small children on chairs, a Down-facing sitter drawn in front of its seat); the audit after the new figures.
+
   **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
   `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,
   the starter library's props (work and use spots), the kit's clips, `editor-core` `problems.rs`.

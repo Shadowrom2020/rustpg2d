@@ -355,7 +355,7 @@
         lock: None,
         use_spot: Some((
             pose: Lie,
-            offset: (0.0, -6.0),
+            offset: (0.0, 2.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -3207,7 +3207,7 @@
         lock: None,
         use_spot: Some((
             pose: Lie,
-            offset: (0.0, -6.0),
+            offset: (0.0, 2.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (

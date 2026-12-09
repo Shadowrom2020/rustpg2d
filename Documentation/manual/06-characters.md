@@ -213,11 +213,13 @@ style guide), not generated art: a new outfit, hat or townsperson is a change th
 
 **Creatures.** The library's animals and monsters come from the same kit:
 
-- **Sculpted creatures** (58 files, 19 MB; each falls in its rig template's *Die* when
+- **Creatures** (58 files, 9 MB; each falls in its rig template's *Die* when
   defeated): farm animals, wolves, bears, big cats, horses, deer,
   elephants, crocodiles, dragons, griffons, spiders, scorpions, snakes, worms, sharks, bats, birds,
   slimes, ghosts, elementals, walking trees, mimics and more. They are unrigged models animated by
-  the rig templates (see *How characters look* above).
+  the rig templates (see *How characters look* above). Since 0.41 most are light meshes modelled
+  directly (1,000 to 10,600 triangles); the centaur, the drider, the earth elemental, the worm, the tiger,
+  the snake and the cobra are still sculpted voxels.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour
   feature (*fur*, *skin*, *feathers*, *body*): a polar bear is the bear in white, the ten kinds of
   dragon are one file in ten colours.

@@ -309,6 +309,30 @@ knees, wing roots), which the build turns into the model definition's rig fit.
 - **A game carries what it shows.** `apply.py PORT --used-creatures` removes the creature models
   no character of the project uses (the example); the library keeps them all.
 
+### Light creatures (0.41)
+
+Since 0.41 most creatures are no longer sculpted voxels but **light meshes modelled directly**, like the bodies (`beasts.py`, one
+function per creature, over `lowbeast.py`). `creatures.py` still holds the sculpts the definitions take their height from, and the
+seven that stay voxels (the centaur and the drider: a humanoid's upper body, waiting for the humanoid creatures' item; the earth elemental,
+the worm, the tiger, the snake and the cobra, whose light versions were not better: a pebbled base, a stack of rings, wide bands for
+stripes, coils that cut into each other). `BEASTS` in `beasts.py` lists the 51 light ones.
+
+- **How one is made.** A cage of quads: sections swept along a creature's bones (`tube`: each ring an ellipse with its own width, top,
+  bottom and squareness, round, flat or pointed caps), balls (`blob`), rounded boxes (`box`), horns, claws and teeth (`horn`), thin
+  shaped surfaces for wings, fins and ears (`slab`, `membrane`), mirrored for the legs (`mirror`), then subdivided once
+  (`lowpoly.subdivide`). Heads have a skull, a snout, a lower jaw, ears, horns, eyes and teeth of their own.
+- **Colour zones follow the surface.** Every cage point carries where it sits on its tube (along it, round it); `paint` colours the
+  subdivided faces by those (a belly, a saddle, stripes, a pale muzzle), so a zone's edge runs along the mesh's lines.
+- **The same colours.** A creature's materials are the exact colours of its old sculpt, so the definitions' colour features
+  (`CREATURE_MODELS`) recolour it as before.
+- **Shade.** Blender bakes the ambient occlusion (`lowbeast_ao.py`, `smooth.shade`), reaching further on bigger creatures.
+- **Sizes.** About 1,000 to 9,500 triangles (a dragon about 10,000); `python3 -c "import beasts; print(len(beasts.make('wolf')['mesh'].F) * 2)"`
+  counts one before baking.
+- **Skin weights and rig.** The file stays unrigged: the engine fits the template (`want`: where the creature's joints are, turned into
+  the rig fit over the new mesh's bounds) and weighs the vertices itself, as for a sculpt.
+- **Building.** `build.py` makes them with the rest (`light_creatures`; kept in `.light/` by `light_from` like the bodies, a minute of
+  Blender for all).
+
 ## Colours
 
 Colour features recolour exact colours, so pieces share the constants in `figure.py`:

@@ -104,6 +104,8 @@ own, both are released as 0.40.0.
   build found no shade to recolour), so the creator's hair colour and a character's default (the elder's white
   hair and beard) never showed; they have the `hair` (and the hats' `clothing`) feature as the older pieces
   do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
+  A test keeps it so (`every_piece_of_hair_takes_the_hair_colour`: every hair, beard and headwear piece that
+  shows the hair's colours has a `hair` feature whose shades are colours of its model).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

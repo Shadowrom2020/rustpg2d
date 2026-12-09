@@ -1348,6 +1348,11 @@ in bind space, moved into the bone's own space) that `Core::skin_world` multipli
 world transforms for skinning only: the body's and its pieces' bones (live and CPU), never the
 joints that hands, grips, the back and the hips are read from. `ModelDef::grip` moves the hands'
 grip point (`hand_grip`) along the forearm and toward the palm (`HandBone::palm`).
+The starter library's humans use all three (0.41): figures made from supplied base meshes by the kit
+(`scripts/art/kit/meshfigures.py`): a body file of head and hands with a painted texture and a strip of
+plain colours below its picture (so an outfit that shows skin and cloth is one textured primitive: the
+engine gives a model either a texture or a palette), the skin a masked feature, the clothing colour a
+masked feature over its swatch, outfits with the skin under them dropped, one clip file per body.
 **Buildings** (`building.rs`) are props with a `BuildingShape`: `building::build` makes a still
 `Model` (`Model::still`: one joint, no clips; units are tiles, x east, y up, z south, the origin in
 the footprint's middle) from the hitbox, walls, roof planes, door and window quads and chimney

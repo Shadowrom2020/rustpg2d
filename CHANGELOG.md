@@ -20,6 +20,21 @@ own, both are released as 0.40.0.
   the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
 - **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
 
+### Human figures from base meshes
+- **The human man and woman are new**: the user's own base meshes (painted, rigged, twenty clips of their own) replace the
+  kit's human bodies and heads in the starter library and the example: the playable humans in every build, and the 52
+  people of the cast on them (villagers, guards, the smith, farmers, priests, bandits, vampires, devas…). Every outfit, a
+  cloak, five hair styles, two beards and five kinds of headwear are made for these bodies and heads; skin tones tint the
+  painted skin through a mask; builds are bone scales of one body; hands close into fists round what they hold.
+- Felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark found in the clip;
+  sitting plays the upright sit of the meshes' own set.
+- The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`); the
+  next race is a table entry and its two files (the kit's README says what they must hold).
+- **Breaking:** the kit's human files (`hero.glb`, `heroine.glb`, `kit_<outfit>_hero_<build>`, `kit_hair_<style>_hero`, the
+  beards and headwear round those heads: 110 files) are gone from the starter library and the example; a project's own
+  definition naming one of them must name the new pieces (`human_m_<outfit>`, `human_f_hair_<style>`…). The model ids
+  `hero`, `heroine`, their builds and the cast keep their ids, so characters, races and saves still find them.
+
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
   from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the

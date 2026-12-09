@@ -205,6 +205,53 @@ is rounded less, then gently).
 `KIT_LOD=1 python3 build.py --out DIR NAME…` also writes into each smoothed file a copy with about an eighth of the triangles as a second mesh object named
 `<mesh name>.lod` (same armature, weights and materials). Off by default: the engine does not know it yet and would draw both.
 
+## Figures from base meshes (0.41)
+
+The human man and woman are not the kit's own: they are the user's base meshes (`base/human_male.glb`, `base/human_female.glb`), rigged
+by Meshy with its weights and clips. The kit only dresses them. One entry per body in `bodies.py` holds every number a body needs, so the
+next race is a new entry (and its two files), not new code. `meshfigures.py` (numpy, under a minute for both) builds:
+
+- **The body file** (`human_m.glb`): the head, the neck down to the collar and the hands from the cuffs, scaled to the kit's height of that
+  race and sex (`stand`), the fingers curled once into a fist round the line the engine puts a handle on (`meshbody.Body.close_hands`;
+  the grip point goes into the definition's `grip`, so a sword, a bow, a mug or a hammer passes through the fist). Only the colour picture
+  is kept, at 1024 px (JPEG), with a strip of the garments' plain colours under it; the skin is found by colour into a mask
+  (`human_m_skin_mask.png`) for the masked `skin` feature: every skin tone of the creator tints the painted skin and keeps its shading,
+  the lips (redder than the skin round them) stay as painted. The painted underwear stays too; clothing covers it (it shows with the
+  loincloth and the rags, and on a figure without an outfit).
+- **The clip file** (`human_m_clips.glb`, no mesh): every clip of the set on that body's own skeleton, the kit's scripted clips (the smith's
+  blow, hoeing, kneading, sweeping, reading, carrying, the spear's) moved onto it by bone (`meshclips.retarget`), each key's feet put on
+  the ground (`meshclips.ground`; a jump keeps its heights). Work clips that are attacks get their stroke mark from the clip itself (the
+  right hand at its fastest, or at its lowest after its highest).
+- **Outfits** (`garments.py`): every outfit of `lowpoly.KIT_OUT` (the kit's own tables) dressed onto the body's surface: zones cut and
+  coloured, lifted by their thickness, the skin under a garment dropped (nothing of the body pokes through it in any pose), rims where
+  thicknesses meet, skirts and panels as sheets over the body's slices weighted to the skin nearest them (both legs below the crotch:
+  a lap when sitting), pauldrons, straps, belts, buckles, buttons, gloves. An outfit that leaves skin bare is textured (the body's picture,
+  the clothing colour a masked feature over its swatch); one that covers everything is plain colours. Plus a cloak.
+- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts as
+  sheets, hats as turned shapes.
+- **Builds** are bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular; the engine widens the bones' flesh and everything
+  worn on them follows), not separate meshes.
+
+`build.py` builds them with the rest; `build.py --mesh --out DIR` builds only them and brings the manifest up to date, `apply.py PORT --mesh
+DIR` takes them into the project an editor has open (the example, then the starter library opened as a project, both in repository mode).
+
+### What a new race needs from its supplier
+
+- **Two files**, `<race>_male.glb` and `<race>_female.glb`, each one skinned mesh in a neutral A-pose, feet on the ground, facing +Z
+  (glTF), rigged on Meshy's skeleton with its bone names (Hips, Spine02, Spine01, Spine, neck, Head, LeftShoulder, LeftArm,
+  LeftForeArm, LeftHand, LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase and the right side's). No finger bones are needed (the fist is
+  made here); open hands, fingers together, thumb apart.
+- **One colour picture** (base colour; normal and metal maps are not used), skin painted plainly in one tone, underwear painted (no
+  nudity), no painted hair if the race wears the kit's hair (bald heads: hair is fitted here).
+- **Exactly these twenty clips, with these names, in both files** (Meshy exports at most twenty; the same set for every race):
+  `Idle_3`, `Walking`, `Running`, `Sneaky_Walk`, `Hit_Reaction`, `Dead`, `Right_Hand_Sword_Slash`, `Heavy_Hammer_Swing`, `Thrust_Slash`,
+  `Archery_Shot`, `Right_Jab_from_Guard`, `mage_soell_cast_3`, `Axe_Breathe_and_Look_Around`, `Sword_Parry`, `Sword_Parry_Backward`,
+  `sit_straight`, `Sit_and_Drink`, `Lie_Down_Hands_Spread`, `fish`, `Jump_with_Arms_Open` (`bodies.CLIP_SET`). What they play:
+  `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing, the stance with a weapon drawn is
+  `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` is kept unmapped).
+- Then an entry in `bodies.py` (its file, the kit's height of that race and sex, the ids it replaces, the collar and cuff cuts and the
+  fist, checked on a contact sheet: `cargo run -p rustpg-engine --example figure_sheet -- PROJECT JOBS`), `kit.MESH_BODIES`, and a build.
+
 ## Gear
 
 `gear.py` builds the item models: weapons, shields, tools, lights, backpacks, books (a closed one carried, an open

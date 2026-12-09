@@ -200,8 +200,21 @@ their voxels; before 0.41 everything was sculpted in voxels and smoothed, as the
 and the creatures still are. The shade of their folds and hollows is baked into the models' vertex
 colours, under the flat colours that colour features change:
 
-- **Heads** of the races: since 0.40 the playable races' (human, elf, half-elf, dwarf, halfling,
-  gnome, half-orc, tiefling, dragonborn, each a man and a woman) are made from sculpted reference
+- **The human man and woman** (since 0.41) are no longer the kit's: they are base meshes made for
+  the starter library (a painted texture, a rig with its weights and twenty clips of their own:
+  idle, walking, running, sneaking, a hit, dying, the sword's slash, the hammer's swing, a thrust,
+  a bow shot, a punch, casting, a stance with a weapon drawn, two parries, sitting upright, sitting
+  with a drink, lying down, fishing and a jump). The kit dresses them: every outfit, a cloak, the
+  hair styles, beards and headwear are made for those bodies and heads; their skin takes every skin
+  tone of the creator through a **masked** *Skin* feature (the painted skin keeps its shading; the
+  painted underwear shows only where nothing is worn, as with a loincloth); the builds (*slim*,
+  *sturdy*, *muscular*) are **bone scales** of the same body, so everything worn follows; the hands
+  close round what they hold (the definition's **Grip point**). Felling a tree plays the sword's
+  slash and mining the hammer's swing, each with its stroke mark. The other races keep the kit's
+  bodies until their own meshes come; heights agree between them. The children of the cast stay on
+  the halfling's kit body.
+- **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
+  gnome, half-orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
   heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
   keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
   the other monsters' heads are the kit's own heads, still sculpted in voxels and smoothed (their

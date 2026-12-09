@@ -1039,6 +1039,28 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   for the tail's motion and for cloth cut through; in the game at game size from behind,
   and in the creator's preview; the bestiary's fiend, imp and kobold.
 
+- [ ] Figures from base meshes: the humans first, the other races when their meshes come — `feature/figures-from-meshes`
+
+  **Decided (the user, 2026-12-09, after the pilot `target/meshy-figure/page.html`).** "1. go 2. unfortunately I cant add hand
+  bones 3. meshy forbids nudity 4. clips should be there now 5. remove the face choice for now 6. woman is there now — go now,
+  tell me when you need more models". Rust changes approved where needed, each small and generic. Later the same day: both
+  meshes come with one identical set of twenty clips (Meshy exports at most twenty: the set for every race); sweeping stays
+  the kit's clip, felling plays `Right_Hand_Sword_Slash`, mining `Heavy_Hammer_Swing` (each with its stroke mark),
+  `Axe_Breathe_and_Look_Around` stays the stance with a weapon drawn, sitting takes the better of `sit_straight` and the
+  kit's `Sit`. Nothing merges into `develop` until the pair is complete and the user has looked at it.
+
+  **Status (2026-12-09): the human pair built, not merged.** Engine: masked colour features, builds by bone scales, the grip
+  point, running (`f9db1258`). Kit: `bodies.py` (a table per body), `meshbody.py`, `meshclips.py`, `meshfigures.py`,
+  `garments.py`, `headpieces.py`; `build.py --mesh`, `apply.py --mesh`; the base meshes in `scripts/art/kit/base/`. The
+  starter library and the example: `hero`, `heroine`, their builds and the 52 people of the cast on them on the new bodies,
+  every outfit, a cloak, hair, beards and headwear for them; the kit's human files removed. There was no face choice to
+  remove (the creator offers hair and beard only). Pictures: `target/figures/page.html`.
+
+  **What remains.** The other races wait for the user's meshes (elf, half-elf, dwarf, halfling, gnome, half-orc, tiefling,
+  dragonborn; man and woman each; what they must hold: the kit's README, *Figures from base meshes*). Children stay on the
+  halfling's kit body until a child mesh comes. The weak spots listed on the page (skirts when sitting, the panels' edges,
+  wings still the kit's).
+
 - [ ] The harbour becomes a port town, with a ship to board — `feature/port-town`
 
   **Decided (the user, 2026-12-08).** "The Harbor should be a real fantasy city. I want to

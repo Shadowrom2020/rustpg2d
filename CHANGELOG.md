@@ -22,9 +22,31 @@ own, both are released as 0.40.0.
   only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
   switches it, `RUSTPG_3D_REFLECTIONS=0` (the web game's `?3d_reflections=0`) too.
 - **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
-  (greener and brighter), the mine's pool *Cave water*, the village's stream and pond the starter library's
+  (lighter and a little bluer, so that it reads as water by day and at dusk), the mine's pool *Cave water*, the village's stream and pond the starter library's
   *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
   too (lava is not). Library content.
+
+### The forest's ways out
+- **The wilds to the north-east, the mine in a mountain's foot** (the example's Whisperwood, *Example content*): a
+  track leaves the forest path just east of the bridge and runs north to a fork with a sign (*Old mine, north.
+  The Wilds, east.*); its east branch ends in the forest's own north-east corner, where the way to the Wilds is, its
+  north branch at the foot of a mountain on the north edge with the old mine's mouth set in it, timber, a
+  rail stub, an ore cart and a lantern on a board beside the mouth. The old rock slab with the two cave mouths is gone and grown over. In the
+  Wilds the party arrives on the western edge (the way back is a gap in the border wall) where the arrival camp
+  (signpost, sign, chest) now stands; the old camp in the middle keeps a signpost of its own (*The Wilds, the old
+  camp*, fast travel) and the spawn `camp`, the three rats of the *practice* fight wait away from the arrival.
+  The two fast-travel signposts' places in `main.rhai` follow. Saves: moved things keep their uids.
+- **The goblin camp moved south** (the example's Whisperwood): its archers no longer shoot at whoever walks the
+  forest path east of the bridge or the new track; the camp (the encounter zone `goblin_camp` and the goblin
+  poisoner) now lies eight tiles further south, in the wood between the brook and the wolves' hollow, found by
+  leaving the path southward. Same uids.
+- **New library pieces** (made in Blender by `scripts/art/props/mountain_foot.py`): *Mine mouth in rock*,
+  *Mountain foot (low / middle / high)*, *Rail stub*, *Ore cart*, the scatter set *Mountain foot bits*, and the
+  structure *Mine entrance in a mountain's foot* (the mouth, the foot, rails, cart and the *Wall lantern*; the
+  portal is yours to add). The rock is smooth and natural: jointed blocks with ledges, clefts and small
+  overhangs rising from a scree apron, painted with the *Boulder*'s own stone, moss on its ledges, its base
+  sinking into the forest floor; the mouth is a dark tunnel cut into it behind a crooked timber frame, the rails
+  running out of the dark; the cart is planked and banded with iron. The library's *Brook water* is the lighter, bluer one. Library content.
 
 ### Better heads and body types
 - **Better heads:** the kit's people have new heads (a cranium and a jaw from tables, a nose, lips, a chin,

@@ -37,8 +37,9 @@ WORK=${WORK:-$ROOT/target/scratch/measure-$$}
 if [ -f "$PROJECT/maps/arena.map" ]; then
   MAP_A=${MAP_A:-start:start} MAP_B=${MAP_B:-outskirts:start} FIGHT_ARGS=${FIGHT_ARGS:---map arena --spawn start}
 else
-  # (The forest and the wilds, 1024 x 1024: entering the village would play its intro.)
-  MAP_A=${MAP_A:-forest:west} MAP_B=${MAP_B:-wilds:start} FIGHT_ARGS=${FIGHT_ARGS:---map forest --pos 368,496}
+  # (The forest and the wilds, 1024 x 1024: entering the village would play its intro. `wilds:camp` is the old camp in the middle, where the arrival
+  # was before the forest's way came out on the west edge: the same place as the older numbers.)
+  MAP_A=${MAP_A:-forest:west} MAP_B=${MAP_B:-wilds:camp} FIGHT_ARGS=${FIGHT_ARGS:---map forest --pos 368,496}
 fi
 WALK=${WALK:-hold right 4}
 # SCENARIOS="idle walk fight mapchange" (default all; `idle` alone for loading).

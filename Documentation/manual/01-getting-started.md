@@ -134,10 +134,11 @@ What you'll find in it:
   with two round floors. Every house can be entered; about twenty
   villagers follow daily routines and go to bed in their own homes at night.
 - **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp, a shrine at its heart and
-  Mother Sorrel, an old herb woman who picks toadstools by the mine path;
-  an **old mine** with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
+  Mother Sorrel, an old herb woman who picks toadstools by the track to the Wilds (a track leaves the
+  forest path east of the bridge; a sign at its fork says *Old mine, north. The Wilds, east.*);
+  an **old mine** in the foot of a mountain on the forest's north edge, with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
   Deep Caves**, lit only by glowing mushrooms, with an underground lake and a giant wolf spider's lair;
-  and **The Wilds**,
+  and **The Wilds**, reached by the track's east end in the forest's north-east corner, which comes out on the Wilds' western edge,
   a generated 1024 × 1024 map with fifty groups of enemies (giant rats, goblin archers, wolf packs, bat
   swarms), an orc camp with its chief, an ogre guarding a bridge and an elven herbalist who
   wanders between four spots during the day.

@@ -512,7 +512,7 @@ fn draw_zone(z: &rustpg_engine::map::Zone, ts: f32, fill: Option<Color>, width: 
 /// What a zone says about itself on the map.
 fn zone_label(z: &rustpg_engine::map::Zone) -> String {
     match &z.kind {
-        ZoneKind::Portal { target_map, target_spawn } => format!("{} > {target_map}:{target_spawn}", z.name),
+        ZoneKind::Portal { target_map, target_spawn, .. } => format!("{} > {target_map}:{target_spawn}", z.name),
         ZoneKind::Transition { target_map, .. } if target_map.is_empty() => format!("{} (not linked)", z.name),
         ZoneKind::Transition { target_map, target_zone } => format!("{} <> {target_map}:{target_zone}", z.name),
         ZoneKind::Spawner { character, count, .. } => format!("{} [{count}x {character}]", z.name),

@@ -2008,6 +2008,12 @@ impl Game {
         for ((k, ..), near) in blocks.iter().zip(self.near_walls(&walls)) {
             cuts[*k] |= near;
         }
+        // A door that is the way out stands whole in its low wall, to be seen and clicked.
+        for (k, _, r, _) in &blocks {
+            if self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| self.exit_door_at(p, *r)) {
+                cuts[*k] = false;
+            }
+        }
         let at: std::collections::HashMap<(u8, usize), usize> = blocks.iter().enumerate().filter(|(_, b)| sector(b)).map(|(j, b)| (b.1, j)).collect();
         for b in blocks.iter().zip(&bare).filter(|(b, cut)| sector(b) && **cut).map(|(b, _)| b) {
             let (room, s) = (b.1 .1 >> 10, b.1 .1 & 1023);
@@ -3275,7 +3281,7 @@ impl Game {
                 return;
             }
             let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
-                ZoneKind::Portal { target_map, target_spawn } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
+                ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
                 ZoneKind::Transition { target_map, target_zone } if !target_map.is_empty() => Some((target_map.clone(), Arrival::Beside(target_zone.clone()))),
                 _ => None,
             });

@@ -106,6 +106,12 @@ impl Game {
         blocks.iter().map(|(r, wall)| *wall && self.loaded.rooms.near(*r)).collect()
     }
 
+    /// Whether door `p` with footprint `r` is a way out: a portal left by its door
+    /// ([`crate::map::ZoneKind::Portal`] `by_door`) touches it.
+    pub(super) fn exit_door_at(&self, p: &crate::defs::PropDef, r: Rect) -> bool {
+        crate::rooms::way_out(&self.loaded.map, p, r)
+    }
+
     /// `status()`: `room=` the room the hero stands in (its number, `of` how many the map has, its
     /// size in tiles: `2/3:48`), `-` outside every room (or on a map that isn't *Indoors*).
     pub(super) fn room_status(&self) -> String {

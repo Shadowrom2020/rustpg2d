@@ -1389,7 +1389,7 @@ mod tests {
             y: 0,
             w: 1,
             h: 1,
-            kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into() },
+            kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into(), by_door: false },
             triggers: vec![],
             loot: None,
             shape: Default::default(),

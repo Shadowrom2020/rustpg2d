@@ -56,6 +56,13 @@ impl Game {
             return false;
         }
         let (uid, at) = (e.uid, e.body.pos);
+        // A door to elsewhere (a portal left by its door stands in it): through it, once unlocked.
+        if let Some((map, spawn)) = self.door_way_out(i).filter(|_| self.active_lock(i).is_none()) {
+            self.fire(GameEvent::Interact, Source::Entity(uid));
+            self.audio.play(&self.project.config.sfx.portal);
+            self.transition(&map, super::Arrival::Spawn(spawn));
+            return true;
+        }
         if self.door_open(i) {
             // With its key closing it locks it.
             if self.try_relock(i, None) {
@@ -81,6 +88,18 @@ impl Game {
         self.sound_from(&sfx, at);
         self.fire(GameEvent::Interact, Source::Entity(uid));
         true
+    }
+
+    /// Where door `i` leads when it is a way out: the portal left by its door
+    /// ([`crate::map::ZoneKind::Portal`] `by_door`) its footprint touches (its map and spawn).
+    pub(super) fn door_way_out(&self, i: usize) -> Option<(String, String)> {
+        let ts = self.ts();
+        let r = self.loaded.entities[i].body.rect();
+        let r = Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0);
+        self.loaded.map.zones.iter().find_map(|z| match &z.kind {
+            crate::map::ZoneKind::Portal { target_map, target_spawn, by_door: true } if z.pixel_rect(ts).overlaps(&r) => Some((target_map.clone(), target_spawn.clone())),
+            _ => None,
+        })
     }
 
     /// Whether character `i` may walk through closed door `d`: it isn't locked, or the character

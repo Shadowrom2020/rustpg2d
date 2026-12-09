@@ -2,8 +2,8 @@
 //! a flood fill over the tiles that wall pieces bound ([`Rooms::of`]), again when its walls change
 //! ([`Rooms::key`]).
 //!
-//! A wall piece is a prop drawn as a block at least [`WALL`] high (a door drawn as a block counts
-//! too): its footprint stops the fill where it lies between two tiles' middles, and a tile whose
+//! A wall piece is a prop drawn as a block at least [`WALL`] high (a door counts too, a block or a
+//! model): its footprint stops the fill where it lies between two tiles' middles, and a tile whose
 //! middle lies inside one is wall, in no room. What the fill reaches from the map's edge is outside;
 //! every other part it finds is a room, numbered from 1. A room is closed: one gap in its walls
 //! (a doorway to the map's edge without a door) and it is outside.
@@ -23,9 +23,10 @@ use crate::map::Map;
 /// counter 20 and a hedge 24.
 pub const WALL: f32 = 40.0;
 
-/// Whether prop `p` bounds rooms: a block at least [`WALL`] high, or a door drawn as a block.
+/// Whether prop `p` bounds rooms: a block at least [`WALL`] high, or a door (drawn as a block, or
+/// a model that turns to fit its wall).
 pub fn is_wall(p: &PropDef) -> bool {
-    p.block >= WALL || (p.door && p.block > 0.0)
+    p.block >= WALL || (p.door && p.turns())
 }
 
 /// Where prop `p` placed at `feet` turned to `facing` stands on the ground (its hitbox, turned
@@ -33,6 +34,14 @@ pub fn is_wall(p: &PropDef) -> bool {
 pub fn footprint(p: &PropDef, facing: Facing, feet: Vec2) -> Rect {
     let [w, h] = p.hitbox_facing(facing);
     Rect::new(feet.x - w / 2.0, feet.y - h, w, h)
+}
+
+/// Whether prop `p` on footprint `r` is a way out of `map`: a door that a portal left by its door
+/// ([`crate::map::ZoneKind::Portal`] `by_door`) touches. It stands whole in a low near wall.
+pub fn way_out(map: &Map, p: &PropDef, r: Rect) -> bool {
+    let ts = crate::project::TILE_SIZE as f32;
+    let r = Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0);
+    p.door && map.zones.iter().any(|z| matches!(z.kind, crate::map::ZoneKind::Portal { by_door: true, .. }) && z.pixel_rect(ts).overlaps(&r))
 }
 
 /// The rooms of a map: a room number per tile (0: outside, or wall).

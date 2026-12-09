@@ -497,7 +497,7 @@ impl Scene<'_> {
         // a door in one down to its threshold, and what hangs on them (a window) not drawn; with
         // *Walls whole* they stand.
         let rooms = (map.lighting.mode == rustpg_engine::map::LightMode::Indoors && !self.whole_walls).then(|| rustpg_engine::rooms::Rooms::of(map, db)).filter(|r| r.count > 0);
-        let near = |p: &rustpg_engine::defs::PropDef, facing: Facing, feet: Vec2| rooms.as_ref().is_some_and(|r| rustpg_engine::rooms::is_wall(p) && r.near(rustpg_engine::rooms::footprint(p, facing, feet)));
+        let near = |p: &rustpg_engine::defs::PropDef, facing: Facing, feet: Vec2| rooms.as_ref().is_some_and(|r| rustpg_engine::rooms::is_wall(p) && r.near(rustpg_engine::rooms::footprint(p, facing, feet)) && !rustpg_engine::rooms::way_out(map, p, rustpg_engine::rooms::footprint(p, facing, feet)));
         let low: Vec<Rect> = match &rooms {
             Some(_) => items
                 .iter()

@@ -390,6 +390,12 @@ def build(out, only=None, voxel=False, previous=None, full=False):
             if v > kitlib.MAX_VERTICES or tr > kitlib.MAX_TRIANGLES:
                 raise SystemExit(f"models/{base}.glb: {v} vertices and {tr} triangles, more than the engine draws in one piece")
             files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=v, triangles=tr, colors=len(used), meshy=True)
+        elif make and base.startswith(HEAD_PIECES):
+            # (the voxel heads' hair, beards and headwear: on the light route, their voxels a smooth surface, lightgear.py)
+            path = f"{out}/models/{base}.glb"
+            st = lightgear.piece_light(make, path)
+            used = st["colors"]
+            files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(used), light=True)
         elif make:
             # (A creature's file is named after its sculpt, which the first model that uses it builds.)
             path = f"{out}/models/{base}.glb"

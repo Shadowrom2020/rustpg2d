@@ -1526,74 +1526,148 @@ class Body:
             c = colours[min(i0, ny - 2)][min(j0, nx - 2)]
             m.f([F_[i0][j0], F_[i1][j1], B_[i1][j1], B_[i0][j0]], c, inside=cen)
 
+    def _hull(self, P, y, band):
+        """The outline (convex, seen from above) of the points `P` within `band` of height y: its corners in (x, z), or None."""
+        Q = P[np.abs(P[:, 1] - y) < band][:, [0, 2]]
+        if len(Q) < 3:
+            return None
+        Q = sorted(set(map(tuple, np.round(Q, 5))))
+        if len(Q) < 3:
+            return None
+
+        def cross(o, a, b):
+            return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+        lo, hi = [], []
+        for q in Q:
+            while len(lo) >= 2 and cross(lo[-2], lo[-1], q) <= 0:
+                lo.pop()
+            lo.append(q)
+        for q in reversed(Q):
+            while len(hi) >= 2 and cross(hi[-2], hi[-1], q) <= 0:
+                hi.pop()
+            hi.append(q)
+        return np.array(lo[:-1] + hi[:-1])
+
+    @staticmethod
+    def _reach(hull, c, d):
+        """How far from c along d (both in x, z) the outline `hull` reaches (0 when it doesn't)."""
+        best = 0.0
+        n = len(hull)
+        for k in range(n):
+            a, b = hull[k], hull[(k + 1) % n]
+            e = b - a
+            den = d[0] * (-e[1]) - d[1] * (-e[0])
+            if abs(den) < 1e-12:
+                continue
+            w = a - c
+            t = (w[0] * (-e[1]) - w[1] * (-e[0])) / den
+            u = (d[0] * w[1] - d[1] * w[0]) / den
+            if t > 0 and -1e-9 <= u <= 1 + 1e-9:
+                best = max(best, t)
+        return best
+
+    def _sheet(self, m, grid, present, colour, th, weights, axis_z):
+        """A cloth with a thickness from `grid` rows of outer points, cells where `present`[i][j]; the inner side `th` toward the
+        body's upright axis (x = 0, z = axis_z); the open rim (where a cell has no neighbour) closed."""
+        ny, nx = len(grid), len(grid[0])
+
+        def inward(q):
+            d = np.array([-q[0], 0.0, axis_z - q[2]])
+            return d / max(np.linalg.norm(d), 1e-9)
+        F_ = [[m.v(grid[i][j], weights[i][j]) for j in range(nx)] for i in range(ny)]
+        B_ = [[m.v(np.asarray(grid[i][j]) + inward(grid[i][j]) * th, weights[i][j]) for j in range(nx)] for i in range(ny)]
+        has = lambda i, j: 0 <= i < ny - 1 and 0 <= j < nx - 1 and present[i][j]   # noqa: E731
+        for i in range(ny - 1):
+            for j in range(nx - 1):
+                if not present[i][j]:
+                    continue
+                mid = (np.asarray(grid[i][j]) + np.asarray(grid[i + 1][j + 1])) / 2
+                inn = mid + inward(mid) * th / 2
+                m.f([F_[i][j], F_[i][j + 1], F_[i + 1][j + 1], F_[i + 1][j]], colour, inside=inn)
+                m.f([B_[i][j], B_[i][j + 1], B_[i + 1][j + 1], B_[i + 1][j]], colour, inside=inn)
+                for (ni, nj), (p0, p1) in (((i - 1, j), ((i, j), (i, j + 1))), ((i + 1, j), ((i + 1, j), (i + 1, j + 1))),
+                                           ((i, j - 1), ((i, j), (i + 1, j))), ((i, j + 1), ((i, j + 1), (i + 1, j + 1)))):
+                    if not has(ni, nj):
+                        m.f([F_[p0[0]][p0[1]], F_[p1[0]][p1[1]], B_[p1[0]][p1[1]], B_[p0[0]][p0[1]]], colour, inside=inn)
+
     def p_cloak(self, m):
-        """A cloak from the shoulders to the middle of the calves behind the body: its top on the upper back and down over the shoulders'
-        slope (behind the shoulders' caps), lying on the back where it stands out and hanging straight below, widening to its hem; clear of
-        the outfit (the body is built in the thickest it is worn over). On a tailed body it is split from the tail's root down, the tail out
-        between its halves. The upper part moves with the spine, the lower with the hips and a little of each thigh."""
+        """A cloak over both shoulders' caps to the middle of the calves: closed round the neck's foot with a collar and a clasp at the
+        throat, as wide as the shoulders (their pauldrons) at the top and a little wider at the hem, hanging straight from where the body
+        stands out most; clear of the outfit it is worn over (the body is built in plate, the thickest: each row's outline seen from
+        above, arms at rest in it). On a tailed body its back is cut up to the tail's root, the tail out through it. The yoke moves with
+        the spine and a little with each shoulder, the skirt with the hips and a little of each thigh."""
         ts = self.tsc
+        tw = Body(self.name, self.kind, self.variant, self.outfit_name)
+        tw.tailed = False
+        P = np.array(tw.mesh(False).P)
         knee, foot = self.p("LeftLeg")[1], self.p("LeftFoot")[1]
-        low = (knee + foot) / 2
-        yt, yc = self.row_y("trap", "b"), self.row_y("clav")
+        low = (knee + foot) * .5
+        yn = self.p("neck")[1] - .01 * ts
+        ysh = max(self.p("LeftArm")[1], self.p("RightArm")[1])
+        ya = self.row_y("armpit") if "armpit" in self.rows else ysh - .08 * ts
         ycr = self.row_y("crotch")
-        yb = self.row_y("belt")
-        a = self.section("armpit")[0]
-        clear = .016 * ts
-        root = (self.row_y("belt") * .45 + self.row_y("crotch", "b") * .55) if self.tailed else None
-        dragon = kit.HEADS[self.name]["race"].get("dragon")
-        slit = ((.075 if dragon else .04) * self.lf ** .7 * ts) if self.tailed else 0.0
-        ys = list(np.linspace(yt, ycr, 14)) + list(np.linspace(ycr, low, 9))[1:]
-        split = root + .03 * ts if root is not None else None
-        XS = np.linspace(-1, 1, 15)
-        rows, ws, zprev = [], [], None
+        cz = self.cz(ya)
+        c = np.array([0.0, cz])
+        clear = .014 * ts
+        ys = [yn, yn - (yn - ysh) * .45, ysh + .01 * ts, ysh - .025 * ts] + list(np.linspace(ysh - .06 * ts, ycr, 7)) + list(np.linspace(ycr, low, 8))[1:]
+        NA = 25
+        rows, ws, prev = [], [], None
         for i, y in enumerate(ys):
-            f = (yt - y) / (yt - low)
-            hw = a * (.84 + .1 * f + .38 * smoothstep(ycr, low, y))      # (inside the arms down to the hands, wider below them)
+            top = smoothstep(ya, ysh, y)
+            span = np.radians(80 + 40 * top)                                     # (round to the front over the shoulders, behind the arms below)
+            th_ = np.linspace(-span, span, NA)
+            h = self._hull(P, y, .02 * ts)
+            r = np.array([(self._reach(h, c, np.array([np.sin(t), -np.cos(t)])) if h is not None else 0.0) + clear for t in th_])
+            if i < 2:
+                # (the yoke round the neck: a collar standing a little off it)
+                r = np.maximum(r, self._reach(self._hull(P, y, .02 * ts), c, np.array([0, -1.0])) * .6 + clear)
+            if prev is not None:
+                fl = .0 if y > ya else .12 * (ys[i - 1] - y) / max(ya - low, 1e-6)
+                r = np.maximum(r, prev * (1 + fl))                                 # (it hangs: never in toward the body going down)
+            prev = r
             row, wr = [], []
-            for j, xs in enumerate(XS):
-                x = xs * hw
-                yy = yt - (xs * xs) * (yt - yc) * .95 if i == 0 else y        # (the top down over the shoulders' slope)
-                hip = max(0.0, 1 - abs(yy - yb) / (.09 * ts))                   # (over the belt and what hangs from it: faulds, buckles)
-                z = min(self._back_z(yy, x), self._back_z(yy + .012 * ts, x), self._back_z(yy - .012 * ts, x)) - clear - .026 * ts * hip
-                if zprev is not None:
-                    z = min(z, zprev[j] + .3 * (ys[i - 1] - y))               # (it hangs: back toward the body no faster than a steep slope)
-                row.append(np.array([x, yy, z]))
-                if y >= ycr:
-                    w = self.spine_w(yy)
+            for t, rr in zip(th_, r):
+                q = np.array([np.sin(t) * rr, y, cz - np.cos(t) * rr])
+                row.append(q)
+                if y >= ya:
+                    sh = smoothstep(np.radians(45), np.radians(100), abs(t)) * .6 * (1 - .5 * (i == 0))
+                    side = "LeftShoulder" if q[0] * np.sign(self.p("LeftArm")[0] or 1) > 0 else "RightShoulder"
+                    w = {k: v * (1 - sh) for k, v in self.spine_w(y).items()}
+                    w[side] = w.get(side, 0) + sh
+                elif y >= ycr:
+                    w = self.spine_w(y)
                 else:
                     legw = min(.3, (ycr - y) / max(ycr - low, 1e-6) * .45)
-                    wl = smoothstep(-.6, .6, xs)
+                    wl = smoothstep(-.4, .4, q[0] * np.sign(self.p("LeftUpLeg")[0] or 1) / max(abs(q[0]) + abs(q[2] - cz), 1e-6))
                     w = {"Hips": 1 - legw, "LeftUpLeg": legw * wl, "RightUpLeg": legw * (1 - wl)}
                 wr.append(w)
-            zprev = [q[2] for q in row]
             rows.append(row)
             ws.append(wr)
-        th, inward = .006 * ts, np.array([0, 0, 1.0])
-        if split is None:
-            self._slab(m, rows, [[F.CLOAK] * (len(XS) - 1)] * (len(rows) - 1), th, inward, ws)
-            return
-        # (a tailed body: whole above the split, two halves below it, apart by the tail's width)
-        k = next(i for i, y in enumerate(ys) if y < split)
-        up = rows[:k + 1]
-        self._slab(m, up, [[F.CLOAK] * (len(XS) - 1)] * (len(up) - 1), th, inward, ws[:k + 1])
-        mid = len(XS) // 2
-        for side in (-1, 1):
-            g_rows, g_ws = [], []
-            for i in range(k, len(rows)):
-                y = ys[i]
-                g = slit * min(1.0, (split - y) / (.05 * ts)) if i > k else 0.0
-                hw = abs(rows[i][0][0])
-                idx = range(mid, len(XS)) if side > 0 else range(0, mid + 1)
-                rr = []
-                for j in idx:
-                    q = rows[i][j].copy()
-                    q[0] = np.sign(q[0] if q[0] else side) * (g + abs(q[0]) / hw * (hw - g)) if hw > 0 else q[0]
-                    if j == mid:
-                        q[0] = side * g
-                    rr.append(q)
-                g_rows.append(rr)
-                g_ws.append([ws[i][j] for j in idx])
-            self._slab(m, g_rows, [[F.CLOAK] * (len(g_rows[0]) - 1)] * (len(g_rows) - 1), th, inward, g_ws)
+        present = [[True] * (NA - 1) for _ in range(len(rows) - 1)]
+        if self.tailed:
+            # (the back cut from the hem up to just above the tail's root, wider toward the hem)
+            root = self.row_y("belt") * .45 + self.row_y("crotch", "b") * .55
+            dragon = kit.HEADS[self.name]["race"].get("dragon")
+            half = (.06 if dragon else .035) * self.lf ** .7 * ts
+            for i in range(len(rows) - 1):
+                ym = (ys[i] + ys[i + 1]) / 2
+                if ym > root + .02 * ts:
+                    continue
+                for j in range(NA - 1):
+                    xm = (rows[i][j][0] + rows[i][j + 1][0] + rows[i + 1][j][0] + rows[i + 1][j + 1][0]) / 4
+                    zm = (rows[i][j][2] + rows[i + 1][j + 1][2]) / 2
+                    if zm < cz and abs(xm) < half * (1 + .8 * (root - ym) / max(root - low, 1e-6)):
+                        present[i][j] = False
+        self._sheet(m, rows, present, F.CLOAK, .006 * ts, ws, cz)
+        # the collar's clasp: a band over the throat between the yoke's front edges, a round clasp on it
+        y0 = ys[0]
+        span = np.radians(120)
+        r0 = np.linalg.norm(np.array([rows[0][0][0], rows[0][0][2] - cz]))
+        pts = [np.array([np.sin(t) * r0, y0 - .004 * ts, cz - np.cos(t) * r0]) for t in np.linspace(span, 2 * np.pi - span, 7)]
+        self.tube(m, pts, [.006 * ts] * len(pts), np.array([0, 1.0, 0]), F.CLOAK, [self.spine_w(y0)] * len(pts), sides=5)
+        front = np.array([0.0, y0 - .006 * ts, cz + r0 + .004 * ts])
+        self.tube(m, [front - np.array([0, 0, .005 * ts]), front + np.array([0, 0, .005 * ts])], [.014 * ts, .014 * ts], np.array([0, 1.0, 0]), F.TRIM,
+                  [self.spine_w(y0)] * 2, sides=8)
 
     def p_wings(self, m, kind):
         """Folded wings on the back in the cloak's place, as the kit's voxel wings were drawn (`figure.py` `wings`: their outline, their

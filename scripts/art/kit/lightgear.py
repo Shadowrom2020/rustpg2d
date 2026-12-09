@@ -30,6 +30,7 @@ SHAFT_LONG = 56          # (voxels: a handle this long or longer is a shaft)
 UP, RELAX, SLACK = 1, 30, .55  # (each voxel split in UP along each axis; rounds of relaxing; how far past its cell a point may move)
 TAUBIN = (.6, -.64)
 SIDES = 10               # (a handle's tube)
+PIECE_RELAX, PIECE_SLACK = 80, 1.6                 # (hair and headwear: finer voxels for their size, smoothed further)
 # The builders whose items are held in the fist by a handle (gear.py's functions), and the held gear of `gear.GEAR` that has one.
 SHIELD_OFF, SHIELD_GRIP = 2, 4.5   # (voxels: how far a shield's board stands off the grip line; half its handle's length)
 from figure import LEATHER_DARK, METAL_DARK  # noqa: E402
@@ -60,7 +61,12 @@ def held(name):
 OPTS = {"wand": dict(span=3), "club": dict(near=2.2), "mace": dict(near=2.2), "fishing_rod": dict(near=2.2), "bow": dict(span=5, near=1.7), "crossbow": dict(near=2.3, span=5),
         "hand_crossbow": dict(near=3.0, clear=3.6, span=4), "tongs": dict(near=2.4), "sword": dict(blade=True), "dagger": dict(blade=True), "blade": dict(blade=True),
         "knife": dict(blade=True), "spear": dict(blade=True), "javelin": dict(blade=True), "item_pike": dict(blade=True),
-        "item_glaive": dict(blade=True), "shield": dict(shield=True)}
+        "item_glaive": dict(blade=True), "shield": dict(shield=True),
+        # (shapes that are no blocks, smoothed further: a ring's band, a sickle's curve, an axe's head; a wand's thin shaft sampled finer so
+        # it keeps its thickness)
+        "ring_band": dict(ring=True), "sickle": dict(curve="#aab4c2"),
+        "axe": dict(smooth=dict(up=2, relax=40, slack=.9)), "axe_of": dict(smooth=dict(up=2, relax=40, slack=.9))}
+OPTS["wand"] = dict(span=3, smooth=dict(up=2, relax=20, slack=.5))
 
 
 def opts_of(name):
@@ -70,7 +76,7 @@ def opts_of(name):
 # ---------------------------------------------------------------------------------------------
 # The surface
 
-def nets(cells, up=UP, relax=RELAX, slack=SLACK):
+def nets(cells, up=UP, relax=RELAX, slack=SLACK, pin=True):
     """The voxels `cells` {(i, j, k): colour} as a closed surface: (P points in voxel units, T triangles, C each triangle's colour)."""
     keys = np.array(list(cells), int)
     cols = list(cells.values())
@@ -119,7 +125,8 @@ def nets(cells, up=UP, relax=RELAX, slack=SLACK):
     # (The outermost planes along the longest side keep the bounds there: the engine scales an item by its longest side.)
     pinned = np.zeros_like(P, bool)
     L = int(np.argmax(ext_hi - ext_lo))
-    pinned[:, L] = np.isclose(P[:, L], ext_lo[L]) | np.isclose(P[:, L], ext_hi[L])
+    if pin:
+        pinned[:, L] = np.isclose(P[:, L], ext_lo[L]) | np.isclose(P[:, L], ext_hi[L])
     # Neighbours along the quads' edges.
     e = np.concatenate([Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], Q[:, [3, 0]]])
     e = np.unique(np.sort(e, 1), axis=0)
@@ -143,6 +150,42 @@ def nets(cells, up=UP, relax=RELAX, slack=SLACK):
     T = np.concatenate([np.where(short[:, None], Q[:, [0, 1, 2]], Q[:, [0, 1, 3]]), np.where(short[:, None], Q[:, [0, 2, 3]], Q[:, [1, 2, 3]])])
     C = np.concatenate([qc, qc])
     return P, T, [palette[c] for c in C]
+
+
+def voxels_of(make):
+    """Runs `make` (a figure's piece: hair, a beard, headwear) and returns (its Mesh, the voxel blocks it emitted [(Vox, hidden cells)])."""
+    got, emit = [], kitlib.Vox.emit
+
+    def keep(self, mesh, hidden=()):
+        got.append((self, set(hidden)))
+        return emit(self, mesh, hidden)
+    kitlib.Vox.emit = keep
+    try:
+        mesh = make()
+    finally:
+        kitlib.Vox.emit = emit
+    return mesh, got
+
+
+def piece_light(make, path):
+    """A head piece (hair, a beard, headwear) on the light route: its voxels as a smooth surface (as the gear's, without pinning), on
+    the bone its voxels are bound to, written as a skinned `.glb` beside the kit's other light meshes. Returns its counts."""
+    import lowpoly
+    mesh, blocks = voxels_of(make)
+    rig = mesh.rig
+    poly = lowpoly.Poly([rig.nodes[n]["name"] for n in rig.joints])
+    for v, _ in blocks:
+        if not v.cells:
+            continue
+        P, T, C = nets(v.cells, relax=PIECE_RELAX, slack=PIECE_SLACK, pin=False)
+        w = v.bone if isinstance(v.bone, dict) else {v.bone: 1.0}
+        base = len(poly.P)
+        for q in P:
+            poly.v(v.o + q[0] * v.s[0] * v.ax + q[1] * v.s[1] * v.ay + q[2] * v.s[2] * v.az, w)
+        for t, c in zip(T, C):
+            poly.F.append([base + int(t[0]), base + int(t[1]), base + int(t[2])])
+            poly.FC.append(c)
+    return lowpoly.write_mesh(poly, rig, path)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -399,6 +442,253 @@ def blade_from(cells, half_thick=.22, max_width=12):
     return taken, loft(st, half_thick, main)
 
 
+
+# ---------------------------------------------------------------------------------------------
+# Blocks: a part that fills its box (a guard, a pommel, a hammer's head) as a box with bevelled edges, flat faces
+
+BLOCK_FILL, BLOCK_MIN = .88, 4
+
+
+def components(cells):
+    """The cells in pieces that touch face to face: [set of cells]."""
+    left, out = set(cells), []
+    while left:
+        seed = left.pop()
+        comp, todo = {seed}, [seed]
+        while todo:
+            i, j, k = todo.pop()
+            for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+                n = (i + d[0], j + d[1], k + d[2])
+                if n in left:
+                    left.discard(n)
+                    comp.add(n)
+                    todo.append(n)
+        out.append(comp)
+    return out
+
+
+def bevel_box(cells, comp):
+    """The block `comp` (cells of `cells`, with their colours) as its box with bevelled edges: each face in tiles by the cells under it,
+    the bevel a quarter of the box's thinnest side (at most a third of a voxel). (P, N, T, C), flat-shaded."""
+    K = np.array(list(comp), float)
+    lo, hi = K.min(0), K.max(0) + 1
+    b = min(1 / 3, .25 * float((hi - lo).min()))
+    inner_lo, inner_hi = lo + b, hi - b
+    cuts = [sorted(set(list(np.arange(lo[a], hi[a] + .5)) + [inner_lo[a], inner_hi[a]])) for a in range(3)]
+    keys = list(comp)
+
+    def colour(q):
+        c = tuple(np.clip(np.floor(q), lo, hi - 1).astype(int))
+        if c in comp:
+            return cells[c]
+        best = min(keys, key=lambda kk: (kk[0] + .5 - q[0]) ** 2 + (kk[1] + .5 - q[1]) ** 2 + (kk[2] + .5 - q[2]) ** 2)
+        return cells[best]
+
+    def bevel(q):
+        cq = np.clip(q, inner_lo, inner_hi)
+        d = q - cq
+        s = np.abs(d).sum()
+        return cq + d * (b / s) if s > 1e-12 else q
+    P, T, C = [], [], []
+    for ax in range(3):
+        u, v = (ax + 1) % 3, (ax + 2) % 3
+        for side in (0, 1):
+            x = hi[ax] if side else lo[ax]
+            for a0, a1 in zip(cuts[u], cuts[u][1:]):
+                for b0, b1 in zip(cuts[v], cuts[v][1:]):
+                    quad = []
+                    for (uu, vv) in ((a0, b0), (a1, b0), (a1, b1), (a0, b1)):
+                        q = np.zeros(3)
+                        q[ax], q[u], q[v] = x, uu, vv
+                        quad.append(bevel(q))
+                    mid = np.zeros(3)
+                    mid[ax], mid[u], mid[v] = x - (.5 if side else -.5), (a0 + a1) / 2, (b0 + b1) / 2
+                    col = colour(mid)
+                    if not side:
+                        quad = quad[::-1]
+                    for tri in ((0, 1, 2), (0, 2, 3)):
+                        pts = [quad[t] for t in tri]
+                        if np.linalg.norm(np.cross(pts[1] - pts[0], pts[2] - pts[0])) < 1e-10:
+                            continue
+                        T.append([len(P), len(P) + 1, len(P) + 2])
+                        P += pts
+                        C.append(col)
+    P = np.array(P)
+    T = np.array(T, int)
+    fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
+    return P, np.repeat(fn, 3, axis=0), T, C
+
+
+def blocks(cells):
+    """The parts of `cells` that fill their box, as bevelled boxes: (Lights, the cells they took)."""
+    out, taken = [], set()
+    for comp in components(cells):
+        K = np.array(list(comp), int)
+        vol = np.prod(K.max(0) - K.min(0) + 1)
+        if len(comp) >= BLOCK_MIN and len(comp) >= BLOCK_FILL * vol:
+            P, N, T, C = bevel_box(cells, comp)
+            out.append(Light(P, N, T, C))
+            taken |= comp
+    return out, taken
+
+
+# ---------------------------------------------------------------------------------------------
+# Rings and curved blades: modelled on their voxels' centre line
+
+def _loft_closed(centre, a_dir, b_dir, ra, rb, colour, sides=10, closed=True):
+    """A tube along `centre` points (closed into a loop when `closed`), each ring an ellipse ra along a_dir, rb along b_dir.
+    (P, N, T, C)."""
+    n = len(centre)
+    P, N = [], []
+    for i in range(n):
+        for k in range(sides):
+            ang = 2 * np.pi * k / sides
+            d = np.cos(ang) * a_dir[i] * ra[i] + np.sin(ang) * b_dir[i] * rb[i]
+            P.append(centre[i] + d)
+            nn = np.cos(ang) * a_dir[i] / max(ra[i], 1e-6) + np.sin(ang) * b_dir[i] / max(rb[i], 1e-6)
+            N.append(nn / max(np.linalg.norm(nn), 1e-9))
+    T = []
+    for i in range(n if closed else n - 1):
+        j = (i + 1) % n
+        for k in range(sides):
+            a, b = i * sides + k, i * sides + (k + 1) % sides
+            c, d = j * sides + (k + 1) % sides, j * sides + k
+            T += [[a, b, c], [a, c, d]]
+    P, N, T = np.array(P), np.array(N), np.array(T, int)
+    # (outward: the first face's normal away from the ring's middle line)
+    f = np.cross(P[T[0, 1]] - P[T[0, 0]], P[T[0, 2]] - P[T[0, 0]])
+    if np.dot(f, N[T[0, 0]]) < 0:
+        T = T[:, ::-1]
+    return P, N, T, [colour] * len(T)
+
+
+def ring_from(cells):
+    """A ring's band (its commonest colour, a flat loop of voxels) as a smooth oval loop round the voxels' middle line; the cells it took."""
+    from collections import Counter
+    band = Counter(cells.values()).most_common(1)[0][0]
+    K = np.array([k for k, c in cells.items() if c == band], float) + .5
+    lo, hi = K.min(0) - .5, K.max(0) + .5
+    ext = hi - lo
+    nrm = int(np.argmin(ext))
+    u, v = [a for a in range(3) if a != nrm]
+    c = (lo + hi) / 2
+    c[nrm] = float(np.median(K[:, nrm]))              # (the band's own layer: a signet's plate stands off it)
+    half_t = .5                                       # (the band one voxel across, as drawn)
+    Ru, Rv = ext[u] / 2 - half_t, ext[v] / 2 - half_t
+    thick = .5
+    n = 40
+    ts = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    centre, A, B = [], [], []
+    for t in ts:
+        q = c.copy()
+        q[u] += Ru * np.cos(t)
+        q[v] += Rv * np.sin(t)
+        q[nrm] = c[nrm]
+        centre.append(q)
+        radial = np.zeros(3)
+        radial[u], radial[v] = np.cos(t) / max(Ru, 1e-6), np.sin(t) / max(Rv, 1e-6)
+        A.append(radial / np.linalg.norm(radial))
+        b = np.zeros(3)
+        b[nrm] = 1
+        B.append(b)
+    P, N, T, C = _loft_closed(np.array(centre), A, B, [half_t * .9] * n, [thick * .9] * n, band, sides=8)
+    taken = set()
+    for k, col in cells.items():
+        if col != band:
+            continue
+        q = np.array(k, float) + .5
+        x, y = (q[u] - c[u]) / max(Ru, 1e-6), (q[v] - c[v]) / max(Rv, 1e-6)
+        r = np.hypot(x, y)
+        near = abs(r - 1) * min(Ru, Rv) < 1.0 and abs(q[nrm] - c[nrm]) < .5
+        if near:
+            taken.add(k)
+    return (P, N, T, C), taken
+
+
+def curve_from(cells, colour, half_thick=.22):
+    """A curved blade (the cells of `colour`, flat in one plane) as a smooth crescent along their middle line, pointed at its far end
+    (from the end nearest the item's grip, `cells`' other colours). (P, N, T, C), the cells it took."""
+    blade = [k for k, c in cells.items() if c == colour]
+    K = np.array(blade, float) + .5
+    ext = K.max(0) - K.min(0)
+    nrm = int(np.argmin(ext))
+    u, v = [a for a in range(3) if a != nrm]
+    others = np.array([k for k, c in cells.items() if c != colour], float) + .5
+    start = min(range(len(blade)), key=lambda i: np.min(np.linalg.norm(others - K[i], axis=1)) if len(others) else 0)
+    # (each cell's distance from the start, stepping to touching cells in the blade's plane)
+    idx = {tuple(k): i for i, k in enumerate(blade)}
+    dist = {start: 0}
+    todo = [start]
+    while todo:
+        nxt = []
+        for i in todo:
+            k = blade[i]
+            for du in (-1, 0, 1):
+                for dv in (-1, 0, 1):
+                    for dn in (-1, 0, 1):
+                        q = list(k)
+                        q[u] += du
+                        q[v] += dv
+                        q[nrm] += dn
+                        j = idx.get(tuple(q))
+                        if j is not None and j not in dist:
+                            dist[j] = dist[i] + 1
+                            nxt.append(j)
+        todo = nxt
+    far = max(dist.values())
+    groups = {}
+    for i, d in dist.items():
+        groups.setdefault(d, []).append(K[i])
+    line = [np.mean(groups[d], axis=0) for d in range(far + 1) if d in groups]
+    width = [max(.5, float(np.max(np.linalg.norm(np.array(groups[d]) - np.mean(groups[d], axis=0), axis=1))) + .5) for d in range(far + 1) if d in groups]
+    line = np.array(line)
+    # (smoothed: a clean curve)
+    for _ in range(6):
+        line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+    width = np.convolve(np.pad(width, 2, mode="edge"), np.ones(5) / 5, mode="valid")
+    n = len(line)
+    taper = np.clip((n - 1 - np.arange(n)) / max(n * .35, 1), 0, 1) ** .7
+    width = width * np.maximum(taper, .02)
+    nv = np.zeros(3)
+    nv[nrm] = 1.0
+    P, N, T, C = [], [], [], []
+    rings = []
+    for i in range(n):
+        tg = line[min(i + 1, n - 1)] - line[max(i - 1, 0)]
+        tg /= max(np.linalg.norm(tg), 1e-9)
+        w = np.cross(nv, tg)
+        w /= max(np.linalg.norm(w), 1e-9)
+        ring = [line[i] + w * width[i], line[i] + nv * half_thick, line[i] - w * width[i] * .9, line[i] - nv * half_thick]
+        rings.append(ring)
+    for i in range(n - 1):
+        for k in range(4):
+            a, b, c2, d = rings[i][k], rings[i][(k + 1) % 4], rings[i + 1][(k + 1) % 4], rings[i + 1][k]
+            for tri in ((a, b, c2), (a, c2, d)):
+                f = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+                mid = (line[i] + line[i + 1]) / 2
+                if np.dot(f, np.mean(tri, axis=0) - mid) < 0:
+                    tri = (tri[0], tri[2], tri[1])
+                    f = -f
+                fn = f / max(np.linalg.norm(f), 1e-12)
+                T.append([len(P), len(P) + 1, len(P) + 2])
+                P += list(tri)
+                N += [fn] * 3
+                C.append(colour)
+    # (the start's end closed)
+    r0 = rings[0]
+    for tri in ((r0[0], r0[1], r0[2]), (r0[0], r0[2], r0[3])):
+        f = np.cross(tri[1] - tri[0], tri[2] - tri[0])
+        if np.dot(f, line[0] - line[1]) < 0:
+            tri = (tri[0], tri[2], tri[1])
+            f = -f
+        T.append([len(P), len(P) + 1, len(P) + 2])
+        P += list(tri)
+        N += [f / max(np.linalg.norm(f), 1e-12)] * 3
+        C.append(colour)
+    return (np.array(P), np.array(N), np.array(T, int), C), set(map(tuple, blade))
+
+
 def light(v, grip, axis, front, with_handle=False, opts=None):
     """Voxels `v` (a gear builder's) as a light mesh, with a modelled handle when `with_handle`, a modelled blade or a shield's board off
     the hand as `opts` says. Returns (Light, what the handle became or None)."""
@@ -423,6 +713,16 @@ def light(v, grip, axis, front, with_handle=False, opts=None):
             taken, (P, N, T, C) = b
             cells = {k: c for k, c in cells.items() if k not in taken}
             parts.append(Light(P, N, T, C))
+    if opts.get("ring"):
+        (P, N, T, C), took = ring_from(cells)
+        parts.append(Light(P, N, T, C))
+        cells = {k: c for k, c in cells.items() if k not in took}
+    if opts.get("curve"):
+        from collections import Counter
+        col = opts["curve"] if isinstance(opts["curve"], str) else Counter(cells.values()).most_common(1)[0][0]
+        (P, N, T, C), took = curve_from(cells, col)
+        parts.append(Light(P, N, T, C))
+        cells = {k: c for k, c in cells.items() if k not in took}
     if with_handle:
         h = handle(cells, grip, axis, **{k: opts[k] for k in ("near", "span") if k in opts})
         if h:
@@ -443,8 +743,13 @@ def light(v, grip, axis, front, with_handle=False, opts=None):
             parts.append(Light(P, N, T, C))
             cells = rest
             said = dict(length_cm=round(length * VOXEL_CM, 1), across_cm=cm, runs=len(runs), free=free)
+    if cells and not opts.get("smooth"):
+        bl, took = blocks(cells)
+        parts += bl
+        cells = {k: c for k, c in cells.items() if k not in took}
     if cells:
-        P, T, C = nets(cells)
+        sm = opts.get("smooth")
+        P, T, C = nets(cells, up=sm.get("up", UP), relax=sm.get("relax", RELAX), slack=sm.get("slack", SLACK)) if sm else nets(cells)
         parts.insert(0, Light(P, vertex_normals(P, T), T, C))
     m = Light.join(parts)
     # The longest side stays the voxels' to the hundredth (the engine scales an item by it): nothing past the voxels' bounds, and along the

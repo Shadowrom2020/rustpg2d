@@ -63,6 +63,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `travelclick PLACE\|travel\|close\|way:ID` | The open travel screen of a world map: clicks a known place (by its id: a first click picks it, a second travels), its *Travel* button, its close button or one of the ways to the place picked (`way:foot`, `way:own:VEHICLE`, `way:passage:VEHICLE`, as `travel=`'s `ways=` names them; hire is `passage:` too). Keys work too: arrows pick, `press tab` picks the next way, `press e` travels or skips the journey, `press escape` leaves. *(0.38)* |
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
+| `reflections on\|off\|auto` | Switches the water's reflections (Options › Graphics › Water reflections) on or off, or back to the device's default (`water=`). *(0.41)* |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
 | `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
@@ -134,6 +135,7 @@ light=…
 sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
 shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
 smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG_3D_AA=ss`)
+water=reflections|plain|- (water on screen in the last frame: drawn with what stands mirrored in it (Options › Graphics › Water reflections, `RUSTPG_3D_REFLECTIONS=0`), plain (the sky's colour only), or none on screen)
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"

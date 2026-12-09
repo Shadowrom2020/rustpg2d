@@ -1033,7 +1033,28 @@ tiles, zones, traps, the editor's tools) is drawn after the scene, over everythi
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
 one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
-is why the depth sort stays (`draw_sort`). **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
+is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a material with
+`MaterialDef.water`) is drawn by depth instead of by its picture: on entering a map, and at most
+four times a second while its ground or decorations change (also in the editor's map view:
+`GroundRenderer::water_field`, keyed by the chunks' revisions and the decorations' places), the CPU
+makes one texture over the whole map (at most 1024 texels a side, so WebGL 2 takes it): the signed
+distance to the bank and to what stands in the water (exact Euclidean distance transforms,
+`ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
+direction along its own course (the structure tensor of the bank distance, oriented toward the wider
+water, so its middle line shows no herringbone), the material and the bed's material (the nearest
+bank's ground). Decks count as water. The scene shader's `surface` hook (the 2D ground shader's is
+plain) mixes the bed seen through the shallows into the deep colour, two drifting ripple layers (the
+flow along the field's direction), foam at the banks, the sky of the hour with a sun glint (rows of
+the scene's globals; not in caves or under a roof), rain rings, and, with the player's *Water
+reflections*, a half-size picture of what stands drawn again mirrored under the water's plane (a
+second `gfx::scene::Scene`, its view flipped, no lamps or shadows, `mirror_cut` throwing away what is
+under water) broken by the ripples; that pass runs only when the field says water is on screen.
+What stands in water fades below the waterline (`submerge`). The lamps' streaks are a side pass
+(`Kind::Glow`, the chunk quads with `fs_glow`) added after the light map (`scene3d::draw_glow`), so
+the night doesn't dim them. The water output is divided by the terrain's shading beforehand so the
+blend between water and bank stays linear (the zigzag shore of the study was the bank's shading
+switched off where water was evaluated). WebGL 2's limits hold: 16 textures in the fragment stage,
+group 3 holding eight, `textureSampleLevel` and `textureLoad` only. **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
 stays one flat plane and every rule stays on the flat map's tiles (collision, paths, occupancy, fights,
 saves); only the drawing rises over a prop walked on (`PropDef::walk_on`: a height, a shape along its
 facing, `decks::profile`). `Decks::of_map` takes a map's scenery decks when it is entered and

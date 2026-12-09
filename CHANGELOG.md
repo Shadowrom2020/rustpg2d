@@ -8,6 +8,24 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Water
+- **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
+  from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the
+  banks and round what stands in it (piles, bollards, the boat, rocks), what stands in it fading below the
+  waterline, two layers of ripples drifting with the wind, or running along a stream's own course and faster
+  in its middle (*Flow*), the sky's colour by the hour with a glint of the sun, rings where rain falls, and the
+  lamps' and fires' long streaks at night. Water in caves and under a roof has no sky and no glint. Nothing is
+  painted for the depth: the game measures the distance from the bank when a map is entered and while its
+  ground or scenery changes (the editor's map view too); a deck over water counts as water.
+- **Water reflections** (Options › Graphics): what stands at the water (houses, trees, piles, people) mirrored
+  in it, broken by the ripples. On with a graphics card, off on a software renderer and in the web game; drawn
+  only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
+  switches it, `RUSTPG_3D_REFLECTIONS=0` (the web game's `?3d_reflections=0`) too.
+- **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
+  (greener and brighter), the mine's pool *Cave water*, the village's stream and pond the starter library's
+  *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
+  too (lava is not). Library content.
+
 ### Better heads and body types
 - **Better heads:** the kit's people have new heads (a cranium and a jaw from tables, a nose, lips, a chin,
   brows, cheeks and ears; eyes, brows and mouth drawn on the finished mesh; a dragon's head as one wedge,
@@ -757,6 +775,9 @@ own, both are released as 0.40.0.
 - **The fixed sun's place:** maps inside and maps whose sun stands still have the fixed sun high in the
   west-south-west (compass 257°, 57° up: `status` `sun=inside@257/57`), the direction the old
   pictures laid their shadows in.
+- **Water looks different** (0.41): a material drawn as water no longer shows its picture, its animation frames
+  or its drift in the world (the map screen and the minimap still draw it as before); its rim and shore fade are
+  not drawn either (the depth does what they did). Every project, map and save still loads.
 - **The world looks different:** lit from the sun of the hour instead of the fixed light,
   shadows cast by everything instead of the sheared pictures' shadows; pictures of figures have no
   ground shadow of their own any more (the scene's sun casts it); `model_check` no longer warns

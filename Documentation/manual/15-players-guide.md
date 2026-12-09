@@ -321,6 +321,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | | Interface size | How large the windows, menus, the dialog box and the HUD are drawn, apart from the world (since 0.37): *Auto* (the default) follows the window, 100 % in a window of 1280 × 720, 150 % at 1920 × 1080, 300 % at 3840 × 2160, down to 60 % in a small window; or 75 % to 400 % chosen. A size too large for the window is drawn at the largest that keeps every window on screen, shown in brackets beside it |
 | | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer and in the web game, where they cost much |
 | | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
+| | Water reflections | On / off (since 0.41): what stands at the water (houses, trees, piles, people) mirrored in it, broken by its ripples. Off, the water still mirrors the sky. On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
 | | Shake & flash | The screen shake and red flash when hurt, shakes from explosions, and the short pause when a blow lands |
 | | Show FPS | On / off |
 | Sound | Master, Music, Effects, Ambience volume | In 10 % steps (ambience = the rain and the sounds of places: birds, rivers, a tavern's murmur) |

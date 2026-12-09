@@ -311,7 +311,18 @@ crates/engine/src/      library: everything shared by game and editor
                         the_ground_lies_in_the_scene_and_takes_the_shadows, marks_go_over_what_stands_and_flats_under_it,
                         the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly,
                         a_lamp_lights_the_face_turned_to_it, what_casts_no_shadow_leaves_the_ground_lit (GPU),
-                        the_sun_follows_the_clock
+                        the_sun_follows_the_clock; mirror (water seen and Options › Graphics › Water reflections:
+                        what stands drawn again mirrored, half size, pass 2, into extras[5]), glow / draw_glow (the
+                        lamps' streaks on water, a gfx::scene Glow side pass added after the light map), water_said
+  render/water.rs       water drawn by depth (0.41, MaterialDef.water = ground.rs WaterLook): build makes the map's
+                        water field on the CPU (bank distance and distance to what stands in the water by exact
+                        distance transforms, a stream's share and direction along its course from a structure tensor,
+                        the bed's material from the nearest bank; decks count as water), Field (its texture, blocks
+                        for `seen`), textures (ripples, foam: crates/engine/water/*.png), globals (sky, glint, rain,
+                        night lift, the pass), water_wgsl! (the scene shader's water: surface, waterline, submerge,
+                        mirror_cut, fs_glow); render/ground.rs makes the field again (GroundRenderer::water_field,
+                        on entering and at most four times a second while the ground or decorations change); tests
+                        a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

@@ -28,7 +28,12 @@ by side (4 by default: each takes a few GB at the kit's grain), the sculpts in a
 
 The bodies (every outfit but the goblins', trolls' and skeletons') are light meshes modelled directly (`lowpoly.py`, 0.41), not voxels:
 built in Python round the heads' necks, their shade baked by Blender (`lowpoly_ao.py`, two processes, a few minutes for all). Like the
-smoothing they are taken as they are when their inputs didn't change: `light_from` in the manifest, DIR/.light/ and $KIT_LIGHT hold them."""
+smoothing they are taken as they are when their inputs didn't change: `light_from` in the manifest, DIR/.light/ and $KIT_LIGHT hold them.
+
+The creatures (all but the centaur, the drider, the earth elemental and the worm, which stay sculpted voxels) are light meshes too
+(`beasts.py` over `lowbeast.py`, 0.41): sections swept along their bones, subdivided once, their shade baked by Blender
+(`lowbeast_ao.py`); kept the same way (`light_from`). Their definitions keep the sculpt's height; the rig is fitted to the new mesh,
+the colour feature is `beasts.py`'s (the sculpt's colours, and the slime's mouth)."""
 import hashlib
 import json
 import os
@@ -52,7 +57,8 @@ import wares  # noqa: E402
 import lightgear  # noqa: E402
 
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
-           "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py"]
+           "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
+           "lowbeast.py", "lowbeast_ao.py", "beasts.py"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -65,6 +71,8 @@ PLAIN_HEADS = {f"{build}_{s}": plain for build in kit.BUILDS for s, plain in zip
 FACES = dict(head=int(os.environ.get("KIT_HEAD_FACES", 1800)), outfit=8000, head_piece=5000, cloak=5000)
 CREATURE_FACES = 8000
 CREATURE_REACH = 7.0
+# The light creatures' shade reaches as far as a voxel creature's at the wolf's height, further on bigger ones.
+BEAST_REACH = 7.0
 
 
 def sha(path):
@@ -350,6 +358,59 @@ def light(out, files, jobs, previous, full=False):
     return colours
 
 
+def light_creatures(out, files, made, previous, full=False):
+    """Writes the light creatures (`beasts.py`): `made` {file: (beasts.make's result, its bounds)}. One whose inputs are the manifest's
+    is taken from a file with the manifest's bytes (DIR/.light/, $KIT_LIGHT or the starter library), one a cache holds as it is; the
+    rest are baked (one Blender process) and written."""
+    import lowbeast
+    if not made:
+        return
+    blender = os.environ.get("BLENDER", "blender")
+    version = blender_version(blender)
+    cache = f"{out}/.light"
+    os.makedirs(cache, exist_ok=True)
+    caches = (cache, os.environ.get("KIT_LIGHT", cache))
+    common = [sha(f"{HERE}/{f}") for f in ("lowbeast.py", "lowbeast_ao.py", "beasts.py", "lowpoly.py", "smooth.py", "kitlib.py", "creatures.py")] + [version]
+    todo = []
+    for name, (b, lo, hi) in sorted(made.items()):
+        rel = f"models/{name}.glb"
+        key = hashlib.sha256(" ".join(common + [name]).encode()).hexdigest()
+        files[rel] = dict(light=True, light_from=key, creature=True)
+        was = previous.get(rel, {})
+        got = None
+        if was.get("light_from") == key:
+            got = next((c for c in [f"{d}/{key}.glb" for d in caches] + [f"{REPO}/{STARTER}/{rel}"] if os.path.exists(c) and sha(c) == was["sha256"]), None)
+        if got is None and not full:
+            got = next((f"{d}/{key}.glb" for d in caches if os.path.exists(f"{d}/{key}.glb")), None)
+        if got:
+            shutil.copyfile(got, f"{out}/{rel}")
+            v, t = glb_counts(f"{out}/{rel}")
+            files[rel].update(sha256=sha(f"{out}/{rel}"), vertices=v, triangles=t, colors=len(glb_colours(f"{out}/{rel}")))
+        else:
+            todo.append((rel, b, lo, hi))
+    print(f"baking {len(todo)} light creatures ({len(made) - len(todo)} built before from the same inputs)", flush=True)
+    if not todo:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        ao = lowbeast.bake([b["mesh"] for _, b, _, _ in todo], blender, tmp, [BEAST_REACH * max(.5, (hi[1] - lo[1]) / 47) ** .5 for _, _, lo, hi in todo])
+    for (rel, b, lo, hi), a in zip(todo, ao):
+        st = lowbeast.write(b["mesh"], f"{out}/{rel}", a)
+        files[rel].update(sha256=sha(f"{out}/{rel}"), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
+        shutil.copyfile(f"{out}/{rel}", f"{cache}/{files[rel]['light_from']}.glb")
+        print(f"  {rel}: {st['vertices']} vertices, {st['triangles']} triangles, {os.path.getsize(f'{out}/{rel}') // 1024} KB", flush=True)
+
+
+def light_creature(made, file):
+    """A light creature's mesh and bounds, made once (`made` keeps them for `light_creatures`)."""
+    import beasts
+    import lowbeast
+    if file not in made:
+        b = beasts.make(file)
+        lo, hi = lowbeast.bounds(b["mesh"])
+        made[file] = (b, lo, hi)
+    return made[file]
+
+
 def sculpt_all(only=None):
     """Sculpts the creatures' files side by side (each takes seconds at the kit's grain), into
     kit.sculpt's cache: the ones `only` names, or all."""
@@ -368,6 +429,8 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     sculpt_all(only)
     defs, files = [], {}
     lights, later = [], []          # (the light meshes, built together after the loop; their definitions' features wait for their colours)
+    import beasts
+    beast_made = {}                 # (the light creatures, their shade baked together after the loop)
     # (what the Meshy files were the last time: the manifest's, also when everything is smoothed again)
     known = previous if previous is not None else (json.load(open(f"{HERE}/manifest.json"))["files"] if os.path.exists(f"{HERE}/manifest.json") else {})
     for mid, make, d in models:
@@ -398,6 +461,8 @@ def build(out, only=None, voxel=False, previous=None, full=False):
             st = lightgear.piece_light(make, path)
             used = st["colors"]
             files[f"models/{base}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(used), light=True)
+        elif make and beast and base in beasts.BEASTS:
+            light_creature(beast_made, base)
         elif make:
             # (A creature's file is named after its sculpt, which the first model that uses it builds.)
             path = f"{out}/models/{base}.glb"
@@ -422,6 +487,10 @@ def build(out, only=None, voxel=False, previous=None, full=False):
             # A creature: its sculpt's rig fit, its size, and its colour as the feature's default.
             file, size, colors = beast
             _, fit, px, feat = kit.sculpt(file)
+            if file in beasts.BEASTS:
+                # (A light creature: the sculpt's height, its own colour feature, the rig fitted to the new mesh's bounds.)
+                lb, lo, hi = light_creature(beast_made, file)
+                fit, feat = dict(template=lb["rig"], joints=C.nudges(lb["rig"], lo, hi, lb["want"])), lb["feature"]
             # (The template's clips: a `die` where it has one, so the creature falls when defeated.)
             anims = ("walk", "idle", "attack", "hurt") + (("die",) if "Die" in template_clips(fit["template"]) else ())
             d.update(height=round(px * size * 2) / 2, rig=fit, features=[], clips=[dict(anim=a, clip=a.capitalize(), fps=8.0 if a == "idle" else 12.0) for a in anims])
@@ -461,6 +530,7 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), light=True)
         defs.append(d)
     colours = light(out, files, lights, known, full)
+    light_creatures(out, files, beast_made, known, full)
     for at, rel, d in later:
         feats = [kit.feature(name, shades, colours[rel], colors, default) for name, shades, colors, default in d.pop("_features")]
         defs[at] = dict(d, features=[f for f in feats if f])

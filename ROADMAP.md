@@ -789,8 +789,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   kobold: their faces are painted in the smoothing, a light mesh would lose them) and the 58 sculpted
   creatures (a later item). Weak spots left: a pendant's chain (the amulet) still wobbly; a hand
   swinging back in the walk touches the cloak's edge; the cloak's collar shows as a ring from the side;
-  a skeleton's bones slimmer than before; crossbows still held at the stock's end (a grip under the
-  stock would change the items' hold point, a definition change).
+  a skeleton's bones slimmer than before (crossbows: their grips moved to the stock's middle, 2026-12-09).
 
 
   **Decided (the user, 2026-12-08).** "The arms seem to be mere tubes that loosely attach to

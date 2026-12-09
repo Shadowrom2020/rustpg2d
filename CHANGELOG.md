@@ -70,6 +70,19 @@ own, both are released as 0.40.0.
   each candle, which glows in its colour, the wax glows faintly warm (`mark_glow.py`'s new `--wax`, kept in its
   table) and the prop lights its surroundings like the candle stand (a flickering light of radius 2.5). Library
   content.
+- **Crossbows are held at the middle of the stock:** the light, hand and heavy crossbow were held at the
+  stock's very end (a fist round the butt, the prod hanging at the knee); their *Grip* now sits where a hand
+  holds them, the light one's 12 to 18, the hand crossbow's 6 to 10 and the heavy one's 12 to 22, so the
+  butt shows behind the fist and the prod ahead of it, standing, walking and in a fight. Library content
+  (the example's light and heavy crossbow the same). Rods and wands: only the fishing rod and the Rod of
+  Lordly Might can be held in play, and both sit right in the hand, so their grips stay.
+- **More cows on the farm:** three cows graze on the meadow beside the farm's pen (the pen's own cow stays), where
+  the road passes the bridge; they wander as the cow's definition says. Example content.
+- **Hair colours reach the new heads' hair and beards again:** the Meshy heads' 80 hair pieces, 16 beards and 68
+  hats and hoods had no colour features (their Blender-made material names ended in `.001`, so the kit's
+  build found no shade to recolour), so the creator's hair colour and a character's default (the elder's white
+  hair and beard) never showed; they have the `hair` (and the hats' `clothing`) feature as the older pieces
+  do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

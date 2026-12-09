@@ -94,6 +94,9 @@ own, both are released as 0.40.0.
   butt shows behind the fist and the prod ahead of it, standing, walking and in a fight. Library content
   (the example's light and heavy crossbow the same). Rods and wands: only the fishing rod and the Rod of
   Lordly Might can be held in play, and both sit right in the hand, so their grips stay.
+- **The kit's gear script in step:** `scripts/art/kit/gear.py` builds the crossbows with the grips above (18, 10,
+  22) and the spear, glaive, halberd, lance and pike with theirs (44.5, 46, 46, 53, 49), so a rebuild of the kit
+  keeps them (no rebuild yet: the models are as they were).
 - **More cows on the farm:** three cows graze on the meadow beside the farm's pen (the pen's own cow stays), where
   the road passes the bridge; they wander as the cow's definition says. Example content.
 - **Hair colours reach the new heads' hair and beards again:** the Meshy heads' 80 hair pieces, 16 beards and 68

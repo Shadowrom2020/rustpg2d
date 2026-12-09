@@ -1225,7 +1225,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   frame times of the tavern against today's on the card, on lavapipe and in the web game;
   the editor's map view; the manual's chapters on building and on light.
 
-- [ ] The forest's ways out: the wilds to the north-east, the mine in a mountain's foot — `feature/forest-ways`
+- [x] The forest's ways out: the wilds to the north-east, the mine in a mountain's foot — `feature/forest-ways`
 
   **Decided (the user, 2026-12-08).** "The entrance to the mine and the wilds in the forest
   map need a rework too. I would like to move the wilds zoning spot to the north-east of the
@@ -1279,6 +1279,19 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   into the mine and out, each arrival pictured; the mountain's foot by day, at dusk and at
   night, close and at game size; no fight within the first seconds of arriving in the wilds;
   the quests that send the hero to the mine or the wilds played through; the smoke run.
+
+  **Done (2026-12-09).** The user's decision: "Forest: I meant the maps own corner": the wilds exit
+  is in the forest map's own north-east corner (x62-63, y2-4), reached by a track that leaves the
+  forest path east of the bridge, north to a fork with a sign (34,13), east along y 10-11; the
+  mountain's foot stands on the north edge (x31-41, y0-6) with the mine portal at (36,5); the old
+  rock slab is grown over; on the wilds map the arrival is on the western edge (3,508) with the
+  arrival camp, the way back a gap in the border wall; a fast-travel signpost stays at the old camp
+  (*The Wilds, the old camp*, spawn `camp` for `scripts/perf/measure.sh`); the *practice* fight moved
+  away; the world map is left alone. New voxel pieces by `scripts/art/props/mountain_foot.py`
+  (mine mouth, three foot pieces, rail stub, ore cart, the scatter set and the structure *Mine
+  entrance in a mountain's foot*) are in the starter library; the forest brook's water is lighter
+  and bluer. Known: the pieces are voxel rock (blocky close up); the goblin archers attack anyone on
+  the forest path at the bridge's east end (also before this item), where the track starts.
 
 ## 0.42.0 — Learning
 

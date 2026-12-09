@@ -355,7 +355,7 @@ structure**.
 
 Structures are ready-made pieces placed with one click: houses, wall and fence pieces, rooms,
 ponds, groves, a plaza, a market row, and a piece of each landscape: a *Frozen pond* and a
-*Snowy grove*, an *Oasis* and a *Desert ruin*, a *Cave chamber* and a *Crystal grotto*, a *Swamp
+*Snowy grove*, an *Oasis* and a *Desert ruin*, a *Cave chamber* and a *Crystal grotto*, a *Mine entrance in a mountain's foot*, a *Swamp
 pool* and a dungeon's *Collapsed hall*. A structure paints ground, places scenery, sets collision
 overrides (e.g. a walkable door) and places its objects (a shop's sign and barrel, a room's chest).
 Tiles it marks *clear* lose the map's scenery first, so no tree stands in a room.
@@ -548,6 +548,21 @@ aren't solid, but other characters keep off them. A ladder's top can lead onto a
 another map through a portal. The example's two watchtowers at the east gate are built this way
 (roof and front rail over everyone, the lookout deck walkable, the braces solid; the library has them as the
 structure *Lookout Tower*).
+
+## A mountain's foot and a mine mouth
+
+For the edge of a map where rock rises out of the forest the library has *Mine mouth in rock* (a
+3 by 2 tiles mass of rock with a one-tile opening in its south face: a dark tunnel going back into the rock
+behind a timber frame, rails running out of it, and a board on the rock west of it where a *Wall lantern* hangs
+when placed one tile west of the mouth's middle; the prop is solid, so the opening's two tiles are made walkable
+with collision overrides and the portal to the mine goes there), three *Mountain foot* pieces (low, middle,
+high: rock rising in ledges from a scree apron, steeper and darker toward its back; they are placed side by
+side and behind each other, with other offsets and flipped, so that the outline is never the same twice), a
+*Rail stub* (lying on the ground, ending broken), an *Ore cart* and the scatter set *Mountain foot bits*
+(stones, rubble and boulders for its base). The structure *Mine entrance in a mountain's foot* stamps them
+together with their ground and the lantern; the example's forest has it on its north edge (the mine's way in),
+reached by a track from the forest path. They are models made in Blender by `scripts/art/props/mountain_foot.py`,
+painted with the *Boulder*'s stone so that they sit with the boulders beside them. It is library content.
 
 ## Piers and bridges
 

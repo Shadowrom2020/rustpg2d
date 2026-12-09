@@ -308,8 +308,9 @@ fn signposts() {
     [
         #{ id: "square", name: text("Village square"), map: "village", x: 37.0, y: 17.0, arrive_at: "signpost_square", hours: 0 },
         #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", x: 46.0, y: 25.0, arrive_at: "signpost_whisperwood", hours: 2 },
-        #{ id: "mine", name: text("The old mine"), map: "forest", x: 49.0, y: 8.0, arrive_at: "signpost_mine", hours: 3 },
-        #{ id: "wilds", name: text("The Wilds"), map: "wilds", x: 510.0, y: 511.0, arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "mine", name: text("The old mine"), map: "forest", x: 33.0, y: 7.0, arrive_at: "signpost_mine", hours: 3 },
+        #{ id: "wilds", name: text("The Wilds"), map: "wilds", x: 5.0, y: 505.0, arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "wilds_camp", name: text("The Wilds, the old camp"), map: "wilds", x: 510.0, y: 511.0, arrive_at: "signpost_wilds_camp", hours: 6 },
     ]
 }
 

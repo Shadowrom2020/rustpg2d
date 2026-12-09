@@ -2439,8 +2439,6 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   detail stands still while its frames play (a detail picture doesn't move: 0.41.0's *Water*); the
   forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
   gaps filled, not made denser; plank floors are busier than before.
-- A spear held upright at rest (`rest_spear`) ends at the figure's knees, not on the ground: the
-  item's grip is a quarter of the way up its shaft and the fist is at the hip.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines).
 
@@ -2549,8 +2547,8 @@ and browser profile; the pictures and logs are not tracked):
   (`map.settings /lighting/mode Outdoor`) and the calendar plugin added (a project made with
   `project new` has neither, so it stays bright at every hour): all 27 draw, by day and at 23:00,
   at 0.6 to 0.7 ms a frame. At night the wall lantern lights its patch of grass; the candle ledge's
-  three candles stay grey and unlit (their flames show by day): its glow is not marked
-  (`mark_glow.py`), still open.
+  three candles stayed grey and unlit (its model had no flames at all): fixed afterwards
+  (`candle_flames.py`, the glow rule in `mark_glow.py`, a light of its own).
 - Model sheets of the troll, the ogre and the cow (`model_sheet`, release, GPU): all three load and
   play walk, idle, attack and hurt. None of them stands on a map of the example, so they were not
   seen in a running game.

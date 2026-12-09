@@ -59,6 +59,18 @@ own, both are released as 0.40.0.
 - **Applying the kit** (`scripts/art/kit/apply.py`) removes the kit's pieces the build no longer makes when
   nothing names them (the build-named outfits the per-head ones replaced).
 
+### Two weak spots
+- **A long weapon stands on the ground at rest:** a spear, glaive, halberd, lance or pike held upright out of a
+  fight (`rest_spear`, `walk_spear`) no longer hangs with its butt at the knees: the items' *Grip* sits near
+  the middle of the shaft (the spear's 26 to 44.5 of 93, the glaive's and halberd's 29 to 46, the lance's 25
+  to 53, the pike's 36 to 49), so with the fist at the hip the butt rests on the ground. The kit's clips are
+  unchanged. Library content (the example's spear, glaive and halberd the same).
+- **The candle ledge lights at dusk and night:** its model had candles without flames (the painted flames lay at
+  the texture's edge, shown by no triangle); `scripts/art/props/candle_flames.py` puts a small flame mesh over
+  each candle, which glows in its colour, the wax glows faintly warm (`mark_glow.py`'s new `--wax`, kept in its
+  table) and the prop lights its surroundings like the candle stand (a flickering light of radius 2.5). Library
+  content.
+
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw
   the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the

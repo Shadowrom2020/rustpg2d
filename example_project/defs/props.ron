@@ -8400,4 +8400,28 @@
         model: "ore_cart_3d",
         map_symbol: Furniture,
     ),
+    (
+        id: "wall_lantern",
+        name: "Wall lantern",
+        sprite: (
+            sheet: "wall_lantern_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        light: Some((
+            radius: 4.0,
+            color: (255, 226, 170),
+            intensity: 1.0,
+            flicker: false,
+        )),
+        snap: 32,
+        model: "wall_lantern_3d",
+        shadow: false,
+    ),
 ]

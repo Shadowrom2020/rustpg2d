@@ -49448,19 +49448,23 @@
         "model:mine_mouth_3d": (
             defs: [
                 8573556194821874674,
+                14476394254337448929,
             ],
             files: {
                 "models/mine_mouth_3d.glb": [
                     6011952557690565648,
+                    11839489257079844564,
                 ],
             },
         ),
         "model:mine_rails_3d": (
             defs: [
+                6998465509971592691,
                 16558294742405760055,
             ],
             files: {
                 "models/mine_rails_3d.glb": [
+                    9970602823542314725,
                     12681537217191879595,
                 ],
             },
@@ -49518,31 +49522,39 @@
         ),
         "model:mountain_foot_high_3d": (
             defs: [
+                10379291350569205642,
+                13574757562367194547,
                 16651976558966304061,
             ],
             files: {
                 "models/mountain_foot_high_3d.glb": [
+                    7076508010079707620,
                     8772837822646949935,
+                    11788391924131565062,
                 ],
             },
         ),
         "model:mountain_foot_low_3d": (
             defs: [
+                7426342570042036079,
                 12986333201546544952,
             ],
             files: {
                 "models/mountain_foot_low_3d.glb": [
                     2727324667085962258,
+                    14464071604645488554,
                 ],
             },
         ),
         "model:mountain_foot_mid_3d": (
             defs: [
+                9931218815628435181,
                 17115847266799781933,
             ],
             files: {
                 "models/mountain_foot_mid_3d.glb": [
                     10827694370451492410,
+                    15244481073895612968,
                 ],
             },
         ),
@@ -50653,9 +50665,11 @@
         "model:ore_cart_3d": (
             defs: [
                 4842943935268873358,
+                14199257887549437281,
             ],
             files: {
                 "models/ore_cart_3d.glb": [
+                    11260413327854711932,
                     16554687441675923147,
                 ],
             },
@@ -65257,19 +65271,23 @@
         "sheet:mine_mouth_picture": (
             defs: [
                 2333751547772572472,
+                13663066275525059519,
             ],
             files: {
                 "sprites/prop_pictures/mine_mouth.png": [
                     42695868889105260,
+                    16886792841803599478,
                 ],
             },
         ),
         "sheet:mine_rails_picture": (
             defs: [
                 1374498583882713318,
+                14898475751907375717,
             ],
             files: {
                 "sprites/prop_pictures/mine_rails.png": [
+                    7160636346081222874,
                     9540886180502980306,
                 ],
             },
@@ -65299,31 +65317,39 @@
         ),
         "sheet:mountain_foot_high_picture": (
             defs: [
+                11997660459677187244,
                 15602093197291302792,
+                17671082666191719299,
             ],
             files: {
                 "sprites/prop_pictures/mountain_foot_high.png": [
+                    4404495635154123301,
+                    11331590067762746877,
                     17300898207856066140,
                 ],
             },
         ),
         "sheet:mountain_foot_low_picture": (
             defs: [
+                3873700705418569684,
                 13806385940854617879,
             ],
             files: {
                 "sprites/prop_pictures/mountain_foot_low.png": [
                     5728989871512783780,
+                    8205610964217003200,
                 ],
             },
         ),
         "sheet:mountain_foot_mid_picture": (
             defs: [
                 4979838228397022115,
+                7467327435475121652,
             ],
             files: {
                 "sprites/prop_pictures/mountain_foot_mid.png": [
                     15489524736866797235,
+                    17145329477567590864,
                 ],
             },
         ),
@@ -65509,9 +65535,11 @@
         "sheet:ore_cart_picture": (
             defs: [
                 13596278575169880373,
+                15798551204357153008,
             ],
             files: {
                 "sprites/prop_pictures/ore_cart.png": [
+                    5438838771399071703,
                     16739403767621308599,
                 ],
             },
@@ -74940,6 +74968,7 @@
         ),
         "structure:mine_entrance_mountain_foot": (
             defs: [
+                7639993578669939265,
                 14430488099498549814,
             ],
         ),

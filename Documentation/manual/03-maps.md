@@ -552,16 +552,17 @@ structure *Lookout Tower*).
 ## A mountain's foot and a mine mouth
 
 For the edge of a map where rock rises out of the forest the library has *Mine mouth in rock* (a
-3 by 2 tiles block of dark rock with a one-tile arched opening in its south face and a timber frame; the
-prop is solid, so the opening's two tiles are made walkable with collision overrides and the portal to the
-mine goes there), three *Mountain foot* pieces (low, middle, high: a slope of rock, darker and steeper toward
-its top, torn at its ends; they are placed side by side and behind each other, with other offsets and flipped, so
-that the outline is never the same twice), a *Rail stub* (lying on the ground, ending broken), an *Ore cart*
-and the scatter set *Mountain foot bits* (stones, rubble and boulders for its base). The structure
-*Mine entrance in a mountain's foot* stamps them together with their ground; the example's forest has it
-on its north edge (the mine's way in), reached by a track from the forest path. They are models made by
-`scripts/art/props/mountain_foot.py` from voxels (the voxels show: they read as rock from the usual view, not
-close up). It is library content.
+3 by 2 tiles mass of rock with a one-tile opening in its south face: a dark tunnel going back into the rock
+behind a timber frame, rails running out of it, and a board on the rock west of it where a *Wall lantern* hangs
+when placed one tile west of the mouth's middle; the prop is solid, so the opening's two tiles are made walkable
+with collision overrides and the portal to the mine goes there), three *Mountain foot* pieces (low, middle,
+high: rock rising in ledges from a scree apron, steeper and darker toward its back; they are placed side by
+side and behind each other, with other offsets and flipped, so that the outline is never the same twice), a
+*Rail stub* (lying on the ground, ending broken), an *Ore cart* and the scatter set *Mountain foot bits*
+(stones, rubble and boulders for its base). The structure *Mine entrance in a mountain's foot* stamps them
+together with their ground and the lantern; the example's forest has it on its north edge (the mine's way in),
+reached by a track from the forest path. They are models made in Blender by `scripts/art/props/mountain_foot.py`,
+painted with the *Boulder*'s stone so that they sit with the boulders beside them. It is library content.
 
 ## Piers and bridges
 

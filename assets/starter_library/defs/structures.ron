@@ -49038,7 +49038,7 @@
             "small_rock",
             "mine_rails",
             "ore_cart",
-            "dungeon_torch",
+            "wall_lantern",
         ],
         decor: [
             (
@@ -49171,8 +49171,8 @@
             ),
             (
                 def: 9,
-                x: 144,
-                y: 224,
+                x: 176,
+                y: 192,
                 flip: false,
                 state: 0,
                 layer: Sorted,

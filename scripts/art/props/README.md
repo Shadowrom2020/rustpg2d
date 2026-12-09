@@ -15,12 +15,16 @@ and write the starter history.
   written with the figure kit's mesh writer (needs numpy). It also writes each look at dusk and at
   night (`window_<look>_dusk_3d.glb`, `…_night_3d.glb`: darker glass), the models of the props'
   *dusk* and *night* states, which follow the clock (`PropState.hours`).
-- `python3 scripts/art/props/mountain_foot.py OUT_DIR`: the 3D models of the mountain's foot and the old mine's
-  mouth (*Mine mouth in rock*, *Mountain foot (low / middle / high)*, *Rail stub*, *Ore cart*:
-  `mine_mouth_3d.glb`, `mountain_foot_{low,mid,high}_3d.glb`, `mine_rails_3d.glb`, `ore_cart_3d.glb`), voxels
-  of value-noise rock (a fixed seed) written with the figure kit's mesh writer (needs numpy); it writes
-  `report.json` with each model's height for its model definition. The pictures of the props are the
-  editor's `model_sheet` of each model, the background keyed out and halved.
+- `blender -b --factory-startup -P scripts/art/props/mountain_foot.py -- assets/starter_library OUT_DIR [MODEL...]`: the 3D
+  models of the mountain's foot and the old mine's mouth (*Mine mouth in rock*, *Mountain foot (low / middle / high)*,
+  *Rail stub*, *Ore cart*: `mine_mouth_3d.glb`, `mountain_foot_{low,mid,high}_3d.glb`, `mine_rails_3d.glb`,
+  `ore_cart_3d.glb`). The rock is a density field (a mass rising from a scree apron, jointed into blocks with ledges,
+  clefts and small overhangs; the mouth's tunnel cut into it) made a mesh by surface nets and reduced to a few thousand
+  triangles; it is painted by a bake in Cycles with the *Boulder*'s own texture (projected from three sides), moss,
+  forest floor and ambient occlusion, its normals bent toward the sky so the scene's sun lights every face alike. The
+  timber, rails and cart are boxes and cylinders painted the same way (the *Plank deck* material's wood). It writes
+  `report.json` with each model's height for its model definition. The pictures of the props are the editor's
+  `model_sheet` of each model, the background keyed out and halved.
 - `blender -b --factory-startup -P scripts/art/props/pier_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
   the pier and bridge kit (*Pier deck*, *Pier end*, *Pier ramp*, *Pier pile*, *Bollard*, *Pier railing*,
   *Plank bridge*, *Long plank bridge*: `pier_*_3d.glb`, `bridge_span_3d.glb`, `bridge_span_long_3d.glb`), boxes and posts in Blender on one wood texture

@@ -27,5 +27,5 @@ and write the starter history.
   their paintings (`sprites/painted/`): four upright half-cards of the painting round the axis, branch
   tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots
   as a crossed card. It writes `report.json` with each model's height for its model definition (named
-  after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). `oak_tree` and `big_oak`, named, build the
-  oak study (a crown of leaf clumps), which is not in the library.
+  after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). The oaks (`big_oak*`, `oak_tree*`, `autumn_oak`,
+  and their stumps) are built the same way, their crown as clumps of leaves cut from the painted crown; the dead oak stays a picture.

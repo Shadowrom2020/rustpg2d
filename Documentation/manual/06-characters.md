@@ -769,8 +769,8 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
 - **models** for men and women. The creator offers the race's models of the chosen sex with their
   colour features; without any, the project's playable models. Dragonborn men and women have
   models of their own (hers walks with a walk of its own), coloured by their **Draconic Ancestry** (the SRD's ten dragons: black, blue, brass, bronze,
-  copper, gold, green, red, silver, white): the scales in the dragon's colour, the clothes in a
-  darker tone of it. The SRD races without models of their own borrow the library's: halflings the
+  copper, gold, green, red, silver, white): the scales in the dragon's colour; the clothes keep
+  their own colour, chosen in the creator like anyone's. The SRD races without models of their own borrow the library's: halflings the
   hero / heroine and gnomes the dwarf models at size 0.75, half-orcs the orc models, half-elves the elf models, tieflings the hero / heroine with a red skin (*Colours*);
 - for **a player of this race**: **HP per level** (the hill dwarf's *Dwarven Toughness*: +1) and
   **proficiencies**:
@@ -814,8 +814,9 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
   **colour the model** (*Colours the model*): each option names colours for the colour features of
   the race's models. The creator then offers it on its first page, with the preview, and the
   features it colours get no row of their own. The dragonborn's *Draconic Ancestry* does this: red
-  scales and deep red clothes for a red dragon, gold for a gold one, and the same pick gives the
-  ancestry's damage resistance.
+  scales for a red dragon, gold for a gold one (the scales only: its options name the *skin*
+  feature, so the clothes keep their own row), and the same pick gives the ancestry's damage
+  resistance.
 
 The goblins, orcs and trolls are made of the same SRD fields: goblins are Small, quick (35 ft)
 and frail (+2 DEX, -2 CON), orcs strong (+2 STR, +2 CON), trolls slow (25 ft) and very tough

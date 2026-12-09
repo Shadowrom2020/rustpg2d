@@ -83,6 +83,11 @@ own, both are released as 0.40.0.
 - **`--lang` takes the engine's own languages:** `rustpg-game --lang ja` on a game that doesn't offer Japanese
   (the example offers English and German) started in English; now any language built into the engine is
   taken (the menus, windows and HUD in it, the content as written). An unknown code still falls back.
+- **A dragonborn's ancestry colours the scales only:** the ten *Draconic Ancestry* options named a colour for the
+  *clothing* feature too (a darker tone of the dragon's), so the pick recoloured the clothes and the creator
+  offered no clothes colour for a dragonborn; they name the *skin* only now (the engine's colour matching keeps
+  skin and cloth apart: a skin colour alone leaves the clothes as they are). Library content (the example the
+  same).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

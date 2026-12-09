@@ -26,6 +26,39 @@ own, both are released as 0.40.0.
   *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
   too (lava is not). Library content.
 
+### Interiors
+- **Four walls, low where they would hide the room** (the user's choice: walls always low, windows vanish, a 6 px
+  stub): a building's inside is a map lit **Indoors** (a new *Lighting* mode). Its walls make rooms (found when the
+  map is entered, again when its walls change); the near walls of a room (south, east, and inner walls with a room
+  behind them) are always drawn as a low course, what hangs on them isn't drawn, the far walls stand whole. The
+  editor's map view draws them the same; *Layers › Walls whole* stands them up to build them (`mapopt walls on`,
+  `walls=` in the map view's status).
+- **Light inside:** no sun; a dim fill of 16 % where nothing lights (the corners dark); daylight through the
+  windows by the hour (a prop's new *Lets in light*, `PropDef.window`): the room's fill, a band of sky light and a
+  patch of sunlight shaped like the window that moves with the hour, warm at dusk, dimmed by rain, nothing but a
+  hint of moon at night; lamps and fires as anywhere. With *Shadows* on (not in the web game) the nearest one or
+  two lamps or sunlit windows cast shadows (in halves of the sun's shadow map, which is free inside: two extra
+  shadow views at most, each a quarter of the sun's map). No rain falls inside; it is heard, softer.
+- **Doors as 3D models** that turn to fit a wall running either way (*Door*, *Front Door*: a frame filling the
+  wall's thickness and height, a leaf that swings open; `scripts/art/props/doors.py`), opened, closed and locked
+  as before; characters on their way open them.
+- **A house is left by its door:** a portal *left by its door* (`by_door`) doesn't move who walks onto it; using
+  the door standing in it (E in front, a right-click) does. The way-out door stands whole in its low wall.
+  Characters on their schedules still go out and in there.
+- **Content:** every interior of the example (tavern, its upper floor, smithy, shop, bakery, apothecary, chapel,
+  mill, farmhouse, house, stone house, Mira's home, Finn's and the crier's cottages) closed with four walls,
+  windows as the house shows outside, a lamp where a room had too little light, its floor running to its walls,
+  a front door to leave by, lit *Indoors*; the chapel one building with a door between its two rooms. The starter
+  library's room structures (`room_*`) the same; the windows let in light.
+- `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);
+  `light=Indoors`.
+- **Water:** `water=` and the reflections' pass only when water is in the picture (it was when water was near
+  but off screen).
+- **Breaking:** interiors look different: a map lit *Indoors* draws its near walls low and is lit by its windows
+  and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
+  *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
+  copies keep their pictures).
+
 ### The forest's ways out
 - **The wilds to the north-east, the mine in a mountain's foot** (the example's Whisperwood, *Example content*): a
   track leaves the forest path just east of the bridge and runs north to a fork with a sign (*Old mine, north.

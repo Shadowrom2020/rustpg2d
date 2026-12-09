@@ -1425,6 +1425,32 @@ The editor shows pictures of poses without copying them: `studio/src/thumbs.rs` 
 picture's wgpu texture with egui-wgpu (`register_native_texture`) and paints the pose's part of it
 (§5, *Pictures of assets*).
 
+**Interiors** (0.41). A map lit `LightMode::Indoors` is a building's inside. `rooms.rs` finds its
+rooms once (on entering, `Loaded.rooms`; the editor per drawn frame of an *Indoors* map) by a flood
+fill over the tiles: a wall piece (`rooms::is_wall`: a block at least 40 px high, or a door) stops
+the crossings between tile middles its footprint lies across; what reaches the map's edge is
+outside. A wall piece with a room north or west of it is a *near wall*: `Game::block_cuts` ORs it
+into the cut (the 6 px `iso::STUB`, doors `iso::DOORWAY`), so it is the same at every moment, and
+what stands on its face goes with it (`supports`); a door in a portal left by its door
+(`rooms::way_out`) is never cut. The light: no sun (`Sky.indoors`, the sun's strength 0), the
+ambient `lighting::INDOOR_FILL` (0.16), and `render/interior.rs` turns the windows (props with
+`PropDef.window`, their opening from the model's span, their inside from `Rooms::inward`) into
+per-room fills and floor patches (the sky's band; the sun's patch, the opening's corners carried
+along the sun's rays to the floor, stopped at the room's end) that `LightPass::draw_indoors`
+draws into the light map before the lamps. The scene's shader knows the 4 patches nearest the view
+and the 2 shadow casters (`Globals.indoor`, `patches`, `casters`, the block now 2048 bytes): its
+`lamps()` ratio lights surfaces by their side and drops a caster's share where its shadow map says
+the point is hidden. The casters are drawn into the two halves of the sun's shadow map, unused
+inside (`gfx::scene::ShadowView`: a viewport and globals of their own per view, in bind group 2
+as the sun's): a lamp by a perspective camera looking straight down from just over its top, a
+sunlit window by an orthographic one along the sun over its patch. Cost: at most two extra shadow
+views, each a quarter of the sun's map's texels, redrawn only when what they see moves (the
+redraw hash includes their matrices); none with shadows off and none on the web (no shadow map
+there). Levels stay maps of their own; the change fades 0.25 s out and 0.25 s in (`FADE_TIME`).
+The way out of a building is a door in its wall: `ZoneKind::Portal.by_door` isn't taken by walking
+onto it; `Game::use_door` on a door touching it leaves (`door_way_out`), and schedules keep using
+the zone's middle tile (`exit_to`).
+
 ## 5. The editor (`crates/editor-core`, `crates/studio`)
 
 **Three layers.** The engine holds the data, the game and the renderer. `crates/editor-core` is

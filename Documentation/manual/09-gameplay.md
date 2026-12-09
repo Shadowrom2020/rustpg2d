@@ -1340,7 +1340,10 @@ Props marked **Door** (a prop's form) open and close with E. A door with a lock 
 until it is opened with its key (kept, unless the lock uses it up) or picked
 ([Lockpicking](#lockpicking)); a picked door then opens and closes freely, and with the key closing it
 locks it again ("Locked with the Room Key."). Nobody can be shut in: a door doesn't close on the
-player or a character standing in it.
+player or a character standing in it. A house is left by its door (since 0.41): inside a building the way out is a
+door in its wall, and E in front of it (or a right-click on it) goes out, once it is unlocked; walking
+up to it no longer leaves. Outside, walking into a house's doorway still goes in, and one arrives
+inside in front of the door.
 
 Villagers walking their daily routes (and patrols, companions) open closed doors on their way
 and close them again a moment after passing; a locked door only for those who carry its key in

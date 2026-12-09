@@ -4016,6 +4016,12 @@
         triggers: [],
         container: None,
         lock: None,
+        light: Some((
+            radius: 2.5,
+            color: (255, 214, 150),
+            intensity: 0.7,
+            flicker: true,
+        )),
         low: true,
         snap: 32,
         model: "candle_ledge_3d",

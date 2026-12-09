@@ -351,11 +351,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -552,11 +547,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -2667,11 +2657,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -2952,11 +2937,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -3228,11 +3208,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -3443,11 +3418,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -3654,11 +3624,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -3936,11 +3901,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -4141,11 +4101,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -4532,11 +4487,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -4745,11 +4695,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -4956,11 +4901,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -5232,11 +5172,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -5514,11 +5449,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -5785,11 +5715,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -6067,11 +5992,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -6280,11 +6200,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -6490,11 +6405,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -6781,11 +6691,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -6992,11 +6897,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -11928,11 +11828,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -12139,11 +12034,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -12354,11 +12244,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -12567,11 +12452,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -12773,11 +12653,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -12986,11 +12861,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -13269,11 +13139,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -13481,11 +13346,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -13697,11 +13557,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -13911,11 +13766,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -14117,11 +13967,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -16659,11 +16504,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -16873,11 +16713,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -17079,11 +16914,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -17294,11 +17124,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -17500,11 +17325,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -17716,11 +17536,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -17924,11 +17739,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -18130,11 +17940,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -18346,11 +18151,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -18553,11 +18353,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -18763,11 +18558,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -18968,11 +18758,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -19350,11 +19135,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -19555,11 +19335,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -19771,11 +19546,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -19978,11 +19748,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -20192,11 +19957,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -20585,11 +20345,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -20797,11 +20552,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -21012,11 +20762,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -21213,11 +20958,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -28130,11 +27870,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -29355,11 +29090,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -32865,11 +32595,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -33135,11 +32860,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -33403,11 +33123,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",
@@ -33685,11 +33400,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -33956,11 +33666,6 @@
                 fps: 12.0,
             ),
             (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
-            ),
-            (
                 anim: "jump",
                 clip: "Jump_with_Arms_Open",
                 fps: 12.0,
@@ -34225,11 +33930,6 @@
                 anim: "die",
                 clip: "Dead",
                 fps: 12.0,
-            ),
-            (
-                anim: "sleep",
-                clip: "Lie_Down_Hands_Spread",
-                fps: 8.0,
             ),
             (
                 anim: "jump",

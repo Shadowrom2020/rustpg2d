@@ -64,7 +64,7 @@ def clips_of(sex, sneak="Sneaky_Walk"):
         "attack_unarmed": ("own", "Right_Jab_from_Guard", 12),
         "idle_1h": ("own", "Axe_Breathe_and_Look_Around", 8), "idle_2h": ("own", "Axe_Breathe_and_Look_Around", 8),
         "block_shield": ("own", "Sword_Parry_Backward", 12), "block_weapon": ("own", "Sword_Parry", 12), "block_2h": ("own", "Sword_Parry", 12),
-        "sneak": ("own", sneak, 12), "die": ("own", "Dead", 12), "sleep": ("own", "Lie_Down_Hands_Spread", 8),
+        "sneak": ("own", sneak, 12), "die": ("own", "Dead", 12),
         "jump": ("own", "Jump_with_Arms_Open", 12, None, False), "fish": ("own", "fish", 12),
         "chop": ("own", "Right_Hand_Sword_Slash", 12, FAST), "mine": ("own", "Heavy_Hammer_Swing", 12, LOW),
         "sit": ("own", "sit_straight", 8),
@@ -77,8 +77,9 @@ def clips_of(sex, sneak="Sneaky_Walk"):
 
 MAN = clips_of("m", sneak="Sneaky_Walk_inplace")
 WOMAN = clips_of("f")
-# Clips of the set no animation plays yet (kept in the clip file: a creator may map them).
-UNMAPPED = ("Sit_and_Drink",)
+# Clips of the set no animation plays yet (kept in the clip file: a creator may map them). Lie_Down_Hands_Spread lies on the floor
+# where the feet are: as `sleep` it put sleepers beside the bed; without a `sleep` clip the engine lays the standing pose on the mattress.
+UNMAPPED = ("Sit_and_Drink", "Lie_Down_Hands_Spread")
 
 HANDS = dict(knuckle=0.67, radius=0.155, curl=3.1, thumb=0.55, thumb_side=0.13)
 

@@ -248,7 +248,8 @@ DIR` takes them into the project an editor has open (the example, then the start
   `Archery_Shot`, `Right_Jab_from_Guard`, `mage_soell_cast_3`, `Axe_Breathe_and_Look_Around`, `Sword_Parry`, `Sword_Parry_Backward`,
   `sit_straight`, `Sit_and_Drink`, `Lie_Down_Hands_Spread`, `fish`, `Jump_with_Arms_Open` (`bodies.CLIP_SET`). What they play:
   `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing, the stance with a weapon drawn is
-  `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` is kept unmapped).
+  `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped: Meshy's lie-down lies on the floor
+  where the feet are, beside a bed, so a sleeper is laid on the mattress by the engine as before).
 - Then an entry in `bodies.py` (its file, the kit's height of that race and sex, the ids it replaces, the collar and cuff cuts and the
   fist, checked on a contact sheet: `cargo run -p rustpg-engine --example figure_sheet -- PROJECT JOBS`), `kit.MESH_BODIES`, and a build.
 

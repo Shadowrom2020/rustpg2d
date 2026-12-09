@@ -348,8 +348,50 @@ def rot(axis, a):
 
 # -- pictures --
 def colour_picture(body, size=1024):
+    """The base colour picture at `size`, the space between its UV islands filled with the islands' own colours (Meshy leaves it black:
+    the mipmaps would bleed the black into the islands' edges as dark seams at a distance; the engine's import mends the same)."""
     from PIL import Image
-    return Image.open(io.BytesIO(body.src.base_colour())).convert("RGB").resize((size, size), Image.LANCZOS)
+    img = Image.open(io.BytesIO(body.src.base_colour())).convert("RGB").resize((size, size), Image.LANCZOS)
+    return Image.fromarray(fill_between_islands(np.asarray(img), islands(body, size)))
+
+
+def islands(body, size, margin=2):
+    """Where the body's UV triangles lie on a `size` picture (with `margin` pixels round them): a boolean mask."""
+    from PIL import Image, ImageDraw
+    m = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(m)
+    for t in body.T:
+        d.polygon([(float(body.UV[k][0]) * size, float(body.UV[k][1]) * size) for k in t], fill=255, outline=255)
+    a = np.asarray(m) > 0
+    for _ in range(margin):
+        g = a.copy()
+        g[1:] |= a[:-1]
+        g[:-1] |= a[1:]
+        g[:, 1:] |= a[:, :-1]
+        g[:, :-1] |= a[:, 1:]
+        a = g
+    return a
+
+
+def fill_between_islands(rgb, keep):
+    """`rgb` with every pixel outside `keep` filled from the kept ones nearby (push-pull: masked averages down a pyramid of halves,
+    the holes of each level taken from the coarser one); the kept pixels unchanged."""
+    levels = [(rgb.astype(np.float64), keep.astype(np.float64))]
+    while min(levels[-1][1].shape) > 1:
+        c, w = levels[-1]
+        hh, ww = (c.shape[0] + 1) // 2 * 2, (c.shape[1] + 1) // 2 * 2
+        c = np.pad(c, ((0, hh - c.shape[0]), (0, ww - c.shape[1]), (0, 0)))
+        w = np.pad(w, ((0, hh - w.shape[0]), (0, ww - w.shape[1])))
+        cw = (c * w[..., None]).reshape(hh // 2, 2, ww // 2, 2, 3).sum((1, 3))
+        n = w.reshape(hh // 2, 2, ww // 2, 2).sum((1, 3))
+        levels.append((cw / np.maximum(n, 1e-9)[..., None], (n > 0).astype(np.float64)))
+    c = levels[-1][0]
+    for fine, w in reversed(levels[:-1]):
+        up = c.repeat(2, 0).repeat(2, 1)[: fine.shape[0], : fine.shape[1]]
+        c = np.where(w[..., None] > 0, fine, up)
+    out = c.round().clip(0, 255).astype(np.uint8)
+    out[keep] = rgb[keep]
+    return out
 
 
 def skin_mask(img, spec):

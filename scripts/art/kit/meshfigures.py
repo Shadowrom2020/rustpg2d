@@ -51,7 +51,10 @@ class Palette:
         from PIL import Image
         h, _ = strip_layout()
         out = Image.new("RGB", (TEX, h), (0, 0, 0))
-        out.paste(img.resize((TEX, h - STRIP), Image.LANCZOS), (0, 0))
+        pic = img.resize((TEX, h - STRIP), Image.LANCZOS)
+        out.paste(pic, (0, 0))
+        # (the strip past the swatches: the picture's bottom row carried down, not black, which the mipmaps would bleed)
+        out.paste(pic.crop((0, h - STRIP - 1, TEX, h - STRIP)).resize((TEX, STRIP)), (0, h - STRIP))
         for k, c in enumerate(self.colours):
             out.paste(Image.new("RGB", (STRIP, STRIP), c), (k * STRIP, h - STRIP))
         return out

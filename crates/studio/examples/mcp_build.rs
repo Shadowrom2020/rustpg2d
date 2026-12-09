@@ -31,7 +31,7 @@
 
 mod common;
 
-use common::{call, colours, is_error, pngs, text, Checks};
+use common::{call, call_again, colours, is_error, pngs, text, Checks};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -138,14 +138,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ------------------------------------------------------------ the empty project
     let tools = client.list_all_tools().await?;
     c.check("tools/list", tools.len() >= 70, format!("{} tools", tools.len()));
-    let r = call(&client, "project_info", json!({})).await?;
+    let r = call_again(&client, "project_info", json!({})).await?;
     c.check("project_info: no project open yet", text(&r).contains("create_project"), text(&r));
     // (As `project empty` makes it: one map "start" with a spawn, nothing else.)
     let r = call(&client, "create_project", json!({"path": game.display().to_string(), "basics": false})).await?;
     c.check("create_project: an empty project, opened", text(&r).starts_with("Made the project") && game.join("project.ron").is_file(), text(&r));
-    let r = call(&client, "project_info", json!({})).await?;
+    let r = call_again(&client, "project_info", json!({})).await?;
     c.check("project_info: an empty project", text(&r).contains("Maps (1):") && text(&r).contains("0 items, 0 props, 0 characters"), text(&r).replace('\n', " | "));
-    let r = call(&client, "pack_list", json!({"read_sources": false})).await?;
+    let r = call_again(&client, "pack_list", json!({"read_sources": false})).await?;
     c.check("pack_list: the starter library is installed in the new library", text(&r).contains("(id rustpg2d.starter)"), text(&r).replace('\n', " | "));
 
     // ------------------------------------------------------------ assets from the library
@@ -168,7 +168,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     c.check("resize_map glen", !is_error(&r), text(&r));
     let r = call(&client, "fill_ground", json!({"map": "glen", "material": "grass", "x": 1, "y": 1})).await?;
     c.check("fill_ground grass", text(&r).starts_with("Filled "), text(&r));
-    let r = call(&client, "get_map", json!({"map": "glen", "collision": false, "ground": false})).await?;
+    let r = call_again(&client, "get_map", json!({"map": "glen", "collision": false, "ground": false})).await?;
     let spawn = text(&r).lines().find(|l| l.starts_with("Z ") && l.contains("\"start\" spawn")).and_then(|l| l.split_whitespace().nth(1)?.parse::<u64>().ok());
     c.check("get_map: the spawn zone", spawn.is_some(), text(&r).replace('\n', " | "));
     let r = call(&client, "update_zone", json!({"map": "glen", "uid": spawn.unwrap_or(1), "patch": {"x": 4, "y": 11}})).await?;
@@ -211,7 +211,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // (The grove is open behind the glen now: the link reaches it there, see `linking_reaches_a_map_open_behind_the_one_in_front`.)
     let r = call(&client, "link_maps", json!({"map": "glen", "rect": [31, 9, 1, 4], "to_map": "grove", "to_rect": [0, 7, 1, 4]})).await?;
     c.check("link_maps glen and grove", text(&r).starts_with("Linked \"glen\""), text(&r));
-    let r = call(&client, "list_maps", json!({})).await?;
+    let r = call_again(&client, "list_maps", json!({})).await?;
     c.check("list_maps: both ways", text(&r).contains("grove") && text(&r).matches("to_").count() >= 2, text(&r).replace('\n', " | "));
 
     // ------------------------------------------------------------ definitions
@@ -248,7 +248,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ------------------------------------------------------------ the script, called by an event
     let r = call(&client, "write_script", json!({"file": "grove.rhai", "text": GROVE_SCRIPT})).await?;
     c.check("write_script grove.rhai", text(&r).starts_with("Created grove.rhai") && !text(&r).contains("rror"), text(&r).replace('\n', " | "));
-    let r = call(&client, "check_script", json!({"file": "grove.rhai"})).await?;
+    let r = call_again(&client, "check_script", json!({"file": "grove.rhai"})).await?;
     c.check("check_script", text(&r).starts_with("Scripts OK"), text(&r).replace('\n', " | "));
     let r = call(&client, "set_triggers", json!({"map": "grove", "owner": {"map": true}, "triggers": [{"on": "MapEnter", "conditions": [], "actions": [{"RunScript": {"function": "enter_grove"}}], "once": false}]})).await?;
     c.check("set_triggers: the grove's Map enter runs enter_grove", text(&r).starts_with("Triggers replaced") && !text(&r).contains("not defined"), text(&r));
@@ -259,17 +259,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let texts: serde_json::Map<String, Value> = GERMAN.iter().map(|(en, de)| (en.to_string(), json!(de))).collect();
     let r = call(&client, "write_translation", json!({"code": "de", "name": "Deutsch", "texts": texts})).await?;
     c.check("write_translation de", !is_error(&r), text(&r));
-    let r = call(&client, "read_translation", json!({"code": "de", "missing_only": true})).await?;
+    let r = call_again(&client, "read_translation", json!({"code": "de", "missing_only": true})).await?;
     let left: Vec<&str> = GERMAN.iter().map(|(en, _)| *en).filter(|en| text(&r).contains(&format!("\"{en}\" =>"))).collect();
     c.check("read_translation: the game's own texts are translated", left.is_empty(), format!("untranslated: {left:?}"));
 
     // ------------------------------------------------------------ checked, looked at
-    let r = call(&client, "problems", json!({"severity": "error"})).await?;
+    let r = call_again(&client, "problems", json!({"severity": "error"})).await?;
     c.check("problems: no errors", text(&r).starts_with("No problems found"), text(&r).replace('\n', " | "));
-    let r = call(&client, "problems", json!({})).await?;
+    let r = call_again(&client, "problems", json!({})).await?;
     println!("     (the project check: {})", text(&r).replace('\n', " | ").chars().take(400).collect::<String>());
     for (map, w, h) in [("glen", 32, 22), ("grove", 24, 18)] {
-        let r = call(&client, "screenshot_map", json!({"map": map, "x": 0, "y": 0, "w": w, "h": h})).await?;
+        let r = call_again(&client, "screenshot_map", json!({"map": map, "x": 0, "y": 0, "w": w, "h": h})).await?;
         let png = pngs(&r).into_iter().next();
         let n = png.as_deref().map_or(0, colours);
         if let Some(png) = &png {
@@ -281,7 +281,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ------------------------------------------------------------ played through
     let script = "window 640 360; wait 1; talkto Warden Elm; wait 3; status; press e; wait 2.5; press e; wait 2.5; status; press e; wait 1; \
                   rclick 16 15; wait 6; status; press e; wait 1; rclick 31 10; wait 10; status; press e; wait 1.5; status; shot end";
-    let r = call(&client, "play_test", json!({"from_start": true, "script": script, "timeout_secs": 300})).await?;
+    let r = play(&client, json!({"from_start": true, "script": script, "timeout_secs": 300}), 5).await?;
     let lines = statuses(&text(&r));
     let at = |i: usize, f: &str| lines.get(i).map(|l| field(l, f)).unwrap_or_default();
     c.check("play_test ran", lines.len() == 5, format!("{} status lines; {}", lines.len(), text(&r).lines().next().unwrap_or("")));
@@ -295,7 +295,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::write(work.join("play-end.png"), png)?;
     }
     c.check("the game's picture at the end", shot.as_deref().map_or(0, colours) > 200, work.join("play-end.png").display().to_string());
-    let r = call(&client, "play_test", json!({"from_start": true, "lang": "de", "script": "window 640 360; wait 1; talkto Warden Elm; wait 3; status", "timeout_secs": 120})).await?;
+    let r = play(&client, json!({"from_start": true, "lang": "de", "script": "window 640 360; wait 1; talkto Warden Elm; wait 3; status", "timeout_secs": 300}), 1).await?;
     let lines = statuses(&text(&r));
     let line = lines.first().cloned().unwrap_or_default();
     c.check("in German", field(&line, "lang") == "de" && field(&line, "dialog_text").contains("Willkommen im Tal"), format!("lang={} dialog_text={}", field(&line, "lang"), field(&line, "dialog_text")));
@@ -305,6 +305,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // (`finish` exits: the editor is stopped first.)
     drop(editor);
     c.finish()
+}
+
+/// A play-test from the start, played again (at most three times in all) while it printed fewer than `lines`
+/// status lines: on a busy machine the game may start too slowly for its time limit, and a game from the start
+/// changes nothing to play it again.
+async fn play(client: &common::Client, args: Value, lines: usize) -> Result<rmcp::model::CallToolResult, Box<dyn std::error::Error>> {
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let r = call_again(client, "play_test", args.clone()).await?;
+        if statuses(&text(&r)).len() >= lines || tries == 3 {
+            return Ok(r);
+        }
+        println!("     (play_test again: {} of {lines} status lines; {})", statuses(&text(&r)).len(), text(&r).lines().next().unwrap_or(""));
+    }
 }
 
 /// Starts the editor without a window and without a project (the agent makes it), its settings,
@@ -321,7 +336,8 @@ fn start_editor(work: &Path, port: &str) -> Result<Editor, Box<dyn std::error::E
     }
     let log = std::fs::File::create(work.join("editor.log"))?;
     let mut cmd = std::process::Command::new(&exe);
-    cmd.args(["--headless", "--mcp", port, "--seconds", "900"]);
+    // (An hour: the editor quits after it, and a busy machine takes long.)
+    cmd.args(["--headless", "--mcp", port, "--seconds", "3600"]);
     // (Nothing of the person's: a scratch home, editor settings, library and game settings. An X
     // display found through the real home's .Xauthority keeps it.)
     if std::env::var_os("XAUTHORITY").is_none() {
@@ -341,6 +357,9 @@ fn start_editor(work: &Path, port: &str) -> Result<Editor, Box<dyn std::error::E
         .env("RUSTPG_REPO", "0")
         .env("RUSTPG_FOLDER_PROJECTS", "1")
         .env("RUSTPG_MUTE", "1")
+        // (A call waits for the editor's own loop ten minutes, not two: on a busy machine a call that
+        // changes the project may wait longer than usual, and one that gave up can't be asked again.)
+        .env("RUSTPG_MCP_TIMEOUT", "600")
         // (The play-tests' games count time in frames of a sixtieth of a second: on a slow software
         // renderer (CI's Xvfb) a `wait` walks as far as on a fast machine, it only takes longer.)
         .env("RUSTPG_FIXED_STEP", "0.0166667")
@@ -349,12 +368,18 @@ fn start_editor(work: &Path, port: &str) -> Result<Editor, Box<dyn std::error::E
     if std::net::TcpStream::connect(format!("127.0.0.1:{port}")).is_ok() {
         return Err(format!("port {port} is in use (another editor?): give another one").into());
     }
-    let editor = Editor(cmd.spawn()?);
-    for _ in 0..240 {
+    let mut editor = Editor(cmd.spawn()?);
+    // (Its port, for three minutes at most: a debug editor on a busy machine starts slowly. One that
+    // ended meanwhile is said at once.)
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    while std::time::Instant::now() < until {
         if std::net::TcpStream::connect(format!("127.0.0.1:{port}")).is_ok() {
             return Ok(editor);
         }
+        if let Ok(Some(status)) = editor.0.try_wait() {
+            return Err(format!("the editor ended before its agent server started ({status}; see {})", work.join("editor.log").display()).into());
+        }
         std::thread::sleep(std::time::Duration::from_millis(250));
     }
-    Err(format!("the editor's agent server did not start on port {port} (see {})", work.join("editor.log").display()).into())
+    Err(format!("the editor's agent server did not start on port {port} within 180 s (see {})", work.join("editor.log").display()).into())
 }

@@ -38,7 +38,7 @@ The starter library's and the example's **people** are figures built by script (
 voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
 limbs, hands and faces and their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
-townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
+townspeople, guards, bandits, goblins, the ogre and skeletons (the troll is a textured model of its own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
 modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures, their
 pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
@@ -579,7 +579,7 @@ the player:
 - They fight beside the player in [turn-based fights](09-gameplay.md#health-and-combat): the player
   plays their turns, or the AI when it was told so; they regain HP slowly when nothing hunts them.
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
-- **Orders** (G): *I command* (the default: the player plays its turns in fights), *AI
+- **Orders** (B): *I command* (the default: the player plays its turns in fights), *AI
   fights* (the AI plays them), *Stay here* (wait on the spot, back at the post after a fight),
   *Follow me* and *Gear…*. The *Companion order* action and `order(name, …)` also know *passive*
   (an AI-played companion only dodges in fights).

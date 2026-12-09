@@ -556,6 +556,17 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     and the troll seen in the mine, by night and under a fight's tile marks; the forest read
     again with the slimmer oaks; the wall block's three painted variants. Judged on pictures
     before and after, by the user where the look changes.
+    *Built, waiting for the user's look* (`feature/weak-spots-painted`): the engine part was there
+    already (`MaterialDef::second_texture` / `detail`, 0.40's shore fade work): the `_b` variants
+    of the soft natural ground are second textures (floors along the cells keep one: their boards
+    would show twice), the liquids' ripple maps detail pictures three or four tiles across; the
+    water lighter (gamma 0.8) with sage shallows (two looks made: A taken, B paler and sandier);
+    the chapel's window picture brighter in its glass and its window models glowing in their
+    colours (`mark_glow.py --stained`; a stronger B made); a third picture for the thin panels and
+    the grey stone wall (`*_c` props, about one in five placed); six trees in the forest's four
+    gaps (it reads as an open woodland: said in *Known gaps*); the forest's bridge reads apart
+    since 0.39's 3D bridge (nothing changed); frame times the same within this machine's noise.
+    The sheets: `target/weak-spots-painted/page.html` (not tracked).
   - **The bestiary's ink sketches:** faces lined, tiny creatures larger in the frame, the striped
     textures without colour stripes (after *Better heads*, which changes the faces).
   - **The props the 3D work left:** trees, the herb bush, reeds and tumbleweed stay pictures
@@ -598,6 +609,18 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   **Engine.** Each group's Rust changes said to the user in a short plan before they are made
   (CLAUDE.md, *Content first*). `MaterialDef` gains its second texture and detail map (new
   fields with serde defaults, their section in `schema.rs`); no other format change expected.
+  **Approved (the user, 2026-12-08: "also tackle the weak spots", "yes to all"):** a material's second
+  texture and detail map (`MaterialDef`, the ground shader); flat-lying props drawn from a model (the
+  Flat layer of `render/scene3d.rs`); the buildings' textures made on the loading thread; *Orders
+  (companions)* moved from G to O by default; the Japanese Controls row *Interact / confirm*; the web
+  runner exiting on `quit` when headless; the play test `world_paths` extended (test code); `mcp_build`
+  waiting and retrying under load. Order: the content groups first (the painted world, the props the 3D
+  work left, the runs never made), the bestiary's sketches, the spear and the software renderers' speed
+  after the low-poly bodies are applied.
+  Added with the user's word on 2026-12-08 ("1. Fix it 2. Fix that too 3. do it"): the flaky play test
+  `shots::a_shot_turned_by_shield_flies_past` made deterministic; the autoplay console's `place` finding a
+  character by its definition's id; the editor's `kit_build` tool no longer breaking off after five minutes
+  (and `apply.py` saying so plainly on an empty reply).
 
   **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
   HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*

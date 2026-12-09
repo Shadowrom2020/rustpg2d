@@ -28,7 +28,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | M | The map screen |
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
-| G | Companion orders (with companions along; also the action bar's *Party*) |
+| B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
@@ -241,7 +241,7 @@ The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) 
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice
 twice).
 
-**Companions handed to the AI** (orders menu, G: *AI fights*) fight on their own: they heal a
+**Companions handed to the AI** (orders menu, B: *AI fights*) fight on their own: they heal a
 badly hurt friend, cast their spells, step away from enemies to shoot and attack. Enemies do the
 same: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
 

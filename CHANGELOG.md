@@ -111,6 +111,16 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Companion orders on B:** the companions' orders menu opens with B by default (it was G, which is also
+  *Drop item* in the inventory, so the Controls page showed G twice; O, the first choice, is the *Quest
+  glance* plugin's key). A key the player bound in Options stays as it is.
+- **The Japanese Controls rows read evenly:** *Interact / confirm* showed as 「調べる /決定」 (the half-width
+  slash between spaces drawn lopsided among Japanese characters); it and the rows *Back / close*,
+  *Sneak (on / off)* and *Minimap (show / hide)* take the full-width slash 「調べる／決定」, as the
+  file's other Japanese texts do.
+- **`place` finds a character by its definition:** `place("giant-rat", 12, 8)` (a script's, the
+  developer console's) puts the first character of that definition on the map there when none is
+  named so, as a spawner's characters and others placed without a name are.
 - **Mouse and keyboard only:** games made with R(ust)PG2D are played with the mouse and the
   keyboard, as the computer role-playing games the engine is made for (the user's decision of
   2026-12-01); controllers, consoles and the Steam Deck are not supported. Every piece of gamepad
@@ -364,6 +374,17 @@ own, both are released as 0.40.0.
   agent got *did not answer within 120 s*.
 
 ### Example
+- **The painted world mended:** the ground's painted variants are used: dirt, cobblestone, the
+  forest floor, leaf litter, tall and flower grass, snow and the cave floor mix a second painted
+  picture of themselves in soft patches (the look study's `_b` pictures, those darker than their
+  first picture coloured to match it), so a wide field no longer shows its repeat; the water has its
+  ripple map close up (a detail picture three tiles across), is lighter (open water, and the lake of
+  the mine's depths no longer nearly black) and its shallows turn sage (122, 150, 128) instead of
+  teal; the chapel's stained-glass windows light in their colours at night (their glass lighter and
+  more saturated) and inside glow in them (most by day, a little at night); the plaster, timber
+  frame and grey stone panels of the interiors and the village's east wall show three pictures
+  instead of two (about one panel in five takes the third); the forest's four thin spots outside
+  its paths and clearings have six more trees.
 - **A pier and bridges built in 3D:** the harbour's pier stands on piles 12 px over the water, a ramp
   up from the quay, an end railing, a lamp on it, three bollards in the water beside it (the old
   posts, keeping their ids) and the boat moored there; the forest's bridge over the brook and the
@@ -436,6 +457,18 @@ own, both are released as 0.40.0.
   the water.
 
 ### Starter library
+- **The painted variants and the ripples in use:** the natural ground materials have their painted
+  variant as second texture (mud too), the liquids their ripple maps as a detail picture laid small
+  (water, swamp water, the waterfall pool, lava; dungeon water and the canal the water's); the water
+  is lighter with sage shallows; new props `plaster_panel_thin_c`, `plaster_panel_thin_side_c`,
+  `grey_stone_wall_thin_c`, `grey_stone_wall_thin_side_c`, `timber_frame_thin_c`,
+  `timber_frame_thin_side_c` and `grey_stone_wall_c` (the panels' third pictures); the stained-glass
+  window's models glow in the glass's colours (`mark_glow.py --stained`) and the chapel's window
+  picture is lighter. The library grows by about 12 MB, the example by 11 MB (the variants are 1024 px pictures).
+- **The giant rat and the troll can be seen:** the textures of the giant rat and of Grumbold's troll (`demo_rat`, `demo_troll`) are lighter, with a lighter belly and a lighter rim along the back, so they show in the mine, at night and under a fight's tile marks; the kit troll's skin colour (`troll`, also the ogre) is a lighter grey-green.
+- **A new troll:** the troll (`troll`: the characters `troll` and `cave_troll`, the troll race's body) is a textured 3D model of its own (24,307 triangles, textures kept as supplied, 2048 px down to the engine's 1024 on import; its idle, walk, attack, hurt, die and sit are its own clips, the other animations the kit's shared clips) instead of the kit's figure. The kit's figure goes on as the **ogre** (`ogre`, file `models/ogre.glb`, the kit's `ogre` head; the ogre, Hezrou, Nalfeshnee and the ogre zombie use it) with a warmer, ochre skin colour; the `troll` model has no *skin* colour feature any more. Library content.
+- **A new ogre:** the ogre (`ogre`, the character `ogre`) is a textured 3D model too (13,000 triangles, its textures kept as supplied: 4096 / 4096 / 2048 px down to the engine's 1024 on import, 50 MB down to 6 MB; own clips like the troll's, and it plays the troll's `Hit_Reaction_1` and `Stand_Up4` as shared clips). The kit's figure that was the ogre goes on as the model `brute` (the kit's `brute` head: Hezrou, Nalfeshnee and the ogre zombie use it), so the ochre colour of the ogre above now belongs to it. Library content.
+- **A new cow:** the cow (`cow`) is a textured 3D model (15,521 triangles, its texture kept as supplied, 2048 px down to the engine's 1024 on import; its idle is `cattle_idle01`, its walk `cattle_Fwalk` (the head-down walk), its death `cattle_dead`; it has no attack or hurt clip: cows can't be fought). The kit's sculpt of the old cow goes on as `models/bull.glb` for the Gorgon only. Library content.
 - **German for every asset:** the starter library has `lang/de.ron` (3209 texts: the items, spells,
   classes, characters, props and every other asset's), and offers German in its `project.ron`; its assets
   bring their German into a German project.
@@ -499,6 +532,24 @@ own, both are released as 0.40.0.
   The starter library's pack id stays `rustpg2d.starter` (it is stored in libraries).
 
 ### Development
+- **The web game ends on the autoplay's `quit`:** it finishes its saves, prints `[autoplay] quit` to the
+  browser's console, stops its loop and closes its window where the browser lets a page do that;
+  `package-smoke.sh`'s web check waits for that line.
+- **`mcp_build` holds out on a busy machine:** it waits for the editor's port three minutes (and says
+  at once when the editor ended), connects again while the server doesn't answer, asks the tools that
+  change nothing again when the editor was too busy, plays a play-test from the start again when it
+  printed too few status lines, gives the editor's calls ten minutes (`RUSTPG_MCP_TIMEOUT`) and the
+  editor an hour; the smoke run gives it 15 minutes.
+- **Long agent calls keep their session:** the agent server's sessions ended after five minutes without
+  a message, also while a call of theirs still ran, so `kit_build` broke off after about five minutes
+  with an empty reply (and a play-test of 300 s was at the edge). A session now lives as long as the
+  kit's build may take and ten minutes more. `scripts/art/kit/apply.py` says plainly when a reply is
+  empty or cut off (wait for the build, then run again with `--no-build`) instead of failing on JSON.
+- **A play test no longer flaky:** `shots::a_shot_turned_by_shield_flies_past` rolled its fight's start
+  with the clock's dice and on some starts the mage felled the hero before Shield came up; the
+  start is seeded now.
+- **The world map's paths, one more:** the play test `world_paths` plays a route event by plain chance
+  (50 %, seeded) that runs a common event alone: not on a seed that rolls none, once on one that does.
 - **The tests' temporary homes are swept:** a test binary removes the homes of test runs that
   ended (`rustpg2d-under-test-PID` in the temp folder, about 240 MB when a library was installed
   in one) when it makes its own; nothing removed them before, and a day of test runs filled a

@@ -2436,17 +2436,13 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   them shows the other's forms of the shared characters (the built-in fonts pick by language).
 - What the ten tasks (§5) left long: a house's inside (an interior map, its portals and
   furniture) wasn't counted; a translation is typed text by text.
-- The world's painted art (0.37; placeholders aside): the ground's `_b` anti-tiling variants and
-  the water's ripple maps are unused (no material field takes a second texture or a detail map); a
-  wall block's three painted variants are one per prop (a prop has one picture); the stained-glass
-  window's glass is dark and barely lights at night (`building::lit_picture` finds 1 % of it
-  coloured enough), so the chapel's windows lost their colour; the slimmer oaks make the forest
-  read thinner; the forest's plank bridge is close in tone to the dark path; open water is dark and
-  calm, nearly black in the mine's depths, and the water rim's shallows tint teal; plank floors are
-  busier than before.
-- The demo figures: the dark rat and troll are hard to see in the dark mine, under a fight's tile
-  marks and at night (the guard holds his spear upright at rest since 0.38: `rest_spear`, made on
-  his own skeleton by `clips.py held`; the villager and the troll have no carry clips).
+- The world's painted art (0.37; placeholders aside; looked at again in 0.40's *The weak spots that
+  remain*, the variants, ripples, water, glass, panels and the forest's gaps mended there): the
+  floors laid along the cells (planks, tiles, the forge's flagstones) keep one picture, their `_b`
+  variants unused (blended in patches their boards and joints would show twice); the water's ripple
+  detail stands still while its frames play (a detail picture doesn't move: 0.41.0's *Water*); the
+  forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
+  gaps filled, not made denser; plank floors are busier than before.
 - A spear held upright at rest (`rest_spear`) ends at the figure's knees, not on the ground: the
   item's grip is a quarter of the way up its shaft and the fist is at the hip.
 - A dark tree faded to 35 % over grass
@@ -2465,8 +2461,8 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   well as cards); dune grass lies flat. The trees wait for a pilot and a measure of the wilds'
   60,000 on the card and on lavapipe (ROADMAP, 0.40.0's *The weak spots that remain*).
 - The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
-  thresholds chosen per model by eye (`MARKED`: a warm or a cool rule, `--green` for flames by
-  brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
+  thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
+  flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
   glows only if its glTF says so.
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its

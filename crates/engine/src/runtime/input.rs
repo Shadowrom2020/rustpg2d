@@ -526,7 +526,8 @@ impl Act {
             Act::QuickSave => &[K::F5],
             Act::QuickLoad => &[K::F9],
             Act::Debug => &[K::F3],
-            Act::Command => &[K::G],
+            // B (the band), not G: G is *Drop item* in the inventory, and O the *Quest glance* plugin's key (0.40).
+            Act::Command => &[K::B],
         }
     }
 }
@@ -908,6 +909,10 @@ mod tests {
         assert!(Act::from_id("minimap").is_none() && Act::ALL.iter().all(|a| !a.default_keys().contains(&KeyCode::N)));
         assert_eq!(Act::Attack.default_keys(), &[KeyCode::X]);
         assert_eq!(Act::Character.default_keys(), &[KeyCode::C, KeyCode::I]);
+        // The companions' orders are B (0.40): G is *Drop item*, O the *Quest glance* plugin's key, and the Controls
+        // page showed G twice. No other action has B.
+        assert_eq!((Act::Command.default_keys(), Act::Drop.default_keys()), (&[KeyCode::B][..], &[KeyCode::G][..]));
+        assert!(Act::ALL.iter().filter(|a| **a != Act::Command).all(|a| !a.default_keys().contains(&KeyCode::B) && !a.default_keys().contains(&KeyCode::O)));
         assert!(Act::QUICK.iter().enumerate().all(|(k, a)| a.default_keys().len() == 1 && key_from_name(&(k + 1).to_string()) == Some(a.default_keys()[0])));
         // Every action but *Previous tab* (Tab goes round; players may give it a key) has a key.
         for a in Act::ALL.into_iter().filter(|a| *a != Act::PrevTab) {

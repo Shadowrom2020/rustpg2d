@@ -41,6 +41,7 @@
         priority: 15,
         walk: Walk,
         step: "step_grass",
+        second_texture: "materials/painted/forest_floor_b.png",
     ),
     (
         id: "dirt",
@@ -53,6 +54,9 @@
         walk: Walk,
         step: "step_dirt",
         map_kind: Road,
+        second_texture: "materials/painted/dirt_b.png",
+        patch_size: 6.0,
+        second_share: 0.45,
         detail: "materials/painted/ground_detail.png",
         detail_size: 20.0,
     ),
@@ -95,6 +99,7 @@
         priority: 45,
         walk: Walk,
         step: "step_snow",
+        second_texture: "materials/painted/snow_b.png",
     ),
     (
         id: "cobblestone",
@@ -107,6 +112,9 @@
         walk: Walk,
         step: "step_stone",
         map_kind: Paving,
+        second_texture: "materials/painted/cobblestone_b.png",
+        patch_size: 7.0,
+        second_share: 0.45,
     ),
     (
         id: "flagstones",
@@ -190,8 +198,10 @@
         walk: Low,
         frames: 4,
         fps: 3.0,
+        detail: "materials/painted/water_ripples.png",
+        detail_size: 3.0,
         shore: Some((
-            color: (96, 152, 150),
+            color: (122, 150, 128),
             width: 2.0,
             strength: 0.45,
         )),
@@ -217,6 +227,7 @@
         priority: 22,
         walk: Walk,
         step: "step_stone",
+        second_texture: "materials/painted/cave_floor_b.png",
     ),
     (
         id: "forest_path",
@@ -269,6 +280,7 @@
         priority: 10,
         walk: Walk,
         step: "step_grass",
+        second_texture: "materials/painted/tall_grass_b.png",
     ),
     (
         id: "plank_deck",
@@ -329,6 +341,7 @@
         priority: 10,
         walk: Walk,
         step: "step_grass",
+        second_texture: "materials/painted/flower_grass_b.png",
     ),
     (
         id: "dirt_mound",
@@ -387,6 +400,7 @@
         walk: Walk,
         step: "step_grass",
         map_kind: Plain,
+        second_texture: "materials/painted/leaf_litter_b.png",
     ),
     (
         id: "forge_flagstones",

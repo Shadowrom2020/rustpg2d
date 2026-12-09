@@ -22,6 +22,7 @@ mod bad_data;
 mod barks;
 mod bestiary;
 mod click_walk;
+mod console_place;
 mod corpses;
 mod counters;
 mod cover;

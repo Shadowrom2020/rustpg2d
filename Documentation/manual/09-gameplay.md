@@ -185,7 +185,7 @@ round ([Time of day](#time-of-day)).
   it can see it (the move overlay leaves those tiles out), and its disadvantage counts only then; a
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
   (incapacitated, stunned, paralyzed, unconscious) loses its concentration.
-- **The party:** the player plays the hero's and every companion's turns. The orders menu (G)
+- **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
   hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
   that aren't companions (the guards) always fight on their own.
 - **The AI** goes for the nearest foe it can reach (those with Multiattack for the most hurt),
@@ -1278,7 +1278,7 @@ itself again (the rest of the damage carried over) and the spell ends.
 
 **Summons** (a spell part *Summon*: a character and how many): the creatures appear at the aimed
 tile, or next to the caster, on its side. The party's are companions the AI plays (the orders
-menu, G, works; their HUD rows show), joining a fight at once with their own initiative; a foe's
+menu, B, works; their HUD rows show), joining a fight at once with their own initiative; a foe's
 fight for it. They stay for the spell's duration or while it is concentrated on, an instantaneous
 spell's until they drop to 0 hit points (they vanish, nothing is left) or the hero leaves the map;
 they aren't saved. A caster who casts the spell again replaces the creatures of the earlier casting

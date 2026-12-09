@@ -797,7 +797,7 @@ pub struct Game {
     /// Placed entities of other maps read from disk for companions (`placed_instance`), once
     /// per game: map files don't change while it runs.
     placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
-    /// The open companion orders menu (G).
+    /// The open companion orders menu (B).
     order_menu: Option<orders::OrderMenu>,
     /// The action bar outside fights: its focus and open list (`actionbar.rs`).
     bar: actionbar::ActionBar,
@@ -2825,7 +2825,7 @@ impl Game {
         if self.update_heal_pick() {
             return;
         }
-        // So does the companions' orders menu (G).
+        // So does the companions' orders menu (B).
         if self.update_order_menu() {
             return;
         }
@@ -2962,7 +2962,7 @@ impl Game {
             self.start_photo();
             return;
         }
-        // G: the companions' orders (only while nothing else is open).
+        // B: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
         // A click on a companion's HUD row opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();

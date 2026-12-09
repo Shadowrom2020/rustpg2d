@@ -45,8 +45,10 @@ pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`,
 `window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
 `window_leaded` for buildings of your own), and every building has a stone base course but the
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
-rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and the windows put on
-walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
+rubble, rock, hedge, the window blocks; the thin plaster, timber frame and grey stone panels in
+three pictures each, as three props: `plaster_panel_thin`, `plaster_panel_thin_b`,
+`plaster_panel_thin_c` and their `_side` ones; mix them along a wall so it doesn't repeat), the
+doors, rugs and carpet runners and the windows put on walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
 pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
 pixels a world pixel, as large in the world as before; the props that were such pictures until
 0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,

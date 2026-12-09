@@ -122,6 +122,13 @@ own, both are released as 0.40.0.
   sent it before and was charged for it (on a software renderer most of a frame: the house on lavapipe showed
   `draw_grade` at 11.5 ms, now `draw_grade` 0.7 ms and `draw_submit` 11 to 15 ms). Without the report nothing
   changes in a frame.
+- **The cow without its dark and blue specks:** 40 vertices of the cow's model (legs, belly, face) had a normal
+  of length zero, which the card lights as nothing: black or blue specks and a black triangle under the eye in
+  the game and the bestiary's sketch. They have the normal of the faces round them now. The texture's space
+  between its UV islands was opaque black, which the model's mipmaps blended into the islands' edges as dark
+  seams at a distance; it holds the islands' own colours now (dilated, the islands themselves unchanged). The
+  ogre's texture had the same black between its islands and is mended the same way; the troll's was already
+  filled. The cow's light patches are painted in its texture and stay. Library content (the example the same).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

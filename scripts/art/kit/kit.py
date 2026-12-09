@@ -97,9 +97,12 @@ PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "t
 # (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) come from that step's folder, not from the
 # voxels (build.py `meshy_file`). The bodies, the outfits of every build but `MESHY_NOT_OUTFITS`, are light meshes modelled directly
 # (`lowpoly.py`, 0.41: their necks joined to those heads'), built by build.py.
-MESHY_HEADS = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
+MESHY_HEADS = ["elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                "orc", "orc_f", "dragonborn", "dragonborn_f"]
 MESHY_NOT_OUTFITS = ("bones",)
+# The bodies made from supplied base meshes (`meshfigures.py`, `bodies.py`, 0.41: the human man and woman): the kit's figure id -> the mesh
+# body. Their figures (the body, its builds by bone scales, the cast on it) and pieces come from meshfigures.py, not from the kit's heads.
+MESH_BODIES = {"hero": "human_m", "heroine": "human_f"}
 # The tailed Meshy heads wear cloaks of their own, split for the tail (lowpoly.py `p_cloak`).
 TAILED_CLOAKS = [h for h in MESHY_HEADS if h in ("tiefling", "tiefling_f", "dragonborn", "dragonborn_f")]
 
@@ -527,6 +530,14 @@ def everything():
     heads = {}                       # head size -> the figures that can wear its hair and hats
     for fid, f in people.items():
         build, female = f["build"], f["female"]
+        if f["base"] in MESH_BODIES:
+            # (a figure on a mesh body: build.py makes its definition from meshfigures.py's pieces)
+            kind = BUILDS[build].get("family") and build.split("_", 1)[1]
+            spec = dict(bid=MESH_BODIES[f["base"]], fid=fid, name=f["name"], kind=kind or None, outfit=f["outfit"], hair=f["hair"], beard=f["beard"],
+                        headwear=f["headwear"], cloak=f["cloak"], colors=f["colors"], skin=f["skin"] if f["base"] == fid else None, playable=f["playable"],
+                        scale=f.get("scale", 1.0) / size_class(fid))
+            out.append((fid, None, dict(id=fid, _mesh=spec)))
+            continue
         t = tag(build, female)
         n = head_size(build)
         parts = [outfit_id(f["outfit"], f["base"], build, female)]
@@ -568,7 +579,7 @@ def everything():
                 wear = fits
                 if style in LIGHT_STYLES:
                     # (the Meshy heads wear outfits of their own, below: these are the voxel heads', built only where one wears them)
-                    wear = [fid for fid in fits if people[fid]["base"] not in MESHY_HEADS]
+                    wear = [fid for fid in fits if people[fid]["base"] not in MESHY_HEADS and people[fid]["base"] not in MESH_BODIES]
                     if not wear:
                         continue
                 d = dict(id=f"kit_{style}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="outfit", style=style, fits=wear),
@@ -576,7 +587,7 @@ def everything():
                 make = (lambda b=build, s=female: fig(b, s).bones()) if style == "bones" else (lambda b=build, s=female, st=style: fig(b, s).outfit(st))
                 d["_light"] = (style, build, female)
                 out.append((d["id"], make, d))
-            plain = [fid for fid in fits if people[fid]["base"] not in TAILED_CLOAKS]
+            plain = [fid for fid in fits if people[fid]["base"] not in TAILED_CLOAKS and people[fid]["base"] not in MESH_BODIES]
             d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=plain), _features=[], _light=("cloak", build, female))
             out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))
             for kind, label in (("feather", "Feathered wings"), ("bat", "Bat wings")) if build not in VARIANTS else ():

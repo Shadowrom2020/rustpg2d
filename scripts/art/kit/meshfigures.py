@@ -18,10 +18,12 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bodies as B  # noqa: E402
+import figure as F  # noqa: E402
 import meshbody as mb  # noqa: E402
 import meshclips as mc  # noqa: E402
 
 TEX = 1024
+STEPS = ["body", "clips", "outfits", "cloak", "heads"]
 STRIP = 32           # the plain colours' strip under the picture: swatches STRIP px square
 PALETTE_W = TEX // STRIP
 
@@ -131,52 +133,63 @@ def write_body(bid, body, out, full):
     return sel
 
 
+def stroke_mark(body, skel, frames, how):
+    """Where (0..1) a clip's stroke lands: the right hand at its fastest (`FAST`) or at its lowest after its highest (`LOW`)."""
+    j = body.names.index("RightHand")
+    y = np.array([skel.world(f)[j][:3, 3] for f in frames])
+    if how == B.FAST:
+        v = np.linalg.norm(np.diff(y, axis=0), axis=1)
+        k = int(np.argmax(v)) + 1
+    else:
+        top = int(np.argmax(y[:, 1]))
+        k = top + int(np.argmin(y[top:, 1]))
+    return round(k / max(len(frames) - 1, 1), 3)
+
+
 def clips(bid, body, out):
-    """The clip file: every animation's clip on this body's skeleton, feet on the ground."""
+    """The clip file: every animation's clip on this body's skeleton, feet on the ground, and the clips of its set no animation plays.
+    Returns (animation -> clip name, animation -> stroke mark found)."""
     spec = B.BODIES[bid]
     p = spec["ids"][1]
     dst = mc.Skel.of_body(body)
     own = body.src.clips()
-    other_spec = B.BODIES[spec["other"]]
-    other_src = mb.Glb(f"{HERE}/{other_spec['source']}")
-    other_body = None
     kit_g = mb.Glb(f"{HERE}/../../../assets/starter_library/models/kit_clips.glb")
     kit_src = mc.Skel.of_file(kit_g)
     kit_clips = kit_g.clips()
-    made, done = {}, {}
-    for anim, entry in spec["clips"].items():
+    made, done, marks = {}, {}, {}
+    entries = list(spec["clips"].items()) + [(None, ("own", c, 8)) for c in B.UNMAPPED if c in own]
+    for anim, entry in entries:
         where, clip = entry[0], entry[1]
         key = (where, clip)
-        if key in done:
-            continue
-        if where == "own":
-            frames = mc.own(own[clip], body.k)
-        elif where == "other":
-            if other_body is None:
-                other_body = mb.Body(f"{HERE}/{other_spec['source']}", other_spec["stand"])
-            frames = mc.retarget(mc.Skel.of_body(other_body), other_src.clips()[clip], dst, k_src=other_body.k)
-        else:
-            frames = mc.retarget(kit_src, kit_clips[clip], dst)
-        times, fr = frames
-        grounded = entry[4] if len(entry) > 4 else True
-        if grounded:
-            fr, low = mc.ground(body, dst, fr)
-            print(f"  {anim:15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm")
-        name = clip if where == "own" else f"{clip}"
-        done[key] = name
-        made[name] = (times, fr)
+        if key not in done:
+            if where == "own":
+                frames = mc.own(own[clip], body.k)
+            else:
+                frames = mc.retarget(kit_src, kit_clips[clip], dst)
+            times, fr = frames
+            grounded = entry[4] if len(entry) > 4 else True
+            if grounded:
+                fr, low = mc.ground(body, dst, fr)
+                print(f"  {anim or '-':15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm")
+            done[key] = clip
+            made[clip] = (times, fr)
+        if anim and len(entry) > 3 and entry[3] in (B.FAST, B.LOW):
+            marks[anim] = stroke_mark(body, dst, made[done[key]][1], entry[3])
+            print(f"  {anim}: stroke at {marks[anim]}")
     n = mc.write(f"{out}/models/{p}_clips.glb", body, made)
     print(f"  models/{p}_clips.glb: {len(made)} clips, {n // 1024} KB")
-    return {anim: done[(e[0], e[1])] for anim, e in spec["clips"].items()}
+    return {anim: done[(e[0], e[1])] for anim, e in spec["clips"].items()}, marks
 
 
-def clip_maps(bid, names):
+def clip_maps(bid, found):
+    names, marks = found
     spec = B.BODIES[bid]
     out = []
     for anim, e in spec["clips"].items():
         d = dict(anim=anim, clip=names[anim], fps=float(e[2]))
-        if len(e) > 3 and e[3] is not None:
-            d["hit"] = e[3]
+        hit = marks.get(anim, e[3] if len(e) > 3 and not isinstance(e[3], str) else None)
+        if hit is not None:
+            d["hit"] = hit
         out.append(d)
     return out
 
@@ -184,7 +197,7 @@ def clip_maps(bid, names):
 def main():
     args = sys.argv[1:]
     out = args[args.index("--out") + 1]
-    steps = args[args.index("--steps") + 1].split(",") if "--steps" in args else ["body", "clips"]
+    steps = args[args.index("--steps") + 1].split(",") if "--steps" in args else STEPS
     wanted = [a for k, a in enumerate(args) if not a.startswith("--") and args[k - 1] not in ("--out", "--steps", "--styles")] or list(B.BODIES)
     os.makedirs(f"{out}/models", exist_ok=True)
     state = json.load(open(f"{out}/meshfigures.json")) if os.path.exists(f"{out}/meshfigures.json") else {}
@@ -207,11 +220,91 @@ def main():
             made = garments.build_all(bid, body, out, full, palette, styles)
             old = [d for d in st.get("pieces", []) if d["id"] not in {m["id"] for m in made}]
             st["pieces"] = old + made
+        if "cloak" in steps:
+            made = [garments.cloak(bid, body, out)]
+            st["pieces"] = [d for d in st.get("pieces", []) if d["id"] not in {m["id"] for m in made}] + made
         if "heads" in steps:
             import headpieces
             made = headpieces.build_all(bid, body, out)
             st["pieces"] = [d for d in st.get("pieces", []) if d["id"] not in {m["id"] for m in made}] + made
         json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)
+
+
+def build_into(out, wanted=None):
+    """Every step for every body (or `wanted`) into `out` (build.py's folder): returns the state (meshfigures.json's)."""
+    import garments
+    import headpieces
+    os.makedirs(f"{out}/models", exist_ok=True)
+    palette = Palette(garments.ALL_COLOURS)
+    state = {}
+    for bid in wanted or B.BODIES:
+        body, grip = prepare(bid)
+        st = state.setdefault(bid, {})
+        st["grip"] = grip
+        full, masks, _ = pictures(bid, body, out, palette)
+        st["masks"] = masks
+        write_body(bid, body, out, full)
+        st["clips"] = clip_maps(bid, clips(bid, body, out))
+        st["pieces"] = garments.build_all(bid, body, out, full, palette) + [garments.cloak(bid, body, out)] + headpieces.build_all(bid, body, out)
+    json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)
+    return state
+
+
+def body_of(fid):
+    """The mesh body a kit figure id stands on (`hero` -> `human_m`), or None."""
+    for bid, spec in B.BODIES.items():
+        if spec["ids"][0] == fid:
+            return bid
+    return None
+
+
+def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=None, headwear=None, cloak=False, colors=None, skin=None, playable=False,
+               scale=1.0, fits_more=()):
+    """A figure on body `bid` (a race's body, one of its builds, or one of the cast): its file and clips, its build's bone scales, the
+    pieces it wears, the colours it gives them."""
+    spec = B.BODIES[bid]
+    st = state[bid]
+    base, p = spec["ids"]
+    colors = colors or {}
+    have = {d["id"] for d in st["pieces"]}
+
+    def piece(pid):
+        if pid not in have:
+            raise SystemExit(f"{fid}: no piece {pid} on {bid}")
+        return pid
+    parts = [piece(f"{p}_{outfit}")] if outfit else []
+    parts += [piece(f"{p}_hair_{hair}")] if hair else []
+    parts += [piece(f"{p}_beard_{beard}")] if beard else []
+    parts += [piece(f"{p}_{headwear}")] if headwear else []
+    if cloak is True:
+        parts.append(piece(f"{p}_cloak"))
+    elif cloak:
+        parts.append(f"kit_{cloak}_medium_{'f' if spec['female'] else 'm'}")
+    tones = [list(c) for c in SKIN_TONES]
+    sk = colors.get("skin", skin)
+    feats = [dict(name="skin", shades=[], colors=tones, mask=st["masks"]["skin"]) | ({"default": list(F.rgb(sk))} if sk else {})]
+    for f in ("hair", "clothing", "wings"):
+        if colors.get(f):
+            feats.append(dict(name=f, shades=[], default=list(F.rgb(colors[f]))))
+    d = dict(id=fid, name=name, file=f"models/{p}.glb", clip_files=[f"models/{p}_clips.glb"], height=round(spec["height"] * scale * 2) / 2, clips=st["clips"],
+             features=feats, stand=spec["stand"], grip=st["grip"], parts=parts)
+    if playable:
+        d["playable"] = True
+    if spec["female"]:
+        d["female"] = True
+    if kind:
+        d["bone_scales"] = B.BUILDS[kind]
+    return d
+
+
+def piece_defs(state, people):
+    """The pieces of every body, each fitting the figures on that body (`people`: figure id -> body)."""
+    out = []
+    for bid, st in state.items():
+        fits = sorted(fid for fid, b in people.items() if b == bid)
+        for d in st["pieces"]:
+            out.append(dict(d, part=dict(d["part"], fits=fits)))
+    return out
 
 
 if __name__ == "__main__":

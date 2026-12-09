@@ -663,3 +663,27 @@ def glove_tris(b):
     C = b.P[b.T].mean(1)
     z = b.tri_zone()
     return np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & (b.cuff(C) > 0)
+
+
+def cloak(bid, body, out):
+    """The cloak (the kit's `cloak` slot): a sheet over the back from the shoulders to the calves, a band round the neck's foot; plain
+    colours (the kit's cloak green). Returns its piece definition."""
+    import bodies as B
+    spec = B.BODIES[bid]
+    _, p = spec["ids"]
+    b = body.copy()
+    H = b.height()
+    rows = {k: v * H for k, v in rows_of(spec["female"]).items()}
+    knee = b.joint("LeftLeg")[1]
+    hem = knee + (b.joint("LeftFoot")[1] - knee) * .45
+    cl, dark = F.rgb(F.CLOAK), tuple(int(c * .7) for c in F.rgb(F.CLOAK))
+    pieces = sheet(b, rows["trap"] + .004 * H, hem, .03, sectors=[(68, 292)], zones=("pelvis", "thigh", "waist", "shin", "chest"), colour=cl, hem=dark,
+                   hem_rows=0, crotch_y=rows["crotch"], bridge_to="Spine")
+    # (the collar: a ring round the neck's foot, over the shoulders)
+    pieces += sheet(b, rows["trap"] + .014 * H, rows["clav"] - .01 * H, .016, zones=("chest",), colour=dark, crotch_y=-1, bridge_to="Spine")
+    P, T, J, W, C = merge(pieces)
+    cols = list(dict.fromkeys(tuple(c) for c in C))
+    name = f"{p}_cloak"
+    n = mb.write_piece(f"{out}/models/{name}.glb", b, name, P, mb.vertex_normals(P, T), T, J, W, colours=cols, prim_of=np.array([cols.index(tuple(c)) for c in C]))
+    print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
+    return dict(id=name, name=f"Cloak ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=[], part=dict(slot="cloak", style="cloak"))

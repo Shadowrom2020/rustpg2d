@@ -320,7 +320,8 @@ def build_all(bid, body, out):
         n = mb.write_piece(f"{out}/models/{name}.glb", head.b, name, P, N, T, J, W, colours=cols, prim_of=prim)
         print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
         label = {"hair": f"{style.capitalize()} hair", "beard": f"{style.capitalize()} beard"}.get(slot, style.replace("_", " ").capitalize())
-        d = dict(id=name, name=f"{label} ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], part=dict(slot=slot, style=style))
+        d = dict(id=name, name=f"{label} ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"],
+                 part=dict(slot=slot, style=style if slot == "headwear" else f"{slot}_{style}", **({} if slot == "headwear" else {"offer": True})))
         if slot in ("hair", "beard"):
             d["features"] = [dict(name="hair", shades=[list(HAIR), list(HAIR_DARK)], colors=[list(x) for x in G.HAIRS])]
         else:

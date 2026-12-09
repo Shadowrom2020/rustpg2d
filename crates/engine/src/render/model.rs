@@ -1600,9 +1600,19 @@ impl Models {
     /// are at least as large as it draws, so a wide, flat one keeps its sides.
     #[allow(clippy::too_many_arguments)]
     pub fn sheet(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
+        let times: Vec<f32> = (0..moments.max(1)).map(|m| (m as f32 + 0.5) / moments.max(1) as f32).collect();
+        self.sheet_at(db, look, gear, anims, facings, &times, ground, PX)
+    }
+
+    /// [`Models::sheet`] at chosen moments of each clip (`times`, 0..1) and `px` image pixels per world
+    /// pixel (close views: the kit's contact sheets, `examples/figure_sheet.rs`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn sheet_at(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], times: &[f32], ground: Color, px: f32) -> Option<(Image, (u32, u32))> {
+        let moments = times.len().max(1);
         let look = self.look_of(look);
         let l = self.get(&look.model)?;
-        let (fw, fh) = l.frame;
+        let k = px / PX;
+        let (fw, fh) = (((l.frame.0 as f32 * k).round() as u32 + 1) & !1, ((l.frame.1 as f32 * k).round() as u32 + 1) & !1);
         let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
         // Room for swings and for what the figure holds.
         // (Room below the feet too: a building's front corner reaches past them.)
@@ -1615,8 +1625,9 @@ impl Models {
         for (r, anim) in anims.iter().enumerate() {
             for (fi, facing) in facings.iter().enumerate() {
                 for m in 0..moments {
-                    let req = PoseReq { look: &look, gear, anim, time: (m as f32 + 0.5) / moments as f32, once: true, facing: *facing, turn: 0, bust: false };
-                    let Some(cell) = self.pose_with(db, &req, false, PX, false) else { continue };
+                    let time = times.get(m).copied().unwrap_or(0.5);
+                    let req = PoseReq { look: &look, gear, anim, time, once: true, facing: *facing, turn: 0, bust: false };
+                    let Some(cell) = self.pose_with(db, &req, false, px, false) else { continue };
                     let Some(all) = cell.picture.as_ref().map(|t| t.get_texture_data()) else { continue };
                     drawn.push(((fi * moments + m) as u32, r as u32, cell, all));
                 }

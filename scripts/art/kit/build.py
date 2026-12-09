@@ -30,7 +30,8 @@ The bodies (every outfit but the goblins', trolls' and skeletons') are light mes
 built in Python round the heads' necks, their shade baked by Blender (`lowpoly_ao.py`, two processes, a few minutes for all). Like the
 smoothing they are taken as they are when their inputs didn't change: `light_from` in the manifest, DIR/.light/ and $KIT_LIGHT hold them.
 
-The creatures (all but the centaur, the drider, the earth elemental and the worm, which stay sculpted voxels) are light meshes too
+The creatures (all but the centaur, the drider, the earth elemental, the worm, the tiger, the snake and the cobra, which stay sculpted
+voxels) are light meshes too
 (`beasts.py` over `lowbeast.py`, 0.41): sections swept along their bones, subdivided once, their shade baked by Blender
 (`lowbeast_ao.py`); kept the same way (`light_from`). Their definitions keep the sculpt's height; the rig is fitted to the new mesh,
 the colour feature is `beasts.py`'s (the sculpt's colours, and the slime's mouth)."""

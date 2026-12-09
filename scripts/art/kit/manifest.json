@@ -4,7 +4,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "607ee23d9ed05a945e2cfa48f492d726610151d13c817005f31f9d79176ad88d",
+   "light_from": "838e4b087f44790428ad20d28486a16fe90f1de2eefe4ddfe400f463132c323c",
    "sha256": "3b6dab98c95029fb237ac33d5f26a5d78dfecd2da59453f2d5a9e072baa7e2fa",
    "triangles": 2816,
    "vertices": 1821
@@ -13,7 +13,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "c04b922cfa04195878b3be680d430d0a8fec238f8648e28f6aa16089d79a58a1",
+   "light_from": "bb31b22c8cb2365e7f6cc5be7b04c28b80f976c5a06cb1ff4a3490594a26f822",
    "sha256": "8d4b410b89c95d907050d547f6ec11151fe6f5d89ebd73ca0228f6efc40d9850",
    "triangles": 5138,
    "vertices": 2776
@@ -30,7 +30,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "d609c09cdca5627679e9c052620136e5b0696a21ad04b0cec01c9d3639c18814",
+   "light_from": "e243b692cda26b2fd29be4d3a50a5ade0a06fd9c0fb1c5cf098c4363b17be0ea",
    "sha256": "cbb31dfec119c0e90e70da4393e0f73332a4d3af8d23ada7e3320b8b83fe5e3e",
    "triangles": 3692,
    "vertices": 1935
@@ -63,7 +63,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "d6ca2b24027c1e80b30f9b73566b6387f63362dab13f934eb0e3d5c3fd93ebc1",
+   "light_from": "f0c4482587b9aea886c37beec6e1f8ea28ce1d88f1141a7f4e8d7f21ccadee67",
    "sha256": "670f968a12614d18960c753e7fedce7cd363dd8a82230aaa48d0a194b1e22826",
    "triangles": 4612,
    "vertices": 2389
@@ -72,7 +72,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "423405ffa303b3644e62cea7217f2dbb4e721cc2ce224bbfd67b1c04bfa60493",
+   "light_from": "50f756979d8acd012883917cd3f60363020d5a2e9fa237946fa017ef1f39a3b0",
    "sha256": "3c4299b23e6b399d80ae712e290b5c6beb3a06218f6bd6d92716c3c592f18916",
    "triangles": 7162,
    "vertices": 3832
@@ -81,7 +81,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "75b88a961671f234f8a2963269d90dcf4e74ea6c6f132b71716a1e848742d3dc",
+   "light_from": "e11eb4e1509dc8956ecb4fbe6025bd6c611b09f84f136263ceafea288e8c1836",
    "sha256": "980d3747c08ad7010dc8855e95847907569227ecdd74eb2ed42f6ec837e52104",
    "triangles": 5602,
    "vertices": 2980
@@ -90,7 +90,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "0909d878838e0c16101703eed9535e019330293431a723933cfd65e2fa10f70c",
+   "light_from": "29619f890963030483ce81bd1fea325879b1b032c16e024b82255fd59c6ea7c0",
    "sha256": "c36948034917e0c8ceafb291f84faccae1d58af48a46960df08d9a065bc0218f",
    "triangles": 5836,
    "vertices": 3052
@@ -99,7 +99,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "f33e37ebfae47959f273fc3ae22ec531eb0a57194c7384e4c4bc8b47ad7a3501",
+   "light_from": "c98324ad6db32d22826d69e756b00e43b8cdf2ec6e74f12e4b17248a4360bf3d",
    "sha256": "f9d2ade71f6b9717ea53fe603eb2d3e3dd0f21620c105e04bdd3c5a88d5037ee",
    "triangles": 5926,
    "vertices": 3190
@@ -140,7 +140,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "a371c36e17c0b6e6c46fdf4a8d384497e66d3a4f5968d7a16a809fb3a3b99d4a",
+   "light_from": "588d6143d0ef3bce2e8390ad8de4e04af3bc9385281cbe7ee958bbbc9a7de8d9",
    "sha256": "56eaafc9b63734a7406c4c1ad3c7c34dd4a7aacca697019fec0208ce7d346c8b",
    "triangles": 6538,
    "vertices": 3556
@@ -149,7 +149,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "f1a8f9dd2b67a9078dda0cd0e5477af3a224762a8c43bd54eca15cb78e8d8f8e",
+   "light_from": "b22f9f35d6862c3984add2b3a9b478f4445cd02c5fcdc1913e3287d370614b6d",
    "sha256": "3c0878d930b642122068ed9b34306ce2cb6028d17801bec0c06187a13f057d13",
    "triangles": 5610,
    "vertices": 3138
@@ -167,7 +167,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "ede31d9cc131299491dc36139c79bb563aaf6d1759d9b8f2e532a9cf9e3ff4c9",
+   "light_from": "6ff1c10cc3f224bdacf34811a65dafb93a9b50c6df1ae93172ef6175daffcb7c",
    "sha256": "dff9cfbc9010b0bf55c1674bca2c3bd588c18dec40247ff2ba3b20dc2b315309",
    "triangles": 2988,
    "vertices": 1567
@@ -175,17 +175,17 @@
   "models/cobra.glb": {
    "colors": 5,
    "creature": true,
-   "light": true,
-   "light_from": "f6a8d9a2e8a094703c6d06816c35c13a3dc1073cc78a501b03d42a8cf70233ef",
-   "sha256": "b1c4b2c07fdeee64cb983bdb76ab9e460578bf9ae0d878d648f50a81dbed8c99",
-   "triangles": 3904,
-   "vertices": 2533
+   "sha256": "e4355a3d6ce6b1a0aacef14ec78906db69cea3dfd2983d50190b002f8d4c3211",
+   "shape": "strong",
+   "smoothed_from": "827243bc5eb4c2df1dc624e905fbd7632581135308201e203fc5d4029688f373",
+   "triangles": 15998,
+   "vertices": 9577
   },
   "models/crab.glb": {
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "173601cf35242c5fda6f002bf508867d57051973d84e38d69b2ba08fd1a8d399",
+   "light_from": "e30edf46a8582da660aad879833b7e067652f5dde30168d591c91cc6b79b7fcd",
    "sha256": "396a790b23d18828c2c3ea84330aca6678ac25a04552c403f77327df754c86eb",
    "triangles": 6376,
    "vertices": 3292
@@ -194,7 +194,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "5d12bc3468e22f28fffca285818ea3c9215094b0db496c1788f6c9767f2f70cc",
+   "light_from": "a520330e4c6a7c1b8c76fb2fc5f80815efcdba5946d981fa4d1c5376337bf169",
    "sha256": "a5fe7a9f1bf6221197f49f6fb0b135642081b0dbfcec2300fd60981edec47aa7",
    "triangles": 7004,
    "vertices": 3905
@@ -219,7 +219,7 @@
    "colors": 8,
    "creature": true,
    "light": true,
-   "light_from": "df97329749d5530066756cf1688bffd6fb1ec41a391bc5b8f11974b2a203a267",
+   "light_from": "8c887061658ef89361dd2cfdb2a7ac2f3639273340b51b88e7635a991561fc37",
    "sha256": "c65fd360eedfbac65cbc99d9a8fe9cb7f387823cae81f77ac00bd402f86ef493",
    "triangles": 6518,
    "vertices": 3493
@@ -228,7 +228,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "4c2383772eea091a4f019c2f7684e39c0f3897d1bc55561a1ed1e18af0fa26af",
+   "light_from": "331c32a43fd53d491957a64e2f251a65e6e256d5df7226b71e62a3998536d1a6",
    "sha256": "197626843513661b563d3deb0be6bf3551faef2b16689395ce82470e6c78e690",
    "triangles": 5618,
    "vertices": 2988
@@ -237,7 +237,7 @@
    "colors": 9,
    "creature": true,
    "light": true,
-   "light_from": "ab528d727cce7ad8e9bc10a87b4b7c889d7435f547376c522dcc09ee147c74c9",
+   "light_from": "99e0e38bfe1c4f991e878983441e52daa6886311ecb43bbeb44665195875ecd3",
    "sha256": "80090c20b3c2cd6d4e015d4b114c61cdac5cdcd5a401388dea219a71e2edcd39",
    "triangles": 10084,
    "vertices": 5545
@@ -246,7 +246,7 @@
    "colors": 9,
    "creature": true,
    "light": true,
-   "light_from": "7e345cd13c6557a8f4e1de234500c3159acc4f5295b4353ccceb7d47bd59a160",
+   "light_from": "ca1e9eb0a0b997c77bd147aedcc94fb7ebfa9e43cf36eaf2b3a37fb3ee557638",
    "sha256": "ad737c4b9caad274e5d2d898eddc6288ed73d4349ed064a9837a9b32314ecbfd",
    "triangles": 10604,
    "vertices": 5829
@@ -269,7 +269,7 @@
    "colors": 7,
    "creature": true,
    "light": true,
-   "light_from": "795f71a0e7ac6f90978c835af5e85598da29399391ccd1ad33d218250db8811c",
+   "light_from": "20a2081201b80f686dcf74a4d6608e5cafebfae8fd0147a124813d9e07bb0a53",
    "sha256": "695929c6005c706e8c84a1bbcfaf9ba3b29add0500f6d5f8595c1434e5d2ef24",
    "triangles": 7994,
    "vertices": 4451
@@ -310,7 +310,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "32086e650f4f288b433b7788978690441144758ef302f262a74218819a2460ff",
+   "light_from": "df753ca911b51726995c3adf0d8c93e4ab1dc2b7e0e556e0d69bb01a4df56196",
    "sha256": "497ca5efd7da8e0254b17ce4874350398f2d64763ea7bc9536b0179a188c8267",
    "triangles": 6122,
    "vertices": 3481
@@ -349,7 +349,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "c8688f850c0e064bb973e3533c27968bd30478cbee8cc37ee109d6ad1f119b87",
+   "light_from": "ba0d7fdd7b64381bcde0aeebf9c464e1bede9a31b0c1b370f7e80e549e5f435f",
    "sha256": "d49f0b67be6fdd63b44ce41b9adde8986780d2a2105c21d7d24f4c10bf7cabef",
    "triangles": 4346,
    "vertices": 2640
@@ -366,7 +366,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "6de71edb6d6ff28f6768b938bc7dd1504369607b535242301fd6267b64883f16",
+   "light_from": "3d6328c74ad267a4c28f42cab1f985ef2c2fd2e4169fdfb3e3e8e9af1d2e49a9",
    "sha256": "375fe8ce9f64e9c80ee61aa9470b1b3064f3f0cb6f027218a452a74571176552",
    "triangles": 1024,
    "vertices": 558
@@ -375,7 +375,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "dd6259a509167807853ad2ec1b4aee322b3e9f31f2901a0943d67ea85caf5354",
+   "light_from": "5be521fb37c45e871974a04fdf622b72b735cdfbd3ac209dd452791d076d4de5",
    "sha256": "8bf2e8ff5891a5dbb5aa1fcabdf7fa395fea4a2b21dc39b0ca6f995296dc1836",
    "triangles": 5522,
    "vertices": 2985
@@ -384,7 +384,7 @@
    "colors": 3,
    "creature": true,
    "light": true,
-   "light_from": "7cf6b6c3bd0f17cde481d3544b0cd770aab26beb6a79968804c1834af67e44c5",
+   "light_from": "e2717497047b505e04f1c21be9cc790b8633c2d7c915a169c0e238cb157745b7",
    "sha256": "6704d49879be765287ac7782488c55db9288d078639f5fe887e58837d538d355",
    "triangles": 1224,
    "vertices": 746
@@ -393,7 +393,7 @@
    "colors": 3,
    "creature": true,
    "light": true,
-   "light_from": "f590b9cf5485db48e40cf51ef1bab19593976800207f7f32d6e09f6acc6e87b5",
+   "light_from": "ed36c6be0b2552e97581b42d9eec1d0ad7d24bef6b3ce27e987b6a672768beb3",
    "sha256": "bd65cb414afc80b4f901845825e2baca9b06111609d88366ad8be018345c06c3",
    "triangles": 2520,
    "vertices": 1328
@@ -424,7 +424,7 @@
    "colors": 7,
    "creature": true,
    "light": true,
-   "light_from": "c9d70f03921cac6e7435e098211351bf0c5f898c26ef9bf1b42971cf48ce04a5",
+   "light_from": "742384d9eef841257ff82b1009c04a744c747c04772113e9b06b5b2064b2c8ad",
    "sha256": "fc046906b6de77829e38706a5d1ebf0c9435af0c3addaff7b35244c3e4e05470",
    "triangles": 6450,
    "vertices": 3416
@@ -449,7 +449,7 @@
    "colors": 9,
    "creature": true,
    "light": true,
-   "light_from": "6350bd5ca8b7a27b5553c6ed6f9c28b12454ebdf23f7a02bd08819c7a2857827",
+   "light_from": "d8a006625005174d80586bf078204af8fe0294d784231e629bbbba518c1dff09",
    "sha256": "4b0a01d4e0723dcf482cbd2e56ee0150fb1f07566920338c5523b50da39a70be",
    "triangles": 9578,
    "vertices": 5060
@@ -516,7 +516,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "200a9117bbf97ac96ea1e3b614f87ad12bbe5474197217bf1f7a6a978c3d5a15",
+   "light_from": "9a7488020af736b67f66c185c5998dc5bbf43738bdf1243b059a2cbf0bc0cd25",
    "sha256": "cee7e10dbeddc806d3fe0e6f467fdcb2ee866fe851a1e32e522fee7308f5df25",
    "triangles": 6042,
    "vertices": 3098
@@ -14254,7 +14254,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "3dec9defb7bd4186a4e10c0ffb2beac64cd2e64033c3bf618475d875f88e7f97",
+   "light_from": "ad394e14d4b56d973f7beec19de7327bb2efb7f76e8a6e97ba80d58f390bbba6",
    "sha256": "e33de924d8ebdcfb60305e520d0bea7d7993a9a5771650d71701d0d4ee447454",
    "triangles": 6086,
    "vertices": 3239
@@ -14263,7 +14263,7 @@
    "colors": 7,
    "creature": true,
    "light": true,
-   "light_from": "43e8e4884e6a7e0c2290ab281051e680b31e9587739a865740ca69ac14d67cb4",
+   "light_from": "b380f8e9334c7c762169233060fdfe5d369bbfc3bad742503752a86b09fa9c53",
    "sha256": "8ee05cb56c08132b406ca0143571b1de60bf8eedf3e91392d4e88794bea27a94",
    "triangles": 6444,
    "vertices": 3326
@@ -14272,7 +14272,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "c25f2bd45a775692fccf3b33e9ad860378300452a3116a19c62cb1128e7ad369",
+   "light_from": "13611ab73953786e3906381430eedf03b83bf632adc5b878139c41cf9b842de9",
    "sha256": "4240d84f53a592b2f07ee89447521cc3b4d4715cf5860ab83065e3a044167586",
    "triangles": 1076,
    "vertices": 643
@@ -14281,7 +14281,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "da43fb4d387ed719e91e774e7f722ebaa45dcc8c9826b6971870b0ce48860443",
+   "light_from": "ad4cab929b3f1722069ded500b3408be24284f40ecb673004366043fbc6f35f0",
    "sha256": "3af5de7dca7c2bbeb3ed4756efc6eb1410cf13112c26d52ecdccdfc04aa6747e",
    "triangles": 5792,
    "vertices": 3322
@@ -14312,7 +14312,7 @@
    "colors": 9,
    "creature": true,
    "light": true,
-   "light_from": "3d7f92e1c47e7c01527f0dd38fd6629e14df5887fcd32066fe98596d5506437a",
+   "light_from": "0016f326cb2297b91e01841c4688ce98eba380a0e31f43a8ccc59384f2fee22b",
    "sha256": "9446740a323082326539bb87234ec377a035aa8586f352c9fd5eba8b3e95a9ce",
    "triangles": 8254,
    "vertices": 4413
@@ -14321,7 +14321,7 @@
    "colors": 7,
    "creature": true,
    "light": true,
-   "light_from": "316abc522447246ba0a98608b2371b28973db20c53ac537b2a357dfe330479a2",
+   "light_from": "d9012f801c551106eaa4a23a53ceecedf8af05426ac6d5d727c65bcba474abe7",
    "sha256": "19be8aa8f17acf1b2e2253fe1436759ad4b3eb9735f26da7e5bd9e67fb2dcd17",
    "triangles": 8250,
    "vertices": 4258
@@ -14346,7 +14346,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "8647ba336967d274613f325aec2ff75777efcbc12adea5cace133e59e9cace4e",
+   "light_from": "d6bda5d12e1290dc0d99207e5109e2c1f7fe6266cfedc14838aea1dea15fc1a9",
    "sha256": "ddf72bea72c9dd5f3f8ad5197bd1eb95928e8f0d3f5b29af9feed1d8e7cf2bfe",
    "triangles": 5602,
    "vertices": 2976
@@ -14355,7 +14355,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "3e44f28a96119012c04470b74e622ce5375c4536a2f87fe83b06431363c1f53b",
+   "light_from": "3baeff8831b9b8c471249bb4aabd0c0c5fb7fd3db040deeb6eb8f065e5547ab8",
    "sha256": "db7b7e9c90c9237fe1913cb0036c4fe61879d13eec7dd1e756b60117fca92421",
    "triangles": 5834,
    "vertices": 3106
@@ -14364,7 +14364,7 @@
    "colors": 3,
    "creature": true,
    "light": true,
-   "light_from": "b6ac6b163eefa1ca1c45336ab7dba094da07b33d2246bb009057c2ed9a493e2b",
+   "light_from": "6325c0be45393ad8fb0c37372acac1697a158328f33b50d51f86c2bbb66037d0",
    "sha256": "1b606757b10906af3b26d4a7096f0251b2c3f08dbcd027dacc7304ed5fd3f13a",
    "triangles": 1304,
    "vertices": 855
@@ -14373,7 +14373,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "598adb978e3ed9d2a8343a07320dc33f7b3ddf2bf9fb510a93a221dcd8178c08",
+   "light_from": "fafbec7f186eac737e92f4542db3ec98156af45caedac765d5fc6cc58054aa61",
    "sha256": "d7328ef10d0f871cdd6768283a5304963185858c833a7f4759756f3480fa0511",
    "triangles": 8492,
    "vertices": 4359
@@ -14382,7 +14382,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "d52d15574ba4c0b5fb9fa817c26886affb0253a2d7ce98ba38accb2fee288a39",
+   "light_from": "821dc3f720c4569b05d2ec4309c09972acdfb8a246e3256ccc19e1786759891c",
    "sha256": "c7a7f1e84aaec9b0a4c94f0a2a404d7e7c35a04bcc00968a718bdd826f16d50d",
    "triangles": 2644,
    "vertices": 1418
@@ -14391,7 +14391,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "e00f81be423c2a3e2b89b8bc6babb80425ad4de65f34eeaec98dc2fcd4dcb510",
+   "light_from": "c8ca085d0435da6509f66bfb5f8ac8b64d2c74d7d21e4f06f8f31a500f9a9391",
    "sha256": "35dd3dcdb35a03224cf263f4d4f42d9841ca79c0057760c0501d13022e8a196c",
    "triangles": 7266,
    "vertices": 4058
@@ -14400,7 +14400,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "d2d4ba18d38891a943f1d5da628c56082a0385979b85f4c98216c175c037ee42",
+   "light_from": "8b557d691985a59f34975beac55e78ec347ea9770d0955ffbd59b4c2a9847619",
    "sha256": "56ae5803013592e297fa569086c1c8e1722a4641b3999ca23ea2864bab988e89",
    "triangles": 4308,
    "vertices": 2220
@@ -14425,7 +14425,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "2c580cd749fef3f89e09da8d160fc2c4b81148be455333590455f65e78ee7c35",
+   "light_from": "dc371fb7bee5052b8ce9107ff3a92bdd4952c9565c885d260c99daded441799d",
    "sha256": "67ea0115c59b43e1b1c991bcc00fba48586fc7afff43057bb025869d018745b6",
    "triangles": 1600,
    "vertices": 854
@@ -14433,11 +14433,11 @@
   "models/snake.glb": {
    "colors": 5,
    "creature": true,
-   "light": true,
-   "light_from": "2854de9e39b9bd56c34400bbcb3de317143332ba0be38f3f622696edbb0a85e5",
-   "sha256": "3c348911a351be3f11fbe060c69e8aa0daf87aba7f82698ed66641ffec320be0",
-   "triangles": 3680,
-   "vertices": 2393
+   "sha256": "7a13182b6a161fc9b70012a51ad7830f31e803698f597676ab2e2b7dc1dbd76d",
+   "shape": "strong",
+   "smoothed_from": "861c4caab69197de765f7f90f64b83c7a08b4c6b64279cd1ebf69c60df903746",
+   "triangles": 16000,
+   "vertices": 9599
   },
   "models/spear.glb": {
    "colors": 3,
@@ -14451,7 +14451,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "ff432218fbd332bd5346cff41eb82cb73db25d4a5ff30a8bc5d41adcd8ea4066",
+   "light_from": "ea5ce3f269b7a3b33eeac4019c508d0b0382b6681c8e97a934f57da08362553e",
    "sha256": "8e214023f53c790ec67382906ef894d8bc4bc7ccd1c424cac0543ea5efc85369",
    "triangles": 6616,
    "vertices": 3391
@@ -14481,11 +14481,11 @@
   "models/tiger.glb": {
    "colors": 6,
    "creature": true,
-   "light": true,
-   "light_from": "b2c133df29987ec97bf079a641ffb7764fc9569e9c57cf31e816c7f4e6f4f7db",
-   "sha256": "2cb452d88ce8a59a9ca47c37ec4bc20d78918f470f571530530a7439ab3bdd24",
-   "triangles": 6370,
-   "vertices": 3828
+   "sha256": "13e7d260137dee9c1b8f9b9937e1de5e0cc51f8ab64027e236d23e6d02859102",
+   "shape": "strong",
+   "smoothed_from": "13ca299c0ca517076f7c85f341c4ebd57f1c78e48f9bd24443f466fc49a51f89",
+   "triangles": 16000,
+   "vertices": 9540
   },
   "models/torch.glb": {
    "colors": 4,
@@ -14499,7 +14499,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "90d048e3b85925c12f7a8d73328e8ed65bc1a88b4ce692a37a8d70bd5ac8637a",
+   "light_from": "70a8989d39bf027d506c86646df33eea20ed43d5d4b72fd26450cf887f34cd46",
    "sha256": "cc2dbeaf12567decfdc41241e08fa9e01b6345da1aed47902c4b90188a14b837",
    "triangles": 7352,
    "vertices": 3987
@@ -14508,7 +14508,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "696b06625b0489a35d80e32527100fef55ef8140669e1b686548fa8c3c355efe",
+   "light_from": "b551a30bf2311b96a6beb5ed11b40b2d6138f8d9b9c528f9feaa85c48893b0ed",
    "sha256": "bbf75d4037e77aa333676862c103f7992dc0f7e660bd04a2108c09933b3b904f",
    "triangles": 6022,
    "vertices": 3205
@@ -14517,7 +14517,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "74a83ec9d027dd263cc44c4c61ba954e3b7e70fa16e80ce8c035bfeba4d91c99",
+   "light_from": "687c62d60b0abc882c170bad27fef530fbaf00b938b9ad265190d5a6ba86a584",
    "sha256": "a631e331452588acb6796b8dd5fa3dd376974c87daf645df55aab2a7069555de",
    "triangles": 5904,
    "vertices": 3330
@@ -14526,7 +14526,7 @@
    "colors": 6,
    "creature": true,
    "light": true,
-   "light_from": "dbd95d67245f31e44e3fccb3345c705e5c93c7827f690936a127170b6ed79509",
+   "light_from": "24cb6437d537843ead7279e512c112b8505e9b7993a78b004b809505eae3439c",
    "sha256": "fa6c431f2acfb6ad1151dd16cba6adfc81549130dfa4b9004da23218f8018ff6",
    "triangles": 6198,
    "vertices": 3183
@@ -14626,7 +14626,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "7d796b8f2af325cc8b7aac65b3b6c14092f1b25612a5a7e2c7cf6625f34d9930",
+   "light_from": "aa4ea0b568aa1f3d870807b0f8a2e9a64b16b9b7f2239761c13c709fa3baa4e0",
    "sha256": "2cbed5fae4ebce0fd8769d220e8d02d5a5364ee62db7f3d8400f72ff8230d362",
    "triangles": 4386,
    "vertices": 2325
@@ -14635,7 +14635,7 @@
    "colors": 4,
    "creature": true,
    "light": true,
-   "light_from": "e5929a80fb67ef6bf551b230c9113dea221fbb0b56d848468d72cad952c53ea1",
+   "light_from": "9e9ddb8c0eea4b8df410d7e08794c8e9945a6d20c365c3455503c8bc6fa7c59b",
    "sha256": "770dba178b50e7be8f6d91e10f63412488d9d3d43fa403e90ec64c1a6451279a",
    "triangles": 2816,
    "vertices": 1821
@@ -14644,7 +14644,7 @@
    "colors": 8,
    "creature": true,
    "light": true,
-   "light_from": "3ae4646b5243fc8d59c1a0d3936b8aa7779d10838ade8adebf29695168cb60ac",
+   "light_from": "992d64d151eb75e4da1a279b095ede7722aa97ef2f7aea780fefcfde484bf8d7",
    "sha256": "dc1d7e6a8da8734e2b5ccce8aea1e9ecc3ce703e4c066003d5f690638919b4b5",
    "triangles": 8294,
    "vertices": 4399
@@ -14653,7 +14653,7 @@
    "colors": 2,
    "creature": true,
    "light": true,
-   "light_from": "2c18984072d0be8eec61167b69e164820f40809d6c25d59b5ca732636965af95",
+   "light_from": "878917783519bb016ca1d2bba8b5a5ad1fcb49e13d207cd1e2466295003bd8ee",
    "sha256": "648b39fcd5477fa180a8457c557f41d19f0d140098b704138216c4f61edf7873",
    "triangles": 1128,
    "vertices": 577
@@ -14662,7 +14662,7 @@
    "colors": 5,
    "creature": true,
    "light": true,
-   "light_from": "f36da27f0c78248b3bd608e1a219c918e38686a26966a46e3f5a2d7bf5ac93c9",
+   "light_from": "94a5bf9417cff616f415c0d79c208e5e54b5231553311ae73113ff6b12fcdec2",
    "sha256": "fdbdb8cb67509e6095afd13bb71a565ea559f94c4f97a12127ba81a1de0d84b9",
    "triangles": 5618,
    "vertices": 3085
@@ -14708,5 +14708,5 @@
   "lowbeast_ao.py",
   "beasts.py"
  ],
- "sources": "a8f280baaa67784e1a58f423740224ee0b741c1ed68e49f5d7b964a240522a7e"
+ "sources": "585b13e4814a00dab4fa5d79c5a403580e48288efa862e1a9dfe530adddcf79c"
 }

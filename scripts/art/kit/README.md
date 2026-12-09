@@ -313,8 +313,9 @@ knees, wing roots), which the build turns into the model definition's rig fit.
 
 Since 0.41 most creatures are no longer sculpted voxels but **light meshes modelled directly**, like the bodies (`beasts.py`, one
 function per creature, over `lowbeast.py`). `creatures.py` still holds the sculpts the definitions take their height from, and the
-four that stay voxels (the centaur and the drider: a humanoid's upper body, waiting for the humanoid creatures' item; the earth elemental
-and the worm, whose light versions were not better).
+seven that stay voxels (the centaur and the drider: a humanoid's upper body, waiting for the humanoid creatures' item; the earth elemental,
+the worm, the tiger, the snake and the cobra, whose light versions were not better: a pebbled base, a stack of rings, wide bands for
+stripes, coils that cut into each other). `BEASTS` in `beasts.py` lists the 51 light ones.
 
 - **How one is made.** A cage of quads: sections swept along a creature's bones (`tube`: each ring an ellipse with its own width, top,
   bottom and squareness, round, flat or pointed caps), balls (`blob`), rounded boxes (`box`), horns, claws and teeth (`horn`), thin

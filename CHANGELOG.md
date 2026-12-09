@@ -52,16 +52,17 @@ own, both are released as 0.40.0.
   kit's own heads, are rounded meshes made from their voxels (round grips and shafts, bevelled blades,
   guards, pommels and axe and hammer heads, rings as rings, the sickle's blade one curve), at the same size
   and grip.
-- **Creatures as light meshes:** 54 of the 58 sculpted creature files (wolves, horses, spiders, birds, the
-  dragons, slimes, bears, big cats, sharks, octopuses, elementals, the mimic…) are modelled directly like the
+- **Creatures as light meshes:** 51 of the 58 sculpted creature files (wolves, horses, spiders, birds, the
+  dragons, slimes, bears, lions and panthers, sharks, octopuses, elementals, the mimic…) are modelled directly like the
   bodies (`scripts/art/kit/beasts.py`): bodies swept along their bones, heads with a snout, a lower jaw, ears,
   horns, eyes and teeth, wings and fins as thin surfaces, paws, hooves and claws. Same skeletons, animations,
-  heights and colour features; 1,000 to 10,600 triangles each instead of 16,000 (294,000 instead of 859,000 for
-  all), 6.5 MB instead of 18.5 MB (the starter library 545 MB to 533 MB, the example 469 MB to 467 MB). A slime's
+  heights and colour features; 1,000 to 10,600 triangles each instead of 16,000 (280,000 instead of 811,000 for
+  all), 6.2 MB instead of 17.4 MB (the starter library 545 MB to 534 MB, the example 469 MB to 467 MB). A slime's
   mouth and a drake's belly bands now take the colour feature (a black pudding's mouth is dark, a hydra's
-  bands follow its skin). The centaur, the drider, the earth elemental and the worm stay sculpted. Library content.
+  bands follow its skin). The centaur, the drider, the earth elemental, the worm, the tiger, the snake and the cobra stay
+  sculpted (their light versions were no better). Library content.
 - **Still smoothed voxels:** the kit's own heads (goblins, the brute, skeletons, giant, fiend, imp, kobold)
-  and four creatures (above).
+  and seven creatures (above).
 - **Sizes:** the starter library grows from 482 MB to 531 MB and the example from 415 MB to 456 MB (the
   outfits of each playable head; the item models are larger as meshes, 22 MB instead of 7 MB).
 - **Applying the kit** (`scripts/art/kit/apply.py`) removes the kit's pieces the build no longer makes when

@@ -879,7 +879,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
 
 - [x] Kit creatures as light meshes — `feature/creatures-lowpoly`
 
-  **Done (2026-12-09, `feature/creatures-lowpoly`).** 54 of the 58 sculpted creature files are light meshes
+  **Done (2026-12-09, `feature/creatures-lowpoly`).** 51 of the 58 sculpted creature files are light meshes
   modelled directly like the bodies (`scripts/art/kit/beasts.py` over `lowbeast.py`): sections swept along the
   bones, heads with a snout, a lower jaw, ears, horns, eyes and teeth, wings and fins as thin surfaces, paws,
   hooves and claws, one subdivision, the shade baked (`lowbeast_ao.py`); same skeletons (rig templates), clips,
@@ -887,9 +887,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   the smoothed sculpts' 16,000. Applied to the starter library and the example; the comparison page is
   `target/creatures-lowpoly/page.html` (a local build product). **Still sculpted voxels:** the centaur and
   the drider (a humanoid's upper body: they wait for an item on the humanoid creatures, with the kit's own
-  heads: goblins, skeletons, the brute…), and the earth elemental and the worm (their light versions were no
-  better). **Weak spots left:** the tiger's stripes are wide bands, the snakes' coils touch each other, the
-  quadrupeds' bodies are still rather tube-like from the side (the horse most), the wolf's muzzle long. The
+  heads: goblins, skeletons, the brute…), and the earth elemental, the worm, the tiger, the snake and the cobra
+  (their light versions were no better: a pebbled base, a stack of rings, wide bands for stripes, coils cutting into
+  each other). **Weak spots left:** the quadrupeds' bodies are still rather tube-like from the side (the horse most), the wolf's muzzle long. The
   engine weighs the skin itself (the nearest bones), so a joint's weights can't be set where the mesh is made;
   that would need a field in the model (proposal, not made).
 

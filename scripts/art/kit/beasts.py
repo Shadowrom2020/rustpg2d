@@ -1154,12 +1154,12 @@ def flying_sword():
 BEASTS = {"wolf": wolf, "horse": horse, "spider": spider, "crab": lambda: spider("#c8683a", "#c8683a", claws=True, crab=True),
           "scorpion": lambda: spider("#a8763e", "#a8763e", claws=True, sting=True), "bird": lambda: flyer("bird"), "bat": flyer, "wasp": lambda: flyer("wasp"),
           "slime": ooze, "dog": dog, "cat": cat, "rat": rat, "bear": bear, "owlbear": lambda: bear(owl=True), "boar": boar, "sheep": sheep, "bull": bull,
-          "big_cat": big_cat, "lion": lambda: big_cat(mane=True), "tiger": lambda: big_cat(stripes=True), "winged_lion": lambda: big_cat(mane=True, wings=True),
+          "big_cat": big_cat, "lion": lambda: big_cat(mane=True), "winged_lion": lambda: big_cat(mane=True, wings=True),
           "deer": deer, "goat": lambda: deer(goat=True), "elephant": elephant, "rhino": rhino, "triceratops": lambda: rhino(frill=True), "crocodile": crocodile, "frog": frog,
           "ape": ape, "griffon": griffon, "pegasus": lambda: horse(wings=True), "unicorn": lambda: horse(horn_=True), "drake": drake,
           "chicken": chicken, "tyrant_lizard": raptor, "axe_beak": lambda: raptor("axebeak"), "ghost": ghost, "wisp": wisp, "fire_elemental": lambda: elemental("fire"),
-          "water_elemental": lambda: elemental("water"), "air_elemental": lambda: elemental("air"), "snake": snake,
-          "cobra": lambda: snake("#a8904a", hood=True), "shark": fish, "octopus": octopus, "tree": tree, "shrub": shrub, "mushroom": mushroom, "mimic": mimic, "rug": rug,
+          "water_elemental": lambda: elemental("water"), "air_elemental": lambda: elemental("air"),
+          "shark": fish, "octopus": octopus, "tree": tree, "shrub": shrub, "mushroom": mushroom, "mimic": mimic, "rug": rug,
           "flying_sword": flying_sword, "gel_cube": lambda: ooze("#9fd6c8", cube=True), "dragon_young": lambda: wyrm(1.0, elder=True), "dragon_wyrmling": wyrm}
 
 

@@ -274,12 +274,23 @@ pub struct SceneFrame<'a> {
     /// The shadow map is drawn again (false: nothing that casts, nor the sun, changed since the
     /// last frame that drew it; a map made new is drawn all the same).
     pub shadow_redraw: bool,
+    /// The views the shadow map is drawn in: each a part of it with globals of its own (a light's
+    /// camera as theirs); none: the whole map with [`SceneFrame::globals`] (the sun's).
+    pub shadow_views: &'a [ShadowView<'a>],
     pub globals: &'a [u8],
     pub instances: &'a [Instance],
     pub bones: &'a [[f32; 4]],
     pub draws: &'a [SceneDraw<'a>],
     /// Up to [`EXTRAS`] textures the draws read (group 3; white for those left out).
     pub extras: &'a [&'a Texture2D],
+}
+
+/// A part of the shadow map drawn from a light of its own ([`SceneFrame::shadow_views`]): the
+/// globals the shadow pass reads there (the frame's, with that light's camera) and where in the map
+/// it lies (texels: x, y, width, height).
+pub struct ShadowView<'a> {
+    pub globals: &'a [u8],
+    pub viewport: [f32; 4],
 }
 
 /// What a frame gives: its picture (premultiplied, clear where nothing was drawn) and, when it
@@ -341,12 +352,15 @@ pub struct Scene {
     shadow: Option<Shadow>,
     /// A 1 x 1 shadow map that says "lit", bound when there is none.
     no_shadow: Shadow,
+    /// The globals of the shadow map's views ([`ShadowView`]), each with its bind group (made
+    /// again when the bones' texture is).
+    views: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     comparison: wgpu::Sampler,
     /// One black texel: the emissive texture of a texture without one (adds nothing).
     no_glow: Texture2D,
 }
 
-const GLOBALS: u64 = 1024;
+const GLOBALS: u64 = 2048;
 
 impl Scene {
     pub fn new(wgsl: &str) -> Result<Scene, Error> {
@@ -411,7 +425,7 @@ impl Scene {
         gpu.queue.submit([enc.finish()]);
         let no_glow = Texture2D::create(gpu, 1, 1, false, FilterMode::Nearest);
         no_glow.write(gpu, 0, 0, 1, 1, &[0, 0, 0, 255]);
-        Ok(Scene { module, shadow_layout, globals_layout, extras_layout, main_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, comparison, no_glow })
+        Ok(Scene { module, shadow_layout, globals_layout, extras_layout, main_layout, shadow_pipeline_layout, pipelines: Default::default(), globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, views: Vec::new(), comparison, no_glow })
     }
 
     /// A bones' texture of `rows` rows of [`BONES_WIDE`] texels.
@@ -448,6 +462,8 @@ impl Scene {
             let texture = Self::bones_texture(gpu, rows);
             self.globals_bind = Self::globals_bind(gpu, &self.globals_layout, &self.globals, &texture);
             self.bones = (texture, rows);
+            // (The views' bind groups hold the old texture.)
+            self.views.clear();
         }
         // (Whole rows: the last one filled up.)
         let mut bytes: Vec<u8> = bytemuck::cast_slice(texels).to_vec();
@@ -680,6 +696,20 @@ impl Scene {
             }
         };
         let shadow_drawn = frame.shadow_size > 0 && self.shadow.as_ref().is_some_and(|s| frame.shadow_redraw || !s.drawn);
+        // The views' globals, each in a buffer of its own.
+        if shadow_drawn {
+            for (k, view) in frame.shadow_views.iter().enumerate() {
+                if self.views.len() <= k {
+                    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene shadow view"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+                    let bind = Self::globals_bind(gpu, &self.globals_layout, &buffer, &self.bones.0);
+                    self.views.push((buffer, bind));
+                }
+                let mut block = [0u8; GLOBALS as usize];
+                let n = view.globals.len().min(GLOBALS as usize);
+                block[..n].copy_from_slice(&view.globals[..n]);
+                gpu.queue.write_buffer(&self.views[k].0, 0, &block);
+            }
+        }
         if let (Some(shadow), true) = (&mut self.shadow, shadow_drawn) {
             shadow.drawn = true;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -688,8 +718,19 @@ impl Scene {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment { view: &shadow.view, depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.0), store: wgpu::StoreOp::Store }), stencil_ops: None }),
                 ..Default::default()
             });
-            pass.set_bind_group(0, &self.globals_bind, &[]);
-            draw_all(&mut pass, true, &|k| shadow_pipes[k].clone());
+            if frame.shadow_views.is_empty() {
+                pass.set_bind_group(0, &self.globals_bind, &[]);
+                draw_all(&mut pass, true, &|k| shadow_pipes[k].clone());
+            } else {
+                let size = shadow.size as f32;
+                for (view, (_, bind)) in frame.shadow_views.iter().zip(&self.views) {
+                    let [x, y, w, h] = view.viewport;
+                    let (x, y) = (x.clamp(0.0, size - 1.0), y.clamp(0.0, size - 1.0));
+                    pass.set_viewport(x, y, w.clamp(1.0, size - x), h.clamp(1.0, size - y), 0.0, 1.0);
+                    pass.set_bind_group(0, bind, &[]);
+                    draw_all(&mut pass, true, &|k| shadow_pipes[k].clone());
+                }
+            }
         }
         {
             let t = self.targets.as_ref().unwrap();

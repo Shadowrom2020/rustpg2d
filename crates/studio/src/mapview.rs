@@ -545,7 +545,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness, whole_walls: scene.whole_walls };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -723,7 +723,7 @@ impl MapView {
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
         let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
-        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -891,6 +891,7 @@ impl MapView {
             }
             ui.checkbox(&mut self.opts.weather, "Fog and weather").on_hover_text("The map's fog, rain or snow, as the game shows it");
             ui.checkbox(&mut self.opts.parallax, "Parallax layers").on_hover_text("The map's pictures behind it and over it that move slower or faster than the map (its settings' Parallax), as the game draws them");
+            ui.checkbox(&mut self.opts.whole_walls, "Walls whole").on_hover_text("Inside a building (a map lit Indoors) the near walls of its rooms are drawn whole, to build them; off, they are low as the game draws them, and the windows on them aren't drawn");
         })
         .response
         .on_hover_text("What of the map is drawn; what is hidden can't be picked either");
@@ -2219,7 +2220,7 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness, whole_walls: self.opts.whole_walls }
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -3229,6 +3230,18 @@ impl MapView {
 
         let weather = if self.opts.weather { doc.map.weather } else { rustpg_engine::map::Weather::default() };
         let base = if self.opts.lighting { render::lighting::ambient(doc.map.lighting, self.opts.hour) } else { None };
+        // Inside a building: the daylight through the windows, as the game has it (no shadows here).
+        let indoors = doc.map.lighting.mode == rustpg_engine::map::LightMode::Indoors;
+        render::scene3d::set_indoors(indoors);
+        let inside = (indoors && base.is_some()).then(|| {
+            let rooms = rustpg_engine::rooms::Rooms::of(&doc.map, scene.db);
+            let windows = render::interior::map_windows(&doc.map, scene.db, &scene.assets.models, &rooms);
+            let rain = if weather.active() && weather.kind == rustpg_engine::map::WeatherKind::Rain { weather.intensity } else { 0.0 };
+            let middle = rooms.at(look.center);
+            (render::interior::fills(&windows, &rooms, self.opts.hour, rain), render::interior::patches(&windows, &rooms, self.opts.hour, rain), render::interior::fill_of(&windows, middle, self.opts.hour, rain))
+        });
+        // (Nothing falls inside a building: the weather is outside, in the windows' light.)
+        let weather = if indoors { rustpg_engine::map::Weather::default() } else { weather };
         // Lights only where it is dark (weather alone just tints the daylight), as in the game.
         let hidden = ws.view_marks(&doc.map.name, false);
         let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(&doc.map) };
@@ -3265,14 +3278,18 @@ impl MapView {
         }
         // (In three dimensions the lamps light the scene's surfaces from their sides.)
         if let Some((ambient, lights, _)) = &lighting {
-            render::scene3d::lamps(*ambient, lights, ts, time);
+            render::scene3d::lamps(inside.as_ref().map_or(*ambient, |i| i.2), lights, ts, time);
+        }
+        if let Some((_, patches, _)) = &inside {
+            render::scene3d::indoor(patches.clone(), Vec::new());
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);
         }
         if let Some((ambient, lights, panes)) = lighting {
-            self.light_pass.get_or_insert_with(LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, time);
+            let (fills, patches) = inside.as_ref().map_or((&[][..], &[][..]), |i| (&i.0[..], &i.1[..]));
+            self.light_pass.get_or_insert_with(LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, time);
             // The lamps' streaks on the water, as the game draws them: after the light map.
             render::scene3d::draw_glow();
             set_camera(&cam);
@@ -4480,7 +4497,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0 }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0, whole_walls: false }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();

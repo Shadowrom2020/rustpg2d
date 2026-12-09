@@ -49,6 +49,8 @@ pub struct Field {
     /// Blocks of 8 x 8 texels holding water ([`Field::seen`]), their columns.
     blocks: Vec<bool>,
     block_w: usize,
+    /// Which texels hold water (row by row, `size.x` a row).
+    wet: Vec<bool>,
 }
 
 /// A field's numbers before they go to the card ([`build`]).
@@ -88,14 +90,52 @@ impl Field {
         texture.set_filter(FilterMode::Linear);
         let (bw, bh) = (data.w.div_ceil(8), data.h.div_ceil(8));
         let mut blocks = vec![false; bw * bh];
+        let mut wet = vec![false; data.w * data.h];
         for y in 0..data.h {
             for x in 0..data.w {
                 if data.bytes[(y * 2 * data.w + x) * 4] as f32 > BELOW {
                     blocks[(y / 8) * bw + x / 8] = true;
+                    wet[y * data.w + x] = true;
                 }
             }
         }
-        Field { texture, px: data.px, size: vec2(data.w as f32, data.h as f32), blocks, block_w: bw }
+        Field { texture, px: data.px, size: vec2(data.w as f32, data.h as f32), blocks, block_w: bw, wet }
+    }
+
+    /// Whether any of its water is in the picture: inside `quad`, the ground the screen shows (its
+    /// four corners in turn, world pixels; the isometric screen shows a turned quad, whose bounding
+    /// box holds as much again that isn't shown). Exact to a texel.
+    pub fn shown(&self, quad: [Vec2; 4]) -> bool {
+        let (lo, hi) = quad.iter().fold((quad[0], quad[0]), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+        if !self.seen(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)) {
+            return false;
+        }
+        // (Inside when on the same side of every edge, a texel's half diagonal round it.)
+        let turn = (quad[1] - quad[0]).perp_dot(quad[2] - quad[1]).signum();
+        let margin = self.px * std::f32::consts::FRAC_1_SQRT_2;
+        let edges: Vec<(Vec2, Vec2)> = (0..4).map(|i| (quad[i], (quad[(i + 1) % 4] - quad[i]).normalize_or_zero())).collect();
+        let inside = |p: Vec2| edges.iter().all(|(a, d)| d.perp_dot(p - *a) * turn >= -margin);
+        let w = self.size.x as usize;
+        let h = self.wet.len() / w.max(1);
+        let x0 = ((lo.x / self.px).floor().max(0.0) as usize).min(w);
+        let y0 = ((lo.y / self.px).floor().max(0.0) as usize).min(h);
+        let x1 = ((hi.x / self.px).ceil().max(0.0) as usize + 1).min(w);
+        let y1 = ((hi.y / self.px).ceil().max(0.0) as usize + 1).min(h);
+        for by in (y0 / 8)..y1.div_ceil(8) {
+            for bx in (x0 / 8)..x1.div_ceil(8) {
+                if !self.blocks[by * self.block_w + bx] {
+                    continue;
+                }
+                for y in (by * 8).max(y0)..(by * 8 + 8).min(y1) {
+                    for x in (bx * 8).max(x0)..(bx * 8 + 8).min(x1) {
+                        if self.wet[y * w + x] && inside(vec2(x as f32 + 0.5, y as f32 + 0.5) * self.px) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// Whether any of its water lies inside `view` (world pixels), a block's width round it.

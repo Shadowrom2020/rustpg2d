@@ -533,6 +533,26 @@ pub fn lamps(ambient: Color, lights: &[super::lighting::Light], ts: f32, t: f64)
     LAMPS_NOW.with(|n| *n.borrow_mut() = Some((ambient, list)));
 }
 
+/// How many of the windows' patches of daylight the scene's shader knows at most ([`indoor`]):
+/// those nearest the view's middle; the others light as the light map's alone.
+pub const PATCHES: usize = 4;
+
+thread_local! {
+    /// The coming frame's light inside a building ([`indoor`]).
+    static INDOOR_NOW: RefCell<Option<(Vec<super::interior::Patch>, Vec<super::interior::Caster>)>> = const { RefCell::new(None) };
+}
+
+/// The light inside a building the coming scene is darkened by (`render::interior`): the windows'
+/// patches of daylight in the light map, as the shader is to know them, and the lights whose
+/// shadows are drawn (`casters`: the nearest one or two lamps or windows; a lamp among those given
+/// to [`lamps`]). With *Shadows* on, each caster draws the shadow map in a part of its own (the
+/// sun casts nothing inside, so the map is free): a lamp looking down from where it shines (a
+/// perspective over its reach), a window along the sun's rays over its patch; where something
+/// stands in a caster's light, that light's share of the light map is taken away. Not called: none.
+pub fn indoor(patches: Vec<super::interior::Patch>, casters: Vec<super::interior::Caster>) {
+    INDOOR_NOW.with(|n| *n.borrow_mut() = Some((patches, casters)));
+}
+
 /// The sky of the frame: the clock and the map's light.
 #[derive(Clone, Copy, Debug)]
 pub struct Sky {
@@ -545,17 +565,20 @@ pub struct Sky {
     pub softness: f32,
     /// How hard it rains (0..1): rings on the water, a greyer sky in it.
     pub rain: f32,
+    /// Inside a building (a map lit *Indoors*): no sun at all, so no sun shadows (the nearest
+    /// lamps and windows cast instead: [`indoor`]).
+    pub indoors: bool,
 }
 
 impl Sky {
     /// The sky of a map lit `l` at `hour`, the project's shadows `softness` soft.
     pub fn of(l: crate::map::MapLighting, hour: f32, softness: f32) -> Sky {
-        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0 }
+        Sky { hour, outdoor: l.mode == crate::map::LightMode::Outdoor, fixed: l.fixed_sun, softness, rain: 0.0, indoors: l.mode == crate::map::LightMode::Indoors }
     }
 
     /// Outdoors at `hour`, the sun moving, the shadows as soft as the engine draws them.
     pub fn outdoor(hour: f32) -> Sky {
-        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0 }
+        Sky { hour, outdoor: true, fixed: false, softness: 1.0, rain: 0.0, indoors: false }
     }
 }
 
@@ -603,15 +626,26 @@ pub fn casts() -> bool {
     options().shadows
 }
 
+thread_local! {
+    /// The frame is inside a building ([`set_indoors`]).
+    static INDOORS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Says whether the coming frame is inside a building (a map lit *Indoors*): no sun casts there,
+/// so the ground patches under what stands keep their full strength ([`contact_share`]).
+pub fn set_indoors(on: bool) {
+    INDOORS.with(|i| i.set(on));
+}
+
 /// How strong the ground patches under what stands are drawn (of their strength without the sun's
 /// shadows): with the sun's shadows a faint contact shadow is kept, which grounds a thing where the
 /// high noon sun puts its shadow behind it.
 pub const CONTACT_WITH_SUN: f32 = 0.45;
 
 /// The share of the ground patches' strength drawn this frame: [`CONTACT_WITH_SUN`] when the sun
-/// casts ([`casts`]), else all of it.
+/// casts ([`casts`]; never inside a building), else all of it.
 pub fn contact_share() -> f32 {
-    if casts() {
+    if casts() && !INDOORS.with(|i| i.get()) {
         CONTACT_WITH_SUN
     } else {
         1.0
@@ -652,6 +686,10 @@ const FIXED_SUN: Vec3 = Vec3::new(-0.533_114, 0.837_708, 0.118_470);
 pub fn sun(sky: Sky) -> (Vec3, f32, Vec3, Vec3) {
     let today_key = Mat3::from_rotation_y(-model::ISO_TURN) * vec3(-0.45, 0.75, 0.55).normalize();
     let today_color = vec3(0.78, 0.72, 0.60);
+    // (Inside a building no sun casts: its strength 0, no shadow pass for it.)
+    if sky.indoors {
+        return (FIXED_SUN, 0.0, today_key, today_color);
+    }
     if !sky.outdoor || sky.fixed {
         return (FIXED_SUN, 1.0, today_key, today_color);
     }
@@ -1067,6 +1105,8 @@ pub struct Stats {
     pub lamps: usize,
     /// The map has water (`render::water`) and it was in view.
     pub water: bool,
+    /// Lights casting shadows inside a building ([`indoor`]).
+    pub casters: usize,
     /// What stands at the water was drawn mirrored into its reflections.
     pub mirrored: bool,
 }
@@ -1418,7 +1458,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let plane = |y: f32| Mat4::from_translation(vec3(region.x, y, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h));
         let mut extras: Vec<Texture2D> = Vec::new();
         // The map's water field (`render::water`) and the chunks' instances (the glow is drawn on them).
-        let mut water: Option<(Texture2D, f32, Vec2, bool)> = None;
+        let mut water: Option<(Texture2D, f32, Vec2, std::rc::Rc<super::water::Field>)> = None;
         let mut chunk_draws: Vec<(Texture2D, u32)> = Vec::new();
         // (The flats on the screen when no chunk takes them.)
         let mut flats_on_screen = flats.clone();
@@ -1565,14 +1605,48 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         // The light (the sun in steps of two minutes of the clock: the shadow map needn't be drawn
         // again every frame while the clock runs).
+        let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
+        // The lamps nearest the view's middle whose circles reach what is seen, in the light
+        // pass's order.
+        let (lamp_ambient, near) = match LAMPS_NOW.with(|n| n.borrow_mut().take()) {
+            Some((ambient, list)) => {
+                let mut near: Vec<(usize, Lamp)> = list.into_iter().enumerate().filter(|(_, l)| overlap(Rect::new(l.circle.x - l.radius, l.circle.y - l.radius, 2.0 * l.radius, 2.0 * l.radius), seen_ground)).collect();
+                near.sort_by(|a, b| a.1.circle.distance_squared(v.target).total_cmp(&b.1.circle.distance_squared(v.target)));
+                near.truncate(LAMPS);
+                near.sort_by_key(|(k, _)| *k);
+                (ambient, near.into_iter().map(|(_, l)| l).collect::<Vec<_>>())
+            }
+            None => (WHITE, Vec::new()),
+        };
+        stats.lamps = near.len();
         let (sun_dir, strength, key, key_color) = sun(Sky { hour: (sky.hour * 30.0).round() / 30.0, ..sky });
         let (light, depth_px) = light_matrix(sun_dir, region, 12.0 * 32.0);
         let shadows = opts.shadows && strength > 0.0;
+        // Inside a building: the windows' patches nearest the view (as the shader knows them) and
+        // the lights that cast, each drawing its part of the shadow map ([`indoor`]).
+        let (in_patches, in_casters) = INDOOR_NOW.with(|n| n.borrow_mut().take()).unwrap_or_default();
+        let mut shown: Vec<usize> = (0..in_patches.len()).filter(|&k| overlap(in_patches[k].bounds(), seen_ground)).collect();
+        shown.sort_by(|&a, &b| in_patches[a].center().distance_squared(v.target).total_cmp(&in_patches[b].center().distance_squared(v.target)));
+        shown.truncate(PATCHES);
+        let mut casters: Vec<(Mat4, [f32; 4], [f32; 2], [f32; 4])> = if opts.shadows && !shadows {
+            in_casters.iter().filter_map(|c| caster_view(c, &near, &shown, opts.shadow_size, sky.softness)).take(super::interior::CASTERS).collect()
+        } else {
+            Vec::new()
+        };
+        // (Side by side in the map's top half, a square each.)
+        for (k, c) in casters.iter_mut().enumerate() {
+            c.3[0] = k as f32 * 0.5;
+        }
+        let lit_inside = !casters.is_empty();
+        stats.casters = casters.len();
         // The shadow map is drawn again when what casts or the sun changed; when only figures'
         // bones did (standing and breathing), every few frames.
-        let redraw = shadows && {
+        let redraw = (shadows || lit_inside) && {
             let mut still = Fnv::new();
             still.floats(&light.to_cols_array());
+            for c in &casters {
+                still.floats(&c.0.to_cols_array());
+            }
             still.words(&[opts.shadow_size as u64, assets.generation]);
             for g in groups.iter().filter(|g| g.casts) {
                 let part = g.part.clone().unwrap_or(0..u32::MAX);
@@ -1601,26 +1675,12 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             }
             again
         };
-        if !shadows {
+        if !(shadows || lit_inside) {
             st.shadow_keys = None;
         }
-        let (sky_col, earth_col) = (vec3(0.52, 0.56, 0.66), vec3(0.34, 0.31, 0.28));
-        // The lamps nearest the view's middle whose circles reach what is seen, in the light
-        // pass's order.
-        let (lamp_ambient, near) = match LAMPS_NOW.with(|n| n.borrow_mut().take()) {
-            Some((ambient, list)) => {
-                let mut near: Vec<(usize, Lamp)> = list.into_iter().enumerate().filter(|(_, l)| overlap(Rect::new(l.circle.x - l.radius, l.circle.y - l.radius, 2.0 * l.radius, 2.0 * l.radius), seen_ground)).collect();
-                near.sort_by(|a, b| a.1.circle.distance_squared(v.target).total_cmp(&b.1.circle.distance_squared(v.target)));
-                near.truncate(LAMPS);
-                near.sort_by_key(|(k, _)| *k);
-                (ambient, near.into_iter().map(|(_, l)| l).collect::<Vec<_>>())
-            }
-            None => (WHITE, Vec::new()),
-        };
-        stats.lamps = near.len();
         // The water: seen this frame, mirrored with the player's reflections; the lamps' streaks
         // on it glow after the light map.
-        let water_seen = water.as_ref().is_some_and(|w| w.3);
+        let water_seen = water.as_ref().is_some_and(|w| w.3.shown([vec2(0.0, 0.0), vec2(v.screen.x, 0.0), v.screen, vec2(0.0, v.screen.y)].map(|s| v.to_world(s))));
         stats.water = water_seen;
         let mirrored = water_seen && opts.reflections;
         if water_seen && !near.is_empty() {
@@ -1663,8 +1723,29 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 rows
             },
             water: water_rows(super::water::Pass::Plain),
+            indoor: [shown.len() as f32, casters.len() as f32, 0.0, 0.0],
+            patches: {
+                let mut rows = [[0.0; 4]; 3 * PATCHES];
+                for (j, &k) in shown.iter().enumerate() {
+                    let p = &in_patches[k];
+                    rows[3 * j] = [p.origin.x, p.origin.y, p.u.x, p.u.y];
+                    rows[3 * j + 1] = [p.v.x, p.v.y, p.soft, 0.0];
+                    rows[3 * j + 2] = [p.color.x, p.color.y, p.color.z, p.strength.clamp(0.0, 1.0)];
+                }
+                rows
+            },
+            casters: {
+                let mut rows = [[0.0; 4]; 6 * super::interior::CASTERS];
+                for (k, (m, _, which, info)) in casters.iter().enumerate() {
+                    let c = m.to_cols_array_2d();
+                    rows[6 * k..6 * k + 4].copy_from_slice(&c);
+                    rows[6 * k + 4] = *info;
+                    rows[6 * k + 5] = [which[0], which[1], 0.0, 0.0];
+                }
+                rows
+            },
         };
-        let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && shadows, part: g.part.clone() }).collect();
+        let draws: Vec<SceneDraw> = groups.iter().map(|g| SceneDraw { mesh: &g.mesh, texture: g.texture.as_ref(), instances: g.instances.clone(), kind: g.kind, casts: g.casts && (shadows || lit_inside), part: g.part.clone() }).collect();
         stats.draws = draws.len();
         stats.mesh_mb = (st.meshes.values().flatten().map(|e| e.mesh.bytes()).sum::<u64>() + st.figure_meshes.values().flatten().map(|(m, _)| m.bytes()).sum::<u64>()) as f64 / (1024.0 * 1024.0);
         let (w, h) = (screen_width().round().max(1.0) as u32, screen_height().round().max(1.0) as u32);
@@ -1682,11 +1763,12 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             mg.time = [mg.time[0], 1.0 / mw as f32, 1.0 / mh as f32, 0.0];
             mg.ambient[3] = 0.0;
             mg.sun[3] = 0.0;
+            mg.indoor = [0.0; 4];
             mg.water = water_rows(super::water::Pass::Mirror);
             let mdraws: Vec<SceneDraw> = draws.iter().filter(|d| matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth | Kind::Faded)).map(|d| SceneDraw { mesh: d.mesh, texture: d.texture, instances: d.instances.clone(), kind: d.kind, casts: false, part: d.part.clone() }).collect();
             let picture = st.mirror.as_mut().map(|m| {
                 let refs: Vec<&Texture2D> = extras.iter().collect();
-                let frame = SceneFrame { width: mw, height: mh, smoothing: Smoothing::None, shadow_size: 0, shadow_redraw: false, globals: &mg.bytes(), instances: &instances, bones: &bones, draws: &mdraws, extras: &refs };
+                let frame = SceneFrame { width: mw, height: mh, smoothing: Smoothing::None, shadow_size: 0, shadow_redraw: false, shadow_views: &[], globals: &mg.bytes(), instances: &instances, bones: &bones, draws: &mdraws, extras: &refs };
                 m.draw(&frame).picture
             });
             if let Some(p) = picture {
@@ -1696,7 +1778,19 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             }
         }
         let extra_refs: Vec<&Texture2D> = extras.iter().collect();
-        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows { opts.shadow_size } else { 0 }, shadow_redraw: redraw, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
+        // Inside, each caster's part of the shadow map, drawn with its own camera.
+        let view_bytes: Vec<Vec<u8>> = casters
+            .iter()
+            .map(|(m, sun_row, ..)| {
+                let mut vg = globals.clone();
+                vg.light = m.to_cols_array();
+                vg.sun = *sun_row;
+                vg.bytes()
+            })
+            .collect();
+        let half = opts.shadow_size as f32 / 2.0;
+        let views: Vec<gfx::scene::ShadowView> = view_bytes.iter().enumerate().map(|(k, b)| gfx::scene::ShadowView { globals: b, viewport: [k as f32 * half, 0.0, half, half] }).collect();
+        let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows || lit_inside { opts.shadow_size } else { 0 }, shadow_redraw: redraw, shadow_views: &views, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
         let pictures = st.scene.draw(&frame);
         stats.shadow_drawn = pictures.shadow_drawn;
         st.shadow_draws += pictures.shadow_drawn as u64;
@@ -1733,6 +1827,36 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         Some(stats)
     })
+}
+
+/// The camera of light caster `c` inside a building ([`indoor`]) for its part of a shadow map
+/// `size` texels a side (a square of half its side), with the frame's lamps `near` and the
+/// patches the shader has (`shown`: their numbers among those given): its matrix (wgpu's clip
+/// space), what the shadow pass reads as its sun (a lamp: where it shines from, w 2; a window: the
+/// sun's direction, w 1), which light it is to the shader (1 a lamp, 2 a patch; its number) and
+/// its row of where and how to look (left filled in by the caller; width, a texel, the depth's
+/// bias). None when its light isn't among them.
+fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size: u32, softness: f32) -> Option<(Mat4, [f32; 4], [f32; 2], [f32; 4])> {
+    let texel = softness.clamp(0.0, 4.0).max(0.5) / size.max(1) as f32;
+    match *c {
+        super::interior::Caster::Lamp { under, height, radius } => {
+            let k = near.iter().position(|l| l.under.distance(under) < 0.5 && (l.height - height).abs() < 0.5)?;
+            // Looking straight down from the lamp over its reach on the floor: the floor is square
+            // to the camera, so its texels are even.
+            let eye = vec3(under.x, height, under.y);
+            let (near_z, far_z) = (1.0, height * 1.25 + 16.0);
+            let fov = (2.0 * (radius / height.max(1.0)).atan()).clamp(0.2, 3.05);
+            let m = glam::camera::rh::proj::directx::perspective(fov, 1.0, near_z, far_z) * glam::camera::rh::view::look_at_mat4(eye, eye - Vec3::Y, -Vec3::Z);
+            // (The depth a pixel and a half deep at the floor.)
+            let bias = 1.5 * far_z * near_z / ((far_z - near_z) * height * height).max(1e-3);
+            Some((m, [under.x, height, under.y, 2.0], [1.0, k as f32], [0.0, 0.5, texel, bias]))
+        }
+        super::interior::Caster::Window { patch, sun, region, top } => {
+            let j = shown.iter().position(|&k| k == patch)?;
+            let (m, depth_px) = light_matrix(sun, region, top);
+            Some((m, [sun.x, sun.y, sun.z, 1.0], [2.0, j as f32], [0.0, 0.5, texel, 1.5 * depth_px]))
+        }
+    }
 }
 
 /// A bone into the bones' texels: its matrix's first three rows.
@@ -2019,9 +2143,10 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
             to_ground: [[0.0; 4]; 2],
             lamps: [[0.0; 4]; 3 * LAMPS],
             water: [[0.0; 4]; 5],
+            ..Globals::zero()
         };
         let draws: Vec<SceneDraw> = list.iter().enumerate().map(|(i, (m, t))| SceneDraw { mesh: m, texture: t.as_ref(), instances: i as u32..i as u32 + 1, kind: Kind::Solid, casts: false, part: None }).collect();
-        let frame = SceneFrame { width: w, height: h, smoothing, shadow_size: 0, shadow_redraw: false, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
+        let frame = SceneFrame { width: w, height: h, smoothing, shadow_size: 0, shadow_redraw: false, shadow_views: &[], globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &[] };
         let scene = st.pictures.as_mut()?;
         Some(scene.draw(&frame).picture)
     })
@@ -2050,13 +2175,45 @@ struct Globals {
     lamps: [[f32; 4]; 3 * LAMPS],
     /// The water's rows (`render::water::globals`).
     water: [[f32; 4]; 5],
+    /// Inside a building ([`indoor`]): how many patches and casters follow.
+    indoor: [f32; 4],
+    /// Three rows a window's patch of daylight ([`PATCHES`]): (its corner x, y, its first edge x,
+    /// y), (its second edge x, y, how soft its edges are, -), (its colour, its strength).
+    patches: [[f32; 4]; 3 * PATCHES],
+    /// Six rows a light casting shadows inside ([`super::interior::CASTERS`]): its camera's matrix
+    /// (four columns), (its part of the shadow map: left, width; a texel there, the depth bias),
+    /// (1 a lamp, 2 a patch; which one of those the shader has).
+    casters: [[f32; 4]; 6 * super::interior::CASTERS],
 }
 
 impl Globals {
+    /// All zero (the frames that draw without a sun, lamps or water fill in what they use).
+    fn zero() -> Globals {
+        Globals {
+            view_proj: [0.0; 16],
+            light: [0.0; 16],
+            key: [0.0; 4],
+            sun: [0.0; 4],
+            shade: [0.0; 4],
+            sky: [0.0; 4],
+            earth: [0.0; 4],
+            key_color: [0.0; 4],
+            camera: [0.0; 4],
+            time: [0.0; 4],
+            ambient: [0.0; 4],
+            to_ground: [[0.0; 4]; 2],
+            lamps: [[0.0; 4]; 3 * LAMPS],
+            water: [[0.0; 4]; 5],
+            indoor: [0.0; 4],
+            patches: [[0.0; 4]; 3 * PATCHES],
+            casters: [[0.0; 4]; 6 * super::interior::CASTERS],
+        }
+    }
+
     /// As the shader reads them (the engine has no bytemuck: the numbers one by one).
     fn bytes(&self) -> Vec<u8> {
         let parts: [&[f32]; 11] = [&self.view_proj, &self.light, &self.key, &self.sun, &self.shade, &self.sky, &self.earth, &self.key_color, &self.camera, &self.time, &self.ambient];
-        let rows = self.to_ground.iter().chain(&self.lamps).chain(&self.water).flat_map(|r| r.iter());
+        let rows = self.to_ground.iter().chain(&self.lamps).chain(&self.water).chain(std::iter::once(&self.indoor)).chain(&self.patches).chain(&self.casters).flat_map(|r| r.iter());
         parts.iter().flat_map(|p| p.iter()).chain(rows).flat_map(|f| f.to_ne_bytes()).collect()
     }
 }
@@ -2085,6 +2242,14 @@ struct Globals {
     lamps: array<vec4<f32>, 24>,
     // The water's (`render::water::globals`).
     water: array<vec4<f32>, 5>,
+    // Inside a building: how many patches and casters follow (`indoor`).
+    indoor: vec4<f32>,
+    // A window's patch of daylight: (corner x, y, first edge x, y), (second edge x, y, soft, -),
+    // (colour, strength).
+    patches: array<vec4<f32>, 12>,
+    // A light casting shadows inside: its camera (four columns), (its part of the shadow map: left,
+    // width; a texel, the depth bias), (1 a lamp, 2 a patch; its number).
+    casters: array<vec4<f32>, 12>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var Bones: texture_2d<f32>;
@@ -2338,18 +2503,83 @@ fn glow(d: f32) -> f32 {
     return a * a * (3.0 - 2.0 * a);
 }
 
+// How much of window patch `j`'s light lies on ground point `q` (0..1): inside its parallelogram,
+// its edges soft (as `interior::patch_picture`).
+fn patch_cover(j: u32, q: vec2<f32>) -> f32 {
+    let a = g.patches[3u * j];
+    let b = g.patches[3u * j + 1u];
+    let d = q - a.xy;
+    let det = a.z * b.y - a.w * b.x;
+    if (abs(det) < 0.0001) {
+        return 0.0;
+    }
+    let s = (d.x * b.y - d.y * b.x) / det;
+    let t = (a.z * d.y - a.w * d.x) / det;
+    let soft = max(b.z, 0.001);
+    return smoothstep(0.0, soft, s) * smoothstep(0.0, soft, 1.0 - s) * smoothstep(0.0, soft, t) * smoothstep(0.0, soft, 1.0 - t);
+}
+
+// How lit point `p` (its surface turned `n`) is by caster `k` (1 lit, 0 in its shadow): its part
+// of the shadow map, nine filtered comparisons; a lamp's camera in perspective.
+fn caster_seen(k: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let base = 6u * k;
+    let m = mat4x4<f32>(g.casters[base], g.casters[base + 1u], g.casters[base + 2u], g.casters[base + 3u]);
+    let at = g.casters[base + 4u];
+    let q = m * vec4<f32>(p + n * 2.0, 1.0);
+    if (q.w <= 0.0001) {
+        return 1.0;
+    }
+    let c = q.xyz / q.w;
+    let uv = vec2<f32>(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
+    if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 || c.z >= 1.0 || c.z <= 0.0) {
+        return 1.0;
+    }
+    let a = vec2<f32>(at.x + uv.x * at.y, uv.y * at.y);
+    var s = 0.0;
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            s += textureSampleCompareLevel(ShadowMap, ShadowSampler, a + vec2<f32>(f32(x), f32(y)) * at.z, c.z - at.w);
+        }
+    }
+    return s / 9.0;
+}
+
+// How lit `p` is by light `index` of kind `kind` (1 a lamp, 2 a patch): its caster's, else 1.
+fn shade_of(kind: f32, index: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
+    let count = u32(g.indoor.y);
+    for (var k = 0u; k < count; k++) {
+        let w = g.casters[6u * k + 5u];
+        if (abs(w.x - kind) < 0.5 && u32(w.y + 0.5) == index) {
+            return caster_seen(k, p, n);
+        }
+    }
+    return 1.0;
+}
+
 // The lamps on a surface turned `n` at world point `p`, seen at the picture's pixel `f`: what it
 // is multiplied with so that the light map (the ambient and the lamps' circles, laid over the
 // screen later) lights it from the lamps' sides: a little brighter than the circles where it
-// faces a lamp, toward the ambient where it faces away; the circles' reach stays.
-fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
+// faces a lamp, toward the ambient where it faces away; the circles' reach stays. Inside a
+// building the windows' patches come before the lamps, as the light map lays them, and the
+// lights that cast shadows take their light away where `p` is in their shadow. `ground`: the
+// floor, which isn't lit from the sides (only the shadows change it).
+fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>, ground: bool) -> vec3<f32> {
     let count = u32(g.ambient.w);
-    if (count == 0u) {
+    let patches = u32(g.indoor.x);
+    if ((count == 0u && patches == 0u) || (ground && g.indoor.y < 0.5)) {
         return vec3<f32>(1.0);
     }
     let q = g.to_ground[0].xy + g.to_ground[0].zw * f.x + g.to_ground[1].xy * f.y;
     var flat = g.ambient.rgb;
     var lit = g.ambient.rgb;
+    for (var j = 0u; j < patches; j++) {
+        let c = g.patches[3u * j + 2u];
+        let here = c.a * patch_cover(j, q);
+        if (here > 0.0) {
+            flat = mix(flat, c.rgb, here);
+            lit = mix(lit, c.rgb, here * shade_of(2.0, j, p, n));
+        }
+    }
     for (var k = 0u; k < count; k++) {
         let a = g.lamps[3u * k];
         let c = g.lamps[3u * k + 1u];
@@ -2364,8 +2594,15 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
         // lamp itself, the torch or the lantern it hangs in, as its circle lights it.)
         let to = vec3<f32>(a.x, a.w, a.y) - p;
         let l = normalize(to + vec3<f32>(0.0, 0.001, 0.0));
-        let facing = mix(mix(0.55, 1.25, dot(n, l) * 0.5 + 0.5), 1.0, 1.0 - smoothstep(10.0, 28.0, length(to)));
-        lit = mix(lit, col, min(here * facing, 1.0));
+        var facing = mix(mix(0.55, 1.25, dot(n, l) * 0.5 + 0.5), 1.0, 1.0 - smoothstep(10.0, 28.0, length(to)));
+        if (ground) {
+            facing = 1.0;
+        }
+        var seen = 1.0;
+        if (here > 0.0) {
+            seen = shade_of(1.0, k, p, n);
+        }
+        lit = mix(lit, col, min(here * facing * seen, 1.0));
     }
     return clamp(lit / max(flat, vec3<f32>(0.02)), vec3<f32>(0.0), vec3<f32>(1.6));
 }
@@ -2373,7 +2610,7 @@ fn lamps(p: vec3<f32>, n: vec3<f32>, f: vec2<f32>) -> vec3<f32> {
 // A mesh's colour `c` lit: a block's picture painted lit already with its shade per face, a
 // model's by the key light over the ambient; both with the sun's shadow and the lamps' sides.
 fn solid_light(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
-    return solid_lit(i, c) * lamps(i.world, normalize(i.n), i.clip.xy);
+    return solid_lit(i, c) * lamps(i.world, normalize(i.n), i.clip.xy, false);
 }
 
 fn solid_lit(i: VertexOut, c: vec3<f32>) -> vec3<f32> {
@@ -2512,7 +2749,8 @@ fn fs_terrain(i: VertexOut) -> @location(0) vec4<f32> {
     let ground = ground_at(i.world.xz - i.extra.xy);
     let flats = textureSampleLevel(Flats, FlatsSampler, i.clip.xy * g.time.yz, 0.0);
     let c = flats + vec4<f32>(ground.rgb * ground.a, ground.a) * (1.0 - flats.a);
-    return vec4<f32>(c.rgb * dark, c.a);
+    // (Inside, the shadows of the nearest lamps and windows on the floor.)
+    return vec4<f32>(c.rgb * dark * lamps(i.world, vec3<f32>(0.0, 1.0, 0.0), i.clip.xy, true), c.a);
 }
 
 // A lit pane's mark: its strength where its picture is.
@@ -2546,7 +2784,11 @@ fn vs_shadow_card(v: VertexIn) -> VertexOut {
     let a = v.m2.xyz;
     let d = p - a;
     let along = dot(d, normalize(v.m0.xyz));
-    let flat = vec3<f32>(-g.sun.z, 0.0, g.sun.x);
+    // (From a lamp, `sun` holds where it shines from (w 2): square to the way to it.)
+    var flat = vec3<f32>(-g.sun.z, 0.0, g.sun.x);
+    if (g.sun.w > 1.5) {
+        flat = vec3<f32>(-(a.z - g.sun.z), 0.0, a.x - g.sun.x);
+    }
     var side = normalize(v.m0.xyz);
     if (length(flat) > 0.001) {
         side = normalize(flat);
@@ -3450,8 +3692,10 @@ mod tests {
     #[test]
     fn the_shader_has_room_for_the_lamps() {
         assert!(SHADER.contains(&format!("lamps: array<vec4<f32>, {}>", 3 * LAMPS)));
-        let g = Globals { view_proj: [0.0; 16], light: [0.0; 16], key: [0.0; 4], sun: [0.0; 4], shade: [0.0; 4], sky: [0.0; 4], earth: [0.0; 4], key_color: [0.0; 4], camera: [0.0; 4], time: [0.0; 4], ambient: [0.0; 4], to_ground: [[0.0; 4]; 2], lamps: [[0.0; 4]; 3 * LAMPS], water: [[0.0; 4]; 5] };
-        assert!(g.bytes().len() <= 1024, "gfx::scene binds 1024 bytes of globals: {}", g.bytes().len());
+        assert!(SHADER.contains(&format!("patches: array<vec4<f32>, {}>", 3 * PATCHES)));
+        assert!(SHADER.contains(&format!("casters: array<vec4<f32>, {}>", 6 * super::super::interior::CASTERS)));
+        let g = Globals::zero();
+        assert!(g.bytes().len() <= 2048, "gfx::scene binds 2048 bytes of globals: {}", g.bytes().len());
     }
 
     /// The sun's camera holds the region it was fitted to, and the sun rises in the east, stands

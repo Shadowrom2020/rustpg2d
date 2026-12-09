@@ -38,6 +38,10 @@ pub fn is_night(hour: f32) -> bool {
     daylight(hour) < 0.5
 }
 
+/// How light a room is where no lamp, fire or window reaches (a map lit *Indoors*): dim corners,
+/// never pitch black (the user's choice of 2026-12-09: 0.16).
+pub const INDOOR_FILL: Vec3 = Vec3::new(0.16, 0.16, 0.17);
+
 /// The color the unlit world is multiplied with; `None` = no darkness at all. Everything that
 /// asks how dark a map is asks here (the light pass, the map view's preview, stealth's light at
 /// the hero), so they agree.
@@ -51,6 +55,9 @@ pub fn ambient(l: MapLighting, hour: f32) -> Option<Color> {
             (darkness * (1.0 - d), Vec3::from(l.night_rgb()), d * (1.0 - d) * 4.0 * darkness)
         }
         LightMode::Dark => (darkness, vec3(0.0, 0.0, 0.0), 0.0),
+        // (Inside: the fill alone; the daylight through the windows comes as light of its own,
+        // `render::interior`.)
+        LightMode::Indoors => return Some(Color::new(INDOOR_FILL.x, INDOOR_FILL.y, INDOOR_FILL.z, 1.0)),
     };
     if k <= 0.002 && warm <= 0.002 {
         return None;
@@ -77,6 +84,8 @@ pub fn window_light(l: MapLighting, hour: f32) -> f32 {
             (1.0 - daylight(hour)) * awake
         }
         LightMode::Dark => 1.0,
+        // (Buildings seen from inside a building: as by the clock outdoors.)
+        LightMode::Indoors => window_light(MapLighting { mode: LightMode::Outdoor, darkness: 1.0, ..l }, hour),
     }
 }
 
@@ -239,6 +248,9 @@ pub struct LightPass {
     multiply: Option<Material>,
     /// Draws lit panes where the screen's alpha says they show ([`pane_mark`]), and sets it back.
     panes: Option<Material>,
+    /// The pictures of daylight's patches indoors: the sun's (with mullions), the sky's
+    /// ([`super::interior::patch_picture`]).
+    patch_pictures: Option<(Texture2D, Texture2D)>,
 }
 
 impl Default for LightPass {
@@ -295,7 +307,7 @@ impl LightPass {
         )
         .map_err(|e| eprintln!("[render] lit window shader: {e}"))
         .ok();
-        LightPass { rt: None, glow, multiply, panes }
+        LightPass { rt: None, glow, multiply, panes, patch_pictures: None }
     }
 
     /// Darkens what was drawn with `cam` by `ambient` and lights `lights` (call after the world,
@@ -307,6 +319,14 @@ impl LightPass {
     /// [`LightPass::draw`], then the window panes lit from inside where they show (drawn with the
     /// world camera `cam` over the screen: see the module's notes).
     pub fn draw_with_panes(&mut self, cam: &Camera2D, ambient: Color, lights: &[Light], panes: &[LitPane], ts: f32, t: f64) {
+        self.draw_indoors(cam, ambient, &[], &[], lights, panes, ts, t);
+    }
+
+    /// [`LightPass::draw_with_panes`] inside a building (`render::interior`): over the ambient
+    /// first the rooms' fills of daylight (`fills`: rectangles of the ground and their colours,
+    /// the strength in the alpha), then the windows' patches, then the lights.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_indoors(&mut self, cam: &Camera2D, ambient: Color, fills: &[(Rect, Color)], patches: &[super::interior::Patch], lights: &[Light], panes: &[LitPane], ts: f32, t: f64) {
         // Half resolution: lights are soft anyway.
         let (w, h) = ((screen_width() / 2.0).max(1.0) as u32, (screen_height() / 2.0).max(1.0) as u32);
         if self.rt.as_ref().is_none_or(|r| (r.1, r.2) != (w, h)) {
@@ -319,6 +339,35 @@ impl LightPass {
         set_camera(&lc);
         clear_background(ambient);
         let view = super::camera_view(cam);
+        for (r, c) in fills {
+            if r.overlaps(&view) {
+                draw_rectangle(r.x, r.y, r.w, r.h, *c);
+            }
+        }
+        if !patches.is_empty() {
+            let (sun, sky) = self.patch_pictures.get_or_insert_with(|| {
+                let make = |soft, bars| {
+                    let t = Texture2D::from_image(&super::interior::patch_picture(soft, bars));
+                    t.set_filter(FilterMode::Linear);
+                    t
+                };
+                (make(0.12, true), make(0.35, false))
+            });
+            for p in patches {
+                let b = p.bounds();
+                if !b.overlaps(&view) {
+                    continue;
+                }
+                let col = Color::new(p.color.x, p.color.y, p.color.z, p.strength.clamp(0.0, 1.0));
+                let c = p.corners();
+                let mut v = LitPane::vertices([c[0], c[1], c[2], c[3]], Rect::new(0.0, 0.0, 1.0, 1.0), col);
+                // (The patch's u along its first edge, v up its second: the picture's rows from its sill.)
+                for (vert, (u, w)) in v.iter_mut().zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]) {
+                    vert.uv = Vec2::new(u, w);
+                }
+                gfx::models::draw_geometry(&v, &PANE_TRIANGLES, Some(if p.direct { &*sun } else { &*sky }));
+            }
+        }
         for l in lights {
             let (r, i) = l.now(ts, t);
             if l.pos.x + r < view.x || l.pos.x - r > view.right() || l.pos.y + r < view.y || l.pos.y - r > view.bottom() {
@@ -413,7 +462,7 @@ mod tests {
     /// darkness (weather, darkvision and a cut-scene's dimming only change its colour).
     #[test]
     fn windows_glow_only_where_the_light_pass_runs() {
-        for mode in [LightMode::Bright, LightMode::Outdoor, LightMode::Dark] {
+        for mode in [LightMode::Bright, LightMode::Outdoor, LightMode::Dark, LightMode::Indoors] {
             for darkness in [0.0, 0.001, 0.002, 0.003, 0.01, 0.3, 0.7, 1.0] {
                 let l = MapLighting { mode, darkness, ..Default::default() };
                 for step in 0..24 * 60 {

@@ -78,6 +78,8 @@ impl Game {
         if changed {
             let ts = self.ts();
             let map = &self.loaded.map;
+            // (Inside, a window's own light is not used: daylight comes through it.)
+            let indoors = map.lighting.mode == crate::map::LightMode::Indoors;
             self.loaded.hours.lights = self
                 .loaded
                 .hours
@@ -85,7 +87,7 @@ impl Game {
                 .iter()
                 .filter_map(|&(i, _)| {
                     let d = map.decor.get(i)?;
-                    let p = db.prop(map.decor_defs.get(d.def as usize)?)?;
+                    let p = db.prop(map.decor_defs.get(d.def as usize)?).filter(|p| !(indoors && p.window > 0.0))?;
                     let l = p.state_light(d.state_index())?;
                     let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
                     Some(Light::of(vec2(d.x as f32, d.y as f32), lift, l))

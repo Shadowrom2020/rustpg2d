@@ -504,7 +504,7 @@ pub struct AddTriggerParams {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct MapSettingsParams {
     pub map: Option<String>,
-    /// Merge patch over {background: [r,g,b], music: sound id, battle_music: null (the project's battle music) | "" (none) | sound id, lighting: {mode: "Bright"|"Outdoor"|"Dark", darkness}, fog: bool, weather: {kind: "None"|"Rain"|"Snow"|"Fog", intensity}, parallax: [..], edges: {north|south|east|west: {target_map, offset, depth} | null}}.
+    /// Merge patch over {background: [r,g,b], music: sound id, battle_music: null (the project's battle music) | "" (none) | sound id, lighting: {mode: "Bright"|"Outdoor"|"Dark"|"Indoors", darkness}, fog: bool, weather: {kind: "None"|"Rain"|"Snow"|"Fog", intensity}, parallax: [..], edges: {north|south|east|west: {target_map, offset, depth} | null}}.
     pub patch: Value,
 }
 

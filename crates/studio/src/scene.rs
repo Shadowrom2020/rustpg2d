@@ -87,6 +87,9 @@ pub struct Scene<'a> {
     pub hour: Option<f32>,
     /// How soft the shadows are in three dimensions (`ProjectConfig::shadow_softness`).
     pub softness: f32,
+    /// Inside a building (a map lit *Indoors*) the near walls are drawn whole, not low as the game
+    /// draws them (the map view's *Walls whole* while building).
+    pub whole_walls: bool,
 }
 
 impl Scene<'_> {
@@ -490,13 +493,44 @@ impl Scene<'_> {
                 }
             }
         }
+        // Inside a building the near walls are low as the game draws them (`rustpg_engine::rooms`),
+        // a door in one down to its threshold, and what hangs on them (a window) not drawn; with
+        // *Walls whole* they stand.
+        let rooms = (map.lighting.mode == rustpg_engine::map::LightMode::Indoors && !self.whole_walls).then(|| rustpg_engine::rooms::Rooms::of(map, db)).filter(|r| r.count > 0);
+        let near = |p: &rustpg_engine::defs::PropDef, facing: Facing, feet: Vec2| rooms.as_ref().is_some_and(|r| rustpg_engine::rooms::is_wall(p) && r.near(rustpg_engine::rooms::footprint(p, facing, feet)));
+        let low: Vec<Rect> = match &rooms {
+            Some(_) => items
+                .iter()
+                .filter_map(|(what, feet, _)| {
+                    let (p, facing) = match what {
+                        Drawn::Ent(e) if e.kind == EntityKind::Prop => (db.prop(&e.def)?, e.facing),
+                        Drawn::Decor(i) => {
+                            let d = &map.decor[*i];
+                            let p = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id))?;
+                            (p, if p.turns() { d.facing() } else { Facing::Down })
+                        }
+                        _ => return None,
+                    };
+                    near(p, facing, *feet).then(|| rustpg_engine::rooms::footprint(p, facing, *feet))
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        // (What hangs on a low wall: a prop in the air whose middle is on it.)
+        let on_low = |p: &rustpg_engine::defs::PropDef, facing: Facing, feet: Vec2| {
+            !low.is_empty() && p.block <= 0.0 && self.assets.models.in_the_air(&p.model_at(0)) && {
+                let mid = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+                low.iter().any(|r| r.contains(mid))
+            }
+        };
         // Walls and counters drawn as blocks: boxes on their hitbox, at full height.
         let block = |p: &rustpg_engine::defs::PropDef, state: usize, facing, feet: Vec2| -> bool {
             if p.block <= 0.0 {
                 return false;
             }
+            let height = if near(p, facing, feet) { p.block.min(if p.door { iso::DOORWAY } else { iso::STUB }) } else { p.block };
             set_default_camera();
-            self.assets.draw_prop_block(&iso, p, state, facing, feet, p.block, tint);
+            self.assets.draw_prop_block(&iso, p, state, facing, feet, height, tint);
             set_camera(&iso.ground());
             true
         };
@@ -532,6 +566,17 @@ impl Scene<'_> {
                 }
             };
             if blocked {
+                continue;
+            }
+            let hangs_on_low = match what {
+                Drawn::Ent(e) => e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|p| on_low(p, e.facing, *feet)),
+                Drawn::Decor(i) => {
+                    let d = &map.decor[*i];
+                    map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| on_low(p, if p.turns() { d.facing() } else { Facing::Down }, *feet))
+                }
+                Drawn::Sector(..) => false,
+            };
+            if hangs_on_low {
                 continue;
             }
             self.standing(*feet, || match what {

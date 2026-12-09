@@ -41,11 +41,14 @@ pub struct ViewOpts {
     pub hour: f32,
     pub weather: bool,
     pub parallax: bool,
+    /// Inside a building (a map lit *Indoors*) the near walls drawn whole, to build them; off:
+    /// low, as the game draws them.
+    pub whole_walls: bool,
 }
 
 impl Default for ViewOpts {
     fn default() -> ViewOpts {
-        ViewOpts { grid: false, collision: false, zones: true, lighting: false, hour: 12.0, weather: false, parallax: true }
+        ViewOpts { grid: false, collision: false, zones: true, lighting: false, hour: 12.0, weather: false, parallax: true, whole_walls: false }
     }
 }
 

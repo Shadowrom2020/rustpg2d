@@ -1573,6 +1573,14 @@ pub struct PropDef {
     /// Nothing = an ordinary prop.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub walk_on: Option<WalkOn>,
+    /// A window: how much daylight it lets into a room on a map lit *Indoors* (0 = none, it is no
+    /// window; 1 = a plain window, more for a large or clear one, less for small or coloured panes).
+    /// By day the sun through it lies on the floor as the window's shape, moving with the hour and
+    /// long and orange at dusk, and the room around it is lit; at night it lets in nothing. Which
+    /// side is inside comes from the room it looks into (else from the way it faces). Its own
+    /// light (of its states) is not used indoors.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub window: f32,
 }
 
 /// A prop's top that is walked on ([`PropDef::walk_on`]): how high it is and its shape along the
@@ -2001,6 +2009,7 @@ impl Default for PropDef {
             picture_offset: [0.0, 0.0],
             map_symbol: MapSymbol::Auto,
             walk_on: None,
+            window: 0.0,
         }
     }
 }

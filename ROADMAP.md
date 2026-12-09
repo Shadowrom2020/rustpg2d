@@ -680,7 +680,20 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [ ] Water: depth, reflection and a free flow — `feature/water`
+- [x] Water: depth, reflection and a free flow — `feature/water`
+
+  **Done (2026-12-09, `feature/water`).** After the study (`target/water-study/page.html`) the user decided on 2026-12-09:
+  "Water: Sounds good, do it like you suggested. Including the reflections as a player option. Engine additions approved."
+  Built as the study's variant A for everyone (depth from the bank's distance, the bed seen through the shallows, foam at
+  banks and round what stands in the water, the waterline on what stands in it, two drifting ripple layers and a stream's
+  flow along its own course, the sky of the hour with a glint, rain rings, the lamps' streaks after the light map, no sky
+  in caves and under roofs) and variant B as *Options › Graphics › Water reflections* (on with a card, off on a software
+  renderer and in the web game; drawn only when water is on screen); variant C dropped. `MaterialDef.water` (`WaterLook`),
+  `render/water.rs` (the map's water field, the shader), `status` `water=`, autoplay `reflections on|off|auto`. Content:
+  *Sea water*, *Brook water*, *Cave water* in the example and the starter library; the library's liquids drawn as water.
+  The study's weak spots mended: dusk no longer black-brown, the brook green without the herringbone, the harbour's
+  shoreline without steps, the pond without the olive ring, the mine pool without the seam. The pictures and the frame
+  times are in `target/water/page.html`.
 
   **Decided (the user, 2026-12-08).** "Water I want a better water, with the illusion of depth
   and simple reflection. Also should water flow more freely instead of the crude animations it

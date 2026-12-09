@@ -234,6 +234,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Scroll** `scroll` | Movement | 2 numbers in px/s | The texture drifts this many pixels per second (flowing water). |
 | **Frames** `frames` | Movement | a whole number | Animation frames: the texture is this many frames side by side (1 = a still picture). Default: 1. |
 | **Frames per second** `fps` | Movement | a number in per s | Animation frames shown per second (0 = the first frame only). |
+| **Drawn as water** `water` | Water | a WaterLook or null | Drawn as water: depth, reflection and a free flow (see its fields). Its texture, frames, drift and shore fade are then not used for the look. |
 
 ### Props
 

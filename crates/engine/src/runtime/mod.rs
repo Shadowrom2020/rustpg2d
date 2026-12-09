@@ -4664,7 +4664,12 @@ impl Game {
             if let Some(ambient) = scene_light {
                 render::scene3d::lamps(ambient, &lights, ts, get_time());
             }
-            let sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
+            let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
+            // (Rings on the water where it rains.)
+            let w = self.weather();
+            if w.active() && w.kind == crate::map::WeatherKind::Rain && sky.outdoor {
+                sky.rain = w.intensity;
+            }
             render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
@@ -4695,6 +4700,8 @@ impl Game {
         if let Some(ambient) = scene_light {
             let panes = if dark.is_some() { self.window_panes() } else { Vec::new() };
             self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, get_time());
+            // The lamps' streaks on the water, after the light map: the night doesn't dim them.
+            render::scene3d::draw_glow();
             set_camera(&cam);
         }
         drop(t);

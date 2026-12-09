@@ -3273,6 +3273,8 @@ impl MapView {
         }
         if let Some((ambient, lights, panes)) = lighting {
             self.light_pass.get_or_insert_with(LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, time);
+            // The lamps' streaks on the water, as the game draws them: after the light map.
+            render::scene3d::draw_glow();
             set_camera(&cam);
         }
         if weather.active() && !overview {

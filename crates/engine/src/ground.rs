@@ -99,6 +99,45 @@ impl Default for Shore {
 /// in quarter cells, a byte).
 pub const SHORE_MAX_TILES: f32 = 15.0;
 
+/// How a material is drawn as water (0.41): deep and dark away from the bank and clear over its
+/// bed near it, the sky of the hour and what stands at the bank mirrored in it, ripples that drift
+/// with the wind or run along a stream, foam at the banks and round what stands in it, rings where
+/// rain falls. Nothing is painted for it: the depth is the distance from the bank. The material's
+/// own picture, its animation frames and its drift are not used for its look then (the minimap and
+/// the map screen still draw it as water).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct WaterLook {
+    /// The colour of the water far from the bank, where nothing of its bed shows.
+    pub deep: [u8; 3],
+    /// The colour of the shallows: the water near the bank, laid over the bed seen through it.
+    pub shallow: [u8; 3],
+    /// How far from the bank the bed is still seen through the water, in pixels (a tile is 32): a
+    /// small number for murky water, a large one for a clear brook.
+    pub clearness: f32,
+    /// How fast a stream runs in its middle, in pixels a second (slower toward its banks; it
+    /// follows the water's own course). 0 = still water, which drifts gently with the wind. Wide
+    /// water (a pond, the sea) stays still whatever this says.
+    pub flow: f32,
+    /// How much foam there is at the banks and round what stands in the water: 0 = none, 1 = a
+    /// bright band.
+    pub foam: f32,
+    /// How strongly the water mirrors the sky and what stands at or over it: 0 = not at all, 1 =
+    /// like a mirror.
+    pub reflect: f32,
+    /// The ground seen through the shallows (a material's id). Empty = the ground at the bank
+    /// nearest to each place.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub bed: String,
+}
+
+impl Default for WaterLook {
+    fn default() -> Self {
+        WaterLook { deep: [9, 31, 41], shallow: [36, 84, 80], clearness: 15.0, flow: 0.0, foam: 0.6, reflect: 0.3, bed: String::new() }
+    }
+}
+
 /// A ground material.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -176,6 +215,10 @@ pub struct MaterialDef {
     /// round it go on under it as if it weren't there, so water stays deep along a pier.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub lies_over: bool,
+    /// Drawn as water: depth, reflection and a free flow (see its fields). Its texture, frames,
+    /// drift and shore fade are then not used for the look.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub water: Option<WaterLook>,
 }
 
 /// [`MaterialDef::patch_size`]'s default.
@@ -260,14 +303,14 @@ impl MaterialDef {
     }
 
     /// What it is on a map drawn in ink: [`MaterialDef::map_kind`], or for *Auto* a guess from
-    /// what the material does. Water that moves (frames, flowing) and can't be walked is water;
+    /// what the material does. Water that moves (frames, flowing, a water look) and can't be walked is water;
     /// solid ground or a hole that can't be walked is nothing (void); a floor laid with a hard
     /// edge (straight or round) is a floor; anything else is plain paper.
     pub fn map_kind(&self) -> MapKind {
         if self.map_kind != MapKind::Auto {
             return self.map_kind;
         }
-        let moves = self.frames > 1 || self.fps > 0.0 || self.scroll != [0.0, 0.0];
+        let moves = self.frames > 1 || self.fps > 0.0 || self.scroll != [0.0, 0.0] || self.water.is_some();
         match self.walk {
             Walk::Low if moves => MapKind::Water,
             Walk::Solid | Walk::Low => MapKind::Void,
@@ -318,6 +361,7 @@ impl Default for MaterialDef {
             detail_size: DETAIL_SIZE,
             shore: None,
             lies_over: false,
+            water: None,
         }
     }
 }
@@ -402,6 +446,33 @@ pub fn distances_inside(g: &Ground, v: u8, (x0, y0): (i32, i32), (w, h): (u32, u
         }
     }
     d
+}
+
+/// The distance (in cells of the grid, exact Euclidean) from the middle of each cell of a `w` x
+/// `h` grid where `inside` says yes to the middle of the nearest cell where it says no; 0 where it
+/// says no. Past the grid's edge nothing is outside; with no cell outside at all, every distance is
+/// `far`. (The water's field, `render::water`.)
+pub fn distances_to_outside(inside: &[bool], w: usize, h: usize, far: f32) -> Vec<f32> {
+    const FAR: f32 = 1e12;
+    let mut f: Vec<f32> = inside.iter().map(|&i| if i { FAR } else { 0.0 }).collect();
+    let n = w.max(h);
+    let (mut line, mut out, mut hull, mut cuts) = (vec![0f32; n], vec![0f32; n], vec![0usize; n], vec![0f32; n + 1]);
+    let mut pass = |f: &mut [f32], len: usize, idx: &dyn Fn(usize) -> usize| {
+        for i in 0..len {
+            line[i] = f[idx(i)];
+        }
+        envelope(&line[..len], &mut out[..len], &mut hull, &mut cuts);
+        for i in 0..len {
+            f[idx(i)] = out[i];
+        }
+    };
+    for y in 0..h {
+        pass(&mut f, w, &|x| y * w + x);
+    }
+    for x in 0..w {
+        pass(&mut f, h, &|y| y * w + x);
+    }
+    f.iter().map(|&d| if d >= FAR * 0.5 { far } else { d.sqrt().min(far) }).collect()
 }
 
 /// The one-dimensional squared distance transform of `f` into `d` (`hull`, `cuts`: room for the

@@ -63,6 +63,11 @@ edges:
   and flower grass, snow, mud, the cave floor), and its liquids a ripple map laid small as their
   detail picture (water, swamp water, the waterfall pool, dungeon water, the canal, lava); floors
   laid along the cells keep one picture;
+- **water** (since 0.41, a material *drawn as water*: [Definitions › Materials](05-database.md#materials))
+  is drawn by its depth, the distance from its bank: clear over its bed at the bank, deep and dark
+  in the middle, the sky and what stands at it mirrored, ripples drifting or running along a
+  stream's course, foam at the banks and round what stands in it, rings in the rain and the lamps'
+  streaks at night. Its picture, animation and flow are no longer drawn;
 - **moving** materials flow (*Flow*: the texture drifts, a river) or play **animation frames**
   (*Animation*: the example's rippling water, the starter library's lava, swamp water and
   waterfall pool), in the editor as in the game.

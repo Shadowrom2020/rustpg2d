@@ -214,8 +214,8 @@ def hair(head, style, female):
     b = head.b
     back_z = b.P[b.in_zones("head"), 2].min()
     if style == "long":
-        pieces += G.sheet(b, head.top - .1 * H, head.top - (.3 if female else .26) * H, .01 * H, sectors=[(138, 222)], zones=("head", "chest"), bridge_to="Spine",
-                          colour=HAIR, hem=None, crotch_y=-1)
+        pieces += G.sheet(b, head.top - .1 * H, head.top - (.3 if female else .26) * H, .03 * H, sectors=[(118, 242)], zones=("head", "chest"), bridge_to="Spine",
+                          colour=HAIR, hem=None, crotch_y=-1, folds=5, fold_amp=.07, thick=.022, ragged=.025, lift_top=.008 * H)
     elif style == "ponytail":
         start = np.array([0, head.top - .06 * H, back_z - .01 * H])
         pts = [start + np.array([0, -k * .035 * H, -.012 * H * np.sin(min(k, 3) / 3 * np.pi / 2)]) for k in range(6)]
@@ -245,8 +245,8 @@ def beard(head, kind):
     tris &= ~mouth
     pieces = [shell(head, tris, .006 * H, HAIR)]
     if kind == "long":
-        pieces += G.sheet(b, nose[1] - .045 * H, nose[1] - .16 * H, .01 * H, sectors=[(-32, 32)], zones=("head", "chest"), bridge_to="Spine", colour=HAIR,
-                          crotch_y=-1)
+        pieces += G.sheet(b, nose[1] - .045 * H, nose[1] - .16 * H, .026 * H, sectors=[(-34, 34)], zones=("head", "chest"), bridge_to="Spine", colour=HAIR,
+                          crotch_y=-1, folds=3, fold_amp=.06, thick=.024, ragged=.02, lift_top=.008 * H)
     return pieces
 
 
@@ -275,7 +275,8 @@ def headwear(head, kind):
         z = b.tri_zone()
         tris = (z == mb.ZONES.index("head")) & (oval(C) > 0) & (C[:, 1] > nose[1] - .07 * H)
         pieces.append(shell(head, tris, crown_lift(head, .014 * H, .01 * H), cloth, rim=F.rgb(F.CLOTH_DARK)))
-        pieces += G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .02 * H, zones=("head", "chest"), bridge_to="Spine", colour=cloth, hem=F.rgb(F.CLOTH_DARK), crotch_y=-1)
+        pieces += G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .036 * H, zones=("head", "chest", "upper"), bridge_to="Spine", colour=cloth, hem=F.rgb(F.CLOTH_DARK), crotch_y=-1,
+                           step=.014 * H, folds=10, fold_amp=.05, thick=.006, lift_top=.016 * H, flare=.004)
     elif kind == "straw_hat":
         c = np.array([0, head.top - .045 * H, head.cz])
         tris = head.region(.045, .055, .06)

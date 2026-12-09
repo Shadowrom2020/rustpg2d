@@ -222,13 +222,23 @@ next race is a new entry (and its two files), not new code. `meshfigures.py` (nu
   blow, hoeing, kneading, sweeping, reading, carrying, the spear's) moved onto it by bone (`meshclips.retarget`), each key's feet put on
   the ground (`meshclips.ground`; a jump keeps its heights). Work clips that are attacks get their stroke mark from the clip itself (the
   right hand at its fastest, or at its lowest after its highest).
-- **Outfits** (`garments.py`): every outfit of `lowpoly.KIT_OUT` (the kit's own tables) dressed onto the body's surface: zones cut and
-  coloured, lifted by their thickness, the skin under a garment dropped (nothing of the body pokes through it in any pose), rims where
-  thicknesses meet, skirts and panels as sheets over the body's slices weighted to the skin nearest them (both legs below the crotch:
-  a lap when sitting), pauldrons, straps, belts, buckles, buttons, gloves. An outfit that leaves skin bare is textured (the body's picture,
-  the clothing colour a masked feature over its swatch); one that covers everything is plain colours. Plus a cloak.
-- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts as
-  sheets, hats as turned shapes.
+- **Outfits** (`garments.py`): every outfit of `lowpoly.KIT_OUT` (the kit's own tables) dressed onto the body's surface. The body is first
+  made lighter for them (`meshsimplify.py`: quadric half-edge collapses that keep the body's own vertices, the texture seams welded in that
+  copy so they collapse without cracks; the head and the cuffs' rings stay as they are): an outfit is 4.5 to 7.5 thousand triangles. Zones
+  are cut and coloured; the cloth is a *drape* (`garments.drape`): its height over the skin comes from a smoothed copy of the body (the
+  muscles' relief is gone), stands off where cloth would (chest to belt on a cylinder hanging from the chest, gathered at the belt; roomy
+  upper sleeves and thighs; armour further and stiffer), and is relaxed and clamped so it has no spikes. The skin under a garment is
+  dropped (nothing of the body pokes through it in any pose); rims and rolled edges where thicknesses meet (cuffs, collars, a round
+  neckline with its rim, hems). Skirts, tunic skirts, faulds and panels are sheets fitted round the dressed shell (`garments.sheet`): flared,
+  folded, with their thickness at the edges, a ragged hem for rags; a long skirt follows the thighs above the knees and the shins below
+  them, part of it between the legs with the hips, so a sitter's lap lies on the thighs. Pauldrons, a cuirass line, a tabard's yoke over
+  the shoulders, straps, belts, buckles, buttons, gloves. Every outfit is textured: the body's picture for the skin, the clothing colour a
+  masked feature over its swatch, and shade baked into the cloth (occlusion from 40 directions on a voxel grid, read as a place along the
+  swatch's ramp: folds, armpits and the cloth under a belt are darker). Plus a cloak, fitted round the dressed torsos of the roomy outfits
+  and the plate, with a short shoulder cape open in front.
+- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts
+  (long hair, a long beard, a hood's cape) as sheets with thickness, locks or folds and an uneven end, standing over the clothes; hats as
+  turned shapes.
 - **Builds** are bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular; the engine widens the bones' flesh and everything
   worn on them follows), not separate meshes.
 

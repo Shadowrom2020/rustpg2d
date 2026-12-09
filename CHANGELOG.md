@@ -26,6 +26,12 @@ own, both are released as 0.40.0.
   people of the cast on them (villagers, guards, the smith, farmers, priests, bandits, vampires, devas…). Every outfit, a
   cloak, five hair styles, two beards and five kinds of headwear are made for these bodies and heads; skin tones tint the
   painted skin through a mask; builds are bone scales of one body; hands close into fists round what they hold.
+- **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
+  belt, sleeves and trousers are roomy, hems flare, cuffs, collars and round necklines have an edge; armour has its own
+  forms (pauldrons, a cuirass line, faulds); folds and the shade under belts and in armpits are painted into the cloth.
+  Skirts and robes lie on the lap when sitting; aprons, the tabard (joined over the shoulders) and the cloak (with folds and
+  a shoulder cape) have thickness and curve round the body; long hair and the long beard have volume. An outfit is 4.5 to
+  7.5 thousand triangles (was 10 to 24 thousand).
 - Felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark found in the clip;
   sitting plays the upright sit of the meshes' own set.
 - The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`); the

@@ -65,7 +65,7 @@ import lightgear  # noqa: E402
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
-           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "base/human_male.glb", "base/human_female.glb"]
+           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "base/human_male.glb", "base/human_female.glb"]
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")

@@ -93954,10 +93954,22 @@
         height: 41.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_m_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -93970,6 +93982,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_m_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -94023,10 +94036,22 @@
         height: 41.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_m_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -94039,6 +94064,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_m_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -94338,10 +94364,22 @@
         height: 41.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_m_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -94354,6 +94392,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_m_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -94407,10 +94446,22 @@
         height: 41.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_m_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -94423,6 +94474,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_m_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -95594,10 +95646,22 @@
         height: 40.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_f_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -95610,6 +95674,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_f_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -95649,10 +95714,22 @@
         height: 40.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_f_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -95665,6 +95742,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_f_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -95976,10 +96054,22 @@
         height: 40.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_f_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -95992,6 +96082,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_f_cloth_mask.png",
             ),
         ],
         part: Some((
@@ -96031,10 +96122,22 @@
         height: 40.0,
         features: [
             (
-                name: "clothing",
-                shades: [
-                    (63, 111, 176),
+                name: "skin",
+                shades: [],
+                colors: [
+                    (246, 208, 176),
+                    (242, 196, 155),
+                    (232, 184, 138),
+                    (208, 144, 104),
+                    (181, 121, 76),
+                    (141, 90, 59),
+                    (90, 58, 36),
                 ],
+                mask: "models/human_f_skin_mask.png",
+            ),
+            (
+                name: "clothing",
+                shades: [],
                 colors: [
                     (47, 79, 143),
                     (143, 47, 47),
@@ -96047,6 +96150,7 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
+                mask: "models/human_f_cloth_mask.png",
             ),
         ],
         part: Some((

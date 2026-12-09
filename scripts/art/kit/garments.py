@@ -81,10 +81,13 @@ class Dresser:
     def row_field(self, name):
         y = self.rows[name]
         if name in ("trap", "clav", "neck"):
-            nz, H = self.neck[2], self.H
-            # (a neckline: lower in front)
-            # (only round the neck: out toward the shoulders the line rises above the collar, the garment covers them)
-            return lambda P: P[:, 1] - (y - .035 * H * np.clip((P[:, 2] - nz) / (.06 * H), 0, 1) + .2 * H * np.clip((np.abs(P[:, 0]) - .045 * H) / (.03 * H), 0, 1))
+            # (a neckline: a round opening about the neck's foot, a little lower in front: inside a squashed ball round a point above the
+            # notch. A height alone wandered over the flat tops of the shoulders and cut a ragged line)
+            H = self.H
+            c = np.array([0.0, self.rows["neck"] + .022 * H, self.neck[2] + .004 * H])
+            r = {"neck": .052, "trap": .058, "clav": .064}[name] * H * (1.06 if self.female else 1.0)
+            k = np.array([1.0, 1.0, .86])
+            return lambda P: r - np.linalg.norm((P - c) * k, axis=1)
         return lambda P: P[:, 1] - y
 
     def limb_t(self, P, part):
@@ -125,9 +128,17 @@ class Dresser:
         col = np.array([table["torso"][0][1]] * n, dtype=object)
         lift = np.zeros(n)
         # torso by rows
-        torso = np.isin(zn, TORSO)
+        # (the torso's rows colour everything not of a limb: the trapezius and the neck's foot are often the head's)
+        torso = ~np.isin(zn, ("upper", "fore", "hand", "thigh", "shin", "foot"))
+        # (and an arm's triangles above its shoulder joint: no part of the arm's table reaches them)
+        torso |= np.isin(zn, ("upper",)) & (self.limb_t(C, "arm") < 0)
+        # (a hip's or buttock's triangle weighted to the thigh but above the crotch is the torso's)
+        hip = (zn == "thigh") & (C[:, 1] > self.rows["crotch"] + .01 * self.H)
+        torso_like = torso | hip
         for row, c, th in table["torso"]:
             m = torso & (self.row_field(row)(C) >= 0) if row != "crotch" else torso
+            if row in ("trap", "clav", "neck"):
+                m = ~np.isin(zn, ("upper", "fore", "hand", "shin", "foot", "thigh")) & (self.row_field(row)(C) >= 0)
             col[m], lift[m] = c, th
         # arms and legs by how far along
         arm = np.isin(zn, ("upper", "fore", "hand"))
@@ -160,8 +171,8 @@ class Dresser:
         if table.get("belt"):
             row, c, _ = table["belt"]
             y = self.rows[row]
-            m = torso & (np.abs(C[:, 1] - y) < self.belt_half())
-            col[m], lift[m] = c, lift[m] + .006
+            m = torso_like & (np.abs(C[:, 1] - y) < self.belt_half())
+            col[m], lift[m] = c, lift[m] + .010
         for m, c, th in extra_regions:
             col[m] = c
             lift[m] = th if th is not None else lift[m]
@@ -174,7 +185,8 @@ class Dresser:
     def cuts(self, table):
         b = self.b
         rag = table.get("_ragged", False)
-        torso_where = lambda: b.in_zones(*TORSO)  # noqa: E731
+        # (not only the torso's own vertices: the neck's are the head's, the hips' and buttocks' often the thighs')
+        torso_where = lambda: ~b.in_zones("upper", "fore", "hand", "shin", "foot")  # noqa: E731
         for row, _, _ in table["torso"]:
             if row != "crotch":
                 b.cut(self.row_field(row), torso_where())
@@ -232,14 +244,14 @@ def polar(hull, c, ang):
     return r
 
 
-def sheet(body, y_top, y_hem, lift, sectors=None, n=48, step=None, zones=("pelvis", "thigh", "waist", "shin", "chest"), bridge=.03, flare=.002,
-          hem_rows=1, colour=None, hem=None, open_top=True, crotch_y=None, bridge_to="Hips"):
+def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvis", "thigh", "waist", "shin", "chest"), bridge=.03, flare=.002,
+          hem_rows=1, colour=None, hem=None, open_top=True, crotch_y=None, bridge_to="Hips", folds=0, fold_amp=.05, thick=.006, ragged=0.0, lift_top=None, around=None):
     """A skirt (sectors None: all round) or panels (sectors [(from, to) angles in degrees round from the front, + to the figure's left])
     as rows of points round the body's slices from y_top down to y_hem: each row the convex hull of the slice (it bridges the legs), lifted,
     smoothed, never narrower below its widest row (it hangs). Each point is weighted to the skin nearest it and, where it bridges a gap, to
     the hips. Returns pieces [(P, T, J, W, colour per triangle)] (a panel is two-sided)."""
     H = body.height()
-    step = step or .012 * H
+    step = step or .028 * H
     sel_z = body.in_zones(*zones)
     hips = body.jnames.index(bridge_to)
     heights = np.arange(y_top, y_hem - 1e-9, -step)
@@ -259,18 +271,22 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=48, step=None, zones=("pelvi
             angs.append(np.radians(90 - np.linspace(a0, a1, k)))
     pieces = []
     radii_all = []
+    # (`around`: points of what the sheet hangs over besides the body, e.g. the dressed shell under it, with a mask of which count)
+    AP = body.P[sel_z] if around is None else np.r_[body.P[sel_z], around]
     for h in heights:
         pts = None
         for tol in (.01, .02, .04):
-            s = sel_z & (np.abs(body.P[:, 1] - h) < tol * H)
+            s = np.abs(AP[:, 1] - h) < tol * H
             if s.sum() >= 12:
-                pts = body.P[s][:, [0, 2]]
+                pts = AP[s][:, [0, 2]]
                 break
         radii_all.append(hull2(pts) if pts is not None else None)
     for ang in angs:
         R = np.array([polar(hl, c, ang) if hl is not None and len(hl) >= 3 else np.zeros(len(ang)) for hl in radii_all])
-        need = R + lift * .7
-        Rr = R + lift
+        # (gathered at the top: the lift grows from lift_top there to lift at the hem)
+        lifts = np.full(len(heights), lift) if lift_top is None else lift_top + (lift - lift_top) * np.linspace(0, 1, len(heights)) ** .7
+        need = R + lifts[:, None] * .7
+        Rr = R + lifts[:, None]
         for _ in range(10):
             if closed:
                 Rr = (np.roll(Rr, 1, 1) + 2 * Rr + np.roll(Rr, -1, 1)) / 4
@@ -278,13 +294,31 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=48, step=None, zones=("pelvi
                 Rr[:, 1:-1] = (Rr[:, :-2] + 2 * Rr[:, 1:-1] + Rr[:, 2:]) / 4
             Rr[1:-1] = (Rr[:-2] + 2 * Rr[1:-1] + Rr[2:]) / 4
             Rr = np.maximum(Rr, need)
-        widest = int(np.argmax(Rr.mean(1)))
-        for i in range(widest + 1, len(Rr)):
+        # it hangs (never narrower below its widest row) and flares; but where it reaches below the knees, only from the knees down:
+        # above them it follows the thighs, so a sitter's lap lies on them instead of swinging up with them
+        knee = body.joint("LeftLeg")[1] + .02 * H
+        long_ = y_hem < knee - .05 * H
+        start = int(np.argmax(heights < knee)) if long_ else int(np.argmax(Rr.mean(1)))
+        if not long_:
+            start = int(np.argmax(Rr.mean(1)))
+        for i in range(start + 1, len(Rr)):
             Rr[i] = np.maximum(Rr[i], Rr[i - 1] + flare)
         rows, m = len(heights), len(ang)
+        # folds: the cloth swings in and out round the body, more the further it hangs from where it is held (the knees, for a long one)
+        if folds:
+            held = knee if long_ else y_top
+            depth = np.clip((held - heights) / max(held - y_hem, 1e-6), 0, 1) ** 1.3
+            wave = np.cos(folds * ang + .7) if closed else .5 + .5 * np.cos(np.linspace(-folds * np.pi, folds * np.pi, m))
+            Rr = Rr * (1 + fold_amp * depth[:, None] * wave[None])
         P = np.zeros((rows, m, 3))
         for i, h in enumerate(heights):
             P[i] = np.c_[c[0] + Rr[i] * np.cos(ang), np.full(m, h), c[1] + Rr[i] * np.sin(ang)]
+        if ragged:
+            # (a ragged hem: the last rows' points raised by teeth round it)
+            teeth = ragged * H * np.abs(((np.arange(m) * 7 / max(m - 1, 1)) % 2) - 1)
+            last = P[-1, :, 1].copy()
+            for i in range(rows):
+                P[i, :, 1] = np.maximum(P[i, :, 1], last + teeth)
         P = P.reshape(-1, 3)
         # weights: the skin nearest each point, the hips' share where it bridges
         cand_all = np.where(sel_z | body.in_zones("pelvis"))[0]
@@ -302,11 +336,30 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=48, step=None, zones=("pelvi
                 for c4 in range(4):
                     w[body.J[v, c4]] += body.W[v, c4] * f
             return w
+        jn = body.jnames
+
+        def leg_w(side, y):
+            """Down a leg by height: the thigh above the knee, the shin below it (so a sitter's lap lies on the thighs and the hem falls
+            from the knees, rather than the whole skirt swinging up with the thighs)."""
+            w = np.zeros(len(jn))
+            knee = body.joint(side + "Leg")[1]
+            a = float(np.clip((knee + .035 * H - y) / (.07 * H), 0, 1))
+            w[jn.index(side + "UpLeg")] += 1 - a
+            w[jn.index(side + "Leg")] += a
+            return w
         for i, p in enumerate(P):
             if p[1] < crotch:
-                # (below the crotch: between the legs as the two legs are, by how far to each side; a skirt makes a lap when they sit)
+                # (below the crotch: between the legs as the two legs are, by how far to each side)
                 f = float(np.clip(.5 + p[0] / spread, 0, 1))
-                Wfull[i] = f * nearest_w(legs["Left"], p) + (1 - f) * nearest_w(legs["Right"], p)
+                Wfull[i] = f * leg_w("Left", p[1]) + (1 - f) * leg_w("Right", p[1])
+                # (between the legs, above the knees, part of it stays with the hips: a sitter's skirt sags between the knees
+                # instead of rising with both thighs into a mound)
+                mid = 1 - abs(2 * f - 1)
+                knee_y = body.joint("LeftLeg")[1]
+                above = float(np.clip((p[1] - knee_y) / (.05 * H), 0, 1))
+                q = .55 * mid * above
+                Wfull[i] *= (1 - q)
+                Wfull[i, hips] += q
                 blend = float(np.clip((crotch - p[1]) / (.06 * H), 0, 1))
                 Wfull[i] = blend * Wfull[i] + (1 - blend) * nearest_w(cand_all, p)
                 continue
@@ -343,11 +396,24 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=48, step=None, zones=("pelvi
         top = np.argsort(-Wfull, 1)[:, :4]
         W4 = np.take_along_axis(Wfull, top, 1)
         W4 /= W4.sum(1, keepdims=True)
-        # the inside: the same surface turned, a little in (a skirt's lining, a panel's back)
-        inner = P - mb.unit(out + 1e-9) * .003
+        # the inside: the same surface turned, `thick` in (a skirt's lining, a panel's back), and the edges joining them, so the cloth
+        # shows its thickness at the hem (and a panel at its sides and top)
+        inner = P - mb.unit(out + 1e-9) * thick * H / 1.75
+        n0 = len(P)
         P2 = np.r_[P, inner]
-        T2 = np.r_[T, T[:, [0, 2, 1]] + len(P)]
-        pieces.append((P2, T2, np.r_[top, top], np.r_[W4, W4], np.r_[tcol, tcol]))
+        T2 = [T, T[:, [0, 2, 1]] + n0]
+        C2 = [tcol, tcol]
+        edges = [[(rows - 1) * m + k for k in range(m)] + ([(rows - 1) * m] if closed else [])]
+        if not closed:
+            edges += [[i * m for i in range(rows)], [i * m + m - 1 for i in range(rows)], [k for k in range(m)]]
+        ec = hem or colour
+        for line in edges:
+            for a_, b_ in zip(line[:-1], line[1:]):
+                T2.append(np.array([[a_, b_, b_ + n0], [a_, b_ + n0, a_ + n0], [a_, b_ + n0, b_], [a_, a_ + n0, b_ + n0]]))
+                C2.append(np.array([ec] * 4, dtype=object))
+        T2 = np.vstack(T2)
+        # (each edge band facing out of the cloth)
+        pieces.append((P2, T2, np.r_[top, top], np.r_[W4, W4], np.concatenate(C2)))
     return pieces
 
 
@@ -384,23 +450,287 @@ def front_frame(n):
     return np.c_[x, y, z]
 
 
+# ---------------------------------------------------------------- the draped shell
+LOW_TRIS = 2300          # the body under the clothes collapsed to about this many triangles (the head and hands, not dressed, kept)
+_LOW = {}
+
+
+def lowres(body, head_tris_of):
+    """`body` with the part the clothes cover collapsed to LOW_TRIS triangles (meshsimplify; cached per body)."""
+    import meshsimplify as S
+    key = id(body)
+    if key not in _LOW:
+        h = head_tris_of(body)
+        z = body.tri_zone()
+        hands = h & np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")])
+        # (the head stays as it is, and the ring where the clothes meet the body's own hands; the hands themselves, only a glove's
+        # shape, collapse with the rest)
+        locked = np.zeros(len(body.P), bool)
+        locked[np.unique(body.T[h & ~hands])] = True
+        ring = np.intersect1d(np.unique(body.T[hands]), np.unique(body.T[~h]))
+        locked[ring] = True
+        _LOW[key] = (body, S.simplify_body(body, int((h & ~hands).sum()) + LOW_TRIS + 500, locked, weld_seams=True))
+    return _LOW[key][1]
+
+
+def weld_graph(b):
+    """The welded vertices' positions and their edges (both ways)."""
+    wid = b.weld
+    nw = wid.max() + 1
+    Pw = np.zeros((nw, 3))
+    Pw[wid] = b.P
+    T = wid[b.T]
+    e = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]
+    e = np.unique(np.r_[e, e[:, ::-1]], axis=0)
+    e = e[e[:, 0] != e[:, 1]]
+    return Pw, T, e
+
+
+def smooth_field(x, e, free, rounds, alpha=None):
+    """`x` (per welded vertex) averaged over neighbours `rounds` times where `free` (by `alpha` of the way, per vertex); the rest hold."""
+    deg = np.bincount(e[:, 0], minlength=len(x)).astype(float)
+    sh = (-1,) + (1,) * (x.ndim - 1)
+    a = (np.ones(len(x)) if alpha is None else alpha).reshape(sh) * free.reshape(sh)
+    for _ in range(rounds):
+        acc = np.zeros_like(x)
+        np.add.at(acc, e[:, 0], x[e[:, 1]])
+        avg = acc / np.maximum(deg, 1).reshape(sh)
+        x = x + a * (avg - x)
+    return x
+
+
+def grow_max(x, e, rounds):
+    for _ in range(rounds):
+        m = x.copy()
+        np.maximum.at(m, e[:, 0], x[e[:, 1]])
+        x = m
+    return x
+
+
+def drape(D, b, cover, table, belt_colour, stiff=None):
+    """Where the cloth lies, per welded vertex: the body under it smoothed (its muscles and toes gone; the bare skin round it holds it),
+    then pushed out just enough to clear the body's highest points near each place, so cloth spans hollows instead of following them;
+    over the torso it hangs: from the chest (a woman's bust, by the table's `drape`) straight down to the belt, from the belt over the
+    hips. Returns (welded positions, their normals) of that surface; a garment's thickness goes on top along the normals."""
+    Pw, T, e = weld_graph(b)
+    H = D.H
+    free = cover.copy()
+    wz = np.zeros(len(Pw), int)
+    wz[b.weld] = b.zone
+    # (feet keep their shape in a boot: only their toes smoothed away)
+    alpha = np.where(wz == mb.ZONES.index("foot"), .7, 1.0)
+    S = smooth_field(Pw, e, free, 36, alpha)
+    N = mb.unit(mb.vertex_normals(S, T))
+    out = np.where(cover, ((Pw - S) * N).sum(1), 0.0)
+    env = np.maximum(out, 0)
+    env = grow_max(env, e, 3)
+    env = np.maximum(smooth_field(env, e, cover, 4), np.maximum(out, 0))
+    # (a boot keeps none of the toes' bumps: only part of the envelope over the feet)
+    env = np.where(wz == mb.ZONES.index("foot"), .1 * env, env)
+    Q = S + N * env[:, None]
+    Q = np.where(cover[:, None], Q, Pw)
+    # the hang over the torso (cylindrical about the hips' upright line)
+    torso = cover & np.isin(wz, [mb.ZONES.index(z) for z in TORSO])
+    cz = b.joint("Hips")[2]
+    x, y, z = Q[:, 0], Q[:, 1], Q[:, 2] - cz
+    r = np.hypot(x, z)
+    a = np.arctan2(x, z)
+    step, nang = .008 * H, 48
+    y_top = D.rows["apex" if D.female else "chest"]
+    y_belt = D.rows["belt_top" if D.female else "belt"] + D.belt_half()
+    y_low = D.rows["belt"] - D.belt_half()
+    y_bot = (y_low if table.get("_tunic") else D.rows["crotch"] + .03 * H)
+    rows = np.arange(y_top, y_bot - step, -step)
+    ai = ((a + np.pi) / (2 * np.pi) * nang).astype(int) % nang
+    ri = np.clip(np.round((y_top - y) / step).astype(int), 0, len(rows) - 1)
+    G = np.full((len(rows), nang), np.nan)
+    sel = torso & (y <= y_top + step) & (y >= y_bot - step)
+    for i, j, rr in zip(ri[sel], ai[sel], r[sel]):
+        if not (G[i, j] >= rr):
+            G[i, j] = rr
+    for i in range(len(rows)):
+        row = G[i]
+        if np.isnan(row).all():
+            G[i] = G[i - 1] if i else 0
+            continue
+        good = np.where(~np.isnan(row))[0]
+        for j in np.where(np.isnan(row))[0]:
+            d = np.minimum(np.abs(good - j), nang - np.abs(good - j))
+            row[j] = row[good[np.argmin(d)]]
+    for _ in range(3):
+        G = (np.roll(G, 1, 1) + 2 * G + np.roll(G, -1, 1)) / 4
+    hang = G.copy()
+    for i in range(1, len(rows)):
+        y_i = rows[i]
+        if y_belt <= y_i or y_i <= y_low:
+            hang[i] = np.maximum(G[i], hang[i - 1] * (.994 if y_i > y_belt else .997))
+    # (the belt's own rows gather the cloth: no hang there)
+    drape_k = float(np.clip(table.get("drape", .6) * 1.3, 0, 1))
+    rt = hang[ri, ai]
+    inside_belt = (y < y_belt) & (y > y_low)
+    # (the belt gathers it: the hang eases in over a little above and below the belt, none at its edges)
+    gather = .035 * H
+    ease = np.clip(np.minimum(np.abs(y - y_belt), np.abs(y - y_low)) / gather, 0, 1) if belt_colour is not None else np.ones(len(y))
+    ease = ease * ease * (3 - 2 * ease)
+    k = np.where(torso & ~inside_belt & (y <= y_top) & (y >= y_bot), drape_k * ease, 0.0)
+    k = smooth_field(k, e, torso, 2)
+    r2 = r + k * np.maximum(rt - r, 0)
+    scale = np.where(r > 1e-6, r2 / np.maximum(r, 1e-6), 1)
+    Q = np.c_[x * scale, y, z * scale + cz]
+    Q = np.where(cover[:, None], Q, Pw)
+    # Everything above becomes one height per vertex along the body's smoothed normal (moving vertices sideways folds triangles over on
+    # a mesh this coarse), relaxed as a height, never below the skin; armour relaxed much further (its plates are rigid)
+    Nb = mb.unit(mb.vertex_normals(Pw, T))
+    for _ in range(6):
+        acc = np.zeros_like(Nb)
+        np.add.at(acc, e[:, 0], Nb[e[:, 1]])
+        Nb = mb.unit(Nb + acc)
+    h = np.where(cover, ((Q - Pw) * Nb).sum(1), 0.0)
+    floor = .002 * H / 1.75
+    # (no vertex far above its neighbours: a single one standing out is a spike, not cloth)
+    deg = np.maximum(np.bincount(e[:, 0], minlength=len(h)), 1)
+    for _ in range(3):
+        avg = np.bincount(e[:, 0], weights=h[e[:, 1]], minlength=len(h)) / deg
+        h = np.where(cover, np.minimum(h, avg + .006 * H), h)
+    for _ in range(4):
+        h = np.maximum(smooth_field(h, e, cover, 3), floor * cover)
+    if stiff is not None and stiff.any():
+        for _ in range(4):
+            h = np.maximum(smooth_field(h, e, stiff, 4), .004 * H / 1.75 * stiff)
+    dsp = Nb * h[:, None]
+    Q = Pw + dsp
+    Nq = mb.unit(mb.vertex_normals(Q, T))
+    return Q, Nq
+
+
+# armour stands off the body further than its table's thickness alone
+STAND_OFF = {F.METAL: 1.3, F.METAL_DARK: 1.3, F.MAIL: 1.3, F.MAIL_DARK: 1.3, F.LEATHER: 1.25}
+
+
+def skin_w(body, P, cand, n=6):
+    """Each point's weights from the body's vertices `cand` (indices) nearest it."""
+    Wf = np.zeros((len(P), len(body.jnames)))
+    for i, p in enumerate(P):
+        d = np.linalg.norm(body.P[cand] - p, axis=1)
+        o = np.argsort(d)[:n]
+        iw = 1 / (d[o] + .005) ** 2
+        for v, f in zip(cand[o], iw / iw.sum()):
+            for c4 in range(4):
+                Wf[i, body.J[v, c4]] += body.W[v, c4] * f
+    top = np.argsort(-Wf, 1)[:, :4]
+    W4 = np.take_along_axis(Wf, top, 1)
+    return top, W4 / np.maximum(W4.sum(1, keepdims=True), 1e-9)
+
+
+def slab(P, rows, cols, inward, thick, body, cand, colour, edge_colour=None, closed=False):
+    """A grid of points (rows x cols, row-major) made a piece with thickness: its outer face, an inner face `thick` along -`inward`
+    (per point unit vectors pointing out of the piece's front), the edges between them; weighted from the body's `cand` vertices."""
+    m = cols
+    T = []
+    for i in range(rows - 1):
+        for k in range(m if closed else m - 1):
+            a, b_ = i * m + k, i * m + (k + 1) % m
+            T += [[a, a + m, b_], [b_, a + m, b_ + m]]
+    T = np.array(T)
+    N = mb.vertex_normals(P, T)
+    if (N * inward).sum() < 0:
+        T = T[:, [0, 2, 1]]
+    n0 = len(P)
+    P2 = np.r_[P, P - inward * thick]
+    T2 = [T, T[:, [0, 2, 1]] + n0]
+    C2 = [np.array([colour] * len(T), dtype=object)] * 2
+    lines = [[(rows - 1) * m + k for k in range(m)], [k for k in range(m)]]
+    if not closed:
+        lines += [[i * m for i in range(rows)], [i * m + m - 1 for i in range(rows)]]
+    else:
+        lines = [ln + [ln[0]] for ln in lines]
+    for ln in lines:
+        for a, b_ in zip(ln[:-1], ln[1:]):
+            T2.append(np.array([[a, b_, b_ + n0], [a, b_ + n0, a + n0], [a, b_ + n0, b_], [a, a + n0, b_ + n0]]))
+            C2.append(np.array([edge_colour or colour] * 4, dtype=object))
+    J, W = skin_w(body, P, cand)
+    return P2, np.vstack(T2), np.r_[J, J], np.r_[W, W], np.concatenate(C2)
+
+
+def pauldron(body, side, shell_pts, kind):
+    """A shoulder's guard: a dome over the cap of the shoulder clearing what is under it, and a lame below its rim (plate), weighted
+    to the shoulder and the top of the arm."""
+    H = body.height()
+    A = body.joint(side + "Arm")
+    sx = np.sign(A[0]) or 1.0
+    o = mb.unit(np.array([sx * .75, 1.0, 0.0]))
+    u = mb.unit(np.cross(o, np.array([0, 0, 1.0])))
+    v = np.cross(o, u)
+    reach = 72 if kind == "plate" else 62
+    cand_pts = shell_pts[np.linalg.norm(shell_pts - A, axis=1) < .14 * H]
+    def dirs(t0, t1, rows, cols=16):
+        th = np.radians(np.linspace(t0, t1, rows))
+        ph = np.linspace(0, 2 * np.pi, cols, endpoint=False)
+        return np.array([np.cos(a) * o + np.sin(a) * (np.cos(b_) * u + np.sin(b_) * v) for a in th for b_ in ph])
+    pieces = []
+    cand = np.where(body.in_zones("upper", "chest"))[0]
+    for k, (t0, t1, grow, drop) in enumerate([(0, reach, 1.0, 0.0)] + ([(reach - 14, reach + 14, 1.04, .012)] if kind == "plate" else [])):
+        D = dirs(max(t0, 1e-3), t1, 5 if k == 0 else 3)
+        # (each direction's radius: past whatever of the dressed shell lies near that direction)
+        rel = cand_pts - A
+        dist = np.linalg.norm(rel, axis=1)
+        cosang = (rel / np.maximum(dist, 1e-9)[:, None]) @ D.T
+        R = np.where(cosang > .93, dist[:, None], 0).max(0)
+        R = np.maximum(R, .045 * H) + (.012 if kind == "plate" else .008) * H / 1.75
+        R = np.convolve(np.r_[R[-2:], R, R[:2]], np.ones(5) / 5, "valid") if False else R
+        R = R * grow
+        P = A - o * drop * H + D * R[:, None]
+        pieces.append(slab(P, len(D) // 16, 16, D, .005 * H / 1.75, body, cand, F.METAL if kind == "plate" else F.LEATHER_DARK,
+                           edge_colour=F.METAL_DARK if kind == "plate" else None, closed=True))
+    return pieces
+
+
 # ---------------------------------------------------------------- an outfit
+
+
 def dress(body, female, style, head_tris_of, glove_tris_of):
     """The outfit `style` (lowpoly.KIT_OUT) on `body`: (P, N, T, J, W, UV source per vertex or None, colour per triangle)."""
     table = lowpoly_tables(style, female)
-    D = Dresser(body, female, None)
+    D = Dresser(lowres(body, head_tris_of), female, None)
     b = D.b
     H = D.H
     extras = []
     for name, arg in table["extra"]:
         extras.append((name, arg))
     skirt = next((a for n, a in extras if n == "skirt"), None)
+    # A tunic's skirt: the leg table's first short stretches in the torso's colour (and a hem after it) hang as cloth of their own from
+    # the belt, the legs under them take the next colour (the table painted them on the thighs: shorts)
+    tunic = None
+    legs = table["leg"]
+    bottom = table["torso"][0][1]
+    if bottom != SKIN and len(legs) > 1 and legs[0][1] == bottom and not any(n in ("skirt", "faulds") for n, _ in extras):
+        k = 0
+        while k + 1 < len(legs) and legs[k + 1][0] <= .7 and legs[k][1] != SKIN and (k == 0 or legs[k + 1][0] - legs[k][0] < .2):
+            k += 1
+        if k:
+            to = legs[k][0]
+            tunic = dict(colour=bottom, hem=legs[1][1] if k > 1 else None, to=to + .06, ragged=table.get("_ragged", False))
+            under = (legs[k][1], legs[k][2])
+            belt_row = table["belt"][0] if table.get("belt") else "belt"
+            torso = [("crotch",) + under, (belt_row, bottom, table["torso"][0][2])] + table["torso"][1:]
+            table = dict(table, torso=torso, leg=[(0,) + under] + legs[k + 1:], _tunic=True)
     boot = table.get("boot") or 1.7
     y_hem = None
     if skirt is not None:
         side = "Left"
         y_hem = b.joint(side + "Leg")[1] + (b.joint(side + "Foot")[1] - b.joint(side + "Leg")[1]) * (boot - 1) + .02 * H
         legs_inside(b, D.rows["crotch"] + .02 * H, y_hem)
+    if tunic is not None:
+        y_tunic = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * tunic["to"]
+        legs_inside(b, D.rows["crotch"] + .02 * H, y_tunic, k=.95)
+        # (the hips and buttocks under it drawn in toward the body's upright line, easing in below the belt: they stay inside it)
+        y_b = D.rows[table["belt"][0]] - D.belt_half() if table.get("belt") else D.rows["belt"]
+        m = b.in_zones("pelvis", "thigh", "waist") & (b.P[:, 1] < y_b) & (b.P[:, 1] > y_tunic - .03 * H)
+        t = np.clip((y_b - b.P[m, 1]) / (.03 * H), 0, 1)
+        k = 1 - .07 * t * t * (3 - 2 * t)
+        cz = b.joint("Hips")[2]
+        b.P[m, 0] *= k
+        b.P[m, 2] = cz + (b.P[m, 2] - cz) * k
     D.cuts(table)
     # regions of the extras on the body
     C0 = None
@@ -444,16 +774,53 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     # the triangles of the outfit: everything below the collar and above the cuffs
     keep = ~head_tris_of(b)
     tri_idx = np.where(keep)[0]
-    # vertex copies by (welded vertex, colour), lifted by their colour's thickness (the largest of its triangles of that colour)
+    # vertex copies by (welded vertex, colour), on the draped surface and lifted by their colour's thickness (the largest of its
+    # triangles of that colour); armour further, the upper arms and thighs a little roomier, the edges where a colour ends rolled
     Ns = smooth_normals(b)
     wid = b.weld
+    nw = wid.max() + 1
+    cover = np.zeros(nw, bool)
+    clothed = np.array([c != SKIN for c in col])
+    cover[np.unique(wid[b.T[tri_idx[clothed[tri_idx]]]])] = True
+    stiff = np.zeros(nw, bool)
+    metal = np.array([c in (F.METAL, F.METAL_DARK) for c in col])
+    stiff[np.unique(wid[b.T[tri_idx[metal[tri_idx]]]])] = True
+    Q, Nq = drape(D, b, cover, table, table["belt"][1] if table.get("belt") else None, stiff)
+    ta, tl = D.limb_t(b.P, "arm"), D.limb_t(b.P, "leg")
+    roomy = np.where(b.in_zones("upper"), .006 * np.clip(1.15 - ta, 0, 1), 0) + np.where(b.in_zones("thigh"), .007 * np.clip(1.1 - tl, 0, 1), 0)
+    roomy *= H / 1.75
+    # (the edges: welded vertices where the garment's colours meet each other, the skin or its open end; and their neighbours)
+    ncol = {}
+    for t in tri_idx:
+        for v in b.T[t]:
+            ncol.setdefault(wid[v], set()).add(col[t])
+    edge = np.zeros(nw, bool)
+    for w_, cs in ncol.items():
+        edge[w_] = len(cs) > 1
+    edge[np.unique(wid[b.T[~keep]])] = True
+    edge &= cover
+    _, _, ge = weld_graph(b)
+    near = grow_max(edge.astype(float), ge, 1) > 0
+    roll = np.where(edge, .0035, np.where(near & cover, .0015, 0)) * H / 1.75
+    roll = np.maximum(smooth_field(roll, ge, cover & ~edge, 2), np.where(edge, roll, 0))
+    if tunic is not None:
+        # (under a tunic's skirt nothing stands out: no room, no rolled edges)
+        y_b = D.rows[table["belt"][0]] - D.belt_half() if table.get("belt") else D.rows["belt"]
+        Pw_t, _, _ = weld_graph(b)
+        under = (Pw_t[:, 1] < y_b) & (Pw_t[:, 1] > y_tunic - .02 * H)
+        roll[under] = 0
+        roomy[under[wid]] = 0
     keys = {}
     Pout, Nout, Jout, Wout, src = [], [], [], [], []
+    Ccopy = []
     vlift = {}
     for t in tri_idx:
         for v in b.T[t]:
             key = (wid[v], col[t])
-            vlift[key] = max(vlift.get(key, 0), lift[t])
+            vlift[key] = max(vlift.get(key, 0), lift[t] * STAND_OFF.get(col[t], 1.0))
+    top_lift = {}
+    for (w_, c_), L_ in vlift.items():
+        top_lift[w_] = max(top_lift.get(w_, 0), L_)
     # (sleeves: a robe's widen toward the wrist)
     Tout, Cout = [], []
     for t in tri_idx:
@@ -465,12 +832,19 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
                 if sleeves and b.zone[v] == mb.ZONES.index("fore") and col[t] != SKIN:
                     tt, _ = b.along("fore", b.P[v:v + 1])
                     L += .022 * H / 1.75 * float(np.clip(tt[0], 0, 1)) ** 1.5
-                p = b.P[v] + Ns[v] * L
+                if col[t] == SKIN:
+                    p, n_ = b.P[v].copy(), Ns[v]
+                else:
+                    w_ = wid[v]
+                    # (only the outer of two garments meeting rolls its edge: a belt's over the tunic, not the tunic's under it)
+                    L += roomy[v] + (roll[w_] if L >= top_lift.get(w_, 0) - 1e-9 else 0)
+                    p, n_ = Q[w_] + Nq[w_] * L, Nq[w_]
                 if b.P[v, 1] < .03 * H:
                     p[1] = max(p[1], b.P[v, 1])
                 keys[key] = len(Pout)
                 Pout.append(p)
-                Nout.append(Ns[v])
+                Ccopy.append(col[t])
+                Nout.append(n_)
                 Jout.append(b.J[v])
                 Wout.append(b.W[v])
                 src.append(v if col[t] == SKIN else -1)
@@ -478,6 +852,12 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
         Tout.append(tri)
         Cout.append(col[t])
     Pout, Tout = np.array(Pout), np.array(Tout)
+    if style == "plate_armor":
+        # (the cuirass's ridge down the middle of the breastplate)
+        cz = b.joint("Hips")[2]
+        cols_ = np.array([inv_c for inv_c in Ccopy])
+        m = (cols_ == F.METAL) & (Pout[:, 2] > cz) & (np.abs(Pout[:, 0]) < .07 * H) & (Pout[:, 1] > D.rows["belt"]) & (Pout[:, 1] < D.rows["clav"])
+        Pout[m, 2] += .009 * H * (1 - np.abs(Pout[m, 0]) / (.07 * H)) ** 1.6
     # rims: edges between copies of the same welded vertices at different heights, and the outfit's open edges that are lifted
     vert_w = np.array([0] * len(Pout))
     inv = {}
@@ -511,8 +891,9 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     lifted = np.linalg.norm(Pout - np.array([b.P[int(np.where(wid == w_)[0][0])] for w_ in welds]), axis=1) if False else None
     del lifted, vert_w
     hgt = {}
+    Pw_, _, _ = weld_graph(b)
     for i in range(len(Pout)):
-        hgt[i] = vlift.get((welds[i], inv[i][1]), 0)
+        hgt[i] = float(np.linalg.norm(Pout[i] - Pw_[welds[i]])) if inv[i][1] != SKIN else 0.0
     for key, uses in edges.items():
         if len(uses) == 2:
             (k1, a1, b1), (k2, a2, b2) = uses
@@ -521,7 +902,7 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
             # two colours meet: a band from the higher side's edge to the lower side's
             h1 = hgt[a1] + hgt[b1]
             h2 = hgt[a2] + hgt[b2]
-            if abs(h1 - h2) < 1e-6:
+            if abs(h1 - h2) < .002 * H / 1.75:
                 continue
             (kh, ah, bh), (kl, al, bl) = ((k1, a1, b1), (k2, a2, b2)) if h1 > h2 else ((k2, a2, b2), (k1, a1, b1))
             # the lower side's copies of the same welded points, in the higher's order
@@ -548,19 +929,33 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     src = np.array(src)
 
     # pieces of their own
+    arms_z = [mb.ZONES.index(z) for z in ("upper", "fore", "hand")]
+    first = np.zeros(nw, int)
+    first[wid[::-1]] = np.arange(len(wid))[::-1]
+    shell_pts = Pout[:len(welds)][~np.isin(b.zone[first[welds]], arms_z)]
+    if tunic is not None:
+        top = D.rows[table["belt"][0]] - D.belt_half() if table.get("belt") else D.rows["belt"]
+        pieces += sheet(b, top + .007 * H, y_tunic, .024, colour=tunic["colour"], hem=tunic["hem"], hem_rows=0, crotch_y=D.rows["crotch"], flare=.005,
+                        folds=7, fold_amp=.035, ragged=.035 if tunic["ragged"] else 0.0, lift_top=.001, around=shell_pts)
+    if pauld is not None:
+        for side in ("Left", "Right"):
+            pieces += pauldron(b, side, shell_pts, pauld.get("kind", "leather"))
     for name, arg in extras:
         if name == "skirt":
             top = D.rows[table["belt"][0]] if table.get("belt") else D.rows["belt"]
-            pieces += sheet(b, top + .006 * H, y_hem, .02, colour=arg["colour"], hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"])
+            pieces += sheet(b, top + .006 * H, y_hem, .02, colour=arg["colour"], hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=9, fold_amp=.05, around=shell_pts)
         elif name == "faulds":
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .32
-            pieces += sheet(b, D.rows["belt"] - .004 * H, yk, .03, colour=F.METAL_DARK, hem=F.METAL, hem_rows=0, crotch_y=D.rows["crotch"])
+            pieces += sheet(b, D.rows["belt"] - .004 * H, yk, .03, colour=F.METAL_DARK, hem=F.METAL, hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts)
         elif name == "panel":
             topy = D.rows[{"chest": "chest", "clav": "clav", "belt": "belt"}[arg["top"]]]
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * arg["legs"]
             w = arg.get("width", .8) * 90 * .62
             secs = [(-w, w)] + ([(180 - w, 180 + w)] if arg.get("back") else [])
-            pieces += sheet(b, topy, yk, .022, sectors=secs, colour=arg["colour"], hem=arg.get("trim"), hem_rows=0, crotch_y=D.rows["crotch"])
+            pieces += sheet(b, topy, yk, .022, sectors=secs, colour=arg["colour"], hem=arg.get("trim"), hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts,
+                            folds=3, fold_amp=.03, thick=.008)
+            if arg.get("back") and arg["top"] == "clav":
+                pieces += yoke(b, topy, w, shell_pts, arg["colour"])
         elif name == "buttons":
             for k in range(5):
                 y = D.rows["belt"] + (D.rows["clav"] - D.rows["belt"]) * (k + .5) / 5
@@ -576,14 +971,106 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
         pieces.append(box(b.P[v] + Ns[v] * .016, (.012, .009, .004), front_frame(Ns[v]), v, b, table["belt"][2]))
     # gloves over the body's own hands
     if table["hand"] != SKIN:
+        import meshsimplify as S
         g = glove_tris_of(b)
         T = b.T[g]
         used = np.unique(T)
         idx = -np.ones(len(b.P), int)
         idx[used] = np.arange(len(used))
-        Pg = b.P[used] + Ns[used] * .004
-        pieces.append((Pg, idx[T], b.J[used], b.W[used], np.array([table["hand"]] * len(T), dtype=object)))
+        # (a glove needs far fewer triangles than the hand under it: collapsed to about 300 a hand)
+        keep, Tg = S.simplify(b.P[used], idx[T], 600)
+        used = used[keep]
+        Pg = b.P[used] + Ns[used] * .005
+        pieces.append((Pg, Tg, b.J[used], b.W[used], np.array([table["hand"]] * len(Tg), dtype=object)))
     return b, pieces, src
+
+
+def oriented_normals(P, T, body_pts):
+    """The vertex normals of (P, T), each turned to point away from the nearest of the body's points (a rim's or a lining's winding
+    may face either way; the light and the baked shade want the side seen from outside)."""
+    N = mb.unit(mb.vertex_normals(P, T))
+    idx = np.zeros(len(P), int)
+    for s0 in range(0, len(P), 400):
+        d = ((P[s0:s0 + 400, None] - body_pts[None]) ** 2).sum(2)
+        idx[s0:s0 + 400] = d.argmin(1)
+    away = (N * (P - body_pts[idx])).sum(1)
+    return np.where((away < 0)[:, None], -N, N)
+
+
+def baked_shade(P, T, occluders, H, N=None):
+    """A shade per vertex (0 dark, 1 lit) for folds and overlaps: how much of the sky over each vertex its own outfit and the body
+    (`occluders`, points) hide (rays marched through a grid of where they are), brighter toward the top, darker under a belt, in a fold,
+    under a skirt. The garment's picture takes it from its colour's ramp (meshfigures.Palette)."""
+    pts = np.r_[P, P[T].mean(1), occluders]
+    cell = .016 * H
+    lo = pts.min(0) - 2 * cell
+    dims = np.ceil((pts.max(0) + 2 * cell - lo) / cell).astype(int) + 1
+    grid = np.zeros(dims, bool)
+    ix = ((pts - lo) / cell).astype(int)
+    grid[ix[:, 0], ix[:, 1], ix[:, 2]] = True
+    N = oriented_normals(P, T, occluders) if N is None else N
+    # (a fixed set of directions over the sphere)
+    k = np.arange(40) + .5
+    phi = np.arccos(1 - 2 * k / 40)
+    th = np.pi * (1 + 5 ** .5) * k
+    D = np.c_[np.cos(th) * np.sin(phi), np.cos(phi), np.sin(th) * np.sin(phi)]
+    open_ = np.zeros(len(P))
+    total = np.zeros(len(P))
+    for d in D:
+        facing = N @ d
+        use = facing > .15
+        blocked = np.zeros(len(P), bool)
+        for s_ in range(2, 9):
+            q = ((P + N * cell * .6 + d * s_ * cell - lo) / cell).astype(int)
+            q = np.clip(q, 0, dims - 1)
+            blocked |= grid[q[:, 0], q[:, 1], q[:, 2]]
+        wgt = facing * (1 + .6 * max(d[1], 0))      # (the sky is brighter above)
+        open_ += np.where(use & ~blocked, wgt, 0)
+        total += np.where(use, wgt, 0)
+    ao = open_ / np.maximum(total, 1e-9)
+    # (a hidden corner, e.g. a rim's foot at the skin under a hem, takes the light of what is next to it: the best within ~1.5 cm)
+    r2 = (.009 * H) ** 2
+    best = ao.copy()
+    for s0 in range(0, len(P), 400):
+        d = ((P[s0:s0 + 400, None] - P[None]) ** 2).sum(2)
+        best[s0:s0 + 400] = np.where(d < r2, ao[None], 0).max(1)
+    ao = best
+    # (smoothed over the surface: the grid's steps make single vertices speckle)
+    e = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]
+    e = np.r_[e, e[:, ::-1]]
+    deg = np.bincount(e[:, 0], minlength=len(P)).astype(float)
+    for _ in range(6):
+        acc = np.zeros(len(P))
+        np.add.at(acc, e[:, 0], ao[e[:, 1]])
+        ao = .4 * ao + .6 * acc / np.maximum(deg, 1)
+    up = np.clip(N[:, 1] * .5 + .5, 0, 1)
+    return np.clip(.3 + 1.2 * (ao - .45) + .25 * up, .22, 1)
+
+
+def yoke(body, y_top, w_deg, shell_pts, colour):
+    """A tabard's two panels joined over the shoulders: on each side a band from the front panel's top to the back panel's, lying on the
+    dressed shoulders."""
+    H = body.height()
+    cz = body.joint("Hips")[2]
+    pieces = []
+    cand = np.where(body.in_zones("chest", "upper", "head"))[0]
+    for sx in (1, -1):
+        xs = sx * np.linspace(.035, .075, 4) * H
+        rows = 9
+        P = np.zeros((rows, len(xs), 3))
+        near = shell_pts[np.abs(shell_pts[:, 1] - y_top) < .1 * H]
+        for j, x in enumerate(xs):
+            col = near[np.abs(near[:, 0] - x) < .012 * H]
+            zf, zb = col[:, 2].max(), col[:, 2].min()
+            for i, t in enumerate(np.linspace(0, 1, rows)):
+                z = zf + (zb - zf) * t
+                around = col[np.abs(col[:, 2] - z) < .015 * H]
+                top = around[:, 1].max() if len(around) else y_top
+                P[i, j] = [x, max(top, y_top) + .012 * H / 1.75, z]
+        P = P.reshape(-1, 3)
+        up = np.tile([0, 1.0, 0], (len(P), 1))
+        pieces.append(slab(P, rows, len(xs), up, .006 * H / 1.75, body, cand, colour))
+    return pieces
 
 
 def merge(pieces):
@@ -624,34 +1111,46 @@ def build_all(bid, body, out, full, palette, styles=None):
         bare = np.array([c == SKIN for c in C])
         name = f"{p}_{style}"
         path = f"{out}/models/{name}.glb"
-        if bare.any():
+        Nor = oriented_normals(P, T, b.P)
+        shade = baked_shade(P, T, b.P, b.height(), Nor)
+        if True:
+            # (every outfit textured: its plain colours' corners take the shade baked for them from their colour's ramp; the clothing
+            # colour a masked feature over its swatch, the skin over the skin mask)
             # textured: the skin's corners keep their picture coordinates; every other corner its colour's swatch
-            P2, T2, J2, W2, UV2 = [], [], [], [], []
+            P2, T2, J2, W2, UV2, src2 = [], [], [], [], [], []
             cache = {}
-            for t, c in zip(T, C):
+            for ti, (t, c) in enumerate(zip(T, C)):
                 tri = []
+                # (a skin triangle across a texture seam, whose corners lie apart in the picture, takes one corner's skin for all three:
+                # stretched across the picture it would pick up whatever lies between, the painted underwear)
+                flat = None
+                if c == SKIN and all(srcfull[v] >= 0 for v in t):
+                    uv3 = b.UV[srcfull[t]]
+                    if np.abs(uv3 - uv3.mean(0)).max() > .03:
+                        flat = srcfull[t[0]]
                 for v in t:
-                    key = (v, c if c != SKIN else "skin")
+                    key = (v, c if c != SKIN else "skin") if flat is None else (v, "flat", ti)
                     if key not in cache:
                         cache[key] = len(P2)
+                        src2.append(v)
                         P2.append(P[v])
                         J2.append(J[v])
                         W2.append(W[v])
                         if c == SKIN and srcfull[v] >= 0:
-                            UV2.append(MF.uv_into(b.UV[srcfull[v]][None])[0])
+                            UV2.append(MF.uv_into(b.UV[srcfull[v] if flat is None else flat][None])[0])
                         else:
-                            UV2.append(palette.uv(F.rgb(c if c != SKIN else F.CLOTH)))
+                            UV2.append(palette.uv(F.rgb(c if c != SKIN else F.CLOTH), shade[v]))
                     tri.append(cache[key])
                 T2.append(tri)
             P2, T2 = np.array(P2), np.array(T2)
-            n = mb.write_piece(path, b, name, P2, mb.vertex_normals(P2, T2), T2, np.array(J2), np.array(W2), UV=np.array(UV2), image=jpg, mime="image/jpeg")
+            n = mb.write_piece(path, b, name, P2, Nor[src2], T2, np.array(J2), np.array(W2), UV=np.array(UV2), image=jpg, mime="image/jpeg")
             feats = [dict(name="skin", shades=[], colors=[list(x) for x in MF.SKIN_TONES], mask=f"models/{p}_skin_mask.png"),
                      dict(name="clothing", shades=[], colors=[list(x) for x in CLOTHS], mask=f"models/{p}_cloth_mask.png")]
         else:
             cols = list(dict.fromkeys(C))
             n = mb.write_piece(path, b, name, P, N, T, J, W, colours=[F.rgb(c) for c in cols], prim_of=np.array([cols.index(c) for c in C]))
             feats = [dict(name="clothing", shades=[list(F.rgb(F.CLOTH))], colors=[list(x) for x in CLOTHS])]
-        print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB{' (textured)' if bare.any() else ''}", flush=True)
+        print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
         label = style.replace("_", " ").capitalize()
         defs.append(dict(id=name, name=f"{label} ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=feats,
                          part=dict(slot="outfit", style=style)))
@@ -677,10 +1176,28 @@ def cloak(bid, body, out):
     knee = b.joint("LeftLeg")[1]
     hem = knee + (b.joint("LeftFoot")[1] - knee) * .45
     cl, dark = F.rgb(F.CLOAK), tuple(int(c * .7) for c in F.rgb(F.CLOAK))
-    pieces = sheet(b, rows["trap"] + .004 * H, hem, .03, sectors=[(68, 292)], zones=("pelvis", "thigh", "waist", "shin", "chest"), colour=cl, hem=dark,
-                   hem_rows=0, crotch_y=rows["crotch"], bridge_to="Spine")
-    # (the collar: a ring round the neck's foot, over the shoulders)
-    pieces += sheet(b, rows["trap"] + .014 * H, rows["clav"] - .01 * H, .016, zones=("chest",), colour=dark, crotch_y=-1, bridge_to="Spine")
+    # (it hangs over the clothes, not the skin: the torsos of the roomy outfits and the plate, without their sleeves, are what it is fitted round)
+    import meshfigures as MF
+    sx = abs(b.joint("LeftArm")[0]) * 1.05
+    arm_y = b.joint("LeftArm")[1] - .1 * H
+    around = []
+    for st in ("clothes", "leather_armor", "plate_armor"):
+        _, dressed, _ = dress(body, spec["female"], st, MF.head_tris, glove_tris)
+        Q = np.vstack([d[0] for d in dressed])
+        # (nor the forearms and hands, which hang beside the hips)
+        far = np.ones(len(Q), bool)
+        for side in ("Left", "Right"):
+            a, c = b.joint(side + "ForeArm"), b.joint(side + "Hand") * 2 - b.joint(side + "ForeArm")
+            t = np.clip(((Q - a) @ (c - a)) / ((c - a) @ (c - a)), 0, 1)
+            far &= np.linalg.norm(Q - (a + t[:, None] * (c - a)), axis=1) > .06 * H
+        around.append(Q[((np.abs(Q[:, 0]) < sx) | (Q[:, 1] < arm_y - .12 * H)) & far])
+    around = np.vstack(around)
+    # (held at the shoulders, falling free behind in a few deep folds, with the cloth's thickness at its edges)
+    pieces = sheet(b, rows["trap"] + .004 * H, hem, .025, sectors=[(68, 292)], zones=("pelvis", "thigh", "waist", "shin", "chest"), colour=cl, hem=dark,
+                   hem_rows=0, crotch_y=rows["crotch"], bridge_to="Spine", folds=4, fold_amp=.06, thick=.008, lift_top=.012, around=around)
+    # (a short shoulder cape over it, open in front, gathered at the neck and falling in folds over the shoulders: no stiff ring)
+    pieces += sheet(b, rows["trap"] + .012 * H, rows["clav"] - .045 * H, .022, sectors=[(38, 322)], zones=("chest", "upper"), colour=cl, hem=dark, crotch_y=-1, bridge_to="Spine",
+                    step=.012 * H, folds=11, fold_amp=.05, thick=.006, lift_top=.01, flare=.004, around=around)
     P, T, J, W, C = merge(pieces)
     cols = list(dict.fromkeys(tuple(c) for c in C))
     name = f"{p}_cloak"

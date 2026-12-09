@@ -34,17 +34,25 @@ def strip_layout():
     return TEX, (TEX - STRIP) / TEX
 
 
+# A swatch is a ramp of its colour, darker to the left (the shade baked into a garment picks its place along it): the colour itself
+# lies at FULL of the way along.
+SHADE = (.58, 1.08)
+FULL = (1 - SHADE[0]) / (SHADE[1] - SHADE[0])
+EDGE = 4             # (pixels kept off a swatch's sides: the mipmaps don't mix neighbours)
+
+
 class Palette:
-    """Plain colours as swatches of the strip: each colour's texture coordinate."""
+    """Plain colours as swatches of the strip: each colour's texture coordinate (with a shade: 0 its darkest, 1 its lightest)."""
 
     def __init__(self, colours):
         self.colours = list(dict.fromkeys(tuple(c) for c in colours))
         assert len(self.colours) <= PALETTE_W, "too many plain colours for the strip"
 
-    def uv(self, colour):
+    def uv(self, colour, shade=None):
         k = self.colours.index(tuple(colour))
         h, _ = strip_layout()
-        return ((k + 0.5) * STRIP / TEX, (h - STRIP / 2) / h)
+        s = FULL if shade is None else float(np.clip(shade, 0, 1))
+        return ((k * STRIP + EDGE + s * (STRIP - 2 * EDGE)) / TEX, (h - STRIP / 2) / h)
 
     def paint(self, img):
         """`img` (TEX square) with the strip below it."""
@@ -56,7 +64,10 @@ class Palette:
         # (the strip past the swatches: the picture's bottom row carried down, not black, which the mipmaps would bleed)
         out.paste(pic.crop((0, h - STRIP - 1, TEX, h - STRIP)).resize((TEX, STRIP)), (0, h - STRIP))
         for k, c in enumerate(self.colours):
-            out.paste(Image.new("RGB", (STRIP, STRIP), c), (k * STRIP, h - STRIP))
+            t = np.clip((np.arange(STRIP) - EDGE + .5) / (STRIP - 2 * EDGE), 0, 1)
+            level = SHADE[0] + t * (SHADE[1] - SHADE[0])
+            row = np.clip(np.outer(level, c), 0, 255).astype(np.uint8)
+            out.paste(Image.fromarray(np.repeat(row[None], STRIP, 0)), (k * STRIP, h - STRIP))
         return out
 
 

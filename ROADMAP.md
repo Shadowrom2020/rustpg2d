@@ -1056,6 +1056,11 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   every outfit, a cloak, hair, beards and headwear for them; the kit's human files removed. There was no face choice to
   remove (the creator offers hair and beard only). Pictures: `target/figures/page.html`.
 
+  **Second pass on the clothing (2026-12-10).** Garments draped over a smoothed body (standing off, gathered at the belt, rims
+  at cuffs, collars and necklines), armour with its own forms, shade baked into the cloth, skirts lying on the lap when
+  sitting, panels and the cloak with thickness, folds and curve, long hair and beard with volume; the body decimated before
+  it is dressed (`meshsimplify.py`): outfits 4.5–7.5 k triangles (were 10–24 k). Before and after on the page.
+
   **What remains.** The other races wait for the user's meshes (elf, half-elf, dwarf, halfling, gnome, half-orc, tiefling,
   dragonborn; man and woman each; what they must hold: the kit's README, *Figures from base meshes*). Children stay on the
   halfling's kit body until a child mesh comes. The weak spots listed on the page (skirts when sitting, the panels' edges,

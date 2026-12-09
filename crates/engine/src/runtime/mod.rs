@@ -1215,6 +1215,7 @@ impl Game {
         game.scripts.set_recipes(game.project.db.recipes.clone(), game.project.db.tool_kinds());
         game.scripts.set_quests(&game.db_original.quests);
         game.scripts.set_world_maps(game.project.db.world_maps.clone());
+        game.scripts.set_vehicles(game.project.db.vehicles.clone());
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
         game.scripts.set_factions(game.project.config.factions.clone());
@@ -5701,8 +5702,8 @@ impl ActionHost for Game {
                 self.nourish(*food, *water);
                 Step::Continue
             }
-            Action::OpenWorldMap { world, place, travel_to } => {
-                self.open_world_map_action(world, place, travel_to);
+            Action::OpenWorldMap { world, place, travel_to, by } => {
+                self.open_world_map_action(world, place, travel_to, by);
                 Step::Continue
             }
             Action::GiveVehicle { vehicle, world, place } => {

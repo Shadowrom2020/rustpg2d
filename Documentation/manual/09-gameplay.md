@@ -1694,6 +1694,17 @@ named (empty: every route from the place its kind can travel). *Hired out* only 
 ("Hire: Horse" instead of "Passage: Ship"): the horse goes back with its owner at the end of the
 journey, and the party is on foot again.
 
+**Sold by a person** (since 0.41). A captain or a ferryman can sell the passage in a dialog instead
+of the travel screen: `passage_fare(world, place)` and `passage_hours(world, place)` read the fare
+and the hours from the world map's own numbers (so the dialog never names a stale price), and
+`travel_by(world, place, vehicle)` (the action *Open world map* with *Travel to* and *By*) starts
+the journey with that vehicle: the fare is paid ("Paid …"), the vehicle's own encounters apply, and
+it fades: the harbour goes black as the ship casts off, the travel screen shows the voyage, and at
+its end the screen goes black before the place's map comes in. Every journey with a vehicle ends
+with that fade. Too little money or no such passage: only the travel screen's message, nothing is
+paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isolde Varr on her
+ship's deck, at the long quay.
+
 **Choosing the way.** When there is more than walking, the travel screen lists the ways to the
 place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and
 *Passage: …*, each with its hours and what it costs; a way that can't be taken says why. **Tab**

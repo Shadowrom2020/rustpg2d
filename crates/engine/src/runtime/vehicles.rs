@@ -151,10 +151,9 @@ impl Game {
         }
         for p in w.place(at).map(|p| p.passage.as_slice()).unwrap_or_default() {
             let Some(v) = db.vehicle(&p.vehicle) else { continue };
-            let Some(r) = w.routes_between(at, to).find(|r| r.allows(&v.kind) && p.sold_for(r)) else { continue };
-            let cost = p.fare_for(r);
+            let Some((r, hours, cost)) = p.way(w, v, at, to) else { continue };
             let refused = needs(r).or_else(|| self.vehicle_refusal(v)).or_else(|| (self.money_cp() < cost).then(|| crate::lang::tr_ui("The fare is {}: you can't pay it.").replacen("{}", &Self::format_cp(cost), 1)));
-            out.push(WayThere { way: Way::Passage(p.vehicle.clone()), route: r.clone(), hours: v.hours(r.hours()), cost, items: Vec::new(), hire: p.hire, refused });
+            out.push(WayThere { way: Way::Passage(p.vehicle.clone()), route: r.clone(), hours, cost, items: Vec::new(), hire: p.hire, refused });
         }
         out
     }

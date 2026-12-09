@@ -950,6 +950,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("Action.GiveItemTo.item", &[Item]),
         ("Action.LearnSpell.spell", &[Spell]),
         ("Action.OpenWorldMap.world", &[WorldMap]),
+        ("Action.OpenWorldMap.by", &[Vehicle]),
         ("Action.GiveVehicle.vehicle", &[Vehicle]),
         ("Action.GiveVehicle.world", &[WorldMap]),
         ("Action.TakeVehicle.vehicle", &[Vehicle]),

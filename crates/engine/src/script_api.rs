@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.38";
+pub const API_VERSION: &str = "0.41";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -435,6 +435,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "open_world_map"(world: WorldMap) "Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on it) (queued)";
     [since "0.38"] "open_world_map"(world: WorldMap, place: Text) "Opens the travel screen of a world map with the party at a place (its id on that world map), which becomes known (queued)";
     [since "0.38"] "travel_to"(world: WorldMap, place: Text) "Travels to a place of a world map at once: the journey along the route from where the party is plays on the travel screen, whatever the route needs; with no route between them the party arrives there at once (queued)";
+    [since "0.41"] "travel_by"(world: WorldMap, place: Text, vehicle: Vehicle) "Travels to a place of a world map with a vehicle (its id): a vehicle of the party's lying where it is, else the passage on one sold there; its fare or upkeep is paid (\"Paid ...\"), its encounters and rules apply, the map fades out as it casts off and the screen fades out as it arrives. No such way, a closed route or too little money: only a message (queued)";
+    [since "0.41"] "passage_fare"(world: WorldMap, place: Text) -> Num "The fare in copper pieces of the passage sold where the party is to a place of a world map (the world map's own number, as the travel screen says it); -1 when none is sold there";
+    [since "0.41"] "passage_hours"(world: WorldMap, place: Text) -> Num "The hours the passage sold where the party is to a place of a world map takes; -1 when none is sold there";
     [since "0.38"] "know_place"(world: WorldMap, place: Text) "Makes a place of a world map known: it shows on the travel screen with its routes (immediately, saved)";
     [since "0.38"] "knows_place"(world: WorldMap, place: Text) -> Bool "Whether the party knows a place of a world map (known from the start, or discovered)";
     [since "0.38"] "world_place"() -> Text "The id of the place the party is at on a world map (where it last travelled to, or the place whose map it entered); \"\" for none";
@@ -749,6 +752,10 @@ mod tests {
             ("set_class", 1, IdKind::Class),
             ("open_world_map", 0, IdKind::WorldMap),
             ("travel_to", 0, IdKind::WorldMap),
+            ("travel_by", 0, IdKind::WorldMap),
+            ("travel_by", 2, IdKind::Vehicle),
+            ("passage_fare", 0, IdKind::WorldMap),
+            ("passage_hours", 0, IdKind::WorldMap),
             ("know_place", 0, IdKind::WorldMap),
             ("knows_place", 0, IdKind::WorldMap),
             ("give_vehicle", 0, IdKind::Vehicle),

@@ -59,6 +59,8 @@ struct Ctx {
     consumables: std::collections::BTreeSet<String>,
     /// The project's world maps (`know_place`, `knows_place`).
     world_maps: Vec<crate::worldmaps::WorldMapDef>,
+    /// The project's vehicles (`passage_fare`, `passage_hours`).
+    vehicles: Vec<crate::vehicles::VehicleDef>,
     /// Magic items' charges by item id (`item_charges`).
     item_charges: std::collections::BTreeMap<String, u32>,
     /// The trigger's event: the used item and the owner's name (`used_item()`, `self_name()`).
@@ -276,6 +278,11 @@ impl ScriptHost {
     /// The project's world maps, for `know_place` and `knows_place`.
     pub fn set_world_maps(&mut self, maps: Vec<crate::worldmaps::WorldMapDef>) {
         self.ctx.borrow_mut().world_maps = maps;
+    }
+
+    /// The project's vehicles, for `passage_fare` and `passage_hours`.
+    pub fn set_vehicles(&mut self, vehicles: Vec<crate::vehicles::VehicleDef>) {
+        self.ctx.borrow_mut().vehicles = vehicles;
     }
 
     /// The event of the next call: the used item ("" = none) and the owner's name.
@@ -925,9 +932,13 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         spawn: spawn.into()
     })));
     // World maps (`worldmaps.rs`, the travel screen of `runtime/travel.rs`).
-    engine.register_fn("open_world_map", with!(ctx, |c, w: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: String::new() })));
-    engine.register_fn("open_world_map", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: p.into(), travel_to: String::new() })));
-    engine.register_fn("travel_to", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into() })));
+    engine.register_fn("open_world_map", with!(ctx, |c, w: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: String::new(), by: String::new() })));
+    engine.register_fn("open_world_map", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: p.into(), travel_to: String::new(), by: String::new() })));
+    engine.register_fn("travel_to", with!(ctx, |c, w: &str, p: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into(), by: String::new() })));
+    engine.register_fn("travel_by", with!(ctx, |c, w: &str, p: &str, v: &str| c.actions.push(Action::OpenWorldMap { world: w.into(), place: String::new(), travel_to: p.into(), by: v.into() })));
+    // (The passage sold where the party is: what it costs and takes, from the world map's own numbers.)
+    engine.register_fn("passage_fare", with!(ctx, |c, w: &str, p: &str| passage_here(&c, w, p).map_or(-1, |(fare, _)| fare as i64)));
+    engine.register_fn("passage_hours", with!(ctx, |c, w: &str, p: &str| passage_here(&c, w, p).map_or(-1.0, |(_, hours)| hours as f64)));
     engine.register_fn("know_place", with!(ctx, |c, w: &str, p: &str| {
         if c.world_maps.iter().any(|m| m.id == w && m.place(p).is_some()) {
             c.world.know_place(w, p);
@@ -1515,6 +1526,15 @@ fn show_image(sheet: &str, o: &Map) -> Action {
         speed: o.get("speed").map_or(crate::events::image_speed(), num).max(1.0),
         scale: o.get("scale").map_or(1.0, num).max(0.05),
     }
+}
+
+/// `passage_fare` / `passage_hours`: the passage sold where the party is on world map `world` (the
+/// place whose map this is, else where it was last) to `place`: (the fare in cp, the hours).
+fn passage_here(c: &Ctx, world: &str, place: &str) -> Option<(u32, f32)> {
+    let w = c.world_maps.iter().find(|m| m.id == world)?;
+    let last = c.world.world_place.as_ref().filter(|p| p.world == w.id).map(|p| p.place.as_str());
+    let at = w.place_on_map(&c.world.current_map).map(|p| p.id.as_str()).or(last)?;
+    crate::vehicles::passage_between(w, |id| c.vehicles.iter().find(|v| v.id == id), at, place, None).map(|(_, _, hours, fare)| (fare, hours))
 }
 
 /// `journey_detour`: the journey under way ends at `place` of its world map instead (known now).

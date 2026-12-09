@@ -1774,10 +1774,12 @@ underlined; a click on a name, Tab or Left / Right switch them:
   from the character's own 3D model the first time its page is shown: its idle pose rendered
   larger than the game draws it, an animal from its side (head to the left, wings and tail in
   view), an upright figure three quarters from the front, with what it holds and wears; then an
-  outline, lines where one part stands in front of another and between its colour areas, and
-  hatching in its shadows, in ink only. It is fitted to the frame by what it draws (shrunk when
-  larger, at most five times the size the game draws it, so a rat stays smaller than a dragon),
-  standing on a dashed ground line. The *Defeated count* condition and
+  outline, lines where one part stands in front of another and between its colour areas (not
+  the stripes and spots of a patterned hide: those are its texture, not its form), the small dark
+  marks of a face (eyes, brows, a mouth, nostrils), and hatching in its shadows, in ink only. It
+  is fitted to the frame by what it draws (shrunk when larger, at most five times the size the
+  game draws it, so a rat stays smaller than a dragon; but even the smallest, a bat or an imp,
+  fills at least about 60 % of the frame), standing on a dashed ground line. The *Defeated count* condition and
   `defeated_count("giant-rat")` make "defeat ten giant rats" quests without a script.
 - **Dialogs**: the last 1000 lines of every conversation, with the options the player picked (in
   red ink), so nothing said is lost.

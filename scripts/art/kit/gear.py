@@ -47,7 +47,9 @@ def sword(length, blade=4, guard=METAL_DARK, pommel=METAL_DARK, fuller=None):
     return v, (0, 6, 0), (0, 1, 0), (1, 0, 0)
 
 
-def spear(length):
+def spear(length, grip=44.5):
+    """A spear: held near the middle of the shaft (`grip` voxels from the butt, 2026-12-09: upright at rest
+    with the fist at the hip, its butt on the ground)."""
     v = grid()
     rod(v, 0, length - 12, WOOD)
     rod(v, length - 14, length - 12, METAL_DARK, 4)
@@ -57,7 +59,7 @@ def spear(length):
         for x in range(-rnd(half), rnd(half + .01)):
             v.set(x, y, -1, METAL)
             v.set(x, y, 0, METAL)
-    return v, (0, rnd(length * .27), 0), (0, 1, 0), (1, 0, 0)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def staff(length):
@@ -184,7 +186,9 @@ def bow(length, bulge=9, wood=WOOD):
     return v, (bulge - 1, mid, 0), (0, 1, 0), (1, 0, 0)
 
 
-def crossbow(length):
+def crossbow(length, grip=18):
+    """A crossbow: held at the middle of the stock, `grip` voxels from the butt (2026-12-09: the light one 18,
+    the heavy one 22), the butt behind the fist and the prod ahead of it."""
     v = grid()
     v.box((-1, 2), (0, length - 4), (-1, 2), WOOD)
     v.box((-2, 3), (0, 8), (-1, 2), WOOD_DARK)               # the butt
@@ -194,7 +198,7 @@ def crossbow(length):
     for x in range(-14, 15):
         v.set(x, length - 14, 1, STRING)
     v.box((0, 1), (length - 14, length - 2), (1, 2), METAL)   # the bolt
-    return v, (0, 12, 0), (0, 1, 0), (1, 0, 0)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def shield(size):
@@ -2010,15 +2014,21 @@ def mace(length=34, metal=METAL_DARK, head=METAL, kind="flanged"):
     return v, (0, 4, 0), (0, 1, 0), (1, 0, 0)
 
 
+# Where the long weapons are held (voxels from the butt, 2026-12-09): near the middle of the shaft, so
+# upright at rest with the fist at the hip the butt stands on the ground. Others: 0.3 of the length.
+POLEARM_GRIPS = {"glaive": 46, "halberd": 46, "lance": 53, "pike": 49}
+
+
 def polearm(length=96, kind="glaive", wood=WOOD, metal=METAL):
     """A shaft with a head: glaive (a long curved blade), halberd (an axe blade and a spike),
     pike (a small point on a very long shaft), lance (a cone with a guard), trident."""
+    grip = POLEARM_GRIPS.get(kind, rnd(length * .3))
     v = grid()
     top = length - (16 if kind in ("glaive", "halberd") else 10)
     if kind == "lance":
         tube(v, lambda y: 1.2 + max(0, (y - length * .3) / length) * 2.5 if y < length * .4 else max(.8, 3.2 * (length - y) / (length * .6)), 0, length, lambda x, y, z: (shade(wood, .8) if y % 8 < 4 else wood) if y > length * .3 else LEATHER_DARK)
         tube(v, 4.5, rnd(length * .3), rnd(length * .3) + 2, METAL_DARK)
-        return v, (0, rnd(length * .25), 0), (0, 1, 0), (1, 0, 0)
+        return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
     rod(v, 0, top + 2, wood)
     if kind == "glaive":
         for y in range(top, length):
@@ -2050,7 +2060,7 @@ def polearm(length=96, kind="glaive", wood=WOOD, metal=METAL):
                 v.set(x, y, 0, metal)
                 v.set(x, y, -1, metal)
             v.set(x + (1 if x <= 0 else -1), length - (4 if x else 2), 0, metal)
-    return v, (0, rnd(length * .3), 0), (0, 1, 0), (1, 0, 0)
+    return v, (0, grip, 0), (0, 1, 0), (1, 0, 0)
 
 
 def axe_of(length=52, double=False, metal=METAL, wood=WOOD, small=False):
@@ -2167,7 +2177,8 @@ def hand_crossbow(scale=0.6, wood=WOOD, metal=METAL_DARK):
         for (x, y, z) in list(v.cells):
             if abs(x) > 9:
                 del v.cells[(x, y, z)]
-    return v, (0, 6, 0), axis, front
+    # (Held at the middle of its stock, as the larger ones: 10 voxels from the butt.)
+    return v, (0, 10, 0), axis, front
 
 
 def pots(colors=("#c8302a", "#3a6ad8", "#e8c040"), box=WOOD):
@@ -2891,7 +2902,7 @@ add("item_whip", lambda: whip())
 add("item_blowgun", lambda: blowgun())
 add("item_net", lambda: net())
 add("item_crossbow_hand", lambda: hand_crossbow())
-add("item_crossbow_heavy", lambda: crossbow(60))
+add("item_crossbow_heavy", lambda: crossbow(60, grip=22))
 add("item_longbow", lambda: bow(76, 10), "Upright")
 
 

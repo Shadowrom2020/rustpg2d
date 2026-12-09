@@ -53,7 +53,10 @@ fn every_creature_of_the_starter_library_fits_its_frame() {
         let inside = placed.x >= -0.01 && placed.y >= -0.01 && placed.right() <= room.x + 0.01 && placed.bottom() <= room.y + 0.01;
         // Not a speck either: the larger side fills the room, or it is drawn as large as allowed.
         let fills = s.ink.w as f32 >= room.x - 2.0 * sketch::PAD as f32 - 2.0 || s.ink.h as f32 >= room.y - 2.0 * sketch::PAD as f32 - 2.0;
-        if !(whole && inside && k == 1.0) {
+        // A small one (a bat, an imp) at least `LEAST` of that (less a pixel of rounding per side).
+        let least = |have: u32, room: f32| have as f32 >= sketch::LEAST * (room - 2.0 * sketch::PAD as f32) - 2.0;
+        let large_enough = least(s.ink.w, room.x) || least(s.ink.h, room.y);
+        if !(whole && inside && k == 1.0 && large_enough) {
             failed.push(format!("{} ({}): ink {:?} in {}x{}, placed {placed:?} k {k}", d.id, d.appearance.model, inked, s.ink.w, s.ink.h));
         }
         if let Some(dir) = &out {

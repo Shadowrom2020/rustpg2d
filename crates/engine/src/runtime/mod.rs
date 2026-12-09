@@ -1182,8 +1182,10 @@ impl Game {
         game.load_achievements();
         game.settings = crate::settings::Settings::load(&game.project.config.name);
         // The language: --lang, else the player's choice, else the system's if the game has it.
+        // (--lang also takes a language the engine has built in that the game doesn't offer: the
+        // runtime's own texts in it, the game's content as written.)
         let offered = |c: &str| game.languages.iter().any(|(o, _)| o == c);
-        let lang = start.lang.clone().filter(|c| offered(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
+        let lang = start.lang.clone().filter(|c| offered(c) || crate::lang::is_builtin(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
         // (Else the game's own language: its units, metric unless it is English, and the runtime's
         // texts in it when the engine has them.)
         let code = lang.unwrap_or_else(|| game.project.config.language.clone());
@@ -2702,8 +2704,23 @@ impl Game {
     /// [`Game::frame`] does before it draws. Whoever shows the game itself (an editor's Play
     /// panel) calls it by hand: more than once a frame to fast-forward, with a part of the time
     /// for slow motion, once for a single step.
+    /// Holding Space during a cut-scene runs it [`cutscene::FAST_FORWARD`] steps at once (the
+    /// steps after the first don't see this frame's presses again).
     pub fn step(&mut self, real: f32) {
+        let fast = self.cutscene_fast_forward();
+        self.ui.fast_forward = fast;
         self.update(real.min(0.05));
+        for _ in 1..if fast { cutscene::FAST_FORWARD } else { 1 } {
+            if !self.cutscene_active() {
+                break;
+            }
+            input::hush_presses(true);
+            self.update(real.min(0.05));
+            input::hush_presses(false);
+        }
+        if !fast {
+            self.ui.fast_forward = false;
+        }
     }
 
     /// `RUSTPG_PERF`: fight round `round` of `fighters` is over: `[perf] fight round=N

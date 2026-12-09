@@ -216,3 +216,54 @@ fn the_workspace_map_names_real_files() {
     let missing: BTreeSet<&str> = named.filter(|w| !files.iter().any(|f| f == w || f.ends_with(&format!("/{}", w.trim_start_matches('/'))))).collect();
     assert!(missing.is_empty(), "Documentation/dev/workspace-map.md names files no crate has: {missing:?}");
 }
+
+/// Hair colours reach every piece of hair (2026-12-09: the Meshy heads' hair, beards and hats had
+/// lost their colour features): each model piece of the example and the starter library in the
+/// slot `hair` or `beard`, and each `headwear` piece whose model shows a colour of the hair's,
+/// has a `hair` colour feature whose shades are colours of its model as the game loads it (its
+/// texture, or its materials' colours), so the creator's hair colour and a character's recolour it.
+#[test]
+fn every_piece_of_hair_takes_the_hair_colour() {
+    for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
+        let dir = repo().join(root);
+        let p = Project::load(&dir).unwrap();
+        let colours_of = |file: &str| -> Option<std::collections::HashSet<[u8; 3]>> {
+            let glb = std::fs::read(dir.join(file)).ok()?;
+            let model = rustpg_engine::model::Model::load(&glb).ok()?;
+            Some(model.texture.map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect()))
+        };
+        let slot_of = |m: &rustpg_engine::defs::ModelDef| m.part.as_ref().map_or("", |p| p.slot.as_str()).to_string();
+        let hair_feature = |m: &rustpg_engine::defs::ModelDef| m.features.iter().find(|f| f.name == "hair").cloned();
+        // The hair's own shades (what a hat shows of the hair under it has these).
+        let hair_shades: BTreeSet<[u8; 3]> = p.db.models.iter().filter(|m| matches!(slot_of(m).as_str(), "hair" | "beard")).filter_map(hair_feature).flat_map(|f| f.shades).collect();
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for m in &p.db.models {
+            let slot = slot_of(m);
+            if !matches!(slot.as_str(), "hair" | "beard" | "headwear") {
+                continue;
+            }
+            let Some(colours) = colours_of(&m.file) else {
+                wrong.push(format!("{} ({slot}): {} doesn't load", m.id, m.file));
+                continue;
+            };
+            let shows_hair = slot != "headwear" || colours.iter().any(|c| hair_shades.contains(c));
+            if !shows_hair {
+                continue;
+            }
+            checked += 1;
+            match hair_feature(m) {
+                None => wrong.push(format!("{} ({slot}): no hair colour feature", m.id)),
+                Some(f) if f.shades.is_empty() => wrong.push(format!("{} ({slot}): its hair feature has no shades", m.id)),
+                Some(f) => {
+                    for s in f.shades.iter().filter(|s| !colours.contains(*s)) {
+                        wrong.push(format!("{} ({slot}): the hair shade #{:02x}{:02x}{:02x} is no colour of {}", m.id, s[0], s[1], s[2], m.file));
+                    }
+                }
+            }
+        }
+        assert!(checked > 0 || root == rustpg_editor_core::repo_mode::EXAMPLE && p.db.models.iter().all(|m| !matches!(slot_of(m).as_str(), "hair" | "beard")), "{root}: no piece of hair checked");
+        assert!(wrong.is_empty(), "{root}: {} of {checked} pieces of hair take no hair colour:\n{}", wrong.len(), wrong.join("\n"));
+        eprintln!("{root}: {checked} pieces of hair take the hair colour");
+    }
+}

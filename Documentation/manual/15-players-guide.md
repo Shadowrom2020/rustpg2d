@@ -21,6 +21,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | 1–8 | In a fight: the turn's actions on the bar |
 | F | The action bar: Left / Right choose an entry, E opens it, Esc leaves |
 | Space | End the turn (in a fight) |
+| Space (hold) | Fast forward a cut-scene: the world runs eight times as fast, its lines show whole and go on by themselves after a moment (a choice still waits for you); the lower black bar says *Hold Space: fast forward* |
 | C / I | The character window: character sheet and inventory |
 | K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters). Up / Down or the mouse wheel move through the features and the spells |
 | Tab / Shift+Tab | Next / previous tab of the open window (*Previous tab* has Shift+Tab until you give it a key) |

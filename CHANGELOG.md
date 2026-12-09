@@ -70,12 +70,33 @@ own, both are released as 0.40.0.
   each candle, which glows in its colour, the wax glows faintly warm (`mark_glow.py`'s new `--wax`, kept in its
   table) and the prop lights its surroundings like the candle stand (a flickering light of radius 2.5). Library
   content.
+- **The bestiary's ink sketches** draw faces, small creatures larger and patterned hides as forms: the small
+  dark marks of a face (eyes, brows, a mouth, nostrils, darker than both sides of them) get their lines, also
+  near the outline, where a face of a few pixels used to come out blank; the steps of a striped or mottled
+  texture (the troll's, the ogre's, the cow's, a tiger's stripes) no longer draw lines, spots or patches of
+  hatching (a colour line or a mark counts only where the colours round it are smooth and such lines don't
+  crowd; dark colours shade by whole areas); a creature that five times its size leaves small (a bat, an imp,
+  a spider) fills at least about 60 % of the frame, a smaller one still a little less.
+- **A new project has day and night:** its first map, `start`, is made outdoors (*Lighting: Outdoor*) instead of
+  always bright, so the night falls there as in the example (the home screen's new game, `project new` /
+  `project empty`, the agents' `create_project`).
+- **`--lang` takes the engine's own languages:** `rustpg-game --lang ja` on a game that doesn't offer Japanese
+  (the example offers English and German) started in English; now any language built into the engine is
+  taken (the menus, windows and HUD in it, the content as written). An unknown code still falls back.
+- **A dragonborn's ancestry colours the scales only:** the ten *Draconic Ancestry* options named a colour for the
+  *clothing* feature too (a darker tone of the dragon's), so the pick recoloured the clothes and the creator
+  offered no clothes colour for a dragonborn; they name the *skin* only now (the engine's colour matching keeps
+  skin and cloth apart: a skin colour alone leaves the clothes as they are). Library content (the example the
+  same).
 - **Crossbows are held at the middle of the stock:** the light, hand and heavy crossbow were held at the
   stock's very end (a fist round the butt, the prod hanging at the knee); their *Grip* now sits where a hand
   holds them, the light one's 12 to 18, the hand crossbow's 6 to 10 and the heavy one's 12 to 22, so the
   butt shows behind the fist and the prod ahead of it, standing, walking and in a fight. Library content
   (the example's light and heavy crossbow the same). Rods and wands: only the fishing rod and the Rod of
   Lordly Might can be held in play, and both sit right in the hand, so their grips stay.
+- **The kit's gear script in step:** `scripts/art/kit/gear.py` builds the crossbows with the grips above (18, 10,
+  22) and the spear, glaive, halberd, lance and pike with theirs (44.5, 46, 46, 53, 49), so a rebuild of the kit
+  keeps them (no rebuild yet: the models are as they were).
 - **More cows on the farm:** three cows graze on the meadow beside the farm's pen (the pen's own cow stays), where
   the road passes the bridge; they wander as the cow's definition says. Example content.
 - **Hair colours reach the new heads' hair and beards again:** the Meshy heads' 80 hair pieces, 16 beards and 68
@@ -83,6 +104,15 @@ own, both are released as 0.40.0.
   build found no shade to recolour), so the creator's hair colour and a character's default (the elder's white
   hair and beard) never showed; they have the `hair` (and the hats' `clothing`) feature as the older pieces
   do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
+  A test keeps it so (`every_piece_of_hair_takes_the_hair_colour`: every hair, beard and headwear piece that
+  shows the hair's colours has a `hair` feature whose shades are colours of its model).
+- **Fast forward in cut-scenes:** holding Space while a cut-scene plays runs the world eight steps a frame (each
+  an ordinary frame's step, so walks and the camera stay smooth), shows each dialog line whole and goes on after
+  a short moment by itself; a choice still waits for the player, and Space keeps its other meanings outside
+  cut-scenes. The lower black bar says *Hold Space: fast forward* (brighter while held; a line in every
+  built-in language). The example's intro is over in about four seconds with Space held. `status` prints
+  `fast=on|off` beside `cutscene=`. The black bars no longer flicker by a pixel once they are in (they
+  overshot and came back each frame).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

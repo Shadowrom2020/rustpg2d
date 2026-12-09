@@ -2,8 +2,9 @@
 //! larger than the game draws it ([`super::model::Models::still`]: its colours without light,
 //! its normals, its depth), then drawn over in ink by [`ink`] on the CPU: an outline, pressed
 //! harder on the side away from the light; lines where one part stands in front of another (a
-//! leg before the body, a wing over the back) and between its colour areas; hatching in its
-//! shadows, the lines thicker the deeper the shadow; dark spots (eyes, nostrils) filled. No
+//! leg before the body, a wing over the back) and between its colour areas (not the steps of a
+//! striped or mottled texture's own pattern); hatching in its shadows, the lines thicker the
+//! deeper the shadow; small dark marks (eyes, brows, a mouth, nostrils) drawn. No
 //! colour: the ink alone, its strength in the picture's alpha, tinted with the skin's ink when
 //! drawn. [`fit`] places a pose in a frame by what it draws.
 
@@ -30,15 +31,25 @@ pub struct Pen {
     pub hatch: (f32, f32),
     /// A step in depth larger than this many pixels draws a line.
     pub depth_step: f32,
-    /// A colour step (0..1 per channel, Euclidean) larger than this draws a line.
+    /// A colour step (0..1 per channel, Euclidean) larger than this draws a line…
     pub colour_step: f32,
+    /// …when it is also this many times larger than the colours' spread round it (a striped or
+    /// mottled texture's own steps are about as large as its spread; an edge between two areas
+    /// is about twice as large), and not where such steps crowd ([`PATTERN_LINES`]). 0: every
+    /// step.
+    pub pattern: f32,
+    /// A small dark mark (an eye, a brow, a mouth) is inked when it is this many times deeper
+    /// than the texture's grain round it (the mean step of lightness from a pixel to its
+    /// neighbours, each counted at most [`GRAIN_STEP`]): an eye on smooth skin is, a speck of a
+    /// mottled hide isn't; nor are marks where they crowd ([`PATTERN_MARKS`]). 0: every mark.
+    pub mark: f32,
 }
 
 impl Pen {
     /// The bestiary's pen at `ss` times the shown size.
     pub fn page(ss: u32) -> Pen {
         let s = ss as f32;
-        Pen { ss, outline: (1.3 * s, 2.3 * s), inner: 0.95 * s, hatch: (3.6 * s, 0.9 * s), depth_step: 5.0 * s, colour_step: 0.3 }
+        Pen { ss, outline: (1.3 * s, 2.3 * s), inner: 0.95 * s, hatch: (3.6 * s, 0.9 * s), depth_step: 5.0 * s, colour_step: 0.3, pattern: 1.5, mark: 14.0 }
     }
 }
 
@@ -188,18 +199,34 @@ pub fn ink(albedo: &[u8], normal: &[u8], depth: &[u8], w: usize, h: usize, z_px:
         })
         .collect();
     let lum: Vec<f32> = (0..n).map(|i| if covered[i] { 0.3 * px(albedo, i, 0) + 0.59 * px(albedo, i, 1) + 0.11 * px(albedo, i, 2) } else { 1.0 }).collect();
+    // Means round each pixel over what the pose covers (the paper round it doesn't count).
+    let cover: Vec<f32> = covered.iter().map(|&c| if c { 1.0 } else { 0.0 }).collect();
+    let mean_in = |v: &[f32], r: usize| {
+        let (sum, share) = (blur(&v.iter().zip(&cover).map(|(v, c)| v * c).collect::<Vec<f32>>(), w, h, r), blur(&cover, w, h, r));
+        sum.iter().zip(share).map(|(s, c)| if c > 1e-3 { s / c } else { 0.0 }).collect::<Vec<f32>>()
+    };
+    // How rough the colours are round each pixel (their spread): a striped or mottled texture's
+    // changes of colour are its pattern, not lines of the form.
+    let rough_r = 2 * ss;
+    let spread = |v: &[f32]| {
+        let (m, m2) = (mean_in(v, rough_r), mean_in(&v.iter().map(|x| x * x).collect::<Vec<f32>>(), rough_r));
+        m.iter().zip(m2).map(|(m, m2)| (m2 - m * m).max(0.0)).collect::<Vec<f32>>()
+    };
+    let raw = |c: usize| (0..n).map(|i| px(albedo, i, c)).collect::<Vec<f32>>();
+    let (sr, sg, sb) = (spread(&raw(0)), spread(&raw(1)), spread(&raw(2)));
+    let rough: Vec<f32> = (0..n).map(|i| (sr[i] + sg[i] + sb[i]).sqrt()).collect();
     // The colours smoothed for their lines: a texture's speckles draw none.
-    let channel = |c: usize| blur(&(0..n).map(|i| px(albedo, i, c)).collect::<Vec<f32>>(), w, h, ss);
+    let channel = |c: usize| blur(&raw(c), w, h, ss);
     let colours = [channel(0), channel(1), channel(2)];
     // How far each pixel inside is from the outside.
     let outside: Vec<bool> = inside.iter().map(|b| !b).collect();
     let to_out = distance_sq(&outside, w, h);
     // Inner lines: where a nearer part stands in front of a farther one (the line on the nearer
-    // part's edge), and where the colours change a lot (on the darker side), not right at the
-    // outline.
+    // part's edge), and where the colours change a lot and more than the texture's own pattern
+    // does (on the darker side), not right at the outline.
     let step = pen.depth_step / z_px.max(1e-3);
     let reach = (2 * ss) as i32;
-    let mut edge = vec![false; n];
+    let (mut edge, mut colour_edge) = (vec![false; n], vec![false; n]);
     for y in 0..h {
         for x in 0..w {
             let i = y * w + x;
@@ -229,17 +256,64 @@ pub fn ink(albedo: &[u8], normal: &[u8], depth: &[u8], w: usize, h: usize, z_px:
                     continue;
                 }
                 let dc = colours.iter().map(|ch| (ch[i] - ch[c]).powi(2)).sum::<f32>().sqrt();
-                if dc > pen.colour_step && lum[i] < lum[c] && (z(c) - zi).abs() <= step {
-                    edge[i] = true;
+                if dc > pen.colour_step && dc > pen.pattern * rough[i].max(rough[c]) && lum[i] < lum[c] && (z(c) - zi).abs() <= step {
+                    colour_edge[i] = true;
                 }
             }
         }
     }
+    // (A pattern's steps come close together: lines of colour where they are many round a
+    // pixel are the texture's stripes or spots, not the edges of its areas.)
+    let sparse = |seed: &[bool], most: f32| {
+        let share = mean_in(&seed.iter().map(|&e| if e { 1.0 } else { 0.0 }).collect::<Vec<f32>>(), 4 * ss);
+        seed.iter().zip(share).map(|(&e, s)| e && s <= most).collect::<Vec<bool>>()
+    };
+    for (e, c) in edge.iter_mut().zip(sparse(&colour_edge, if pen.pattern > 0.0 { PATTERN_LINES } else { 1.0 })) {
+        *e |= c;
+    }
     let to_edge = distance_sq(&edge, w, h);
-    // Small dark spots (eyes, nostrils) are filled; a dark patch of fur or a dark creature is not
-    // (its share of dark round it is large).
-    let dark: Vec<f32> = lum.iter().map(|&l| smoothstep(0.1, 0.04, l)).collect();
-    let dark_round = blur(&dark, w, h, 4 * ss);
+    // Small marks darker than both sides of them (eyes, brows, a mouth, nostrils: a valley of
+    // the colours' lightness no wider than a few pixels) are inked, also near the outline (a
+    // face is small); the dark specks of a mottled texture are not (round them the lightness
+    // wavers from pixel to pixel everywhere: `grain`, the mean of those small steps, each counted
+    // at most `GRAIN_STEP`, so a few marks on smooth skin count little), nor are a dark creature
+    // or the edge of a dark area (no valley there).
+    let near = mean_in(&lum, 1);
+    let grain = mean_in(&(0..n).map(|i| if covered[i] { (lum[i] - near[i]).abs().min(GRAIN_STEP) } else { 0.0 }).collect::<Vec<f32>>(), 4 * ss);
+    let wide = (2 * ss) as i32;
+    let mark: Vec<bool> = (0..n)
+        .map(|i| {
+            if !covered[i] {
+                return false;
+            }
+            let (x, y) = ((i % w) as i32, (i / w) as i32);
+            let at = |dx: i32, dy: i32| {
+                let (qx, qy) = (x + dx, y + dy);
+                let q = (qy.max(0) as usize) * w + qx.max(0) as usize;
+                (qx >= 0 && qy >= 0 && qx < w as i32 && qy < h as i32 && covered[q]).then(|| lum[q])
+            };
+            let mut deep = 0.0f32;
+            for (dx, dy) in [(1i32, 0i32), (0, 1), (1, 1), (1, -1)] {
+                for d in 1..=wide {
+                    if let (Some(p), Some(m)) = (at(dx * d, dy * d), at(-dx * d, -dy * d)) {
+                        deep = deep.max(p.min(m) - lum[i]);
+                    }
+                }
+            }
+            deep > 0.1 && deep > pen.mark * grain[i]
+        })
+        .collect();
+    // (A lone pixel is a speck of the texture, not a mark.)
+    let mark: Vec<bool> = (0..n)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            mark[i] && (y.saturating_sub(1)..(y + 2).min(h)).any(|qy| (x.saturating_sub(1)..(x + 2).min(w)).any(|qx| (qx, qy) != (x, y) && mark[qy * w + qx]))
+        })
+        .collect();
+    let to_mark = distance_sq(&sparse(&mark, if pen.mark > 0.0 { PATTERN_MARKS } else { 1.0 }), w, h);
+    // The colours' darkness shades a little too, by the colours of whole areas (a dark cloak),
+    // not of a texture's spots.
+    let broad = mean_in(&lum, 4 * ss);
     let (hs, hw) = pen.hatch;
     let mut big = vec![0.0f32; n];
     for y in 0..h {
@@ -257,7 +331,7 @@ pub fn ink(albedo: &[u8], normal: &[u8], depth: &[u8], w: usize, h: usize, z_px:
             a = a.max(stroke(to_edge[i], pen.inner) * 0.95);
             // Hatching in the shadow: diagonal lines, wider the deeper the shadow; crossed where
             // it is darkest. Dark colours shade a little too. Not up to the outline.
-            let shade = (smoothstep(0.42, -0.3, lit[i]) + smoothstep(0.35, 0.05, lum[i]) * 0.45).min(1.0);
+            let shade = (smoothstep(0.42, -0.3, lit[i]) + smoothstep(0.35, 0.05, broad[i]) * 0.45).min(1.0);
             if shade > 0.02 && d_out > ow + 1.0 {
                 let line = |t: f32| {
                     let m = t.rem_euclid(hs);
@@ -271,7 +345,7 @@ pub fn ink(albedo: &[u8], normal: &[u8], depth: &[u8], w: usize, h: usize, z_px:
                 }
                 a = a.max(hatch * 0.95);
             }
-            a = a.max(dark[i] * smoothstep(0.4, 0.2, dark_round[i]));
+            a = a.max(stroke(to_mark[i], pen.inner) * 0.95);
             big[i] = a;
         }
     }
@@ -293,12 +367,23 @@ pub fn ink(albedo: &[u8], normal: &[u8], depth: &[u8], w: usize, h: usize, z_px:
     Ink { w: sw as u32, h: sh as u32, alpha }
 }
 
+/// The largest step of lightness between neighbours that counts whole for a texture's grain
+/// ([`Pen::mark`]).
+const GRAIN_STEP: f32 = 0.03;
+/// Lines between colours are a pattern where more than this share of the pixels round them are
+/// such lines too; dark marks where more than this share are marks.
+const PATTERN_LINES: f32 = 0.1;
+const PATTERN_MARKS: f32 = 0.2;
+
 /// How the bestiary draws a pose: rendered at this many times the shown size, seen this many
 /// degrees from above (lower than the game's view: more of the side shows).
 pub const SUPERSAMPLE: u32 = 2;
 pub const ELEVATION: f32 = 18.0;
-/// At most this many times as large as the game draws it (a rat doesn't grow to a dragon's size).
+/// At most this many times as large as the game draws it (a rat doesn't grow to a dragon's size)…
 pub const MAX_SCALE: f32 = 5.0;
+/// …but every creature fills at least this share of the frame (a bat or an imp is no speck; a
+/// smaller one is still drawn a little smaller: [`Models::still`]).
+pub const LEAST: f32 = 0.6;
 /// Clear room round the drawing (shown pixels).
 pub const PAD: u32 = 3;
 /// The room inside the bestiary page's picture frame (shown pixels).
@@ -332,7 +417,7 @@ pub fn sketch_yaw(size: Vec3) -> f32 {
 pub fn make(models: &Models, db: &Database, look: &Appearance, gear: &Gear, look_size: f32, room: Vec2) -> Option<Sketch> {
     let ss = SUPERSAMPLE;
     let req = PoseReq { look, gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
-    let still = models.still(db, &req, &sketch_yaw, ELEVATION, room * ss as f32, MAX_SCALE * look_size * ss as f32, PAD * ss)?;
+    let still = models.still(db, &req, &sketch_yaw, ELEVATION, room * ss as f32, MAX_SCALE * look_size * ss as f32, LEAST, PAD * ss)?;
     let (w, h) = (still.albedo.width as usize, still.albedo.height as usize);
     let ink = ink(&still.albedo.bytes, &still.normal.bytes, &still.depth.bytes, w, h, still.z_px, Pen::page(ss));
     Some(Sketch { ink, feet: still.feet / ss as f32 })
@@ -431,6 +516,42 @@ mod tests {
         // The eye is filled.
         let (ex, ey) = ((96.0 * 0.45 - 96.0 * 0.35 * 0.4) / 2.0, (80.0 * 0.45 - 96.0 * 0.35 * 0.3) / 2.0);
         assert!(at(ex as u32, ey as u32) > 150, "the eye: {}", at(ex as u32, ey as u32));
+    }
+
+    /// A lit, flat square whose colour is `paint(x, y)`.
+    fn flat(w: usize, h: usize, paint: &dyn Fn(usize, usize) -> [u8; 4]) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let (mut a, mut nm, mut z) = (vec![0u8; w * h * 4], vec![0u8; w * h * 4], vec![0u8; w * h * 4]);
+        let n = LIGHT.normalize() * 0.5 + Vec3::splat(0.5);
+        for y in 8..h - 8 {
+            for x in 8..w - 8 {
+                let i = (y * w + x) * 4;
+                a[i..i + 4].copy_from_slice(&paint(x, y));
+                nm[i..i + 4].copy_from_slice(&[(n.x * 255.0) as u8, (n.y * 255.0) as u8, (n.z * 255.0) as u8, 255]);
+                z[i..i + 4].copy_from_slice(&[100, 0, 0, 255]);
+            }
+        }
+        (a, nm, z)
+    }
+
+    #[test]
+    fn a_striped_texture_draws_no_stripes_but_a_face_has_its_marks() {
+        let (w, h) = (96, 80);
+        // Stripes and mottles of a light and a dark brown, a few pixels each (a hide's pattern):
+        // a pen that drew every colour step draws them; the bestiary's doesn't.
+        let (a, nm, z) = flat(w, h, &|x, y| if (x / 6 + (y / 7) % 2) % 2 == 0 { [210, 170, 120, 255] } else { [70, 50, 30, 255] });
+        let inner = |pen: Pen| {
+            let striped = ink(&a, &nm, &z, w, h, 400.0, pen);
+            (10..30).flat_map(|y| (10..38).map(move |x| (x, y))).map(|(x, y)| striped.alpha[(y * striped.w + x) as usize] as u32).sum::<u32>()
+        };
+        let (every, page) = (inner(Pen { pattern: 0.0, mark: 0.0, ..Pen::page(2) }), inner(Pen::page(2)));
+        assert!(every > 20 * 28 * 40 && page < every / 4, "the stripes: {page} (every step: {every})");
+        // Smooth skin with two small dark eyes and a mouth: each is inked.
+        let eye = |x: usize, y: usize| (30..34).contains(&y) && ((30..35).contains(&x) || (56..61).contains(&x)) || (50..52).contains(&y) && (38..56).contains(&x);
+        let (a, nm, z) = flat(w, h, &|x, y| if eye(x, y) { [60, 40, 35, 255] } else { [225, 180, 150, 255] });
+        let face = ink(&a, &nm, &z, w, h, 400.0, Pen::page(2));
+        let at = |x: u32, y: u32| face.alpha[(y * face.w + x) as usize];
+        assert!(at(16, 15) > 100 && at(29, 15) > 100 && at(23, 25) > 100, "the eyes and the mouth: {} {} {}", at(16, 15), at(29, 15), at(23, 25));
+        assert!(at(23, 20) < 20, "the skin between them: {}", at(23, 20));
     }
 
     #[test]

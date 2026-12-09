@@ -493,6 +493,7 @@
         "Photo mode": "フォトモード",
         "Move the camera freely and take pictures": "カメラを自由に動かして写真を撮る",
         "Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {}   H: hide yourself   E / Space: take picture   Esc: back": "フォトモード   矢印 / ドラッグ：移動   ホイール / + -：ズーム {}x   [ ]：時刻 {}   H：自分を隠す   E / スペース：撮影   Esc：戻る",
+        "Hold Space: fast forward": "スペース長押し：早送り",
         "Photo: {}": "写真：{}",
         "could not be saved ({})": "保存できませんでした（{}）",
         "Burning": "炎上",

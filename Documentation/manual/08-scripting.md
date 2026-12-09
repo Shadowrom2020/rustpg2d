@@ -619,7 +619,9 @@ function). While it plays the HUD is hidden, black bars slide in at the top and 
 and the player and the other characters wait (no input, no wandering or attacking) until the
 function's queued actions are done: walks, dialogs, waits, sounds, … Afterwards the HUD is back
 (also if the player had hidden it with H before, it stays hidden). A cut-scene started from
-another one becomes part of it.
+another one becomes part of it. Holding Space fast forwards a playing cut-scene, scripted or a timeline
+([Events › Cut-scene timelines](07-events.md#cut-scene-timelines)): eight steps a frame, lines going on by
+themselves, choices waiting.
 
 | Function | Description |
 |---|---|

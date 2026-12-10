@@ -48,7 +48,7 @@ and write the starter history.
   `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from
   their paintings (`sprites/painted/`): four upright half-cards of the painting round the axis, branch
   tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots
-  as a crossed card. It writes `report.json` with each model's height for its model definition (named
+  as a crossed card. The spruces are the painting itself on a crossed star of four cards (each in two pieces, the picture's halves) and a trunk up into the crown, 64 triangles, the colours brightened and warmed to the painting's. It writes `report.json` with each model's height for its model definition (named
   after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). The oaks (`big_oak*`, `oak_tree*`, `autumn_oak`,
   and their stumps) are built the same way, their crown as clumps of leaves cut from the painted crown; the dead oak stays a picture.
 - `python3 scripts/art/props/table_candles.py OUT_DIR`: the 3D models of *Candles on a table* and *Three candles

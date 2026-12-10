@@ -1489,7 +1489,7 @@ hours (or days) and terrain, and why the way is closed. Pick a place with the **
 close button leaves the screen without travelling, and the hero stands beside the exit zone (not on
 it, so it doesn't open again). The game pauses meanwhile; quick save and quick load work there.
 
-![The travel screen of the Emberbrook region: Saltmere harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
+![The travel screen of the Emberbrook region: the harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
 
 **The journey.** The party's mark moves along the route while the clock runs (a few seconds for
 the whole way; **E**, **Esc** or a click skips to the end), then the place's map is entered at its
@@ -1512,8 +1512,15 @@ when the route picked is closed), `journey=` (`{route=R from=A to=B progress=0.4
 `world_place=` (`world/place`, where the party was last on a world map) and `places=` (the known
 places of each world map, `world:a,b;other:c`). In the example a road sign at the village's south-west
 corner, beyond the stables, opens the **Emberbrook region**: the village, the Whisperwood, the old
-mine (known once the party has been there) and the **harbour of Saltmere**, six hours down the
-coast road, reached only by travel.
+mine (known once the party has been there) and the port town of **Brindle Cove**, six hours down the
+coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled town of 112 x 76
+tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
+ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
+into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
+lighthouse stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
+evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
+at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).
 
 ### Drawing a world map
 
@@ -1645,7 +1652,7 @@ with monsters but no battle map, an event that runs nothing or names a function 
 `road_encounters=` (`rolled`; autoplay `encounters always|never` forces or forbids them,
 [Testing](17-testing.md)).
 
-In the example the coast road to Saltmere has outlaws, wolves and giant rats on it (25 % a day,
+In the example the coast road to Brindle Cove has outlaws, wolves and giant rats on it (25 % a day,
 *Easy* for the party), fought on the battle map **The Wayside**, a stretch of road between a
 meadow and the beach with a way out at each end; halfway down the road a storm comes in from the
 sea (once a game, `scripts/roads.rhai`): the party waits it out (three hours later) or takes the
@@ -1694,6 +1701,18 @@ named (empty: every route from the place its kind can travel). *Hired out* only 
 ("Hire: Horse" instead of "Passage: Ship"): the horse goes back with its owner at the end of the
 journey, and the party is on foot again.
 
+**Sold by a person** (since 0.41). A captain or a ferryman can sell the passage in a dialog instead
+of the travel screen: `passage_fare(world, place)` and `passage_hours(world, place)` read the fare
+and the hours from the world map's own numbers (so the dialog never names a stale price), and
+`travel_by(world, place, vehicle)` (the action *Open world map* with *Travel to* and *By*) starts
+the journey with that vehicle: the fare is paid ("Paid …"), the vehicle's own encounters apply, and
+it fades: the harbour goes black as the ship casts off, the travel screen shows the voyage, and at
+its end the screen goes black before the place's map comes in. Every journey with a vehicle ends
+with that fade. Too little money or no such passage: only the travel screen's message, nothing is
+paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isolde Varr on her
+ship's deck, at the Long Quay (`captain_talk` in `scripts/harbour.rhai`), sets the ship's sail
+(`set_state("ship_mast", "set")`) before it casts off and refuses whoever can't pay the fare.
+
 **Choosing the way.** When there is more than walking, the travel screen lists the ways to the
 place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and
 *Passage: …*, each with its hours and what it costs; a way that can't be taken says why. **Tab**
@@ -1721,10 +1740,10 @@ doesn't leave it, passage on a vehicle no route from the place takes, a vehicle 
 speed or kind, a shop's ware or a passage naming a vehicle that doesn't exist. A sea route without
 any ship is no problem: the story may bring one.
 
-In the example the village hires out a **horse** (the coast road to Saltmere in four hours instead
+In the example the village hires out a **horse** (the coast road to Brindle Cove in four hours instead
 of six, for 25 cp an hour of the road), Finn the fisher sells a **rowing boat** at his stall (50 gp;
 the **brook** takes it from the village down to the harbour in three hours, and back up), and at
-Saltmere the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
+Brindle Cove the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
 hour, the same back from the isle's pier). On the isle Maren, an old herb woman, lives alone beside
 the last captain's chest. The ship has its own table: outlaws boarding as pirates and rats from the
 hold, met on its deck (the battle map *Ship deck*, the world map's terrain "sea"). The vehicles

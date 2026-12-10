@@ -45,8 +45,8 @@
             ),
             (
                 id: "harbour",
-                name: "Saltmere Harbour",
-                description: "Fishing boats and a stone quay where the brook meets the sea.",
+                name: "Brindle Cove",
+                description: "A walled port town where the brook meets the sea: a long stone quay with a ship to the isles, a market, a temple and two taverns.",
                 x: 240.0,
                 y: 648.0,
                 map: "harbour",
@@ -76,7 +76,7 @@
             (
                 id: "isle",
                 name: "Gull Isle",
-                description: "A green hump out at sea, six hours under sail from Saltmere: gulls, oaks and an old woman who lives alone.",
+                description: "A green hump out at sea, six hours under sail from Brindle Cove: gulls, oaks and an old woman who lives alone.",
                 x: 96.0,
                 y: 690.0,
                 map: "gull_isle",

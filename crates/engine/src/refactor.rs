@@ -639,7 +639,10 @@ impl Renamer<'_> {
             Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } => self.fix(RefKind::Map, map),
             Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => self.fix(RefKind::Sound, sound),
             Action::CallCommon { id } => self.fix(RefKind::CommonEvent, id),
-            Action::OpenWorldMap { world, .. } => self.fix(RefKind::WorldMap, world),
+            Action::OpenWorldMap { world, by, .. } => {
+                self.fix(RefKind::WorldMap, world);
+                self.fix(RefKind::Vehicle, by);
+            }
             Action::GiveVehicle { vehicle, world, .. } => {
                 self.fix(RefKind::Vehicle, vehicle);
                 self.fix(RefKind::WorldMap, world);

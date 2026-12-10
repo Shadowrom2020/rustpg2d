@@ -569,6 +569,9 @@ Place ids are the ids of a world map's places.
 | `open_world_map(world)` | Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on that world map). *(queued, since 0.38)* |
 | `open_world_map(world, place)` | The same with the party at `place`, which becomes known. *(queued, since 0.38)* |
 | `travel_to(world, place)` | The journey to `place` starts at once along the route from where the party is, whatever the route needs (a ferry paid, a guide hired); with no route between them the party arrives there at once. *(queued, since 0.38)* |
+| `travel_by(world, place, vehicle)` | The journey to `place` with a [vehicle](09-gameplay.md#mounts-and-vehicles) (its id): a vehicle of the party's of that definition lying where it is, else the passage on one sold there (a captain selling the passage in a dialog). Its fare or upkeep is paid ("Paid …"), its own encounters and rules apply, and it fades: the map goes black as the ship casts off before the travel screen shows the journey, and the screen goes black before the place's map comes in. No such way, a closed route or too little money: only a message (the travel screen's reason), nothing is paid. *(queued, since 0.41)* |
+| `passage_fare(world, place)` | The fare in copper pieces of the passage sold where the party is to `place` (from the world map's own numbers, as the travel screen says it); `-1` when none is sold there. *(since 0.41)* |
+| `passage_hours(world, place)` | The hours that passage takes; `-1` when none is sold there. *(since 0.41)* |
 | `know_place(world, place)` | Makes a place known: it shows on the travel screen with its routes to other known places (a map bought, a rumour heard). Saved. *(since 0.38)* |
 | `knows_place(world, place)` | Whether the party knows a place: known from the start, or discovered since (visited, named by a World exit, `know_place`). *(since 0.38)* |
 | `world_place()` | The id of the place the party is at on a world map: where it last travelled to, or the place whose map it entered; `""` for none. *(since 0.38)* |
@@ -598,6 +601,13 @@ fn old_sailor() {                     // a character's Talk trigger runs this
 
 fn ferry() {                          // the ferryman takes the party across at once
     if take_money(500) { travel_to("emberbrook_region", "harbour"); }
+}
+
+fn captain() {                        // a captain sells the passage on her ship
+    let fare = passage_fare("emberbrook_region", "isle");
+    if fare < 0 { say(SELF, "We don't sail there from here."); return; }
+    if money() < fare { say(SELF, "The fare is " + fare + " copper. Come back with it."); return; }
+    travel_by("emberbrook_region", "isle", "ship");   // pays the fare, casts off
 }
 
 fn coast_storm() {                    // a route's event on the way runs this

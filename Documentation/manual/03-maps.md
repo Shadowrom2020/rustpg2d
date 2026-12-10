@@ -623,7 +623,7 @@ The structures *Pier start* (the ramp on the quay), *Pier section* (a tile of pi
 tiles walkable) and *Pier end* (with its railing) build a pier tile by tile, *Brook bridge* a
 bridge over a brook two tiles wide and *Stream bridge* the long one over a stream three tiles wide
 (Structures palette, *Piers and bridges*). The example's harbour
-pier, the forest's bridge over the brook and the village's two bridges over its stream are built
+piers, the forest's bridge over the brook and the village's two bridges over its stream are built
 so.
 
 - Things on a deck stand on it: a lamp's light shines from its top, an item dropped there lies on

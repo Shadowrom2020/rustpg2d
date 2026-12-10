@@ -299,8 +299,12 @@ impl Game {
             return;
         }
         let watch = crate::perf::Watch::start();
+        // (A frame leaves the screen at the interface's scale: what is drawn into it next, e.g. the
+        // editor's dialog preview, finds it as it was.)
+        let scale = ui_scale();
         self.draw();
         gfx::flush();
+        set_ui_scale(scale);
         crate::perf::step("load", "draw_ahead", watch.total(), "");
     }
 

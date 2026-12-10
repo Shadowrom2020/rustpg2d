@@ -1313,7 +1313,9 @@ the map read beside the frame, its atlas on a thread, its models asked of the lo
 the still meshes round the arrival on a thread and sent to the card a few milliseconds a frame,
 its water field), and the screen stays black up to `ARRIVAL_WAIT` (1 s) longer when that isn't
 done at the black point (a debug build reads the village in about 300 ms, more than the fade's
-0.25 s). The web has no threads: its loading screen makes a pipeline
+0.25 s); during that black nothing but the fade runs (`Game::update` returns after `fade_out`:
+no keys, no windows opened, no time passing), and the frame drawn ahead puts the screen's
+interface scale back as it found it (the editor's dialog preview draws into the same screen). The web has no threads: its loading screen makes a pipeline
 a frame (`gfx::scene::prepare_step`, *Preparing...*), and the rest is done in place as the map is
 entered. Kept by `tests/play/first_frame.rs` (no clocks: the frames after the game is made and after
 a map change make no pipeline of their own, `gfx::scene::made_on_the_spot`; a map entered has its

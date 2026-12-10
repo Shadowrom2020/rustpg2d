@@ -1295,6 +1295,23 @@ impl Game {
         Ok(game)
     }
 
+    /// A frame of the fade-out before a map change: the map ahead made ready a step a frame
+    /// meanwhile; the screen stays black a little longer when that isn't done at the black point
+    /// (`arrival::ARRIVAL_WAIT`), then the map is changed.
+    fn fade_out(&mut self, dt: f32) {
+        let Fade::Out { t, .. } = &mut self.fade else { return };
+        *t += dt;
+        let (black, late) = (*t >= FADE_TIME, *t >= FADE_TIME + arrival::ARRIVAL_WAIT);
+        if !self.arrival_ready() && !late {
+            self.prepare_arrival();
+        }
+        if black && (self.arrival_ready() || late) {
+            if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
+                self.finish_transition(map, arrival);
+            }
+        }
+    }
+
     /// Starts making what drawing the game needs before its first frame, beside whatever comes
     /// next: the 3D scene's pipelines for the player's options (`render::scene3d::prepare_pipelines`;
     /// on the web only queued, for `gfx::scene::prepare_step` between the frames of the loading
@@ -2846,6 +2863,13 @@ impl Game {
         self.loaded.entities.retain(|e| !e.gone);
         self.light_here.set(None);
         self.follow_the_hour();
+        // The screen held black after the fade-out while the map ahead is made ready
+        // (`arrival::ARRIVAL_WAIT`): only that goes on, as behind a loading screen (no key opens a
+        // window that would hold the change up).
+        if matches!(self.fade, Fade::Out { t, .. } if t >= FADE_TIME) {
+            self.fade_out(dt);
+            return;
+        }
         let t = crate::perf::span("occupancy");
         self.rebuild_occupancy();
         drop(t);
@@ -2999,21 +3023,7 @@ impl Game {
         // Fades / map transitions.
         match &mut self.fade {
             Fade::None => {}
-            Fade::Out { t, .. } => {
-                *t += dt;
-                // (The map ahead made ready a step a frame meanwhile; the screen stays black a
-                // little longer when that isn't done at the black point: `arrival::ARRIVAL_WAIT`.)
-                let (black, late) = (*t >= FADE_TIME, *t >= FADE_TIME + arrival::ARRIVAL_WAIT);
-                let ready = self.arrival_ready();
-                if !ready && !late {
-                    self.prepare_arrival();
-                }
-                if black && (self.arrival_ready() || late) {
-                    if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
-                        self.finish_transition(map, arrival);
-                    }
-                }
-            }
+            Fade::Out { .. } => self.fade_out(dt),
             Fade::In { t } => {
                 *t -= dt;
                 if *t <= 0.0 {

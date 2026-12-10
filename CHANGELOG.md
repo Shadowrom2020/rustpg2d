@@ -277,7 +277,8 @@ own, both are released as 0.40.0.
   once behind the loading and thrown away. A map change does the same during its fade-out: the next map's atlas, its
   models (loaded first of everything, then posed and their textures made on a thread, sent to the card a few
   milliseconds a frame) and its water; the screen stays black up to a second longer when that isn't done when the
-  fade is (a debug build reads the village in about 0.3 s). Measured in a debug build with a cold driver cache, three
+  fade is (a debug build reads the village in about 0.3 s; nothing else runs in that black: no key opens a window,
+  no time passes). Measured in a debug build with a cold driver cache, three
   runs each: the first frame on the village took 1,042 to 1,104 ms and takes 6, on the forest 1,002 to 1,068 and 3
   to 5, in the tavern 674 to 690 and 3 to 4; the start to the first frame 2.9 to 3.7 s and 2.3 s on the village;
   the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to

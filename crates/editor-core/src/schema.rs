@@ -78,6 +78,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("SpriteRef", "w", Defaulted::Int(1)),
     ("SpriteRef", "h", Defaulted::Int(1)),
     ("FontDef", "scale", Defaulted::Float(1.0)),
+    ("ModelDef", "held_scale", Defaulted::Float(1.0)),
     ("RaceDef", "size", Defaulted::Float(1.0)),
     // (Moonlight, `MapLighting::MOONLIGHT`: a test keeps the two equal.)
     ("MapLighting", "night_color", Defaulted::Str("#1a2147")),
@@ -647,6 +648,7 @@ const LABELS: &[(&str, &str)] = &[
     ("ModelDef.playable", "Offered in the character creator"),
     ("ModelDef.bone_scales", "Build: bone scales"),
     ("ModelDef.grip", "Where the hands hold"),
+    ("ModelDef.held_scale", "Size of held things"),
     ("ModelDef.sway", "Cloth that swings"),
     ("Sway.across", "Held to the chains beside"),
     ("Sway.closed", "Chains close round (a skirt)"),
@@ -849,7 +851,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Colours", "features"),
             ("Character creator", "playable female"),
             ("Pieces", "part parts sway"),
-            ("Build and hands", "bone_scales grip"),
+            ("Build and hands", "bone_scales grip held_scale"),
         ],
     ),
     (
@@ -1200,7 +1202,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),
     ("Chimney.at", "px", f64::NAN, f64::NAN), ("Chimney.size", "px", 0.0, f64::NAN), ("Chimney.rise", "px", 0.0, f64::NAN), ("Join.at", "px", f64::NAN, f64::NAN),
-    ("ModelDef.height", "px", 0.0, f64::NAN),
+    ("ModelDef.height", "px", 0.0, f64::NAN), ("ModelDef.held_scale", "x", 0.2, 3.0),
     ("Sway.stiffness", "", 0.0, 1.0), ("Sway.damping", "", 0.0, 1.0), ("Sway.gravity", "x", 0.0, 4.0), ("Sway.radius", "x height", 0.0, 0.2), ("Sway.across", "", 0.0, 1.0),
     ("SwayCollider.radius", "x height", 0.0, 0.3),
     ("BoneScale.width", "x", 0.5, 2.0), ("BoneScale.depth", "x", 0.5, 2.0), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),

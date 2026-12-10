@@ -29,6 +29,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Cloth that swings** `sway` | Pieces | a Sway or null | Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones named Sway… hang in chains from a bone of the body and are not posed by the clip but swing each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body by its colliders. These are its numbers. None: such bones stay where they were built. |
 | **Build: bone scales** `bone_scales` | Build and hands | a list of BoneScale | A build of the body by its bones: each listed bone's flesh made wider or narrower across the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow. |
 | **Where the hands hold** `grip` | Build and hands | 2 numbers or null | Where the hands hold things, in parts of the standing height: how far past the wrist along the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the palm). None: 0.041 along the forearm, on its line. |
+| **Size of held things** `held_scale` | Build and hands | a number in x, 0.2 to 3 | How big what its hands hold is drawn, against the item's own length (items are sized for a grown human): less for small folk (a halfling's or a gnome's sword 0.7 of a human's), 1 for most. Weapons at the hip and a backpack follow it too. Default: 1.0. |
 
 ### Achievements
 

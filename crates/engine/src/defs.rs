@@ -419,6 +419,11 @@ pub struct ModelDef {
     /// palm). None: 0.041 along the forearm, on its line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grip: Option<[f32; 2]>,
+    /// How big what its hands hold is drawn, against the item's own length (items are sized for a
+    /// grown human): less for small folk (a halfling's or a gnome's sword 0.7 of a human's), 1 for
+    /// most. Weapons at the hip and a backpack follow it too.
+    #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
+    pub held_scale: f32,
     /// Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones
     /// named `Sway…` hang in chains from a bone of the body and are not posed by the clip but swing
     /// each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body
@@ -519,6 +524,10 @@ pub struct BoneScale {
 
 fn one_f32() -> f32 {
     1.0
+}
+
+fn is_one_f32(v: &f32) -> bool {
+    *v == 1.0
 }
 
 /// What makes a model a piece ([`ModelDef::part`]): its bones are the body's (matched by name),
@@ -628,7 +637,7 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, sway: None }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, held_scale: 1.0, sway: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.
@@ -3914,5 +3923,23 @@ mod crop_tests {
         assert!(!p.plot);
         let st: crate::state::EntityState = ron::from_str(r#"(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
         assert_eq!(st.planted.unwrap().bonus, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod held_scale_tests {
+    use super::*;
+
+    #[test]
+    fn held_scale_is_one_unless_said() {
+        // A model without the field holds things at their own size, and says nothing of it when written.
+        let m: ModelDef = ron::from_str(r#"(id: "hero", file: "models/hero.glb")"#).unwrap();
+        assert_eq!(m.held_scale, 1.0);
+        assert!(!ron::to_string(&m).unwrap().contains("held_scale"));
+        assert_eq!(ModelDef::new("hero", "models/hero.glb").held_scale, 1.0);
+        // A small body's hands hold smaller things.
+        let h: ModelDef = ron::from_str(r#"(id: "halfling", file: "models/halfling_m.glb", held_scale: 0.72)"#).unwrap();
+        assert_eq!(h.held_scale, 0.72);
+        assert!(ron::to_string(&h).unwrap().contains("held_scale:0.72"));
     }
 }

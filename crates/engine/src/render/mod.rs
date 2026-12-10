@@ -468,8 +468,11 @@ impl Assets {
                 }
             }
             Pose::Lie if self.models.has_anim(&a.model, "sleep") => {
-                if let Some(c) = cell(facing, Anim::Extra("sleep", 0)) {
-                    self.models.draw(&c, pos, size, tint);
+                // A sleep clip lies with the head behind the figure (lying down backwards): facing
+                // away from the side the bed's head is on puts the head on the pillow.
+                if let Some(c) = cell(sleeper_facing(facing), Anim::Extra("sleep", 0)) {
+                    let tall = db.model(&a.model).map_or(40.0, |m| m.height) * size;
+                    self.models.draw(&c, sleeper_place(pos, facing, tall, k), size, tint);
                     drawn = true;
                 }
             }
@@ -1100,6 +1103,28 @@ pub fn wrap_text(text: &str, font_size: u16, max_w: f32) -> Vec<String> {
 /// How high (world pixels at 32 px tiles) someone lying in a bed is drawn above the floor.
 const MATTRESS: f32 = 10.0;
 
+/// How far from a bed's spot (the sleeper's feet) its pillow is, along the bed toward its head
+/// (world pixels at a 32-pixel tile): the beds are two tiles long.
+const PILLOW: f32 = 35.0;
+/// How far a lying figure's head is from its hips, in parts of its standing height.
+const HIPS_TO_HEAD: f32 = 0.4;
+
+/// Where a sleeper with a *sleep* clip is drawn: a clip keeps the hips over the spot it is drawn
+/// at, so they move from the bed's `spot` toward its head (`head`, a way in the world) until the
+/// head of a figure `tall` world pixels high lies on the pillow ([`PILLOW`]; `k`: the tile's size
+/// over 32). `spot` and the place are where the ground is drawn ([`iso::project`]ed).
+pub fn sleeper_place(spot: Vec2, head: crate::entity::Facing, tall: f32, k: f32) -> Vec2 {
+    let (dx, dy) = head.dir();
+    spot + iso::project(vec2(dx, dy) * ((PILLOW - HIPS_TO_HEAD * tall) * k).max(0.0))
+}
+
+/// The way a sleeper with a *sleep* clip faces for the head to lie towards `head` (a bed's
+/// [`crate::defs::UseSpot::facing`]): the clip lies with the head behind the figure, so away from it.
+pub fn sleeper_facing(head: crate::entity::Facing) -> crate::entity::Facing {
+    let (dx, dy) = head.dir();
+    crate::entity::Facing::from_vec(-dx, -dy).unwrap_or(head)
+}
+
 /// Someone lying with the head towards `facing` (the world's direction), as the unturned upright
 /// camera draws them: the head's direction on the screen (normalized) and the turn of a standing
 /// pose that puts its head there (radians, clockwise).
@@ -1124,6 +1149,23 @@ mod tests {
             let (dx, dy) = f.dir();
             assert!((head - iso::project(vec2(dx, dy)).normalize()).length() < 1e-5, "{f:?}");
             assert!((vec2(angle.sin(), -angle.cos()) - head).length() < 1e-5, "{f:?}");
+        }
+    }
+
+    #[test]
+    fn a_sleeper_faces_away_from_the_beds_head() {
+        use crate::entity::Facing;
+        // The sleep clip lies with the head behind the figure: facing the other way puts it where the bed says.
+        for (head, faces) in [(Facing::Up, Facing::Down), (Facing::Down, Facing::Up), (Facing::Left, Facing::Right), (Facing::Right, Facing::Left)] {
+            assert_eq!(sleeper_facing(head), faces, "{head:?}");
+            let ((hx, hy), (fx, fy)) = (head.dir(), sleeper_facing(head).dir());
+            assert_eq!((hx + fx, hy + fy), (0.0, 0.0), "{head:?}: the head lies behind the figure");
+            // The hips move toward the bed's head, the more the smaller the sleeper, so every head reaches the pillow.
+            let spot = vec2(100.0, 100.0);
+            let (human, halfling) = (sleeper_place(spot, head, 41.0, 1.0), sleeper_place(spot, head, 27.0, 1.0));
+            let along = |p: Vec2| iso::unproject(p - spot).dot(vec2(hx, hy));
+            assert!(along(human) > 0.0 && along(halfling) > along(human), "{head:?}");
+            assert!((along(human) + HIPS_TO_HEAD * 41.0 - PILLOW).abs() < 1e-3 && (along(halfling) + HIPS_TO_HEAD * 27.0 - PILLOW).abs() < 1e-3);
         }
     }
 

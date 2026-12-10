@@ -3065,7 +3065,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                     (Vec3::Y, (forward + out * 0.7).normalize_or(forward))
                 }
             };
-            let (m, far, bone) = placed_item_at(spec, mesh, anchor, to_axis, to_front, spec.size * PX / l.ppu);
+            let (m, far, bone) = placed_item_at(spec, mesh, anchor, to_axis, to_front, spec.size * l.def.held_scale * PX / l.ppu);
             live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
             held.push((m, layer.id.clone(), far));
         }
@@ -3078,7 +3078,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let (down, fwd, out) = (v(hb.down), v(hb.fwd), v(hb.out));
         // (Along the thigh: no outward tilt, the leg is narrower below.)
         let axis = (down - fwd * 0.45 - out * 0.05).normalize_or(down);
-        let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * PX / l.ppu);
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * l.def.held_scale * PX / l.ppu);
         live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, id.to_string(), far));
     }
@@ -3090,7 +3090,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let anchor = turn.transform_point3(m.transform_point3(bb.at));
         let up = turn.transform_vector3(m.transform_vector3(bb.up)).normalize_or(Vec3::Y);
         let out = turn.transform_vector3(m.transform_vector3(bb.out)).normalize_or(-Vec3::Z);
-        let (m, far, bone) = placed_item_at(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, up, out, spec.size * l.def.held_scale * PX / l.ppu);
         live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, req.gear.back.clone().unwrap_or_default(), far));
     }

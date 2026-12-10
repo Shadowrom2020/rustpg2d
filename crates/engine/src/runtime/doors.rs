@@ -143,6 +143,28 @@ impl Game {
         self.npc_doors.push(NpcDoor { uid, relock, clear: 0.0 });
     }
 
+    /// The closed doors on this map a click's route takes the hero through (they open as the hero
+    /// reaches them: [`Self::hero_open_door`]), and the tiles each covers: those not locked and not
+    /// a way out of the map (that one is used, not walked through).
+    pub(super) fn hero_doors(&self) -> Vec<(usize, Vec<TilePos>)> {
+        let ts = self.ts();
+        (0..self.loaded.entities.len())
+            .filter(|&d| self.loaded.entities[d].active && self.is_door(d) && !self.door_open(d) && self.active_lock(d).is_none() && self.door_way_out(d).is_none())
+            .map(|d| (d, Occupancy::covered(self.loaded.entities[d].body.rect(), ts).collect()))
+            .collect()
+    }
+
+    /// The hero walking a click's route is about to step onto `tile`: a closed door there that the
+    /// route goes through ([`Self::hero_doors`]) opens, as E opens it. It stays open.
+    pub(super) fn hero_open_door(&mut self, tile: TilePos) {
+        if !self.loaded.occupancy.has(tile.0, tile.1, OCC_PROP) {
+            return;
+        }
+        if let Some((d, _)) = self.hero_doors().into_iter().find(|(_, tiles)| tiles.contains(&tile)) {
+            self.use_door(d);
+        }
+    }
+
     /// Closes the doors characters opened once nobody stands in them any more.
     pub(super) fn update_npc_doors(&mut self, dt: f32) {
         let mut k = 0;

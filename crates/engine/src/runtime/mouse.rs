@@ -149,6 +149,25 @@ impl Game {
         Rect::new(s.x + (r.x - feet.x) * u, s.y + (r.y - feet.y) * u, r.w * u, r.h * u)
     }
 
+    /// Whether screen point `s` is on entity `e`'s picture as the pointer finds it: in its rect
+    /// ([`Self::entity_screen_rect`]) and, for a prop, not below its footprint's near edges on the
+    /// screen ([`upright_holds`]): the floor beside a tall thing (a stair, a wardrobe) whose
+    /// picture's rectangle reaches over it is floor.
+    pub(super) fn entity_screen_holds(&self, e: &RtEntity, s: Vec2) -> bool {
+        let rect = self.entity_screen_rect(e);
+        if !rect.contains(s) {
+            return false;
+        }
+        if e.kind != EntityKind::Prop {
+            return true;
+        }
+        let v = self.view();
+        let lift = vec2(0.0, self.entity_lift(e) * crate::render::iso::HEIGHT * v.upright_scale());
+        let r = e.body.rect();
+        let corners = [vec2(r.x, r.y), vec2(r.right(), r.y), vec2(r.right(), r.bottom()), vec2(r.x, r.bottom())].map(|c| v.to_screen(c) - lift);
+        upright_holds(&corners, s)
+    }
+
     /// The entity whose sprite is at the screen point over world point `p` (a point the mouse
     /// gave: the ground under the cursor), the nearest one when several overlap.
     pub(super) fn entity_under(&self, p: Vec2) -> Option<usize> {
@@ -270,7 +289,7 @@ impl Game {
             .enumerate()
             // (What stands far off isn't drawn here: its picture isn't worked out.)
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
-            .filter(|(i, e)| self.entity_screen_rect(e).contains(s) && take(*i) && !self.gone_with_walls.borrow().contains(i))
+            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
             .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
@@ -336,8 +355,12 @@ impl Game {
         use super::occupancy::{Occupancy, OCC_CHAR, OCC_PROP};
         let occ = &self.loaded.occupancy;
         let targets: Vec<TilePos> = ignore.and_then(|u| self.uid_index(u)).map(|i| Occupancy::covered(self.loaded.entities[i].body.rect(), self.ts()).collect()).unwrap_or_default();
-        // (Round pits and ledges too, unless clicked into.)
-        let blocked = |x: i32, y: i32| self.tile_solid(x, y) || (occ.has(x, y, OCC_PROP | OCC_CHAR | super::occupancy::OCC_DROP) && !targets.contains(&(x, y)));
+        // (Round pits and ledges too, unless clicked into. Through the closed doors the hero opens
+        // on the way: `Game::hero_doors`.)
+        let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
+        let blocked = |x: i32, y: i32| {
+            self.tile_solid(x, y) || ((occ.has(x, y, OCC_CHAR | super::occupancy::OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)))) && !targets.contains(&(x, y)))
+        };
         let near = |a: TilePos, b: TilePos| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1;
         let start = self.player_tile();
         // No way round: over a pit or a ledge's edge with a running jump, if the hero can clear it.
@@ -351,12 +374,16 @@ impl Game {
             Goal::Interact(uid) | Goal::Attack(uid) => {
                 let i = self.uid_index(uid)?;
                 let t = self.entity_tile(&self.loaded.entities[i]);
+                // (Not on the far side of a wall from it: someone lying in a bed against a wall
+                // has the tile beyond the wall beside their feet.)
+                let ts = self.ts();
+                let reaches = |p: TilePos| !self.walled_off_from(vec2((p.0 as f32 + 0.5) * ts, (p.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0), i);
                 // Prefer standing straight next to the target (facing it); diagonal as a fallback.
-                let beside = |p: TilePos| (p.0 - t.0).abs() + (p.1 - t.1).abs() == 1;
+                let beside = |p: TilePos| (p.0 - t.0).abs() + (p.1 - t.1).abs() == 1 && reaches(p);
                 let (path, tried_all) = match find_path_ex(start, t, beside, blocked, MAX_NODES) {
                     Search::Found(p) => (Some(p), true),
                     // Beside it is taken: diagonal then. Out of budget: another search won't help.
-                    Search::NoRoute => (find_path(start, t, |p| near(p, t) && p != t, blocked, MAX_NODES), true),
+                    Search::NoRoute => (find_path(start, t, |p| near(p, t) && p != t && reaches(p), blocked, MAX_NODES), true),
                     Search::OutOfBudget => (None, false),
                 };
                 // Characters behind a counter: stand in front of it (two tiles away, a solid
@@ -655,6 +682,8 @@ impl Game {
                 order.path.pop_front();
                 continue;
             }
+            // A closed door on the way opens as the hero comes to it.
+            self.hero_open_door(next);
             return Some(d.normalize());
         }
         match order.goal {
@@ -814,10 +843,47 @@ pub(super) fn prop_made_usable(def: Option<&crate::defs::PropDef>, name: &str) -
     !name.is_empty() || def.is_some_and(|d| d.interactive || d.climb)
 }
 
+/// Whether screen point `s` is not below the near edges of a footprint whose corners show at
+/// `corners` on the screen (in order round it): the two edges meeting at its lowest corner, taken
+/// as whole lines. What stands upright on the footprint, however high, lies above them; the
+/// ground in front of it, beside its lowest corner, below one of them.
+pub(super) fn upright_holds(corners: &[Vec2; 4], s: Vec2) -> bool {
+    let low = (0..4).max_by(|&a, &b| corners[a].y.total_cmp(&corners[b].y)).unwrap_or(0);
+    let b = corners[low];
+    let middle = corners.iter().copied().sum::<Vec2>() / 4.0;
+    [corners[(low + 1) % 4], corners[(low + 3) % 4]].into_iter().all(|n| {
+        let edge = n - b;
+        // (A footprint without depth on the screen has no edge to cut by.)
+        if edge.length_squared() < 1e-6 {
+            return true;
+        }
+        let side = |q: Vec2| edge.perp_dot(q - b);
+        let inside = side(middle);
+        inside.abs() < 1e-6 || side(s) * inside.signum() >= -0.5 * edge.length()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::project::Project;
+
+    #[test]
+    fn the_floor_beside_a_tall_thing_is_floor() {
+        // A footprint a tile square seen as a diamond 64 x 32 px: corners top, right, bottom, left.
+        let corners = [vec2(100.0, 100.0), vec2(132.0, 116.0), vec2(100.0, 132.0), vec2(68.0, 116.0)];
+        // Upright over it, however high: held.
+        for s in [vec2(100.0, 120.0), vec2(100.0, 20.0), vec2(70.0, 110.0), vec2(130.0, 60.0), vec2(100.0, 131.0)] {
+            assert!(upright_holds(&corners, s), "{s:?}");
+        }
+        // The ground beside its lowest corner, low in the rectangle round its picture: not held.
+        for s in [vec2(72.0, 130.0), vec2(128.0, 130.0), vec2(140.0, 125.0), vec2(60.0, 122.0)] {
+            assert!(!upright_holds(&corners, s), "{s:?}");
+        }
+        // Corners in either order round it, the same.
+        let back = [corners[3], corners[2], corners[1], corners[0]];
+        assert!(upright_holds(&back, vec2(100.0, 20.0)) && !upright_holds(&back, vec2(128.0, 130.0)));
+    }
 
     /// The rule over the example's props as placed on its maps (what each has of its own; the
     /// runtime adds noticed traps and counters someone keeps): chests, doors, beds are marked,

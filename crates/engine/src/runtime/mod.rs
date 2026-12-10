@@ -488,6 +488,8 @@ struct Loaded {
     /// Where its windows stand on a map lit *Indoors*: the prop, its facing and feet (their
     /// openings are taken each frame: `Game::windows`, their models may still be loading).
     window_spots: Vec<(String, Facing, Vec2)>,
+    /// The round rooms' windows (`render::interior::ring_windows`), found when an *Indoors* map is entered.
+    ring_windows: Vec<crate::render::interior::Window>,
 }
 
 impl Loaded {
@@ -1104,7 +1106,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
             project,
             assets,
             audio,
@@ -1731,8 +1733,9 @@ impl Game {
         let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true);
         // Inside: the rooms, and where the windows stand.
         let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
+        let ring_windows = if indoors { crate::render::interior::ring_windows(&map, &self.project.db, &rooms) } else { Vec::new() };
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots, ring_windows });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
@@ -3668,7 +3671,11 @@ impl Game {
     /// misses a wall inside the hero's or the other's tile; low things such as counters don't
     /// count: a shopkeeper is talked to across them.)
     pub(super) fn walled_off(&self, i: usize) -> bool {
-        let from = self.player.pos;
+        self.walled_off_from(self.player.pos, i)
+    }
+
+    /// [`Self::walled_off`] for feet standing at `from` (a spot a route may end on).
+    pub(super) fn walled_off_from(&self, from: Vec2, i: usize) -> bool {
         let target = self.loaded.entities[i].body.rect();
         let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
         let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);

@@ -95,6 +95,7 @@ def prepare(bid):
     body.cut(cuff_field, body.in_zones("fore", "hand"))
     grip = body.close_hands(spec["hands"])
     body.sit_knees = dict(spec.get("sit_knees", {}))
+    body.cloak_hem = spec.get("cloak_hem", .05)
     return body, grip
 
 
@@ -177,8 +178,11 @@ def clips(bid, body, out):
         where, clip = entry[0], entry[1]
         key = (where, clip)
         if key not in done:
-            if where == "own":
+            if where in ("own", "aim"):
                 frames = mc.own(own[clip], body.k)
+                if where == "aim":
+                    # (a downward stroke aimed at a face in front: mining at a rock face, not into the ground)
+                    frames = (frames[0], mc.aim_at_face(body, dst, frames[1]))
                 if clip in body.sit_knees:
                     # (a sitter's knees drawn together: B.BODIES' `sit_knees`)
                     frames = (frames[0], mc.knees_in(dst, frames[1], body.sit_knees[clip]))
@@ -193,8 +197,9 @@ def clips(bid, body, out):
                 # (a short body's chair sit: on the chairs' seat, its feet hanging: meshprep.on_seat)
                 import meshprep
                 fr = meshprep.on_seat(body, dst, fr, B.SEAT)
-            done[key] = clip
-            made[clip] = (times, fr)
+            name = f"Aimed_{clip}" if where == "aim" else clip
+            done[key] = name
+            made[name] = (times, fr)
         if anim and len(entry) > 3 and entry[3] in (B.FAST, B.LOW):
             marks[anim] = stroke_mark(body, dst, made[done[key]][1], entry[3])
             print(f"  {anim}: stroke at {marks[anim]}")

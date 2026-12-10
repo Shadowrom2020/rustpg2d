@@ -217,13 +217,21 @@ def hair(head, style, female):
     pieces.append(shell(head, tris, crown_lift(head, .006 * H if style == "short" else .008 * H, .006 * H), HAIR))
     b = head.b
     back_z = b.P[b.in_zones("head"), 2].min()
+    # (what hangs below the neck lies over the widest back an outfit has: the plate's backplate and gorget, `garments.widest_back`)
+    back = G.widest_back(head.src, head.female)
     if style == "long":
         pieces += G.sheet(b, head.top - .1 * H, head.top - (.3 if female else .26) * H, .03 * H, sectors=[(118, 242)], zones=("head", "chest"), bridge_to="Spine",
-                          colour=HAIR, hem=None, crotch_y=-1, folds=5, fold_amp=.07, thick=.022, ragged=.025, lift_top=.008 * H)
+                          colour=HAIR, hem=None, crotch_y=-1, folds=5, fold_amp=.07, thick=.022, ragged=.025, lift_top=.008 * H, around=back)
     elif style == "ponytail":
         start = np.array([0, head.top - .06 * H, back_z - .01 * H])
         pts = [start + np.array([0, -k * .035 * H, -.012 * H * np.sin(min(k, 3) / 3 * np.pi / 2)]) for k in range(6)]
-        pieces.append(tube(pts, np.linspace(.016, .008, 6) * H, b, HAIR))
+        rad = np.linspace(.016, .008, 6) * H
+        for k, q in enumerate(pts):
+            # (behind the outfits' backs at its height, its own thickness and a little more off them)
+            near = back[(np.abs(back[:, 1] - q[1]) < .02 * H) & (np.abs(back[:, 0]) < .05 * H)]
+            if len(near):
+                q[2] = min(q[2], near[:, 2].min() - rad[k] - .006 * H)
+        pieces.append(tube(pts, rad, b, HAIR))
     elif style == "bun":
         c = np.array([0, head.top - .045 * H, back_z - .012 * H])
         pieces.append(ball(c, .026 * H, b, HAIR))

@@ -292,3 +292,51 @@ def write(path, body, clips):
     j["accessors"], j["bufferViews"] = b.accs, b.views
     j["buffers"] = [{"byteLength": len(b.data)}]
     return mb.write_glb(path, j, b.data)
+
+
+def aim_at_face(body, skel, frames, reach=.5):
+    """A downward stroke (the hammer's swing) aimed at a face in front instead of the ground: in every frame of the blow (from the right
+    hand's highest on) whose right hand comes below
+    `reach` of the standing height, the upper body is turned back (about the lowest spine bone, round the figure's side to side axis) until
+    the hand is there, the turn smoothed over the clip, so the blow lands on a rock face at the waist's height with the body upright."""
+    H = body.height()
+    target = reach * H
+    sp = skel.names.index("Spine02")
+    hand = skel.names.index("RightHand")
+    par = skel.parent.get(sp)
+    lu, ru = skel.names.index("LeftUpLeg"), skel.names.index("RightUpLeg")
+
+    def turned(pose, a):
+        pose = {n: dict(d) for n, d in pose.items()}
+        W = skel.world(pose)
+        Pw = W[par][:3, :3] if par is not None else np.eye(3)
+        # (round the hips' own side to side axis in this frame: the clip may stand turned)
+        side = W[lu][:3, 3] - W[ru][:3, 3]
+        side[1] = 0
+        R = mb.rot(side / max(np.linalg.norm(side), 1e-9), -a)
+        pose.setdefault(sp, {})["rotation"] = mat_quat(Pw.T @ R @ W[sp][:3, :3])
+        return pose
+
+    def hand_y(pose):
+        return skel.world(pose)[hand][1, 3]
+    need = np.zeros(len(frames))
+    # (only the blow: from the hand's highest on; the wind-up keeps its own lean)
+    top = int(np.argmax([hand_y(p) for p in frames]))
+    for k, pose in enumerate(frames):
+        if k < top or hand_y(pose) >= target:
+            continue
+        lo, hi = 0.0, np.radians(70)
+        for _ in range(18):
+            mid = (lo + hi) / 2
+            if hand_y(turned(pose, mid)) < target:
+                lo = mid
+            else:
+                hi = mid
+        need[k] = hi
+    # (held a little before and after, eased: the body straightens into the blow and back, no snap)
+    n = len(need)
+    w = max(1, n // 12)
+    held = np.array([need[max(0, k - w):k + w + 1].max() for k in range(n)])
+    kern = np.hanning(2 * w + 3)[1:-1]
+    smooth = np.convolve(np.pad(held, w, mode="edge"), kern / kern.sum(), "valid")[:n]
+    return [turned(p, a) if a > 1e-4 else p for p, a in zip(frames, np.maximum(smooth, need))]

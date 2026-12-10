@@ -251,14 +251,18 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   and `SKIRT_COLUMNS` even columns: every `SKIRT_COLUMNS / SKIRT_CHAINS`-th column hangs on a chain of `SWAY_BONES` sway bones (`SwaySkirt<cc>_<j>`,
   from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
   hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak (`cloak_pieces`, `hanging_cloak`): fastened at the
-  shoulders and falling free and straight to just above the ground (`CLOAK_BAND` rings over the shoulders, `CLOAK_RINGS` below them),
+  shoulders and falling free and straight to just above the ground (`CLOAK_BAND` rings over the shoulders, `CLOAK_RINGS` below them; the
+  hem at the body's `cloak_hem` of its height, above the ankles on the short races), its sides beside the shoulders at the band and
+  tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), so an arm passes in front of its edge,
   each ring clear of the widest outfit (the plate with its pauldrons) and the seat at any height, wider toward the hem, with a few
   vertical folds; the rings down to the armpits weighted by `hang_weights` (the shoulder band to the shoulders and the upper spine), the
   rest on the sway chains (no arm, leg or lower spine). A short shoulder cape over it is open at the shoulders' fronts and clears
   the pauldrons; its colour is the feature `cloak`, which the hood shares (the hood's cape lies over the cloak's and hangs the same way).
 - **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts
   (long hair, a long beard, a hood's cape) as sheets with thickness, locks or folds and an uneven end, standing over the clothes; hats as
-  turned shapes.
+  turned shapes. Long hair and the ponytail are built once for every outfit, so they lie over the widest back of all
+  (`garments.widest_back`: the backs of `HAIR_CLEARS`, the plate's backplate and gorget, the mail, the leather, the robe, between the
+  shoulder blades; the pauldrons beside it are left out, they would spread the hair into a cape).
 - **Builds** are bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular; the engine widens the bones' flesh and everything
   worn on them follows), not separate meshes.
 
@@ -293,7 +297,9 @@ pipeline sees every body alike:
   on the halfling woman wears the small build's).
 
 Heights: as the kit's races stood beside the human (dwarf 32.5 / 31.5 world pixels, halfling 27 / 26.5), the gnomes a little taller than
-the halflings (28.5 / 28), the elves a little under the human (40 / 39), the half-elves the human's (41 / 40).
+the halflings (28.5 / 28), the elves a little under the human (40 / 39), the half-elves the human's (41 / 40). Each file is scaled to its `stand` whatever the
+mesh's own height, so a half-elf draws as tall as a human (measured on `figure_sheet`: 310 against 309 px at 8 px a world pixel); its
+longer legs and smaller head make it look a little taller beside one.
 
 ### What a new race needs from its supplier
 
@@ -307,7 +313,9 @@ the halflings (28.5 / 28), the elves a little under the human (40 / 39), the hal
   `Idle_3`, `Walking`, `Running`, `Sneaky_Walk`, `Hit_Reaction`, `Dead`, `Right_Hand_Sword_Slash`, `Heavy_Hammer_Swing`, `Thrust_Slash`,
   `Archery_Shot`, `Right_Jab_from_Guard`, `mage_soell_cast_3`, `Axe_Breathe_and_Look_Around`, `Sword_Parry`, `Sword_Parry_Backward`,
   `sit_straight`, `Sit_and_Drink`, `Lie_Down_Hands_Spread`, `fish`, `Jump_with_Arms_Open` (`bodies.CLIP_SET`). What they play:
-  `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing, the stance with a weapon drawn is
+  `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing aimed at a rock face in front: `aim` in
+  `bodies.py`, `meshclips.aim_at_face` turns the upper body back through the blow until the hand is at half the height, the clip
+  `Aimed_Heavy_Hammer_Swing`; the stance with a weapon drawn is
   `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped: Meshy's lie-down lies on the floor
   where the feet are, beside a bed, so a sleeper is laid on the mattress by the engine as before).
 - Then an entry in `bodies.py` (its file, the kit's height of that race and sex, the ids it replaces, the collar and cuff cuts and the

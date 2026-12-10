@@ -14,6 +14,7 @@ from the joints they name.
 - `skin`: the skin mask's colour tests (`meshbody.skin_mask`); `hair_uv`: where painted hair is in the picture (texture boxes, u0 v0 u1 v1)
   for the hair mask, or none.
 - `clips`: animation -> (where from, clip, frames a second[, the stroke mark[, grounded]]): `own` (its file: the twenty clips of `CLIP_SET`),
+  `aim` (its own clip with the downward stroke aimed at a face in front, `meshclips.aim_at_face`: written as `Aimed_<clip>`),
   `kit` (`kit_clips.glb`); grounded False for one whose heights stay (a jump); a stroke mark `FAST` or `LOW` is found in the clip.
 - `builds`: the creator's builds as bone scales (`bone_scales` of the definitions: widths about the bones, joints stay)."""
 
@@ -66,7 +67,7 @@ def clips_of(sex, sneak="Sneaky_Walk"):
         "block_shield": ("own", "Sword_Parry_Backward", 12), "block_weapon": ("own", "Sword_Parry", 12), "block_2h": ("own", "Sword_Parry", 12),
         "sneak": ("own", sneak, 12), "die": ("own", "Dead", 12),
         "jump": ("own", "Jump_with_Arms_Open", 12, None, False), "fish": ("own", "fish", 12),
-        "chop": ("own", "Right_Hand_Sword_Slash", 12, FAST), "mine": ("own", "Heavy_Hammer_Swing", 12, LOW),
+        "chop": ("own", "Right_Hand_Sword_Slash", 12, FAST), "mine": ("aim", "Heavy_Hammer_Swing", 12, LOW),
         "sit": ("own", "sit_straight", 8),
         "read": ("kit", "Read", 8), "carry": ("kit", "Carry", 8), "walk_carry": ("kit", "Walk_carry", 12), "rest_spear": ("kit", "Rest_spear", 8),
         "walk_spear": ("kit", "Walk_spear", 12),
@@ -89,7 +90,9 @@ SIT_KNEES_M = {"sit_straight": .45, "Sit_and_Drink": .45}
 # `wings`: the kit's build whose wings a winged figure on this body wears (a sprite on the halfling woman).
 # The chairs' seat in model units (where the human's chair sit puts the seat); a short race's `seat` names the clips raised onto it.
 SEAT = 0.392
-SHORT = dict(seat=("sit_straight",), wings="small")
+# `cloak_hem`: the cloak's hem above the ground (parts of the height; .05 by default): the short races' end above the ankles, so a
+# sitter's cloak on the raised seat doesn't pile on the floor behind the chair.
+SHORT = dict(seat=("sit_straight",), wings="small", cloak_hem=.1)
 
 HANDS = dict(knuckle=0.67, radius=0.155, curl=3.1, thumb=0.55, thumb_side=0.13)
 

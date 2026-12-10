@@ -52,6 +52,25 @@ def rows_of(female):
     return out
 
 
+# Where the human bodies' neck and shoulder joints are, in parts of the height (the rows of `rows_of` were measured on them).
+HUMAN_JOINTS = {False: dict(neck=.8278, arm=.7929), True: dict(neck=.8243, arm=.7891)}
+
+
+def joint_rows(b, female):
+    """`rows_of` for body `b` with the rows round the neck and shoulders moved with its own joints: a short race's head is larger for its
+    height, so its neck and shoulders sit lower than the human's shares (the cloak's collar would stand up round the chin)."""
+    H = b.height()
+    rows = {k: v * H for k, v in rows_of(female).items()}
+    hj = HUMAN_JOINTS[female]
+    dn = b.joint("neck")[1] - hj["neck"] * H
+    da = b.joint("LeftArm")[1] - hj["arm"] * H
+    for k in ("trap", "clav", "neck"):
+        rows[k] += dn
+    for k in ("armpit", "upper"):
+        rows[k] += da
+    return rows
+
+
 def smooth_normals(body, rounds=4):
     """Normals of the welded surface averaged over neighbours: lifting along them doesn't fold in creases."""
     Wd = body.weld
@@ -2031,42 +2050,62 @@ def hang_weights(b, P, hem_y=None):
     return top4(rows)
 
 
+def cloak_edge(t):
+    """The cloak's side edges (degrees from the front, round the side) at `t` (0 the armpits' ring, 1 the hem): beside the shoulders at
+    the band, then tucked behind the arms within the upper arm's length (`CLOAK_TUCK`), so a hanging arm or a hand swinging back passes
+    in front of the edge instead of through it."""
+    return CLOAK_FRONT + CLOAK_TUCK * np.clip(np.asarray(t, float) * 3, 0, 1)
+
+
+CLOAK_FRONT = 80
+CLOAK_TUCK = 30
+
+
 def hanging_cloak(b, rows, pts, colour, hem_colour):
     """The cloak's back: a sheet with thickness from the neck's foot over the shoulders (CLOAK_BAND rings round what is there) and then
-    straight down in CLOAK_RINGS rings to just above the ground, each ring clear of everything under the shoulders at any height (`pts`:
-    the dressed outfits), widening toward the hem, with a few vertical folds deepening toward it."""
+    straight down in CLOAK_RINGS rings to the hem (`b.cloak_hem` of the height above the ground: the body's `cloak` in `bodies.py`), each
+    ring clear of everything under the shoulders at any height (`pts`: the dressed outfits), its sides tucked behind the arms
+    (`cloak_edge`), widening toward the hem, with a few vertical folds deepening toward it."""
     H = b.height()
     cz = b.joint("Hips")[2]
     y0 = rows["trap"] + .004 * H
     y_sh = rows["armpit"]
-    hem = .05 * H
+    hem = getattr(b, "cloak_hem", .05) * H
     ys = np.r_[np.linspace(y0, y_sh, CLOAK_BAND), np.linspace(y_sh, hem, CLOAK_RINGS + 1)[1:]]
     cols = 25
-    degs = np.linspace(80, 280, cols)
-    ang = np.radians(90 - degs)
+    ts = np.r_[np.zeros(CLOAK_BAND), np.arange(1, CLOAK_RINGS + 1) / CLOAK_RINGS]
+    D = np.array([np.linspace(e, 360 - e, cols) for e in cloak_edge(ts)])
+    degs = D[0]
     c = np.array([0.0, cz])
+
+    def ang_of(dg):
+        return np.radians(90 - dg)
 
     def radius(sel):
         q = pts[sel][:, [0, 2]]
-        return polar(hull2(q), c, ang) if len(q) >= 3 else np.zeros(cols)
+        return polar(hull2(q), c, ang_of(degs)) if len(q) >= 3 else np.zeros(cols)
     R = []
     for y in ys[:CLOAK_BAND]:
         R.append(radius(np.abs(pts[:, 1] - y) < .02 * H) + .012 * H)
     # (the torso's and the legs' width: the elbows and hands swing free beside it)
-    clear = radius((pts[:, 1] < y_sh) & (np.abs(pts[:, 0]) < abs(b.joint("LeftArm")[0]))) + .02 * H
+    q_clear = pts[(pts[:, 1] < y_sh) & (np.abs(pts[:, 0]) < abs(b.joint("LeftArm")[0]))][:, [0, 2]]
+    h_clear = hull2(q_clear)
     for k, y in enumerate(ys[CLOAK_BAND:]):
         t = (k + 1) / CLOAK_RINGS
+        dg = D[CLOAK_BAND + k]
         ease = min(1.0, t * 2.5)
-        r = R[CLOAK_BAND - 1] + (np.maximum(clear, R[CLOAK_BAND - 1]) - R[CLOAK_BAND - 1]) * ease
+        band = np.interp(dg, degs, R[CLOAK_BAND - 1])
+        clear = polar(h_clear, c, ang_of(dg)) + .02 * H
+        r = band + (np.maximum(clear, band) - band) * ease
         # (wider toward the hem, most behind; a few vertical folds, deeper toward the hem)
-        back = np.clip(np.cos(np.radians(degs - 180)), 0, 1)
-        r = r * (1 + .05 * t + .12 * t * back) + .022 * H * t ** .7 * np.sin(2 * np.pi * 5 * (degs - 80) / 200)
+        back = np.clip(np.cos(np.radians(dg - 180)), 0, 1)
+        r = r * (1 + .05 * t + .12 * t * back) + .022 * H * t ** .7 * np.sin(2 * np.pi * 5 * (dg - dg[0]) / (dg[-1] - dg[0]))
         R.append(r)
     R = np.array(R)
     G = np.zeros((len(ys), cols, 3))
     out = np.zeros_like(G)
     for i, y in enumerate(ys):
-        dx, dz = np.sin(np.radians(degs)), np.cos(np.radians(degs))
+        dx, dz = np.sin(np.radians(D[i])), np.cos(np.radians(D[i]))
         G[i] = np.c_[dx * R[i], np.full(cols, y), cz + dz * R[i]]
         out[i] = np.c_[dx, np.zeros(cols), dz]
     P = G.reshape(-1, 3)
@@ -2092,7 +2131,8 @@ def hanging_cloak(b, rows, pts, colour, hem_colour):
     seg = (ys[top] - hem) / SWAY_BONES
     sdown = (ys[top] - P2[:, 1]) / seg
     deg = np.degrees(np.arctan2(P2[:, 0], P2[:, 2] - cz)) % 360
-    across = (deg - degs[0]) / ((degs[-1] - degs[0]) / (CLOAK_CHAINS - 1))
+    edge = cloak_edge(np.clip(sdown / SWAY_BONES, 0, 1))
+    across = (deg - edge) / ((360 - 2 * edge) / (CLOAK_CHAINS - 1))
     rows_c = chain_rows(len(b.jnames) + len(bones), sdown, across, idx, closed=False)
     J, W = top4(np.where((sdown < 0)[:, None], band_rows, rows_c))
     _CLOAK_BONES[id(b)] = bones
@@ -2101,6 +2141,30 @@ def hanging_cloak(b, rows, pts, colour, hem_colour):
 
 _CLOAK = {}
 _CLOAK_BONES = {}
+_DRESSED = {}
+
+
+def dressed_points(body, female, style):
+    """The points of outfit `style` dressed on `body` (cached: the cloak and long hair are fitted round them)."""
+    key = (id(body), female, style)
+    if key not in _DRESSED:
+        import meshfigures as MF
+        _, dressed, _ = dress(body, female, style, MF.head_tris, glove_tris)
+        _DRESSED[key] = np.vstack([d[0] for d in dressed])
+    return _DRESSED[key]
+
+
+# The outfits whose backs long hair lies over (the widest back of all at each height: the plate's backplate and gorget, the leather's and
+# the mail's collars): hair is built once for every outfit, so it clears the thickest.
+HAIR_CLEARS = ("plate_armor", "leather_armor", "chain_mail", "robe")
+
+
+def widest_back(body, female):
+    """The points of the outfits long hair is fitted over (`HAIR_CLEARS`): the back between the shoulder blades, where hair lies (not the
+    pauldrons beside it, which would spread the hair into a cape and come through it when the arms move)."""
+    Q = np.vstack([dressed_points(body, female, st) for st in HAIR_CLEARS])
+    H = body.height()
+    return Q[(Q[:, 2] < body.joint("Hips")[2] - .02 * H) & (np.abs(Q[:, 0]) < .065 * H)]
 
 
 def cloak_pieces(body, female):
@@ -2110,7 +2174,7 @@ def cloak_pieces(body, female):
         return _CLOAK[key]
     b = body.copy()
     H = b.height()
-    rows = {k: v * H for k, v in rows_of(female).items()}
+    rows = joint_rows(b, female)
     knee = b.joint("LeftLeg")[1]
     hem = knee + (b.joint("LeftFoot")[1] - knee) * .45
     cl, dark = F.rgb(F.CLOAK), tuple(int(c * .7) for c in F.rgb(F.CLOAK))
@@ -2120,8 +2184,7 @@ def cloak_pieces(body, female):
     arm_y = b.joint("LeftArm")[1] - .1 * H
     around, cape_around, dressed_all = [], [], []
     for st in ("clothes", "leather_armor", "plate_armor"):
-        _, dressed, _ = dress(body, female, st, MF.head_tris, glove_tris)
-        Q = np.vstack([d[0] for d in dressed])
+        Q = dressed_points(body, female, st)
         if st == "plate_armor":
             dressed_all.append(Q)
         # (nor the forearms and hands, which hang beside the hips)

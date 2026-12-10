@@ -66,6 +66,14 @@ own, both are released as 0.40.0.
   names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the rest.
 - The figure kit builds them (`scripts/art/kit/bodies.py` entries, the files' preparation in `meshprep.py`: welding, the
   armature's scale, hand and toe ends, a lighter head, skin at the neckline, ears).
+- **Every race's cloak, robe and dress swing** as the humans' do, their chains and colliders made on each body. The cloak's
+  sides now fall behind the arms below the shoulders (an arm no longer shows through its front edge), and on the short races
+  (dwarves, halflings, gnomes) it ends above the ankles. A sway chain hanging from inside a collider (the cloak's edge by the
+  arm) keeps out of the part of it beyond its fastening instead of ignoring it.
+- **Long hair and the ponytail lie over the outfits' backs** on every race: built clear of the plate's backplate and
+  gorget, the mail's and the leather's collars and the robe's, they no longer cut through them.
+- **Mining aims at the rock face**: the hammer's swing is turned upright through the blow, so the pick lands in front at the
+  waist's height instead of in the ground (the clip `Aimed_Heavy_Hammer_Swing` of each body).
 - **Breaking:** the kit's files of these races (`dwarf.glb`, `elf.glb`, `gnome.glb`, `halfelf.glb`, `halfling.glb`, their
   women, `kit_<outfit>_<race>_<build>`, the hair, beards and headwear round those heads) are gone from the starter library and
   the example; a project's own definition naming one must name the new pieces (`dwarf_m_<outfit>`, `elf_f_hair_<style>`…).

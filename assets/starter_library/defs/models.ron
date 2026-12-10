@@ -368,7 +368,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -566,7 +566,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -765,9 +765,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -964,9 +964,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -1164,9 +1164,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -1363,7 +1363,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -2730,7 +2730,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -3010,7 +3010,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -3281,7 +3281,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -3491,7 +3491,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -3699,7 +3699,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -3974,7 +3974,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -4176,7 +4176,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -4560,7 +4560,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -4768,7 +4768,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -4976,7 +4976,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -5247,7 +5247,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -5522,7 +5522,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -5790,7 +5790,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -6065,7 +6065,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -6273,7 +6273,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -6480,7 +6480,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -6764,7 +6764,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -6972,7 +6972,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -7181,9 +7181,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -7383,9 +7383,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -7954,9 +7954,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -8549,7 +8549,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -8757,7 +8757,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -8966,7 +8966,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -9175,7 +9175,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -9384,7 +9384,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -9587,7 +9587,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -9863,7 +9863,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -10066,7 +10066,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -10274,7 +10274,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -10482,7 +10482,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -10856,7 +10856,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -14076,9 +14076,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -14274,9 +14274,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -16805,7 +16805,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -17014,7 +17014,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -17217,7 +17217,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -17425,7 +17425,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -17628,7 +17628,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -17837,7 +17837,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -18040,7 +18040,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -18243,7 +18243,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -18452,7 +18452,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -18656,7 +18656,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -18859,7 +18859,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -19061,7 +19061,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -19436,7 +19436,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -19638,7 +19638,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -19847,7 +19847,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -20051,7 +20051,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -20260,7 +20260,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -20464,9 +20464,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -20673,7 +20673,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -20882,7 +20882,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -21090,7 +21090,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -21288,7 +21288,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -23287,9 +23287,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -28230,7 +28230,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -29452,7 +29452,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -29990,9 +29990,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -30193,9 +30193,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -30396,9 +30396,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -30593,9 +30593,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -52109,7 +52109,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -52374,7 +52374,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -52639,7 +52639,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -52914,7 +52914,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -53180,7 +53180,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -53446,7 +53446,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -53722,9 +53722,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -53987,9 +53987,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -54252,9 +54252,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -54527,9 +54527,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -54793,9 +54793,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -55059,9 +55059,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -56436,9 +56436,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -56702,9 +56702,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -56968,9 +56968,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -57244,7 +57244,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -57510,7 +57510,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -57776,7 +57776,7 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
                 hit: Some(0.945),
             ),
@@ -58052,9 +58052,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -58317,9 +58317,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -58582,9 +58582,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -58857,9 +58857,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -59128,9 +59128,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -59399,9 +59399,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -62047,9 +62047,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -62245,9 +62245,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -62444,9 +62444,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -62642,9 +62642,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -62841,9 +62841,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -63106,9 +63106,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -63371,9 +63371,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -63646,9 +63646,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -63912,9 +63912,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -64178,9 +64178,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -64454,9 +64454,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -64719,9 +64719,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -64984,9 +64984,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -65259,9 +65259,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -65525,9 +65525,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -65791,9 +65791,9 @@
             ),
             (
                 anim: "mine",
-                clip: "Heavy_Hammer_Swing",
+                clip: "Aimed_Heavy_Hammer_Swing",
                 fps: 12.0,
-                hit: Some(0.945),
+                hit: Some(0.964),
             ),
             (
                 anim: "sit",
@@ -81555,6 +81555,36 @@
                 "dwarf_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0636,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.061,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0429,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0413,
+                ),
+            ],
+        )),
     ),
     (
         id: "dwarf_m_apron",
@@ -81797,6 +81827,60 @@
                 "dwarf_muscular",
                 "dwarf_slim",
                 "dwarf_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0966,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0885,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.088,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0613,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.058,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0976,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0988,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0684,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0658,
+                ),
             ],
         )),
     ),
@@ -82569,6 +82653,36 @@
                 "dwarf_f_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0659,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0657,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0421,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0441,
+                ),
+            ],
+        )),
     ),
     (
         id: "dwarf_f_apron",
@@ -82716,6 +82830,36 @@
                 "dwarf_f_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0656,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0653,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0421,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0441,
+                ),
+            ],
+        )),
     ),
     (
         id: "dwarf_f_tabard",
@@ -82850,6 +82994,60 @@
                 "dwarf_f_muscular",
                 "dwarf_f_slim",
                 "dwarf_f_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.087,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0785,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0821,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0621,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0659,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.1033,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.1034,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0684,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0691,
+                ),
             ],
         )),
     ),
@@ -83605,6 +83803,36 @@
                 "elf_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0482,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0463,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0356,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0354,
+                ),
+            ],
+        )),
     ),
     (
         id: "elf_m_apron",
@@ -83842,6 +84070,60 @@
                 "elf_muscular",
                 "elf_slim",
                 "elf_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0688,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0595,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0595,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0416,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0413,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0733,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0725,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.052,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0492,
+                ),
             ],
         )),
     ),
@@ -84616,6 +84898,36 @@
                 "elf_herbalist",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0452,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0491,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0311,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0372,
+                ),
+            ],
+        )),
     ),
     (
         id: "elf_f_apron",
@@ -84769,6 +85081,36 @@
                 "elf_herbalist",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0394,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0419,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0311,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0372,
+                ),
+            ],
+        )),
     ),
     (
         id: "elf_f_tabard",
@@ -84909,6 +85251,60 @@
                 "elf_f_slim",
                 "elf_f_sturdy",
                 "elf_herbalist",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0628,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0484,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0483,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0432,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0433,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0741,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0726,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.046,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0511,
+                ),
             ],
         )),
     ),
@@ -85601,6 +85997,36 @@
                 "halfelf_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.043,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.042,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0358,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0386,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfelf_m_apron",
@@ -85833,6 +86259,60 @@
                 "halfelf_muscular",
                 "halfelf_slim",
                 "halfelf_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0857,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0619,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0635,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0426,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0479,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0777,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0778,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0507,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0523,
+                ),
             ],
         )),
     ),
@@ -86581,6 +87061,36 @@
                 "halfelf_f_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0495,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0507,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0315,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.033,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfelf_f_apron",
@@ -86728,6 +87238,36 @@
                 "halfelf_f_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.043,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0433,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0315,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.033,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfelf_f_tabard",
@@ -86862,6 +87402,60 @@
                 "halfelf_f_muscular",
                 "halfelf_f_slim",
                 "halfelf_f_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0696,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0546,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0556,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0403,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0417,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0785,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.078,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0465,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0502,
+                ),
             ],
         )),
     ),
@@ -87548,6 +88142,36 @@
                 "halfling_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0451,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0453,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0444,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0447,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfling_m_apron",
@@ -87790,6 +88414,60 @@
                 "halfling_muscular",
                 "halfling_slim",
                 "halfling_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0853,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0634,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0638,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0484,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0471,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0807,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0817,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0637,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0649,
+                ),
             ],
         )),
     ),
@@ -88576,6 +89254,36 @@
                 "sprite",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.052,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0529,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0424,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.047,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfling_f_apron",
@@ -88729,6 +89437,36 @@
                 "sprite",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0493,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0493,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0424,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.047,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfling_f_tabard",
@@ -88869,6 +89607,60 @@
                 "halfling_f_slim",
                 "halfling_f_sturdy",
                 "sprite",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0798,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0644,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.064,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0525,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0528,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0895,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0883,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0651,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0666,
+                ),
             ],
         )),
     ),
@@ -89561,6 +90353,36 @@
                 "gnome_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0406,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0405,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0418,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0363,
+                ),
+            ],
+        )),
     ),
     (
         id: "gnome_m_apron",
@@ -89793,6 +90615,60 @@
                 "gnome_muscular",
                 "gnome_slim",
                 "gnome_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0835,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0627,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0619,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0481,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0487,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0798,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0789,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0603,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0566,
+                ),
             ],
         )),
     ),
@@ -90541,6 +91417,36 @@
                 "gnome_f_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0502,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0514,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0278,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0278,
+                ),
+            ],
+        )),
     ),
     (
         id: "gnome_f_apron",
@@ -90688,6 +91594,36 @@
                 "gnome_f_sturdy",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0479,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0488,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0278,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0278,
+                ),
+            ],
+        )),
     ),
     (
         id: "gnome_f_tabard",
@@ -90822,6 +91758,60 @@
                 "gnome_f_muscular",
                 "gnome_f_slim",
                 "gnome_f_sturdy",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.09,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0537,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0557,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0661,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0696,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0854,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0871,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0538,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0528,
+                ),
             ],
         )),
     ),

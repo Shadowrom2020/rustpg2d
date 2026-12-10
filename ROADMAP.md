@@ -1061,10 +1061,17 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   sitting, panels and the cloak with thickness, folds and curve, long hair and beard with volume; the body decimated before
   it is dressed (`meshsimplify.py`): outfits 4.5–7.5 k triangles (were 10–24 k). Before and after on the page.
 
-  **What remains.** The other races wait for the user's meshes (elf, half-elf, dwarf, halfling, gnome, half-orc, tiefling,
-  dragonborn; man and woman each; what they must hold: the kit's README, *Figures from base meshes*). Children stay on the
-  halfling's kit body until a child mesh comes. The weak spots listed on the page (skirts when sitting, the panels' edges,
-  wings still the kit's).
+  **Races and cloth that swings (2026-12-10).** Dwarves, elves, half-elves, halflings and gnomes from the user's meshes
+  (`feature/figure-races`, merged into this branch), the engine's sway chains (`ModelDef.sway`) on every race's cloak, robe
+  and dress, develop merged in. Mends: the cloak's sides tucked behind the arms (no arm through its front edge), its collar
+  on each body's own neck and shoulders, above the ankles on the short races; long hair and the ponytail over the widest
+  back (the plate's backplate); mining aimed at a rock face (`Aimed_Heavy_Hammer_Swing`); a sway collider round a chain's
+  fastening narrowed, not ignored. Half-elves measured: as tall as humans. Pictures: `target/figures/races.html`.
+
+  **What remains.** Half-orc, tiefling and dragonborn wait for the user's meshes. The sleeper: the lying clip's end pose
+  lies with its feet toward the facing, a bed's facing names the head's side: it needs the engine to turn a `sleep` clip
+  round in a bed (not done: no Rust change in that job). Not looked at yet: a held item's scale on the small races, ears
+  under helmets and hoods, the skirt's hem in a stride, the cloak against a chair.
 
 - [x] The harbour becomes a port town, with a ship to board — `feature/port-town`
 

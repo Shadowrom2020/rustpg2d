@@ -227,9 +227,14 @@ colours, under the flat colours that colour features change:
   painted underwear shows only where nothing is worn, as with a loincloth); the builds (*slim*,
   *sturdy*, *muscular*) are **bone scales** of the same body, so everything worn follows; the hands
   close round what they hold (the definition's **Grip point**). Felling a tree plays the sword's
-  slash and mining the hammer's swing, each with its stroke mark. The other races keep the kit's
-  bodies until their own meshes come; heights agree between them. The children of the cast stay on
-  the halfling's kit body.
+  slash, and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
+  the waist's height, not into the ground), each with its stroke mark. Since then the **dwarves,
+  elves, half-elves, halflings and gnomes** are made the same way from their own base meshes; heights
+  agree between them (a half-elf stands as tall as a human). The cloak, the robe and the dress swing
+  on every race (*Cloth that swings*): the cloak's sides fall behind the arms, so a hanging or
+  swinging arm passes in front of its edge, and on the short races it ends above the ankles. Long
+  hair and the ponytail lie over the back of every outfit, the plate's backplate included. The
+  children of the cast stand on the halfling bodies.
 - **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
   gnome, half-orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
   heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and

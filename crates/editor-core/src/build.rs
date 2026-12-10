@@ -1440,6 +1440,20 @@ impl Workspace {
     /// `from_<map>`). The new map's file is written at once (as a new map), this map's change is one
     /// step; the map stays open. Says what was made.
     pub fn add_level(&mut self, at: (i32, i32), up: bool, name: &str, window: &str) -> Result<String, String> {
+        self.add_level_with(at, up, name, window, "", "")
+    }
+
+    /// [`Self::add_level`] with the new level's walls of prop `wall` and its floor of material
+    /// `floor` ("" = this map's: the thin wall it uses most, the floor under the stair): a cellar
+    /// of stone under a house of timber.
+    pub fn add_level_with(&mut self, at: (i32, i32), up: bool, name: &str, window: &str, wall: &str, floor: &str) -> Result<String, String> {
+        if !wall.is_empty() {
+            self.wall_prop(wall)?;
+        }
+        if !floor.is_empty() && self.project.db.material(floor).is_none() {
+            return Err(format!("\"{floor}\" is not a ground material"));
+        }
+        let (wall_wish, floor_wish) = (wall.to_string(), floor.to_string());
         use rustpg_engine::map::{Zone, ZoneKind};
         use rustpg_engine::refactor::RefKind;
         let ts = self.ts();
@@ -1455,10 +1469,13 @@ impl Workspace {
         if up && (rooms.tile(x, y - 1) != Some(room) || rooms.tile(x, y - 2) != Some(room)) {
             return Err("the stair up rises to the north: the two tiles north of the one clicked must be the same room's floor".into());
         }
-        let free_south = rooms.tile(x, y + 1) == Some(room);
-        if !free_south {
-            return Err("the tile south of the stair must be the room's floor too (where one arrives from the other level)".into());
-        }
+        // Where one arrives from the other level: a free tile of the room beside the stair (south
+        // first; going up not the two the stair rises over).
+        let walk = crate::schedulecheck::walkable(&doc.map, db);
+        let free = |tx: i32, ty: i32| rooms.tile(tx, ty) == Some(room) && walk.get((ty * doc.map.width as i32 + tx) as usize).copied().unwrap_or(false);
+        let Some(arrive) = [(x, y + 1), (x + 1, y), (x - 1, y), (x, y - 1)].into_iter().filter(|&(_, ty)| !(up && ty < y)).find(|&(tx, ty)| free(tx, ty)) else {
+            return Err("a free tile of the room's floor must lie beside the stair (where one arrives from the other level)".into());
+        };
         // The building's outline: the box round all its rooms.
         let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
         for r in 1..=rooms.count {
@@ -1476,9 +1493,9 @@ impl Workspace {
                 *uses.entry(p.id.as_str()).or_default() += 1;
             }
         }
-        let wall = uses.iter().max_by_key(|(_, n)| **n).map(|(id, _)| id.to_string()).or_else(|| db.props.iter().find(|p| is_wall(p) && thin(p)).map(|p| p.id.clone())).unwrap_or_default();
+        let wall = if !wall_wish.is_empty() { wall_wish } else { uses.iter().max_by_key(|(_, n)| **n).map(|(id, _)| id.to_string()).or_else(|| db.props.iter().find(|p| is_wall(p) && thin(p)).map(|p| p.id.clone())).unwrap_or_default() };
         let cell = |tx: i32, ty: i32| doc.map.material_of(doc.map.ground.get(tx * 4 + 2, ty * 4 + 2)).map(String::from);
-        let floor = cell(x, y).unwrap_or_default();
+        let floor = if !floor_wish.is_empty() { floor_wish } else { cell(x, y).unwrap_or_default() };
         let void = cell(0, 0);
         let (w, h, lighting, background, music) = (doc.map.width, doc.map.height, doc.map.lighting, doc.map.background, doc.map.music.clone());
         let new_name = if name.trim().is_empty() {
@@ -1493,8 +1510,11 @@ impl Workspace {
         if self.maps.iter().any(|m| *m == new_name) {
             return Err(format!("a map named \"{new_name}\" exists"));
         }
-        if !up && y - 2 < y0 {
-            return Err("the stair up from the level below rises north of the tile: pick a tile at least two rows from the building's north wall".into());
+        // (Going down, the stair up there rises north of the tile, or south where the outline
+        // leaves no room to the north: turned round, its foot still on the tile.)
+        let rises_south = !up && y - 2 < y0;
+        if rises_south && y + 2 > y1 {
+            return Err("the stair up from the level below needs two rows of the building north or south of the tile: pick another".into());
         }
         // The stairs: the project's, else the asset library's.
         for id in ["stairs_up", "stairs_down"] {
@@ -1519,7 +1539,7 @@ impl Workspace {
         let uid = doc.map.alloc_uid();
         doc.map.zones.push(Zone { uid, name: to_there.clone(), x: x as u32, y: y as u32, w: 1, h: 1, kind: ZoneKind::Portal { target_map: new_name.clone(), target_spawn: from_here.clone(), by_door: false }, triggers: Vec::new(), loot: None, shape: Default::default() });
         let uid = doc.map.alloc_uid();
-        doc.map.zones.push(Zone { uid, name: from_there.clone(), x: x as u32, y: (y + 1) as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
+        doc.map.zones.push(Zone { uid, name: from_there.clone(), x: arrive.0 as u32, y: arrive.1 as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
         self.commit_map(*snap, &format!("Add the level {new_name} with a stair"));
         self.history_frame(None);
         // There: the new map with its room.
@@ -1533,13 +1553,20 @@ impl Workspace {
         let built = self.build_room_with(outline, &wall, &floor, true, None, NO_DOOR, if up { window } else { "" });
         if let Some(doc) = self.doc.as_mut().filter(|d| d.map.name == new_name) {
             let (sx, sy) = if up { (x, y - 1) } else { (x, y) };
-            let feet = stair_at(there_stair, sx, sy);
+            let feet = if rises_south { vec2((x as f32 + 0.5) * ts, (y + 3) as f32 * ts) } else { stair_at(there_stair, sx, sy) };
             let uid = doc.map.alloc_uid();
-            doc.map.entities.push(EntityInstance::new(uid, EntityKind::Prop, there_stair, feet.x, feet.y));
+            let mut stair = EntityInstance::new(uid, EntityKind::Prop, there_stair, feet.x, feet.y);
+            if rises_south {
+                stair.facing = Facing::Up;
+            }
+            doc.map.entities.push(stair);
             let uid = doc.map.alloc_uid();
             doc.map.zones.push(Zone { uid, name: to_here.clone(), x: sx as u32, y: sy as u32, w: 1, h: 1, kind: ZoneKind::Portal { target_map: here.clone(), target_spawn: from_there.clone(), by_door: false }, triggers: Vec::new(), loot: None, shape: Default::default() });
             let uid = doc.map.alloc_uid();
-            doc.map.zones.push(Zone { uid, name: from_here.clone(), x: sx as u32, y: (sy + 1) as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
+            // (One arrives south of the stair, or beside it on the outline's last row or where the
+            // stair rises south.)
+            let (ax, ay) = if sy < y1 && !rises_south { (sx, sy + 1) } else if sx < x1 { (sx + 1, sy) } else { (sx - 1, sy) };
+            doc.map.zones.push(Zone { uid, name: from_here.clone(), x: ax as u32, y: ay as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
         }
         self.save_map();
         self.open_map(&here);

@@ -701,6 +701,8 @@ pub(crate) fn room(ws: &mut Workspace, a: &[String]) -> Out {
 pub(crate) fn level(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
     let (window, a) = named(a, "window");
+    let (wall, a) = named(&a, "wall");
+    let (floor, a) = named(&a, "floor");
     let at: (i32, i32) = tile(&a, 0)?;
     let up = match word(&a, 2, "up or down")? {
         "up" => true,
@@ -709,7 +711,7 @@ pub(crate) fn level(ws: &mut Workspace, a: &[String]) -> Out {
     };
     let name = a.get(3).cloned().unwrap_or_default();
     ws.unname();
-    ws.add_level(at, up, &name, window.as_deref().unwrap_or(""))
+    ws.add_level_with(at, up, &name, window.as_deref().unwrap_or(""), wall.as_deref().unwrap_or(""), floor.as_deref().unwrap_or(""))
 }
 
 pub(crate) fn house(ws: &mut Workspace, a: &[String]) -> Out {

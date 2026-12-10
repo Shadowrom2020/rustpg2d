@@ -407,6 +407,9 @@ struct Core {
     /// A still model standing on the ground: where it stands (model units, x east / z south
     /// from its origin, at rest), for its contact shadow; None for figures and things in the air.
     ground: Option<Rect>,
+    /// How far the model reaches from its origin at rest (model units): pictures of it are taken
+    /// from further back than that ([`pose_camera`]).
+    reach: f32,
     /// A still model's lowest point at rest (model units above its origin, the ground it stands
     /// on); 0 for figures.
     lowest: f32,
@@ -2339,7 +2342,8 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
+    let reach = { let (lo, hi) = still.unwrap_or_else(|| model.bounds()); lo.abs().max(hi.abs()).length() };
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest }
 }
 
 /// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
@@ -2956,15 +2960,18 @@ fn pose_camera(l: &Loaded, bust: bool, target: Vec3, fw: u32, fh: u32, ppu: f32,
     let (screen_right, screen_down, back) = view_axes(e);
     let target = target + screen_right * (shift.x / ppu) + screen_down * (shift.y / ppu);
     let span = if bust { l.height * 0.42 } else { fh as f32 / ppu };
+    // (Back far enough, and deep enough, for the whole model: models made in world pixels, the
+    // town walls' and the ship's kits, reach hundreds of units; the rest stays 50 units back.)
+    let away = (l.reach * 3.0).max(50.0);
     Camera3D {
-        position: target + back * 50.0,
+        position: target + back * away,
         target,
         up: Vec3::Y,
         fovy: span,
         aspect: Some(fw as f32 / fh as f32),
         projection: Projection::Orthographics,
         z_near: 0.1,
-        z_far: 100.0,
+        z_far: away * 2.0,
     }
 }
 
@@ -3025,10 +3032,12 @@ fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
                 let s = to_px0(p);
                 (lo, hi) = (lo.min(s), hi.max(s));
             }
-            // (Wide objects, a cart or a market stall, reach further than a figure's arms.)
+            // (Wide objects, a cart or a market stall, reach further than a figure's arms. A model
+            // that never moves is all there is to frame: nothing of it is left out.)
             let (lo3, hi3) = l.model.bounds();
             let across = (hi3.x - lo3.x).max(hi3.z - lo3.z) * ppu;
-            let cap = (l.def.height.max(4.0) * PX * k * 1.5).max(across * 1.2);
+            let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
+            let cap = if still { f32::INFINITY } else { (l.def.height.max(4.0) * PX * k * 1.5).max(across * 1.2) };
             let grow = |d: f32| if d <= 0.0 { 0 } else { (((d + 2.0).min(cap) / 8.0).ceil() * 8.0) as u32 };
             [grow(-lo.x), grow(hi.x - w as f32), grow(-lo.y), grow(hi.y - h as f32)]
         };

@@ -605,6 +605,11 @@ own, both are released as 0.40.0.
   (the editor started a window with them; the game read `-h` alone).
 
 ### Editor
+- **Pictures of big props show all of them:** the camera that takes a model's picture stands back as far as the
+  model reaches and sees as deep, and a model that never moves is framed whole. The ship's hull and mast, the
+  gatehouse, the town walls and their stairs, the stairs up and the bridge spans were cut by the camera's far
+  plane or the picture's frame; of the example's 240 prop pictures made again 218 are the same to the byte;
+  besides the big ones, a few small ones gain a transparent row at the bottom and the doors differ by 6 pixels.
 - **A model is mended when it is imported:** normals of zero length are made again from the faces around
   them, and a texture's padding (the parts no triangle uses, transparent or a colour of its own that a
   smaller picture blends in at the islands' edges) is filled with its islands' colours. *Check the model*

@@ -75955,6 +75955,71 @@
                 4652642589300803881,
             ],
         ),
+        "structure:plan_apothecary": (
+            defs: [
+                2956716249146320940,
+            ],
+        ),
+        "structure:plan_bakery": (
+            defs: [
+                14011517147099616291,
+            ],
+        ),
+        "structure:plan_chapel": (
+            defs: [
+                5234037886841127386,
+            ],
+        ),
+        "structure:plan_cottage": (
+            defs: [
+                7492692009967985525,
+            ],
+        ),
+        "structure:plan_farmhouse": (
+            defs: [
+                462691323880516281,
+            ],
+        ),
+        "structure:plan_inn_rooms": (
+            defs: [
+                9141702071518872124,
+            ],
+        ),
+        "structure:plan_manor": (
+            defs: [
+                13755197910067676749,
+            ],
+        ),
+        "structure:plan_shop": (
+            defs: [
+                7707489260438040935,
+            ],
+        ),
+        "structure:plan_smithy": (
+            defs: [
+                7498097264858194953,
+            ],
+        ),
+        "structure:plan_tavern": (
+            defs: [
+                16122890414868229927,
+            ],
+        ),
+        "structure:plan_tower": (
+            defs: [
+                13578414945192640793,
+            ],
+        ),
+        "structure:plan_town_house": (
+            defs: [
+                11738010988012336448,
+            ],
+        ),
+        "structure:plan_warehouse": (
+            defs: [
+                5149489407188638268,
+            ],
+        ),
         "structure:plaza": (
             defs: [
                 4989804358767432940,

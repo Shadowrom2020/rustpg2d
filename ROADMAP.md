@@ -1269,6 +1269,16 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   wayside not reworked, the tower's round rooms take no daylight through their windows (no
   rooms of wall pieces there), the fill strip south of a room.
 
+  **Status (2026-12-10, `feature/interiors-leftovers`).** Built: the round rooms are rooms and their windows let
+  in the day (the wizard's tower); a click's route goes through closed doors that aren't locked and ends on the
+  target's side of a wall (the crier's cottage: a right-click on Oswin in bed stopped beyond the bedroom wall);
+  props are found under the pointer by their upright shape over their footprint, not their picture's rectangle
+  (the floor beside the cabin's stair); the chapel's sacristy with Ansel's room south of it; thirteen floor plans
+  in the starter library (*Floor plans*, the warehouse and the manor new). For the maintainer to choose: back rooms
+  with their inner walls whole while the hero is in another room, pictures beside today's (a study patch, not
+  built in). Remaining: curtains and doorways, the wayside, the fill strip south of a room, more than one floor
+  plan of most kinds, a cellar plan (the example's cellars are closed by the map's edge, not by a wall).
+
   **Example.** All interiors, as above.
 
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the

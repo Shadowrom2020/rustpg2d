@@ -18,7 +18,6 @@ pub mod batch;
 pub mod camera;
 pub mod color;
 pub mod conf;
-pub mod file;
 pub mod gpu;
 pub mod input;
 pub mod logging;

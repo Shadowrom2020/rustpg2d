@@ -440,7 +440,7 @@ sun stands on its outside a **patch of sunlight** shaped like the window (its mu
 falls through it onto the floor (and a little up the far wall), moving with the hour (in the
 morning from the east, in the afternoon from the west) and warm at dusk; rain dims it, at night
 the windows give nothing but a hint of moon. Lamps, candles and fires light it as on any map.
-With *Shadows* on (Options › Graphics, not in the web game) the nearest one or two lamps or sunlit
+With *Shadows* on (Options › Graphics) the nearest one or two lamps or sunlit
 windows to the hero cast shadows of what stands in their light (a lamp's from just over its top,
 so the lamp itself casts none). No rain or snow falls inside; the map's own *Weather* is the
 weather outside its windows (rain dims the daylight and is heard, softer).

@@ -1,8 +1,9 @@
 # 14. Publishing
 
 The **Publishing** page (under *Game* in the Project browser) writes a game that runs without the
-editor, for **Linux**, **Windows**, **macOS** and the **Web**. Tick the platforms; every editor
-exports for all four, also without the other systems.
+editor, for **Linux**, **Windows** and **macOS**. Tick the platforms; every editor
+exports for all three, also without the other systems. R(ust)PG makes desktop games: there is no
+export for the browser (the web export left in 0.41).
 
 A game made with R(ust)PG is played with the **mouse and the keyboard only**, like the
 computer role-playing games it is made for. Controllers are not supported, nor are consoles; the
@@ -12,7 +13,7 @@ Steam Deck counts as one: don't offer your game as a controller or Steam Deck ga
 
 **Before it goes out** says, as you change the page, what would stop the export (a start map that
 doesn't exist, missing files, a game runner of a ticked platform that isn't there or was built from
-another engine version, the web runner too) and what is worth a look (an unset player character, credit lines
+another engine version) and what is worth a look (an unset player character, credit lines
 of packs that aren't in the credits yet, each offered language with texts that have no translation
 yet: *Translate them* opens the Languages page, and the files nothing in the game uses, how many and
 how big, which the export leaves out: *Clean up unused files*), and what will be written where; *Check the project* runs
@@ -41,8 +42,7 @@ The page suggests a `releases` folder beside the project file (*Browse…* picks
 releases/<game-name>/                   Linux: the game, data.pack, README.txt, rustpg-LICENSE.txt, SRD-5.1-ATTRIBUTION.txt
 releases/<game-name>-windows/           Windows: <game-name>.exe, data.pack, README.txt, the license
 releases/<game-name>-macos/             macOS: <Game Name>.app, README.txt, the license
-releases/<game-name>-web/               Web: index.html and its files
-releases/<game-name>-linux.zip          (optional, to share; also -windows, -macos, -web)
+releases/<game-name>-linux.zip          (optional, to share; also -windows, -macos)
 releases/<game-name>-x86_64.AppImage    (optional, Linux package)
 releases/<game-name>.flatpak            (optional, Linux package)
 ```
@@ -67,8 +67,7 @@ who knows R(ust)PG's format can unpack it.
 
 To ship the files loose, untick **The game's files in one file (data.pack)**: the game
 then gets a `data` folder (in a macOS app `Contents/Resources/data`), as exports before 0.20 did.
-Players can look into it and change files, e.g. to translate the game themselves. The web export is
-always packed. A game finds either one; if both are there, the `data` folder wins.
+Players can look into it and change files, e.g. to translate the game themselves. A game finds either one; if both are there, the `data` folder wins.
 
 ## Linux
 
@@ -120,41 +119,20 @@ could not verify…"): the player opens *System Settings › Privacy & Security*
 Anyway* (on macOS 14 and older: right-click the app, *Open*), or runs
 `xattr -dr com.apple.quarantine "/Applications/<Game Name>.app"`. The README in the bundle explains it.
 
-## Web and itch.io
+## On itch.io
 
-The web export writes `releases/<game-name>-web/` (`index.html`, the game runner as WebAssembly,
-`rustpg-game.wasm`, with the JavaScript that starts it, `rustpg-game.js`, and `data.pack` with all
-of the game's files; it draws with WebGL 2) and,
-with *.zip*, `<game-name>-web.zip` with those files at its root.
-
-**On itch.io**: create a project with *Kind of project: HTML*, upload the zip, and tick *This file
-will be played in the browser*. A window size of 1280 × 720 fits the game well.
-
-To try a web export locally, serve the folder (browsers don't run WebAssembly from `file://` pages),
-e.g. run `python3 -m http.server` in it and open http://localhost:8000.
-
-In the browser:
-
-- it runs in current Firefox, Chrome, Brave, Edge and Safari with WebGL: a loading screen, then the
-  title screen;
-- save games, settings and achievements stay in the player's browser (per site and game folder);
-  clearing the site data deletes them;
-- sound starts with the first click or key press (browsers block it before);
-- it is played with the mouse and the keyboard, as on the desktop (a tap on a touch screen
-  counts as a click, but nothing more is made for touch);
-- the title screen has no *Exit* (players close the tab); the developer console and script reloading
-  aren't available;
-- the download is about 12 MB.
+Each platform's zip (*Also a .zip of each, to share*) uploads to itch.io as a download: create a
+project with *Kind of project: Downloadable*, upload the zips and mark each with its platform
+(Windows, macOS, Linux).
 
 ## From a source build
 
 The release downloads ship every game runner. In a source build, build the runners first
-(`cargo build --release --workspace`, plus the web and Windows runners described in the
+(`cargo build --release --workspace`, plus the Windows runner described in the
 [README](../../README.md#building-from-source)). The export picks `target/release/rustpg-game` and
-warns when only a debug build exists; the web runner is what `cargo xtask-web` writes into `target/web`
-(after `cargo build --release --target wasm32-unknown-unknown -p rustpg-game`), the Windows runner a
+warns when only a debug build exists; the Windows runner is a
 cross build in `target/x86_64-pc-windows-gnu/release`. A runner can also be put beside the editor's
-program (`rustpg-game.exe`, `rustpg-game-macos`, `rustpg-game.wasm` with its `.js`), where the
+program (`rustpg-game.exe`, `rustpg-game-macos`), where the
 release downloads keep them; the pre-flight names the folder. It refuses a runner built from another
 engine version than the editor before anything is written, and names the command that rebuilds it,
 because such a game could fail to read the project.

@@ -33,20 +33,17 @@ under *Known gaps* (§8).
 | `crates/editor-core` | ~31 000 | the editor without a UI: the workspace, commands, the one undo history, the field schema, the agent (MCP) server |
 | `crates/studio` | ~26 000 | the editor (package and binary `rustpg-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
 | `crates/packaging` | ~500 | AppImage and Flatpak bundles from an `AppSpec` |
-| `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist`, `cargo xtask-web` |
+| `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist` |
 
 Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100), clippy with
 `-D warnings`. The stack, as `Cargo.toml` and `Cargo.lock` have it:
 
-- **Platform layer** (`crates/gfx`): **wgpu 30** (feature `webgl`: WebGL 2 in browsers; the
-  version egui-wgpu 0.38 uses, so the editor can hand its device to the engine), **winit 0.30**,
+- **Platform layer** (`crates/gfx`): **wgpu 30** (the version egui-wgpu 0.38 uses, so the editor can hand its device to the engine), **winit 0.30**,
   **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.34**
   (`scalar-math`: the vertex layout needs unaligned `Vec4`), **bytemuck**, **image 0.25** (PNG and
   JPEG decoding), **quad-rand 0.2** (re-exported as `gfx::rand`: the same numbers for the same seed
   as macroquad's `rand`), **kira 0.12** without its default features (cpal, ogg, vorbis, wav, pcm:
-  the realtime thread priority would want D-Bus), **pollster 1** natively; on the web
-  **wasm-bindgen 0.2** (0.2.130 in `Cargo.lock`), wasm-bindgen-futures, js-sys, web-sys and
-  **glow 0.17** (reading textures back through WebGL). Shapes, text with its glyph atlas, cameras,
+  the realtime thread priority would want D-Bus), **pollster 1**. Shapes, text with its glyph atlas, cameras,
   colours and rectangles are macroquad's own code (MIT OR Apache-2.0,
   `crates/gfx/LICENSE-macroquad-MIT`), and the drawing API keeps macroquad 0.4's names: the engine
   imports `gfx::prelude::*` where it imported macroquad's prelude.
@@ -57,7 +54,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   decodes Ogg Vorbis music so loops can be gapless; **gltf 1** (3D models), **ttf-parser 0.25**
   (which characters a project font has), **libm** (the math functions newer glibc re-versioned,
   `glibc_compat.rs`, so release binaries built on a rolling distribution still need only glibc
-  2.34); natively **zip 9**; with the feature
+  2.34); **zip 9**; with the feature
   `schema` **schemars 1** and **serde_json** (the editor's forms).
 - **Editor core:** **rmcp 3** + **tokio** + **axum 0.8** + **schemars** + **serde_json** (the agent
   server), **ureq 3** with rustls (the starter library's download, Generate art with Meshy),
@@ -66,12 +63,12 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   Wayland), **egui_dock 0.23** (panels and tabs), **rfd 0.18** (file dialogs through the desktop
   portal on Linux), **winit 0.30** (only to ask eframe's event loop for X11). Tests:
   **egui_kittest 0.38**, and an rmcp client for `examples/mcp_smoke.rs`.
-- **xtask:** **wasm-bindgen-cli-support =0.2.130** (feature `web`; must be the version of the
-  `wasm-bindgen` crate the game is built with), **zip** and the packaging crate (feature `dist`).
+- **xtask:** **zip** and the packaging crate (feature `dist`).
   **packaging:** **backhand 0.25** (the AppImage's squashfs).
 - Targets: Linux (AppImage, Flatpak), Windows (MinGW cross-build), macOS (universal app, signed
-  ad hoc), the game also for `wasm32-unknown-unknown` (`sys.rs` abstracts files and the clock,
-  `gfx::web` the browser).
+  ad hoc). Desktop only: the web game (`wasm32-unknown-unknown`, WebGL 2) left on 2026-12-10
+  (the user's decision: every feature that touched the graphics card or threads needed a second,
+  reduced path for the browser).
 
 Build profiles (`Cargo.toml`): `dev` compiles our crates at opt-level 1 and dependencies at 2, so
 debug builds play at full speed. CI's required *Build, lint, test* job builds with that profile,
@@ -81,21 +78,21 @@ took 6.5 minutes of tests and at 1 takes about one (2 minutes more to compile); 
 strips symbols; it does not abort on panic, because gfx's `audio.rs` catches a panic of the sound
 device.
 
-Updates of these crates: wgpu, winit and glow stay at the versions egui-wgpu uses and move with
+Updates of these crates: wgpu and winit stay at the versions egui-wgpu uses and move with
 egui by hand; Dependabot brings egui's crates as one group, and the crates `gfx` took over from
 macroquad (glam, fontdue, quad-rand, image, kira) as the group `gfx-platform`, whose majors and 0.x
 minors (which break too) come as one pull request expected to need porting (glam 0.30 to 0.34 moved
 the projections into `glam::camera`; `camera::tests::matrices_stay_the_same` pins the matrices as
 0.30 made them, bit for bit but for a perspective camera nothing draws with).
 
-**When egui moves to another wgpu** (Dependabot's `egui` group pull request, or by hand): wgpu,
-winit and glow follow egui-wgpu, and a new wgpu brings a new naga, whose WGSL validation may refuse
+**When egui moves to another wgpu** (Dependabot's `egui` group pull request, or by hand): wgpu
+and winit follow egui-wgpu, and a new wgpu brings a new naga, whose WGSL validation may refuse
 a shader the engine has (`gfx::material`, the engine's `render/` materials: refused when the
 pipeline is made, so at the first frame that draws with it, not when compiling). The steps:
 
 1. A branch `feature/egui-X.Y` from `master` (or Dependabot's branch): egui, eframe, egui-wgpu,
-   egui_dock, egui_kittest at X.Y; wgpu, winit and glow at the versions `cargo tree -i wgpu`
-   (`-i winit`, `-i glow`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
+   egui_dock, egui_kittest at X.Y; wgpu and winit at the versions `cargo tree -i wgpu`
+   (`-i winit`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
 2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
    and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
    `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
@@ -105,9 +102,8 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
    WGSL (usually a stricter rule: a type, an attribute, a uniform's layout), not the validation.
    The kept pictures must still pass within their tolerances; never bless them to get a port
    through.
-4. The other targets: clippy for `wasm32-unknown-unknown` (wgpu's `webgl`) and
-   `x86_64-pc-windows-gnu`, a web export opened headless (CLAUDE.md, *Web game*), and *Actions ›
-   CI › Run workflow* on the branch for the macOS and Windows jobs.
+4. The other targets: clippy for `x86_64-pc-windows-gnu`, and *Actions › CI › Run workflow* on
+   the branch for the macOS and Windows jobs.
 5. **When a shader can't be made to pass** (a feature the new naga refuses that the engine needs,
    or a wgpu bug): don't merge. Close the pull request, add an `ignore` for that egui version to
    `.github/dependabot.yml` (the `egui` group's crates, `versions: ["X.Y.*"]`) with a comment
@@ -131,7 +127,8 @@ lighting, fog, weather, parallax). The **painted ground** (`ground.rs`): `Map.gr
 32×32-tile chunks, one byte per
 8 px cell = a slot in `Map.materials` plus one (0 = none), a uniform chunk stored as one value;
 `MaterialDef`s (`defs/materials.ron`) say how a material looks and walks. `render/ground.rs` draws
-it every frame with a WGSL shader kept to what WebGL 2 can do (per chunk a 132 × 132 cell texture
+it every frame with a WGSL shader kept to what WebGL 2 can do (made so for the web game, which
+left in 0.41: §8, *Known gaps*; per chunk a 132 × 132 cell texture
 with a border of two of the neighbours' cells, the materials' textures, second textures and detail
 pictures in one atlas, no texture arrays, the per-material table in a 128 × 16 texture; edges from
 B-spline coverage of the cell centres, warped by noise). A material's *shore fade* needs each
@@ -302,11 +299,11 @@ unused files* window, `studio/src/cleanupwin.rs`).
 **Exported games** (`release.rs`) carry the project's files as `data.pack` (`pack.rs`), or loose in
 a `data` folder when the export says so. The pack is a header, a postcard index (path,
 offset, length) and the files, XOR-scrambled with a position-keyed SplitMix64 stream (against
-casual eyes, not protection). Natively `release::bundled_root` opens it, reads only the index and
+casual eyes, not protection). `release::bundled_root` opens it, reads only the index and
 mounts it in `sys` as the `data` folder: `sys::read` / `exists` / `files_in` serve paths under it
 from the pack (reading a file by seeking) and fall back to the disk, so the rest of the engine
-doesn't know whether a game is packed. The web game downloads the same format whole
-(`release::read_web_pack`) into `sys`'s in-memory files (§3, *The web*).
+doesn't know whether a game is packed. Plugin files use the same format, read whole
+(`pack::read_all`).
 
 **The SRD 5.1 rules** (`srd/`): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
 seedable thread-local xorshift generator (`seed`, `RUSTPG_SEED`; automated runs start at 1),
@@ -467,7 +464,8 @@ the bind group layouts), the draw list (`batch.rs`), what "the screen" is right 
 quit). It is set up by `gfx::init(device, queue, w, h, conf)` with a device made elsewhere (the
 editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own and no window
 (tests, `model_sheet`), or by the window. The device asks only for what WebGL 2 offers
-(`Limits::downlevel_webgl2_defaults`), so every backend qualifies. A software adapter (llvmpipe,
+(`Limits::downlevel_webgl2_defaults`, kept from the web game: §8, *Known gaps*), so every backend
+qualifies. A software adapter (llvmpipe,
 lavapipe, WARP) is refused with a message unless `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI);
 `RUSTPG_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
 
@@ -480,8 +478,8 @@ two differences: a draw call keeps the projection and model matrix it was made u
 the camera sends nothing to the GPU (macroquad flushed at every camera change, and the isometric
 view changes it for every upright thing), and clearing is an entry of the list. A material's draw
 call keeps a copy of its uniform block and textures as they were. `flush` writes all vertices and
-32-bit indices into one vertex and one index buffer (WebGL 2 can't add a draw call's first vertex
-itself; meshes still come with 16-bit indices, 65,535 vertices each), one 256-byte uniform block per
+32-bit indices into one vertex and one index buffer (WebGL 2 couldn't add a draw call's first vertex
+itself, and the list was kept so; meshes still come with 16-bit indices, 65,535 vertices each), one 256-byte uniform block per
 draw call bound at a moving offset, then makes **one render pass per run of commands into the same
 picture** (a clear at the start of a run becomes the pass's load operation) and submits one command
 encoder. Anything that reads a texture back flushes first. `frame_stats()` tells the last flush's
@@ -506,8 +504,7 @@ in that picture, `screen_width()` is its width, and the key and mouse functions 
 input. That is how the editor draws a running game, its map views and its previews (§5), and why
 several screens, and several games, can live in one process. `Screen::texture().view()` is the
 wgpu view another renderer shows. Reading back: `Texture2D::get_texture_data` copies into a mapped
-buffer natively (it waits for the GPU) and calls WebGL's `readPixels` through wgpu's GL context on
-the web (§ *The web*). `get_screen_data` still returns the screen bottom row first, as macroquad's
+buffer (it waits for the GPU). `get_screen_data` still returns the screen bottom row first, as macroquad's
 did, and `Image::export_png` still turns it over: autoplay `shot`, photo mode and save thumbnails
 work unchanged.
 
@@ -549,9 +546,7 @@ fonts. The engine's text layer (`runtime/text.rs`, `fonts.rs`) sits on top of it
 `play_sound` starts it once or looped (kira's loop region) at a volume (turned into decibels), and
 `stop_sound` / `set_sound_volume` reach every playing of it. There is no pitch and no pan. The
 device opens with the first sound loaded; one that can't be opened, or panics while opening, means
-silence. On the web the device opens with the player's first key, click or touch
-(`user_gesture`: browsers allow sound only then), and loops asked for before (the music) start
-with it. The engine's side is unchanged (§8, *Audio*).
+silence. The engine's side is unchanged (§8, *Audio*).
 
 **Input** (`input.rs`). An `Input` is fed with events (keys named by what they type in the
 keyboard's layout, as miniquad's key codes were; typed characters; mouse buttons, position and
@@ -559,7 +554,7 @@ wheel; a finger on a touch screen as the left mouse button) and read through the
 functions; positions are fed in pixels and read in points, and `end_frame` forgets what went down or
 up this frame. The window feeds the context's own; an application that embeds the engine feeds one
 of its own and makes it current with `with_screen`. The game is played with mouse and keyboard only
-(0.40.0 removed gamepads, gilrs and the browser's Gamepad API: the user's decision of 2026-12-01).
+(0.40.0 removed gamepads and gilrs: the user's decision of 2026-12-01).
 Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `inject`,
 `inject_mouse`, `inject_text`), above gfx.
 
@@ -567,23 +562,11 @@ Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `i
 `set_fixed_step` makes every frame take the same time whatever the real clock says
 (`RUSTPG_FIXED_STEP` in the runner, the headless test), so two runs draw the same frames.
 
-**The web.** The game is built for `wasm32-unknown-unknown`; `cargo xtask-web` runs
-wasm-bindgen's second step as a library (xtask's `web` feature) and writes the pair
-`target/web/rustpg-game.wasm` + `rustpg-game.js`, which the web export copies beside
-`index.html` (`crates/engine/web`) and `data.pack`. In the browser winit draws on the page's canvas,
-the device is asked for in the background with wgpu's GL backend only (WebGL 2, not WebGPU: reading
-a picture back at once for screenshots, save thumbnails and photo mode is a `readPixels` on wgpu's
-WebGL context, while wgpu's own read-back needs a turn of the browser's event loop that the engine's
-callers don't give), and a frame is drawn per `RedrawRequested`. `gfx::web` is the browser's side:
-the clock, the console, `localStorage` (keys per page folder), the query string, the language,
-downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
-in `sys`'s in-memory table (`sys::web::mount`, which adds the files written in earlier visits from
-`localStorage`), decodes the sounds before the game starts (`audio::preload`, with a loading
-screen) and takes an autoplay script from `?autoplay=` (its dice then start at seed 1, as on the
-desktop). Rhai keeps its default features there too, with its `wasm-bindgen` feature (hash seeds
-from the browser, the clock from `performance.now()`), so `timestamp()` works in the web game and
-scripts give the same results as on the desktop. The runner is about 17 MB after wasm-bindgen,
-5.5 MB with gzip (macroquad's was smaller).
+**No web game.** Until 0.41 the game was also built for the browser (`wasm32-unknown-unknown`,
+WebGL 2 through wgpu's GL backend, files in `localStorage`, `cargo xtask-web`, the Publishing
+page's web export). The user removed it on 2026-12-10: every feature that touched the graphics card
+or threads needed a second, reduced path for the browser. R(ust)PG is desktop only (Linux, Windows,
+macOS); git history before that date has the web code.
 
 ## 4. The runtime (`crates/engine/src/runtime/`)
 
@@ -823,10 +806,10 @@ it is read into, is done while the game is made, `warm_read_back`, where no fram
   occupancy, events they raise); any split by thread changes the order, and the order is what
   makes runs repeatable.
 - **A render thread.** The device is wgpu's, and in the editor it is egui's (`gfx::init` takes
-  eframe's device and queue); gfx's draw list is a thread-local `Context`; WebGL has one thread.
-- **An async runtime in the engine.** The web game has no threads (wasm32 without atomics) and the
-  game loop is a future the window polls: whatever a thread does natively is done at once (or over
-  frames) on the web, so `writer.rs` and `mapread.rs` do their work in place there.
+  eframe's device and queue); gfx's draw list is a thread-local `Context`.
+- **An async runtime in the engine.** The game loop is a future the window polls; work beside the
+  frame is on threads of the standard library (`writer.rs`, `mapread.rs`, `render/loading.rs`),
+  which needs none. (Until 0.41 the web game, without threads, did that work in place.)
 - **A* on a thread or with a budget.** The stress project's 1,000 walkers spend under 0.03 ms a
   frame in it (`astar` in `[perf] systems`): nothing to win.
 
@@ -1019,7 +1002,7 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 ### Rendering and assets
 
 **The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d.rs` over
-`gfx::scene`): the one way the game, the editor's map view and the web game draw. The frame still
+`gfx::scene`): the one way the game and the editor's map view draw. The frame still
 walks what stands on the map in its depth order (`Game::draw`, the editor's `scene.rs`), but between
 `scene3d::begin` and `finish` nothing standing is drawn: it is collected, `set_anchor` numbering each
 thing in that order. 3D props and buildings are their meshes (`scene3d::prop`, kept on the card once
@@ -1043,7 +1026,7 @@ is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a
 `MaterialDef.water`) is drawn by depth instead of by its picture: on entering a map, and at most
 four times a second while its ground or decorations change (also in the editor's map view:
 `GroundRenderer::water_field`, keyed by the chunks' revisions and the decorations' places), the CPU
-makes one texture over the whole map (at most 1024 texels a side, so WebGL 2 takes it): the signed
+makes one texture over the whole map (at most 1024 texels a side, so WebGL 2 took it: kept from the web game): the signed
 distance to the bank and to what stands in the water (exact Euclidean distance transforms,
 `ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
 direction along its own course (the structure tensor of the bank distance, oriented toward the wider
@@ -1059,8 +1042,9 @@ What stands in water fades below the waterline (`submerge`). The lamps' streaks 
 (`Kind::Glow`, the chunk quads with `fs_glow`) added after the light map (`scene3d::draw_glow`), so
 the night doesn't dim them. The water output is divided by the terrain's shading beforehand so the
 blend between water and bank stays linear (the zigzag shore of the study was the bank's shading
-switched off where water was evaluated). WebGL 2's limits hold: 16 textures in the fragment stage,
-group 3 holding eight, `textureSampleLevel` and `textureLoad` only. **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
+switched off where water was evaluated). WebGL 2's limits still hold (kept from the web game: §8,
+*Known gaps*): 16 textures in the fragment stage, group 3 holding eight, `textureSampleLevel` and
+`textureLoad` only. **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
 stays one flat plane and every rule stays on the flat map's tiles (collision, paths, occupancy, fights,
 saves); only the drawing rises over a prop walked on (`PropDef::walk_on`: a height, a shape along its
 facing, `decks::profile`). `Decks::of_map` takes a map's scenery decks when it is entered and
@@ -1093,17 +1077,16 @@ without textures a palette row beside its parts' texels; a model whose materials
 none), which `model::compact` keeps (the first material with an emissive texture wins, as the colour
 texture's first). The emissive travels with its texture (`Texture2D::set_emissive`, set by
 `model_texture`), so no mesh, instance or draw carries anything new: the scene's main pass binds
-group 1 as the texture and its emissive (`Gpu::scene_layout`, `Texture2D::scene_bind_group`; WebGL2
-allows four groups, all used), a draw without one a black 1 x 1 texture, and `fs_solid` / `fs_faded`
+group 1 as the texture and its emissive (`Gpu::scene_layout`, `Texture2D::scene_bind_group`; the
+downlevel limits allow four groups, all used), a draw without one a black 1 x 1 texture, and `fs_solid` / `fs_faded`
 add `emitted` after `solid_light`: past the sun, the ambient, the lamps' faces and the shadow map, but
 still under the light map's multiply. So a glowing part fares as a prop drawn as a picture does
 (`fs_card`: lit by none of the scene's light, only darkened by the sun's shadow, then multiplied by the
 light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
 bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
 before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
-with a graphics card, off on a software renderer and in the web game; `RUSTPG_3D_AA`,
-`RUSTPG_3D_SHADOWS` and `RUSTPG_3D_SHADOW_SIZE` (the web game's `?3d_aa=`, `?3d_shadows=`,
-`?3d_shadow_size=`) override them for a run, to compare on one machine. Outside the scene a live
+with a graphics card, off on a software renderer; `RUSTPG_3D_AA`, `RUSTPG_3D_SHADOWS` and
+`RUSTPG_3D_SHADOW_SIZE` override them for a run, to compare on one machine. Outside the scene a live
 pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the
 creator), and the pictures the editor and the tools keep (thumbnails, the workshops,
 `Models::sheet`, `bust_image`, item icons, the bestiary's sketches through `Models::still`) are
@@ -1111,8 +1094,7 @@ drawn by the same pass into a picture of their own or read back (`live_picture`,
 `live_stills`), lit as the game's windows light figures (the shader's `Still::Lit`), without a ground
 shadow. A model's frame (`layout`) is a figure's, 1.1 times its height wide; a pose's picture grows
 past it by what sticks out, and `Models::sheet` (the props' pictures, `model_sheet`) gives a still
-model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG_3D=0`, the web game's
-`?3d=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
+model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG_3D=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
 `PX_STEPS`, the page budget `ProjectConfig::model_atlas_mb`, *Character pose memory*), the sheared
 ground shadows of pictures and still models (`SHADOW_SHEAR`, `draw_prop_shadow`), the joined
 buildings' depth-only occluders (`Model::occluder`, `shadowless`), `iso::prism_cover`, the draw
@@ -1239,8 +1221,7 @@ panics anywhere else, a test in `gfx/src/texture.rs` keeps it so), so workers ma
 textures from it (`texture_for`, `SheetTex`, an item's texture when first drawn). The pieces:
 `render/loading.rs` (`run_side_by_side` = scoped threads of the standard library over a list,
 `threads_now` = the cores less one, at most 8; `Loader` = a queue of things to make, worked off by
-background threads (`THREADS_BESIDE` = 2) natively and `WEB_LOADING_SECS` (4 ms) a frame on the
-web, which has no threads; a thing asked for is made once: still queued, the asker makes it; being
+background threads (`THREADS_BESIDE` = 2); a thing asked for is made once: still queued, the asker makes it; being
 made, the asker waits for that worker; a failure is handed over like a result and said once).
 `Game::new` reads the first map before the pictures, `runtime/needs.rs` lists what it shows (its
 characters' models with their pieces and held or worn items, its props in every state, the items
@@ -1253,9 +1234,7 @@ id), so every answer is the one a model loaded at once gives, whatever the threa
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
 hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
 shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds are decoded on
-a scoped thread beside the pictures and models (`Audio::load`, itself side by side). The web game
-decodes its sounds before it starts (the browser's decoder is asynchronous) and loads the first
-map's models one after the other. `Pack` reads a data.pack's file by seek with its own file
+a scoped thread beside the pictures and models (`Audio::load`, itself side by side). `Pack` reads a data.pack's file by seek with its own file
 handle, so workers read packed games too.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
@@ -1315,9 +1294,7 @@ its water field), and the screen stays black up to `ARRIVAL_WAIT` (1 s) longer w
 done at the black point (a debug build reads the village in about 300 ms, more than the fade's
 0.25 s); during that black nothing but the fade runs (`Game::update` returns after `fade_out`:
 no keys, no windows opened, no time passing), and the frame drawn ahead puts the screen's
-interface scale back as it found it (the editor's dialog preview draws into the same screen). The web has no threads: its loading screen makes a pipeline
-a frame (`gfx::scene::prepare_step`, *Preparing...*), and the rest is done in place as the map is
-entered. Kept by `tests/play/first_frame.rs` (no clocks: the frames after the game is made and after
+interface scale back as it found it (the editor's dialog preview draws into the same screen). Kept by `tests/play/first_frame.rs` (no clocks: the frames after the game is made and after
 a map change make no pipeline of their own, `gfx::scene::made_on_the_spot`; a map entered has its
 ground and models in view made before its first frame, `Game::ground_ready`, `models_ready`).
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
@@ -1472,8 +1449,7 @@ inside (`gfx::scene::ShadowView`: a viewport and globals of their own per view, 
 as the sun's): a lamp by a perspective camera looking straight down from just over its top, a
 sunlit window by an orthographic one along the sun over its patch. Cost: at most two extra shadow
 views, each a quarter of the sun's map's texels, redrawn only when what they see moves (the
-redraw hash includes their matrices); none with shadows off and none on the web (no shadow map
-there). Levels stay maps of their own; the change fades 0.25 s out and 0.25 s in (`FADE_TIME`).
+redraw hash includes their matrices); none with shadows off (no shadow map then). Levels stay maps of their own; the change fades 0.25 s out and 0.25 s in (`FADE_TIME`).
 The way out of a building is a door in its wall: `ZoneKind::Portal.by_door` isn't taken by walking
 onto it; `Game::use_door` on a door touching it leaves (`door_way_out`), and schedules keep using
 the zone's middle tile (`exit_to`).
@@ -1924,17 +1900,17 @@ where their fields allow it, which is not promised. What the rules mean per form
 
 | Tool | What it drives | Where it runs |
 |---|---|---|
-| `RUSTPG_AUTOPLAY="…"` | the game: key presses, clicks, saves, `status` (a line with every runtime state field), screenshots; in a browser `?autoplay=` | every feature is verified with it; `Documentation/manual/17-testing.md` |
+| `RUSTPG_AUTOPLAY="…"` | the game: key presses, clicks, saves, `status` (a line with every runtime state field), screenshots | every feature is verified with it; `Documentation/manual/17-testing.md` |
 | `RUSTPG_STUDIO_SCRIPT="…"` | the editor's real window: clicks, typing and keys through egui's input, the map view by tiles, forms' fields, pages and workshops, any editor command, `status`, `shot` | the same; CLAUDE.md lists the words |
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
-| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly; `CHECKS=web`: the editor exports the example for the web and a headless Chrome plays it (`?autoplay=`, the console's status line and picture). A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal), *Web game* (Chrome + SwiftShader); locally on any build (bash, curl, Python 3) |
+| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build (bash, curl, Python 3) |
 | `RUSTPG_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
 | `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
-| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*, *Web game*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
+| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
 
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
@@ -2092,8 +2068,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
     map's before the game starts, side by side, the rest beside the frame while it plays; the
     editor reads all of them when it opens a project, side by side. The example's models are about
     34 MB of GLB in 398 definitions and 224 item models (the village needs 108 of them at the start); a project
-    with more assets doesn't start slower, it loads more beside the frame. The web game downloads
-    `data.pack` whole and uncompressed before it starts: the models are 29 of the example's 46 MB.
+    with more assets doesn't start slower, it loads more beside the frame.
   - A pose (model, colours, gear, animation frame at the clip's fps, facing and `turn`) is put
     together once and kept live: its meshes stay on the card once per model, the pose keeps only its
     bones (a few kilobytes), and the scene's shader skins them every frame. Looping animations play
@@ -2161,7 +2136,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   game inside the editor and can't differ; the agent server's `play_test` compares
   `rustpg-game --engine-build` with its own fingerprint (the engine sources plus the versions of
   the crates that define the file formats) and warns. Every runner also carries the fingerprint as
-  `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (web, other
+  `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (other
   platforms) and refuse one built from another engine.
 
 ### Measured baselines
@@ -2520,7 +2495,7 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   pipeline threads, the writer). Scripts that read the last status line are not affected; a crash report would be.
 - Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
   from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
-  renderers, the web game) is left out on a deck rather than drawn on the water under it, and
+  renderers) is left out on a deck rather than drawn on the water under it, and
   the ground stays one flat plane (no hills: they would need the flats as decals on a heightfield,
   and the picking with them).
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
@@ -2549,9 +2524,18 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   gaps filled, not made denser; plank floors are busier than before.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines).
+- Held back by the web game, which left on 2026-12-10 (desktop only since; nothing of this was
+  changed with the removal): the device still asks only for WebGL 2's downlevel limits
+  (`gfx/src/gpu.rs` `device_descriptor`: 16 textures a fragment stage, four bind groups, 16 KiB of
+  uniforms a binding, no storage buffers), so the scene keeps its bones in a texture read with
+  `textureLoad` instead of a storage buffer, its extras at eight textures (`gfx::scene::EXTRAS`), the
+  ground without texture arrays (a material atlas and a 128 x 16 table texture), the water's field at
+  1,024 texels a side, and the draw list with 32-bit indices into one buffer (no base vertex); gfx's
+  `load_sound_from_bytes` is still a future that the engine polls once (`audio.rs` `poll_now`),
+  which only the browser's asynchronous decoder needed.
 
 What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
-- Software renderers and the web game pay for the scene, accepted by the maintainer on 2026-12-06,
+- Software renderers pay for the scene, accepted by the maintainer on 2026-12-06,
   measured again on 2026-12-09 after the low-poly kit (release build, 1280 x 720, lavapipe in a
   container under Xvfb, three runs of the village square, 3D without shadows and smoothing as a
   software adapter starts): the square 37 to 48 ms a frame (0.38: 34 to 80; 0.39's first measuring:
@@ -2563,9 +2547,7 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   grade's. Since 2026-12-09 the report sends it under a span of its own first, `draw_submit` (the house on
   lavapipe in the debug build: `draw_grade` 11.4 to 11.7 ms before; after, `draw_submit` 10.9 to 14.9 ms and
   `draw_grade` 0.6 to 0.8 ms). The first frame on the
-  square takes 829 ms there (394 ms on the NVIDIA card). The web game on SwiftShader (headless Brave,
-  a 780 x 443 window): 112 to 227 ms a frame in the village (4 to 9 fps; 223 ms at 0.39's first
-  measuring), 285,564 triangles on entering, the CPU side 6 to 47 ms of it. The figures' triangles
+  square takes 829 ms there (394 ms on the NVIDIA card). The figures' triangles
   are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
   and their hair are what is left to lighten (ROADMAP, 0.40.0's *The weak spots that remain*).
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
@@ -2595,10 +2577,9 @@ leaves this list.
   adapter that may draw and skip them); exports for Windows and macOS from the Publishing page, an
   exported `.app` run on a Mac, the Windows message boxes (a refused project, a missing graphics
   driver), file dialogs, `create_project`'s paths and the CJK font search on Windows and macOS;
-- sound by ear, on the desktop or in a browser: every check ran muted or into a null device
+- sound by ear: every check ran muted or into a null device
   (loop regions, the animation stage's sounds, the game stopping with its Play tab are known from
   `status` counts);
-- the web game on a real graphics card (headless Brave on SwiftShader only);
 - torn-off windows with a real mouse across two monitors, under Wayland, on macOS or Windows
   (scripts drive one pointer in the main window; only testing by hand reaches these); a drag that
   begins in a torn-off window;

@@ -48,16 +48,6 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
   sounds, the Play tab's game stopping its sounds when the tab closes. Look for: no clicks at loop
   points, nothing cut off, nothing playing on after its tab or game is gone, the Options' volumes
   doing what they say.
-- [ ] **A browser:** the web export (CLAUDE.md, *Web game*) in a desktop Chrome and Firefox with sound.
-  Look for: the music starting after the first click or key (browsers forbid it before), the same
-  sounds as on the desktop, nothing stuttering while a map loads.
-
-## The web game on a real card
-
-- [ ] **WebGPU and WebGL on a graphics card:** the web export in Chrome and Firefox on a machine with
-  a card, at 1080p and full screen. Look for: the same picture as the desktop game, `fps=` in the
-  console's `status` near 60 in the village, no `[gfx]` errors in the console, a reload keeping the
-  save (`localStorage`).
 
 ## Windows of the editor
 

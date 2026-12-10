@@ -274,9 +274,14 @@ def headwear(head, kind):
         C = b.P[b.T].mean(1)
         z = b.tri_zone()
         tris = (z == mb.ZONES.index("head")) & (oval(C) > 0) & (C[:, 1] > nose[1] - .07 * H)
-        pieces.append(shell(head, tris, crown_lift(head, .014 * H, .01 * H), cloth, rim=F.rgb(F.CLOTH_DARK)))
-        pieces += G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .036 * H, zones=("head", "chest", "upper"), bridge_to="Spine", colour=cloth, hem=F.rgb(F.CLOTH_DARK), crotch_y=-1,
-                           step=.014 * H, folds=10, fold_amp=.05, thick=.006, lift_top=.016 * H, flare=.004)
+        # (the cloak's colour and feature, not the clothing's: a hood is not lost in a robe of its colour; its cape lies over the cloak's
+        # cape and over the plate's pauldrons, whatever is worn under it)
+        cl = F.rgb(F.CLOAK)
+        dark = tuple(int(c * .7) for c in cl)
+        pieces.append(shell(head, tris, crown_lift(head, .014 * H, .01 * H), cl, rim=dark))
+        _, over = G.cloak_pieces(head.src, head.female)
+        pieces += G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .016 * H, zones=("head", "chest", "upper"), bridge_to="Spine", colour=cl, hem=dark, crotch_y=-1,
+                          step=.014 * H, folds=10, fold_amp=.05, thick=.006, lift_top=.012 * H, flare=.004, around=over)
     elif kind == "straw_hat":
         c = np.array([0, head.top - .045 * H, head.cz])
         tris = head.region(.045, .055, .06)
@@ -313,6 +318,7 @@ def build_all(bid, body, out):
     defs = []
     for slot, style, name in jobs:
         head = Head(body.copy())
+        head.src, head.female = body, female
         pieces = {"hair": lambda: hair(head, style, female), "beard": lambda: beard(head, style), "headwear": lambda: headwear(head, style)}[slot]()
         P, T, J, W, C = G.merge(pieces)
         N = mb.vertex_normals(P, T)
@@ -326,7 +332,8 @@ def build_all(bid, body, out):
         if slot in ("hair", "beard"):
             d["features"] = [dict(name="hair", shades=[list(HAIR), list(HAIR_DARK)], colors=[list(x) for x in G.HAIRS])]
         else:
-            d["features"] = [dict(name="clothing", shades=[list(F.rgb(F.CLOTH))], colors=[list(x) for x in G.CLOTHS])] if style in ("hood", "wizard_hat") else []
+            d["features"] = ([G.cloak_feature()] if style == "hood" else
+                             [dict(name="clothing", shades=[list(F.rgb(F.CLOTH))], colors=[list(x) for x in G.CLOTHS])] if style == "wizard_hat" else [])
             d["part"]["hides"] = ["hair"]
         defs.append(d)
     return defs

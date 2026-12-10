@@ -1830,6 +1830,11 @@ def build_all(bid, body, out, full, palette, styles=None):
             Np = mb.unit(mb.vertex_normals(P, T[plate]))
             vs = np.unique(T[plate])
             Nor[vs] = Np[vs]
+        # (bare skin takes the body's smoothed normals: the outfit's coarse skin triangles, each vertex its own, showed as flat facets)
+        skin_v = np.unique(T[bare])
+        skin_v = skin_v[srcfull[skin_v] >= 0]
+        if len(skin_v):
+            Nor[skin_v] = mb.unit(smooth_normals(b)[srcfull[skin_v]])
         shade = baked_shade(P, T, b.P, b.height(), Nor)
         if True:
             # (every outfit textured: its plain colours' corners take the shade baked for them from their colour's ramp; the clothing
@@ -1882,15 +1887,17 @@ def glove_tris(b):
     return np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & (b.cuff(C) > 0)
 
 
-def cloak(bid, body, out):
-    """The cloak (the kit's `cloak` slot): a sheet over the back from the shoulders to the calves, a band round the neck's foot; plain
-    colours (the kit's cloak green). Returns its piece definition."""
-    import bodies as B
-    spec = B.BODIES[bid]
-    _, p = spec["ids"]
+_CLOAK = {}
+
+
+def cloak_pieces(body, female):
+    """The cloak's pieces on `body` (cached), and the points of what it is fitted round with its own: what a hood's cape lies over."""
+    key = (id(body), female)
+    if key in _CLOAK:
+        return _CLOAK[key]
     b = body.copy()
     H = b.height()
-    rows = {k: v * H for k, v in rows_of(spec["female"]).items()}
+    rows = {k: v * H for k, v in rows_of(female).items()}
     knee = b.joint("LeftLeg")[1]
     hem = knee + (b.joint("LeftFoot")[1] - knee) * .45
     cl, dark = F.rgb(F.CLOAK), tuple(int(c * .7) for c in F.rgb(F.CLOAK))
@@ -1898,9 +1905,9 @@ def cloak(bid, body, out):
     import meshfigures as MF
     sx = abs(b.joint("LeftArm")[0]) * 1.05
     arm_y = b.joint("LeftArm")[1] - .1 * H
-    around = []
+    around, cape_around = [], []
     for st in ("clothes", "leather_armor", "plate_armor"):
-        _, dressed, _ = dress(body, spec["female"], st, MF.head_tris, glove_tris)
+        _, dressed, _ = dress(body, female, st, MF.head_tris, glove_tris)
         Q = np.vstack([d[0] for d in dressed])
         # (nor the forearms and hands, which hang beside the hips)
         far = np.ones(len(Q), bool)
@@ -1909,16 +1916,42 @@ def cloak(bid, body, out):
             t = np.clip(((Q - a) @ (c - a)) / ((c - a) @ (c - a)), 0, 1)
             far &= np.linalg.norm(Q - (a + t[:, None] * (c - a)), axis=1) > .06 * H
         around.append(Q[((np.abs(Q[:, 0]) < sx) | (Q[:, 1] < arm_y - .12 * H)) & far])
+        # (the shoulder cape clears the shoulders whole: a pauldron's top included)
+        cape_around.append(Q[(Q[:, 1] > arm_y) & far])
     around = np.vstack(around)
+    cape_around = np.vstack([around] + cape_around)
     # (held at the shoulders, falling free behind in a few deep folds, with the cloth's thickness at its edges)
     pieces = sheet(b, rows["trap"] + .004 * H, hem, .025, sectors=[(68, 292)], zones=("pelvis", "thigh", "waist", "shin", "chest"), colour=cl, hem=dark,
                    hem_rows=0, crotch_y=rows["crotch"], bridge_to="Spine", folds=4, fold_amp=.06, thick=.008, lift_top=.012, around=around)
-    # (a short shoulder cape over it, open in front, gathered at the neck and falling in folds over the shoulders: no stiff ring)
-    pieces += sheet(b, rows["trap"] + .012 * H, rows["clav"] - .045 * H, .022, sectors=[(38, 322)], zones=("chest", "upper"), colour=cl, hem=dark, crotch_y=-1, bridge_to="Spine",
-                    step=.012 * H, folds=11, fold_amp=.05, thick=.006, lift_top=.01, flare=.004, around=around)
+    back = np.vstack([p[0] for p in pieces])
+    # (a short shoulder cape over it, open in front at the shoulders' fronts (its ends hang there, not laid on the chest), gathered at the
+    # neck and falling in folds over the shoulders: no stiff ring)
+    cape = sheet(b, rows["trap"] + .012 * H, rows["clav"] - .05 * H, .022, sectors=[(58, 302)], zones=("chest", "upper"), colour=cl, hem=dark, crotch_y=-1,
+                 bridge_to="Spine", step=.012 * H, folds=11, fold_amp=.05, thick=.006, lift_top=.01, flare=.004, around=np.r_[cape_around, back])
+    pieces += cape
+    over = np.r_[cape_around, back, np.vstack([p[0] for p in cape])]
+    _CLOAK[key] = (pieces, over)
+    return _CLOAK[key]
+
+
+def cloak(bid, body, out):
+    """The cloak (the kit's `cloak` slot): a sheet over the back from the shoulders to the calves, a short cape over the shoulders; plain
+    colours (the kit's cloak green), its colour the feature `cloak` (the hood's too). Returns its piece definition."""
+    import bodies as B
+    spec = B.BODIES[bid]
+    _, p = spec["ids"]
+    b = body.copy()
+    pieces, _ = cloak_pieces(body, spec["female"])
     P, T, J, W, C = merge(pieces)
     cols = list(dict.fromkeys(tuple(c) for c in C))
     name = f"{p}_cloak"
     n = mb.write_piece(f"{out}/models/{name}.glb", b, name, P, mb.vertex_normals(P, T), T, J, W, colours=cols, prim_of=np.array([cols.index(tuple(c)) for c in C]))
     print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
-    return dict(id=name, name=f"Cloak ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=[], part=dict(slot="cloak", style="cloak"))
+    return dict(id=name, name=f"Cloak ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=[cloak_feature()],
+                part=dict(slot="cloak", style="cloak"))
+
+
+def cloak_feature():
+    """The cloak's colour (the cloak's and the hood's): its own, so a hood is not the robe's colour under it."""
+    cl = F.rgb(F.CLOAK)
+    return dict(name="cloak", shades=[list(cl), [int(c * .7) for c in cl]], colors=[list(cl)] + [list(x) for x in CLOTHS])

@@ -230,12 +230,25 @@ next race is a new entry (and its two files), not new code. `meshfigures.py` (nu
   upper sleeves and thighs; armour further and stiffer), and is relaxed and clamped so it has no spikes. The skin under a garment is
   dropped (nothing of the body pokes through it in any pose); rims and rolled edges where thicknesses meet (cuffs, collars, a round
   neckline with its rim, hems). Skirts, tunic skirts, faulds and panels are sheets fitted round the dressed shell (`garments.sheet`): flared,
-  folded, with their thickness at the edges, a ragged hem for rags; a long skirt follows the thighs above the knees and the shins below
-  them, part of it between the legs with the hips, so a sitter's lap lies on the thighs. Pauldrons, a cuirass line, a tabard's yoke over
-  the shoulders, straps, belts, buckles, buttons, gloves. Every outfit is textured: the body's picture for the skin, the clothing colour a
+  folded, with their thickness at the edges, a ragged hem for rags. A sheet's weights below the crotch are first made by rules (the legs'
+  share by the side, the hips' share between the legs), then *fitted* (`fit_weights`): each point's blend of the hips, the legs and the
+  lower spine is the one whose skinned places come nearest to where cloth would lie in the two sit clips (`sit_targets`: the lap laid
+  along the thighs and resting on them and on what is worn under it, the cloth below the knees hanging from their fronts to the hem's
+  height, pushed out of the legs) and to the rules' own places in the walk (a long skirt swings as one tube), not far from the rules'
+  weights. The sit clips draw the knees together (`meshclips.knees_in`, `sit_knees` per body in `bodies.py`), and the legs under a long
+  skirt are not made but for a stretch above the hem. An apron's or a tabard's front panel is fitted the same over the lap; a tabard's back
+  panel hangs from the spine. A tabard's yoke over the shoulders, straps, belts, buckles, buttons, gloves; leather pauldrons.
+- **Plate** (`garments.plates`): mail (the outfit's shell, cut away where a plate always hides it) under plates of their own: breastplate
+  and backplate, gorget, pauldrons, rerebraces, couters, vambraces, cuisses, poleyns, greaves, plus lames of plate round the hips. Each
+  plate is the smoothed convex hull of what it covers (`limb_plate`, `torso_plate`: nothing of the body's relief), stands off it by
+  `PLATE_GAP`, has a bevelled rim in the darker metal with vertices of its own (`plate_piece`: sharp edges; `PlateColour` keeps the
+  plates' normals as wound) and rigid weights: a limb's plate to its bone, a cop half to each bone of its joint, a pauldron to its
+  shoulder's mean weights, the cuirass's rows to the torso's mean weights at their heights. The mail under a plate takes the plate's
+  weights (`plate_mail_weights`), so it never comes through it. Every outfit is textured: the body's picture for the skin, the clothing colour a
   masked feature over its swatch, and shade baked into the cloth (occlusion from 40 directions on a voxel grid, read as a place along the
-  swatch's ramp: folds, armpits and the cloth under a belt are darker). Plus a cloak, fitted round the dressed torsos of the roomy outfits
-  and the plate, with a short shoulder cape open in front.
+  swatch's ramp: folds, armpits and the cloth under a belt are darker). Bare skin keeps the body's smoothed normals. Plus a cloak (`cloak_pieces`), fitted round the
+  dressed torsos of the roomy outfits and the plate, with a short shoulder cape open at the shoulders' fronts that clears the pauldrons;
+  its colour is the feature `cloak`, which the hood shares (the hood's cape lies over the cloak's).
 - **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts
   (long hair, a long beard, a hood's cape) as sheets with thickness, locks or folds and an uneven end, standing over the clothes; hats as
   turned shapes.

@@ -32,6 +32,12 @@ own, both are released as 0.40.0.
   Skirts and robes lie on the lap when sitting; aprons, the tabard (joined over the shoulders) and the cloak (with folds and
   a shoulder cape) have thickness and curve round the body; long hair and the long beard have volume. An outfit is 4.5 to
   7.5 thousand triangles (was 10 to 24 thousand).
+- **Third pass on their clothes:** a sitter in a dress or robe draws the knees together; the lap lies on the thighs and the
+  cloth falls from the knees (the skirts' weights are fitted to the sitting clips and the walk), and a long skirt walks as one
+  tube. Aprons' and the tabard's panels lie on the lap. Plate armour is hard plates over mail (breastplate, backplate,
+  gorget, pauldrons, plates and cops on arms and legs, each rigid, with sharp edges), no longer a padded suit with the body's
+  muscles. The cloak's shoulder cape clears the pauldrons and is open at the shoulders; the hood takes the cloak's colour
+  (a colour of its own, `cloak`, not the clothing's) and its cape lies over the cloak's.
 - Felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark found in the clip;
   sitting plays the upright sit of the meshes' own set.
 - The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`); the

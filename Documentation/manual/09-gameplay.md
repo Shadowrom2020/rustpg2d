@@ -1851,7 +1851,10 @@ fade-out, and the screen stays black up to a second longer when that isn't done 
 black longer than half a second, a small **sign** fades in on the black: the name of the map being
 entered (its title, translated) and three dots lit in turn; it fades out with the black. The
 *Look & feel* page's **Sign on a long map change** turns it off or sets after how many seconds of
-black it shows (since 0.41).
+black it shows (since 0.41). The HUD (the portrait, the clock and date, the action bar, the
+buttons, the minimap) fades out with the screen and in again with the new map, so the black shows
+nothing but the sign, and the minimap never the map being left (since 0.41; a fade a script makes
+over the screen leaves the HUD as it is).
 
 ## Saving
 

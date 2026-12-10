@@ -345,6 +345,10 @@ own, both are released as 0.40.0.
   it. The settings' *Look & feel* page turns it off or sets the time (*Sign on a long map change*). In the debug
   runs above the black is shorter, so it showed in none of them. `status` says `loading_sign=`;
   `RUSTPG_ARRIVAL_HOLD=SECONDS` holds every map change's black that long (scripted runs).
+- **The HUD goes with a map change's black:** the portrait, the clock and date, the action bar, the buttons and the
+  minimap fade out with the screen and come back with the next map's fade-in; the black (with its sign) shows
+  nothing else, and the minimap never the map being left. Fades a script makes over the screen, cut-scenes and
+  `hide_ui()` are as before.
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
 - **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or

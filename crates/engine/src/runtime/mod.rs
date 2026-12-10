@@ -1371,6 +1371,37 @@ impl Game {
         self.assets.tile_size
     }
 
+    /// Whether the HUD is drawn under the fade's black this frame: while a map change fades out
+    /// and in (the black where the loading sign shows), so the HUD and its minimap fade with the
+    /// map they belong to. Not on the title screen, nor while a window of its own is open (the
+    /// inventory, the skills, a shop: they are drawn as before).
+    pub(super) fn hud_under_fade(&self) -> bool {
+        self.fade_cover() > 0.0 && !self.on_title() && self.no_window_open() && !self.inv.is_open() && !self.skills_open()
+    }
+
+    /// Whether none of the game's own windows that take the place of the inventory is open (the
+    /// companion window, crafting, a shop, the journal, choosing whom to heal, the order menu).
+    fn no_window_open(&self) -> bool {
+        !(self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.heal_picking() || self.order_menu_open())
+    }
+
+    /// The HUD: the portrait and bars, the companions' rows, the clock and date, the script's
+    /// HUD elements (the minimap among them), the timers (not while the interface is hidden),
+    /// and, under a map change's black, the action bar and the buttons too
+    /// ([`Game::hud_under_fade`]; else the inventory's drawing draws them).
+    fn draw_hud_layer(&self) {
+        if !self.ui_hidden {
+            self.draw_hud();
+            self.draw_companion_rows();
+            self.draw_clock();
+            self.draw_script_hud();
+            self.draw_timers();
+        }
+        if self.hud_under_fade() {
+            self.draw_bar_and_buttons();
+        }
+    }
+
     /// How black the fade makes the screen now (0..1).
     pub(super) fn fade_cover(&self) -> f32 {
         match &self.fade {
@@ -4937,6 +4968,11 @@ impl Game {
         self.draw_screen_tint();
         self.draw_screen_cover();
         let alpha = self.fade_cover();
+        // (The HUD goes under a map change's black, fading out and in with it.)
+        let under = self.hud_under_fade();
+        if under {
+            self.draw_hud_layer();
+        }
         if alpha > 0.0 {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0., 0., 0., alpha));
             self.draw_loading_sign(alpha);
@@ -4944,12 +4980,8 @@ impl Game {
         self.draw_hurt_flash();
         self.draw_blinded();
         if !self.on_title() {
-            if !self.ui_hidden {
-                self.draw_hud();
-                self.draw_companion_rows();
-                self.draw_clock();
-                self.draw_script_hud();
-                self.draw_timers();
+            if !under {
+                self.draw_hud_layer();
             }
             self.draw_fight_hud(&cam);
             // (Under the windows an event on the way opens: a merchant's shop.)

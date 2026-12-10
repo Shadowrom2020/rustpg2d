@@ -1328,7 +1328,12 @@ than `ProjectConfig::loading_sign.after` (0.5 s), the title of the map ahead (`G
 translated) and three dots lit in turn fade in over it (0.3 s), drawn through `skin` with the HUD's
 font, and fade out with the next map's fade-in; status `loading_sign=MAP:A`. `RUSTPG_ARRIVAL_HOLD`
 (`Game::hold_arrival`) keeps every change's black at least that long, for scripted pictures and
-`tests/play/loading_sign.rs` (fixed steps, no clock). Measured without a hold (debug, the runs of
+`tests/play/loading_sign.rs` (fixed steps, no clock). While a map change's fade covers the screen
+(`Game::hud_under_fade`: its cover above 0, no window of the game's own open) the HUD layer (the
+portrait and bars, the companions' rows, the clock, the script's HUD elements with the minimap, the
+timers, the action bar and the buttons: `Game::draw_hud_layer`) is drawn before the black instead of
+after it, so it fades out and in with the map; `the_hud_goes_with_the_black_of_a_map_change` reads
+the screen in the black. Measured without a hold (debug, the runs of
 *A map change's first second* in §8): the arrival is ready 60 to 160 ms after the black, so the
 sign showed in none of the 9 changes to the village and the forest; before those changes one of
 the 9 waited 518 ms and would have shown it.

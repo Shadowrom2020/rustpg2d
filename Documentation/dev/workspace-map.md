@@ -20,7 +20,7 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         (the 3D scene's pass, 0.39: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
-                        batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a float texture (BONES_WIDE, `vs_skin`);
+                        batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a storage buffer (`vs_skin`);
                         Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); only the engine's
                         render/scene3d.rs uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,

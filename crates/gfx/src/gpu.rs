@@ -115,6 +115,10 @@ pub fn lacks(adapter: &wgpu::Adapter) -> Option<String> {
     let mut missing: Vec<String> = Vec::new();
     let needed = wgpu::Limits::downlevel_defaults();
     needed.check_limits_with_fail_fn(&adapter.limits(), false, |name, want, has| missing.push(format!("{name} {want} (it has {has})")));
+    // (The scene's skinning reads the bones from a storage buffer in the vertex stage.)
+    if !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE) {
+        missing.push("storage buffers in vertex shaders".into());
+    }
     let i = adapter.get_info();
     (!missing.is_empty()).then(|| format!("the graphics driver ({}, {:?}) can't draw this: it lacks {}; a Vulkan, Metal or DirectX 12 driver is needed", i.name, i.backend, missing.join(", ")))
 }

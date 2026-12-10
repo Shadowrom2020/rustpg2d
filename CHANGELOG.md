@@ -26,9 +26,10 @@ own, both are released as 0.40.0.
   a texel a tile there, so its banks had no foam and showed dark steps), and is made on a thread beside the
   frames, only where there is water (in blocks; the Wilds' 34 MB, at most 48). A map change makes it during the
   fade-out with the rest; entering the Wilds no longer stops the game for a quarter of a second (the worst frame
-  went from 225 to 285 ms to none over 20 ms from the water; release and debug builds, three runs each), but
-  the screen stays black about half a second longer there (the field takes 0.8 to 1.2 s on a busy machine; the
-  arrival goes on after 1.25 s with a coarse field, replaced when the fine one is done). A decoration placed,
+  went from 225 to 285 ms to none over 20 ms from the water; release and debug builds, three runs each). On a
+  large map the arrival waits only for a coarse field (a few hundredths of a second) and shows the map with it,
+  as water of one depth without foam; the detailed one takes its place when it is done (0.6 to 0.8 s on the
+  Wilds), its shallows and foam fading in over 0.6 s. A decoration placed,
   moved or removed in the editor mends only the blocks round it, on the thread. Smaller maps look as before.
   `status` says `water_field=PX|coarse:PX|making|-`.
 - **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*

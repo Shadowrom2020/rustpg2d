@@ -2,8 +2,8 @@
 //! moved in the water, the ground painted never make it in the frame. Pinned without clocks: the
 //! frame that asks for a field it hasn't yet gets the last one of the map, its coarse one or none
 //! (never one made there), a decoration moved mends the same texture on the card, and a picture of
-//! a map waits for its field. The Wilds (4,096 cells a side) get a texel a cell, and are entered
-//! from another map without waiting for it.
+//! a map waits for its field. The Wilds (4,096 cells a side) get a texel a cell; entered from
+//! another map they show with their coarse field, the detailed one replacing it when it is done.
 
 use std::rc::Rc;
 
@@ -57,6 +57,7 @@ fn the_water_field_is_made_beside_the_frames() {
     renderer.water_finish("lake");
     let field = drawn(&mut renderer, &map, &db, &assets).expect("the lake's field");
     assert_eq!((field.px, field.size), (8.0, vec2(2048.0, 2048.0)), "a texel a cell");
+    assert_eq!(field.detail_from, f64::NEG_INFINITY, "waited for: its banks show at once");
     assert_eq!(renderer.water_said("lake"), "8");
     assert!(field.shown([vec2(3000.0, 3000.0), vec2(4000.0, 3000.0), vec2(4000.0, 4000.0), vec2(3000.0, 4000.0)]));
     assert!(!field.shown([vec2(100.0, 100.0), vec2(900.0, 100.0), vec2(900.0, 900.0), vec2(100.0, 900.0)]));
@@ -90,7 +91,24 @@ fn the_water_field_is_made_beside_the_frames() {
     let mut picture = GroundRenderer::new();
     picture.wait_for_water();
     let field = drawn(&mut picture, &map, &db, &assets).expect("the field, waited for");
-    assert_eq!(field.px, 8.0);
+    assert_eq!((field.px, field.detail_from), (8.0, f64::NEG_INFINITY), "a picture shows the detailed field whole");
+
+    // Drawn frame by frame (as a map entered is): the coarse field first, without its banks; the
+    // detailed one after it fades them in from when it arrived.
+    let mut frames = GroundRenderer::new();
+    let mut coarse = None;
+    let detailed = loop {
+        let f = drawn(&mut frames, &map, &db, &assets);
+        match f {
+            Some(f) if f.px == 8.0 => break f,
+            Some(f) => coarse = Some(f),
+            None => {}
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    let coarse = coarse.expect("a coarse field drawn meanwhile");
+    assert!(coarse.px > 8.0 && coarse.detail_from == f64::INFINITY, "the coarse field shows no banks");
+    assert!(detailed.detail_from.is_finite(), "the detailed one fades its banks in");
 }
 
 /// The status line's field.
@@ -107,17 +125,21 @@ fn the_wilds_have_a_texel_a_cell() {
     let tmp = Scratch::new("water_field");
     example_copy(&tmp.join("proj"));
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
-    let start = StartOptions { map: Some("wilds".into()), spawn: Some("camp".into()), title: false, dev: true, ..Default::default() };
+    let start = StartOptions { map: Some("harbour".into()), spawn: Some("arrive".into()), title: false, dev: true, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
-    // (Made beside the loading, waited for at its end.)
-    assert_eq!(field(&game, "water_field"), "8", "the Wilds' field when the game starts");
-    // To the harbour and back: entered while the field is made beside the fade (drawn coarse, or
-    // without one, until it is there), never made in a frame.
+    // (The first map's field: made beside the loading, waited for at its end.)
+    assert_eq!(field(&game, "water_field"), "8", "the harbour's field when the game starts");
+    // Into the Wilds: the map shows once its coarse field is there (the arrival doesn't wait for the
+    // detailed one), the detailed one replaces it when it is done; back to the harbour and into the
+    // Wilds again: their fields were kept.
+    game.console_command("teleport wilds camp");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "wilds"), "the Wilds are entered");
+    let now = field(&game, "water_field");
+    assert!(now.starts_with("coarse:") || now == "8", "the Wilds show with their coarse field at least: {now}");
+    assert!(until(&mut game, 2000, |g| field(g, "water_field") == "8"), "the Wilds' detailed field arrives: {}", field(&game, "water_field"));
     for (map, spawn) in [("harbour", "arrive"), ("wilds", "camp")] {
         game.console_command(&format!("teleport {map} {spawn}"));
         assert!(until(&mut game, 400, |g| field(g, "map") == map), "{map} is entered");
-        let now = field(&game, "water_field");
-        assert!(now == "8" || now.starts_with("coarse:") || now == "making" || now == "-", "{map}: {now}");
-        assert!(until(&mut game, 2000, |g| field(g, "water_field") == "8"), "{map}'s field arrives: {}", field(&game, "water_field"));
+        assert_eq!(field(&game, "water_field"), "8", "{map}'s field was kept");
     }
 }

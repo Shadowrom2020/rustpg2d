@@ -919,7 +919,9 @@ impl GroundRenderer {
             let made = match out {
                 Ok(WaterOut::Coarse(m)) => {
                     let _t = crate::perf::span("water_upload");
-                    job.coarse = Some(std::rc::Rc::new(super::water::Field::upload(&m)));
+                    let mut coarse = super::water::Field::upload(&m);
+                    coarse.detail_from = f64::INFINITY;
+                    job.coarse = Some(std::rc::Rc::new(coarse));
                     continue;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
@@ -928,7 +930,16 @@ impl GroundRenderer {
                 }
                 Ok(WaterOut::Done(m)) => {
                     let _t = crate::perf::span("water_upload");
-                    let field = m.as_ref().map(|m| std::rc::Rc::new(super::water::Field::upload(m)));
+                    // (After a coarse one that may have been drawn its banks fade in; waited for, as a
+                    // picture or the game's start waits, they show at once.)
+                    let after_coarse = job.coarse.is_some() && !blocking;
+                    let field = m.as_ref().map(|m| {
+                        let mut f = super::water::Field::upload(m);
+                        if after_coarse {
+                            f.detail_from = get_time();
+                        }
+                        std::rc::Rc::new(f)
+                    });
                     Some(Water { key: job.key.clone(), field, made: m.filter(|_| job.keep).map(Box::new) })
                 }
                 Ok(WaterOut::Mended(m, pages)) => {
@@ -983,10 +994,12 @@ impl GroundRenderer {
         }
     }
 
-    /// Whether the water field of map `name` is still being made.
-    pub fn water_pending(&mut self, name: &str) -> bool {
+    /// Whether something of the water field of map `name` can be drawn: no field is being made for
+    /// it, or the one being made sent its coarse field (a large map: the arrival shows it, and the
+    /// detailed field replaces it when it is done).
+    pub fn water_drawable(&mut self, name: &str) -> bool {
         self.poll_water(None);
-        self.water_jobs.iter().any(|j| j.key.map == name)
+        self.water_jobs.iter().filter(|j| j.key.map == name).all(|j| j.coarse.is_some())
     }
 
     /// Waits for the water field of map `name` being made (the start of a game).
@@ -1014,8 +1027,8 @@ impl GroundRenderer {
     }
 
     /// Starts making the water field of `map` ahead, on a thread (the map about to be entered: the
-    /// frame it is entered then only takes it, [`GroundRenderer::water_pending`] tells when it is
-    /// done), once its materials' atlas is on the card. True when one was started.
+    /// frame it is entered then only takes it, [`GroundRenderer::water_drawable`] tells when it
+    /// can be drawn), once its materials' atlas is on the card. True when one was started.
     pub fn prepare_water(&mut self, map: &Map, db: &Database, generation: u64) -> bool {
         let key = atlas_key(&map.materials, db, generation);
         let kinds = match (&self.built, &self.kinds) {

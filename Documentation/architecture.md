@@ -1323,6 +1323,15 @@ no keys, no windows opened, no time passing), and the frame drawn ahead puts the
 interface scale back as it found it (the editor's dialog preview draws into the same screen). Kept by `tests/play/first_frame.rs` (no clocks: the frames after the game is made and after
 a map change make no pipeline of their own, `gfx::scene::made_on_the_spot`; a map entered has its
 ground and models in view made before its first frame, `Game::ground_ready`, `models_ready`).
+**The loading sign** (0.41, `runtime/loadsign.rs`): when the black after the fade-out lasts longer
+than `ProjectConfig::loading_sign.after` (0.5 s), the title of the map ahead (`Game::map_title`,
+translated) and three dots lit in turn fade in over it (0.3 s), drawn through `skin` with the HUD's
+font, and fade out with the next map's fade-in; status `loading_sign=MAP:A`. `RUSTPG_ARRIVAL_HOLD`
+(`Game::hold_arrival`) keeps every change's black at least that long, for scripted pictures and
+`tests/play/loading_sign.rs` (fixed steps, no clock). Measured without a hold (debug, the runs of
+*A map change's first second* in §8): the arrival is ready 60 to 160 ms after the black, so the
+sign showed in none of the 9 changes to the village and the forest; before those changes one of
+the 9 waited 518 ms and would have shown it.
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
 `@lying:<item>` made from the item's mesh when it is first drawn, a live pose in the scene casting
 the sun's shadow, with a faint contact patch (`Assets::draw_item`, `draw_item_contact`, `item_rect`:

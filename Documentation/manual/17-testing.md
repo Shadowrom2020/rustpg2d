@@ -170,6 +170,7 @@ title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background)
 hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y[:hidden] …] (the HUD elements scripts set, plugins' as plugin/id; `:hidden` while its `hide_flag` is set)
 pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
+loading_sign=-|MAP:A (the sign on a long map change's black: the map it names and how much of it shows, 0..1, the black counted in; 0.41)
 timers=[name:seconds[+shown] …]
 input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`)
 texts={name: "value" …} (text variables)
@@ -284,7 +285,9 @@ measures ten seconds. `RUSTPG_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). `RUSTPG_OFFSCREEN=WxH`
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
-desktop can't open: `shot` works as usual; since 0.37). With
+desktop can't open: `shot` works as usual; since 0.37). `RUSTPG_ARRIVAL_HOLD=SECONDS` keeps the
+screen black at least that long in every map change (as if the next map took that long to make
+ready), so a scripted run shows the loading sign (`loading_sign=`; since 0.41). With
 `RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script

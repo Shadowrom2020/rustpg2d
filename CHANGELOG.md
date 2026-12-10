@@ -298,6 +298,11 @@ own, both are released as 0.40.0.
   given back beside the frame. Measured in a debug build, three runs each: the worst frame of the first second on
   the village after a map change took 29 to 75 ms and takes 9 to 12, on the forest 41 to 59 and 16 to 23; the
   arrival is ready 0.31 to 0.41 s after the fade began instead of 0.46 to 0.77 (the fade is 0.25 s).
+- **A sign on a long map change:** when the screen stays black more than half a second after the fade-out, the
+  name of the map being entered (translated) and three dots lit in turn fade in over the black, and fade out with
+  it. The settings' *Look & feel* page turns it off or sets the time (*Sign on a long map change*). In the debug
+  runs above the black is shorter, so it showed in none of them. `status` says `loading_sign=`;
+  `RUSTPG_ARRIVAL_HOLD=SECONDS` holds every map change's black that long (scripted runs).
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
 - **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or

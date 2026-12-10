@@ -43,6 +43,7 @@ mod hooks;
 mod races;
 mod needs;
 mod arrival;
+mod loadsign;
 mod paperdoll;
 mod npc_items;
 mod occupancy;
@@ -952,6 +953,10 @@ pub struct Game {
     /// The map entered in the last update lets go of the models the maps left behind in the next
     /// (`needs.rs`, `Game::let_go_of_left_maps`).
     let_go_due: bool,
+    /// How much of the sign on a long map change's black shows, 0..1 (`loadsign.rs`).
+    loading_sign: f32,
+    /// Seconds every map change's black lasts at least (`RUSTPG_ARRIVAL_HOLD`, [`Game::hold_arrival`]).
+    arrival_hold: f32,
     ui: Ui,
     pub debug: bool,
     pending_events: Vec<(GameEvent, Source)>,
@@ -1222,6 +1227,8 @@ impl Game {
             zones_inside: HashSet::new(),
             fade: Fade::In { t: FADE_TIME },
             let_go_due: false,
+            loading_sign: 0.0,
+            arrival_hold: Game::arrival_hold_from_env(),
             ui: Ui::default(),
             debug: false,
             pending_events: Vec::new(),
@@ -1323,15 +1330,18 @@ impl Game {
     /// meanwhile; the screen stays black a little longer when that isn't done at the black point
     /// (`arrival::ARRIVAL_WAIT`), then the map is changed.
     fn fade_out(&mut self, dt: f32) {
+        let hold = self.arrival_hold;
         let Fade::Out { t, .. } = &mut self.fade else { return };
         *t += dt;
-        let (black, late) = (*t >= FADE_TIME, *t >= FADE_TIME + arrival::ARRIVAL_WAIT);
+        // (A hold asked for keeps the black at least that long: `loadsign.rs`.)
+        let (black, held, late) = (*t >= FADE_TIME, *t < FADE_TIME + hold, *t >= FADE_TIME + arrival::ARRIVAL_WAIT.max(hold));
         // (A frame that made a step doesn't change the map too: the two would make one long frame.)
         let stepped = !self.arrival_ready() && !late;
         if stepped {
             self.prepare_arrival();
         }
-        if black && ((self.arrival_ready() && !stepped) || late) {
+        self.update_loading_sign(dt);
+        if black && !held && ((self.arrival_ready() && !stepped) || late) {
             if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
                 self.finish_transition(map, arrival);
             }
@@ -1352,7 +1362,7 @@ impl Game {
     }
 
     /// How black the fade makes the screen now (0..1).
-    fn fade_cover(&self) -> f32 {
+    pub(super) fn fade_cover(&self) -> f32 {
         match &self.fade {
             Fade::None => 0.0,
             Fade::Out { t, .. } => (t / FADE_TIME).min(1.0),
@@ -3082,6 +3092,7 @@ impl Game {
                 if *t <= 0.0 {
                     self.fade = Fade::None;
                 }
+                self.update_loading_sign(dt);
             }
         }
 
@@ -4911,6 +4922,7 @@ impl Game {
         let alpha = self.fade_cover();
         if alpha > 0.0 {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0., 0., 0., alpha));
+            self.draw_loading_sign(alpha);
         }
         self.draw_hurt_flash();
         self.draw_blinded();

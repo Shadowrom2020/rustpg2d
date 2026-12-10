@@ -1115,7 +1115,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   town's loading and frame times; the German translation complete; the manual's chapter on
   travel and the example's tour updated.
 
-- [ ] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`
+- [~] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`, `feature/interiors-2`
 
   **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
   draw them complete with 4 walls (not obscuring the characters) and look into interior

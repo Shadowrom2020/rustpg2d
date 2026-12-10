@@ -493,6 +493,26 @@ pub fn drag_rect(a: Vec2, b: Vec2, ts: f32) -> Rect {
     Rect::new(x0, y0, (x1 - x0).max(ts), (y1 - y0).max(ts))
 }
 
+/// The door word of [`Workspace::build_room_with`] for a room closed on all four sides (an upper
+/// floor's, a cellar's: reached by a stair).
+pub const NO_DOOR: &str = "none";
+
+/// The wall piece (scenery, a wall: [`is_wall`]) whose footprint holds point `at`.
+pub fn wall_piece_at(map: &Map, db: &Database, at: Vec2) -> Option<usize> {
+    map.decor.iter().position(|d| map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(|p| is_wall(p) && decor_rect(p, d).contains(at)))
+}
+
+/// Wall piece `i` of `map`'s scenery becomes door `door` (a placed prop, so it opens in play),
+/// turned as the piece was. Returns its uid.
+pub fn door_into_piece(map: &mut Map, i: usize, door: &PropDef) -> u32 {
+    let old = map.decor.remove(i);
+    let uid = map.alloc_uid();
+    let mut e = EntityInstance::new(uid, EntityKind::Prop, &door.id, old.x as f32, old.y as f32);
+    e.facing = rustpg_engine::decor::turn_facing(old.turn());
+    map.entities.push(e);
+    uid
+}
+
 /// The tiles of rectangle `r` (world pixels).
 pub fn tiles_in(r: Rect, ts: f32) -> BTreeSet<(i32, i32)> {
     let (x0, y0) = ((r.x / ts).round() as i32, (r.y / ts).round() as i32);
@@ -676,7 +696,16 @@ impl Workspace {
 
     /// A wall of prop `wall` through wall points `points`, as one step. Returns the pieces built.
     pub fn build_walls(&mut self, wall: &str, points: &[(i32, i32)]) -> Result<usize, String> {
+        self.build_walls_with_door(wall, points, "")
+    }
+
+    /// [`Self::build_walls`] with door prop `door` ("" = none) put into the middle piece of the
+    /// new wall: a wall between two rooms with its door, as one step.
+    pub fn build_walls_with_door(&mut self, wall: &str, points: &[(i32, i32)], door: &str) -> Result<usize, String> {
         let p = self.wall_prop(wall)?;
+        if !door.is_empty() && self.project.db.prop(door).is_none_or(|d| !d.door) {
+            return Err(format!("\"{door}\" is no door"));
+        }
         let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
         let mut n = 0;
         if let [one] = points {
@@ -685,8 +714,38 @@ impl Workspace {
         for w in points.windows(2) {
             n += self.wall_to(wall, w[0], w[1]);
         }
-        self.commit_map(*snap, &format!("Build {} of {}", crate::words::count_of(n, "piece"), self.def_label(EntityKind::Prop, &p.id)));
+        let with = if door.is_empty() { None } else { self.door_in_new_wall(snap.decor(), door) };
+        let what = format!("{} of {}", crate::words::count_of(n, "piece"), self.def_label(EntityKind::Prop, &p.id));
+        self.commit_map(*snap, &if with.is_some() { format!("Build {what} with a door") } else { format!("Build {what}") });
         Ok(n)
+    }
+
+    /// The wall pieces added since the scenery was `before` (a wall just built): the middle one
+    /// (along the wall) becomes door prop `door`. No step by itself; returns the door's uid.
+    pub fn door_in_new_wall(&mut self, before: &[Decor], door: &str) -> Option<u32> {
+        let d = self.project.db.prop(door).filter(|d| d.door)?.clone();
+        let doc = self.doc.as_mut()?;
+        let mut was: std::collections::HashMap<Decor, i32> = std::collections::HashMap::new();
+        for x in before {
+            *was.entry(*x).or_default() += 1;
+        }
+        let mut added: Vec<usize> = Vec::new();
+        for (i, x) in doc.map.decor.iter().enumerate() {
+            match was.get_mut(x) {
+                Some(n) if *n > 0 => *n -= 1,
+                _ => {
+                    if doc.map.decor_defs.get(x.def as usize).and_then(|id| self.project.db.prop(id)).is_some_and(is_wall) {
+                        added.push(i);
+                    }
+                }
+            }
+        }
+        if added.is_empty() {
+            return None;
+        }
+        added.sort_by_key(|&i| (doc.map.decor[i].x, doc.map.decor[i].y));
+        let i = added[added.len() / 2];
+        Some(door_into_piece(&mut doc.map, i, &d))
     }
 
     /// Takes the wall piece the pointer shows away.
@@ -708,8 +767,24 @@ impl Workspace {
     /// west) or, `all_sides`, on all four with a doorway in the south wall, and with `roof` (a
     /// building whose look it takes, and its kind) a roof over it.
     pub fn build_room(&mut self, r: Rect, wall: &str, floor: &str, all_sides: bool, roof: Option<(&str, RoofKind)>) -> Result<String, String> {
+        self.build_room_with(r, wall, floor, all_sides, roof, "", "")
+    }
+
+    /// [`Self::build_room`] with, on all four sides of thin walls, door prop `door` in the
+    /// middle of the south wall instead of the doorway ("" = the doorway; [`NO_DOOR`] = the wall
+    /// closed), and window `window` (a prop that hangs on walls; "" = none) on the north and west
+    /// walls where they face outside (no room beyond them): one in every three pieces.
+    pub fn build_room_with(&mut self, r: Rect, wall: &str, floor: &str, all_sides: bool, roof: Option<(&str, RoofKind)>, door: &str, window: &str) -> Result<String, String> {
         let ts = self.ts();
         let wall_def = if wall.is_empty() { None } else { Some(self.wall_prop(wall)?) };
+        let door_def = match door {
+            "" | NO_DOOR => None,
+            d => Some(self.project.db.prop(d).filter(|p| p.door).cloned().ok_or_else(|| format!("\"{d}\" is no door"))?),
+        };
+        let window_def = match window {
+            "" => None,
+            w => Some(self.project.db.prop(w).filter(|p| hangs_on_wall(p)).cloned().ok_or_else(|| format!("\"{w}\" is no window that hangs on walls"))?),
+        };
         if roof.is_some_and(|(style, _)| self.build_style(style).is_none()) {
             return Err("this project has no building whose roof to copy: pick one under the Build tool's Roofed like (the asset library's houses are offered there), or make a prop with a Building shape".into());
         }
@@ -733,15 +808,56 @@ impl Workspace {
                 n += wall_run(&mut doc.map, p, vec2(l, t), vec2(rt, t), false, ts).len();
                 n += wall_run(&mut doc.map, p, vec2(l, t), vec2(l, bt), false, ts).len();
                 if all_sides {
-                    // The south wall with a doorway in its middle.
-                    let door = ((r.w / ts / 2.0).floor() * ts) + l;
-                    if door > l {
-                        n += wall_run(&mut doc.map, p, vec2(l, bt), vec2(door, bt), true, ts).len();
-                    }
-                    if door + ts < rt {
-                        n += wall_run(&mut doc.map, p, vec2(door + ts, bt), vec2(rt, bt), true, ts).len();
+                    // The south wall with a doorway in its middle (or a door in it, or closed).
+                    let gap = ((r.w / ts / 2.0).floor() * ts) + l;
+                    if door_def.is_some() || door == NO_DOOR {
+                        n += wall_run(&mut doc.map, p, vec2(l, bt), vec2(rt, bt), true, ts).len();
+                    } else {
+                        if gap > l {
+                            n += wall_run(&mut doc.map, p, vec2(l, bt), vec2(gap, bt), true, ts).len();
+                        }
+                        if gap + ts < rt {
+                            n += wall_run(&mut doc.map, p, vec2(gap + ts, bt), vec2(rt, bt), true, ts).len();
+                        }
                     }
                     n += wall_run(&mut doc.map, p, vec2(rt, t), vec2(rt, bt), true, ts).len();
+                    if let Some(d) = &door_def {
+                        if let Some(i) = wall_piece_at(&doc.map, &self.project.db, vec2(gap + ts / 2.0, bt + 4.0)) {
+                            door_into_piece(&mut doc.map, i, d);
+                        }
+                    }
+                    // Windows on the far walls where nothing but the outside lies beyond them.
+                    if let Some(w) = &window_def {
+                        let rooms = rustpg_engine::rooms::Rooms::of(&doc.map, &self.project.db);
+                        let along = |len: f32| -> Vec<i32> {
+                            let k = (len / ts).round() as i32;
+                            if k <= 2 { vec![k / 2] } else { (0..k).filter(|i| i % 3 == 1).collect() }
+                        };
+                        let mut hung = Vec::new();
+                        for i in along(r.w) {
+                            let x = l + (i as f32 + 0.5) * ts;
+                            if rooms.at(vec2(x, t - 24.0)).is_none() {
+                                hung.extend(wall_piece_at(&doc.map, &self.project.db, vec2(x, t - 4.0)).map(|k| (k, false)));
+                            }
+                        }
+                        for i in along(r.h) {
+                            let y = t + (i as f32 + 0.5) * ts;
+                            if rooms.at(vec2(l - 24.0, y)).is_none() {
+                                hung.extend(wall_piece_at(&doc.map, &self.project.db, vec2(l - 4.0, y)).map(|k| (k, true)));
+                            }
+                        }
+                        let slot = doc.map.decor_slot(&w.id);
+                        for (k, north_south) in hung {
+                            let piece = doc.map.decor[k];
+                            let Some(pd) = doc.map.decor_defs.get(piece.def as usize).and_then(|id| self.project.db.prop(id)) else { continue };
+                            let (feet, turn) = mount_on(w, decor_rect(pd, &piece), north_south);
+                            let mut d = Decor { def: slot, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: false, state: 0, layer: DecorLayer::Sorted };
+                            d.set_turn(turn);
+                            if !doc.map.decor.contains(&d) {
+                                doc.map.decor.push(d);
+                            }
+                        }
+                    }
                 }
             }
             Some(p) => {
@@ -1309,6 +1425,127 @@ impl Workspace {
         self.commit_map(*snap, &label);
         self.begin_unnamed(&label);
         Ok(format!("Took a door or window out of '{id}'"))
+    }
+}
+
+impl Workspace {
+    /// A level added to the building of the open map (an interior): a new map `name` ("" =
+    /// `<map>_upper` going `up`, else `<map>_cellar`) as big, lit, coloured and with the same music,
+    /// with one room on the outline of this map's rooms (their walls' look, the floor under the
+    /// stair, closed on all four sides; `window`, a prop that hangs on walls, on its outer walls
+    /// going up, "" = none), joined to this map by a stair at tile `at` (a room's floor): going up,
+    /// *Stairs up* rising north of the tile with its foot on it here and *Stairs down* above it
+    /// there; going down, *Stairs down* in the floor here and *Stairs up* there. On each map a
+    /// portal on the stair's tile leads to a spawn beside the other one's (`to_<map>`,
+    /// `from_<map>`). The new map's file is written at once (as a new map), this map's change is one
+    /// step; the map stays open. Says what was made.
+    pub fn add_level(&mut self, at: (i32, i32), up: bool, name: &str, window: &str) -> Result<String, String> {
+        use rustpg_engine::map::{Zone, ZoneKind};
+        use rustpg_engine::refactor::RefKind;
+        let ts = self.ts();
+        let Some(doc) = self.doc.as_ref() else { return Err("no map is open".into()) };
+        let here = doc.map.name.clone();
+        if crate::structdoc::is_scratch(&here) {
+            return Err("a structure has no levels: build them on a map".into());
+        }
+        let db = &self.project.db;
+        let rooms = rustpg_engine::rooms::Rooms::of(&doc.map, db);
+        let Some(room) = rooms.tile(at.0, at.1) else { return Err("click the floor of a room: the stair goes there (a room is closed by walls on all sides)".into()) };
+        let (x, y) = at;
+        if up && (rooms.tile(x, y - 1) != Some(room) || rooms.tile(x, y - 2) != Some(room)) {
+            return Err("the stair up rises to the north: the two tiles north of the one clicked must be the same room's floor".into());
+        }
+        let free_south = rooms.tile(x, y + 1) == Some(room);
+        if !free_south {
+            return Err("the tile south of the stair must be the room's floor too (where one arrives from the other level)".into());
+        }
+        // The building's outline: the box round all its rooms.
+        let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+        for r in 1..=rooms.count {
+            for (ry, rx, n) in rooms.runs(r) {
+                x0 = x0.min(rx as i32);
+                x1 = x1.max((rx + n) as i32 - 1);
+                y0 = y0.min(ry as i32);
+                y1 = y1.max(ry as i32);
+            }
+        }
+        // Its walls' look (the thin wall it uses most), its floor under the stair, the void round it.
+        let mut uses: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for d in &doc.map.decor {
+            if let Some(p) = doc.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).filter(|p| is_wall(p) && thin(p) && !p.id.ends_with("_side")) {
+                *uses.entry(p.id.as_str()).or_default() += 1;
+            }
+        }
+        let wall = uses.iter().max_by_key(|(_, n)| **n).map(|(id, _)| id.to_string()).or_else(|| db.props.iter().find(|p| is_wall(p) && thin(p)).map(|p| p.id.clone())).unwrap_or_default();
+        let cell = |tx: i32, ty: i32| doc.map.material_of(doc.map.ground.get(tx * 4 + 2, ty * 4 + 2)).map(String::from);
+        let floor = cell(x, y).unwrap_or_default();
+        let void = cell(0, 0);
+        let (w, h, lighting, background, music) = (doc.map.width, doc.map.height, doc.map.lighting, doc.map.background, doc.map.music.clone());
+        let new_name = if name.trim().is_empty() {
+            let base = format!("{here}_{}", if up { "upper" } else { "cellar" });
+            rustpg_engine::refactor::unique_id(&base, |c| self.maps.iter().any(|m| m == c))
+        } else {
+            name.trim().to_string()
+        };
+        if !crate::rename::valid_name(&new_name) {
+            return Err("map names use letters, digits, '_' and '-'".into());
+        }
+        if self.maps.iter().any(|m| *m == new_name) {
+            return Err(format!("a map named \"{new_name}\" exists"));
+        }
+        if !up && y - 2 < y0 {
+            return Err("the stair up from the level below rises north of the tile: pick a tile at least two rows from the building's north wall".into());
+        }
+        // The stairs: the project's, else the asset library's.
+        for id in ["stairs_up", "stairs_down"] {
+            if self.project.db.prop(id).is_none() {
+                self.bring_from_library(RefKind::Prop, id, &format!("Took {id} from the asset library"))?;
+                if self.project.db.prop(id).is_none() {
+                    return Err(format!("this project has no {id} and the asset library has none to take"));
+                }
+            }
+        }
+        // Here: the stair, its portal and the spawn beside it.
+        let Some(snap) = self.snap_map() else { return Err("no map is open".into()) };
+        let (here_stair, there_stair) = if up { ("stairs_up", "stairs_down") } else { ("stairs_down", "stairs_up") };
+        let stair_at = |stair: &str, x: i32, y: i32| if stair == "stairs_up" { vec2((x as f32 + 0.5) * ts, y as f32 * ts) } else { vec2((x as f32 + 0.5) * ts, (y + 1) as f32 * ts) };
+        let Some(doc) = self.doc.as_mut() else { return Err("no map is open".into()) };
+        let to_there = crate::mapops::unique_zone_name(&doc.map, &format!("to_{new_name}"));
+        let from_there = rustpg_engine::refactor::unique_id(&format!("from_{new_name}"), |c| doc.map.zones.iter().any(|z| z.name == c) || c == to_there);
+        let feet = stair_at(here_stair, x, y);
+        let uid = doc.map.alloc_uid();
+        doc.map.entities.push(EntityInstance::new(uid, EntityKind::Prop, here_stair, feet.x, feet.y));
+        let (to_here, from_here) = (format!("to_{here}"), format!("from_{here}"));
+        let uid = doc.map.alloc_uid();
+        doc.map.zones.push(Zone { uid, name: to_there.clone(), x: x as u32, y: y as u32, w: 1, h: 1, kind: ZoneKind::Portal { target_map: new_name.clone(), target_spawn: from_here.clone(), by_door: false }, triggers: Vec::new(), loot: None, shape: Default::default() });
+        let uid = doc.map.alloc_uid();
+        doc.map.zones.push(Zone { uid, name: from_there.clone(), x: x as u32, y: (y + 1) as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
+        self.commit_map(*snap, &format!("Add the level {new_name} with a stair"));
+        self.history_frame(None);
+        // There: the new map with its room.
+        self.create_map(&new_name, w, h, void.as_deref())?;
+        if let Some(doc) = self.doc.as_mut().filter(|d| d.map.name == new_name) {
+            doc.map.lighting = lighting;
+            doc.map.background = background;
+            doc.map.music = music;
+        }
+        let outline = Rect::new(x0 as f32 * ts, y0 as f32 * ts, (x1 - x0 + 1) as f32 * ts, (y1 - y0 + 1) as f32 * ts);
+        let built = self.build_room_with(outline, &wall, &floor, true, None, NO_DOOR, if up { window } else { "" });
+        if let Some(doc) = self.doc.as_mut().filter(|d| d.map.name == new_name) {
+            let (sx, sy) = if up { (x, y - 1) } else { (x, y) };
+            let feet = stair_at(there_stair, sx, sy);
+            let uid = doc.map.alloc_uid();
+            doc.map.entities.push(EntityInstance::new(uid, EntityKind::Prop, there_stair, feet.x, feet.y));
+            let uid = doc.map.alloc_uid();
+            doc.map.zones.push(Zone { uid, name: to_here.clone(), x: sx as u32, y: sy as u32, w: 1, h: 1, kind: ZoneKind::Portal { target_map: here.clone(), target_spawn: from_there.clone(), by_door: false }, triggers: Vec::new(), loot: None, shape: Default::default() });
+            let uid = doc.map.alloc_uid();
+            doc.map.zones.push(Zone { uid, name: from_here.clone(), x: sx as u32, y: (sy + 1) as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
+        }
+        self.save_map();
+        self.open_map(&here);
+        self.stale = true;
+        let room = built.map(|s| format!(" ({})", s.to_lowercase())).unwrap_or_default();
+        Ok(format!("Made the level {new_name}{room}: a stair {} at tile {x}, {y}, joined by the portals {to_there} and {to_here}", if up { "up" } else { "down" }))
     }
 }
 

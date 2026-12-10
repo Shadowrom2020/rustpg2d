@@ -131,6 +131,7 @@ pub const NOT_FOR_AGENTS: &[(&str, &str)] = &[
     ("map.cut", "agents move regions as structures: capture_structure, clear_region, place_structure"),
     ("map.walls", "the Build tool's; agents place lines of wall props with place_objects"),
     ("map.room", "the Build tool's; agents use place_objects, paint_ground and building props (upsert_def)"),
+    ("map.level", "the Build tool's; agents make the map with create_map and join it with place_entity (the stairs) and add_zone (a portal and a spawn on each side)"),
     ("map.house", "the Build tool's; agents make a building prop with upsert_def and place it"),
     ("map.roof", "the Build tool's; agents make a building prop with upsert_def and place it"),
     ("map.opening", "the Build tool's; a building's openings are fields of its prop (upsert_def)"),

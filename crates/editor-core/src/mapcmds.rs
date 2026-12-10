@@ -653,20 +653,32 @@ fn roof_kind(w: Option<&String>) -> Result<rustpg_engine::defs::RoofKind, String
     }
 }
 
+/// The words `NAME VALUE` (`door room_door`) taken out of `a`: the value, and the rest.
+fn named(a: &[String], name: &str) -> (Option<String>, Vec<String>) {
+    match a.iter().position(|w| w == name) {
+        Some(k) => (a.get(k + 1).cloned(), a.iter().enumerate().filter(|(i, _)| *i != k && *i != k + 1).map(|(_, w)| w.clone()).collect()),
+        None => (None, a.to_vec()),
+    }
+}
+
 pub(crate) fn walls(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
-    let wall = word(a, 0, "wall")?.to_string();
-    let points: Vec<(i32, i32)> = (1..a.len()).step_by(2).map(|k| tile(a, k)).collect::<Result<_, _>>()?;
+    let (door, a) = named(a, "door");
+    let wall = word(&a, 0, "wall")?.to_string();
+    let points: Vec<(i32, i32)> = (1..a.len()).step_by(2).map(|k| tile(&a, k)).collect::<Result<_, _>>()?;
     if points.is_empty() {
         return Err("where? wall points X Y X Y…".into());
     }
     ws.unname();
-    let n = ws.build_walls(&wall, &points)?;
-    Ok(format!("Built {}", crate::words::count_of(n, "wall piece")))
+    let n = ws.build_walls_with_door(&wall, &points, door.as_deref().unwrap_or(""))?;
+    Ok(format!("Built {}{}", crate::words::count_of(n, "wall piece"), if door.is_some() { " with a door in the middle" } else { "" }))
 }
 
 pub(crate) fn room(ws: &mut Workspace, a: &[String]) -> Out {
     map_name(ws)?;
+    let (door, a) = named(a, "door");
+    let (window, a) = named(&a, "window");
+    let a = &a[..];
     let r = rect(ws, a, 0)?;
     let (wall, floor) = (word(a, 4, "wall (- for none)")?.to_string(), word(a, 5, "floor (- for none)")?.to_string());
     let rest = &a[6.min(a.len())..];
@@ -679,8 +691,25 @@ pub(crate) fn room(ws: &mut Workspace, a: &[String]) -> Out {
         ws.unname();
         return ws.build_round_room(r, or_none(&wall), or_none(&floor));
     }
+    if (door.is_some() || window.is_some()) && !all {
+        return Err("a door and windows go into a room with walls on all four sides: add the word all".into());
+    }
     ws.unname();
-    ws.build_room(r, or_none(&wall), or_none(&floor), all, roof.as_deref().map(|s| (s, rustpg_engine::defs::RoofKind::Gable)))
+    ws.build_room_with(r, or_none(&wall), or_none(&floor), all, roof.as_deref().map(|s| (s, rustpg_engine::defs::RoofKind::Gable)), door.as_deref().unwrap_or(""), window.as_deref().unwrap_or(""))
+}
+
+pub(crate) fn level(ws: &mut Workspace, a: &[String]) -> Out {
+    map_name(ws)?;
+    let (window, a) = named(a, "window");
+    let at: (i32, i32) = tile(&a, 0)?;
+    let up = match word(&a, 2, "up or down")? {
+        "up" => true,
+        "down" => false,
+        o => return Err(format!("{o}: up or down")),
+    };
+    let name = a.get(3).cloned().unwrap_or_default();
+    ws.unname();
+    ws.add_level(at, up, &name, window.as_deref().unwrap_or(""))
 }
 
 pub(crate) fn house(ws: &mut Workspace, a: &[String]) -> Out {

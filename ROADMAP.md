@@ -1397,6 +1397,20 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   **Done (2026-12-10).** All of the above; `Cargo.lock` has 20 crates fewer. **Breaking:** games can
   no longer be exported for the browser; the desktop downloads go to itch.io instead.
 
+- [x] Graphics without the browser's limits — `feature/graphics-limits`
+
+  **Decided (the user, 2026-12-10).** Lift what the web game held back on the desktop ("do them all"),
+  each where it is a clear win and safe on Vulkan, Metal and DirectX 12; Rust changes approved.
+
+  **Done (2026-12-10).** The device asks for `Limits::downlevel_defaults` (the game, the headless path
+  and the editor's eframe device alike; an adapter that lacks it is refused with what it lacks), and
+  the figures' bones are a storage buffer instead of a float texture (simpler; pictures and frame times
+  the same). Kept, with the reasons in `Documentation/architecture.md` §8 *Known gaps*: the water's
+  field at 1,024 texels a side (a finer one on the Wilds shows foam on its banks but takes 1.4 s to
+  8 s to make on the main thread: it needs to be made on a thread and only where there is water), the
+  eight extras (all used, no map needs more), the ground without texture arrays (no seam to mend).
+  **Breaking:** a driver without storage buffers in the vertex stage is refused.
+
 ## 0.42.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

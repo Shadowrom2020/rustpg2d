@@ -373,6 +373,12 @@ own, both are released as 0.40.0.
   (`publish web`), the web runner (`rustpg-game.wasm` and its page), `cargo xtask-web`, the `export_web` example,
   the game's loading screen and `?autoplay=` / `localStorage` of the browser, and CI's web checks. Games for
   itch.io are uploaded as the desktop downloads. The workspace has 20 crates fewer in `Cargo.lock`.
+- **The browser's limits lifted where it pays:** the game and the editor ask the graphics card for what every
+  Vulkan, Metal and DirectX 12 driver offers instead of WebGL 2's least (storage buffers among it), and the
+  figures' bones reach the card in a storage buffer instead of a texture. Nothing looks different and frame times
+  stayed the same; a card that lacks something is refused with a sentence that names it, and `RUSTPG_GFX_INFO=1`
+  prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) keeps its
+  coarser field: a finer one costs seconds each time it is made (`Documentation/architecture.md` §8).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game and the editor's map view draw
@@ -1006,6 +1012,9 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
+- **Graphics cards:** the game and the editor need a driver that offers wgpu's downlevel limits with storage
+  buffers in the vertex stage (any Vulkan, Metal or DirectX 12 driver; an OpenGL-only driver that lacks them is
+  refused with what it lacks). WebGL 2's least was enough before.
 - **No export for the browser:** games can no longer be exported as a web game (the Publishing page's *Web*, `publish
   web`, `cargo xtask-web` and the `export_web` example are gone); creators use the desktop exports instead (the Linux
   folder, AppImage and Flatpak, the Windows zip, the macOS app), on itch.io as downloads.

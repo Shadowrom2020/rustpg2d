@@ -97,19 +97,52 @@ pub fn software_allowed() -> bool {
     std::env::var("RUSTPG_ALLOW_SOFTWARE").is_ok_and(|v| v != "0" && !v.is_empty())
 }
 
-/// What the device must be able to do: WebGL2's downlevel limits (kept from the web game), which every backend meets.
+/// What the engine needs of a device: wgpu's downlevel limits (what every Vulkan, Metal and DirectX 12
+/// driver offers: storage buffers among them, which the scene's bones are read from), with the largest
+/// textures the adapter has. The editor asks eframe for the same device (`studio/src/main.rs`).
 pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some("gfx device"),
         required_features: wgpu::Features::empty(),
-        required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
+        required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
         ..Default::default()
     }
 }
 
+/// What `adapter` lacks of what the engine needs ([`device_descriptor`]), said for a player; None
+/// when it has it all.
+pub fn lacks(adapter: &wgpu::Adapter) -> Option<String> {
+    let mut missing: Vec<String> = Vec::new();
+    let needed = wgpu::Limits::downlevel_defaults();
+    needed.check_limits_with_fail_fn(&adapter.limits(), false, |name, want, has| missing.push(format!("{name} {want} (it has {has})")));
+    // (The scene's skinning reads the bones from a storage buffer in the vertex stage.)
+    if !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE) {
+        missing.push("storage buffers in vertex shaders".into());
+    }
+    let i = adapter.get_info();
+    (!missing.is_empty()).then(|| format!("the graphics driver ({}, {:?}) can't draw this: it lacks {}; a Vulkan, Metal or DirectX 12 driver is needed", i.name, i.backend, missing.join(", ")))
+}
+
+/// The device's limits that the engine leans on, in a line (`RUSTPG_GFX_INFO=1`).
+pub fn limits_said(device: &wgpu::Device) -> String {
+    let l = device.limits();
+    format!(
+        "device limits: texture side {}, sampled textures a stage {}, storage buffers a stage {} ({} bytes a binding), uniform binding {} bytes, bind groups {}",
+        l.max_texture_dimension_2d, l.max_sampled_textures_per_shader_stage, l.max_storage_buffers_per_shader_stage, l.max_storage_buffer_binding_size, l.max_uniform_buffer_binding_size, l.max_bind_groups
+    )
+}
+
 /// Picks the adapter for `surface` (or any, without one). A software adapter is an error unless
-/// [`software_allowed`].
+/// [`software_allowed`], and so is one that [`lacks`] what the engine needs.
 pub async fn adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<wgpu::Adapter, Error> {
+    let a = any_adapter(instance, surface).await?;
+    match lacks(&a) {
+        Some(why) => Err(Error::Gpu(why)),
+        None => Ok(a),
+    }
+}
+
+async fn any_adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'_>>) -> Result<wgpu::Adapter, Error> {
     let real = instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, force_fallback_adapter: false, compatible_surface: surface, apply_limit_buckets: false }).await;
     let is_cpu = |a: &wgpu::Adapter| a.get_info().device_type == wgpu::DeviceType::Cpu;
     match real {
@@ -138,6 +171,11 @@ pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, 
     pollster::block_on(async {
         let adapter = adapter(&instance, None).await?;
         let (device, queue) = adapter.request_device(&device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;
+        if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
+            let i = adapter.get_info();
+            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); off screen", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+            eprintln!("[gfx] {}", limits_said(&device));
+        }
         Ok((instance, adapter, device, queue))
     })
 }

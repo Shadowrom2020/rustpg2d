@@ -2006,7 +2006,7 @@ fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size
     }
 }
 
-/// A bone into the bones' texels: its matrix's first three rows.
+/// A bone into the frame's bones: its matrix's first three rows.
 fn push_bone(out: &mut Vec<[f32; 4]>, m: &Mat4) {
     let c = m.to_cols_array_2d();
     for r in 0..3 {
@@ -2060,7 +2060,7 @@ pub fn drawn_figure(anchor: Vec2) -> Option<((Vec3, Vec3), bool)> {
     })
 }
 
-/// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
+/// What [`figures`] gives the frame: the bones' rows, the hit flashes' groups (drawn last) and
 /// each figure's box (its corners, its number in the depth order) for the flat things' depth.
 struct Figures {
     bones: Vec<[f32; 4]>,
@@ -2399,7 +2399,7 @@ struct Globals {
     casters: array<vec4<f32>, 12>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
-@group(0) @binding(1) var Bones: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> Bones: array<vec4<f32>>;
 @group(1) @binding(0) var Texture: texture_2d<f32>;
 @group(1) @binding(1) var TextureSampler: sampler;
 // What of the texture glows (a model's emissive texture; black without one): added after the light.
@@ -2506,13 +2506,11 @@ struct SkinIn {
     @location(12) weights: vec4<f32>,
 };
 
-// Bone `i` of the frame: three texels, a 3 x 4 matrix's rows.
+// Bone `i` of the frame: three rows of a 3 x 4 matrix.
 fn bone(i: u32) -> mat4x4<f32> {
-    let w = textureDimensions(Bones).x;
-    let k = i * 3u;
-    let a = textureLoad(Bones, vec2<u32>(k % w, k / w), 0);
-    let b = textureLoad(Bones, vec2<u32>((k + 1u) % w, (k + 1u) / w), 0);
-    let c = textureLoad(Bones, vec2<u32>((k + 2u) % w, (k + 2u) / w), 0);
+    let a = Bones[i * 3u];
+    let b = Bones[i * 3u + 1u];
+    let c = Bones[i * 3u + 2u];
     return mat4x4<f32>(vec4<f32>(a.x, b.x, c.x, 0.0), vec4<f32>(a.y, b.y, c.y, 0.0), vec4<f32>(a.z, b.z, c.z, 0.0), vec4<f32>(a.w, b.w, c.w, 1.0));
 }
 

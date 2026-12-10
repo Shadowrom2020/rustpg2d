@@ -11,8 +11,10 @@
 //! atlas), and a shore fade toward a colour near its border: the cell textures then hold each
 //! cell's distance to its material's border in green ([`crate::ground::distances_inside`]).
 //!
-//! WGSL, kept to what WebGL 2 can do (the web build): no texture arrays; the material table is a
-//! texture.
+//! WGSL. No texture arrays (made so for WebGL 2; kept on the desktop: the materials' textures differ
+//! in size, from 64 px to 1,024 px with animation frames side by side, and an array's layers are all
+//! one size; the atlas filters by hand inside each slot, so no slot bleeds into the next, and shows no
+//! seam); the material table is a texture.
 
 use std::collections::HashMap;
 

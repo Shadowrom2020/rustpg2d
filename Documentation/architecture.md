@@ -127,8 +127,8 @@ lighting, fog, weather, parallax). The **painted ground** (`ground.rs`): `Map.gr
 32×32-tile chunks, one byte per
 8 px cell = a slot in `Map.materials` plus one (0 = none), a uniform chunk stored as one value;
 `MaterialDef`s (`defs/materials.ron`) say how a material looks and walks. `render/ground.rs` draws
-it every frame with a WGSL shader kept to what WebGL 2 can do (made so for the web game, which
-left in 0.41: §8, *Known gaps*; per chunk a 132 × 132 cell texture
+it every frame with a WGSL shader (made to what WebGL 2 could do for the web game, which left in
+0.41; what of that stays and why: §8, *Known gaps*; per chunk a 132 × 132 cell texture
 with a border of two of the neighbours' cells, the materials' textures, second textures and detail
 pictures in one atlas, no texture arrays, the per-material table in a 128 × 16 texture; edges from
 B-spline coverage of the cell centres, warped by noise). A material's *shore fade* needs each
@@ -463,11 +463,16 @@ the bind group layouts), the draw list (`batch.rs`), what "the screen" is right 
 `Input`, the camera stack, the fonts, the clock and the window's wishes (fullscreen, cursor, size,
 quit). It is set up by `gfx::init(device, queue, w, h, conf)` with a device made elsewhere (the
 editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own and no window
-(tests, `model_sheet`), or by the window. The device asks only for what WebGL 2 offers
-(`Limits::downlevel_webgl2_defaults`, kept from the web game: §8, *Known gaps*), so every backend
-qualifies. A software adapter (llvmpipe,
-lavapipe, WARP) is refused with a message unless `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI);
-`RUSTPG_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
+(tests, `model_sheet`), or by the window. The device asks for wgpu's downlevel limits
+(`gpu::device_descriptor`: `Limits::downlevel_defaults` with the adapter's largest textures; since
+2026-12-10, WebGL 2's until the web game left): four bind groups, 16 sampled textures and 16 KiB of
+uniforms a binding a stage, storage buffers, which every Vulkan, Metal and DirectX 12 driver offers.
+The editor asks eframe for the same device (`studio/src/main.rs` `window`: its `wgpu_options` call
+`device_descriptor`), so what the engine draws there needs nothing more. An adapter that lacks any of
+it, or storage buffers in the vertex stage (the figures' bones, §4), is refused with a sentence that names
+what it lacks (`gpu::lacks`); a software adapter (llvmpipe, lavapipe, WARP) too unless
+`RUSTPG_ALLOW_SOFTWARE=1` (tests, CI). `RUSTPG_GFX_INFO=1` prints the adapter, its backend, the
+surface's formats and the device's limits (also off screen and in the editor).
 
 **The end** (`gfx::close`). The device is destroyed while the process is still whole: the window's
 `run` and `run_headless` drop the program's future (the game, and with it its textures), then the
@@ -1045,7 +1050,7 @@ is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a
 `MaterialDef.water`) is drawn by depth instead of by its picture: on entering a map, and at most
 four times a second while its ground or decorations change (also in the editor's map view:
 `GroundRenderer::water_field`, keyed by the chunks' revisions and the decorations' places), the CPU
-makes one texture over the whole map (at most 1024 texels a side, so WebGL 2 took it: kept from the web game): the signed
+makes one texture over the whole map (at most 1024 texels a side: no longer for the device but for the time it takes to make, §8, *Known gaps*): the signed
 distance to the bank and to what stands in the water (exact Euclidean distance transforms,
 `ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
 direction along its own course (the structure tensor of the bank distance, oriented toward the wider
@@ -1061,8 +1066,8 @@ What stands in water fades below the waterline (`submerge`). The lamps' streaks 
 (`Kind::Glow`, the chunk quads with `fs_glow`) added after the light map (`scene3d::draw_glow`), so
 the night doesn't dim them. The water output is divided by the terrain's shading beforehand so the
 blend between water and bank stays linear (the zigzag shore of the study was the bank's shading
-switched off where water was evaluated). WebGL 2's limits still hold (kept from the web game: §8,
-*Known gaps*): 16 textures in the fragment stage, group 3 holding eight, `textureSampleLevel` and
+switched off where water was evaluated). The device's limits (§3): 16 textures in the fragment
+stage, of which group 3 holds eight (`gfx::scene::EXTRAS`, all used), `textureSampleLevel` and
 `textureLoad` only. **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
 stays one flat plane and every rule stays on the flat map's tiles (collision, paths, occupancy, fights,
 saves); only the drawing rises over a prop walked on (`PropDef::walk_on`: a height, a shape along its
@@ -1384,7 +1389,9 @@ close-ups of the head bone). What it gives is a `Cell` (`Cell::drawn`, `feet`: t
 the model's standard frame, `layout` at `PX` = 2 image pixels per world pixel). **Live** in the
 game (`Models::set_live(true)`) and while the scene captures: `Cell::live` holds the meshes
 (`FigureMesh`: a model's, a piece's, an item's, kept on the card once) and their bones, which the
-scene's shader skins; a live pose is kept by its key (model, colours, gear, animation, frame,
+scene's shader skins (`vs_skin`, every figure's bones of a frame in one storage buffer, three
+`vec4` rows a bone: `gfx::scene`; a float texture until 2026-12-10, for WebGL 2); a live pose
+is kept by its key (model, colours, gear, animation, frame,
 facing) and costs a few kilobytes of bones. **A picture** for the editor and the tools
 (`Models::picture`, at the density asked; `pose` when not live): the same parts drawn once by the
 scene's pass into a render target of its own (`scene3d::live_picture`), premultiplied by its alpha,
@@ -2615,15 +2622,30 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   gaps filled, not made denser; plank floors are busier than before.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines).
-- Held back by the web game, which left on 2026-12-10 (desktop only since; nothing of this was
-  changed with the removal): the device still asks only for WebGL 2's downlevel limits
-  (`gfx/src/gpu.rs` `device_descriptor`: 16 textures a fragment stage, four bind groups, 16 KiB of
-  uniforms a binding, no storage buffers), so the scene keeps its bones in a texture read with
-  `textureLoad` instead of a storage buffer, its extras at eight textures (`gfx::scene::EXTRAS`), the
-  ground without texture arrays (a material atlas and a 128 x 16 table texture), the water's field at
-  1,024 texels a side, and the draw list with 32-bit indices into one buffer (no base vertex); gfx's
-  `load_sound_from_bytes` is still a future that the engine polls once (`audio.rs` `poll_now`),
-  which only the browser's asynchronous decoder needed.
+- What the web game held back, looked at again on 2026-12-10 after it left (`feature/graphics-limits`;
+  numbers and pictures measured on an RTX 4060 off screen at 1280 x 720 and checked on the Intel
+  iGPU, the village square, the harbour, the Wilds' pond and a forest fight, three runs each, the
+  dev and the release profile: frame times the same within the noise, pictures the same):
+  - *Lifted:* the device asks for `Limits::downlevel_defaults` instead of WebGL 2's (§3), the least a
+    card must offer now: four bind groups, 16 sampled textures and 16 KiB of uniforms a binding a
+    stage, four storage buffers a stage, the vertex stage among them (every Vulkan, Metal and
+    DirectX 12 driver; an OpenGL-only driver may not, and is refused with what it lacks). The
+    figures' bones went from a float texture to a storage buffer (simpler: no rows, padding or
+    modulo addressing; not faster: the scene's time a frame stayed at 0.5 to 0.7 ms either way).
+  - *Kept, the device no longer the reason:* the water's field at 1,024 texels a side. On the Wilds
+    (1,024 tiles, a texel a tile) the banks show no foam; 2,048 texels give foam in 16 px steps,
+    4,096 (a texel a cell, as on smaller maps) the look of the harbour's banks, but the field is made
+    on the main thread on entering and whenever the map's decorations change (a tree felled), and took
+    0.35 s / 1.4 s / 8 s (dev profile, the Wilds) and 128 MB at 4,096. A finer field needs it made on
+    a thread (as the ground's atlas is) and only where there is water (blocks of it, the empty ones
+    shared), or mended chunk by chunk when the ground changes: more than a day's work.
+  - *Kept, nothing to win:* eight extras (`gfx::scene::EXTRAS`: every slot used, by every map alike;
+    a new texture to bind would raise it, the device takes 16), the ground without texture arrays
+    (the materials' textures differ in size and frames, an array's layers don't; the atlas filters by
+    hand inside each slot, no seam or bleed shows: arrays would mean a new packing, mipmaps per layer
+    and a new shader for no visible change), the draw list's 32-bit indices into one buffer (no base
+    vertex, no cost seen), and gfx's `load_sound_from_bytes` as a future the engine polls once
+    (`audio.rs` `poll_now`), which only the browser's asynchronous decoder needed.
 
 What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - Software renderers pay for the scene, accepted by the maintainer on 2026-12-06,

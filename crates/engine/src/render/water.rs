@@ -18,17 +18,21 @@
 //! ground seen through it. Piers and bridges ([`crate::ground::MaterialDef::lies_over`]) count as
 //! water going on under them.
 //!
-//! Kept to what WebGL 2 can do (the web game): the field, the mirrored picture, the ripples and the
-//! foam are four more textures of the ground's group (eleven in the fragment stage of sixteen), every
-//! lookup is `textureSampleLevel` or `textureLoad`.
+//! The field, the mirrored picture, the ripples and the foam are four more textures of the scene's
+//! extras (`gfx::scene::EXTRAS`; eleven textures in the fragment stage of the sixteen the device
+//! offers), every lookup is `textureSampleLevel` or `textureLoad`.
 
 use gfx::prelude::*;
 
 use crate::ground::CELL;
 use crate::map::Map;
 
-/// The most texels a side of the field has (WebGL 2's textures are 2,048 wide at least, and the
-/// field is two halves side by side).
+/// The most texels a side of the field has. No longer a limit of the device (the field is two halves
+/// side by side, 2,048 texels wide; any desktop card takes 8,192): the field is made on the main
+/// thread whenever the map's water or decorations change, and a texel a cell on the Wilds (4,096
+/// cells a side) took 23 times as long as now (8 s in the dev profile instead of 0.35 s; 2,048 a side:
+/// 1.4 s, its foam still in steps of 16 px), with a field of 128 MB. A finer field on large maps needs
+/// it made beside the game and only where there is water (measured 2026-12-10, `architecture.md` §8).
 const FIELD_MAX: u32 = 1024;
 /// The bank distances are kept this many pixels below zero too (outside the water), so that the
 /// shore is a smooth line between the texels.

@@ -628,9 +628,20 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     add what is missing: an encounter by plain chance (a fixed seed), a route event as a common
     event and by chance, `journey_turn_back`, turning back with a vehicle, the seats and load
     refusals, *Give vehicle* / *Take vehicle* as a quest's reward.
+    *Done* (`feature/weak-spots-paths`, 2026-12-10): every path of the list is played by `world_paths`
+    (an encounter and a route event by plain chance on seeded dice, a route event running a common event
+    and turning the boat back, the seats and load, the quests' rewards); the port town's paid passage too:
+    the example's captain talked to, refused, declined, paid and sailing with her mast set and furled again
+    (`the_example_captain_sells_the_passage_to_gull_isle_by_her_talk`), `travel_by` and *Open world map*
+    with *By* taking the party's boat, refused for its seats, the hired horse refused without its fare and
+    ridden with it, `passage_fare` / `passage_hours` (`travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare`).
+    No path was found broken.
   - **Small ones noted on the way:** *Drop item* and *Orders (companions)* both on G; the
     Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; `mcp_build` fragile under load
     (the web runner not exiting on `quit` when headless left with the web game, 2026-12-10).
+    *Done:* the orders on B, *Drop item* stays on G; the Japanese rows with the full-width slash (05ac8c27),
+    and on 2026-12-10 (`feature/weak-spots-paths`) the same four rows in Simplified Chinese, which had the
+    same lopsided half-width slash; the row checked in all nine built-in languages.
   - **The user's hand tests** (`Documentation/dev/hand-tests.md`): what they tick leaves *Known
     gaps*, what they find becomes fixes of this item.
 

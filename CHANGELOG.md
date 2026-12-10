@@ -453,7 +453,8 @@ own, both are released as 0.40.0.
 - **The Japanese Controls rows read evenly:** *Interact / confirm* showed as 「調べる /決定」 (the half-width
   slash between spaces drawn lopsided among Japanese characters); it and the rows *Back / close*,
   *Sneak (on / off)* and *Minimap (show / hide)* take the full-width slash 「調べる／決定」, as the
-  file's other Japanese texts do.
+  file's other Japanese texts do. The same four rows in Simplified Chinese (「互动 /确认」) take it too:
+  「互动／确认」.
 - **`place` finds a character by its definition:** `place("giant-rat", 12, 8)` (a script's, the
   developer console's) puts the first character of that definition on the map there when none is
   named so, as a spawner's characters and others placed without a name are.

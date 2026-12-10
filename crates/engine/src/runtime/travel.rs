@@ -1030,7 +1030,8 @@ impl Game {
     }
 
     /// `travel=`: `-` while closed, else `{open world=W at=P pick=P route=R hours=H way=W cost=CP
-    /// ways=foot,own:boat closed="why"}` (`way`, `cost` and `ways` where there is a choice).
+    /// ways=foot,own:boat closed="why"}` (`way`, `cost` and `ways` where there is a choice; on the
+    /// way only the journey's `route` and `hours`: its fare was paid, the ways aren't weighed again).
     pub(super) fn travel_status(&self) -> String {
         let Some(t) = &self.travel else { return "-".into() };
         let mut s = format!("{{open world={} at={} pick={}", t.world, if t.at.is_empty() { "-" } else { &t.at }, t.pick.as_deref().unwrap_or("-"));
@@ -1039,7 +1040,9 @@ impl Game {
             Cover::CastOff { .. } => s.push_str(" fade=cast_off"),
             Cover::Arrive { .. } => s.push_str(" fade=arrive"),
         }
-        if let Some(pick) = &t.pick {
+        if let Some(j) = self.world.journey.as_ref().filter(|j| j.world == t.world) {
+            s.push_str(&format!(" route={} hours={}", j.route, hours_status(j.hours)));
+        } else if let Some(pick) = &t.pick {
             match self.way_to(pick) {
                 Ok(w) => s.push_str(&format!(" route={} hours={}", w.route.id, hours_status(w.hours))),
                 Err(why) => s.push_str(&format!(" closed={why:?}")),

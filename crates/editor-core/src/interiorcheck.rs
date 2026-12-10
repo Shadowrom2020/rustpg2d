@@ -132,6 +132,12 @@ pub fn check(db: &Database, maps: &BTreeMap<String, Map>) -> Vec<InteriorIssue> 
                 }
             }
         }
+        // A round room's doorways lead out of it (its ring counts them closed for the fill).
+        for ring in Rooms::rings(m, db) {
+            for &(at, out, _) in &ring.doors {
+                out_of.extend([8.0, 24.0, 40.0].into_iter().find_map(|d| rooms.at(at - out * (ring.thick + d))));
+            }
+        }
         // Doors between rooms (both sides), and doors that lead out.
         let mut links: Vec<(u16, u16)> = Vec::new();
         for e in m.entities.iter().filter(|e| e.kind == EntityKind::Prop) {

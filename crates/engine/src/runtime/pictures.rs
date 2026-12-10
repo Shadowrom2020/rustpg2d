@@ -15,6 +15,11 @@ thread_local! {
     static ADD: RefCell<Option<Option<Material>>> = const { RefCell::new(None) };
 }
 
+/// Lets go of the additive blend ([`crate::render::release`]).
+pub(crate) fn release() {
+    ADD.with(|m| m.borrow_mut().take());
+}
+
 pub(super) fn additive() -> Option<Material> {
     ADD.with(|m| {
         m.borrow_mut()

@@ -20,9 +20,10 @@ impl Game {
     }
 
     /// Size of a character: its race's (trolls are bigger; races list their models) times its own
-    /// (the definition's *Size*).
+    /// (the definition's *Size*). (Not loading its model: entering a map builds every character
+    /// with its definition's look, which a placed one may not show.)
     pub(super) fn look_size(&self, a: &Appearance) -> f32 {
-        self.project.db.body_size(&self.look(a).model) * a.scale()
+        self.project.db.body_size(self.assets.models.look_model(a)) * a.scale()
     }
 
     /// The rendered pose of a character (None: not rendered yet, or no model at all).

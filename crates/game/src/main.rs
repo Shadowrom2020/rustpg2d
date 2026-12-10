@@ -294,6 +294,10 @@ async fn game_main() {
     }
     // (A save handed to the writer is on disk before the game ends.)
     game.finish_writes();
+    // The game and what the renderer keeps go before the graphics device (`gfx::close`, when the
+    // window's run ends).
+    drop(game);
+    rustpg_engine::runtime::release_graphics();
 }
 
 /// Scripted input for automated play-throughs.

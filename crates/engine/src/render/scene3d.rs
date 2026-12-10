@@ -240,6 +240,16 @@ thread_local! {
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
 }
 
+/// Lets go of the scene, its layers, the models' shapes and what was drawn ([`super::release`]):
+/// the next frame that draws a scene makes them again.
+pub(crate) fn release() {
+    CAPTURE.with(|c| c.borrow_mut().take());
+    STATE.with(|s| s.borrow_mut().take());
+    LAYERS.with(|l| *l.borrow_mut() = Layers::default());
+    SHAPES.with(|s| *s.borrow_mut() = (0, HashMap::new()));
+    DRAWN.with(|d| d.borrow_mut().clear());
+}
+
 /// Whether what stands is being collected for the scene now (between [`begin`] and [`finish`]).
 pub fn capturing() -> bool {
     CAPTURING.with(|c| c.get())

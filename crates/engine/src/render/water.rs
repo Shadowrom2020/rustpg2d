@@ -408,6 +408,11 @@ thread_local! {
     static TEXTURES: std::cell::RefCell<Option<(Texture2D, Texture2D)>> = const { std::cell::RefCell::new(None) };
 }
 
+/// Lets go of the ripples and the foam ([`super::release`]).
+pub(crate) fn release() {
+    TEXTURES.with(|t| t.borrow_mut().take());
+}
+
 /// The ripples (red, green: one layer's slopes; blue, alpha: the other's) and the foam (red), made
 /// once from the engine's own height maps (`crates/engine/water/`: the starter library's ripple
 /// maps of the water, the swamp and the waterfall's pool at half their size).

@@ -429,10 +429,10 @@ Select nothing (Esc) and the Inspector shows the map's settings.
 
 | Setting | Effect |
 |---|---|
-| **Always bright** | The default: no darkness. |
+| **Always bright** | The default: no darkness. Its *Darkness* and *Night colour* aren't used (the editor hides them). |
 | **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn, towards its *Night colour*. The game shows the time of day. |
 | **Dark (dungeon, cave)** | Constant darkness; at 100 % only light sources show anything. |
-| **Indoors** | The inside of a building (since 0.41): no sun and no sun shadows; a dim fill (16 %) where nothing lights, daylight through the windows by the hour, lamps and fires. Its *Darkness* isn't used (the editor hides the field). Its rooms' near walls are drawn low ([Inside a building](#inside-a-building)). |
+| **Indoors** | The inside of a building (since 0.41): no sun and no sun shadows; a dim fill (16 %) where nothing lights, daylight through the windows by the hour, lamps and fires. Its *Darkness* and *Night colour* aren't used (the editor hides them). Its rooms' near walls are drawn low ([Inside a building](#inside-a-building)). |
 
 #### Inside a building
 
@@ -461,7 +461,18 @@ the windows give nothing but a hint of moon. Lamps, candles and fires light it a
 With *Shadows* on (Options › Graphics) the nearest one or two lamps or sunlit
 windows to the hero cast shadows of what stands in their light (a lamp's from just over its top,
 so the lamp itself casts none). No rain or snow falls inside; the map's own *Weather* is the
-weather outside its windows (rain dims the daylight and is heard, softer).
+weather outside its windows (rain dims the daylight and is heard, softer). A **round room** (a
+building with a *Round room's wall thickness*) is a room too: what its ring of wall closes is one
+room whatever its doorway opens on, and its windows (openings with a sill) let in the day as a
+window prop of strength 1 does (since 0.41: the wizard's tower's floors take daylight through theirs).
+
+**Walking through doors:** a click's route (left or right button) goes through a closed door that
+isn't locked, and the door opens as the hero comes to it and stays open (a locked one is gone round,
+or opened with E; the way-out door is used, not walked through). A right-click on someone or
+something ends the walk on its side of a wall: someone lying in a bed against a wall is reached
+from the room the bed is in, not from the tile beyond the wall. A click lands on a thing where its
+picture is: the floor beside a tall thing (a stair, a bookshelf, a door) is floor, even where the
+rectangle round the thing's picture reaches over it.
 
 **Rooms, doors and levels in the example** (since 0.41): Emberbrook's houses are divided by thin
 walls into rooms with *Door*s between them (a bedroom off the main room in the elder's, the old
@@ -473,9 +484,22 @@ doors. A level is a map of its own, joined by a stair with a portal on each side
 Kettle's **cellar** (a stair behind the bar; kegs, barrels and a store room locked with Greta's
 keys) and the farmhouse's (sacks and barrels by candlelight) have no windows, only lamps; the
 wizard's tower has a third floor (*Aurelian's Study*, up a stair from the second); and the *Grey
-Heron* at Brindle Cove has a hatch on its deck down to a low cabin below deck. The Build tool's
+Heron* at Brindle Cove has a hatch on its deck down to a low cabin below deck. The chapel has a
+**sacristy** (since 0.41): the north end of its east wing behind a door beside the altar, with the
+vestments chest, a shelf of registers and a table of candles, and a door on to Brother Ansel's room
+south of it, where his bed now stands. The Build tool's
 *Level* mode makes such a level in one click, the interiors check in Problems finds a room
 without a way out, a window on an inner wall or a stair without a way back.
+
+**Floor plans** (since 0.41, starter library content): whole furnished insides as structures in the
+category *Floor plans*, to stamp onto an interior map and change: a cottage (`plan_cottage`), a town
+house (`plan_town_house`), a farmhouse (`plan_farmhouse`), a shop with the keeper's quarters
+(`plan_shop`, `plan_apothecary`), workshops (`plan_smithy`, `plan_bakery`), a tavern and its inn
+floor (`plan_tavern`, `plan_inn_rooms`), a chapel with its sacristy
+(`plan_chapel`), a tower room (`plan_tower`), a warehouse with its office (`plan_warehouse`) and a
+manor (`plan_manor`: hall, study, kitchen, parlour and two bedrooms). Each is divided into rooms with
+doors, windowed and lit, without people, names, locks or anything in its chests; the map they go on
+is lit *Indoors*, and a portal *left by its door* in front of the front door makes it the way out.
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
 the player's equipped light. Each light has a radius in tiles, a colour, a strength and optionally a
@@ -509,7 +533,7 @@ the map says otherwise, which keeps a village readable at night; nearly black su
 no moon shines in (the example's interiors: `#05050a`, a room is nearly black at night where no
 lamp reaches, the faintest cool tint left so the lit area's edge isn't cut hard). A room without
 windows (a cellar, a crypt) is *Dark*, dark by day too; *Dark* and *Always bright* maps don't use
-the night colour. **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
+the night colour (the editor hides the field there). **Light** in the map's bar (with the hour beside it) shows darkness and lights in the
 editor, and the states props show at that hour.
 
 **The sun** (the world is drawn in three dimensions): on an *Outdoor* map it goes round with the clock, rising in the east at 6, 50° high in the south

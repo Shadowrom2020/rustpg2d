@@ -7,7 +7,7 @@
 
 use anyhow::{anyhow, bail, Context, Result};
 use gfx::math::{Mat4, Quat, Vec2, Vec3};
-use gfx::texture::Image;
+use gfx::texture::{Image, Wrap};
 
 /// One vertex of the skinned mesh in its bind pose.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -84,6 +84,32 @@ pub struct Model {
     /// Ranges of `indices` drawn apart from the rest (a round room's sectors, each whole and as a
     /// kerb: [`crate::building`]); empty for most.
     pub parts: Vec<std::ops::Range<u32>>,
+    /// How `texture` (and `emissive`) show past their edges, across and down: as the file's
+    /// sampler of the texture says (glTF: repeated without a sampler) where the mesh's texture
+    /// coordinates leave 0..1, else clamped to the edge ([`texture_wrap`]).
+    pub wrap: (Wrap, Wrap),
+}
+
+/// How far texture coordinates may stray outside 0..1 and still count as inside (exporters'
+/// rounding): such a mesh keeps its texture clamped.
+const UV_SLACK: f32 = 0.001;
+
+/// glTF's wrap mode as a texture's.
+fn wrap_of(m: gltf::texture::WrappingMode) -> Wrap {
+    match m {
+        gltf::texture::WrappingMode::ClampToEdge => Wrap::Clamp,
+        gltf::texture::WrappingMode::MirroredRepeat => Wrap::Mirror,
+        gltf::texture::WrappingMode::Repeat => Wrap::Repeat,
+    }
+}
+
+/// How a model's texture wraps (across, down): as its file's sampler says (`asked`) on an axis
+/// where the texture coordinates leave 0..1 (`outside`), else clamped. Within 0..1 a repeating
+/// texture shows the same picture but for its edges' pixels, which the filter blends with the
+/// opposite edge: models made against clamping (the engine clamped every texture before) would
+/// grow seams there.
+pub fn texture_wrap(asked: (Wrap, Wrap), outside: (bool, bool)) -> (Wrap, Wrap) {
+    (if outside.0 { asked.0 } else { Wrap::Clamp }, if outside.1 { asked.1 } else { Wrap::Clamp })
 }
 
 /// Textures are downsized to this (in full colour): a person is drawn up to a few hundred pixels
@@ -108,7 +134,7 @@ impl Model {
     /// A model that never moves (a building made by [`crate::building`]): one joint, no clips.
     pub fn still(vertices: Vec<SkinVertex>, indices: Vec<u16>, texture: Option<Image>) -> Model {
         let root = Node { name: String::new(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE };
-        Model { vertices, indices, nodes: vec![root], order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture, emissive: None, parts: Vec::new() }
+        Model { vertices, indices, nodes: vec![root], order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture, emissive: None, parts: Vec::new(), wrap: Default::default() }
     }
 
     /// Reads a `.glb` (one skinned mesh; several primitives are merged, the first textured
@@ -134,6 +160,9 @@ impl Model {
         let mesh = mesh_node.mesh().unwrap();
         let (mut vertices, mut indices) = (Vec::new(), Vec::new());
         let mut texture = None;
+        // (The first textured material's sampler, and whether its coordinates leave the picture.)
+        let mut wrap = (Wrap::Clamp, Wrap::Clamp);
+        let mut outside = (false, false);
         // Parts without a texture (models made of plain-coloured materials) get one texel each
         // of a palette texture with their material's colour.
         let prims: Vec<_> = mesh.primitives().filter(|p| p.mode() == gltf::mesh::Mode::Triangles).collect();
@@ -153,7 +182,12 @@ impl Model {
                 glows.push(255);
                 vec![[(part as f32 + 0.5) / n_parts as f32, 0.5]; n]
             } else {
-                r.read_tex_coords(0).map(|i| i.into_f32().collect()).unwrap_or_else(|| vec![[0.0, 0.0]; n])
+                let uv: Vec<[f32; 2]> = r.read_tex_coords(0).map(|i| i.into_f32().collect()).unwrap_or_else(|| vec![[0.0, 0.0]; n]);
+                if p.material().pbr_metallic_roughness().base_color_texture().is_some() {
+                    let off = |v: f32| !(-UV_SLACK..=1.0 + UV_SLACK).contains(&v);
+                    outside = (outside.0 || uv.iter().any(|t| off(t[0])), outside.1 || uv.iter().any(|t| off(t[1])));
+                }
+                uv
             };
             let joints: Vec<[u16; 4]> = r.read_joints(0).map(|i| i.into_u16().collect()).unwrap_or_else(|| vec![[0; 4]; n]);
             let weights: Vec<[f32; 4]> = r.read_weights(0).map(|i| i.into_f32().collect()).unwrap_or_else(|| vec![[1.0, 0.0, 0.0, 0.0]; n]);
@@ -174,6 +208,8 @@ impl Model {
             if texture.is_none() {
                 if let Some(t) = p.material().pbr_metallic_roughness().base_color_texture() {
                     texture = read_image(&t.texture().source(), blob, texture_max).ok();
+                    let s = t.texture().sampler();
+                    wrap = (wrap_of(s.wrap_s()), wrap_of(s.wrap_t()));
                 }
             }
         }
@@ -205,7 +241,8 @@ impl Model {
             // Unrigged: one joint, the mesh's own node (rig templates add bones later).
             None => (vec![mesh_node.index()], vec![Mat4::IDENTITY]),
         };
-        let mut m = Model { vertices, indices, nodes, order, joints, inverse_bind, clips: Vec::new(), texture, emissive, parts: Vec::new() };
+        let wrap = texture_wrap(wrap, outside);
+        let mut m = Model { vertices, indices, nodes, order, joints, inverse_bind, clips: Vec::new(), texture, emissive, parts: Vec::new(), wrap };
         m.clips = read_clips(&g.document, blob, &|i| Some(i));
         Ok(m)
     }
@@ -583,7 +620,7 @@ impl Model {
                 }
             }
         }
-        Ok(Model { vertices, indices: self.indices.clone(), nodes, order: tpl.order.clone(), joints: tpl.joints.clone(), inverse_bind, clips, texture: self.texture.clone(), emissive: self.emissive.clone(), parts: self.parts.clone() })
+        Ok(Model { vertices, indices: self.indices.clone(), nodes, order: tpl.order.clone(), joints: tpl.joints.clone(), inverse_bind, clips, texture: self.texture.clone(), emissive: self.emissive.clone(), parts: self.parts.clone(), wrap: self.wrap })
     }
 
     /// The rest pose's height (model units) and the lowest point: for framing.
@@ -1714,6 +1751,29 @@ mod tests {
     }
 
     #[test]
+    fn a_texture_repeats_where_its_file_asks_and_its_coordinates_leave_the_picture() {
+        let asked = (Wrap::Repeat, Wrap::Mirror);
+        assert_eq!(texture_wrap(asked, (true, true)), (Wrap::Repeat, Wrap::Mirror));
+        assert_eq!(texture_wrap(asked, (true, false)), (Wrap::Repeat, Wrap::Clamp));
+        assert_eq!(texture_wrap(asked, (false, false)), (Wrap::Clamp, Wrap::Clamp));
+        assert_eq!(texture_wrap((Wrap::Clamp, Wrap::Clamp), (true, true)), (Wrap::Clamp, Wrap::Clamp));
+        // The example's models: those whose coordinates stay in the picture keep clamping (their
+        // look unchanged); the others are listed (`--nocapture`).
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../example_project/models");
+        let mut repeating = Vec::new();
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.extension().is_some_and(|x| x == "glb") {
+                let Ok(m) = Model::load(&std::fs::read(&p).unwrap()) else { continue }; // clips alone have no mesh
+                if m.wrap != (Wrap::Clamp, Wrap::Clamp) {
+                    repeating.push(format!("{} {:?}", p.file_name().unwrap().to_string_lossy(), m.wrap));
+                }
+            }
+        }
+        eprintln!("[wrap] {} of the example's models wrap: {repeating:?}", repeating.len());
+    }
+
+    #[test]
     fn items_lie_flat_long_or_standing_by_their_shape() {
         use crate::defs::HoldStyle;
         let (along, toward) = (Vec3::X, Vec3::Z);
@@ -1783,7 +1843,7 @@ mod tests {
     fn column() -> Model {
         let vertices: Vec<SkinVertex> = (0..=8).map(|i| SkinVertex { pos: Vec3::new(if i % 2 == 0 { 0.5 } else { -0.5 }, i as f32 * 0.5, 0.0), normal: Vec3::Z, uv: Vec2::ZERO, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: WHITE }).collect();
         let nodes = vec![Node { name: "Column".into(), parent: None, t: Vec3::ZERO, r: Quat::IDENTITY, s: Vec3::ONE }];
-        Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, emissive: None, parts: Vec::new() }
+        Model { vertices, indices: vec![0, 1, 2], nodes, order: vec![0], joints: vec![0], inverse_bind: vec![Mat4::IDENTITY], clips: Vec::new(), texture: None, emissive: None, parts: Vec::new(), wrap: Default::default() }
     }
 
     #[test]

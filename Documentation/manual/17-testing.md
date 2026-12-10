@@ -110,7 +110,7 @@ npcs=[…]
 shots=-|[SHEET:X,Y+H>X,Y+H@P …] (arrows, bolts, thrown weapons and spell bolts flying: where one started and where it ends, the ground point under it in tiles and its height over it in world pixels, and how much of the way it has flown; they fly in a straight line from the shooter's hand to the target's chest, past it on a miss: over its head or beside its shoulder as the screen shows it)
 worldmap=closed|{open zoom=Z center=X,Y fog=true|false explored=N key=-|ROW,…} (the map screen: its zoom, the tile in the middle, the explored tiles; the key it draws, its rows in order: `tree`, `conifer`, `bush`, `rock`, `well`, `sign`, `landmark`, `grave`, `tower`, `windmill`, `campfire`, `stall`, `cave`, `you`, `quest`; `-` without one)
 minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
-travel=-|{open world=W at=P pick=P [fade=cast_off|arrive] route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed; `fade=` while a journey by a vehicle casts off (the map fading out, then the screen in) or arrives (the screen fading out before the place's map), 0.41; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
+travel=-|{open world=W at=P pick=P [fade=cast_off|arrive] route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed (on the way only the journey's `route` and `hours`: its fare was paid); `fade=` while a journey by a vehicle casts off (the map fading out, then the screen in) or arrives (the screen fading out before the place's map), 0.41; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
 journey=-|{route=R from=A to=B progress=0.45 left=3.3h [vehicle=V(own|passage) [paid=CP]] [delay=2.0h] [back] [stop=event:ID] [stop=encounter fight=MAP:difficulty:budget[monster …] [clear]] [rolls=encounter@NEXT/AT,vehicle_encounter@NEXT/AT,EVENT@NEXT/AT] [ran=EVENT,…]} (a journey under way, also in a save: the hours it waits, turned back, the vehicle it is made with and what was paid for it (fare and upkeep), stopped for the route's event running or an encounter fought on a battle map (the monsters still standing; `clear` once won), the chances rolled stretch by stretch (the hour the next stretch is rolled at, the hour what came up happens or `-`), the events that ran)
 road_encounters=rolled|always|never (encounters on the way: by the dice, or forced / forbidden by autoplay `encounters`)
 world_place=WORLD/PLACE|- (where the party is, or was last, on a world map)
@@ -170,6 +170,7 @@ title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background)
 hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y[:hidden] …] (the HUD elements scripts set, plugins' as plugin/id; `:hidden` while its `hide_flag` is set)
 pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
+loading_sign=-|MAP:A (the sign on a long map change's black: the map it names and how much of it shows, 0..1, the black counted in; 0.41)
 timers=[name:seconds[+shown] …]
 input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`)
 texts={name: "value" …} (text variables)
@@ -284,7 +285,9 @@ measures ten seconds. `RUSTPG_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). `RUSTPG_OFFSCREEN=WxH`
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
-desktop can't open: `shot` works as usual; since 0.37). With
+desktop can't open: `shot` works as usual; since 0.37). `RUSTPG_ARRIVAL_HOLD=SECONDS` keeps the
+screen black at least that long in every map change (as if the next map took that long to make
+ready), so a scripted run shows the loading sign (`loading_sign=`; since 0.41). With
 `RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script

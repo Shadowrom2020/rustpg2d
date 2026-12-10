@@ -102,8 +102,8 @@ thread_local! {
 /// ([`free_ended`]): the device is gone before the process ends. (Left for the next thread that
 /// sets up drawing, the last test's device lived until the process exited, and the NVIDIA driver,
 /// still compiling a pipeline on a thread of its own, crashed while the process closed it.) The
-/// main thread's stays until the process ends, as it always did: the window and the driver close
-/// in an order of their own there.
+/// main thread's is given up by [`close`] when the window's program has ended; one still here when
+/// the main thread's locals go is left to the process's end.
 struct Kept(Cell<*mut Context>);
 
 impl std::ops::Deref for Kept {
@@ -155,6 +155,26 @@ pub(crate) fn get_context() -> &'static mut Context {
     // Safety: the pointer is a leaked Box owned by this thread; the functions of this crate take the
     // reference for the length of one call and never keep it.
     unsafe { &mut *p }
+}
+
+/// Gives up this thread's context now: what it holds (the pipelines' threads, joined first, the
+/// pictures, the batch) and its hold on the graphics device go, and the device is waited on until
+/// the GPU is idle. The window ([`window::run`], [`window::run_headless`]) calls it when the
+/// program's future has ended, an application that embeds the engine (the editor) when its window
+/// has closed: the device is then destroyed while the process is still whole. (Left to the
+/// process's end, the NVIDIA driver was sometimes still compiling a pipeline on a thread of its own
+/// while `exit` unloaded it, and the game crashed as it ended: `double free or corruption`, a
+/// segmentation fault.) Drawing on this thread afterwards needs [`init`] again.
+pub fn close() {
+    let p = CONTEXT.with(|c| c.replace(std::ptr::null_mut()));
+    if !p.is_null() {
+        // Safety: made by Box::into_raw in `install`; taken out of the thread's cell above.
+        let ctx = unsafe { Box::from_raw(p) };
+        let device = ctx.gpu.device.clone();
+        drop(ctx);
+        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    }
+    free_ended();
 }
 
 /// Is there a context on this thread?

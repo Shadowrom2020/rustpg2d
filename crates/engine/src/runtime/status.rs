@@ -135,6 +135,7 @@ impl Game {
         out.put("script_window", self.script_ui_status().1);
         out.debug("pictures", self.pictures_status());
         out.put("screen", self.screen_status());
+        out.put("loading_sign", self.loading_sign_status());
         out.debug("timers", self.timers_status());
         out.put("input", self.input_status());
         out.debug("texts", &self.world.texts);

@@ -1055,6 +1055,10 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     }
     ws.mcp.stop();
     ws.finish_project_file();
+    // The workspace's pictures, then the graphics device, before the process ends (`gfx::close`).
+    drop(ws);
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
     std::process::ExitCode::SUCCESS
 }
 
@@ -1078,7 +1082,12 @@ fn main() -> std::process::ExitCode {
         let port = opt("--mcp").and_then(|p| p.parse().ok()).unwrap_or(editor_core::DEFAULT_PORT);
         return headless(project, port, opt("--seconds").and_then(|s| s.parse().ok()));
     }
-    match window(&args) {
+    let shown = window(&args);
+    // The window and the app (the game in its Play tab with them) have gone: the engine's hold on
+    // the graphics device goes too, before the process ends (`gfx::close`).
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
+    match shown {
         Ok(()) => std::process::ExitCode::SUCCESS,
         // (No graphics adapter, no display: said in a message box on Windows too.)
         Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e.to_string()),

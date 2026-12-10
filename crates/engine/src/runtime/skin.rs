@@ -60,6 +60,11 @@ thread_local! {
     static BUILTIN: Rc<Active> = Rc::new(Active::default());
 }
 
+/// Lets go of the skin's pictures ([`super::release_graphics`]): the built-in look until [`install`].
+pub(crate) fn release() {
+    ACTIVE.with(|a| *a.borrow_mut() = Rc::new(Active::default()));
+}
+
 /// The skin to draw with now: the built-in look while high contrast is on.
 fn cur() -> Rc<Active> {
     if super::ui::contrast() {

@@ -139,8 +139,8 @@ pub const PANE_TRIANGLES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 /// behind the pane; a see-through building (faded over the hero) leaves less than 1 there (the
 /// usual blending: alpha² + the alpha before × (1 - alpha)).
 pub fn pane_base() -> Option<Material> {
-    thread_local! {
-        static BASE: Option<Material> = load_material(
+    kept(&PANE_BASE, || {
+        load_material(
             ShaderSource::Wgsl { source: DEFAULT_SHADER },
             MaterialParams {
                 pipeline_params: PipelineParams {
@@ -152,9 +152,8 @@ pub fn pane_base() -> Option<Material> {
             },
         )
         .map_err(|e| eprintln!("[render] lit window shader: {e}"))
-        .ok();
-    }
-    BASE.with(|m| m.clone())
+        .ok()
+    })
 }
 
 /// The material a lit pane is marked with over its window in the world: the screen's alpha as
@@ -163,8 +162,8 @@ pub fn pane_base() -> Option<Material> {
 /// draws the pane). The alpha under it is full first ([`pane_base`]), so the mark is the pane's
 /// own strength.
 pub fn pane_mark() -> Option<Material> {
-    thread_local! {
-        static MARK: Option<Material> = load_material(
+    kept(&PANE_MARK, || {
+        load_material(
             ShaderSource::Wgsl { source: DEFAULT_SHADER },
             MaterialParams {
                 pipeline_params: PipelineParams {
@@ -176,9 +175,25 @@ pub fn pane_mark() -> Option<Material> {
             },
         )
         .map_err(|e| eprintln!("[render] lit window shader: {e}"))
-        .ok();
-    }
-    MARK.with(|m| m.clone())
+        .ok()
+    })
+}
+
+thread_local! {
+    /// [`pane_base`]'s and [`pane_mark`]'s materials, made the first time they are asked for.
+    static PANE_BASE: std::cell::RefCell<Option<Option<Material>>> = const { std::cell::RefCell::new(None) };
+    static PANE_MARK: std::cell::RefCell<Option<Option<Material>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The material kept in `cell`, made by `make` the first time.
+fn kept(cell: &'static std::thread::LocalKey<std::cell::RefCell<Option<Option<Material>>>>, make: impl FnOnce() -> Option<Material>) -> Option<Material> {
+    cell.with(|m| m.borrow_mut().get_or_insert_with(make).clone())
+}
+
+/// Lets go of the lit panes' materials ([`super::release`]).
+pub(crate) fn release() {
+    PANE_BASE.with(|m| m.borrow_mut().take());
+    PANE_MARK.with(|m| m.borrow_mut().take());
 }
 
 /// The ambient light a hero with darkvision sees: dark places lifted towards a dim, cool grey

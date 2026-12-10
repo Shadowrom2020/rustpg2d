@@ -581,8 +581,10 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     of the example and the starter library (big, young and small pines with all their shapes, the
     two snowy pines) and the reeds are models built from their paintings by
     `scripts/art/props/trees.py` (104 to 216 triangles, the stumps 78 to 118, the reeds 16), the
-    felled pines' stumps too; the spruces (`spruce`, `spruce_young`), the other conifers, stay
-    pictures. The oak's second round (the user, 2026-12-09: "Oak: apply") is **done**: the big and
+    felled pines' stumps too; the spruces (`spruce`, `spruce_young`) are models too (2026-12-10,
+    `feature/weak-spots-props`: the pine's builder, 216 and 188 triangles, stumps 118; the lever, ice block, frozen
+    bush, small cactus and the glows (forge, hearth, candle ledge) were looked at again and are mended since
+    `533e30a8` and `acfada0b`: checked in the game by day and night). The oak's second round (the user, 2026-12-09: "Oak: apply") is **done**: the big and
     the young oak, their five shapes each and the autumn oak are models (`trees.py`: the painting on
     half-cards, a trunk and boughs, eighteen clumps of leaves from the painted crown; 226 triangles,
     the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'
@@ -628,9 +630,20 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     add what is missing: an encounter by plain chance (a fixed seed), a route event as a common
     event and by chance, `journey_turn_back`, turning back with a vehicle, the seats and load
     refusals, *Give vehicle* / *Take vehicle* as a quest's reward.
+    *Done* (`feature/weak-spots-paths`, 2026-12-10): every path of the list is played by `world_paths`
+    (an encounter and a route event by plain chance on seeded dice, a route event running a common event
+    and turning the boat back, the seats and load, the quests' rewards); the port town's paid passage too:
+    the example's captain talked to, refused, declined, paid and sailing with her mast set and furled again
+    (`the_example_captain_sells_the_passage_to_gull_isle_by_her_talk`), `travel_by` and *Open world map*
+    with *By* taking the party's boat, refused for its seats, the hired horse refused without its fare and
+    ridden with it, `passage_fare` / `passage_hours` (`travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare`).
+    No path was found broken.
   - **Small ones noted on the way:** *Drop item* and *Orders (companions)* both on G; the
     Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; `mcp_build` fragile under load
     (the web runner not exiting on `quit` when headless left with the web game, 2026-12-10).
+    *Done:* the orders on B, *Drop item* stays on G; the Japanese rows with the full-width slash (05ac8c27),
+    and on 2026-12-10 (`feature/weak-spots-paths`) the same four rows in Simplified Chinese, which had the
+    same lopsided half-width slash; the row checked in all nine built-in languages.
   - **The user's hand tests** (`Documentation/dev/hand-tests.md`): what they tick leaves *Known
     gaps*, what they find becomes fixes of this item.
 
@@ -1302,6 +1315,16 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   each kind), a merchant's house or manor, curtains and doorways, the chapel's sacristy and the
   wayside not reworked, the tower's round rooms take no daylight through their windows (no
   rooms of wall pieces there), the fill strip south of a room.
+
+  **Status (2026-12-10, `feature/interiors-leftovers`).** Built: the round rooms are rooms and their windows let
+  in the day (the wizard's tower); a click's route goes through closed doors that aren't locked and ends on the
+  target's side of a wall (the crier's cottage: a right-click on Oswin in bed stopped beyond the bedroom wall);
+  props are found under the pointer by their upright shape over their footprint, not their picture's rectangle
+  (the floor beside the cabin's stair); the chapel's sacristy with Ansel's room south of it; thirteen floor plans
+  in the starter library (*Floor plans*, the warehouse and the manor new). For the maintainer to choose: back rooms
+  with their inner walls whole while the hero is in another room, pictures beside today's (a study patch, not
+  built in). Remaining: curtains and doorways, the wayside, the fill strip south of a room, more than one floor
+  plan of most kinds, a cellar plan (the example's cellars are closed by the map's edge, not by a wall).
 
   **Example.** All interiors, as above.
 

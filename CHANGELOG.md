@@ -36,8 +36,9 @@ own, both are released as 0.40.0.
   cloth falls from the knees (the skirts' weights are fitted to the sitting clips and the walk), and a long skirt walks as one
   tube. Aprons' and the tabard's panels lie on the lap. Plate armour is hard plates over mail (breastplate, backplate,
   gorget, pauldrons, plates and cops on arms and legs, each rigid, with sharp edges), no longer a padded suit with the body's
-  muscles. The cloak's shoulder cape clears the pauldrons and is open at the shoulders; the hood takes the cloak's colour
-  (a colour of its own, `cloak`, not the clothing's) and its cape lies over the cloak's.
+  muscles. The cloak is fastened at the shoulders and falls free and straight to just above the ground, clear of
+  plate and pauldrons (no longer fitted to the back); its shoulder cape is open at the shoulders; the hood takes the cloak's
+  colour (a colour of its own, `cloak`, not the clothing's) and its cape lies over the cloak's.
 - Felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark found in the clip;
   sitting plays the upright sit of the meshes' own set.
 - The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`); the

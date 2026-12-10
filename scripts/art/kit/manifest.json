@@ -537,9 +537,9 @@
   },
   "models/human_f_cloak.glb": {
    "mesh": true,
-   "sha256": "072b7c6da134171e672acfe08b6146a6010f3a6b3810b99ed8655cd9ffdb7d01",
-   "triangles": 2432,
-   "vertices": 1342
+   "sha256": "7fe0bbe00b8f33f3f3933c4ac2e0c7e05ca8299834eea8ca5da4afbbc9c4e2e9",
+   "triangles": 1856,
+   "vertices": 958
   },
   "models/human_f_cloth_mask.png": {
    "mesh": true,
@@ -559,9 +559,9 @@
   },
   "models/human_f_dress.glb": {
    "mesh": true,
-   "sha256": "8ee68425421e5984ecb13eb7172967c1a36a202bf80047b1316edc2895a9ca0e",
-   "triangles": 5365,
-   "vertices": 3661
+   "sha256": "7f9e19134713bf4de8b0d88bf4da4949563d901d68afa0cd387a917ccf18daaf",
+   "triangles": 5253,
+   "vertices": 3613
   },
   "models/human_f_hair_bun.glb": {
    "mesh": true,
@@ -601,7 +601,7 @@
   },
   "models/human_f_hood.glb": {
    "mesh": true,
-   "sha256": "dc876d411e211f1597eb79089d9c80dc7b9a756dc839a6f0a1f0b1b944667d61",
+   "sha256": "e86138d5d8d05c411f94b64bafeff2c71c1b03d7be03ad12c94b95dd8b3e811c",
    "triangles": 2257,
    "vertices": 1373
   },
@@ -631,9 +631,9 @@
   },
   "models/human_f_robe.glb": {
    "mesh": true,
-   "sha256": "2a092af2f1815c7b4fad6d35d8503d748f3791456e382b11e360d76945d3daab",
+   "sha256": "4f6c8e01548fa3ca3ef02d13a1b5304d011c551a310634a4601483f17b319a5f",
    "triangles": 5103,
-   "vertices": 3034
+   "vertices": 3042
   },
   "models/human_f_skin_mask.png": {
    "mesh": true,
@@ -705,9 +705,9 @@
   },
   "models/human_m_cloak.glb": {
    "mesh": true,
-   "sha256": "50b522a6d0eb1d3cef656cd4e379c395344dbd9d0fe0d6dad9f0f1bc9f268e12",
-   "triangles": 2432,
-   "vertices": 1342
+   "sha256": "ace7a4753cf68f683f5c907e9afb3d21e5b7a8f35df6bfaa7f6bb4b3307303b5",
+   "triangles": 1856,
+   "vertices": 958
   },
   "models/human_m_cloth_mask.png": {
    "mesh": true,
@@ -763,7 +763,7 @@
   },
   "models/human_m_hood.glb": {
    "mesh": true,
-   "sha256": "356dfbb81e795352155e78972c69715b3800c256dfb46b143b1ffef9d3be13a4",
+   "sha256": "456f442754a88474e5a2cd9f99584f1627e40c8e39c09c42bd5647b655aedfa2",
    "triangles": 1934,
    "vertices": 1183
   },
@@ -793,9 +793,9 @@
   },
   "models/human_m_robe.glb": {
    "mesh": true,
-   "sha256": "e826de31a20fad37369a0ed86374d338ba0fe988dcde411f45b09939e0697e6d",
+   "sha256": "07147a39d9db77b6ae83afd0d6939750f3c606c755adb24d8d4484c3547b379e",
    "triangles": 5082,
-   "vertices": 3050
+   "vertices": 3058
   },
   "models/human_m_skin_mask.png": {
    "mesh": true,
@@ -14179,5 +14179,5 @@
   "base/human_male.glb",
   "base/human_female.glb"
  ],
- "sources": "33a358ba7f59a9dee7ff39929b73dcd5a510ad16d8c89b29a7409b80c2128cc6"
+ "sources": "a60d9157b7c6f5fe8b0a02383e5a350dd9661dcb755b88fef032809562640fb2"
 }

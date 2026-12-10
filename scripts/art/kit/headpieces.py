@@ -280,8 +280,10 @@ def headwear(head, kind):
         dark = tuple(int(c * .7) for c in cl)
         pieces.append(shell(head, tris, crown_lift(head, .014 * H, .01 * H), cl, rim=dark))
         _, over = G.cloak_pieces(head.src, head.female)
-        pieces += G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .016 * H, zones=("head", "chest", "upper"), bridge_to="Spine", colour=cl, hem=dark, crotch_y=-1,
-                          step=.014 * H, folds=10, fold_amp=.05, thick=.006, lift_top=.012 * H, flare=.004, around=over)
+        cape = G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .016 * H, zones=("head", "chest", "upper"), bridge_to="Spine", colour=cl, hem=dark, crotch_y=-1,
+                       step=.014 * H, folds=10, fold_amp=.05, thick=.006, lift_top=.012 * H, flare=.004, around=over)
+        # (it hangs from the shoulders and the upper spine as the cloak does: no arm's weights)
+        pieces += [(p[0], p[1], *G.hang_weights(b, p[0]), p[4]) for p in cape]
     elif kind == "straw_hat":
         c = np.array([0, head.top - .045 * H, head.cz])
         tris = head.region(.045, .055, .06)

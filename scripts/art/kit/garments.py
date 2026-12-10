@@ -995,6 +995,9 @@ def pauldron(body, side, shell_pts, kind):
     return pieces
 
 
+SKIRT_RINGS, SKIRT_COLUMNS = 15, 32     # a long skirt's rings from the belt to the hem and columns round
+
+
 # ---------------------------------------------------------------- plate
 # Plate armour on a mesh body is mail (the outfit's shell, cut away where a plate hides it) under hard plates of their own: a breastplate
 # and a backplate, a gorget, pauldrons, plates round the upper arms, forearms, thighs and shins, cops over the elbows and knees. Each plate
@@ -1643,8 +1646,10 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     for name, arg in extras:
         if name == "skirt":
             top = D.rows[table["belt"][0]] if table.get("belt") else D.rows["belt"]
-            pieces += sheet(b, top + .006 * H, y_hem, .02, colour=arg["colour"], hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=9, fold_amp=.05, around=shell_pts,
-                            flare=.006, worn=worn)
+            # (one closed tube of even rings and columns: SKIRT_RINGS x SKIRT_COLUMNS, so chains of sway bones can later hang on every second
+            # column and ring)
+            pieces += sheet(b, top + .006 * H, y_hem, .02, n=SKIRT_COLUMNS, step=(top + .006 * H - y_hem) / (SKIRT_RINGS - 1 - 1e-6), colour=arg["colour"],
+                            hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=SKIRT_COLUMNS // 4, fold_amp=.05, around=shell_pts, flare=.006, worn=worn)
         elif name == "faulds":
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .32
             if table.get("_plates"):
@@ -1887,6 +1892,80 @@ def glove_tris(b):
     return np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & (b.cuff(C) > 0)
 
 
+# The cloak hangs: its rings (CLOAK_BAND above the armpits on the shoulders, CLOAK_RINGS below them down to the hem) are made so that a
+# chain of sway bones could later bend it ring by ring; today it hangs from the upper spine.
+CLOAK_BAND = 3
+CLOAK_RINGS = 8
+
+
+def hang_weights(b, P, hem_y=None):
+    """Weights of what hangs from the shoulders: the shoulder band on the shoulders and the upper spine, everything below on the upper
+    spine only (the lowest third a little on the hips): no arm, leg or lower spine, so it neither wraps the waist nor follows the legs."""
+    H = b.height()
+    y_band = b.joint("LeftArm")[1] - .03 * H
+    sx = abs(b.joint("LeftArm")[0])
+    rows = np.zeros((len(P), len(b.jnames)))
+    sp, lsh, rsh, hips = (b.jnames.index(n) for n in ("Spine", "LeftShoulder", "RightShoulder", "Hips"))
+    band = np.clip((P[:, 1] - y_band) / (.03 * H), 0, 1)
+    side = np.clip(np.abs(P[:, 0]) / sx, 0, 1) * .5 * band
+    rows[:, sp] = 1 - side
+    rows[np.arange(len(P)), np.where(P[:, 0] >= 0, lsh, rsh)] += side
+    if hem_y is not None:
+        top = y_band
+        low = np.clip(((top - (top - hem_y) * 2 / 3) - P[:, 1]) / ((top - hem_y) / 3), 0, 1) * .2
+        rows[:, sp] -= low * rows[:, sp]
+        rows[:, hips] += low
+    return top4(rows)
+
+
+def hanging_cloak(b, rows, pts, colour, hem_colour):
+    """The cloak's back: a sheet with thickness from the neck's foot over the shoulders (CLOAK_BAND rings round what is there) and then
+    straight down in CLOAK_RINGS rings to just above the ground, each ring clear of everything under the shoulders at any height (`pts`:
+    the dressed outfits), widening toward the hem, with a few vertical folds deepening toward it."""
+    H = b.height()
+    cz = b.joint("Hips")[2]
+    y0 = rows["trap"] + .004 * H
+    y_sh = rows["armpit"]
+    hem = .05 * H
+    ys = np.r_[np.linspace(y0, y_sh, CLOAK_BAND), np.linspace(y_sh, hem, CLOAK_RINGS + 1)[1:]]
+    cols = 25
+    degs = np.linspace(80, 280, cols)
+    ang = np.radians(90 - degs)
+    c = np.array([0.0, cz])
+
+    def radius(sel):
+        q = pts[sel][:, [0, 2]]
+        return polar(hull2(q), c, ang) if len(q) >= 3 else np.zeros(cols)
+    R = []
+    for y in ys[:CLOAK_BAND]:
+        R.append(radius(np.abs(pts[:, 1] - y) < .02 * H) + .012 * H)
+    # (the torso's and the legs' width: the elbows and hands swing free beside it)
+    clear = radius((pts[:, 1] < y_sh) & (np.abs(pts[:, 0]) < abs(b.joint("LeftArm")[0]))) + .02 * H
+    for k, y in enumerate(ys[CLOAK_BAND:]):
+        t = (k + 1) / CLOAK_RINGS
+        ease = min(1.0, t * 2.5)
+        r = R[CLOAK_BAND - 1] + (np.maximum(clear, R[CLOAK_BAND - 1]) - R[CLOAK_BAND - 1]) * ease
+        # (wider toward the hem, most behind; a few vertical folds, deeper toward the hem)
+        back = np.clip(np.cos(np.radians(degs - 180)), 0, 1)
+        r = r * (1 + .05 * t + .12 * t * back) + .022 * H * t ** .7 * np.sin(2 * np.pi * 5 * (degs - 80) / 200)
+        R.append(r)
+    R = np.array(R)
+    G = np.zeros((len(ys), cols, 3))
+    out = np.zeros_like(G)
+    for i, y in enumerate(ys):
+        dx, dz = np.sin(np.radians(degs)), np.cos(np.radians(degs))
+        G[i] = np.c_[dx * R[i], np.full(cols, y), cz + dz * R[i]]
+        out[i] = np.c_[dx, np.zeros(cols), dz]
+    P = G.reshape(-1, 3)
+    O = out.reshape(-1, 3)
+    P2, T2, _, _, C2 = slab(P, len(ys), cols, O, .008 * H / 1.75, b, np.arange(len(b.P)), colour)
+    # (the hem's colour on the lowest ring's band)
+    hem_tris = (P2[T2].mean(1)[:, 1] < ys[-1] + (ys[-2] - ys[-1]) * .3)
+    C2 = np.array([hem_colour if h else colour for h in hem_tris])
+    J, W = hang_weights(b, P2, hem_y=hem)
+    return P2, T2, J, W, C2
+
+
 _CLOAK = {}
 
 
@@ -1920,14 +1999,15 @@ def cloak_pieces(body, female):
         cape_around.append(Q[(Q[:, 1] > arm_y) & far])
     around = np.vstack(around)
     cape_around = np.vstack([around] + cape_around)
-    # (held at the shoulders, falling free behind in a few deep folds, with the cloth's thickness at its edges)
-    pieces = sheet(b, rows["trap"] + .004 * H, hem, .025, sectors=[(68, 292)], zones=("pelvis", "thigh", "waist", "shin", "chest"), colour=cl, hem=dark,
-                   hem_rows=0, crotch_y=rows["crotch"], bridge_to="Spine", folds=4, fold_amp=.06, thick=.008, lift_top=.012, around=around)
-    back = np.vstack([p[0] for p in pieces])
+    # (fastened at the shoulders and falling free from there, straight down to just above the ground: not fitted to the body below the
+    # shoulders anywhere; clear of the widest outfit (the plate with its pauldrons) and of the seat, a little wider toward the hem)
+    pieces = [hanging_cloak(b, rows, np.r_[around, cape_around], cl, dark)]
+    back = pieces[0][0]
     # (a short shoulder cape over it, open in front at the shoulders' fronts (its ends hang there, not laid on the chest), gathered at the
     # neck and falling in folds over the shoulders: no stiff ring)
     cape = sheet(b, rows["trap"] + .012 * H, rows["clav"] - .05 * H, .022, sectors=[(58, 302)], zones=("chest", "upper"), colour=cl, hem=dark, crotch_y=-1,
                  bridge_to="Spine", step=.012 * H, folds=11, fold_amp=.05, thick=.006, lift_top=.01, flare=.004, around=np.r_[cape_around, back])
+    cape = [(p[0], p[1], *hang_weights(b, p[0]), p[4]) for p in cape]
     pieces += cape
     over = np.r_[cape_around, back, np.vstack([p[0] for p in cape])]
     _CLOAK[key] = (pieces, over)

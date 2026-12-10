@@ -1,5 +1,5 @@
 //! Arrows fly in a straight line from the shooter's hand to the target's chest (`shots=`): the hero
-//! on the harbour's pier (its deck 12 px over the water) shoots with a bow at a foe on the quay; the
+//! on the harbour's fishing pier (its deck 12 px over the water) shoots with a bow at a foe on the quay; the
 //! shot leaves the hero at the height of a hand over the deck and ends at the foe's chest over the
 //! quay when it hits, past it (by its shoulder, on over the ground) when it misses.
 
@@ -89,8 +89,8 @@ fn an_arrow_from_the_pier_flies_from_the_hand_to_the_chest_of_a_foe_on_the_quay(
     if !crate::common::start("shots::an_arrow_from_the_pier_flies_from_the_hand_to_the_chest_of_a_foe_on_the_quay", 640, 360, 1.0 / 30.0) {
         return;
     }
-    // A foe on the quay west of the pier (its deck: tiles 29..36 of rows 16 and 17), the hero out on the deck.
-    let (_tmp, mut game) = harbour_with_a_foe("shots", (33, 17), (25, 17));
+    // A foe on the Long Quay north of the fishing pier (its deck: columns 26 and 27, rows 59..65), the hero out on the deck.
+    let (_tmp, mut game) = harbour_with_a_foe("shots", (26, 62), (26, 54));
     assert_eq!(field(&game, "deck").split('/').next(), Some("12.0"), "the hero stands on the deck");
     frames(&mut game, 5);
     // The foe's shots at the hero (its turns first, as the dice fall) end at the hero's chest over the deck, or past.
@@ -105,12 +105,12 @@ fn an_arrow_from_the_pier_flies_from_the_hand_to_the_chest_of_a_foe_on_the_quay(
             if field(&game, "combat").split(':').nth(1) == Some("player") && field(&game, "shots") == "-" {
                 break;
             }
-            if let Some(shot) = first_shot(&game).filter(|s| s.from.0 < 30.0) {
+            if let Some(shot) = first_shot(&game).filter(|s| s.from.1 < 58.0) {
                 // From the quay (its ground, no deck) at the hero: its hand at a hand's height over the quay.
                 assert!((8.0..=34.0).contains(&shot.from.2), "the foe's hand: {shot:?}");
-                let at_hero = (shot.to.0 - 33.5).abs() < 0.4 && (shot.to.1 - 17.97).abs() < 0.4;
+                let at_hero = (shot.to.0 - 26.5).abs() < 0.4 && (shot.to.1 - 62.97).abs() < 0.4;
                 assert!(!at_hero || (12.0 + 14.0..=12.0 + 34.0).contains(&shot.to.2), "at the hero's chest over the deck: {shot:?}");
-                assert!(at_hero || shot.to.0 > 34.0, "or past the hero: {shot:?}");
+                assert!(at_hero || shot.to.1 > 63.5, "or past the hero: {shot:?}");
                 foe_shots += 1;
                 assert!(until(&mut game, 300, |g| field(g, "shots") == "-"), "the foe's arrow is gone");
             }
@@ -127,17 +127,17 @@ fn an_arrow_from_the_pier_flies_from_the_hand_to_the_chest_of_a_foe_on_the_quay(
         eprintln!("[shots] the hero's shot (hit: {hit}): {shot:?}");
         // From the hero's hand: by the hero, over the deck at about the waist or the chest.
         let (fx, fy, fh) = shot.from;
-        // (In a fight the feet stand at the tile's front: 33.5, 17.97.)
-        assert!((fx - 33.5).abs() < 0.4 && (fy - 17.97).abs() < 0.4, "it leaves the hero (33.5, 18.0): {shot:?}");
+        // (In a fight the feet stand at the tile's front: 26.5, 62.97.)
+        assert!((fx - 26.5).abs() < 0.4 && (fy - 62.97).abs() < 0.4, "it leaves the hero (26.5, 63.0): {shot:?}");
         assert!((12.0 + 10.0..=12.0 + 34.0).contains(&fh), "at a hand's height over the deck (12 px): {shot:?}");
         let (tx, ty, th) = shot.to;
         if hit {
             // At the foe's chest, over the quay's ground.
-            assert!((tx - 25.5).abs() < 0.5 && (ty - 17.97).abs() < 0.5, "it ends at the foe (25.5, 18.0): {shot:?} {log}");
+            assert!((tx - 26.5).abs() < 0.5 && (ty - 54.97).abs() < 0.5, "it ends at the foe (26.5, 55.0): {shot:?} {log}");
             assert!((14.0..=34.0).contains(&th), "at its chest: {shot:?}");
         } else {
-            // Past the foe, further west.
-            assert!(tx < 25.5 - 1.0, "it flies on past the foe: {shot:?} {log}");
+            // Past the foe, further north.
+            assert!(ty < 54.97 - 1.0, "it flies on past the foe: {shot:?} {log}");
         }
         assert!(until(&mut game, 300, |g| field(g, "shots") == "-"), "the arrow is gone: shots={}", field(&game, "shots"));
         let _ = game.turn_command("end");
@@ -146,14 +146,14 @@ fn an_arrow_from_the_pier_flies_from_the_hand_to_the_chest_of_a_foe_on_the_quay(
 }
 
 /// A click on a foe out of reach (or `turn attack`) with a bow walks to the nearest tile that sees it, not up to the
-/// foe: from the harbour's (19,17) the fish stall (22,17) hides a foe at (25,17); the hero walked round to (24,17),
+/// foe: from the harbour's (88,47) the fish stall (91,47) hides a foe at (94,47); the hero walked round to (93,47),
 /// next to it, and shot at disadvantage.
 #[test]
 fn a_bow_walks_round_the_stall_not_up_to_the_foe() {
     if !crate::common::start("shots::a_bow_walks_round_the_stall_not_up_to_the_foe", 640, 360, 1.0 / 30.0) {
         return;
     }
-    let (_tmp, mut game) = harbour_with_a_foe("shots_stall", (19, 17), (25, 17));
+    let (_tmp, mut game) = harbour_with_a_foe("shots_stall", (88, 47), (94, 47));
     frames(&mut game, 5);
     rustpg_engine::srd::dice::seed(3);
     assert!(until_the_heros_turn(&mut game), "the hero's turn: {}", field(&game, "combat"));
@@ -162,8 +162,8 @@ fn a_bow_walks_round_the_stall_not_up_to_the_foe() {
     assert!(until(&mut game, 300, |g| first_shot(g).is_some()), "an arrow flies: shots={}", field(&game, "shots"));
     let tile = field(&game, "tile");
     let (x, y) = tile.trim_matches(|c| c == '(' || c == ')').split_once(',').map(|(x, y)| (x.parse::<i32>().unwrap(), y.parse::<i32>().unwrap())).unwrap();
-    assert!((x - 25).abs().max((y - 17).abs()) > 1, "the hero shoots from afar, not from next to the foe: {tile}");
-    assert!((x - 19).abs().max((y - 17).abs()) <= 2, "a step or two from where it stood: {tile}");
+    assert!((x - 94).abs().max((y - 47).abs()) > 1, "the hero shoots from afar, not from next to the foe: {tile}");
+    assert!((x - 88).abs().max((y - 47).abs()) <= 2, "a step or two from where it stood: {tile}");
     let shot = first_shot(&game).unwrap();
     assert!((shot.from.0 - (x as f32 + 0.5)).abs() < 0.6, "from the hero: {shot:?}");
 }
@@ -175,7 +175,7 @@ fn a_shot_turned_by_shield_flies_past() {
     if !crate::common::start("shots::a_shot_turned_by_shield_flies_past", 640, 360, 1.0 / 30.0) {
         return;
     }
-    let (_tmp, mut game) = harbour_with("shots_shield", (19, 17), (25, 14), true);
+    let (_tmp, mut game) = harbour_with("shots_shield", (12, 55), (18, 52), true);
     frames(&mut game, 5);
     // (The fight's start, its initiative and the mage's first turns, from fixed dice too: a test thread's dice start
     // from the clock, and a start where the mage's Fire Bolts felled the hero first ended the fight before the hero's turn.)
@@ -190,7 +190,7 @@ fn a_shot_turned_by_shield_flies_past() {
         assert!(until(&mut game, 60, |g| first_shot(g).is_some()), "an arrow flies: shots={}", field(&game, "shots"));
         let shot = first_shot(&game).unwrap();
         let log = game.turn_command("log 2");
-        let at_chest = (shot.to.0 - 25.5).abs() < 0.5 && (shot.to.1 - 14.97).abs() < 0.5;
+        let at_chest = (shot.to.0 - 18.5).abs() < 0.5 && (shot.to.1 - 52.97).abs() < 0.5;
         if log.contains("Shield") {
             assert!(!at_chest, "turned by Shield, it flies past: {shot:?} {log}");
             shielded = true;
@@ -209,7 +209,7 @@ fn a_bolts_impact_waits_for_the_bolt() {
     if !crate::common::start("shots::a_bolts_impact_waits_for_the_bolt", 640, 360, 1.0 / 30.0) {
         return;
     }
-    let (_tmp, mut game) = harbour_with("shots_bolt", (19, 17), (25, 14), true);
+    let (_tmp, mut game) = harbour_with("shots_bolt", (12, 55), (18, 52), true);
     frames(&mut game, 5);
     rustpg_engine::srd::dice::seed(1);
     assert!(until_the_heros_turn(&mut game), "the hero's turn: {}", field(&game, "combat"));

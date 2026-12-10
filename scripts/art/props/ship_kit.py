@@ -13,8 +13,9 @@ Units: world pixels (a tile 32). The pieces are built as they lie, the bow to th
 up; in the file x east, y up, z south, as a prop facing down shows its model. Each piece's origin is the middle of
 its footprint on the ground:
 
-- The hull's footprint is its walked deck, 18 tiles long and 4 wide (576 x 128); the hull reaches past it (the bow
-  to the east, the stern castle to the west, the sides a little beyond the deck) and 10 px below the water. Its
+- The hull's footprint is its open deck, 12 tiles long and 4 wide (384 x 128, from the stern castle to where the bow
+  narrows; its middle a tile east of the hull's); the hull reaches past it (the bow to the east, the stern castle to
+  the west, the sides a little beyond the deck) and 10 px below the water. Its
   deck's top is 24 px over the water (`walk_on` Flat 24); the side toward the quay (north) has a gap in the rail
   amidships for the gangplank.
 - The mast stands on the deck (it is drawn raised by the deck it stands on): 230 px high, the yard across the
@@ -260,6 +261,7 @@ CASTLE_X = -196.0  # the stern castle's forward face
 CASTLE_TOP = DECK_TOP + 38.0
 GANGWAY = (-30.0, 30.0)  # the gap in the north rail
 STATIONS = 64
+HULL_SHIFT = 32.0  # the open deck's middle, east of the hull's (world pixels)
 SECTION = 9
 
 
@@ -492,6 +494,10 @@ def piece_hull(b):
     bulwark(b)
     castle(b)
     fittings(b)
+    # The prop's footprint is the open deck alone (from the castle to where the bow narrows), whose middle lies
+    # HULL_SHIFT east of the hull's own: the model's origin moves there.
+    for v in b.bm.verts:
+        v.co.x -= HULL_SHIFT
 
 
 # ---- the mast (stands on the deck: its foot at 0) ----

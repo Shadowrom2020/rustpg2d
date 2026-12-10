@@ -9424,7 +9424,7 @@
         solid: false,
         default_state: "default",
         states: [],
-        hitbox: (576.0, 128.0),
+        hitbox: (384.0, 128.0),
         triggers: [],
         container: None,
         lock: None,

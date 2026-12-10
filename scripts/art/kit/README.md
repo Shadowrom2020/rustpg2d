@@ -247,11 +247,13 @@ next race is a new entry (and its two files), not new code. `meshfigures.py` (nu
   weights (`plate_mail_weights`), so it never comes through it. Every outfit is textured: the body's picture for the skin, the clothing colour a
   masked feature over its swatch, and shade baked into the cloth (occlusion from 40 directions on a voxel grid, read as a place along the
   swatch's ramp: folds, armpits and the cloth under a belt are darker). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
-  and `SKIRT_COLUMNS` even columns (room for chains of sway bones later). Plus a cloak (`cloak_pieces`, `hanging_cloak`): fastened at the
+  and `SKIRT_COLUMNS` even columns: every `SKIRT_COLUMNS / SKIRT_CHAINS`-th column hangs on a chain of `SWAY_BONES` sway bones (`SwaySkirt<cc>_<j>`,
+  from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
+  hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak (`cloak_pieces`, `hanging_cloak`): fastened at the
   shoulders and falling free and straight to just above the ground (`CLOAK_BAND` rings over the shoulders, `CLOAK_RINGS` below them),
   each ring clear of the widest outfit (the plate with its pauldrons) and the seat at any height, wider toward the hem, with a few
-  vertical folds; weighted by `hang_weights` (the shoulder band to the shoulders and the upper spine, the rest to the upper spine, the
-  lowest third a fifth to the hips: no arm, leg or lower spine). A short shoulder cape over it is open at the shoulders' fronts and clears
+  vertical folds; the rings down to the armpits weighted by `hang_weights` (the shoulder band to the shoulders and the upper spine), the
+  rest on the sway chains (no arm, leg or lower spine). A short shoulder cape over it is open at the shoulders' fronts and clears
   the pauldrons; its colour is the feature `cloak`, which the hood shares (the hood's cape lies over the cloak's and hangs the same way).
 - **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts
   (long hair, a long beard, a hood's cape) as sheets with thickness, locks or folds and an uneven end, standing over the clothes; hats as

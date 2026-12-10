@@ -272,6 +272,9 @@ def main():
         ed = Editor(args[0])
         root = re.search(r" at (.+?) \(engine build", ed.call("project_info")).group(1).strip()
         apply_mesh(ed, root, built)
+        if "--library" in sys.argv:
+            defs = json.load(open(f"{built}/kit.json"))
+            print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
         return
     if not args:
         raise SystemExit(__doc__)

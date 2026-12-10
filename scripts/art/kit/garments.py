@@ -251,11 +251,13 @@ def polar(hull, c, ang):
 
 def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvis", "thigh", "waist", "shin", "chest"), bridge=.03, flare=.002,
           hem_rows=1, colour=None, hem=None, open_top=True, crotch_y=None, bridge_to="Hips", folds=0, fold_amp=.05, thick=.006, ragged=0.0, lift_top=None, around=None,
-          between=1.6, hips_low=.3, fit=True, shin_share=1.0, with_legs=True, fit_above=.1, worn=None):
+          between=1.6, hips_low=.3, fit=True, shin_share=1.0, with_legs=True, fit_above=.1, worn=None, sway=None):
     """A skirt (sectors None: all round) or panels (sectors [(from, to) angles in degrees round from the front, + to the figure's left])
     as rows of points round the body's slices from y_top down to y_hem: each row the convex hull of the slice (it bridges the legs), lifted,
     smoothed, never narrower below its widest row (it hangs). Each point is weighted to the skin nearest it and, where it bridges a gap, to
-    the hips. Returns pieces [(P, T, J, W, colour per triangle)] (a panel is two-sided)."""
+    the hips. `sway` (a closed skirt: dict(prefix, parent, top, chains, bones=[])): below height `top` it hangs on sway chains instead
+    (`chains` columns round, SWAY_BONES each, fastened to the bone `parent`; their bones are added to `bones`), not fitted to the sitting
+    clips. Returns pieces [(P, T, J, W, colour per triangle)] (a panel is two-sided)."""
     H = body.height()
     step = step or .028 * H
     sel_z = body.in_zones(*zones)
@@ -393,6 +395,26 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvi
             gap = np.clip((dk[0] - lift - .004) / (bridge * H / 1.75), 0, 1)
             Wfull[i] *= (1 - .85 * gap)
             Wfull[i, hips] += .85 * gap
+        if sway is not None and closed:
+            # the chains: every `m // chains`-th column, joints evenly from `top` down to the hem (each column's points there)
+            Pg = P.reshape(rows, m, 3)
+            ys = np.linspace(sway["top"], heights[-1], SWAY_BONES + 1)
+            chain_cols = np.arange(0, m, m // sway["chains"])[:sway["chains"]]
+            heads = [np.c_[np.interp(-ys, -Pg[:, k, 1], Pg[:, k, 0]), ys, np.interp(-ys, -Pg[:, k, 1], Pg[:, k, 2])] for k in chain_cols]
+            bones, idx = chain_bones(body, heads, sway["prefix"], sway["parent"])
+            nj = len(body.jnames) + len(bones)
+            Wfull = np.c_[Wfull, np.zeros((len(P), len(bones)))]
+            sdown = (ys[0] - P[:, 1]) / ((ys[0] - ys[-1]) / SWAY_BONES)
+            pa = np.mod(np.arctan2(P[:, 2] - c[1], P[:, 0] - c[0]), 2 * np.pi)
+            rows_c = chain_rows(nj, sdown, pa / (2 * np.pi) * len(chain_cols), idx, closed=True)
+            # (above the fastening as the rules have it, drawn to the bone it hangs from over the last half bone: there it is that bone)
+            k_par = body.jnames.index(sway["parent"])
+            ease = np.clip(-sdown / .5, 0, 1)[:, None]
+            par = np.zeros_like(Wfull)
+            par[:, k_par] = 1
+            Wfull = np.where((sdown < 0)[:, None], ease * Wfull + (1 - ease) * par, rows_c)
+            sway["bones"] += bones
+            fit = False
         if fit:
             # (the points below the crotch weighted to the hips and legs alone: fitted to the sitting clips)
             bi = [jn.index(x) for x in FIT_BONES]
@@ -1648,8 +1670,13 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
             top = D.rows[table["belt"][0]] if table.get("belt") else D.rows["belt"]
             # (one closed tube of even rings and columns: SKIRT_RINGS x SKIRT_COLUMNS, so chains of sway bones can later hang on every second
             # column and ring)
+            # (hanging below the hips on SKIRT_CHAINS sway chains fastened to the hips a little above their joint: a sitter's thighs carry the
+            # lap, a walker's legs swing inside the tube)
+            sw = dict(prefix="Skirt", parent="Hips", top=b.joint("Hips")[1] + .03 * H, chains=SKIRT_CHAINS, bones=[])
             pieces += sheet(b, top + .006 * H, y_hem, .02, n=SKIRT_COLUMNS, step=(top + .006 * H - y_hem) / (SKIRT_RINGS - 1 - 1e-6), colour=arg["colour"],
-                            hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=SKIRT_COLUMNS // 4, fold_amp=.05, around=shell_pts, flare=.006, worn=worn)
+                            hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=SKIRT_COLUMNS // 4, fold_amp=.05, around=shell_pts, flare=.006, worn=worn,
+                            sway=sw)
+            b.sway = dict(bones=sw["bones"], sway=dict(SKIRT_SWAY, colliders=colliders(b, b.P[b.in_zones("thigh", "shin")], SKIRT_RODS, pct=60)))
         elif name == "faulds":
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .32
             if table.get("_plates"):
@@ -1871,7 +1898,9 @@ def build_all(bid, body, out, full, palette, styles=None):
                     tri.append(cache[key])
                 T2.append(tri)
             P2, T2 = np.array(P2), np.array(T2)
-            n = mb.write_piece(path, b, name, P2, Nor[src2], T2, np.array(J2), np.array(W2), UV=np.array(UV2), image=jpg, mime="image/jpeg")
+            sway = getattr(b, "sway", None)
+            n = mb.write_piece(path, b, name, P2, Nor[src2], T2, np.array(J2), np.array(W2), UV=np.array(UV2), image=jpg, mime="image/jpeg",
+                               bones=sway["bones"] if sway else ())
             feats = [dict(name="skin", shades=[], colors=[list(x) for x in MF.SKIN_TONES], mask=f"models/{p}_skin_mask.png"),
                      dict(name="clothing", shades=[], colors=[list(x) for x in CLOTHS], mask=f"models/{p}_cloth_mask.png")]
         else:
@@ -1880,8 +1909,11 @@ def build_all(bid, body, out, full, palette, styles=None):
             feats = [dict(name="clothing", shades=[list(F.rgb(F.CLOTH))], colors=[list(x) for x in CLOTHS])]
         print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
         label = style.replace("_", " ").capitalize()
-        defs.append(dict(id=name, name=f"{label} ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=feats,
-                         part=dict(slot="outfit", style=style)))
+        d = dict(id=name, name=f"{label} ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=feats,
+                 part=dict(slot="outfit", style=style))
+        if getattr(b, "sway", None):
+            d["sway"] = b.sway["sway"]
+        defs.append(d)
     return defs
 
 
@@ -1892,10 +1924,91 @@ def glove_tris(b):
     return np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & (b.cuff(C) > 0)
 
 
-# The cloak hangs: its rings (CLOAK_BAND above the armpits on the shoulders, CLOAK_RINGS below them down to the hem) are made so that a
-# chain of sway bones could later bend it ring by ring; today it hangs from the upper spine.
+# ---------------------------------------------------------------- sway chains
+# Cloth that swings (the engine's `ModelDef::sway`): bones named `Sway…` added to a piece's skeleton in chains hanging from a bone of the
+# body, the cloth below its fastening weighted to them (between the two chains round it and the two bones round it), and the numbers and
+# colliders of its swing in the piece's definition. The engine simulates the chains each frame; the clips never pose them.
+SWAY_BONES = 4           # bones a chain (the engine puts its tip one bone's length past its last joint)
+CLOAK_CHAINS = 5         # across the cloak's back
+SKIRT_CHAINS = 8         # round a long skirt
+
+
+def chain_bones(b, heads, prefix, parent):
+    """Sway bones for chains `heads` (each: its joints from the fastening down, then the tip): [(name, parent's name, place)] and each
+    chain's joint indices (after the body's)."""
+    bones, idx = [], []
+    for c, pts in enumerate(heads):
+        row = []
+        for j in range(len(pts) - 1):
+            name = f"Sway{prefix}{c:02d}_{j}"
+            bones.append((name, parent if j == 0 else f"Sway{prefix}{c:02d}_{j - 1}", np.asarray(pts[j], float)))
+            row.append(len(b.jnames) + len(bones) - 1)
+        idx.append(row)
+    return bones, idx
+
+
+def chain_rows(n_joints, s, q, idx, closed):
+    """Full weight rows (`n_joints` wide) of points `s` bones down from the fastening and `q` chains across (0 the first chain, 1 the next):
+    each point blended between the two chains round it and the two bones round it (a point at a joint half to each bone it joins, one
+    within half a bone of the fastening or the tip to that bone alone)."""
+    nc, nb = len(idx), len(idx[0])
+    rows = np.zeros((len(s), n_joints))
+    u = np.clip(np.asarray(s, float) - .5, 0, nb - 1)
+    j0 = np.floor(u).astype(int)
+    f = u - j0
+    j1 = np.minimum(j0 + 1, nb - 1)
+    q = np.asarray(q, float)
+    if closed:
+        qq = np.mod(q, nc)
+        c0 = np.floor(qq).astype(int) % nc
+        c1 = (c0 + 1) % nc
+        g = qq - np.floor(qq)
+    else:
+        qq = np.clip(q, 0, nc - 1)
+        c0 = np.minimum(np.floor(qq).astype(int), nc - 1)
+        c1 = np.minimum(c0 + 1, nc - 1)
+        g = qq - c0
+    I = np.array(idx)
+    r = np.arange(len(s))
+    for jj, wj in ((j0, 1 - f), (j1, f)):
+        for cc, wc in ((c0, 1 - g), (c1, g)):
+            np.add.at(rows, (r, I[cc, jj]), wj * wc)
+    return rows
+
+
+def colliders(b, pts, rods, pct=85, back=()):
+    """The body's rods (bone, to) a chain may not go through, each as thick round its bone's line as the `pct` percentile of the distances
+    of the points of `pts` (what is worn there) that lie nearest to it; for the rods in `back` only the points behind the line near the
+    figure's middle (the torso's depth, not its width). In parts of the height, as the engine's `SwayCollider` reads them."""
+    H = b.height()
+    A = np.array([b.joint(a) for a, _ in rods])
+    B_ = np.array([b.joint(t) for _, t in rods])
+    d = np.zeros((len(pts), len(rods)))
+    for k in range(len(rods)):
+        ab = B_[k] - A[k]
+        t = np.clip(((pts - A[k]) @ ab) / (ab @ ab), 0, 1)
+        d[:, k] = np.linalg.norm(pts - (A[k] + t[:, None] * ab), axis=1)
+    near = np.argmin(d, 1)
+    out = []
+    for k, (a, t) in enumerate(rods):
+        sel = near == k
+        if (a, t) in back:
+            sel &= (np.abs(pts[:, 0]) < .05 * H) & (pts[:, 2] < A[k][2])
+        r = np.percentile(d[sel, k], pct) if sel.sum() > 8 else .04 * H
+        out.append(dict(bone=a, to=t, radius=round(float(r / H), 4)))
+    return out
+
+
+# The cloak hangs: its rings (CLOAK_BAND above the armpits on the shoulders, CLOAK_RINGS below them down to the hem) bend with the sway
+# chains (CLOAK_CHAINS across, SWAY_BONES each, a joint every CLOAK_RINGS / SWAY_BONES rings) that hang from the upper spine.
 CLOAK_BAND = 3
 CLOAK_RINGS = 8
+CLOAK_RODS = [("Hips", "neck"), ("LeftArm", "LeftForeArm"), ("RightArm", "RightForeArm"), ("LeftForeArm", "LeftHand"), ("RightForeArm", "RightHand"),
+              ("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
+SKIRT_RODS = [("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
+# How each swings (the engine's `Sway`): a cloak light and loose behind, a skirt a little stiffer, closed round
+CLOAK_SWAY = dict(stiffness=.06, damping=.9, gravity=1.0, radius=.012, across=.6)
+SKIRT_SWAY = dict(stiffness=.12, damping=.9, gravity=1.0, radius=.01, across=.8, closed=True)
 
 
 def hang_weights(b, P, hem_y=None):
@@ -1962,11 +2075,32 @@ def hanging_cloak(b, rows, pts, colour, hem_colour):
     # (the hem's colour on the lowest ring's band)
     hem_tris = (P2[T2].mean(1)[:, 1] < ys[-1] + (ys[-2] - ys[-1]) * .3)
     C2 = np.array([hem_colour if h else colour for h in hem_tris])
-    J, W = hang_weights(b, P2, hem_y=hem)
+    # The sway chains: CLOAK_CHAINS columns from side to side, a joint every CLOAK_RINGS / SWAY_BONES rings from the armpits' ring (where
+    # the cloth leaves the shoulders) down; the tip is the hem.
+    chain_cols = np.round(np.linspace(0, cols - 1, CLOAK_CHAINS)).astype(int)
+    top = CLOAK_BAND - 1
+    at = top + np.arange(SWAY_BONES + 1) * CLOAK_RINGS / SWAY_BONES
+    heads = []
+    for k in chain_cols:
+        heads.append(np.array([G[int(np.floor(a)), k] + (G[min(int(np.floor(a)) + 1, len(ys) - 1), k] - G[int(np.floor(a)), k]) * (a - np.floor(a)) for a in at]))
+    bones, idx = chain_bones(b, heads, "Cloak", "Spine")
+    # (above the armpits' ring as before, on the shoulders and the upper spine; below it on the chains)
+    band_rows = np.zeros((len(P2), len(b.jnames) + len(bones)))
+    J0, W0 = hang_weights(b, P2)
+    for c4 in range(4):
+        np.add.at(band_rows, (np.arange(len(P2)), J0[:, c4]), W0[:, c4])
+    seg = (ys[top] - hem) / SWAY_BONES
+    sdown = (ys[top] - P2[:, 1]) / seg
+    deg = np.degrees(np.arctan2(P2[:, 0], P2[:, 2] - cz)) % 360
+    across = (deg - degs[0]) / ((degs[-1] - degs[0]) / (CLOAK_CHAINS - 1))
+    rows_c = chain_rows(len(b.jnames) + len(bones), sdown, across, idx, closed=False)
+    J, W = top4(np.where((sdown < 0)[:, None], band_rows, rows_c))
+    _CLOAK_BONES[id(b)] = bones
     return P2, T2, J, W, C2
 
 
 _CLOAK = {}
+_CLOAK_BONES = {}
 
 
 def cloak_pieces(body, female):
@@ -1984,10 +2118,12 @@ def cloak_pieces(body, female):
     import meshfigures as MF
     sx = abs(b.joint("LeftArm")[0]) * 1.05
     arm_y = b.joint("LeftArm")[1] - .1 * H
-    around, cape_around = [], []
+    around, cape_around, dressed_all = [], [], []
     for st in ("clothes", "leather_armor", "plate_armor"):
         _, dressed, _ = dress(body, female, st, MF.head_tris, glove_tris)
         Q = np.vstack([d[0] for d in dressed])
+        if st == "plate_armor":
+            dressed_all.append(Q)
         # (nor the forearms and hands, which hang beside the hips)
         far = np.ones(len(Q), bool)
         for side in ("Left", "Right"):
@@ -2002,6 +2138,8 @@ def cloak_pieces(body, female):
     # (fastened at the shoulders and falling free from there, straight down to just above the ground: not fitted to the body below the
     # shoulders anywhere; clear of the widest outfit (the plate with its pauldrons) and of the seat, a little wider toward the hem)
     pieces = [hanging_cloak(b, rows, np.r_[around, cape_around], cl, dark)]
+    # (its chains' bones; the colliders as thick as the widest outfit, the plate, round each rod)
+    _CLOAK_BONES[key] = (_CLOAK_BONES.pop(id(b)), colliders(b, np.vstack([Q for Q in dressed_all]), CLOAK_RODS, pct=70, back=[("Hips", "neck")]))
     back = pieces[0][0]
     # (a short shoulder cape over it, open in front at the shoulders' fronts (its ends hang there, not laid on the chest), gathered at the
     # neck and falling in folds over the shoulders: no stiff ring)
@@ -2022,13 +2160,15 @@ def cloak(bid, body, out):
     _, p = spec["ids"]
     b = body.copy()
     pieces, _ = cloak_pieces(body, spec["female"])
+    bones, rods = _CLOAK_BONES[(id(body), spec["female"])]
     P, T, J, W, C = merge(pieces)
     cols = list(dict.fromkeys(tuple(c) for c in C))
     name = f"{p}_cloak"
-    n = mb.write_piece(f"{out}/models/{name}.glb", b, name, P, mb.vertex_normals(P, T), T, J, W, colours=cols, prim_of=np.array([cols.index(tuple(c)) for c in C]))
-    print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
+    n = mb.write_piece(f"{out}/models/{name}.glb", b, name, P, mb.vertex_normals(P, T), T, J, W, colours=cols, prim_of=np.array([cols.index(tuple(c)) for c in C]),
+                       bones=bones)
+    print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB, {len(bones)} sway bones", flush=True)
     return dict(id=name, name=f"Cloak ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"], features=[cloak_feature()],
-                part=dict(slot="cloak", style="cloak"))
+                part=dict(slot="cloak", style="cloak"), sway=dict(CLOAK_SWAY, colliders=rods))
 
 
 def cloak_feature():

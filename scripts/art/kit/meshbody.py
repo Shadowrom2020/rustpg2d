@@ -478,27 +478,71 @@ def write_glb(path, j, data):
     return os.path.getsize(path)
 
 
-def skeleton_json(body, b, name, with_mesh=True):
-    """The body's nodes (scaled) and skin for a file of its skeleton: the mesh node renamed `name`, or left out (a clip file)."""
+def skeleton_json(body, b, name, with_mesh=True, bones=()):
+    """The body's nodes (scaled) and skin for a file of its skeleton: the mesh node renamed `name`, or left out (a clip file). `bones`:
+    joints of the piece's own added after the body's ([(name, parent's name, place at rest)]: sway chains, `sway_bones`), each lying at its
+    place unturned at rest; their joint indices follow the body's (`len(body.joints)` on)."""
     nodes = []
     for i, n in enumerate(body.nodes):
         n = {k: v for k, v in n.items() if k in ("name", "children", "translation", "rotation", "scale", "mesh", "skin")}
+        if "children" in n:
+            n["children"] = list(n["children"])
         if i == body.mesh_node:
             n = {"name": name, "mesh": 0, "skin": 0} if with_mesh else {"name": name}
         nodes.append(n)
-    j = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0, "scenes": [{"nodes": [k for k in range(len(nodes)) if k not in body.parent]}], "nodes": nodes}
+    names = [n.get("name") for n in nodes]
+    world = {}
+    extra_joints, extra_ibm = [], []
+    for bname, parent, at in bones:
+        pi = names.index(parent)
+        pw = body.rest[pi] if pi < len(body.nodes) else world[pi]
+        w = np.eye(4)
+        w[:3, 3] = at
+        local = np.linalg.inv(pw) @ w
+        # (unturned at rest: its own turn undoes its parent's)
+        q = mat_quat(local[:3, :3])
+        nodes.append({"name": bname, "translation": [float(x) for x in local[:3, 3]], "rotation": [float(x) for x in q]})
+        k = len(nodes) - 1
+        names.append(bname)
+        world[k] = w
+        nodes[pi].setdefault("children", []).append(k)
+        extra_joints.append(k)
+        ib = np.eye(4)
+        ib[:3, 3] = -np.asarray(at, float)
+        extra_ibm.append(ib)
+    j = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0, "scenes": [{"nodes": [k for k in range(len(body.nodes)) if k not in body.parent]}], "nodes": nodes}
     if with_mesh:
-        ibm = b.add(body.ibm.transpose(0, 2, 1).reshape(-1, 16).astype(np.float32), "MAT4", 5126)
-        j["skins"] = [{"joints": body.joints, "inverseBindMatrices": ibm}]
+        ibms = np.r_[body.ibm, np.array(extra_ibm).reshape(-1, 4, 4)] if extra_ibm else body.ibm
+        ibm = b.add(ibms.transpose(0, 2, 1).reshape(-1, 16).astype(np.float32), "MAT4", 5126)
+        j["skins"] = [{"joints": list(body.joints) + extra_joints, "inverseBindMatrices": ibm}]
     return j
 
 
-def write_piece(path, body, name, P, N, T, J, W, C=None, UV=None, image=None, mime="image/png", colours=None, prim_of=None):
+def mat_quat(R):
+    """A rotation matrix as a quaternion (x, y, z, w)."""
+    t = np.trace(R)
+    if t > 0:
+        s = np.sqrt(t + 1.0) * 2
+        q = [(R[2, 1] - R[1, 2]) / s, (R[0, 2] - R[2, 0]) / s, (R[1, 0] - R[0, 1]) / s, .25 * s]
+    elif R[0, 0] > R[1, 1] and R[0, 0] > R[2, 2]:
+        s = np.sqrt(1.0 + R[0, 0] - R[1, 1] - R[2, 2]) * 2
+        q = [.25 * s, (R[0, 1] + R[1, 0]) / s, (R[0, 2] + R[2, 0]) / s, (R[2, 1] - R[1, 2]) / s]
+    elif R[1, 1] > R[2, 2]:
+        s = np.sqrt(1.0 + R[1, 1] - R[0, 0] - R[2, 2]) * 2
+        q = [(R[0, 1] + R[1, 0]) / s, .25 * s, (R[1, 2] + R[2, 1]) / s, (R[0, 2] - R[2, 0]) / s]
+    else:
+        s = np.sqrt(1.0 + R[2, 2] - R[0, 0] - R[1, 1]) * 2
+        q = [(R[0, 2] + R[2, 0]) / s, (R[1, 2] + R[2, 1]) / s, .25 * s, (R[1, 0] - R[0, 1]) / s]
+    q = np.array(q)
+    return q / np.linalg.norm(q)
+
+
+def write_piece(path, body, name, P, N, T, J, W, C=None, UV=None, image=None, mime="image/png", colours=None, prim_of=None, bones=()):
     """A skinned mesh on `body`'s skeleton. Textured: `UV` + `image` (one primitive); or plain colours: `colours` [(r, g, b)] with
     `prim_of` each triangle's index into them (one primitive a colour: the engine makes a palette of them). `C`: the baked shade per
-    vertex (a grey, `COLOR_0`). Only what the engine reads."""
+    vertex (a grey, `COLOR_0`). `bones`: joints of its own (`skeleton_json`). Only what the engine reads."""
     b = Bin()
-    j = skeleton_json(body, b, name)
+    j = skeleton_json(body, b, name, bones=bones)
     P = np.asarray(P, np.float32)
     J = np.asarray(J)
     T = np.asarray(T, int)

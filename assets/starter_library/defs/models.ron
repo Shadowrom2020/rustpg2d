@@ -94192,6 +94192,36 @@
                 "wizard",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0437,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0437,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0347,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0355,
+                ),
+            ],
+        )),
     ),
     (
         id: "human_m_apron",
@@ -94589,6 +94619,60 @@
                 "villager",
                 "wight",
                 "wizard",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0857,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0658,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0652,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0479,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0481,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0667,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0657,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0561,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0544,
+                ),
             ],
         )),
     ),
@@ -95866,6 +95950,36 @@
                 "wizard_f",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0484,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0479,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0283,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0285,
+                ),
+            ],
+        )),
     ),
     (
         id: "human_f_apron",
@@ -96070,6 +96184,36 @@
                 "wizard_f",
             ],
         )),
+        sway: Some((
+            stiffness: 0.12,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.01,
+            across: 0.8,
+            closed: true,
+            colliders: [
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0463,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0437,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0283,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0285,
+                ),
+            ],
+        )),
     ),
     (
         id: "human_f_tabard",
@@ -96261,6 +96405,60 @@
                 "vampire_spawn",
                 "villager_f",
                 "wizard_f",
+            ],
+        )),
+        sway: Some((
+            stiffness: 0.06,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.012,
+            across: 0.6,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0674,
+                ),
+                (
+                    bone: "LeftArm",
+                    to: "LeftForeArm",
+                    radius: 0.0595,
+                ),
+                (
+                    bone: "RightArm",
+                    to: "RightForeArm",
+                    radius: 0.0593,
+                ),
+                (
+                    bone: "LeftForeArm",
+                    to: "LeftHand",
+                    radius: 0.0436,
+                ),
+                (
+                    bone: "RightForeArm",
+                    to: "RightHand",
+                    radius: 0.0404,
+                ),
+                (
+                    bone: "LeftUpLeg",
+                    to: "LeftLeg",
+                    radius: 0.0755,
+                ),
+                (
+                    bone: "RightUpLeg",
+                    to: "RightLeg",
+                    radius: 0.0747,
+                ),
+                (
+                    bone: "LeftLeg",
+                    to: "LeftFoot",
+                    radius: 0.0502,
+                ),
+                (
+                    bone: "RightLeg",
+                    to: "RightFoot",
+                    radius: 0.0499,
+                ),
             ],
         )),
     ),

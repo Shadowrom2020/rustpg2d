@@ -87,6 +87,14 @@ thread_local! {
     static MADE_SYMBOLS: RefCell<Option<([u8; 8], RenderTarget)>> = const { RefCell::new(None) };
 }
 
+/// Lets go of the parchment's shaders and the paper and symbols made ([`crate::render::release`]).
+pub(crate) fn release() {
+    INK_SHADER.with(|m| m.borrow_mut().take());
+    FOG_SHADER.with(|m| m.borrow_mut().take());
+    MADE_PAPER.with(|m| m.borrow_mut().take());
+    MADE_SYMBOLS.with(|m| m.borrow_mut().take());
+}
+
 /// The paper's texture and its frame: the skin's, or one made from the paper colour.
 pub(super) fn paper(p: &MapPics) -> (Texture2D, Rect) {
     if let Some((t, r)) = &p.paper {

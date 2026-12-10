@@ -1261,8 +1261,8 @@
         name: "Smith\'s Hammer",
         description: "Needed (with the tongs) to forge at an anvil.",
         icon: (
-            sheet: "icons_3d",
-            frame: 8,
+            sheet: "icons_gear",
+            frame: 109,
         ),
         consumable: false,
         on_use: [],

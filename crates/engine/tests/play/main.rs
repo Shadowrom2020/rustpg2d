@@ -41,6 +41,7 @@ mod hp_max;
 mod hud_pointer;
 mod intro;
 mod lit_panes;
+mod loading_sign;
 mod long_fight;
 mod map_key;
 mod mirrored_door;

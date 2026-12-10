@@ -587,13 +587,13 @@ pub fn is_earlier_export(folder: &std::path::Path) -> bool {
     game_in(folder) || std::fs::read_dir(folder).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| x == "app") && game_in(&e.path().join("Contents/Resources")))
 }
 
-/// Zips the bundle folder as `<slug>/…` (keeping the executable's permissions).
 /// Now (UTC) as a zip timestamp; without one every entry would be dated 1980.
 pub fn zip_time() -> zip::DateTime {
     let (year, month, day, h, m, s) = crate::starter_update::utc_now();
     zip::DateTime::from_date_and_time(year as u16, month as u8, day as u8, h as u8, m as u8, s as u8).unwrap_or_default()
 }
 
+/// Zips the bundle folder as `<slug>/…` (keeping the executable's permissions).
 fn write_zip(folder: &Path, slug: &str, exe_name: &str, path: &Path) -> Result<PathBuf> {
     let path = path.to_path_buf();
     let file = std::fs::File::create(&path).with_context(|| format!("creating {}", path.display()))?;

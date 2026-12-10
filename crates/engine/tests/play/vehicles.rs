@@ -285,6 +285,8 @@ fn a_captain_sells_the_passage_in_a_script_and_the_voyage_fades_out_and_in() {
     assert!(said(&game, "journey").contains(&format!("vehicle=ship(passage) paid={fare}")), "{}", said(&game, "journey"));
     assert_eq!(game.money_cp(), 0, "the fare paid");
     assert!(said(&game, "travel").contains("fade=cast_off"), "{}", said(&game, "travel"));
+    // (The fare was taken: the empty purse doesn't close the way the party is on.)
+    assert!(!said(&game, "travel").contains("closed=") && said(&game, "travel").contains("route=sea_lane hours=6"), "{}", said(&game, "travel"));
     // (The journey waits while she casts off.)
     let progress = said(&game, "journey");
     frames(&mut game, 5);

@@ -10,8 +10,9 @@
 //! when the card hasn't one, and sent to the card when it is done; the models the map needs are asked of the loader
 //! first of everything (its workers load them beside the frame); once they have arrived, the still
 //! meshes of the props and decorations round the arrival are made on a thread of their own (posed,
-//! skinned, their textures' mipmaps); the frames then send them to the card a few milliseconds'
-//! worth at a time. The screen stays black a little longer when that isn't done at the black point
+//! skinned, their textures' mipmaps), and on another the textures of its figures in their colours
+//! and of the items they hold (a figure's first pose made its texture: 10 to 15 ms of a debug
+//! build's frame); the frames then send them to the card a few milliseconds' worth at a time. The screen stays black a little longer when that isn't done at the black point
 //! ([`ARRIVAL_WAIT`]); what still isn't done then is done there ([`Game::prepare_view`]).
 
 use gfx::prelude::*;
@@ -51,6 +52,12 @@ pub(super) struct ArrivalPrep {
     started: f64,
     /// Models made and sent to the card.
     models: usize,
+    /// The still meshes round the arrival were asked for (its models had all arrived).
+    stills: bool,
+    /// The textures of its figures and items being made on a thread, and those made, waiting for
+    /// the card.
+    texturing: Option<std::thread::JoinHandle<Vec<render::model::TextureMade>>>,
+    textures: Vec<render::model::TextureMade>,
 }
 
 impl Game {
@@ -149,17 +156,23 @@ impl Game {
             prep.needs = Some(list);
             return;
         };
-        if prep.making.is_none() && prep.made.is_empty() {
+        if !prep.stills && prep.making.is_none() && prep.made.is_empty() {
             if !self.assets.models.all_loaded(needs) {
                 return;
+            }
+            prep.stills = true;
+            // The textures its figures and items make when first drawn, on a thread of their own.
+            let items: Vec<String> = needs.iter().filter_map(|n| if let Need::Item(f) = n { Some(f.clone()) } else { None }).collect();
+            let tex = self.assets.models.texture_jobs(&self.project.db, &self.figure_looks(map), &items);
+            if !tex.is_empty() {
+                prep.texturing = std::thread::Builder::new().name("rustpg-arrival-textures".into()).spawn(move || tex.into_iter().map(|j| j.make()).collect()).ok();
             }
             let ts = self.ts();
             let at = arrival_point(map, prep.arrival.as_ref(), ts, false);
             let ids = render::scene3d::models_unprepared(self.assets.generation, &self.models_round(map, at));
             let jobs: Vec<(String, render::model::StillJob)> = ids.into_iter().filter_map(|id| Some((id.clone(), self.assets.models.still_job(&id)?))).collect();
             if jobs.is_empty() {
-                // (Done once the water is too: its atlas may still be on its way.)
-                prep.done = prep.water;
+                // (The figures next.)
                 return;
             }
             prep.making = std::thread::Builder::new()
@@ -173,30 +186,52 @@ impl Game {
                         .collect()
                 })
                 .ok();
-            if prep.making.is_none() {
-                prep.done = true;
-            }
             return;
         }
         if prep.making.as_ref().is_some_and(|t| t.is_finished()) {
             prep.made = prep.making.take().and_then(|t| t.join().ok()).unwrap_or_default();
             prep.made.reverse();
         }
+        if prep.texturing.as_ref().is_some_and(|t| t.is_finished()) {
+            prep.textures = prep.texturing.take().and_then(|t| t.join().ok()).unwrap_or_default();
+        }
         // A few milliseconds' worth to the card a frame.
         let t0 = crate::sys::now_secs();
         while (crate::sys::now_secs() - t0) * 1000.0 < UPLOAD_MS {
-            let Some(m) = prep.made.pop() else { break };
-            render::scene3d::adopt_model(&self.assets.models, self.assets.generation, m);
-            prep.models += 1;
+            if let Some(m) = prep.made.pop() {
+                render::scene3d::adopt_model(&self.assets.models, self.assets.generation, m);
+                prep.models += 1;
+            } else if let Some(t) = prep.textures.pop() {
+                self.assets.models.adopt_texture(t);
+            } else {
+                break;
+            }
         }
-        let making = prep.making.is_some();
-        if prep.made.is_empty() && !making && prep.needs.is_some() && prep.water {
+        // (Done once the water is too: its atlas may still be on its way.)
+        if prep.stills && prep.made.is_empty() && prep.making.is_none() && prep.textures.is_empty() && prep.texturing.is_none() && prep.water {
             prep.done = true;
         }
     }
 
+    /// The looks of the characters map `map` places and the hero's, with what they wear and hold
+    /// (a worker its tool).
+    fn figure_looks(&self, map: &Map) -> Vec<(crate::defs::Appearance, render::model::Gear)> {
+        let db = &self.project.db;
+        let mut out = Vec::new();
+        for e in map.entities.iter().filter(|e| e.active && e.kind == EntityKind::Character) {
+            let Some(d) = db.character(&e.def) else { continue };
+            let tool = e.activity.as_ref().map(|a| a.tool.as_str()).filter(|t| !t.is_empty());
+            out.push((e.appearance.clone().unwrap_or_else(|| d.appearance.clone()), render::model::Gear::of(e.equipment.as_ref().unwrap_or(&d.equipment), "", tool)));
+        }
+        if let Some(a) = self.player_appearance() {
+            out.push((a, render::model::Gear::of(&self.world.equipment, "", None)));
+        }
+        out
+    }
+
     /// At the black point: what was made ahead and isn't on the card yet goes there (a thread
-    /// still making is waited for: it is nearer done than starting again).
+    /// still making, the meshes' or the textures', is waited for: it is nearer done than starting
+    /// again).
     pub(super) fn finish_arrival(&mut self) {
         let Some(mut prep) = self.arrival_prep.take() else { return };
         if !prep.done {
@@ -210,6 +245,12 @@ impl Game {
         }
         for m in prep.made {
             render::scene3d::adopt_model(&self.assets.models, self.assets.generation, m);
+        }
+        if let Some(made) = prep.texturing.take().and_then(|t| t.join().ok()) {
+            prep.textures.extend(made);
+        }
+        for t in prep.textures {
+            self.assets.models.adopt_texture(t);
         }
     }
 
@@ -253,7 +294,8 @@ impl Game {
     /// (behind the loading or the fade): the ground in view (its materials' atlas, the chunks' cell
     /// textures, the water's field) and the models of the props and decorations in and round the
     /// view (their shapes for the see-through cover, their meshes and textures on the card; the
-    /// CPU work side by side on threads). `[perf] map step=prepare`.
+    /// CPU work side by side on threads) and the textures of the figures it places, in their colours,
+    /// with what they hold. `[perf] map step=prepare`.
     pub(super) fn prepare_view(&mut self) {
         let watch = crate::perf::Watch::start();
         // (The view the next frame shows, not the one the last frame kept: that was the map left.)
@@ -262,8 +304,18 @@ impl Game {
         self.frame_view.set(kept);
         let _ = self.ground_draw.scene_ground(&self.loaded.map, &self.project.db, &self.assets, view);
         let ids = self.models_in(&self.loaded.map, Rect::new(view.x - view.w, view.y - view.h, view.w * 3.0, view.h * 3.0), true);
+        let unmade = if crate::perf::on() { render::scene3d::models_unprepared(self.assets.generation, &ids) } else { Vec::new() };
         render::scene3d::prepare_models(&self.assets.models, self.assets.generation, &ids);
-        crate::perf::step("map", "prepare", watch.total(), &format!("map={} models={}", self.loaded.map.name, ids.len()));
+        // Its figures' textures (made in the black of a map change already, unless it was cut short).
+        let jobs = self.assets.models.texture_jobs(&self.project.db, &self.figure_looks(&self.loaded.map), &[]);
+        if !jobs.is_empty() {
+            let jobs: Vec<std::sync::Mutex<Option<render::model::TextureJob>>> = jobs.into_iter().map(|j| std::sync::Mutex::new(Some(j))).collect();
+            let made = render::loading::run_side_by_side(&jobs, render::loading::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
+            for t in made.into_iter().flatten() {
+                self.assets.models.adopt_texture(t);
+            }
+        }
+        crate::perf::step("map", "prepare", watch.total(), &format!("map={} models={} unmade={} first={}", self.loaded.map.name, ids.len(), unmade.len(), unmade.iter().take(6).cloned().collect::<Vec<_>>().join(",")));
     }
 
     /// Draws the first frame once behind the loading and sends it to the card (nothing of it is
@@ -289,6 +341,12 @@ impl Game {
     pub fn ground_ready(&self) -> bool {
         let view = render::camera_view(&self.camera());
         self.ground_draw.chunks_ready(&self.loaded.map, view)
+    }
+
+    /// Whether the textures of the figures the map entered places (in their colours, with what
+    /// they hold) are made (tests: a map change makes them in its black, not in its first frames).
+    pub fn figures_ready(&self) -> bool {
+        self.assets.models.texture_jobs(&self.project.db, &self.figure_looks(&self.loaded.map), &[]).is_empty()
     }
 
     /// Whether the still models of the props and decorations in view are made for the scene

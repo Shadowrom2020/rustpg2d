@@ -310,8 +310,25 @@ own, both are released as 0.40.0.
   the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to
   the tavern 96 to 105 and 3 to 6, into the village again 324 to 345 and 46 to 47. `[perf]` says `load step=draw_ahead`, `map step=arrival_ready` (or
   `arrival_unready`) and `map step=prepare`.
+- **Smooth after a map change into the village or the forest:** the figures' recoloured textures (and those of
+  the tools in their hands) are made on a thread during the fade-out, the live poses keep to a few milliseconds a
+  frame while the screen is black, the models the left maps used are let go of a frame later and their memory
+  given back beside the frame. Measured in a debug build, three runs each: the worst frame of the first second on
+  the village after a map change took 29 to 75 ms and takes 9 to 12, on the forest 41 to 59 and 16 to 23; the
+  arrival is ready 0.31 to 0.41 s after the fade began instead of 0.46 to 0.77 (the fade is 0.25 s).
+- **A sign on a long map change:** when the screen stays black more than half a second after the fade-out, the
+  name of the map being entered (translated) and three dots lit in turn fade in over the black, and fade out with
+  it. The settings' *Look & feel* page turns it off or sets the time (*Sign on a long map change*). In the debug
+  runs above the black is shorter, so it showed in none of them. `status` says `loading_sign=`;
+  `RUSTPG_ARRIVAL_HOLD=SECONDS` holds every map change's black that long (scripted runs).
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
+- **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or
+  an abort (8 of 30 debug runs that quit three seconds after starting on the forest, with a cold driver cache): the
+  graphics device was still alive when the process ended and the driver's own threads, still compiling the 3D
+  scene's shaders, ran into its exit. The game, the editor and its agent server without a window now give up every
+  texture and the device before they end, and wait for the card (`gfx::close`): 0 of those 30 runs crash now, nor
+  any of 300 quits each on the title screen, on a map and in the middle of a map change.
 
 ### Desktop only
 - **The web game is gone** (the user's decision of 2026-12-10): R(ust)PG makes games for Linux, Windows and macOS.
@@ -407,6 +424,13 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **The travel screen during a paid passage** no longer says `closed="The fare..."` in `status`: on the way it
+  shows the journey's route and hours, its fare already paid.
+- **Model textures repeat where the model asks for it:** a glTF texture whose sampler says *repeat* (or
+  *mirrored repeat*) and whose texture coordinates go past its edges is drawn repeated, as Blender shows it,
+  instead of stretching its edge pixels: the example's fence sections, rock cliff and wooden post showed streaks
+  and now show their planks and stone. A texture used only inside its edges stays clamped (no seams where the
+  filter would blend the opposite edge in); of a dozen models drawn before and after, only those four changed.
 - **Companion orders on B:** the companions' orders menu opens with B by default (it was G, which is also
   *Drop item* in the inventory, so the Controls page showed G twice; O, the first choice, is the *Quest
   glance* plugin's key). A key the player bound in Options stays as it is.
@@ -606,6 +630,14 @@ own, both are released as 0.40.0.
   (the editor started a window with them; the game read `-h` alone).
 
 ### Editor
+- **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
+  (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
+  *Always bright* ones.
+- **Pictures of big props show all of them:** the camera that takes a model's picture stands back as far as the
+  model reaches and sees as deep, and a model that never moves is framed whole. The ship's hull and mast, the
+  gatehouse, the town walls and their stairs, the stairs up and the bridge spans were cut by the camera's far
+  plane or the picture's frame; of the example's 240 prop pictures made again 218 are the same to the byte;
+  besides the big ones, a few small ones gain a transparent row at the bottom and the doors differ by 6 pixels.
 - **A model is mended when it is imported:** normals of zero length are made again from the faces around
   them, and a texture's padding (the parts no triangle uses, transparent or a colour of its own that a
   smaller picture blends in at the islands' edges) is filled with its islands' colours. *Check the model*
@@ -707,6 +739,8 @@ own, both are released as 0.40.0.
 - **The wilds' sign** reads as a sign in the world, in German too.
 
 ### Example
+- **The tavern's candles in sight:** the candles on the table by the flower pot stood behind a mug; they stand at the
+  table's front corner now (content only).
 - **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.
 - **The smith's blow, hoeing and sitting upright:** the kit's figures have clips of their own for hammering,
   hoeing and sitting (one for each build, `scripts/art/kit/clips.py`). Hammering (`craft`) is a one-handed blow
@@ -812,6 +846,8 @@ own, both are released as 0.40.0.
   so no orange specks on its stones light up; also in the starter library.
 
 ### Starter library
+- **The smith's hammer has an icon in the new style:** rendered from its model onto the gear icons' sheet like the
+  others (`scripts/art/kit/icons.py`), instead of the old pixel icon; the example the same.
 - **Beds:** the sleeper lies 8 px nearer the foot of the `bed` and `inn_bed`, so the head is on the pillow.
 - **The painted variants and the ripples in use:** the natural ground materials have their painted
   variant as second texture (mud too), the liquids their ripple maps as a detail picture laid small

@@ -21,6 +21,15 @@ pub mod scene3d;
 pub mod water;
 pub mod weather;
 
+/// Lets go of what the renderer keeps on the graphics device between frames on this thread (the
+/// 3D scene, its layers and the models' shapes, the water's pictures, the lit panes' materials);
+/// [`crate::runtime::release_graphics`] with the runtime's.
+pub(crate) fn release() {
+    scene3d::release();
+    water::release();
+    lighting::release();
+}
+
 use std::collections::HashMap;
 
 use gfx::prelude::*;

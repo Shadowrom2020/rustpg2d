@@ -290,8 +290,112 @@ def ear_test(body, margin=.006):
     return test
 
 
+# Horns (`horns`): the head's surface less than this share of the height through (along the inward normal) above the eyes, in pieces
+# reaching the top of the head (an ear is thin too, but lower); with `HORN_RINGS` rings of their neighbours.
+HORN_THIN = .035
+HORN_RINGS = 1
+
+
+def thickness(P, T, O, D, chunk=256):
+    """How far from each point `O` along `D` the surface (P, T) is next met (inf where it is not)."""
+    V0 = P[T[:, 0]]
+    E1, E2 = P[T[:, 1]] - V0, P[T[:, 2]] - V0
+    out = np.full(len(O), np.inf)
+    for s in range(0, len(O), chunk):
+        o, d = O[s:s + chunk, None, :], D[s:s + chunk, None, :]
+        p = np.cross(d, E2[None])
+        det = (E1[None] * p).sum(-1)
+        ok = np.abs(det) > 1e-12
+        inv = np.where(ok, 1 / np.where(ok, det, 1), 0)
+        tv = o - V0[None]
+        u = (tv * p).sum(-1) * inv
+        q = np.cross(tv, E1[None])
+        v = (d * q).sum(-1) * inv
+        t = (E2[None] * q).sum(-1) * inv
+        hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-4)
+        out[s:s + chunk] = np.where(hit, t, np.inf).min(1)
+    return out
+
+
+def neighbours(T, n):
+    """Each vertex's neighbours (a list of index arrays)."""
+    pairs = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]
+    pairs = np.r_[pairs, pairs[:, ::-1]]
+    pairs = pairs[np.argsort(pairs[:, 0], kind="stable")]
+    cut = np.searchsorted(pairs[:, 0], np.arange(n + 1))
+    return [pairs[cut[k]:cut[k + 1], 1] for k in range(n)]
+
+
+def horn_mask(body):
+    """The horns' vertices (a mask over the body's): see `HORN_THIN`."""
+    P, T = body.P, body.T
+    H = body.height()
+    hz = body.in_zones("head")
+    top, neck = P[hz, 1].max(), body.joint("neck")[1]
+    eye = neck + .55 * (top - neck)
+    N = mb.vertex_normals(P, T)
+    tz = body.tri_zone() == mb.ZONES.index("head")
+    idx = np.where(hz & (P[:, 1] > eye))[0]
+    th = thickness(P, T[tz], P[idx] - N[idx] * 1e-4, -N[idx])
+    thin = np.zeros(len(P), bool)
+    thin[idx] = th < HORN_THIN * H
+    near = neighbours(T, len(P))
+    # (the thin parts, each a piece of its own: a horn reaches the top of the head, an ear does not)
+    seen = np.zeros(len(P), bool)
+    horn = np.zeros(len(P), bool)
+    for s in np.where(thin)[0]:
+        if seen[s]:
+            continue
+        part, stack = [], [s]
+        seen[s] = True
+        while stack:
+            k = stack.pop()
+            part.append(k)
+            for m in near[k]:
+                if thin[m] and not seen[m]:
+                    seen[m] = True
+                    stack.append(m)
+        if P[part, 1].max() > neck + .85 * (top - neck) and len(part) > 8:
+            horn[part] = True
+    for _ in range(HORN_RINGS):
+        grow = horn.copy()
+        for k in np.where(horn)[0]:
+            grow[near[k]] = True
+        horn = grow & hz & (P[:, 1] > eye)
+    return horn
+
+
+def tusk_mask(body):
+    """The tusks' vertices (`tusks`): ivory in the picture (light, little colour) in the front of the face between the nose and the chin."""
+    import io
+    from PIL import Image
+    img = np.asarray(Image.open(io.BytesIO(mb.Glb.base_colour(body.src))).convert("RGB")).astype(float) / 255
+    n = img.shape[0]
+    uv = body.UV
+    c = img[np.clip((uv[:, 1] * n).astype(int), 0, n - 1), np.clip((uv[:, 0] * n).astype(int), 0, n - 1)]
+    mx, mn = c.max(1), c.min(1)
+    sat = (mx - mn) / np.maximum(mx, 1e-6)
+    luma = c @ np.array([.299, .587, .114])
+    P = body.P
+    hz = body.in_zones("head")
+    top, neck = P[hz, 1].max(), body.joint("neck")[1]
+    nose = P[hz][np.argmax(P[hz, 2])]
+    z0, z1 = P[hz, 2].min(), P[hz, 2].max()
+    face = hz & (P[:, 2] > z1 - .3 * (z1 - z0)) & (P[:, 1] < nose[1]) & (P[:, 1] > neck + .2 * (top - neck)) & (np.abs(P[:, 0]) < .3 * (z1 - z0))
+    return face & (luma > .5) & (sat < .35)
+
+
 def head_prep(body, spec):
-    """What `headpieces.Head` reads of a race's body: its head's size against the human's, and its ears' test when they are pointed."""
+    """What `headpieces.Head` reads of a race's body: its head's size against the human's, and its ears' test when they are pointed.
+    Horns (`horns`) leave the head's zone first (`horn_mask`: the head is measured and its pieces fitted without them, which then leave
+    room round them, `body.horns` their points); the tusks' points are `body.tusks`."""
+    if spec.get("horns") and not hasattr(body, "horns"):
+        m = horn_mask(body)
+        body.horns = body.P[m].copy()
+        body.zone[m] = mb.ZONES.index("horn")
+    if spec.get("tusks") and not hasattr(body, "tusks"):
+        body.tusks = body.P[tusk_mask(body)].copy()
+    body.dragon = bool(spec.get("dragon"))
     body.head_k = head_k(body, spec["female"])
     if spec.get("ears"):
         body.ear_test = ear_test(body)

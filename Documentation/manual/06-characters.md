@@ -243,26 +243,31 @@ colours, under the flat colours that colour features change:
   beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
   head, a long beard a body of hair over the chest (a dwarf's down to the belt). The helmet and the
   hood cover pointed ears. Every body lies in a bed with its own **sleep** clip, its head on the
-  pillow. The children of the cast stand on the halfling bodies.
+  pillow. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
+  dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
+  helmet; a half-orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
+  has no hair or beard, a cap of a helmet above the eyes and a hood open over the snout. Half-orcs
+  choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it. A
+  beard grows on the face only and stops at the jaw's angle, so the side of the neck stays bare.
 - **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
   gnome, half-orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
   heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
   keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
   the other monsters' heads are the kit's own heads, still sculpted in voxels and smoothed (their
   faces are painted in that step). Every playable head has its own hair
-  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). Since
-  0.41 tieflings and dragonborn have their **tails** again (a tiefling's slim with a dark tip, a
-  dragonborn's thick at the root), in every build and under every outfit.
+  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
+  playable races are all on base meshes now (above); these heads remain for the orcs and the
+  monsters of the kit, and the base meshes of tieflings and dragonborn have no tails.
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
   dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
-  since 0.41 for each playable head too (`kit_clothes_tiefling_f_medium`: the collar round that
-  head's neck, a tail where the race has one), so a race's bodies wear their own.
+  since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
+  neck), and each base-mesh body has its own (`tiefling_f_clothes`).
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
   a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
 - **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
   it, falling loosely and straight to just above the ground (the playable races' bodies; on the
   short races above the ankles); the hood is one piece with it, its cowl lying on the cloak's
-  shoulders; for tieflings and dragonborn one per build with a slit the tail comes out of.
+  shoulders.
 - **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
   light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
   as rings; the same size and grip as before), built by

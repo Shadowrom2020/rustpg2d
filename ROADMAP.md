@@ -1083,6 +1083,14 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   back (the plate's backplate); mining aimed at a rock face (`Aimed_Heavy_Hammer_Swing`); a sway collider round a chain's
   fastening narrowed, not ignored. Half-elves measured: as tall as humans. Pictures: `target/figures/races.html`.
 
+  **Seventh pass (2026-12-10).** Half-orcs (new ids `half_orc`, `half_orc_f`: the orcs keep `orc` / `orc_f`), tieflings and
+  dragonborn from the user's meshes, applied to the example and the starter library; horns found on the mesh and cut round
+  (`meshprep.horn_mask`, `headpieces.room_for`), tusks kept free of beards, dragonborn without hair or beards and with an
+  open cap; green and deep-red skin masks; beards' root line at the jaw's angle, the long beard finer (5 x 6 chains). The
+  old kit's hair and beards fitted to the new heads as a pilot (pictures only, not applied: the maintainer chooses). Open:
+  tails (the meshes have none), the orcs on half-orc bodies (a proposal on the page). Pictures: `races.html#pass7-hair`,
+  `#pass7-races`.
+
   **Fifth pass (2026-12-10), after the user's look:** "The cloak is strange, normally it would fall over the shoulder and be
   locked somewhere on the front on the neck or upper chest. The hooded cloak: the hood isn't really connected to the cloak.
   Long hair and beard look like they are just painted onto the base mesh". The cloak is a yoke lying on the shoulders,

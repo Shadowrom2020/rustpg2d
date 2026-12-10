@@ -14,6 +14,9 @@ with the clips Meshy animated on them. Nothing here is drawn by the game; the bu
 | `halfling_male.glb` | `halfling_m` (`halfling`) | the twenty, the chair sit named `Chair_Sit_Idle_M`; 24 bones |
 | `halfling_female.glb` | `halfling_f` (`halfling_f`) | the twenty with `Sit_Cross_Legged` (a floor sit) for the chair sit: hers is the man's; 24 bones |
 | `gnome_male.glb`, `gnome_female.glb` | `gnome_m`, `gnome_f` (`gnome`, `gnome_f`) | the twenty, the chair sit named `Chair_Sit_Idle_M`; 24 bones; the woman's corners split |
+| `half_orc_male.glb`, `half_orc_female.glb` | `half_orc_m`, `half_orc_f` (`half_orc`, `half_orc_f`: new ids, the orc's `orc` / `orc_f` stay the monsters') | the twenty, the chair sit named `Chair_Sit_Idle_M`; 24 bones; corners split; tusks; green skin |
+| `tiefling_male.glb`, `tiefling_female.glb` | `tiefling_m`, `tiefling_f` (`tiefling`, `tiefling_f`) | the twenty, the chair sit named `Chair_Sit_Idle_M`; 24 bones; horns, no tail |
+| `dragonborn_male.glb`, `dragonborn_female.glb` | `dragonborn_m`, `dragonborn_f` (`dragonborn`, `dragonborn_f`) | the twenty, the chair sit named `Chair_Sit_Idle_M`; 24 bones; no tail; the man's file carries an emissive picture that is black throughout (nothing glows: only the base colour is read) |
 
 A new race's pair comes here as `<race>_male.glb` / `<race>_female.glb` with its entry in `bodies.py` (the kit's README, *Figures
 from base meshes*, says what such a file must have).

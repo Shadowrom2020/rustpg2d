@@ -73,8 +73,10 @@ HEADS = {
     "halfling_f": head("Halfling (female)", "small", True, hair="ponytail"),
     "gnome": head("Gnome", "small", hair="short"),
     "gnome_f": head("Gnome (female)", "small", True, hair="bun"),
-    "orc": head("Half-orc", "large", race=dict(tusks=True), skins=GREENS, skin="#7d9a62", hair="mohawk"),
-    "orc_f": head("Half-orc (female)", "large", True, dict(tusks=True), GREENS, "#7d9a62", hair="ponytail"),
+    "orc": head("Orc", "large", race=dict(tusks=True), skins=GREENS, skin="#7d9a62", hair="mohawk"),
+    "orc_f": head("Orc (female)", "large", True, dict(tusks=True), GREENS, "#7d9a62", hair="ponytail"),
+    "half_orc": head("Half-orc", "large", race=dict(tusks=True), skins=GREENS, hair="mohawk"),
+    "half_orc_f": head("Half-orc (female)", "large", True, dict(tusks=True), GREENS, hair="ponytail"),
     "dragonborn": head("Dragonborn", "large", race=dict(dragon=True, tail=True), skins=[], skin="#b8433a"),
     "dragonborn_f": head("Dragonborn (female)", "large", True, dict(dragon=True, tail=True), [], "#b8433a"),
     "goblin": head("Goblin", "small", race=dict(goblin=True), skins=GREENS, skin="#6f9a4a", outfit="rags"),
@@ -92,7 +94,7 @@ HEADS = {
 # The bodies the playable races use (their definitions' `bodies_male` / `bodies_female`: human, elf and half-elf, tiefling, dwarf, halfling and
 # gnome, half-orc, dragonborn): each also in the other builds, a figure `<body>_<kind>` on the same head file.
 PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
-                   "orc", "orc_f", "dragonborn", "dragonborn_f"]
+                   "orc", "orc_f", "half_orc", "half_orc_f", "dragonborn", "dragonborn_f"]
 # The heads made from reference busts (`meshyhead.py`, 0.40): their head files and the hair, beards and headwear built round each of them
 # (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) come from that step's folder, not from the
 # voxels (build.py `meshy_file`). The bodies, the outfits of every build but `MESHY_NOT_OUTFITS`, are light meshes modelled directly
@@ -104,7 +106,9 @@ MESHY_NOT_OUTFITS = ("bones",)
 # half-elves, halflings and gnomes): the kit's figure id -> the mesh
 # body. Their figures (the body, its builds by bone scales, the cast on it) and pieces come from meshfigures.py, not from the kit's heads.
 MESH_BODIES = {"hero": "human_m", "heroine": "human_f", "dwarf": "dwarf_m", "dwarf_f": "dwarf_f", "elf": "elf_m", "elf_f": "elf_f", "halfelf": "halfelf_m",
-               "halfelf_f": "halfelf_f", "halfling": "halfling_m", "halfling_f": "halfling_f", "gnome": "gnome_m", "gnome_f": "gnome_f"}
+               "halfelf_f": "halfelf_f", "halfling": "halfling_m", "halfling_f": "halfling_f", "gnome": "gnome_m", "gnome_f": "gnome_f",
+               "half_orc": "half_orc_m", "half_orc_f": "half_orc_f", "tiefling": "tiefling_m", "tiefling_f": "tiefling_f", "dragonborn": "dragonborn_m",
+               "dragonborn_f": "dragonborn_f"}
 # (a Meshy head whose race is now a mesh body is no longer built round: its pieces and outfits leave the kit)
 MESHY_HEADS = [h for h in MESHY_HEADS if h not in MESH_BODIES]
 # The tailed Meshy heads wear cloaks of their own, split for the tail (lowpoly.py `p_cloak`).
@@ -265,7 +269,7 @@ RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("gnome", "gnome
 # The playable races' bodies with their builds: (men, women) -> `bodies_male` / `bodies_female` are [the average body, then `<body>_slim`, `_sturdy`,
 # `_muscular`]: the creator offers them beside race and sex (a build is a figure of its own on the average one's head file).
 RACE_BUILDS = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
-               "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("orc", "orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
+               "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("half_orc", "half_orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
 
 
 def kind_of(build):

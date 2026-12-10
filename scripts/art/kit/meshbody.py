@@ -36,6 +36,8 @@ GROUPS = {
     "hand": ["LeftHand", "LeftHand_End", "RightHand", "RightHand_End"],
     "thigh": ["LeftUpLeg", "RightUpLeg"], "shin": ["LeftLeg", "RightLeg"],
     "foot": ["LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase", "LeftToe_end", "RightToe_end"],
+    # (no bone's: a race's horns, taken out of the head's zone where head pieces are fitted, `meshprep.horn_mask`)
+    "horn": [],
 }
 ZONES = list(GROUPS)
 # A limb zone's bone and the joint its `t` runs to, per side.
@@ -399,14 +401,15 @@ def fill_between_islands(rgb, keep):
 
 
 def skin_mask(img, spec):
-    """How much of each texel is skin (0..255): warm, some saturation, not dark (painted underwear, eyes and brows are not), lips and
-    nails left out when `spec` names their colours' tests; feathered by a pixel."""
+    """How much of each texel is skin (0..255): warm (or green, `green`), some saturation, not dark (painted underwear, eyes and brows are
+    not), lips and nails left out when `spec` names their colours' tests; feathered by a pixel."""
     from PIL import Image, ImageFilter
     a = np.asarray(img).astype(float) / 255
     mx, mn = a.max(2), a.min(2)
     sat = (mx - mn) / np.maximum(mx, 1e-6)
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    warm = (r >= g) & (g >= b * 0.85)
+    # (a green skin, the half-orcs': green over blue, red not far below green)
+    warm = ((g >= b) & (r >= b * 0.85) & (g >= r * 0.9)) if spec.get("green") else (r >= g) & (g >= b * 0.85)
     luma = 0.299 * r + 0.587 * g + 0.114 * b
     k = np.clip((sat - spec.get("sat", 0.10)) / 0.08, 0, 1) * warm * np.clip((luma - spec.get("dark", 0.25)) / 0.1, 0, 1)
     # lips: redder than the skin round them (red over green well above the skin's)

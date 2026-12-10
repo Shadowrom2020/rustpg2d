@@ -213,6 +213,17 @@ def prune(ed, root):
     print(f"removed {n} kit pieces the build no longer makes ({len(old) - n} still named, kept)")
 
 
+def set_races(ed):
+    """The playable races pointed at their bodies (`kit.RACE_BODIES`) with their builds (`kit.RACE_BUILDS`)."""
+    races = ed.call("list_defs", kind="races")
+    for race, (m, f) in kit.RACE_BODIES.items():
+        if re.search(rf"(?m)^\W*{race}\b", races):
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f], "size": 1.0}})
+    for race, (m, f) in kit.RACE_BUILDS.items():
+        if re.search(rf"(?m)^\W*{race}\b", races):
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.with_builds(m), "bodies_female": kit.with_builds(f)}})
+
+
 def apply_mesh(ed, root, built):
     """`--mesh DIR`: the figures on mesh bodies `build.py --mesh --out DIR` built, without the rest of the kit: their files into the project,
     their definitions (the bodies, builds and cast replace the kit's of the same ids), the kit's pieces' `fits` as the kit has them now,
@@ -262,6 +273,8 @@ def apply_mesh(ed, root, built):
             os.remove(f"{root}/models/{m}.glb")
             removed += 1
     print(f"removed {removed} files of models the mesh bodies replaced")
+    # (a race's bodies may be new ids: the half-orcs')
+    set_races(ed)
 
 
 def main():
@@ -365,13 +378,7 @@ def main():
         print(f"removed {len(gone)} item model files no item uses")
     if root:
         prune(ed, root.group(1).strip())
-    races = ed.call("list_defs", kind="races")
-    for race, (m, f) in kit.RACE_BODIES.items():
-        if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f], "size": 1.0}})
-    for race, (m, f) in kit.RACE_BUILDS.items():
-        if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.with_builds(m), "bodies_female": kit.with_builds(f)}})
+    set_races(ed)
     if "--library" in sys.argv:
         print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
 

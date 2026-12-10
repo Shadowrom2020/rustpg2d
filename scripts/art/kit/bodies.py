@@ -139,3 +139,20 @@ race("halfling_f", "base/halfling_female.glb", "Halfling (female)", True, 1.1182
      prep=dict(PREP, borrow={"sit_straight": ("base/halfling_male.glb", "Chair_Sit_Idle_M")}, trim=UPRIGHT), **SHORT, ears=True)
 race("gnome_m", "base/gnome_male.glb", "Gnome", False, 1.22, 28.5, ("gnome", "gnome_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT, head_tris=2200), **SHORT, ears=True)
 race("gnome_f", "base/gnome_female.glb", "Gnome (female)", True, 1.20, 28.0, ("gnome_f", "gnome_f"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT, weld=True, head_tris=2200), **SHORT, ears=True)
+# The tall races (heights as Meshy made them: a half-orc or a dragonborn man 1.9 m, a woman 1.8, a tiefling 1.7). `horns`: horns on the head
+# (hair, hoods and helmets leave room round them: `meshprep.horn_test`); `tusks`: a beard leaves them free and the helmet's face is open;
+# `dragon`: no hair and no beards, the hood and the helmet open over the snout; `tones`: the creator's skin colours (else the human's), the
+# dragonborn's set by their ancestry; `skin`'s `green`: the skin mask takes green skin (`meshbody.skin_mask`). The half-orc's files have split corners (welded). The half-orcs are new ids: `orc` and `orc_f` stay
+# the orc's figures (the monsters).
+TALL = dict(prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT))
+WELDED = dict(prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT, weld=True))
+GREENS = ["#7d9a62", "#6a8a52", "#8aa06a", "#5e7a54", "#96a078"]
+# (the tieflings' deep reds and the dragonborn's scales are darker than a human's skin: the skin mask takes them darker and less coloured)
+DEEP = dict(dark=.08, sat=.08)
+REDS = ["#b0483e", "#8f3a4a", "#a0584e", "#7a3a5a", "#c06a4a"]
+race("half_orc_m", "base/half_orc_male.glb", "Half-orc", False, 1.9, 44.5, ("half_orc", "half_orc_m"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
+race("half_orc_f", "base/half_orc_female.glb", "Half-orc (female)", True, 1.8, 42.5, ("half_orc_f", "half_orc_f"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
+race("tiefling_m", "base/tiefling_male.glb", "Tiefling", False, 1.7, 40.0, ("tiefling", "tiefling_m"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP)
+race("tiefling_f", "base/tiefling_female.glb", "Tiefling (female)", True, 1.7, 40.0, ("tiefling_f", "tiefling_f"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP)
+race("dragonborn_m", "base/dragonborn_male.glb", "Dragonborn", False, 1.9, 44.5, ("dragonborn", "dragonborn_m"), **TALL, dragon=True, tones=[], skin=DEEP)
+race("dragonborn_f", "base/dragonborn_female.glb", "Dragonborn (female)", True, 1.8, 42.5, ("dragonborn_f", "dragonborn_f"), **TALL, dragon=True, tones=[], skin=DEEP)

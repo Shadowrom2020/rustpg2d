@@ -315,7 +315,7 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
         parts.append(piece(f"{p}_cloak"))
     elif cloak:
         parts.append(f"kit_{cloak}_{spec.get('wings', 'medium')}_{'f' if spec['female'] else 'm'}")
-    tones = [list(c) for c in SKIN_TONES]
+    tones = tones_of(spec)
     sk = colors.get("skin", skin)
     feats = [dict(name="skin", shades=[], colors=tones, mask=st["masks"]["skin"]) | ({"default": list(F.rgb(sk))} if sk else {})]
     for f in ("hair", "clothing", "wings"):
@@ -356,7 +356,7 @@ def definitions(state):
         spec = B.BODIES[bid]
         base, p = spec["ids"]
         masks = st.get("masks", {})
-        skin = dict(name="skin", shades=[], colors=[list(c) for c in SKIN_TONES], default=None, mask=masks.get("skin"))
+        skin = dict(name="skin", shades=[], colors=tones_of(spec), default=None, mask=masks.get("skin"))
         feats = [skin]
         if masks.get("hair"):
             feats.append(dict(name="hair", shades=[], colors=[list(c) for c in garments.HAIRS], mask=masks["hair"]))
@@ -380,6 +380,13 @@ def definitions(state):
         for piece in st.get("pieces", []):
             defs.append(dict(piece, part=dict(piece["part"], fits=bodies + piece["part"].get("fits_more", []))))
     return defs
+
+
+def tones_of(spec):
+    """The creator's skin colours on a body: its race's (`tones`, hex; none for the dragonborn, whose ancestry sets them), else the human's."""
+    if "tones" in spec:
+        return [list(F.rgb(c)) for c in spec["tones"]]
+    return [list(c) for c in SKIN_TONES]
 
 
 # The creator's skin tones (the kit's SKINS, light to dark).

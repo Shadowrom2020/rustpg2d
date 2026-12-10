@@ -119,6 +119,27 @@ own, both are released as 0.40.0.
   when it stops; stiffer than cloth, so they keep their shape. Short hair and short beards stay on the head.
 - **The cloak's nape is plain:** without the hood its neckline lies flat on the upper back, a clean edge without creases.
 
+### Seventh pass on the figures: half-orcs, tieflings, dragonborn
+- **Half-orcs, tieflings and dragonborn are new**, man and woman each, from the user's own base meshes, the way the other races
+  were made: the playable races in every build and the cast on them (the lizardfolk, sahuagin and merrow, the half-dragon
+  veteran on the dragonborn; the satyr, the bearded and chain devils, the succubus, the erinyes and the marilith on the
+  tieflings). Half-orc and dragonborn men stand 1.9 m, their women 1.8, tieflings 1.7. Every outfit, the cloak and hood, the
+  hair styles, beards and headwear are made for each, with these rules: a tiefling's **horns** come through hair, hoods and
+  helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any beard and its
+  helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the snout (no nose
+  guard) and its hood is open over the snout. The meshes have no tails, so the new tieflings and dragonborn have none.
+- **Skin colours by race:** half-orcs choose among greens, tieflings among reds (the skin mask now takes green and deep red
+  skin and scales); a dragonborn's colour comes from its ancestry as before.
+- **Beards stop at the jaw's angle:** no beard grows behind or below the jaw at the sides, so the side of the neck under the
+  ear is bare on every bearded body; a long beard is a finer mesh (thirty rings down it, forty-five round), cheek to cheek
+  at the jaw and narrowing gradually to a soft tip, on five chains of six bones each.
+- The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their figures, now named *Orc*.
+- **Breaking:** the half-orc race's bodies are new ids (`half_orc`, `half_orc_f` and their builds; `orc` and `orc_f` stay the
+  orcs'): a saved character made as a half-orc keeps the old orc figure until it is made again. The kit's tiefling and
+  dragonborn files (`tiefling.glb`, `dragonborn.glb`, their women, `kit_<outfit>_<race>_<build>`, the hair, beards, headwear
+  and tailed cloaks round those heads) are gone from the starter library and the example; the model ids (`tiefling`,
+  `dragonborn_f`, their builds, the cast) stay.
+
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
   from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the

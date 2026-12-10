@@ -42,6 +42,10 @@ class Head:
         P = body.P[body.in_zones("head")]
         self.top = P[:, 1].max()
         self.cz = (P[:, 2].max() + P[:, 2].min()) / 2 - .005 * H
+        if getattr(body, "dragon", False):
+            # (a snout reaches far in front of the skull: the middle of the skull is taken over the crown, above the eyes)
+            Q = P[P[:, 1] > self.top - .06 * H]
+            self.cz = (Q[:, 2].max() + Q[:, 2].min()) / 2
         self.cy = self.top - .065 * H
         self.Ns = G.smooth_normals(body)
 
@@ -618,6 +622,9 @@ BEARD_LONG = dict(dwarf=.22)   # a long beard's length by race (share of the hei
 BEARD_LONG_DEFAULT = .12
 BEARD_SHORT = .035      # how far a short beard hangs below the jaw at the chin (share of the head's height measure)
 BEARD_LOCKS = 11        # locks across what hangs below the jaw
+BEARD_REAR = 15         # the jaw's angle, the beard's rearmost point: this many degrees in front of the ear's root (at most 85 from the front)
+BEARD_GRID = dict(short=(6, 25), long=(30, 45))  # what hangs: rings down its length, points round it
+BEARD_CHAINS = (5, 6)   # a long beard's sway chains across it and bones down each
 
 
 def face_part(b, tris, seed):
@@ -654,10 +661,18 @@ def jaw_line(head, nose):
     chin = mid[np.argmax(mid[:, 2])]
     under = mid[mid[:, 2] > chin[2] - .02 * H]
     y0 = under[:, 1].min() + .002 * H
+    a0 = beard_rear(head)
     _, root = head.ears()
-    # (the jaw's angle is a little under the ear's bottom)
-    a0, y1 = (root[0], root[3] - .02 * H) if root is not None else (95.0, nose[1] - .05 * H)
+    # (the jaw's angle, below the front of the ear: under the ear's bottom)
+    y1 = root[3] - .025 * H if root is not None else nose[1] - .05 * H
     return lambda P: y0 + (y1 - y0) * np.clip(head.azimuth(P) / a0, 0, 1) ** 2
+
+
+def beard_rear(head):
+    """The jaw's angle round the head (degrees from the front): the beard's rearmost point, `BEARD_REAR` in front of the ear's root;
+    behind it are the ear and the side of the neck, which stay bare."""
+    _, root = head.ears()
+    return min(root[0] - BEARD_REAR, 85.0) if root is not None else 80.0
 
 
 def beard(head, kind):
@@ -673,15 +688,18 @@ def beard(head, kind):
     y_cheek = nose[1] - .004 * H
     f = lambda P: (y_cheek - .02 * H * np.clip((np.abs(P[:, 0]) - .02 * H) / (.02 * H), 0, 1)) - P[:, 1]  # noqa: E731
     front = lambda P: P[:, 2] - (head.cz - .012 * H)  # noqa: E731
+    # (nothing behind the jaw's angle: under the ear and down the side of the neck stay bare)
+    rear = lambda P: beard_rear(head) - head.azimuth(P)  # noqa: E731
     jaw = jaw_line(head, nose)
     under = lambda P: P[:, 1] - jaw(P)  # noqa: E731
     b.cut(f, b.in_zones("head"))
     b.cut(front, b.in_zones("head"))
+    b.cut(rear, b.in_zones("head"))
     b.cut(under, b.in_zones("head"))
     head.Ns = G.smooth_normals(b)
     C = b.P[b.T].mean(1)
     z = b.tri_zone()
-    tris = (z == mb.ZONES.index("head")) & (f(C) > 0) & (front(C) > 0) & (C[:, 1] > nose[1] - .08 * H)
+    tris = (z == mb.ZONES.index("head")) & (f(C) > 0) & (front(C) > 0) & (rear(C) > 0) & (C[:, 1] > nose[1] - .08 * H)
     # (not below the jaw's edge (its underside, the throat, the neck); the face is what stays joined to the chin)
     tris &= under(C) > 0
     seed = np.where(tris)[0][np.argmin(np.linalg.norm(C[tris] - (nose + np.array([0, -.035 * H, -.01 * H])), axis=1))]
@@ -711,8 +729,8 @@ def beard_hang(head, tris, lift, nose, length, long):
     Pv = b.P[V]
     sa = np.sign(Pv[:, 0]) * head.azimuth(Pv)
     # (the jaw's edge: the lowest of the face part in each slice round the head, eased along)
-    amax = min(np.percentile(np.abs(sa), 92), 100)
-    cols = 25
+    amax = min(np.percentile(np.abs(sa), 97), beard_rear(head))
+    rows, cols = BEARD_GRID["long" if long else "short"]
     u = np.linspace(-1, 1, cols)
     jaw = np.zeros((cols, 3))
     for k, uu in enumerate(u):
@@ -729,20 +747,22 @@ def beard_hang(head, tris, lift, nose, length, long):
     out[:, 1] = 0
     out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
     Lj = lift(jaw)
-    rows = 14 if long else 6
     t = np.linspace(0, 1, rows)
     # (longest at the chin, toward the cheeks a little of it; its ends in points of different lengths)
     fall = length * ((.25 if long else .3) + (.75 if long else .7) * np.cos(np.abs(u) * np.pi / 2) ** (1.0 if long else .9))
-    # (to nothing at the jaw's angle, so no flap stands there)
+    # (to nothing toward the jaw's angle: the sides hug the jaw, none of it hangs down the side of the neck)
     ends = 1 - np.abs(u) ** 5
-    fall = fall * ends
-    tooth = (.5 + .5 * np.cos(BEARD_LOCKS * np.pi * (u + 1))) * (.03 if long else .01) * H
+    side = np.clip((1 - np.abs(u)) / .45, 0, 1)
+    fall = fall * ends * side * side * (3 - 2 * side)
+    # (the locks' ends: points of a little different length, soft)
+    tooth = (.5 + .5 * np.cos(BEARD_LOCKS * np.pi * (u + 1))) * (.012 if long else .01) * H
     X = np.zeros((rows, cols, 3))
     thick = np.zeros((rows, cols))
     for i, tt in enumerate(t):
         # (from a little above the jaw's edge, under the face part's hair)
         drop = -.006 * H + tt ** 1.1 * fall + tooth * tt ** 2
-        narrow = 1 - (.75 if long else .2) * tt ** .8
+        # (full width at the jaw, narrowing gradually to a soft tip)
+        narrow = 1 - .72 * tt ** 1.3 if long else 1 - .2 * tt ** .8
         p = jaw.copy()
         p[:, 0] *= narrow
         p[:, 1] -= drop
@@ -751,7 +771,8 @@ def beard_hang(head, tris, lift, nose, length, long):
         # (a little forward as it falls)
         p[:, 2] += (.012 if long else .006) * H * tt
         X[i] = p
-        thick[i] = (Lj * .9 + (.012 if long else .005) * H * (1 - abs(u)) ** .5) * (1 - .5 * tt) * (.3 + .7 * ends)
+        tip = np.sqrt(np.clip((1 - tt) / .12, 0, 1)) if long else 1.0
+        thick[i] = (Lj * .9 + (.012 if long else .005) * H * (1 - abs(u)) ** .5) * (1 - .5 * tt) * (.3 + .7 * ends) * (.25 + .75 * tip)
     if long:
         # (in front of the widest chest: each row moved forward as far as its deepest point needs, never back again)
         front = np.vstack([G.dressed_points(head.src, head.female, st, cloth=True) for st in G.HAIR_CLEARS])
@@ -791,9 +812,10 @@ def beard_hang(head, tris, lift, nose, length, long):
     T2 = np.vstack(T2)
     P = np.r_[Pout, Pin]
     if long:
-        # (three sway chains across, fastened under the jaw (the second row), three bones each down to its end: `HEAD_SWAY`)
-        cc = np.array([cols * .25, (cols - 1) / 2, cols * .75 - 1])
-        a0, nb = 1.0, 3
+        # (`BEARD_CHAINS` sway chains across, fastened under the jaw (the second ring), their bones down to its end: `HEAD_SWAY`)
+        nc, nb = BEARD_CHAINS
+        cc = np.linspace(cols * .18, cols * .82 - 1, nc)
+        a0 = 2.0
         seg = (rows - 1 - a0) / nb
         heads = []
         for c in cc:
@@ -1048,6 +1070,11 @@ def headwear(head, kind):
             piece, front = eared_helmet(head, nose, metal, F.rgb(F.METAL_DARK))
             pieces.append(piece)
             c = np.array([0, front[1] - .016 * H, front[2] + .002 * H])
+        elif getattr(b, "dragon", False):
+            # (a dragonborn's: a cap over the skull above the eyes, open over the snout, no nose guard)
+            tris = head.region(.035, .06, .09)
+            pieces.append(shell(head, tris, crown_lift(head, .016 * H, .008 * H), metal, rim=F.rgb(F.METAL_DARK)))
+            return pieces
         else:
             # (a round cap down to the brow and the ears, a rim, a nose guard: not a flat cap)
             tris = head.region(.05, .085, .1)
@@ -1078,18 +1105,78 @@ def headwear(head, kind):
     return pieces
 
 
+# Room round what grows out of a head (shares of the head's height measure): a piece is cut away nearer a horn than this, so the horn
+# comes through a hole with a clean edge (hair, hoods and helmets alike); a beard nearer a tusk, so the tusk stays free.
+HORN_ROOM = dict(hair=.006, beard=.008, headwear=.014)
+TUSK_ROOM = .01
+
+
+def room_for(body, head, slot, P, T, J, W, C):
+    """The piece (P, T, J, W, C: colours per triangle) cut along the line `HORN_ROOM` round the horns and, on a beard, `TUSK_ROOM` round
+    the tusks: triangles across it are split there (the new corners take the nearer end's weights), what is inside goes."""
+    fields = []
+    for pts, d in ((getattr(body, "horns", None), HORN_ROOM[slot]), (getattr(body, "tusks", None) if slot == "beard" else None, TUSK_ROOM)):
+        if pts is not None and len(pts):
+            fields.append((pts, d * head.H))
+    if not fields:
+        return P, T, J, W, C
+
+    def field(X):
+        f = np.full(len(X), np.inf)
+        for pts, d in fields:
+            for s0 in range(0, len(X), 2048):
+                f[s0:s0 + 2048] = np.minimum(f[s0:s0 + 2048], np.sqrt(((X[s0:s0 + 2048, None, :] - pts[None]) ** 2).sum(-1).min(1)) - d)
+        return f
+    f = field(P)
+    P, J, W = list(P), list(J), list(W)
+    cache, Tn, Cn = {}, [], []
+
+    def mid(a, b):
+        key = (min(a, b), max(a, b))
+        if key not in cache:
+            t = f[a] / (f[a] - f[b])
+            P.append(P[a] + (P[b] - P[a]) * t)
+            near = a if t < .5 else b
+            J.append(J[near])
+            W.append(W[near])
+            cache[key] = len(P) - 1
+        return cache[key]
+    for tri, c in zip(T, C):
+        inside = f[tri] < 0
+        if not inside.any():
+            Tn.append(tri)
+            Cn.append(c)
+            continue
+        if inside.all():
+            continue
+        # (the odd corner first: the one inside, or the one outside)
+        k = int(np.where(inside if inside.sum() == 1 else ~inside)[0][0])
+        a, b, cc = tri[k], tri[(k + 1) % 3], tri[(k + 2) % 3]
+        vb, vc = mid(a, b), mid(a, cc)
+        if inside[k] and inside.sum() == 1:
+            Tn += [[vb, b, cc], [vb, cc, vc]]
+            Cn += [c, c]
+        else:
+            Tn.append([a, vb, vc])
+            Cn.append(c)
+    return np.array(P), np.array(Tn, dtype=T.dtype).reshape(-1, 3), np.array(J), np.array(W), np.array(Cn, dtype=object) if isinstance(C, np.ndarray) and C.dtype == object else np.array(Cn)
+
+
 def build_all(bid, body, out):
     """Every hair style, beard (a man's) and headwear for body `bid` into out/models; returns their piece definitions."""
     import bodies as B
     spec = B.BODIES[bid]
     _, p = spec["ids"]
     female = spec["female"]
-    jobs = [("hair", s, f"{p}_hair_{s}") for s in HAIR_STYLES]
-    if not female or spec.get("beards"):
+    # (a dragonborn has scales, no hair and no beard)
+    jobs = [] if spec.get("dragon") else [("hair", s, f"{p}_hair_{s}") for s in HAIR_STYLES]
+    if (not female or spec.get("beards")) and not spec.get("dragon"):
         jobs += [("beard", s, f"{p}_beard_{s}") for s in BEARDS]
     jobs += [("headwear", s, f"{p}_{s}") for s in HEADWEAR]
     if spec.get("prep"):
         import meshprep
+        # (the horns leave the head's zone on a copy: the body's own file keeps them)
+        body = body.copy() if spec.get("horns") else body
         meshprep.head_prep(body, spec)
     defs = []
     for slot, style, name in jobs:
@@ -1097,6 +1184,7 @@ def build_all(bid, body, out):
         head.src, head.female, head.race = body, female, spec["race"]
         pieces = {"hair": lambda: hair(head, style, female), "beard": lambda: beard(head, style), "headwear": lambda: headwear(head, style)}[slot]()
         P, T, J, W, C = G.merge(pieces)
+        P, T, J, W, C = room_for(body, head, slot, P, T, J, W, C)
         N = mb.vertex_normals(P, T)
         cols = list(dict.fromkeys(tuple(c) for c in C))
         prim = np.array([cols.index(tuple(c)) for c in C])

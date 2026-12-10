@@ -275,16 +275,24 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   outfits (`garments.widest_back`: the backs of `HAIR_CLEARS`, the plate's backplate and gorget, the mail, the leather, the robe; the
   pauldrons beside it are left out, they would spread the hair into a cape). The ponytail is a tube of rippled locks with a leather tie,
   pushed out of the back. A beard grows on the face only (`beard`): the skin above the jaw's line (`jaw_line`: the chin's bottom rising
-  to the ear's root) and in front, the cheeks, jawline, chin and upper lip (`face_part`), thickened and weighted to the head bone; from
-  its lowest edge a mass hangs (`beard_hang`), down and a little forward, in `BEARD_LOCKS` locks ending in points: a short beard's a
-  little, a long one's to `BEARD_LONG` (a dwarf's to the belt), wide at the jaw and tapering, in front of the widest chest an outfit has.
+  to the jaw's angle) and in front of that angle (`beard_rear`: `BEARD_REAR` degrees in front of the ear's root, the rearmost the beard
+  reaches, so the side of the neck under the ear stays bare), the cheeks, jawline, chin and upper lip (`face_part`), thickened and
+  weighted to the head bone; from its lowest edge a mass hangs (`beard_hang`, a grid of `BEARD_GRID` rings down by points round), down
+  and a little forward, in `BEARD_LOCKS` locks ending in points: a short beard's a little, a long one's to `BEARD_LONG` (a dwarf's to the
+  belt), cheek to cheek at the jaw and narrowing gradually to a soft tip, in front of the widest chest an outfit has.
   Nothing roots on the neck or moves with it. Long beards, long hair and the ponytail hang on sway chains of their own (`hang_chains`,
-  `hang_weights`: three across a beard, `HANG_CHAINS` across long hair, one along the ponytail, their root rows on the head bone) with
+  `hang_weights`: `BEARD_CHAINS` across a beard and down each, `HANG_CHAINS` across long hair, one along the ponytail, their root rows on the head bone) with
   `HEAD_SWAY`'s stiffness and colliders on the torso, neck and shoulders (`head_colliders`, measured on the body and its outfits), so
   they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the helmet is a cap with a rim and a nose
   guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The hood
   (`hood`) is one piece with the cloak: from the crown round the head (roomy, the ears inside it, the face open) down round the neck,
   its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
+  What grows out of a head stays out (`room_for`): a body with horns (`horns`) has them found on the mesh (`meshprep.horn_mask`: the
+  head's surface thinner than `HORN_THIN` above the eyes, in pieces reaching the top of the head) and taken out of the head's zone, so
+  the head is measured and its pieces fitted without them, then every hair style, hood and helmet is cut `HORN_ROOM` round them and
+  the horns come through clean-edged holes; a beard is cut `TUSK_ROOM` round the tusks (`tusks`: ivory in the picture in front of the
+  mouth, `meshprep.tusk_mask`). A dragonborn (`dragon`) gets no hair and no beards; its helmet is a cap above the eyes with no nose guard
+  and the middle of its skull is taken above the eyes (the snout reaches far in front).
 - **Builds** are bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular; the engine widens the bones' flesh and everything
   worn on them follows), not separate meshes.
 

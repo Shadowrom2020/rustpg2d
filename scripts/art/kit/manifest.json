@@ -251,19 +251,251 @@
    "triangles": 10604,
    "vertices": 5829
   },
-  "models/dragonborn.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "441b60eabec961a14b0c7279e85a02b286f193efc49c1e0dfcf28fe2da91cd6d",
-   "triangles": 5360,
-   "vertices": 2730
-  },
   "models/dragonborn_f.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "1b378559f0f87b4beb09d0a7fd4a977834c80039ac867c08dbe66a28e09c3778",
-   "triangles": 5360,
-   "vertices": 2730
+   "mesh": true,
+   "sha256": "69179a7de848dba80cb849f1d2e1787ca406edb87f5d6579320ef0da6680793a",
+   "triangles": 5022,
+   "vertices": 4515
+  },
+  "models/dragonborn_f_apron.glb": {
+   "mesh": true,
+   "sha256": "6790db8368e0bc69f27842a1f61bb9e4dcee1cdfa9d9fc5dcd7e568e5c97422a",
+   "triangles": 4948,
+   "vertices": 3160
+  },
+  "models/dragonborn_f_chain_mail.glb": {
+   "mesh": true,
+   "sha256": "bd5285cc2a8fae953ce5656c5a948d0bfaac9b1b6a586a56337bef1ce43c033f",
+   "triangles": 5486,
+   "vertices": 3447
+  },
+  "models/dragonborn_f_chef_hat.glb": {
+   "mesh": true,
+   "sha256": "5501284a40021faa8129895039de19d30824107af46c035c5d04a0afff5dbd97",
+   "triangles": 893,
+   "vertices": 489
+  },
+  "models/dragonborn_f_clips.glb": {
+   "mesh": true,
+   "sha256": "fe98b0016f7d5351fcea4b22c32c2a4fe7e12aba391cfba284a2dd84d405fc7a"
+  },
+  "models/dragonborn_f_cloak.glb": {
+   "mesh": true,
+   "sha256": "9020dc2274fb3e230e11b222565bf02d4b201068c95a2656133357469d211fa9",
+   "triangles": 2432,
+   "vertices": 1246
+  },
+  "models/dragonborn_f_cloth_mask.png": {
+   "mesh": true,
+   "sha256": "229e73ab7525e9ed38d599a02a1f22cddf000f85b02bed9baddff1d99303bcc5"
+  },
+  "models/dragonborn_f_clothes.glb": {
+   "mesh": true,
+   "sha256": "4ea4b8a4963b1ffca8255706aa1444c7b539921f2c4871bdae50a68b4ac1d105",
+   "triangles": 4560,
+   "vertices": 3000
+  },
+  "models/dragonborn_f_doublet.glb": {
+   "mesh": true,
+   "sha256": "f698bd45c2fb698415e0bf4593a2eb8689ccbc5d5b448556b3f016c1fca35f37",
+   "triangles": 5376,
+   "vertices": 3324
+  },
+  "models/dragonborn_f_dress.glb": {
+   "mesh": true,
+   "sha256": "8409d77648ce465da946b524f54ce9f53ab48631fa7fa83220a0e20e92e0b471",
+   "triangles": 5197,
+   "vertices": 3603
+  },
+  "models/dragonborn_f_helmet.glb": {
+   "mesh": true,
+   "sha256": "0a2874f09e106cdd568ac65818ade569cd0e71835156982b1ce1747d8097fcaf",
+   "triangles": 814,
+   "vertices": 549
+  },
+  "models/dragonborn_f_hood.glb": {
+   "mesh": true,
+   "sha256": "31e24a2acdcf12216933edf1050355744ad1f1ba08d17d8aeca2beeec07c6b0d",
+   "triangles": 2412,
+   "vertices": 1287
+  },
+  "models/dragonborn_f_leather_armor.glb": {
+   "mesh": true,
+   "sha256": "357225a19c20096eb0288e7916fdcb8833b3b8f81a01c741b581855904a855af",
+   "triangles": 6570,
+   "vertices": 3971
+  },
+  "models/dragonborn_f_loincloth.glb": {
+   "mesh": true,
+   "sha256": "1cf1fea635da3df98efbc58c77de218f1bde991eeb9169de02e39dc41e3b0698",
+   "triangles": 4380,
+   "vertices": 5922
+  },
+  "models/dragonborn_f_plate_armor.glb": {
+   "mesh": true,
+   "sha256": "6878fb9bb7d590ba5a240c44b3b2ca73fea91f25523787f1e07cb9afa6b9f37b",
+   "triangles": 6397,
+   "vertices": 4352
+  },
+  "models/dragonborn_f_rags.glb": {
+   "mesh": true,
+   "sha256": "dc4d8ee648f810308b7c86fd4b9f9917148d737bb3f1ded7e5e777d6ce748fb2",
+   "triangles": 4522,
+   "vertices": 5291
+  },
+  "models/dragonborn_f_robe.glb": {
+   "mesh": true,
+   "sha256": "9c82568322ef1fc03bdb53790b37da5d5ddde293701533ee801f0c36a9596f83",
+   "triangles": 5195,
+   "vertices": 3138
+  },
+  "models/dragonborn_f_skin_mask.png": {
+   "mesh": true,
+   "sha256": "a697e20b6d7166faadb995b0b855c96ab30cc715b82500f21d1c758294bbac02"
+  },
+  "models/dragonborn_f_smith_apron.glb": {
+   "mesh": true,
+   "sha256": "f495ef010ad61bf221687be2906b54cade8f963fb5ec87232405c2d7c1ae9d81",
+   "triangles": 5509,
+   "vertices": 3844
+  },
+  "models/dragonborn_f_straw_hat.glb": {
+   "mesh": true,
+   "sha256": "718a5b7d4677eb74e0754f5d398ef235ede10844d64a2802ae8f933409c087e4",
+   "triangles": 1038,
+   "vertices": 563
+  },
+  "models/dragonborn_f_tabard.glb": {
+   "mesh": true,
+   "sha256": "6ecf63535e5d330e9cabc0b688494e5717996ef57b91a2c1aa58df3aee046965",
+   "triangles": 6566,
+   "vertices": 3976
+  },
+  "models/dragonborn_f_wizard_hat.glb": {
+   "mesh": true,
+   "sha256": "cb0bc1d9548516e29a97e595080b6cca6e2edf6477ac9268ee213b6c31dec01c",
+   "triangles": 989,
+   "vertices": 537
+  },
+  "models/dragonborn_m.glb": {
+   "mesh": true,
+   "sha256": "a09e851c4238849736647607768a2dbf2c5abe9e76883807ed70f41f466a4247",
+   "triangles": 4413,
+   "vertices": 3991
+  },
+  "models/dragonborn_m_apron.glb": {
+   "mesh": true,
+   "sha256": "bb229a6cb4e92d77240a1737b5e6ac2fdf40611cd3348de6eba73bab8e0232df",
+   "triangles": 4770,
+   "vertices": 3182
+  },
+  "models/dragonborn_m_chain_mail.glb": {
+   "mesh": true,
+   "sha256": "1bf72db92236c431d2e9b3a6be022fd1909113aee037d28078b67cbe67db38a1",
+   "triangles": 5316,
+   "vertices": 3404
+  },
+  "models/dragonborn_m_chef_hat.glb": {
+   "mesh": true,
+   "sha256": "8aa9adb706b660e07b6e5da9e14fc39640b04ba16d422b36214edd3ca55a4aa0",
+   "triangles": 714,
+   "vertices": 399
+  },
+  "models/dragonborn_m_clips.glb": {
+   "mesh": true,
+   "sha256": "9fcfaf67c5a39fa5452cd4282c3eb9dc061713a9f53811eba41f8346f78fe0b3"
+  },
+  "models/dragonborn_m_cloak.glb": {
+   "mesh": true,
+   "sha256": "113aae08086b18a8324ae64596b589e420d06b784cda4d1f3c4bb3528c2481bb",
+   "triangles": 2432,
+   "vertices": 1246
+  },
+  "models/dragonborn_m_cloth_mask.png": {
+   "mesh": true,
+   "sha256": "229e73ab7525e9ed38d599a02a1f22cddf000f85b02bed9baddff1d99303bcc5"
+  },
+  "models/dragonborn_m_clothes.glb": {
+   "mesh": true,
+   "sha256": "bb89c445b3ac7bddd134dbda4df568ddc7dd41166fa6fe2ec611c8dab65d8528",
+   "triangles": 4382,
+   "vertices": 3022
+  },
+  "models/dragonborn_m_doublet.glb": {
+   "mesh": true,
+   "sha256": "012dc73fb5f395b95640de9c67b790f9f7f1ae8a48a6b162b24540f6fcedaa63",
+   "triangles": 5234,
+   "vertices": 3236
+  },
+  "models/dragonborn_m_helmet.glb": {
+   "mesh": true,
+   "sha256": "871ee4f1160fb71bf03fc6126cda262d653f0131162378e04a59a8df978acee1",
+   "triangles": 566,
+   "vertices": 416
+  },
+  "models/dragonborn_m_hood.glb": {
+   "mesh": true,
+   "sha256": "c0cc714d0ee9c113f77171eb2a5b8a70ea9bbc2d4d2956259e895787c2420bef",
+   "triangles": 2412,
+   "vertices": 1287
+  },
+  "models/dragonborn_m_leather_armor.glb": {
+   "mesh": true,
+   "sha256": "cd637a2a584812a8b59d4d24acedf3613f81c4222197f3dc0a966a87f04b92f0",
+   "triangles": 6275,
+   "vertices": 3899
+  },
+  "models/dragonborn_m_loincloth.glb": {
+   "mesh": true,
+   "sha256": "66d3f3803f41aadf786710a07d8527925c21354f8773aa38a782657e25753167",
+   "triangles": 3994,
+   "vertices": 5818
+  },
+  "models/dragonborn_m_plate_armor.glb": {
+   "mesh": true,
+   "sha256": "991772333a2a68e66d5e9cff4bda84d5ca67df22cad9af44744eddb0873d8e93",
+   "triangles": 6131,
+   "vertices": 4208
+  },
+  "models/dragonborn_m_rags.glb": {
+   "mesh": true,
+   "sha256": "298c2024594eee0f42a8b94a3470f92864bf683b8f9a4aef8eb982753c3e0bfe",
+   "triangles": 4302,
+   "vertices": 5496
+  },
+  "models/dragonborn_m_robe.glb": {
+   "mesh": true,
+   "sha256": "a3b154d6f25c7a23f35fe6726cae64410659ecad5e372235455433b43c008ed5",
+   "triangles": 5023,
+   "vertices": 3075
+  },
+  "models/dragonborn_m_skin_mask.png": {
+   "mesh": true,
+   "sha256": "51f285ce1620d81a413e0e2c01b0064338507762558153797766cb5ffc0bab64"
+  },
+  "models/dragonborn_m_smith_apron.glb": {
+   "mesh": true,
+   "sha256": "fab37ea1c7c531186d19ec71d601be096f66e252d655b95a4b20e8212deea248",
+   "triangles": 5399,
+   "vertices": 4094
+  },
+  "models/dragonborn_m_straw_hat.glb": {
+   "mesh": true,
+   "sha256": "bb737eac5d31422a963099e8869e0c6c92a085e9aaa065d0850a21345829823d",
+   "triangles": 839,
+   "vertices": 461
+  },
+  "models/dragonborn_m_tabard.glb": {
+   "mesh": true,
+   "sha256": "ffc5e230f27e4271b6b0fbba26399bd311ae7a5384e416a406b73523d8dcf722",
+   "triangles": 6280,
+   "vertices": 3842
+  },
+  "models/dragonborn_m_wizard_hat.glb": {
+   "mesh": true,
+   "sha256": "d210c118df5ad229bbecb712da93751097629cfb19d0c0e1f794829bf6cea35a",
+   "triangles": 810,
+   "vertices": 447
   },
   "models/drake.glb": {
    "colors": 7,
@@ -297,15 +529,15 @@
   },
   "models/dwarf_f_beard_long.glb": {
    "mesh": true,
-   "sha256": "a0259860e09dd7fcba9f0b776da6756dbdd7f930f35bfd99051fe10702828e70",
-   "triangles": 3064,
-   "vertices": 2128
+   "sha256": "2bab4425ce83c3a60230260ea777864e301cf264dc32a5b7b9c769ef756dfb41",
+   "triangles": 7040,
+   "vertices": 4716
   },
   "models/dwarf_f_beard_short.glb": {
    "mesh": true,
-   "sha256": "92a9e8e89cfd3f70fff24d002b331e82b5bbbea104114ac87c38764e50f3fb83",
-   "triangles": 2232,
-   "vertices": 1592
+   "sha256": "46c9c215b0949411c9172dc942df1662af572100555d759ce39f32bc1c3ec121",
+   "triangles": 2064,
+   "vertices": 1444
   },
   "models/dwarf_f_chain_mail.glb": {
    "mesh": true,
@@ -465,15 +697,15 @@
   },
   "models/dwarf_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "e9423398af7395ae117f6c60a3bbec665ed6668698203fba8f01994fa29e4607",
-   "triangles": 3592,
-   "vertices": 2474
+   "sha256": "edab07ed58c3be216502bb50f3a444e16295ca77447622cedc88e95c6532e625",
+   "triangles": 7472,
+   "vertices": 4982
   },
   "models/dwarf_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "79d8d122d34bc48b761e4d351389b13ebc4eabc44d3da72bd05b8b8f336557bc",
-   "triangles": 2760,
-   "vertices": 1938
+   "sha256": "22be2fecac78e2308f7fa278f6dbd960c215f9501c2a5e12303af8661704e852",
+   "triangles": 2496,
+   "vertices": 1710
   },
   "models/dwarf_m_chain_mail.glb": {
    "mesh": true,
@@ -801,15 +1033,15 @@
   },
   "models/elf_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "058d12bcda9427c8f18863b243df3e0e280ac17e2f421c932e65d5d49443f5c4",
-   "triangles": 3296,
-   "vertices": 2322
+   "sha256": "70d812facdcf6913e10b5b1aca3e1bc67997e5876c09971209e1c9bb226d2ec4",
+   "triangles": 7296,
+   "vertices": 4918
   },
   "models/elf_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "cd22be19cbc1aac83469dc00978a0167fe481eb21d402348a9392ea14a6cc8ba",
-   "triangles": 2464,
-   "vertices": 1786
+   "sha256": "b586411deb54fb834cafd00c01bb91c568800efc44ba426f3a01baca6f52a922",
+   "triangles": 2320,
+   "vertices": 1646
   },
   "models/elf_m_chain_mail.glb": {
    "mesh": true,
@@ -1196,15 +1428,15 @@
   },
   "models/gnome_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "c5446b647f95ee14e39250a7df93ff2b35c035a70eff4a3b3d7e3d19a3832373",
-   "triangles": 3328,
-   "vertices": 2296
+   "sha256": "2f05aaf468ecb24ee107a6e7526decea3cdd3df57575eedce5e402e3f3f08d07",
+   "triangles": 7304,
+   "vertices": 4902
   },
   "models/gnome_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "428b7e674c671b767891dff2061399ae38c3e3bebda648444487e044d58cc65f",
-   "triangles": 2496,
-   "vertices": 1760
+   "sha256": "a1d50110be6eaa49256e5dfb96ab07f5547a97e9255493b5a61991003bb21037",
+   "triangles": 2328,
+   "vertices": 1630
   },
   "models/gnome_m_chain_mail.glb": {
    "mesh": true,
@@ -1378,6 +1610,324 @@
    "triangles": 9578,
    "vertices": 5060
   },
+  "models/half_orc_f.glb": {
+   "mesh": true,
+   "sha256": "719a17fb42bb57845d2262429e977b548b0564c333fe5d483892f3578a6c7926",
+   "triangles": 9124,
+   "vertices": 7237
+  },
+  "models/half_orc_f_apron.glb": {
+   "mesh": true,
+   "sha256": "6d15846634d898c91b51d472c5723db16ef86e36141ebeddf04e2c8d546dcb3e",
+   "triangles": 5656,
+   "vertices": 3724
+  },
+  "models/half_orc_f_chain_mail.glb": {
+   "mesh": true,
+   "sha256": "a2ba8f813296294f8f571965d58d4a9741f6c57d6d836b6dab1946023a13672a",
+   "triangles": 6050,
+   "vertices": 3909
+  },
+  "models/half_orc_f_chef_hat.glb": {
+   "mesh": true,
+   "sha256": "4d33f16d0f16c1fb61227322b7f509030c2e9fb29f2d52c1cae6b8eb888add16",
+   "triangles": 937,
+   "vertices": 518
+  },
+  "models/half_orc_f_clips.glb": {
+   "mesh": true,
+   "sha256": "d2d1cede8f1b5098a1e44fea3de3eda647a1c86d07f6668b5c82cb61b03c2208"
+  },
+  "models/half_orc_f_cloak.glb": {
+   "mesh": true,
+   "sha256": "3b8b817347838e968a264ac62d1267cf347de03e541246306bec930c996f93a5",
+   "triangles": 2432,
+   "vertices": 1246
+  },
+  "models/half_orc_f_cloth_mask.png": {
+   "mesh": true,
+   "sha256": "229e73ab7525e9ed38d599a02a1f22cddf000f85b02bed9baddff1d99303bcc5"
+  },
+  "models/half_orc_f_clothes.glb": {
+   "mesh": true,
+   "sha256": "8d03308aa1a0a1ca0c8aa87ea108e7594e516aad325106d525110664454700d4",
+   "triangles": 5236,
+   "vertices": 3550
+  },
+  "models/half_orc_f_doublet.glb": {
+   "mesh": true,
+   "sha256": "36bcc79fdce684fcdb1cd52c7e43343f628ab66772d68e5ecea8450aae629c0d",
+   "triangles": 5906,
+   "vertices": 3710
+  },
+  "models/half_orc_f_dress.glb": {
+   "mesh": true,
+   "sha256": "3d0289d77960c7bab3eaa3989ae7b9e7437ef55538e7526811993226f6141d06",
+   "triangles": 5811,
+   "vertices": 4204
+  },
+  "models/half_orc_f_hair_bun.glb": {
+   "mesh": true,
+   "sha256": "533f6cf061cc129b8ff460fe0213dca3705d8c4d354e2d9c482957ff3ce90b64",
+   "triangles": 4159,
+   "vertices": 2545
+  },
+  "models/half_orc_f_hair_long.glb": {
+   "mesh": true,
+   "sha256": "e6a246632d14f6666ab9ee73be6d77d459181a387e6dc16154a8168a4edae960",
+   "triangles": 4991,
+   "vertices": 2993
+  },
+  "models/half_orc_f_hair_mohawk.glb": {
+   "mesh": true,
+   "sha256": "b216064c319530decec8b83c4e60e7920258c9d3bb3c029da5e2e0a421a6d1ed",
+   "triangles": 1376,
+   "vertices": 1024
+  },
+  "models/half_orc_f_hair_ponytail.glb": {
+   "mesh": true,
+   "sha256": "4ba58a55f31f2db7d0479c1357faa67823ede0ab9ecf81b41a3af2aed08b02ab",
+   "triangles": 3879,
+   "vertices": 2475
+  },
+  "models/half_orc_f_hair_short.glb": {
+   "mesh": true,
+   "sha256": "8d2f0920a4e0ff79dc1b3782a82bf710723be0fa70f516dbe90cb46151e41d8c",
+   "triangles": 3623,
+   "vertices": 2266
+  },
+  "models/half_orc_f_helmet.glb": {
+   "mesh": true,
+   "sha256": "4f49943d0cb2a18a1e19ca7521c445a84721cf02bceb9b94983ae85b26e4caa3",
+   "triangles": 2208,
+   "vertices": 1161
+  },
+  "models/half_orc_f_hood.glb": {
+   "mesh": true,
+   "sha256": "16baba41c060193cc08b4771724929a405eedb7218e55c85b1c3fe7004f4ef22",
+   "triangles": 2412,
+   "vertices": 1287
+  },
+  "models/half_orc_f_leather_armor.glb": {
+   "mesh": true,
+   "sha256": "9fd4f3e2e87c591619f7189cd23b9747680dfd294e447566f664c68b9ba6a2e0",
+   "triangles": 7291,
+   "vertices": 4587
+  },
+  "models/half_orc_f_loincloth.glb": {
+   "mesh": true,
+   "sha256": "dfaab1084ec303a1923b05f7bf27249cd1f8ddfd3a8128444455da29c4795a29",
+   "triangles": 4801,
+   "vertices": 6291
+  },
+  "models/half_orc_f_plate_armor.glb": {
+   "mesh": true,
+   "sha256": "31f4c4bbbde3d38f51b20475f6d135315ed06eba08f8e46e692c417c48bae9a7",
+   "triangles": 6538,
+   "vertices": 4416
+  },
+  "models/half_orc_f_rags.glb": {
+   "mesh": true,
+   "sha256": "3bc970edf45f65e75835ea0f1770c56e789a06e9e31070857cb50a61fdd6970c",
+   "triangles": 5269,
+   "vertices": 5831
+  },
+  "models/half_orc_f_robe.glb": {
+   "mesh": true,
+   "sha256": "131693bdf3d9fae01d9960765052903604799b0a63e3b4572a1a63706096d9f4",
+   "triangles": 5525,
+   "vertices": 3485
+  },
+  "models/half_orc_f_skin_mask.png": {
+   "mesh": true,
+   "sha256": "8dae8068b06fd75a2880a55c1253ee645c6857fef6ab518f241925aac3fe9b5f"
+  },
+  "models/half_orc_f_smith_apron.glb": {
+   "mesh": true,
+   "sha256": "e7fd40375fca79522014795e5f4ef0141202b0ba95651eb87229213d18320bc9",
+   "triangles": 6019,
+   "vertices": 4550
+  },
+  "models/half_orc_f_straw_hat.glb": {
+   "mesh": true,
+   "sha256": "0ec010bc8f2094d5fc8d2f130770455d6adb4897ee989a41baa54a3d17767597",
+   "triangles": 1106,
+   "vertices": 605
+  },
+  "models/half_orc_f_tabard.glb": {
+   "mesh": true,
+   "sha256": "cd7cb6c2c5bc6af2b5d1dce8a3ef28713d7b73d0d102a034d75be273ec01a722",
+   "triangles": 7146,
+   "vertices": 4450
+  },
+  "models/half_orc_f_wizard_hat.glb": {
+   "mesh": true,
+   "sha256": "62283844abd4b4696558a73a0fae09955efe9c44ccdac61d55963b4df36c0b14",
+   "triangles": 1033,
+   "vertices": 566
+  },
+  "models/half_orc_m.glb": {
+   "mesh": true,
+   "sha256": "fcbc035e5bb2aa09c5071f1b79b2e8d3f464d3a985189bbb6bc3521684778e5c",
+   "triangles": 6394,
+   "vertices": 4972
+  },
+  "models/half_orc_m_apron.glb": {
+   "mesh": true,
+   "sha256": "d7cd35537c8a39e4687a01a53013242a8c73cbaa858f1e4cc1942a3d2b6cfdcd",
+   "triangles": 5692,
+   "vertices": 3748
+  },
+  "models/half_orc_m_beard_long.glb": {
+   "mesh": true,
+   "sha256": "11ab168ee61acabaf55805c4a8e5c41d7616d6a9cc2898ecfa4946cabb0895e6",
+   "triangles": 7166,
+   "vertices": 4839
+  },
+  "models/half_orc_m_beard_short.glb": {
+   "mesh": true,
+   "sha256": "507df73b47b56282914b3b03cc5a4dbcf94f8ff63c1d5c8ec54aaf97c43fd230",
+   "triangles": 2182,
+   "vertices": 1559
+  },
+  "models/half_orc_m_chain_mail.glb": {
+   "mesh": true,
+   "sha256": "716264f5bc85ab7861932782df1ee239da6a0d94b548e26b3846b8b68ead46a7",
+   "triangles": 6156,
+   "vertices": 3984
+  },
+  "models/half_orc_m_chef_hat.glb": {
+   "mesh": true,
+   "sha256": "49d11da9a0f33501e0bd08f77d74beaef4b244052a07eaed6682d4db310a30ff",
+   "triangles": 888,
+   "vertices": 499
+  },
+  "models/half_orc_m_clips.glb": {
+   "mesh": true,
+   "sha256": "bbad5c7787a2c6ba41a311ed1d07c64330560e39b6b30b086fb946d182541d3b"
+  },
+  "models/half_orc_m_cloak.glb": {
+   "mesh": true,
+   "sha256": "1e2f9639cce3370096389421c95dd2f55aaec9cffc7a719175a5ac14034a2a20",
+   "triangles": 2432,
+   "vertices": 1246
+  },
+  "models/half_orc_m_cloth_mask.png": {
+   "mesh": true,
+   "sha256": "229e73ab7525e9ed38d599a02a1f22cddf000f85b02bed9baddff1d99303bcc5"
+  },
+  "models/half_orc_m_clothes.glb": {
+   "mesh": true,
+   "sha256": "203253f2a85dc9ac62a2e6466f7cdd8ca709b9c188b66efdf35440757318d40c",
+   "triangles": 5272,
+   "vertices": 3574
+  },
+  "models/half_orc_m_doublet.glb": {
+   "mesh": true,
+   "sha256": "ae9cee17525d38afb74659ad9e993ca2c3a264ad34418fa2cf27412d8261d72f",
+   "triangles": 5914,
+   "vertices": 3732
+  },
+  "models/half_orc_m_hair_bun.glb": {
+   "mesh": true,
+   "sha256": "271599bc387a59d0988e4fcec8511b8a56b4fbf6b6e4d59cfd4f7c6046839a47",
+   "triangles": 4219,
+   "vertices": 2507
+  },
+  "models/half_orc_m_hair_long.glb": {
+   "mesh": true,
+   "sha256": "d47d079fa69ba7b3e8433838a4166212be9eb6440b1c8b0c6738f51ca2820eb7",
+   "triangles": 5051,
+   "vertices": 2955
+  },
+  "models/half_orc_m_hair_mohawk.glb": {
+   "mesh": true,
+   "sha256": "5bcc12dd37c199bb1ff4d2ee53db8061dcf634440a09fa31ceaa81d04f40ac8a",
+   "triangles": 3032,
+   "vertices": 2133
+  },
+  "models/half_orc_m_hair_ponytail.glb": {
+   "mesh": true,
+   "sha256": "dd5bad693085be1432c5deadfbdf46fbbebb7aa1020d5e2a8398028dd5ccd0e2",
+   "triangles": 3939,
+   "vertices": 2437
+  },
+  "models/half_orc_m_hair_short.glb": {
+   "mesh": true,
+   "sha256": "86c2dc21f76d357d2ea2fa4667bb3fb94ffa15a425f06c0a0ec0ac77f41a3534",
+   "triangles": 3667,
+   "vertices": 2229
+  },
+  "models/half_orc_m_helmet.glb": {
+   "mesh": true,
+   "sha256": "1fdc7988a768e30a6aaa8add269285821c99322ddc04f36a2a191927536a16a0",
+   "triangles": 2208,
+   "vertices": 1161
+  },
+  "models/half_orc_m_hood.glb": {
+   "mesh": true,
+   "sha256": "f83df876071dd89a03342851978f056278b1bd8c8a4bceb535521d0f5a405fe7",
+   "triangles": 2412,
+   "vertices": 1287
+  },
+  "models/half_orc_m_leather_armor.glb": {
+   "mesh": true,
+   "sha256": "53876c6e8a77a7b5586300299722e394e945a51c5de541f9452beceddea1a51a",
+   "triangles": 7373,
+   "vertices": 4674
+  },
+  "models/half_orc_m_loincloth.glb": {
+   "mesh": true,
+   "sha256": "df2acd5e239d3571bdaf5c9907e461000c65eb3d50191187d53767d05270acb1",
+   "triangles": 4567,
+   "vertices": 5811
+  },
+  "models/half_orc_m_plate_armor.glb": {
+   "mesh": true,
+   "sha256": "7f66894fd9563bac3f21ed1b80ab51a13cc66b616283614020bc2e3fb895e1f4",
+   "triangles": 6498,
+   "vertices": 4387
+  },
+  "models/half_orc_m_rags.glb": {
+   "mesh": true,
+   "sha256": "ab63c8dffe00e74f9963ca4a5e1750a0a01424b7bb585c47d842975b64bd8ccb",
+   "triangles": 5158,
+   "vertices": 6028
+  },
+  "models/half_orc_m_robe.glb": {
+   "mesh": true,
+   "sha256": "85419df91110f5376f1f793944d1c92e64a114f121f1dfe8ebd9d3ebefd6415d",
+   "triangles": 5637,
+   "vertices": 3541
+  },
+  "models/half_orc_m_skin_mask.png": {
+   "mesh": true,
+   "sha256": "891785111fa5c8af669c5e5383aeaa57f3dd0690b2992eb273725793ebd3edf3"
+  },
+  "models/half_orc_m_smith_apron.glb": {
+   "mesh": true,
+   "sha256": "8c2ba74cf091bcfbe1b9a99216cef427628495e36bb322344495659c14c61401",
+   "triangles": 6052,
+   "vertices": 4426
+  },
+  "models/half_orc_m_straw_hat.glb": {
+   "mesh": true,
+   "sha256": "0ade5ad22ca25087a5b947cce0b9a12926ac427f8c9309247c720c2fff0f8d2f",
+   "triangles": 1209,
+   "vertices": 683
+  },
+  "models/half_orc_m_tabard.glb": {
+   "mesh": true,
+   "sha256": "4a5d4032b9c44c1ca9e6bd5cab18419fe2f5228c5406f76c4f325452f1a65d4d",
+   "triangles": 7060,
+   "vertices": 4367
+  },
+  "models/half_orc_m_wizard_hat.glb": {
+   "mesh": true,
+   "sha256": "523628d1e9351387c7cc66407912c7a1f7cadf4fbd5a097f6bb4c024c9f0d080",
+   "triangles": 984,
+   "vertices": 547
+  },
   "models/halfelf_f.glb": {
    "mesh": true,
    "sha256": "7fbc6c2fa90b0b2246686d453e1e00341be170b7f88d2c32a88a7083348773f7",
@@ -1548,15 +2098,15 @@
   },
   "models/halfelf_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "7e8467e042349e7a6c22148f9a477dd625b242e33c3ba15a21e8a24fc1b89e51",
-   "triangles": 3256,
-   "vertices": 2289
+   "sha256": "24ef71001c341bb84ce2fef9d15d9bb1e425e44d8cc29feb52e63b1ba06a08ed",
+   "triangles": 7184,
+   "vertices": 4843
   },
   "models/halfelf_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "ca6429974d14b876e9d5437d513904e84ce0b2328233f700c4b96cfeba0ed802",
-   "triangles": 2424,
-   "vertices": 1753
+   "sha256": "2efe6183344b7d6d27c1b0245fc995d7a63414f0b9e8a962d7441bb8b093a0f7",
+   "triangles": 2208,
+   "vertices": 1571
   },
   "models/halfelf_m_chain_mail.glb": {
    "mesh": true,
@@ -1866,15 +2416,15 @@
   },
   "models/halfling_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "10766ddc612c2b9ded251c3d37069af083ea70120f1fba117496c5e1d87abfe8",
-   "triangles": 3224,
-   "vertices": 2242
+   "sha256": "caa5cef62d3be238c384a87daeb0ffc15832ebfd31d5953855c25364b45ddc9e",
+   "triangles": 7096,
+   "vertices": 4750
   },
   "models/halfling_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "81d5b8ea397d2bc3ad5846b4df292c682179edc809bb642b8f93279737d7eb69",
-   "triangles": 2392,
-   "vertices": 1706
+   "sha256": "55e8058103bf91088becba58bd7838f108313ff7a0fdd9edd612a3fc3a90204c",
+   "triangles": 2120,
+   "vertices": 1478
   },
   "models/halfling_m_chain_mail.glb": {
    "mesh": true,
@@ -2209,15 +2759,15 @@
   },
   "models/human_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "f5454dea75d60313a28c32cb6d88004cd974572e9e18998aabffd49d32cb6b71",
-   "triangles": 3744,
-   "vertices": 2622
+   "sha256": "f9d470dbf843bc9e8999a5a7aed0def8c4ade5e2ef38635ad85591cacbf0ef23",
+   "triangles": 7816,
+   "vertices": 5291
   },
   "models/human_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "3906a44505f8137a6b43e3d0da2d53bb23f9a0be850ae79faeefce25947fbf43",
-   "triangles": 2912,
-   "vertices": 2086
+   "sha256": "b9c89ad67d3adbea1bdbc6ee2bf316e51e7b79944d73804a33bc6e689fa59773",
+   "triangles": 2840,
+   "vertices": 2019
   },
   "models/human_m_chain_mail.glb": {
    "mesh": true,
@@ -7485,70 +8035,6 @@
    "triangles": 3416,
    "vertices": 1864
   },
-  "models/kit_apron_dragonborn_f_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "ab4d92fae71259acf31b3a2d8bf51e9426d3ea9e1ebe2cf7d9fcd3a58e874774",
-   "sha256": "eeaaecdd6b816c851fb6c13fd1deb3ce79d0c64cdb768fa4a0d58347c409b776",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_f_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "d4b097897c2db349a4c21f1075c5d8ef7df091d149145a72a7040e38d051a995",
-   "sha256": "4dadd0de7bf092ddffa1709e8668bdac5c5bdb8204c019e46cd979fe6b518307",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_f_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "996e73a135013de91b6921460b16d74ef84fb073997caa0f792ffc1777197ac8",
-   "sha256": "c934febc7066405023f353b3b5863e8023269a318ac0a5b84edcdcf92a186c53",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_f_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "67b8f092bbcba68087527105ab6d5e2c5768f88bc92120328c8493721ebc8fd9",
-   "sha256": "919e61d7639b233a685be70c0ef055ff3879ded700858abdad3963d952020006",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "bda8e93a57d06e70b7e627958a6c76b9955add57a06c4aa00ed3fabcfcae8003",
-   "sha256": "2c6c81711249becd3ea4856e9667d9255de1becb5c46059c2223b58ec4297fd1",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "c424a3a2d8d3ad0b0434efa912bea3b0cde90da21e79a1f0dc18f68812682676",
-   "sha256": "893daeaa5ed9182e6cf4234787e2bcbde2304397ea2bdc8a792825b44242f97e",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "140ac3f0cbfbe40718d335c85dfa27308e7c0a32a6f7bb291900055dcb3f790a",
-   "sha256": "43b5862ab2006258628ebf8333f0470994ef9228e24408e2a211b45eb295c0ee",
-   "triangles": 8308,
-   "vertices": 4453
-  },
-  "models/kit_apron_dragonborn_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "f8c84a648fd8bceadf498df2c204f49bf3de7737c895f145e3afc3af251333df",
-   "sha256": "b2555ca323de14f1312dfcfd339136d379eacf9489a3be7dfd9634fac2e89219",
-   "triangles": 8308,
-   "vertices": 4453
-  },
   "models/kit_apron_large_m.glb": {
    "colors": 7,
    "light": true,
@@ -7653,70 +8139,6 @@
    "triangles": 8100,
    "vertices": 4347
   },
-  "models/kit_apron_tiefling_f_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "52bab567717a153eb51ababa31ee55240f60c69edfad3a8a60f5c74da51acf02",
-   "sha256": "552220d457936d134f7f8b449c77090345636217cb30c7b925e7e091a3afd7e5",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_f_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "ec7366e4980819ba3ecade5fdf2127046e01e3f3b632618e0aab88c77118eeda",
-   "sha256": "d3677f2ab6131b9c81fe9c334939763b38805d5fc95ba5385d92e8e08d328396",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_f_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "1a23ad66ec42c4fd2c77890b3886d35f73564e60d8990de63c526b60245c0b78",
-   "sha256": "ffb13a1abd71c1c1cb1e86d4f0f91bbf552dc3141472de16e194bf0b1802e33a",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_f_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "7d77f4e22f9f511f47abc3655c6f0dd99010b1ab89552afd6bd159b98e0108ad",
-   "sha256": "b277d01c26a4679ab48b0b13be00f5154b167c50e57a59465ae08be71b6e8d9d",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "be2f233d8fec47391320f10a6c6515b465ba08424d60aec03da07eb12f5653c0",
-   "sha256": "3929f58d13d1056494abd81643dc430e85a849a857db7d63da97b684e8d64945",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "d8ac91a41d499215f8f66b24ba19ae0066c650d96ee8b1c2fb901d9e10c1e24b",
-   "sha256": "c15e679d6b2782313f8d841aa598ee72c5fd7bb0a2df6c42ba201cc12be3d1b1",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "d6662b5648948cbf8e18a131aa5e30d8cc0ef661547c71e15c19678e55ff4eb5",
-   "sha256": "d2f57f736e2010aa2aab8514a2fb4f6e13c35cd56caff9df8db137e32a370dda",
-   "triangles": 8340,
-   "vertices": 4471
-  },
-  "models/kit_apron_tiefling_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "aec3f4f32d756a112cbc8c9bd80d0eb28d20f985d9da4391554c72a07fc5d875",
-   "sha256": "34923042d87ef9e9fd36f31911f75f7983a6047b3fbe13f9180144c92c6b40e7",
-   "triangles": 8340,
-   "vertices": 4471
-  },
   "models/kit_beard_long_10.glb": {
    "colors": 1,
    "light": true,
@@ -7737,13 +8159,6 @@
    "sha256": "97345c517e9ac5655753eb3226c20b8b8442a9ef0ecd04f44cf50778ececf720",
    "triangles": 10796,
    "vertices": 5316
-  },
-  "models/kit_beard_long_tiefling.glb": {
-   "colors": 2,
-   "meshy": true,
-   "sha256": "654f5df6217d5f22fb788f72c36d7ee40d71a62c86d6c11f5fb8795aebc12649",
-   "triangles": 10800,
-   "vertices": 5350
   },
   "models/kit_beard_short_10.glb": {
    "colors": 1,
@@ -7766,13 +8181,6 @@
    "triangles": 8800,
    "vertices": 4342
   },
-  "models/kit_beard_short_tiefling.glb": {
-   "colors": 2,
-   "meshy": true,
-   "sha256": "fe7381e85da1c000fa044ef5dc185a7b3b716e55765a976909538d0f9372c3d0",
-   "triangles": 8800,
-   "vertices": 4392
-  },
   "models/kit_bones_medium_f.glb": {
    "colors": 1,
    "light": true,
@@ -7788,70 +8196,6 @@
    "sha256": "1450b2276cfad74d351f0f662edafae1059d4b0ea16008d14bc96938e8ec419b",
    "triangles": 2040,
    "vertices": 1090
-  },
-  "models/kit_chain_mail_dragonborn_f_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "67425c4456be8e8a2ed7d3089c1557fe8468ea35f9c7eeadc96e75f0a7b0f8c3",
-   "sha256": "f0ed55a93be8bbd396ad9edeed870a1b224a49d0433dd780282cc84aff7b3d4e",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_f_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "733258fedf7411afbce3b751b9049e335fdecd1a2bfcd1510b089167568fa6d0",
-   "sha256": "c0bdbc3e2c73b9ad89db7871436a1a5e711461e98df48a663d43fb0db42da6e4",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_f_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "022a201a89719ebe510345cba7a2ffb8e868a81a89985fd7c6d17f1168f186de",
-   "sha256": "09b2b71a27d5403f019dbdc7922c5af3ac4fd10c47ee4ac8e8b99ff6176419ec",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_f_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "514f23f0afdb791826ea791b5224fdf3ff0545e0036da2ae7fd6fc42ff674b7d",
-   "sha256": "3ceeeeff840ea6bec8765871bce1117c6b390f0dc4dc15664b04f6e06221da9c",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "2c6fdaaf8f029327e131d72cbd2085ee86566fbde8425ced3a4f0a8e9fdb245a",
-   "sha256": "441785ae7679d7d142cbc1de45517438cc36d34be996abbe3711f689708b8c8e",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "e6a3e46b92c9fbe800ed9e2bb8d146fc5c97c9e8adb4367f4107334e48d1e5e1",
-   "sha256": "2bcdc2ec2720e61b55b8098a1bfb13eb9c9603556c7aa696557ded025272325c",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "f97006749292371c70524e885c2019151bc939b2390cfe6eadc03e5335596bff",
-   "sha256": "a30c8ef94f6db4f7e361e581b98599b37b8214e5ce7a2f096bb5782968fa8cf8",
-   "triangles": 8476,
-   "vertices": 4665
-  },
-  "models/kit_chain_mail_dragonborn_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "50aa66a84ffc5752d54e1f1d53a366c36cd3bc41c82505087cbe347b53dbc24a",
-   "sha256": "d4ad9a610c19c5acf024c786ed85760377a127049f0933ee50ec64b6406c1697",
-   "triangles": 8476,
-   "vertices": 4665
   },
   "models/kit_chain_mail_large_m.glb": {
    "colors": 8,
@@ -7957,70 +8301,6 @@
    "triangles": 8268,
    "vertices": 4559
   },
-  "models/kit_chain_mail_tiefling_f_medium.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "d6aa243d71383c97395411a3b5c2ae6aeaf3e52018683d6c31922d1de918f186",
-   "sha256": "fd755b5818d6fd3425983978ac7895ae07911cd33fb96eef3b87257d730f2b1a",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_f_muscular.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "54c859ebb3fb3d86abab2322443e6abd6e1b7de7f15eaadd406bb2f0c15e4d6e",
-   "sha256": "386f15caac5f46a50366be7548a149ae94a20a7542d5244913587377d2a74b7f",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_f_slim.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "78cfb263e6068d4f2ae685972029bcf38439b3d7eabb59c7573b57d3868fb5c4",
-   "sha256": "36623b6a419392370a5cac2f15f46df510cebd9f81f37d330191077305bb311a",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_f_sturdy.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "b5ce5c6748b0f19d37ebc98b603ec1d19d8ac1e12d7a98c1b4e00c02657b8062",
-   "sha256": "301ee1f35ca535bfe4247eee80072ceb85bf8eb43bc8836b6b1857b91a20a85e",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_medium.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "25c108fd9441cd33f96e3767bedcc2dccfaffe06ac3fc60b41b21cc222a5b98d",
-   "sha256": "72336cf6b0642808bc4a3bf7b453eb1fa3d1c66bc3f145c253b1dbb7362afa5c",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_muscular.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "c8f987b18aec748ef30c56f7a1a451868bcb2a25343294d9a057987c600e45bb",
-   "sha256": "c05f2e319147f99d18a1a1486f64efc067b33cdcbc747243bb8ef07399288718",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_slim.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "c445ca6766ae45ef3d62b66a124709ba26c92b185b1f17937c75e562f2c0716e",
-   "sha256": "024c7c9d038809ae4f45b07966b85724183dd2c62375557673b2750253a1b3e7",
-   "triangles": 8508,
-   "vertices": 4683
-  },
-  "models/kit_chain_mail_tiefling_sturdy.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "01eb7cd25dbff0c2382e82ce58e45c3ef1c8244fa2878d00af73d7f5b16d8a20",
-   "sha256": "cc2b715631a1a121f47c770dc882a4bc0ddcf7d4f0fcf43d04551a7094f0d478",
-   "triangles": 8508,
-   "vertices": 4683
-  },
   "models/kit_chef_hat_10.glb": {
    "colors": 2,
    "light": true,
@@ -8034,20 +8314,6 @@
    "sha256": "7ac6c9460e6fbd61d2866303b01dd0b2b8ba1ef413e6972762ca43fc792eaa03",
    "triangles": 9116,
    "vertices": 4652
-  },
-  "models/kit_chef_hat_dragonborn.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "5d51bfd78fcaee4e1c13a4372b64ee1a51ca5e850da323b6942d1ea4b75f8c29",
-   "triangles": 4000,
-   "vertices": 2002
-  },
-  "models/kit_chef_hat_dragonborn_f.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "4f68499fd87fa7cb3ed907609deef8019bc9053dd239b12dffe52714d69a2059",
-   "triangles": 4000,
-   "vertices": 2002
   },
   "models/kit_chef_hat_orc.glb": {
    "colors": 2,
@@ -8063,86 +8329,8 @@
    "triangles": 7000,
    "vertices": 3502
   },
-  "models/kit_chef_hat_tiefling.glb": {
-   "colors": 2,
-   "meshy": true,
-   "sha256": "70d320416fb9988c885f67a9557c52c0fe5e0096a6f6e22ff99c01d2ff54aa9c",
-   "triangles": 7941,
-   "vertices": 4027
-  },
-  "models/kit_chef_hat_tiefling_f.glb": {
-   "colors": 2,
-   "meshy": true,
-   "sha256": "d14cb4ca5d24015c5257b48d8e801a9728939feadcea4b2fed6ed1f9883fe8d8",
-   "triangles": 8640,
-   "vertices": 4326
-  },
   "models/kit_clips.glb": {
    "sha256": "09d06e4419fcd52bed9f1819b7cedb62576f3098b205772f0f08ae60ecfb0b6a"
-  },
-  "models/kit_cloak_dragonborn_f_medium.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "7388f8389702584d1aa355088ceb6bf61ccb168778f6cf0d75c2ec1ab740e1bd",
-   "sha256": "ceb93bb021613e73535b1208b8debd8c0f86ba64bbd740f3a22cec669de76f3e",
-   "triangles": 1682,
-   "vertices": 847
-  },
-  "models/kit_cloak_dragonborn_f_muscular.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "37b074b2efd8f1ee7c5eff2c21d4c5da81374a851629dd554c80f9fb585bbb0f",
-   "sha256": "710d397705f8030ec0b855344708c006baee77f4e8765bbe0eb83eb84b3df617",
-   "triangles": 1694,
-   "vertices": 853
-  },
-  "models/kit_cloak_dragonborn_f_slim.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "b1c8104de8e61320502e867c07e2a5c5be9cbfa75e44051495cb50a0384dae26",
-   "sha256": "6f356372504c6ca710862fa287e3f59bb88f923878c4cbc36ae522eede1b18a1",
-   "triangles": 1674,
-   "vertices": 843
-  },
-  "models/kit_cloak_dragonborn_f_sturdy.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "0f0540b27438f4b64e345699472a33c3fa2fe27040248f87faad36445dc90b10",
-   "sha256": "6f461f8d9e00e6fe41c90da458471f62cade16beaa24d9ec248b49c38d404b8b",
-   "triangles": 1702,
-   "vertices": 857
-  },
-  "models/kit_cloak_dragonborn_medium.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "882c97c57c1481a6782d7ad9bccdd5f3817c4eed6a166e7c97a42644b0bb57d8",
-   "sha256": "413f154df247d6b6c4689fb7f0451e4223d7a818b7836e6ed0624291f78757c2",
-   "triangles": 1690,
-   "vertices": 851
-  },
-  "models/kit_cloak_dragonborn_muscular.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "7306b860e1c996cdf0e1180eb7319725a15f39737e85b70bbbdad823a958bca7",
-   "sha256": "d82623cc9934ada48790c16075ff014821eb50eb1f18a3cdb863d2db2079cd45",
-   "triangles": 1706,
-   "vertices": 859
-  },
-  "models/kit_cloak_dragonborn_slim.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "d1591cb0013931f6502332d0ae2cac07b6b7b67b90812e5ace0c9d7aec343a21",
-   "sha256": "da6e5b8d175af4655278fd6dabec3ff07286383d15c36c2475a00a67bd36d2b6",
-   "triangles": 1690,
-   "vertices": 851
-  },
-  "models/kit_cloak_dragonborn_sturdy.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "1b4ba5a6053c937688561f8d410e652c64f05c65199ed53579a3aa2ee2ae43ef",
-   "sha256": "03f0b8a5ad28483a0f997f3d31e3505c801fe1ceacfbe45adbf35b9c66ec4766",
-   "triangles": 1698,
-   "vertices": 855
   },
   "models/kit_cloak_dwarf_f.glb": {
    "colors": 2,
@@ -8400,134 +8588,6 @@
    "triangles": 1898,
    "vertices": 955
   },
-  "models/kit_cloak_tiefling_f_medium.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "324e653b693a42753e0738f85799826395383c242da1949a3f7e19b6c2596a27",
-   "sha256": "8bcd2e10bae92d92abb07e77175105a671fb096ef00754a17d94232eb74f231f",
-   "triangles": 1782,
-   "vertices": 897
-  },
-  "models/kit_cloak_tiefling_f_muscular.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "d1f10054e7233c45a184948d088996c575caad5d2c00353de842e86034fd1422",
-   "sha256": "e9de713e9fd00918c0e807b948be19481eb25cba291826b7039593438a9676ef",
-   "triangles": 1790,
-   "vertices": 901
-  },
-  "models/kit_cloak_tiefling_f_slim.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "f8aee0bade022ef29cda13855ffa17bdc723b5057d6dc5251dabf4e6d363c0e7",
-   "sha256": "903801d79ecbbd9ad00b56a7137c444cd58c652fa7627da909e11beb0a5378ef",
-   "triangles": 1766,
-   "vertices": 889
-  },
-  "models/kit_cloak_tiefling_f_sturdy.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "37dbd05bfd802fa023f980686fbeaa8247f0be21f0fe300bf6726496114cd072",
-   "sha256": "bd343b8aa5b2ab858c0466b42ad07f91711fbf751b789cbf2ea66b9d0a83ab2e",
-   "triangles": 1798,
-   "vertices": 905
-  },
-  "models/kit_cloak_tiefling_medium.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "45814f6553c6941bc6cb2f6536baab0a6078f1d70ccdd0f8153be2bcb65736a6",
-   "sha256": "d70d121ba393b4b0da4fdec2ae51d5a1e46cb73c2c51c81e262c82f9d59d30cd",
-   "triangles": 1778,
-   "vertices": 895
-  },
-  "models/kit_cloak_tiefling_muscular.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "c0664f2289d939ec5bc156e08923af283f56f783ddc0c5c95d824b8c30be7bdc",
-   "sha256": "5ef89eb0b61ba671af0aad48f778661091fa9c55d882b4adf4ab9ac321977fdf",
-   "triangles": 1802,
-   "vertices": 907
-  },
-  "models/kit_cloak_tiefling_slim.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "4eecbd9b1c0ec8796114511e924cb9e59ea170bcec38fb686d6e6edc4151d2be",
-   "sha256": "657df165fb7a6e8f040e1fa5051ede2083c6a08317782fd2d16f0031e3b94c1a",
-   "triangles": 1770,
-   "vertices": 891
-  },
-  "models/kit_cloak_tiefling_sturdy.glb": {
-   "colors": 2,
-   "light": true,
-   "light_from": "604ec23af4c53cfcbe72a9ce689de551097d18d35f3502d1eda0af1f433ae6af",
-   "sha256": "3b0ddd9b373b2a3108f3c456ef5653534b13d92183acd6b6219dad0f8187c05e",
-   "triangles": 1794,
-   "vertices": 903
-  },
-  "models/kit_clothes_dragonborn_f_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "cb61a5f351799266a86138071e9bad9c766d608dac03ba1069112ebab7b26300",
-   "sha256": "33fcef405fbf67adc5a68c63274323f85e4c38ca103b09a2b09541a1b8588cf2",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_f_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "72b2747bbd01a9ef20ea3356550292febabe4bc6ac0a237ceb3e271595607acc",
-   "sha256": "9b885ca68c09d395151529a44f6fe43b5d123fa7bea53ecfd64ad065ea6a7007",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_f_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "dda3018bbddde7fa10dc7e0d989e64e12ee58d2e6d94cd20a576d6907744417b",
-   "sha256": "6000c4580409fbec607065ec1cabdb2d91d4c2b2ebfd474685b189be79b37587",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_f_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "3f8faa2391f317270842888acfd4a2609091f228d61a228b47bd3bcee2c47d36",
-   "sha256": "564c0fa7dd59037c15f9c09afb5575553f8eb11f1ca85ad2eb72ef1e434c7421",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "300c2d5bc608c618b66660634348688bcf97fceec474fa2453baddf446547fca",
-   "sha256": "3a61a530833b4c0fecd830344a21b15eed17b32ad6bc9adf1730aea9488e11ab",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "9a1d215b800b7886879e0784a5d2af03b8c2bc51fc342a43061a6fc912bfcabe",
-   "sha256": "93f735d9acb2e5b0331f63bb4ce06ead367939ec2595c69a980fd44c993d3e9c",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "6232bf2a10c7f841857272fb25cf10be2d7a897e1c9861540d6f7df421ca11c3",
-   "sha256": "e3d764a61f345010f041349eb035f3c7afec58db2040ba15863a102d7bc8e0fc",
-   "triangles": 8060,
-   "vertices": 4329
-  },
-  "models/kit_clothes_dragonborn_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "7b28d8a954e0b344c0a8c60c97c8ba9ace3c393be9afd61f8436fe757d2307a1",
-   "sha256": "556607a95f577b18cd14c00499ab9e76b1681fc68250c9041ea4b1cec864dd1b",
-   "triangles": 8060,
-   "vertices": 4329
-  },
   "models/kit_clothes_large_m.glb": {
    "colors": 7,
    "light": true,
@@ -8631,134 +8691,6 @@
    "sha256": "cdc52e8fc12ed05c0044968bedb47e7ce1c68a8aaea9cce82959af9214932a77",
    "triangles": 7852,
    "vertices": 4223
-  },
-  "models/kit_clothes_tiefling_f_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "bfbd5ae24b2bb304b83835cbda67d43108643e557908625bf818a021654db117",
-   "sha256": "e53040c7f4d7c0e736a2336207d957e4c87af55cce3da48969d44fbab809e0f0",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_f_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "34cbace6cb42be32ba5a23cc17565d5db4f36a77001f3103c79400eda7957314",
-   "sha256": "f8dfdd99b64b524b2ffa5bada411f767b7fee790bf0369e93902b9ae19a201b1",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_f_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "66d85e22512684aaf56877858f19a1c135a768756d24ef422cdff182303c658a",
-   "sha256": "acb820ebcd8a98f99e9471ea500d35d0633e7ae78d3c066e6f6ba01efd658868",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_f_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "d37f8fd9ebed47eeaa96e4c014d2dabbcdcfaadef4383af59fb15b5c6309b620",
-   "sha256": "9e1d84a1e5c06d391897b27680c9626207156cef048d4f3e9c8f268aa3ddfd4a",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "1d6bd2485681c3a529a0dd23f0c30bcbd93156140c97038cf5861e59913a4327",
-   "sha256": "b1b99176217af46c9c15551a856dc4117baa1d824527e844df1192ca23da6901",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "ecfc4af96ea049b38541d6c14ea57231d090a788f07352b92c23be3af2bd16ce",
-   "sha256": "e66aa99eb3d493df9759b3e51be3fb43a70979132998b6e41b4adc61c5f740dc",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "01e3c5aaf33fe65aa2fda49da96b6b947e2d0560500abedcacbc1b0aca533162",
-   "sha256": "4412156da3296f1d7892edee0af012afd81229f35bc8472f764418e9350baa78",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_clothes_tiefling_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "cba739cc006374870fed82a3bb389e024960dad19fd8a8087cc4db9bfed652b8",
-   "sha256": "c83bc6b6f11246b7aedd5c51b6007387c196b03e0872c8776794072a397de221",
-   "triangles": 8092,
-   "vertices": 4347
-  },
-  "models/kit_doublet_dragonborn_f_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "f957beaa5e7229d07b5a8148dc234f17eea23109be9135ad12fd2b8128d000ba",
-   "sha256": "e27b1b148f4043b76ebe5b52d9b9a312c19a0b58d7fcb787739aae16a168a9bb",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_f_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "8e76af8ee3a436b3d87c6da1c086c4b0b8ac1fd71e1cc87a3f2490b4f810e145",
-   "sha256": "e1d1ff7a4286303a3fad130686296cc48c1bfb953f6fd30b46c9a49f2cfe4283",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_f_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "30db4300f34eae13f2a6f92e34af0a9eeabac238bd0eea17e0743645f903411d",
-   "sha256": "b231219f8765abb80767bce0318bded5f40e1085dcec2cf1cd6da1d954632354",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_f_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "d5d2719caec40c6dcf9d8806f3a370b7e264bcf217bf4aec6f9185c3abeea575",
-   "sha256": "555a64a19252a38ec0383a8e0f94673dc9f27f1cd0f5cd64f90ddd077b92a84d",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "239325867655f09bc27aff2c392e490231a714adcade3b50fea79092b69b20cf",
-   "sha256": "4c23d2b7a3a17d25978aaccfa4c89eb911bdd416e84a83f233bec33bc2739fbf",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "aac9f4c666efa1d3c5871411aa50eee0cd0731e428115492b1b82b571800bb8e",
-   "sha256": "4b4b628597b9f5261e0e463353d74ac9c365e4509207ee81a1eaef7d76237030",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "77023138e09a423a5c2984417364f9f8c7d78358e5a2dbaf301e104a7264b16a",
-   "sha256": "5a8948c52b7413eb328852303e5229ad9280ee6d7cf53ac0e48c3ca3219694b1",
-   "triangles": 8088,
-   "vertices": 4417
-  },
-  "models/kit_doublet_dragonborn_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "d36ffcee2e23d0defffcf7259de97ff201944fcfe21076fabe851d0f27a6efa4",
-   "sha256": "668df2d48550354cf4b8ee5b6950040392b35c9e3a37a3120f38c45c35c489f9",
-   "triangles": 8088,
-   "vertices": 4417
   },
   "models/kit_doublet_large_m.glb": {
    "colors": 7,
@@ -8864,102 +8796,6 @@
    "triangles": 7880,
    "vertices": 4311
   },
-  "models/kit_doublet_tiefling_f_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "a0ad6734b29bfba8b7e804d31c4702d725ee901394b4c7ce7d46bf4624c5a6b8",
-   "sha256": "b89a1a90b30700953970e429358fcce1910d2f5c9df9188d813fe46bb05910e6",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_f_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "a5f65b8ad1f7c22af8e21a8201c537b365e654417b7eefb56baab3396ec9e4d6",
-   "sha256": "8ddc07167c0687e2eb903c1fe105304059cddbfc37c96500bbc206e80038556a",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_f_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "de4ec06446ac8d116d35124392dc54d82ae22720a9b5bf21182cf42c492657f8",
-   "sha256": "fba77775afbfb49792f69f148ce571878644ed9a420d954b54e9f82de5e48513",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_f_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "a828d376ca44ba881ef1ff9d43803e18b7f36db19db7cd7d13f1abcba42fdcb0",
-   "sha256": "746c51a3ebe31e1644102216b845bb5bba7032ee7c79087c0c04e91a02fd9f09",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "041a1acbd3f0404d3b41b7b13abd02c6c3c61b326ddcb12cb6fb103b219a0adb",
-   "sha256": "8ce6f8f7df47d2df565d3171e468cdfaa11496fe490ad3446ba0621f885faacc",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "c1360694523cb32bfc6c0f7e2317f89de11a2ea0a0c0f9403e339165cfb2f604",
-   "sha256": "c77e93234e23f29a45ec3c544dc53bb4fe2468cb9eb19b5a1f7123b8ee03942e",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "1b337a1b176cab817545e30c9d6e886eb7c49c753fb29f5c4fbd77509a4075a9",
-   "sha256": "4578f6ed94aeb3c9694b1eb270bc58783b3cdadbcdfdcf5c36c8595b9f4d5ea2",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_doublet_tiefling_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "156e0aed71b502eb563c14751604e8674fd87509ca316f7455ad8007c486be77",
-   "sha256": "fa3152f74691519bd3dcc0a7f130ef4e25cd3919c3e2d3ff194744498eab3f5f",
-   "triangles": 8120,
-   "vertices": 4435
-  },
-  "models/kit_dress_dragonborn_f_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "0d5cdcf4a2403f8a84e720dc182a87a4947f31408d36d003d2facd279a7aba26",
-   "sha256": "e6fe23c3fac125322e1c7ac1cdb45b4b495e72bd29d6f3c2721d85d60be58363",
-   "triangles": 8624,
-   "vertices": 4633
-  },
-  "models/kit_dress_dragonborn_f_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "8de89024431524431dc1cb9dc499007e5a7fa595e99f4504a5277c873520002f",
-   "sha256": "4e3f991ce5bc444120040bd27cdb518498176eefb68ea58a2a20691f3436bf15",
-   "triangles": 8624,
-   "vertices": 4633
-  },
-  "models/kit_dress_dragonborn_f_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "87b8c033008b4e7f6c23e8476a91ddf5f8ee7200ec9df57a353c8a6f96328778",
-   "sha256": "954e146eda4229d7a4df755f45b1390832c8dc812591542aea916d3477452e3e",
-   "triangles": 8624,
-   "vertices": 4633
-  },
-  "models/kit_dress_dragonborn_f_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "470c4f13ea2a40d33e9864bed868156c2b1f58dbfb37958174fd7ca041dcb755",
-   "sha256": "8c6147703a897aba59330c5adc7891a64791e09739ddd1b27868419ef877e630",
-   "triangles": 8624,
-   "vertices": 4633
-  },
   "models/kit_dress_medium_f.glb": {
    "colors": 5,
    "light": true,
@@ -9008,38 +8844,6 @@
    "triangles": 8416,
    "vertices": 4527
   },
-  "models/kit_dress_tiefling_f_medium.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "435def9e998fce0506dd24ef40c802fae17827bfef98073529aab7844c7487ef",
-   "sha256": "a4a5dd747eaa1f806584d63c9e165cc12654b8b603d1c87b6dd75994fbb7afbd",
-   "triangles": 8656,
-   "vertices": 4651
-  },
-  "models/kit_dress_tiefling_f_muscular.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "3c30cde7110ec47cab8f8e06264327aa4a5eea9175b92b8b8924115e91622e9d",
-   "sha256": "cfc3cf8963859ca83923250513a53e367e3acd116aed2f6edd57ec79c39e4ac4",
-   "triangles": 8656,
-   "vertices": 4651
-  },
-  "models/kit_dress_tiefling_f_slim.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "52504de293e830d90dc59474faed416e49bd6bb8941c6ad942f3bec37251346a",
-   "sha256": "5bd93c911bc8426edf555ca8450625370ccdfc4522e5f998606e93fc3830c795",
-   "triangles": 8656,
-   "vertices": 4651
-  },
-  "models/kit_dress_tiefling_f_sturdy.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "8a184153299128718f4a855590caab11e0892681e3cf6078c3a0b5699a494589",
-   "sha256": "e1f4e2d4eaeb94175d8b0bfb60dba826e8274400dfafc96c1757c20ebe51e0b8",
-   "triangles": 8656,
-   "vertices": 4651
-  },
   "models/kit_hair_bun_10.glb": {
    "colors": 1,
    "light": true,
@@ -9067,20 +8871,6 @@
    "sha256": "699a29991d247dda2fad23dc27351cda1177bd050764005149186e1f827b7b6b",
    "triangles": 6999,
    "vertices": 3502
-  },
-  "models/kit_hair_bun_tiefling.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "fac9f09a6c8097d0eb0ec25e43d3c61ec88fb36a47a060eae2a7255d800836de",
-   "triangles": 5698,
-   "vertices": 2899
-  },
-  "models/kit_hair_bun_tiefling_f.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "f8e435a6f01692975aed19d61db598f0c6e5a78f96a15880425c750f7ea57f67",
-   "triangles": 6280,
-   "vertices": 3215
   },
   "models/kit_hair_long_10.glb": {
    "colors": 1,
@@ -9110,20 +8900,6 @@
    "triangles": 8989,
    "vertices": 4398
   },
-  "models/kit_hair_long_tiefling.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "59cb9bc9a58001e902337c3b689518c833f18a56c60bb5779156d927ac766bf1",
-   "triangles": 8376,
-   "vertices": 4283
-  },
-  "models/kit_hair_long_tiefling_f.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "40d81087fb61b709936c436f779b1b1e65a68c5dbb107afb75bc53f3189be272",
-   "triangles": 9117,
-   "vertices": 4606
-  },
   "models/kit_hair_mohawk_10.glb": {
    "colors": 1,
    "light": true,
@@ -9151,20 +8927,6 @@
    "sha256": "cc4505edb13bb666f94c8148477c3eba95bfb7c95c45be0029d878847f8701f2",
    "triangles": 6998,
    "vertices": 3501
-  },
-  "models/kit_hair_mohawk_tiefling.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "0c0188cfa97ca8d3462dd304b5ab345337dff4280f0786dc97591959ef5e964e",
-   "triangles": 6959,
-   "vertices": 3510
-  },
-  "models/kit_hair_mohawk_tiefling_f.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "78175749462953412eb2d12bab751fe5c2ab88f046d0160e9cbadef396881340",
-   "triangles": 7000,
-   "vertices": 3502
   },
   "models/kit_hair_ponytail_10.glb": {
    "colors": 2,
@@ -9194,20 +8956,6 @@
    "triangles": 9799,
    "vertices": 4904
   },
-  "models/kit_hair_ponytail_tiefling.glb": {
-   "colors": 2,
-   "meshy": true,
-   "sha256": "a9bd132c8763867827dd721b46ac09b9d3b5678319c807dfcf71b6d33175bacd",
-   "triangles": 8549,
-   "vertices": 4345
-  },
-  "models/kit_hair_ponytail_tiefling_f.glb": {
-   "colors": 2,
-   "meshy": true,
-   "sha256": "af15164eb55b3f249bce47d8417940ccca0e0d9d929c31c3e27ce85f6410bc8c",
-   "triangles": 8974,
-   "vertices": 4538
-  },
   "models/kit_hair_short_10.glb": {
    "colors": 1,
    "light": true,
@@ -9236,20 +8984,6 @@
    "triangles": 6999,
    "vertices": 3502
   },
-  "models/kit_hair_short_tiefling.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "1d15d4fcc4a4b2eff36ed28ff77dc0623de11e73cf030937b3461c35b8a36c1c",
-   "triangles": 5368,
-   "vertices": 2711
-  },
-  "models/kit_hair_short_tiefling_f.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "b695364d7c17eedda9aa8d21ad06c8f300d763bf7ef9d8dc2d45428d871379ed",
-   "triangles": 6624,
-   "vertices": 3341
-  },
   "models/kit_helmet_10.glb": {
    "colors": 3,
    "light": true,
@@ -9263,20 +8997,6 @@
    "sha256": "5ff647f693aa1201c3b2ce7be61dfa32732ea458f0342bdb8a0b37fb9b185bd7",
    "triangles": 7472,
    "vertices": 3880
-  },
-  "models/kit_helmet_dragonborn.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "b77a14350fbb8fcbda7f923200fd6405d0767901205b7f3d2fcb28e4ecca36db",
-   "triangles": 9198,
-   "vertices": 4605
-  },
-  "models/kit_helmet_dragonborn_f.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "ffe89899773dd242dc59ec7df8ae48999d0fed182c81bd0447bb21e9772f4ad3",
-   "triangles": 9200,
-   "vertices": 4608
   },
   "models/kit_helmet_orc.glb": {
    "colors": 4,
@@ -9292,20 +9012,6 @@
    "triangles": 9200,
    "vertices": 4608
   },
-  "models/kit_helmet_tiefling.glb": {
-   "colors": 8,
-   "meshy": true,
-   "sha256": "7b60bfb280123237abc980a874f2ae505c138f744d584f9ffaa7d9f490b6594d",
-   "triangles": 16047,
-   "vertices": 8304
-  },
-  "models/kit_helmet_tiefling_f.glb": {
-   "colors": 7,
-   "meshy": true,
-   "sha256": "dc2b9142223e61643b8c1cc8668568daed0220f1742daf27b27be83d168ed264",
-   "triangles": 14764,
-   "vertices": 7586
-  },
   "models/kit_hood_10.glb": {
    "colors": 2,
    "light": true,
@@ -9320,20 +9026,6 @@
    "triangles": 7080,
    "vertices": 3734
   },
-  "models/kit_hood_dragonborn.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "38dce8b881bf53cd512cef5a2dd3278fd9dfc925ac6155be7198e9ceadfd73de",
-   "triangles": 8000,
-   "vertices": 4000
-  },
-  "models/kit_hood_dragonborn_f.glb": {
-   "colors": 1,
-   "meshy": true,
-   "sha256": "07a363988291bc0064e904eafa07f6dbe1c5ded6b84f3c391a48449e2dd0ba49",
-   "triangles": 8000,
-   "vertices": 4000
-  },
   "models/kit_hood_orc.glb": {
    "colors": 1,
    "meshy": true,
@@ -9347,84 +9039,6 @@
    "sha256": "e29f75ce2dfa498609c7d62cca817843c33b45e3ee700842af841f04e6290c7e",
    "triangles": 8000,
    "vertices": 4000
-  },
-  "models/kit_hood_tiefling.glb": {
-   "colors": 5,
-   "meshy": true,
-   "sha256": "03655b386778a1625e74412954dd0300b017dbb82fc2f8d1fb80fd3dce6ba01d",
-   "triangles": 15011,
-   "vertices": 7618
-  },
-  "models/kit_hood_tiefling_f.glb": {
-   "colors": 5,
-   "meshy": true,
-   "sha256": "bd37ffcde4202d921bd04bf4d7bdefb6a21ff323a78111f89572bc8ee61e4de8",
-   "triangles": 14826,
-   "vertices": 7516
-  },
-  "models/kit_leather_armor_dragonborn_f_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "7d82da9a9f5013105c4d158b442d3abab708349374c3dbb9f8aacc8d2cbcf1e7",
-   "sha256": "83db1b267e719d331b0b63b0b4f9e4cc99dfbe31de7dc3f13c30a81b273a771e",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_f_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "a87f0bc5ceaa1a0de6fd3738801b9937c702f58925481a66ecd5b4ae4d840ea4",
-   "sha256": "b42edb266fc84f14904d92dee1f7f4e9c1bc1a634055d0a57b8fa064b3b31a90",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_f_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "b5c8c4a800ec72cef55628f91c9f3ec7c5deaa2fe20f77535e579c2a7d3f8519",
-   "sha256": "ad639a5719756c77a56a687a28e3f647bf79ae04507c687cf98982d72bf7aa1a",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_f_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "e16b85006089d8a0cfc6b28c7f73567cafb6c117f26e377315a6a7c2b236b841",
-   "sha256": "568453a7947fc02e8f058c87e862841a45304d809d277e0d5beb8ea35129f460",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_medium.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "1a75f28fd8b8bcaf23c20c69ad26f94661476f62b45c0045d9b3f168fb3172b3",
-   "sha256": "815bc4b7e890fcc51541914f86b74805b633782e38e050157aa8c73caf6417ee",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_muscular.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "90ad0da93acc8ebd33402eb93b4eaed3fd4ab149761cbfdd89bb79fc3903a82a",
-   "sha256": "75534f7b32218bc6720cece70370ea069e4e4189ee1ca48831bfea2768045a81",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_slim.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "dcfccbc2879059b8c17d07a77f3ea38748164047f0a76a2740fd3aa774f6d321",
-   "sha256": "e3f77f8a6fbefdf7303cf50c1ee426675e2ce2c5d4d92c312264f1dd39671661",
-   "triangles": 8780,
-   "vertices": 4741
-  },
-  "models/kit_leather_armor_dragonborn_sturdy.glb": {
-   "colors": 7,
-   "light": true,
-   "light_from": "6f266bc7e124d29d1d5946016c66631ff69dbccb0631d737aaa488cc9766282b",
-   "sha256": "574934bb77e1fe5f754590879a1e6c5ffd601abec93502140b40c8a35b653777",
-   "triangles": 8780,
-   "vertices": 4741
   },
   "models/kit_leather_armor_large_m.glb": {
    "colors": 7,
@@ -9530,86 +9144,6 @@
    "triangles": 8572,
    "vertices": 4635
   },
-  "models/kit_leather_armor_tiefling_f_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "193a4d2f4f9f6753376663b863bc9c1b50faafac3a592bc6777625d2c52e696d",
-   "sha256": "998f4bbaffdcd3ab9b16b09fb8150fb4993ec8e6ca9ab14b634578bcf10f38fa",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_f_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "592c5acea1e2c92375544fbb9629f1da80fe4a1b5170a83bdfc3fb7b219dd21d",
-   "sha256": "702db079b99e6bb0bca2f83462b37ecc25a51e7201751ddd72f51d174fd1bde1",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_f_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "261fec085ece6d4d25009aa04e6a61948331adb694f49295e077470d6acc7881",
-   "sha256": "1e4b6f18e9cc9f859f68116bad11228a1b7fb881087c7a054d68ef4ce5db055c",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_f_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "b746e0cdec066d5d8208ea143ce13d9b355f53f8ea28d6c06876e31163517cde",
-   "sha256": "47f184716403d99a5a329a1ee5aa114495069e87e9f85f9bf15c4ba217818e8f",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_medium.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "ff38d08a6493d0de81daa5a22224aeeb26ed2fc0c3f2b604d70a98e35e2fc128",
-   "sha256": "dd952dd580d356811c90caf9705aa620fe76e3a10135ffe66b01679b926b8f41",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_muscular.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "d888557ed4b073a621993822149ba0aeb3d6dc78c70174184f2848539854263f",
-   "sha256": "6cd2514c069b882eaebc2ed627d312a024948f493b587c976bbaf8d9e81e8f78",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_slim.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "9d156e5e2c24f83d2f3668fc2fa1e2469a8301f7e6f24a33ba20845add2b1d2e",
-   "sha256": "5e6b9b77da1f1fda1c1a4f5ab5325eaf5c335f7dfe049954bf220d67136e3689",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_leather_armor_tiefling_sturdy.glb": {
-   "colors": 8,
-   "light": true,
-   "light_from": "37c8657272abcc2fe22b83e1fd8e704af47418aac1d84516ba42e78ff171cff0",
-   "sha256": "353502098d3a7ff2e19610027c6bb04f2cb2ebf836e27b0153ecf75f092e0a25",
-   "triangles": 8812,
-   "vertices": 4759
-  },
-  "models/kit_loincloth_dragonborn_f_medium.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "9448f1ed37c18d1ec15d1c69952a4fc436bfee08b6798d15a068f8fe984e87f8",
-   "sha256": "40baed9c8cddd7f13c7626ac33bede3c6a2faff7a81c7ccbe888951147279df2",
-   "triangles": 7912,
-   "vertices": 4227
-  },
-  "models/kit_loincloth_dragonborn_medium.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "805ffbb3adbb426657294046e2ac4b930d4bfc74b2567c94ea85807b3e327dd0",
-   "sha256": "c2ca71e110c15d96d9684d10d1af448ed24bba13ef50cca547955209dd5cbc14",
-   "triangles": 7912,
-   "vertices": 4187
-  },
   "models/kit_loincloth_large_m.glb": {
    "colors": 3,
    "light": true,
@@ -9649,86 +9183,6 @@
    "sha256": "c12dc719009f7b6d9db94bf59b85aa217986298744bc99b8dc46031cd7bfe717",
    "triangles": 7704,
    "vertices": 4081
-  },
-  "models/kit_loincloth_tiefling_f_medium.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "251df3d8aed862c4b80b5a1aa16dabd72d777852ed643a462091697aa84c7faf",
-   "sha256": "7402533dc2470d6d28d7992e31feb481b08cce1b66acafdd357e5b9ee57370ae",
-   "triangles": 7944,
-   "vertices": 4245
-  },
-  "models/kit_loincloth_tiefling_medium.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "1cf16522b06ad7953c5a1418e20c0cc12b048e648efcb20719a1fccf6d0b8f62",
-   "sha256": "f8473c750096ae3d9bc76cc56ed179bb8edacf836e8f53dedaf6f08103297bc4",
-   "triangles": 7944,
-   "vertices": 4205
-  },
-  "models/kit_plate_armor_dragonborn_f_medium.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "697cb648d327c4d3f171758531e51920537b08feb71cff796ffc49ed1367125b",
-   "sha256": "31ec46587612ae150ae6f08cc5fc0fbbf09bfdf30de2855813831d0551e3851c",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_f_muscular.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "4f70ec3056b847b5910a35b1defded6586d51de441487142a9c09c7883c15238",
-   "sha256": "3fcb299e569a3b92c699300fcb9813ed367673c47eddd6a762d6bd67c7dc2a6a",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_f_slim.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "7853c2c639747fefb00cbaaf51db4d318edd5d06e9e2b582150c12235cbe797a",
-   "sha256": "471d6bb431e74b85772a71827e607ae4c638e9c8a3693324def7ad0e4d3f2fc8",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_f_sturdy.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "6358381ca69ace8fd6edd0ba5f1928867bfa0d054cf3d17c35b9b0d12f588d62",
-   "sha256": "6d0a6e33c0d0ec16646c3bfcd9c6e05ce1558b9eea94d5f50897c3c33588ea44",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_medium.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "6680c963e6cc7049ee51c000fe4459ac6b95028e49fcd7f1a9b82d0bd62c854c",
-   "sha256": "11fbc70113f8eb7c51279c033d07ea8df999734ed6a13aabf3ed121f3b31d22c",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_muscular.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "5bfa83999caab7d543bac3266be0ece18327483d49d508281bcbd5b70c01284d",
-   "sha256": "abf1417f80f5f298c67b717fc5f6fe10fd071c37d2cd4401f9a2a085a995beca",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_slim.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "6a4f9ec64f718a3c2098df3f0794f306cb4c66320e49c227292bd119d38b647a",
-   "sha256": "45dd9ebe16c44b336c0f22fe3b44954237c512a2d773b3266b3bed7bf71c23d3",
-   "triangles": 9872,
-   "vertices": 5419
-  },
-  "models/kit_plate_armor_dragonborn_sturdy.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "3cacb6ac9d73fedef696a29144995580d9a3b774d0957fdc0ea3cb8bc78bc7c4",
-   "sha256": "8dd2e3961c3048edf523d0a76d965398b66187e5a04ad18463164709a94b87b7",
-   "triangles": 9872,
-   "vertices": 5419
   },
   "models/kit_plate_armor_large_m.glb": {
    "colors": 3,
@@ -9834,134 +9288,6 @@
    "triangles": 9664,
    "vertices": 5313
   },
-  "models/kit_plate_armor_tiefling_f_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "e9d76d994c819f7011f393783db5c3fd5069df4c14b70161ac73355c0a7f66cf",
-   "sha256": "81b30fdcdfcac141999d5369b05b252526a54dbe3f59503fb55b9de494941bc9",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_f_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "bc715c6a53c1393f4d2ce667ce54b18c24f0d104a1faa9042145ffc3accb3020",
-   "sha256": "4bbe5e90687f7bce7bdb12dee3e5b2d49521f4056721f948f1f19caedf823960",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_f_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "ece8d4a4b6ff48d2ac84af30d41bb86b6b58cac13b9242f9fb69aa1505dffac7",
-   "sha256": "7b733af1346652046e709d690380f270115a51cccb267d98eeacf9270d3c2a77",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_f_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "82a748b4bfed7077e8a75bcd7eefce8f75700c8d5536918ead2c53fb5004226f",
-   "sha256": "fe3b8d6f2e4c402ea70eebb5ae26bf150f3c081fc5d61f8a846c939b7a2c2c4a",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "3270406c2a394326a0a768de29a66b9e433e589963af0dd87065f2d89b8eb339",
-   "sha256": "4de2833c786069b64f74879b864acfb2acd7118729d8063e8baa1239e8ba8146",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "2c6824a2c2954468432ca141ecc63bf41071b78ca4a0b0aed9b8bb2ab7f89b2b",
-   "sha256": "35e7a5feec4220c4b6ab001feccfefea3ec2c102bcb08ee2b25c64d0daa28902",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "1d30e7f15b6db149aa90cd7c3305e4db0a38d5ed37837b8b9fc1bd454e75b152",
-   "sha256": "19986236dd0c6d0d3e2df0c85a974a58779afe5d9277414b29d991eb99be7af2",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_plate_armor_tiefling_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "76a87ad1d21fe915a3e2abdec48987906bbfde32d88b844928ec6cb164f1e47a",
-   "sha256": "f94cc6c6e7c9d47dfdf401a6670b93bba8cd4d751db138e55a6ccbc73afd4e2d",
-   "triangles": 9904,
-   "vertices": 5437
-  },
-  "models/kit_rags_dragonborn_f_medium.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "b9a0b266e70cf30e23200b31b1b1dede42267cfb3a790bf533cace492b7b8f6d",
-   "sha256": "1042d3783561f4b3796643e25100ab47b162e0eed82121b4d6bc75eaae2fffa7",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_f_muscular.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "326bda1f0e0e09b40f9a8a05d420970a00d7466a4069a679f2195f55eba3f7ca",
-   "sha256": "30de0c23dc903eff262f4e7f122bd41fcb2d328139afc8ec56f160703f746563",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_f_slim.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "6eaa4de820f9f259267e58d43cbe5551131256cb8f75342ce7bdad6dd9b7285f",
-   "sha256": "33ca2bcea93fe84ed64af8e6b9265e6a60286df098b3f9bee282ac507bc6a814",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_f_sturdy.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "5518e47bfa8ce24492730662f750bf4eef5ac709c046ea8a2182caf56cc9549d",
-   "sha256": "a45579d15ada84d0676e420f73e7f2efa6f1f8b5cd96379375a2f7ceddcc6aa3",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_medium.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "787acac3f04ad5fe4bbf1aaae2545d602326cec8e8574d233491d64b09c90dff",
-   "sha256": "52aea7c5e41bbf9be5ea8005651437a5ae6732b5bd9aac9118828939554b7e30",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_muscular.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "ed82e33538d6c7e05046f80be0adbe49d56f93f5c9611291c9553f13c54d08c8",
-   "sha256": "da8f3349b8504baa494abd308ee96fef0fea7fb0ae52373758468ddcc5784543",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_slim.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "1655de3cfd5e3fa900a87ae7de5396fdace63f39454bf534f2f546524cd749bc",
-   "sha256": "d616ba79b321356d7a00a06c6df245549974ec06ead7b7b3cfbbe0a953d6d1d3",
-   "triangles": 7728,
-   "vertices": 4097
-  },
-  "models/kit_rags_dragonborn_sturdy.glb": {
-   "colors": 3,
-   "light": true,
-   "light_from": "4f846c27dcec936134135e1e49676a442f525a15bccda1523b3e93b9f9de65e5",
-   "sha256": "3540ff21e25537ca69fb8c5477b7abf6b87060b469a1e1bc4feae23a824f95b3",
-   "triangles": 7728,
-   "vertices": 4097
-  },
   "models/kit_rags_large_m.glb": {
    "colors": 3,
    "light": true,
@@ -10065,134 +9391,6 @@
    "sha256": "be2153201ee3f68bfaabd783757b8f7c28b394d206f588eef8a0107b200f3bd0",
    "triangles": 7520,
    "vertices": 3991
-  },
-  "models/kit_rags_tiefling_f_medium.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "2b333660c8866d263cfb061d73222fea6436a5f833426a5d89b5cb1041ffc7c0",
-   "sha256": "bb70afdd5dc861ba254cf1a5c15767d78062718f34f1fcd0106bdd3f301849b6",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_f_muscular.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "9c95201315fa09686517705aab4e826077d4a65d3e55064fa6d244e580cec5ab",
-   "sha256": "17ddd6d1fcb36aec4ca4ad3d3b3f444195be0754554ef558b8d09dccd1211ced",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_f_slim.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "1bba87e0f08bdb62e8f6117fc5a3e4ba3956eda3a65add2c009ddcafa8d45bc9",
-   "sha256": "1ec08818f25d87734f7bb6d5f841f8d9a1e9e27079b32948212eb6b558fdce01",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_f_sturdy.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "a4c404548582bb494fff40b614ddd1f9d9274f774df6bfb30d74e8621aa868c7",
-   "sha256": "d2ee2b0a4b8dd264171d9360eabe0b58b5dd5bf11193c08d643e0d77bbd8f546",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_medium.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "90cbf1588f156ed87ecc89be7bb750455ad88a56cfacf966f3e724dabad2a92e",
-   "sha256": "6f9f695351072c0734de06ea07ed9cc406c2a88534dc69683f6b70936c6159dd",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_muscular.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "60291a422ac0098246f8d3a0eb0350cf3425e951bf6ea461387464341b1352ad",
-   "sha256": "bdb67eb4370c170949af2e7b1593541d377c54a56852e812b21c1df46274fb0c",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_slim.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "dc5b41deb22857bf4cffd730ac1dfae076a8a4488f504100baa89962bec1c4a2",
-   "sha256": "544978b91b3a8b123c644badf313ce0b671e549e726a4f0b860e6824a7dea946",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_rags_tiefling_sturdy.glb": {
-   "colors": 4,
-   "light": true,
-   "light_from": "5df8da6366c1be22fcd6421e9341afc75fe8d7dc90b54a80e7b2a50dd7a6c750",
-   "sha256": "829f17c59c0424a91cc1b21ae02bb56b8767dff40d190264b8dbf16b30216f9a",
-   "triangles": 7760,
-   "vertices": 4115
-  },
-  "models/kit_robe_dragonborn_f_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "0b6c28c2c8c471bb57bfcf61429cfcf98c37b6171ecad91e5204903829e08542",
-   "sha256": "b4ac568830ff677ae4d3d1093632e7665b2daa07069f8020732103d466214893",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_f_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "ce86f3005ef968e28ffb8ba7b4e1180d2f82529e5d6e59bf1b59c80f241fb68d",
-   "sha256": "ff447e771b1038cd40839fb10752c154e7e3ec286fdb93cc7ac5ed382deff267",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_f_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "f80cb434eb29ff5f9767decc85bce63d4b5b8268d8ed496dabfffd1bde10a7aa",
-   "sha256": "0bdd924791c461165a832c8d87a052f5a8a4ab316c10a00625c2acea65454f04",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_f_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "df6571f6f6a7e7e79f52f2a0cf977b43b13843fa8a3e1ca1a7df1efecb0f97a8",
-   "sha256": "4a3b7f05cd221aef39b56831a60102df0dd1c39291054323a8114dab470ff83a",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "4ff56104b47c927c8defab880c2f37ae885ae95986a651fe8e3ba0b77a90e59d",
-   "sha256": "eaecf1f9928714fde0719d119c2ab20dc904f31d7be12e69c86078705ffb5635",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "8e49086e4bba66a6379c6a180cfc8744397cf8e8660964a5f7d106bd808e8168",
-   "sha256": "669f4b37219bc836d90de81aa1eada642c923241020afeeeb509aaadbcc0cee7",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "cb3c8ad4d396d2865368b18520faed155189b364f20b75bc78a029691ea97478",
-   "sha256": "a453d4017e4d4a614dea9f4766f35cc4478ee6fdac52a8161971fd875fc5ba13",
-   "triangles": 9264,
-   "vertices": 4985
-  },
-  "models/kit_robe_dragonborn_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "eaa152882de764982f74cfc11266300d6286ecf5d94925f1e1f4021e6c304384",
-   "sha256": "be341a883ad12d3ebcf40dc522b688984bac522cad613311cc9379f52b20c7e3",
-   "triangles": 9264,
-   "vertices": 4985
   },
   "models/kit_robe_large_m.glb": {
    "colors": 5,
@@ -10298,134 +9496,6 @@
    "triangles": 9056,
    "vertices": 4879
   },
-  "models/kit_robe_tiefling_f_medium.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "6b8a9107899a1f94a08936e90d09dfd64a339dd49145b59cf3c6bd22dcce5e76",
-   "sha256": "b2e730271cc46cdebda43e9592bc71020715922862f985a6bd01afcddc36948f",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_f_muscular.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "03480c0cf342085b48fc1f9e05573468ba0b135fae13075d4d0538fd8db080ec",
-   "sha256": "3836e5c3362b09bcbe0c993980d5bf17978b67eaee6f6030be6bf352dd0771f3",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_f_slim.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "84b1df6a01f2e0841464880b5e3eb690fff368125f28bef0e5aa48714d7d8d32",
-   "sha256": "ed8b9bd215cd616b3cd92d648b9d8a6c02fe22b9d2ec9b132e493848923cf824",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_f_sturdy.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "b7c79396c0c75272fcccb451474ac68d62f0bee4a680787e48acee8c6a28a89b",
-   "sha256": "4d5e5269d075c031ff8bfeee66ae225c065507c3ee8ce9014cadc495fef6aff5",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_medium.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "0e8e71aa334d34c531c8b9aa2395bdb5a2db5f15a995e45fe4fac64d8a8ba179",
-   "sha256": "dfd67f94eb296d5d5f1df1bd8acb31e3bad9527b25b1866daa0aa4b81471ec5f",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_muscular.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "0853559bf9c2e35f9768ce9197c7063cccbdb9aa31ff6e6e82db2b571a9d5a8c",
-   "sha256": "624856f96b62f3f0386342b1b24311f43937c608c93d949e81e5ba08769edcc2",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_slim.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "2a76c7947b076a98cf1866ae0b3d216bf364fe9317c7ff65722ca6803ccaaf99",
-   "sha256": "a8b7128173697c32f7b3dc8c7a7469ff9943027e3efeeb40b260da0246e32b0d",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_robe_tiefling_sturdy.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "e5451fa95b6bc3d8023620c663eda805e4f44facd5c83e83d48b6e8475a2211d",
-   "sha256": "7d87febf3250b7abddee74000e40766bebb00d192fc52db3a4ac4a2fb7933907",
-   "triangles": 9296,
-   "vertices": 5003
-  },
-  "models/kit_smith_apron_dragonborn_f_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "0822652158c59a9ffc9fd93c97ff64a7938d0afe272fc62343cab32b8b8cfe5a",
-   "sha256": "b621af101ba7a1c192fbbe99d911f3349c8164e1d36a835d89ccc0d53ff970d7",
-   "triangles": 8244,
-   "vertices": 4445
-  },
-  "models/kit_smith_apron_dragonborn_f_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "bf8b32594d3ef85652ce858e86625a695d16f3fe3e297c38899c97304b2fde5a",
-   "sha256": "f1aee8a62b5e260e5f5253f152517b4ea94db01a0db901b5b445b33bad773726",
-   "triangles": 8244,
-   "vertices": 4445
-  },
-  "models/kit_smith_apron_dragonborn_f_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "3758db85f596a9c5cd2518736e27692bcc9e8547975ef403dc003719f9ed2213",
-   "sha256": "ca683ed2ebce63a58804ab08eb30c34503b62c1d68023e17867341da9c8f0d57",
-   "triangles": 8244,
-   "vertices": 4445
-  },
-  "models/kit_smith_apron_dragonborn_f_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "7921fe9c7eebd3458ebb2b53498b22960835ecee004078cf0f5a10a7fa6feeb2",
-   "sha256": "b4701fd37e2d42e49af0abd04fc4324a8878f0857a66fb93d097ae8ae43c3bac",
-   "triangles": 8244,
-   "vertices": 4445
-  },
-  "models/kit_smith_apron_dragonborn_medium.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "38dc0e6d3193b521956cb65ec3798af666b97b73ea8139f4b3c666e407239337",
-   "sha256": "b4af1ec77bbe2176df81f9e6baf23336906d7ed314a5430d359d12c30dcc1df8",
-   "triangles": 8244,
-   "vertices": 4413
-  },
-  "models/kit_smith_apron_dragonborn_muscular.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "cc256cc4533bb84cd7dfa09bf952b32ddfa51e20c01cd032cc1f3b7de3dd97e2",
-   "sha256": "2a6ab661f071dc0a0cc1c25e557eb76ced2704edec89a9ced1187144946d92d7",
-   "triangles": 8244,
-   "vertices": 4413
-  },
-  "models/kit_smith_apron_dragonborn_slim.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "0de22a4264a704b8bc0c8044eff408f9235ee288f4e21cfd28b6a6713bd25ebb",
-   "sha256": "9ad0cd8ef03543d11d36da8733d7d83ca1b5a4343318f8d8dcd9901d33a53fa2",
-   "triangles": 8244,
-   "vertices": 4413
-  },
-  "models/kit_smith_apron_dragonborn_sturdy.glb": {
-   "colors": 5,
-   "light": true,
-   "light_from": "5792105eafcd567999db8f81a3a7766e656e6db28bae707a0e526ae403babb60",
-   "sha256": "863bde87e8988d42908f4dfaba20623b9c52f76550e9f30589583937d16b5bf1",
-   "triangles": 8244,
-   "vertices": 4413
-  },
   "models/kit_smith_apron_large_m.glb": {
    "colors": 5,
    "light": true,
@@ -10530,70 +9600,6 @@
    "triangles": 8036,
    "vertices": 4307
   },
-  "models/kit_smith_apron_tiefling_f_medium.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "a00ba9b88dd9ed23151a6656d58512d338fa9b622cf030673d7f07ee6457fe57",
-   "sha256": "91707bf9bc0b1a7d5f38a1ae417fb3d99958251ceb9307de02f3c12874301a2e",
-   "triangles": 8276,
-   "vertices": 4463
-  },
-  "models/kit_smith_apron_tiefling_f_muscular.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "5b90289a972efc756a8cfe5fe0884885c6e93c8f57a25fbb12eb3d5ac5a1b73c",
-   "sha256": "fb68efee55f44aaa1000334904a31bf9df1cd7a5dccf04d89937bc68f317897c",
-   "triangles": 8276,
-   "vertices": 4463
-  },
-  "models/kit_smith_apron_tiefling_f_slim.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "fc52257de3cd4ad4b1d1f6739b1232dcc0e06b7f0d07cc2a783d282b09948475",
-   "sha256": "54404f0a7fdad0714633b53f39bbb9fa7c54f79d3369c7a889f1d410b51078af",
-   "triangles": 8276,
-   "vertices": 4463
-  },
-  "models/kit_smith_apron_tiefling_f_sturdy.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "2d11631b9e99d80074f9f8f306bdb46ede959eac11a04eb7f90ed3ae9b12f508",
-   "sha256": "1111ec471833b3c46edf8bcbdb46689fd00a3cab1d29a75c4bb5c3cd6fcfdeab",
-   "triangles": 8276,
-   "vertices": 4463
-  },
-  "models/kit_smith_apron_tiefling_medium.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "14be45eb2e525746d8a5a3d2bd26ce9d5a42fba7f73c7286c1e3ad185eee0bb3",
-   "sha256": "78c6a40361403e62241ba5928e84d8fa5c23adf9e28641aefe0bfb21601a122e",
-   "triangles": 8276,
-   "vertices": 4431
-  },
-  "models/kit_smith_apron_tiefling_muscular.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "e41de54266752a4b79c469af6f4a1b86e80dc58cf1992da228ac5b01c0fa1986",
-   "sha256": "a8e29acddf2e35add769aaceb235924697ce2fecda4637b9e3ee60215d403fcc",
-   "triangles": 8276,
-   "vertices": 4431
-  },
-  "models/kit_smith_apron_tiefling_slim.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "4e44cca4096f5616b91007e1d6b78ba65ecc4a6c75b8b2678a96b0bc1b334dd9",
-   "sha256": "b4ac58d4a639a772e58b5e753a845a551d75c02e38abe579fedeefabfe73e2e3",
-   "triangles": 8276,
-   "vertices": 4431
-  },
-  "models/kit_smith_apron_tiefling_sturdy.glb": {
-   "colors": 6,
-   "light": true,
-   "light_from": "28e48f6d9ca56827f6baca7d92f2995e95dade00fd3a3a4ab52d98e246ad372f",
-   "sha256": "3e19583231e4a05e0554d2d23248083b8c8da8cc14cb3c9d711a33caf3dcab23",
-   "triangles": 8276,
-   "vertices": 4431
-  },
   "models/kit_straw_hat_10.glb": {
    "colors": 2,
    "light": true,
@@ -10608,20 +9614,6 @@
    "triangles": 9680,
    "vertices": 4934
   },
-  "models/kit_straw_hat_dragonborn.glb": {
-   "colors": 3,
-   "meshy": true,
-   "sha256": "4519bb00b920d678e76d8b3fc7638b720e6a7b3e8c731543ae9842851afcb811",
-   "triangles": 7500,
-   "vertices": 3752
-  },
-  "models/kit_straw_hat_dragonborn_f.glb": {
-   "colors": 3,
-   "meshy": true,
-   "sha256": "24e2e23f58c3d00c5bdfe19d30052cfc3fd26d06eaa1eb206bb2751ec3b21936",
-   "triangles": 7500,
-   "vertices": 3752
-  },
   "models/kit_straw_hat_orc.glb": {
    "colors": 4,
    "meshy": true,
@@ -10635,84 +9627,6 @@
    "sha256": "6643d764f07e7c968ac3ced06e5568151eff41af9a7f6438352743136d7d11b5",
    "triangles": 10500,
    "vertices": 5252
-  },
-  "models/kit_straw_hat_tiefling.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "a68249da62636a8873ad9bf341538507df5193746d8db2bda03b9eccf26285da",
-   "triangles": 10627,
-   "vertices": 5538
-  },
-  "models/kit_straw_hat_tiefling_f.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "a50bdc53746e00dc3dd8a48750780c4ffd915aa3327d632835e3e57337cd9f9d",
-   "triangles": 10797,
-   "vertices": 5403
-  },
-  "models/kit_tabard_dragonborn_f_medium.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "284ad35b8c1fadef0368124983417fd9cd301fe0d4559fbd178fa0498c90bd07",
-   "sha256": "80b0d7372bda8e4e6e675ff53bbcefdaf54f83e585aeb1dd8a5ec26ce256cf23",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_f_muscular.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "adfe6786478cd525b107b04aa2f3a2de3f797f0e485addad9e6e4be616f1126b",
-   "sha256": "348845ffa18d2b48ff0d0953ae7c33fef8761da4f52dd1fcb9d8cf007ba691a0",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_f_slim.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "001d4f4e43a3ccb375c6396b25e912b1d6975b14cc0422ff039264da82f68e73",
-   "sha256": "f19e0758d6623fbda6b418c9dbbcb83ff935a9b40998af4636ff518cb72b5ffb",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_f_sturdy.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "7d2706b232d6bac373a0b72cba9f0e27f78508776162aeb41d55c3d6053c53d3",
-   "sha256": "0c858e97be2afca1fb3babe8cd251d7be9c3d49fb45d335d4c612356f7d8a18e",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_medium.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "2b38eb681959e7560b9d9c19c74790155a6de977717b18df74bfcb9905764bc6",
-   "sha256": "3d94893dc797a7c5c727213d5fd2ba2cd0a8a7645d7cdd19e0f68451d32f5f08",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_muscular.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "26c51d6cb0552713e6b22ae6b10ff01dc2e8e7be943b4b6aa098d64e7c2b9a79",
-   "sha256": "0c322b136feaa3e2410dc66969bdc724d402b65116db80dcc7a0747a95da974f",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_slim.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "fcc74d7f1fb58b99bcc5f20ddf1e4d2ddb7a49a06ee2a98de546690261285233",
-   "sha256": "bfc6812be7e5b67e9efd4361ea85e8d99b5ae58b28abea2a672ba4246ee6cff3",
-   "triangles": 9172,
-   "vertices": 5105
-  },
-  "models/kit_tabard_dragonborn_sturdy.glb": {
-   "colors": 9,
-   "light": true,
-   "light_from": "1756d8d042134317cbd8c3fcb04aae955a7b3fd5f599240b1a9fd8b639a95df2",
-   "sha256": "ce95f483021aa1fc3704bfd5dc642c270b4e97d961c6914df3cd8f28d8059e39",
-   "triangles": 9172,
-   "vertices": 5105
   },
   "models/kit_tabard_large_m.glb": {
    "colors": 9,
@@ -10817,70 +9731,6 @@
    "sha256": "24dd8828912654f0cee085be113f89624b7597c95370020145add91063297e35",
    "triangles": 8964,
    "vertices": 4999
-  },
-  "models/kit_tabard_tiefling_f_medium.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "4fc8edddbdfc701c65e1371f8b3af391cbd32c713242f10090cc6d12080f5d6d",
-   "sha256": "5b1e4e5fe6775d6c913b2aa238764e667d76ef8e064ecd6514d1c27148381bdb",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_f_muscular.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "720ecfbd607f86bb72c24e3aed91a83caa39b5cbffa0434402b9f8e63c607d4f",
-   "sha256": "d4bcb13ef0a48d7a159709b2ad3d45cc8644797f88b62207388d6cbdc4b4d3b0",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_f_slim.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "cdbb7f4b2c3ffc92e03bfdfbf7d667778e038cf83ffcba10111399f394a37f86",
-   "sha256": "3797d5d245c238af3f1deea3ea8588e4c5e3789044ab4b54f847860dc2285685",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_f_sturdy.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "0c97aa928c2d8720326fdb6105882023aabfac59f165571e83e5ee627b776b3e",
-   "sha256": "1d93f03f2b393502e63df1e9708e3c27d272e1c0a03b6b14b1dae2433953bd9f",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_medium.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "9819e304f78ee0e9053b24bd24d166c802d923f5247d8f3d1bbc3a859154744e",
-   "sha256": "7f53d49034710cff50c8d76801eacd3c5f257836c86b16210768de1a1ba61912",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_muscular.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "ae7482a80684bb9c20d4af878129dcb5b8ee1c7efc329b4113ed10a5a584faeb",
-   "sha256": "10fd4f236e4a353e8caa2a47a8a58ad8c231fb8140d77d438fb53ecab3c12557",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_slim.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "4cc6cfd180d72f95eb2feab709bca01ee7f2a693c78008e206e8bee1c3fba1cf",
-   "sha256": "3ecd9a305f6f0fa6f702b5830245d35b3c75201240ebe1292765d7c80eeaa89b",
-   "triangles": 9204,
-   "vertices": 5123
-  },
-  "models/kit_tabard_tiefling_sturdy.glb": {
-   "colors": 10,
-   "light": true,
-   "light_from": "7ef03a67c5adfb2956697d275182b691bce35cb9b8e6a448b585ab658e00a993",
-   "sha256": "df28986762cf0cc76bb9da54936e609e03eb3852976e781f5085306f9b105a9e",
-   "triangles": 9204,
-   "vertices": 5123
   },
   "models/kit_wings_bat_dwarf_f.glb": {
    "colors": 2,
@@ -11024,20 +9874,6 @@
    "triangles": 11716,
    "vertices": 6169
   },
-  "models/kit_wizard_hat_dragonborn.glb": {
-   "colors": 3,
-   "meshy": true,
-   "sha256": "6381fd10b27f7d1b923425d332aa0d08bd2bb3c917c5dbc09330c2ba5f9f6172",
-   "triangles": 8998,
-   "vertices": 4501
-  },
-  "models/kit_wizard_hat_dragonborn_f.glb": {
-   "colors": 3,
-   "meshy": true,
-   "sha256": "2f407df5dcc088e5f344151a0967013143573e5f1414de1561b8da0d6f1e4808",
-   "triangles": 9000,
-   "vertices": 4502
-  },
   "models/kit_wizard_hat_orc.glb": {
    "colors": 4,
    "meshy": true,
@@ -11051,20 +9887,6 @@
    "sha256": "df9d004528eb3070c80bf1a0bcc09eeb626a9b9aa202d69ac603fcb52bed7c76",
    "triangles": 12000,
    "vertices": 6002
-  },
-  "models/kit_wizard_hat_tiefling.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "f6d8372827670730dafa2c6c34f22d2884419a8ed0cb95cd8b56117cc25f0de1",
-   "triangles": 12610,
-   "vertices": 6489
-  },
-  "models/kit_wizard_hat_tiefling_f.glb": {
-   "colors": 4,
-   "meshy": true,
-   "sha256": "24a814ab9245e39690c7e919c61bbf35222b90ecf6b29b3cde9da122abeb6e4b",
-   "triangles": 12767,
-   "vertices": 6386
   },
   "models/kobold.glb": {
    "colors": 12,
@@ -11296,19 +10118,323 @@
    "triangles": 1230,
    "vertices": 3512
   },
-  "models/tiefling.glb": {
-   "colors": 8,
-   "meshy": true,
-   "sha256": "03369692acfb88d47a502787e992e6136363ba7c8950b66faec416517876b594",
-   "triangles": 9084,
-   "vertices": 5300
-  },
   "models/tiefling_f.glb": {
-   "colors": 8,
-   "meshy": true,
-   "sha256": "569f245ef075ae5cea273b0fe84578f3cd1b38a87744e0e13bec7fbeb7a8c221",
-   "triangles": 9222,
-   "vertices": 5356
+   "mesh": true,
+   "sha256": "8e5db174af7e6b1c5dba76937f605aae17b2bb5a5489f8e05a88d48c84a3a3c6",
+   "triangles": 5650,
+   "vertices": 4203
+  },
+  "models/tiefling_f_apron.glb": {
+   "mesh": true,
+   "sha256": "235f25ac084bfd7a027dcf411c3558939f9d249abfeea8e5d2ed731922fd2321",
+   "triangles": 4907,
+   "vertices": 3034
+  },
+  "models/tiefling_f_chain_mail.glb": {
+   "mesh": true,
+   "sha256": "21866ed0e6d6bdb7f19ad0d8efe82ace56adfd297a074e362c15ddda24089e33",
+   "triangles": 5535,
+   "vertices": 3452
+  },
+  "models/tiefling_f_chef_hat.glb": {
+   "mesh": true,
+   "sha256": "2df5ba97a6471cfec54f4f167b39aede9af05c8dbead532e45af7c8e090d4388",
+   "triangles": 944,
+   "vertices": 578
+  },
+  "models/tiefling_f_clips.glb": {
+   "mesh": true,
+   "sha256": "1ccfd5df5cc7263b33e5f7262205cbf525a037132bcc3fa36056b9c4ee40dc2b"
+  },
+  "models/tiefling_f_cloak.glb": {
+   "mesh": true,
+   "sha256": "89c6aa91c4a8b82a04ef4689ef82230572ba61d34cea9f8acb5bef1682476c94",
+   "triangles": 2432,
+   "vertices": 1246
+  },
+  "models/tiefling_f_cloth_mask.png": {
+   "mesh": true,
+   "sha256": "229e73ab7525e9ed38d599a02a1f22cddf000f85b02bed9baddff1d99303bcc5"
+  },
+  "models/tiefling_f_clothes.glb": {
+   "mesh": true,
+   "sha256": "40554ace90be34c34b5a8516d8251ea920055707f2cd658950c70f5570161d00",
+   "triangles": 4519,
+   "vertices": 2874
+  },
+  "models/tiefling_f_doublet.glb": {
+   "mesh": true,
+   "sha256": "4c822b741ad9fda4e997005852fdfcf92783aa383fa8fba2e1bd3ca1d956c828",
+   "triangles": 5327,
+   "vertices": 3260
+  },
+  "models/tiefling_f_dress.glb": {
+   "mesh": true,
+   "sha256": "db36dc8e56b9603482e815f8b8771fcc107afeb2edd128343cee09e7cd982151",
+   "triangles": 5230,
+   "vertices": 3527
+  },
+  "models/tiefling_f_hair_bun.glb": {
+   "mesh": true,
+   "sha256": "e2fd3c359c6396d79987db4283d20f7004fcbcaf4ba56fe62145598d64b2fe79",
+   "triangles": 4540,
+   "vertices": 2932
+  },
+  "models/tiefling_f_hair_long.glb": {
+   "mesh": true,
+   "sha256": "a89bf8f968f08928001d30059e5e89ecdabb3e99bb90ab357e4e2ff77f2c6a9b",
+   "triangles": 5372,
+   "vertices": 3380
+  },
+  "models/tiefling_f_hair_mohawk.glb": {
+   "mesh": true,
+   "sha256": "263377b8650e33d38c43e368bdd0ab62414ebecb25f8b853e70bf0c2338e8341",
+   "triangles": 1284,
+   "vertices": 947
+  },
+  "models/tiefling_f_hair_ponytail.glb": {
+   "mesh": true,
+   "sha256": "6a254fe3e06e173f250583520b1abcfb2df72679444f6227d2fe8b5ec95c254a",
+   "triangles": 4260,
+   "vertices": 2862
+  },
+  "models/tiefling_f_hair_short.glb": {
+   "mesh": true,
+   "sha256": "3c3c8a4f62e7aaff098761eda1935b5ec458b1badcc29f76fbbe33d5fbca04d3",
+   "triangles": 3953,
+   "vertices": 2647
+  },
+  "models/tiefling_f_helmet.glb": {
+   "mesh": true,
+   "sha256": "2eaec68bd8b07344599c74ff21770cb17367de312d544f3a828d502c3ad32a8c",
+   "triangles": 2056,
+   "vertices": 1212
+  },
+  "models/tiefling_f_hood.glb": {
+   "mesh": true,
+   "sha256": "ae47420a54364e6c14a4ada58c624be223d92f4562a36128f43bdd1915408b59",
+   "triangles": 2368,
+   "vertices": 1361
+  },
+  "models/tiefling_f_leather_armor.glb": {
+   "mesh": true,
+   "sha256": "52148fbeadb7df59067eef1dc59afa42f1c6a4c371b0f2d6c30ee51bebef3834",
+   "triangles": 6473,
+   "vertices": 3880
+  },
+  "models/tiefling_f_loincloth.glb": {
+   "mesh": true,
+   "sha256": "386719ba3bcfb162499aa6eab489a5769fb1f4dd399c2e4105e8f02292cbd223",
+   "triangles": 4765,
+   "vertices": 5284
+  },
+  "models/tiefling_f_plate_armor.glb": {
+   "mesh": true,
+   "sha256": "a6dd87fe80c8c561d5b397a2a37551d628427fbaef9b11e15c49aad5ee68ed36",
+   "triangles": 6183,
+   "vertices": 4215
+  },
+  "models/tiefling_f_rags.glb": {
+   "mesh": true,
+   "sha256": "16137d0dc0399b7fb5d4ae80ef0524fdb9e78dac088848844f5b765edd512b57",
+   "triangles": 4489,
+   "vertices": 4575
+  },
+  "models/tiefling_f_robe.glb": {
+   "mesh": true,
+   "sha256": "8211357c64c079a65ca0b25d0e2ae8c3057d7d38a958ecd92c81a2fd466f8d8a",
+   "triangles": 5204,
+   "vertices": 3122
+  },
+  "models/tiefling_f_skin_mask.png": {
+   "mesh": true,
+   "sha256": "e18e5e0a25cc21ada57cd03731fbb9f3c8dd7a3fb58a08ff4f13223a82948145"
+  },
+  "models/tiefling_f_smith_apron.glb": {
+   "mesh": true,
+   "sha256": "efcdbb6cafbf4fe6f923af4f550b85a436a65cfd3d0d0aa009fab773a85eeb52",
+   "triangles": 5499,
+   "vertices": 3733
+  },
+  "models/tiefling_f_straw_hat.glb": {
+   "mesh": true,
+   "sha256": "92fdcbfa95c0e7e51cb8fb65d1207823bf0b17d24e3f3723ae9b7e14385df2a5",
+   "triangles": 1235,
+   "vertices": 778
+  },
+  "models/tiefling_f_tabard.glb": {
+   "mesh": true,
+   "sha256": "22881e457f7119700c33e5eed8b9b345ab06eeffd3b1409db8508557111cceeb",
+   "triangles": 6637,
+   "vertices": 3999
+  },
+  "models/tiefling_f_wizard_hat.glb": {
+   "mesh": true,
+   "sha256": "44d50fcda4fa341cc9deb34479e6153ee4e6953902b5f5d334f1a27e941a21c2",
+   "triangles": 1112,
+   "vertices": 682
+  },
+  "models/tiefling_m.glb": {
+   "mesh": true,
+   "sha256": "32838f7a6c34a932fb9cfe5a46e81b1eba4219b5fc8503b4d88255a0de4caf62",
+   "triangles": 6565,
+   "vertices": 5841
+  },
+  "models/tiefling_m_apron.glb": {
+   "mesh": true,
+   "sha256": "039603515110f10c7c2bdca1b3d5ab884605bf609fb0cdf6105f6df370d7e8d8",
+   "triangles": 4660,
+   "vertices": 2951
+  },
+  "models/tiefling_m_beard_long.glb": {
+   "mesh": true,
+   "sha256": "2f4f14f6ea507a44102a727fe968a9f27b8c688c83879302a1191d73753c5638",
+   "triangles": 7400,
+   "vertices": 4985
+  },
+  "models/tiefling_m_beard_short.glb": {
+   "mesh": true,
+   "sha256": "3898442697192252d88237b95c3b64161dfaeb097fbbcf70107a6be03c751846",
+   "triangles": 2424,
+   "vertices": 1713
+  },
+  "models/tiefling_m_chain_mail.glb": {
+   "mesh": true,
+   "sha256": "3cb44b1966a64e182f9a738505edefb1a696fdd1e4b498e19be2688d7eadf741",
+   "triangles": 5124,
+   "vertices": 3210
+  },
+  "models/tiefling_m_chef_hat.glb": {
+   "mesh": true,
+   "sha256": "ef78ed45547ef96599bf34bb9ecbe75fbdccc6110abe339786f6b9bf8e1d332a",
+   "triangles": 936,
+   "vertices": 582
+  },
+  "models/tiefling_m_clips.glb": {
+   "mesh": true,
+   "sha256": "37d434452af68c9ea8704ca3367d92a645682af5871bb0e55f77a9c47f56dee8"
+  },
+  "models/tiefling_m_cloak.glb": {
+   "mesh": true,
+   "sha256": "b84c839a12aaa6d58c83cc62133eb8a29b3d1fc0929cbc3b1917844f1726aecd",
+   "triangles": 2432,
+   "vertices": 1246
+  },
+  "models/tiefling_m_cloth_mask.png": {
+   "mesh": true,
+   "sha256": "229e73ab7525e9ed38d599a02a1f22cddf000f85b02bed9baddff1d99303bcc5"
+  },
+  "models/tiefling_m_clothes.glb": {
+   "mesh": true,
+   "sha256": "fa0843e009c64ee9dc057a3353b27af1a14b6eca2694ed31d0a9f40fafef1d62",
+   "triangles": 4240,
+   "vertices": 2777
+  },
+  "models/tiefling_m_doublet.glb": {
+   "mesh": true,
+   "sha256": "9f5a5cfc6c73b5e9bafae872ceeae37763b88c76096609dfb8a972096f570cec",
+   "triangles": 5062,
+   "vertices": 3081
+  },
+  "models/tiefling_m_hair_bun.glb": {
+   "mesh": true,
+   "sha256": "2db7a3db1cb12cf5651b326f16a57382dcca98993a4a79bc76d1ace763329aa1",
+   "triangles": 4198,
+   "vertices": 2761
+  },
+  "models/tiefling_m_hair_long.glb": {
+   "mesh": true,
+   "sha256": "be1fc123f82017785723702ebaf5c11da4f7ebc0e7bd6f8810764badbe1c88fb",
+   "triangles": 5030,
+   "vertices": 3209
+  },
+  "models/tiefling_m_hair_mohawk.glb": {
+   "mesh": true,
+   "sha256": "3608731d92474cb0c547c918f505f5af47b117a1dfe21b3c227a160e3bc04410",
+   "triangles": 1215,
+   "vertices": 894
+  },
+  "models/tiefling_m_hair_ponytail.glb": {
+   "mesh": true,
+   "sha256": "90bb93a7fac66e3e7e19090352f54d46eaeb848b1148c58d8be7b08b1d24c30f",
+   "triangles": 3918,
+   "vertices": 2691
+  },
+  "models/tiefling_m_hair_short.glb": {
+   "mesh": true,
+   "sha256": "3d517b6de47aeb619f5954bfa41f547003019807ed6050011c2671af483ca5fc",
+   "triangles": 3688,
+   "vertices": 2519
+  },
+  "models/tiefling_m_helmet.glb": {
+   "mesh": true,
+   "sha256": "eea50c0678c1188ee6cb7bc6f12dcfeaa24eba5ca8e8e4812fcdd88152abdc8d",
+   "triangles": 2004,
+   "vertices": 1207
+  },
+  "models/tiefling_m_hood.glb": {
+   "mesh": true,
+   "sha256": "b43726ff73814104398ef6e986127699a0a2e886ec868f2613d03cee234c1fd6",
+   "triangles": 2358,
+   "vertices": 1365
+  },
+  "models/tiefling_m_leather_armor.glb": {
+   "mesh": true,
+   "sha256": "dd9f48cdc053ec3398459148803c1a0b84792385c83c57c303861425ff4164ed",
+   "triangles": 6022,
+   "vertices": 3591
+  },
+  "models/tiefling_m_loincloth.glb": {
+   "mesh": true,
+   "sha256": "228033a9c93587d3a2d8acbcc5a242c431223c28ffab03d45b8fa4942ba861e1",
+   "triangles": 3962,
+   "vertices": 4939
+  },
+  "models/tiefling_m_plate_armor.glb": {
+   "mesh": true,
+   "sha256": "25c175ccdcaf811b88838b2cf4de6bf597d4f8edefdeb7ffa66cf12aa19131e8",
+   "triangles": 6292,
+   "vertices": 4290
+  },
+  "models/tiefling_m_rags.glb": {
+   "mesh": true,
+   "sha256": "8299c16ec8d97135376bf8d6131c77e6683b16212348b4794a378efd9d1a355c",
+   "triangles": 4216,
+   "vertices": 4658
+  },
+  "models/tiefling_m_robe.glb": {
+   "mesh": true,
+   "sha256": "2479ef91dde8bcb8aac620e9f177fa2676e9c82e8fd8b6022b488a201df6d023",
+   "triangles": 4853,
+   "vertices": 2876
+  },
+  "models/tiefling_m_skin_mask.png": {
+   "mesh": true,
+   "sha256": "dab1e21adaa7bd76045f560bd968ef8e9a68af6d566f90dbb4fef1287cea780d"
+  },
+  "models/tiefling_m_smith_apron.glb": {
+   "mesh": true,
+   "sha256": "49f24b8cbbc001a6a82333e64d21371310dbf21b86b2e48f646e4d5dade409bf",
+   "triangles": 5342,
+   "vertices": 3813
+  },
+  "models/tiefling_m_straw_hat.glb": {
+   "mesh": true,
+   "sha256": "fb31a5fa2e6ab3e182a30813c330170ce1964225469ae3b1bc1fb131e69aa795",
+   "triangles": 1426,
+   "vertices": 896
+  },
+  "models/tiefling_m_tabard.glb": {
+   "mesh": true,
+   "sha256": "5c4c507d1f8311f4ff8ca1fa2cb372b275866a2b6467c54be662fe80006d094a",
+   "triangles": 6316,
+   "vertices": 3808
+  },
+  "models/tiefling_m_wizard_hat.glb": {
+   "mesh": true,
+   "sha256": "224e2f12b6f9111804a61fdf865a791dd548b0a0e71627b2930fa6aa987a562c",
+   "triangles": 1075,
+   "vertices": 665
   },
   "models/tiger.glb": {
    "colors": 6,
@@ -11547,6 +10673,8 @@
   "headpieces.py",
   "meshsimplify.py",
   "meshprep.py",
+  "base/dragonborn_female.glb",
+  "base/dragonborn_male.glb",
   "base/dwarf_female.glb",
   "base/dwarf_male.glb",
   "base/elf_female.glb",
@@ -11555,10 +10683,14 @@
   "base/gnome_male.glb",
   "base/half_elf_female.glb",
   "base/half_elf_male.glb",
+  "base/half_orc_female.glb",
+  "base/half_orc_male.glb",
   "base/halfling_female.glb",
   "base/halfling_male.glb",
   "base/human_female.glb",
-  "base/human_male.glb"
+  "base/human_male.glb",
+  "base/tiefling_female.glb",
+  "base/tiefling_male.glb"
  ],
- "sources": "b2d0957967d4c441a2878617dda1ae10f704cf5fd799b72da5f6b3f9c5e65ad3"
+ "sources": "c27ad307b8210f46b6989aaf080fe1249b62fd0f11d3c57b8427b200d1a3c373"
 }

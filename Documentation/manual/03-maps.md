@@ -465,7 +465,7 @@ weather outside its windows (rain dims the daylight and is heard, softer).
 
 **Rooms, doors and levels in the example** (since 0.41): Emberbrook's houses are divided by thin
 walls into rooms with *Door*s between them (a bedroom off the main room in the elder's, the old
-stone house, the farmhouse and the mill, two in Oswin's cottage, a back room in Finn's cottage and
+stone house, the farmhouse, the mill and Oswin's cottage, a back room in Finn's cottage and
 Tilda's shop, Bram's kitchen and bedroom behind the bakery's shop, Wren's bedroom behind the
 apothecary's, the smithy's bedroom and store either side of the forge, the Copper Kettle's kitchen
 behind the bar), each lit by its own windows or candles, and the people's days lead through those

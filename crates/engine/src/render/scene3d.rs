@@ -1602,7 +1602,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let plane = |y: f32| Mat4::from_translation(vec3(region.x, y, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h));
         let mut extras: Vec<Texture2D> = Vec::new();
         // The map's water field (`render::water`) and the chunks' instances (the glow is drawn on them).
-        let mut water: Option<(Texture2D, f32, Vec2, std::rc::Rc<super::water::Field>)> = None;
+        let mut water: Option<std::rc::Rc<super::water::Field>> = None;
         let mut chunk_draws: Vec<(Texture2D, u32)> = Vec::new();
         // (The flats on the screen when no chunk takes them.)
         let mut flats_on_screen = flats.clone();
@@ -1618,7 +1618,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let n = instances.len() as u32;
             groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(st.nothing.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
             let (ripples, foam) = super::water::textures();
-            let field = water.as_ref().map_or_else(|| st.nothing.clone(), |w| w.0.clone());
+            let field = water.as_ref().map_or_else(|| st.nothing.clone(), |w| w.texture.clone());
             extras = vec![g.atlas.clone(), g.info.clone(), g.noise.clone(), flats.as_ref().map_or_else(|| st.nothing.clone(), |f| f.texture.clone()), field, st.nothing.clone(), ripples, foam];
             stats.chunks = g.chunks.len();
             flats_on_screen = None;
@@ -1824,7 +1824,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         // The water: seen this frame, mirrored with the player's reflections; the lamps' streaks
         // on it glow after the light map.
-        let water_seen = water.as_ref().is_some_and(|w| w.3.shown([vec2(0.0, 0.0), vec2(v.screen.x, 0.0), v.screen, vec2(0.0, v.screen.y)].map(|s| v.to_world(s))));
+        let water_seen = water.as_ref().is_some_and(|w| w.shown([vec2(0.0, 0.0), vec2(v.screen.x, 0.0), v.screen, vec2(0.0, v.screen.y)].map(|s| v.to_world(s))));
         stats.water = water_seen;
         let mirrored = water_seen && opts.reflections;
         if water_seen && !near.is_empty() {
@@ -1832,7 +1832,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: *k..*k + 1, kind: Kind::Glow, casts: false, part: None });
             }
         }
-        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_ref().map(|w| (w.1, w.2)));
+        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_deref());
         let mut globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),

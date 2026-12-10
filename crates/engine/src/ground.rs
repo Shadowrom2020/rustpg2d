@@ -477,7 +477,7 @@ pub fn distances_to_outside(inside: &[bool], w: usize, h: usize, far: f32) -> Ve
 
 /// The one-dimensional squared distance transform of `f` into `d` (`hull`, `cuts`: room for the
 /// lower envelope, `f.len()` and one more).
-fn envelope(f: &[f32], d: &mut [f32], hull: &mut [usize], cuts: &mut [f32]) {
+pub(crate) fn envelope(f: &[f32], d: &mut [f32], hull: &mut [usize], cuts: &mut [f32]) {
     let n = f.len();
     if n == 0 {
         return;

@@ -21,6 +21,16 @@ own, both are released as 0.40.0.
   in it, broken by the ripples. On with a graphics card, off on a software renderer; drawn
   only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
   switches it, `RUSTPG_3D_REFLECTIONS=0` too.
+- **Water as fine on the large maps as on the small ones, without a hitch:** the measure of the water (how far
+  from the bank, which way it runs) is a texel a ground cell on every map now, the Wilds' 1,024 tiles too (before:
+  a texel a tile there, so its banks had no foam and showed dark steps), and is made on a thread beside the
+  frames, only where there is water (in blocks; the Wilds' 34 MB, at most 48). A map change makes it during the
+  fade-out with the rest; entering the Wilds no longer stops the game for a quarter of a second (the worst frame
+  went from 225 to 285 ms to none over 20 ms from the water; release and debug builds, three runs each), but
+  the screen stays black about half a second longer there (the field takes 0.8 to 1.2 s on a busy machine; the
+  arrival goes on after 1.25 s with a coarse field, replaced when the fine one is done). A decoration placed,
+  moved or removed in the editor mends only the blocks round it, on the thread. Smaller maps look as before.
+  `status` says `water_field=PX|coarse:PX|making|-`.
 - **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
   (lighter and a little bluer, so that it reads as water by day and at dusk), the mine's pool *Cave water*, the village's stream and pond the starter library's
   *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
@@ -377,8 +387,8 @@ own, both are released as 0.40.0.
   Vulkan, Metal and DirectX 12 driver offers instead of WebGL 2's least (storage buffers among it), and the
   figures' bones reach the card in a storage buffer instead of a texture. Nothing looks different and frame times
   stayed the same; a card that lacks something is refused with a sentence that names it, and `RUSTPG_GFX_INFO=1`
-  prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) keeps its
-  coarser field: a finer one costs seconds each time it is made (`Documentation/architecture.md` §8).
+  prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) is as fine as
+  the small maps' (*Water*, above).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game and the editor's map view draw

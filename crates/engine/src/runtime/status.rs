@@ -86,6 +86,7 @@ impl Game {
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());
         out.put("water", render::scene3d::water_said());
+        out.put("water_field", self.ground_draw.water_said(&self.loaded.map.name));
         out.debug("patrol", self.patrol_status());
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());

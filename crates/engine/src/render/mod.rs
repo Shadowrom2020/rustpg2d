@@ -762,6 +762,25 @@ impl Assets {
         self.prop_rect(p, state, facing, feet, ts)
     }
 
+    /// How high a door's handle is, of the door's height (the example's doors: a latch at 0.43,
+    /// a ring at 0.54).
+    const DOOR_HANDLE: f32 = 0.45;
+
+    /// Where a door's lock shows (the coordinates of its upright drawing, as
+    /// [`Self::prop_drawn_rect`]): on its leaf at about the handle's height, shut or open
+    /// ([`scene3d::leaf_point`]). None for a prop drawn as a picture, or a model not loaded.
+    pub fn door_lock_point(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2) -> Option<Vec2> {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) {
+            return None;
+        }
+        let half = p.hitbox_facing(facing)[1] / 2.0;
+        // (Its origin is the middle of its hitbox; the model's own depth is its hitbox's as it
+        // faces down, before it is turned.)
+        let depth = p.hitbox[1] / 2.0;
+        scene3d::leaf_point(&self.models, self.generation, &model, feet + vec2(0.0, -half), model::facing_yaw(facing), false, feet, depth, Self::DOOR_HANDLE)
+    }
+
     /// How much of `body` (0 to 1) prop `p` (state `state`, facing `facing`, `frame` frames into
     /// its sheet) standing at `feet`, mirrored when `flip`, covers in the three-dimensional drawing:
     /// what of its model's triangles or of its picture's drawn pixels is nearer the camera than the

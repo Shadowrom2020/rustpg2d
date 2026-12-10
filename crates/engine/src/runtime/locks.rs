@@ -258,9 +258,18 @@ impl Game {
             if !e.active || e.unlocked || e.body.pos.distance(self.player.pos) > PADLOCK_DIST * ts || self.active_lock(i).is_none_or(|l| l.key.is_empty() && l.pick_dc == 0) {
                 continue;
             }
-            let r = self.entity_click_rect(e);
             let u = self.u();
-            let (x, y) = ((r.x + r.w - 4.0 * u).round(), (r.y - 3.0 * u).round());
+            // A door's on its leaf at the handle's height (shut or open, turned any way); anything
+            // else's over its top right corner.
+            let door = (e.kind == crate::entity::EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten().filter(|p| p.door);
+            let on_leaf = door.and_then(|p| self.assets.door_lock_point(p, e.state, e.body.facing, e.body.pos));
+            let (x, y) = match on_leaf {
+                Some(c) => ((c.x - 3.0 * u).round(), (c.y - 2.5 * u).round()),
+                None => {
+                    let r = self.entity_click_rect(e);
+                    ((r.x + r.w - 4.0 * u).round(), (r.y - 3.0 * u).round())
+                }
+            };
             let gold = Color::new(0.95, 0.78, 0.25, 1.0);
             let dark = Color::new(0.25, 0.18, 0.05, 1.0);
             self.upright(e.body.pos, || {

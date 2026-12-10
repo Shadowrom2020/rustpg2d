@@ -847,6 +847,38 @@ pub fn drawn_rect(models: &model::Models, generation: u64, id: &str, origin: Vec
     Some(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))
 }
 
+/// Where a door's lock shows on its leaf (the padlock over a locked door): a point of model `id`
+/// standing at `origin` (turned `yaw`, mirrored when `flip`), in the coordinates of the upright
+/// camera at `feet` (as [`drawn_rect`]), at `up` (0..1) of the model's height. The leaf of an open
+/// door is what of its mesh reaches out of its frame, past `depth` (world pixels: half the door's
+/// hitbox deep) on either face: the point lies on it near its free edge, where the handle is. A shut
+/// door's leaf fills its frame: the point is in the frame's middle. None when the model has no mesh.
+#[allow(clippy::too_many_arguments)]
+pub fn leaf_point(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2, depth: f32, up: f32) -> Option<Vec2> {
+    let shape = shape_of(models, generation, id)?;
+    let b = shape.bounds;
+    // (The mesh as it stands facing its own way, in world pixels: its own turn and scale.)
+    let own = Mat4::from_rotation_y(b.yaw) * Mat4::from_scale(Vec3::splat(b.scale));
+    let points: Vec<Vec3> = shape.positions.iter().map(|p| own.transform_point3(*p)).collect();
+    let (lo, hi) = points.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+    let y = lo.y + (hi.y - lo.y) * up.clamp(0.0, 1.0);
+    let leaf: Vec<Vec3> = points.iter().copied().filter(|p| p.z.abs() > depth + 0.5).collect();
+    let local = if leaf.is_empty() {
+        vec3((lo.x + hi.x) / 2.0, y, (lo.z + hi.z) / 2.0)
+    } else {
+        // (Swung out to the side the most of it lies on; its free edge is the farthest.)
+        let side = if leaf.iter().filter(|p| p.z > 0.0).count() * 2 >= leaf.len() { 1.0 } else { -1.0 };
+        let far = leaf.iter().map(|p| p.z * side).fold(depth, f32::max);
+        let x = leaf.iter().map(|p| p.x).sum::<f32>() / leaf.len() as f32;
+        vec3(x, y, side * (depth + (far - depth) * 0.8))
+    };
+    let mirror = if flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
+    let at = (Mat4::from_translation(vec3(origin.x, 0.0, origin.y)) * mirror * Mat4::from_rotation_y(yaw)).transform_point3(local);
+    let (right, up_axis, _) = camera_axes();
+    let d = at - vec3(feet.x, 0.0, feet.y);
+    Some(feet + vec2(d.dot(right), -d.dot(up_axis)))
+}
+
 /// A figure the see-through cover keeps in sight: standing at ground point `feet`, `width` wide
 /// and `height` high (world pixels).
 #[derive(Clone, Copy, Debug)]

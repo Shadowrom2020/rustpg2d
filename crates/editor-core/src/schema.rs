@@ -592,6 +592,7 @@ const LABELS: &[(&str, &str)] = &[
     ("PropDef.map_symbol", "On the map"),
     ("PropDef.walk_on", "Walked on"),
     ("PropDef.window", "Lets in light"),
+    ("PropDef.wind", "Sways in the wind"),
     ("WalkOn.step", "Footstep sound"),
     ("MaterialDef.map_kind", "On the map"),
     ("MaterialDef.texels", "Texture pixels per world pixel"),
@@ -793,7 +794,7 @@ const SECTIONS: &[(&str, Sections)] = &[
         "PropDef",
         &[
             ("Basics", "id name sprite model"),
-            ("Shape", "hitbox solid low flat block counter shadow picture_offset ~snap map_symbol"),
+            ("Shape", "hitbox solid low flat block counter shadow wind picture_offset ~snap map_symbol"),
             ("States and events", "default_state states triggers"),
             ("Behaviour", "interactive container lock door window light use_spot work_spot"),
             ("Terrain", "difficult obscures climb climb_dc"),
@@ -1197,7 +1198,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("ScheduleStop.x", "tile", 0.0, f64::NAN), ("ScheduleStop.y", "tile", 0.0, f64::NAN), ("CameraAim.Tile.x", "tile", 0.0, f64::NAN), ("CameraAim.Tile.y", "tile", 0.0, f64::NAN),
     // World (and image) pixels.
     ("*.frame_w", "px", 1.0, f64::NAN), ("*.frame_h", "px", 1.0, f64::NAN), ("PropDef.hitbox", "px", 0.0, f64::NAN), ("CharacterDef.hitbox", "px", 0.0, f64::NAN),
-    ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.window", "", 0.0, 4.0), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
+    ("PropDef.block", "px", 0.0, f64::NAN), ("PropDef.window", "", 0.0, 4.0), ("PropDef.wind", "px", 0.0, 16.0), ("PropDef.picture_offset", "px", f64::NAN, f64::NAN), ("PropDef.snap", "px", 0.0, 32.0),
     ("WalkOn.height", "px", 0.0, 64.0), ("WalkOn.dip", "px", 0.0, 64.0),
     ("BuildingShape.height", "px", 0.0, f64::NAN), ("BuildingShape.overhang", "px", 0.0, f64::NAN), ("BuildingShape.base_height", "px", 0.0, f64::NAN), ("BuildingShape.room_wall", "px", 0.0, f64::NAN),
     ("Opening.at", "px", 0.0, f64::NAN), ("Opening.size", "px", 0.0, f64::NAN), ("Opening.sill", "px", 0.0, f64::NAN),

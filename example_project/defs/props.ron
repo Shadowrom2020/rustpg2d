@@ -1068,6 +1068,7 @@
             hours: 96.0,
         )),
         model: "big_oak_3d",
+        wind: 3.0,
     ),
     (
         id: "big_pine",
@@ -1113,6 +1114,7 @@
         )),
         model: "big_pine_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "boulder",
@@ -3304,6 +3306,7 @@
             hours: 72.0,
         )),
         model: "oak_tree_3d",
+        wind: 3.0,
     ),
     (
         id: "pine_tree",
@@ -3349,6 +3352,7 @@
         )),
         model: "pine_tree_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "sawhorse",
@@ -4870,6 +4874,7 @@
         snap: 32,
         model: "small_pine_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "hedge",
@@ -6458,6 +6463,7 @@
             hours: 96.0,
         )),
         model: "big_oak_slim_3d",
+        wind: 3.0,
     ),
     (
         id: "big_oak_broad",
@@ -6508,6 +6514,7 @@
             hours: 96.0,
         )),
         model: "big_oak_broad_3d",
+        wind: 3.0,
     ),
     (
         id: "big_oak_tall",
@@ -6558,6 +6565,7 @@
             hours: 96.0,
         )),
         model: "big_oak_tall_3d",
+        wind: 3.0,
     ),
     (
         id: "big_oak_young",
@@ -6608,6 +6616,7 @@
             hours: 96.0,
         )),
         model: "big_oak_young_3d",
+        wind: 2.5,
     ),
     (
         id: "big_oak_lopsided",
@@ -6658,6 +6667,7 @@
             hours: 96.0,
         )),
         model: "big_oak_lopsided_3d",
+        wind: 3.0,
     ),
     (
         id: "oak_tree_slim",
@@ -6702,6 +6712,7 @@
             hours: 72.0,
         )),
         model: "oak_tree_slim_3d",
+        wind: 3.0,
     ),
     (
         id: "oak_tree_broad",
@@ -6746,6 +6757,7 @@
             hours: 72.0,
         )),
         model: "oak_tree_broad_3d",
+        wind: 3.0,
     ),
     (
         id: "oak_tree_tall",
@@ -6790,6 +6802,7 @@
             hours: 72.0,
         )),
         model: "oak_tree_tall_3d",
+        wind: 3.0,
     ),
     (
         id: "oak_tree_young",
@@ -6834,6 +6847,7 @@
             hours: 72.0,
         )),
         model: "oak_tree_young_3d",
+        wind: 2.5,
     ),
     (
         id: "oak_tree_lopsided",
@@ -6878,6 +6892,7 @@
             hours: 72.0,
         )),
         model: "oak_tree_lopsided_3d",
+        wind: 3.0,
     ),
     (
         id: "big_pine_slim",
@@ -6923,6 +6938,7 @@
         )),
         model: "big_pine_slim_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "big_pine_broad",
@@ -6968,6 +6984,7 @@
         )),
         model: "big_pine_broad_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "big_pine_tall",
@@ -7013,6 +7030,7 @@
         )),
         model: "big_pine_tall_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "big_pine_young",
@@ -7058,6 +7076,7 @@
         )),
         model: "big_pine_young_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "big_pine_crooked",
@@ -7103,6 +7122,7 @@
         )),
         model: "big_pine_crooked_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "big_pine_dense",
@@ -7148,6 +7168,7 @@
         )),
         model: "big_pine_dense_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "pine_tree_slim",
@@ -7193,6 +7214,7 @@
         )),
         model: "pine_tree_slim_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "pine_tree_broad",
@@ -7238,6 +7260,7 @@
         )),
         model: "pine_tree_broad_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "pine_tree_tall",
@@ -7283,6 +7306,7 @@
         )),
         model: "pine_tree_tall_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "pine_tree_crooked",
@@ -7328,6 +7352,7 @@
         )),
         model: "pine_tree_crooked_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "pine_tree_dense",
@@ -7373,6 +7398,7 @@
         )),
         model: "pine_tree_dense_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "apple_tree_slim",
@@ -7568,6 +7594,7 @@
         snap: 32,
         model: "small_pine_slim_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "small_pine_broad",
@@ -7586,6 +7613,7 @@
         snap: 32,
         model: "small_pine_broad_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "small_pine_tall",
@@ -7604,6 +7632,7 @@
         snap: 32,
         model: "small_pine_tall_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "birch",
@@ -7943,6 +7972,7 @@
         )),
         model: "spruce_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "spruce_young",
@@ -7988,6 +8018,7 @@
         )),
         model: "spruce_young_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "autumn_oak",
@@ -8032,6 +8063,7 @@
             hours: 96.0,
         )),
         model: "autumn_oak_3d",
+        wind: 3.0,
     ),
     (
         id: "pier_deck",

@@ -39,6 +39,7 @@ mod headless;
 mod hero_from_definition;
 mod hp_max;
 mod hud_pointer;
+mod inner_walls;
 mod intro;
 mod lit_panes;
 mod loading_sign;

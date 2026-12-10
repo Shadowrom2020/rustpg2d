@@ -1708,6 +1708,12 @@ pub struct PropDef {
     /// light (of its states) is not used indoors.
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub window: f32,
+    /// Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels
+    /// (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height
+    /// above the ground, so the foot never moves; neighbours sway out of step. A state with a model
+    /// of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub wind: f32,
 }
 
 /// A prop's top that is walked on ([`PropDef::walk_on`]): how high it is and its shape along the
@@ -2137,6 +2143,7 @@ impl Default for PropDef {
             map_symbol: MapSymbol::Auto,
             walk_on: None,
             window: 0.0,
+            wind: 0.0,
         }
     }
 }

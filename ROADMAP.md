@@ -582,14 +582,16 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     two snowy pines) and the reeds are models built from their paintings by
     `scripts/art/props/trees.py` (104 to 216 triangles, the stumps 78 to 118, the reeds 16), the
     felled pines' stumps too; the spruces (`spruce`, `spruce_young`) are models too (2026-12-10,
-    `feature/weak-spots-props`: the pine's builder, 216 and 188 triangles, stumps 118; the lever, ice block, frozen
+    `feature/weak-spots-props`; then on `feature/spruce-cards`, the maintainer's variant D of the spruce study: the painting on a crossed star of half-cards and a real trunk, 64 triangles each, stumps 118; the lever, ice block, frozen
     bush, small cactus and the glows (forge, hearth, candle ledge) were looked at again and are mended since
     `533e30a8` and `acfada0b`: checked in the game by day and night). The oak's second round (the user, 2026-12-09: "Oak: apply") is **done**: the big and
     the young oak, their five shapes each and the autumn oak are models (`trees.py`: the painting on
     half-cards, a trunk and boughs, eighteen clumps of leaves from the painted crown; 226 triangles,
     the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'
-    thin trunk stick mended (a faint line down some crowns from edge-on cards remains: needs an engine proposal). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
-    willows as pictures; no wind sway (none for pictures either).
+    thin trunk stick mended; the faint line down some crowns from edge-on cards is **done** (2026-12-10,
+    `feature/walls-hud-trees`, approved: any model's faces seen nearly edge-on are dropped, `scene3d::edge_on`). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
+    willows as pictures. Wind sway is **done** (2026-12-10, `feature/walls-hud-trees`, approved: `PropDef::wind`, the
+    model trees, snowy pines and reeds sway in the scene's vertex stage; the pictures stay still).
   - **Speed where there is no graphics card:** software renderers run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
     buildings' textures made on the loading thread is the proposal in *Known gaps*).

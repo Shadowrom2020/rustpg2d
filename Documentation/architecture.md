@@ -1103,7 +1103,24 @@ still under the light map's multiply. So a glowing part fares as a prop drawn as
 (`fs_card`: lit by none of the scene's light, only darkened by the sun's shadow, then multiplied by the
 light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
 bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
-before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
+before. **Faces seen edge-on** (0.41): a thin card of a model (the half-cards of
+`scripts/art/props/trees.py`'s crowns: four round the axis, turned in quarters, so two stand
+along the view on every placed copy) seen nearly edge-on was rasterised as a one-pixel sliver of its
+texels squeezed together, a faint line down the crown. `fs_solid`, `fs_cut` and `fs_faded` drop a
+fragment whose face's geometric normal (`edge_on`: the cross of the world point's derivatives) is
+within `EDGE_ON` (0.06) of square to the camera's direction (`Globals.camera`; none in the shadow
+views, whose camera is zero). Nothing is culled in the scene, so a closed mesh's faces behind a
+grazing one fill its few pixels; the shadow passes are left as they are. Kept by
+`scene3d::tests::a_card_seen_edge_on_leaves_no_line`; the forest's frames per second were the same
+within the noise of a shared card. **Wind** (0.41): a prop with `PropDef::wind` (world pixels its
+top sways; the model trees, snowy pines and reeds) is drawn by `prop_in_wind`; `finish` puts the
+sway, the foot's height and the model's height into the instance's `skin` (unused by still meshes;
+zero for everything else and on a map lit *Indoors*), and `vs_main` and `vs_shadow` move each point
+sideways (`swayed`) by the sway times its height's share squared, two slow waves phased by where the
+prop stands, on `Globals.time.x` (the frame's clock: a fixed step repeats it exactly in tests and
+kept pictures). A state with a model of its own (a stump) is drawn still (`Assets::draw_prop`). The
+normals, the boxes the cover and the clicks use stay the still model's: the sway is a few pixels.
+Kept by `scene3d::tests::a_prop_in_the_wind_sways_from_its_foot`. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
 with a graphics card, off on a software renderer; `RUSTPG_3D_AA`, `RUSTPG_3D_SHADOWS` and
 `RUSTPG_3D_SHADOW_SIZE` override them for a run, to compare on one machine. Outside the scene a live
 pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the
@@ -1328,7 +1345,12 @@ than `ProjectConfig::loading_sign.after` (0.5 s), the title of the map ahead (`G
 translated) and three dots lit in turn fade in over it (0.3 s), drawn through `skin` with the HUD's
 font, and fade out with the next map's fade-in; status `loading_sign=MAP:A`. `RUSTPG_ARRIVAL_HOLD`
 (`Game::hold_arrival`) keeps every change's black at least that long, for scripted pictures and
-`tests/play/loading_sign.rs` (fixed steps, no clock). Measured without a hold (debug, the runs of
+`tests/play/loading_sign.rs` (fixed steps, no clock). While a map change's fade covers the screen
+(`Game::hud_under_fade`: its cover above 0, no window of the game's own open) the HUD layer (the
+portrait and bars, the companions' rows, the clock, the script's HUD elements with the minimap, the
+timers, the action bar and the buttons: `Game::draw_hud_layer`) is drawn before the black instead of
+after it, so it fades out and in with the map; `the_hud_goes_with_the_black_of_a_map_change` reads
+the screen in the black. Measured without a hold (debug, the runs of
 *A map change's first second* in §8): the arrival is ready 60 to 160 ms after the black, so the
 sign showed in none of the 9 changes to the village and the forest; before those changes one of
 the 9 waited 518 ms and would have shown it.
@@ -1497,9 +1519,18 @@ rooms once (on entering, `Loaded.rooms`; the editor per drawn frame of an *Indoo
 fill over the tiles: a wall piece (`rooms::is_wall`: a block at least 40 px high, or a door) stops
 the crossings between tile middles its footprint lies across; what reaches the map's edge is
 outside. A wall piece with a room north or west of it is a *near wall*: `Game::block_cuts` ORs it
-into the cut (the 6 px `iso::STUB`, doors `iso::DOORWAY`), so it is the same at every moment, and
-what stands on its face goes with it (`supports`); a door in a portal left by its door
-(`rooms::way_out`) is never cut. The light: no sun (`Sky.indoors`, the sun's strength 0), the
+into the cut (the 6 px `iso::STUB`, doors `iso::DOORWAY`), and what stands on its face goes with
+it (`supports`); a door in a portal left by its door (`rooms::way_out`) is never cut. An inner
+wall (`Rooms::sides`: a room on both sides) whose room behind isn't the hero's (`Game::hero_room`,
+held through a doorway's tile, which is in no room) stands whole (`Rooms::whole_beside`,
+`Game::stands_whole`) unless its box (`iso::covers`) is drawn over a tile middle of the hero's room
+or the feet of something that reacts to a click (not blocks, not doors); what covers the hero is cut
+by `iso::hides` as anywhere. No easing: the cut is binary everywhere (a stub's height, a window on
+its face hidden or not), so the walls change at once as the hero crosses a door. The whole walls of
+the frame are kept (`Game::walls_standing`) for the pointer: a click or a mark on a wall's face
+takes the floor at its foot (`Game::floor_seen`, `mouse::foot_in_front`: along the line of sight,
+world `(1, 1)`, to where it leaves the footprint), not the hidden room's floor;
+`tests/play/inner_walls.rs` keeps both. The light: no sun (`Sky.indoors`, the sun's strength 0), the
 ambient `lighting::INDOOR_FILL` (0.16), and `render/interior.rs` turns the windows (props with
 `PropDef.window`, their opening from the model's span, their inside from `Rooms::inward`) into
 per-room fills and floor patches (the sky's band; the sun's patch, the opening's corners carried
@@ -2641,13 +2672,14 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
   from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
-  The spruces (`spruce`, `spruce_young`: 216 and 188 triangles, stumps 118) are models built by the pine's function. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
+  The spruces (`spruce`, `spruce_young`: 64 triangles each, stumps 118) are models built by `trees.py`'s `spruce`: the painting on a crossed star of half-cards and a real trunk, colours brightened and warmed to the painting's. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
   half-cards, a trunk and boughs, eighteen clumps of leaves cut from the painted crown). The other trees
   (birches, willows, the apple, palm and dead trees, `oak_crown`)
   and three plants stay pictures, lit by the sun as cards and not from its side: the herb bush (two
   generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
-  as well as a card); dune grass lies flat. A card standing edge-on to the view draws as a sliver a pixel wide; a faint thin line down some crowns at game size remains (`padded` in `trees.py` only helps in the model sheet), open for an engine-side fix. No tree sways in the wind (pictures didn't
-  either; the scene has no wind for models). A model stands on the middle of its hitbox, a picture
+  as well as a card); dune grass lies flat. A card standing edge-on to the view no longer draws as a sliver (0.41: faces seen nearly edge-on are dropped,
+  *Faces seen edge-on*). The model trees, the snowy pines and the reeds sway in the wind (0.41, `PropDef::wind`: the
+  vertex stage of the still models' pass, `scene3d`'s `swayed`, the shadows with them); the pictures stay still. A model stands on the middle of its hitbox, a picture
   on its front edge: a placed pine stands half its hitbox's depth further back than its picture did
   (8 px for the big pine, 16 px for the small pines' tile). The wilds' load with the pine models was
   measured on the card only (ROADMAP, 0.40.0's *The weak spots that remain*).

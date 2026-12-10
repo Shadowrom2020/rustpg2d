@@ -59,6 +59,34 @@ own, both are released as 0.40.0.
   *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
   copies keep their pictures).
 
+### A port town
+- **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled
+  port town of 112 x 76 tiles after the study's plan A. City walls with towers and a wall walk (stairs lead up to it
+  from inside the town; the watch walks it), the **West Gate** where the coast road comes in and the barred
+  **Hill Gate** in the north wall; the **Long Quay** along the south with the ship *Grey Heron* moored beside it
+  (a gangplank up to its deck), two piers, a mole with a lighthouse; a canal with five bridges from the harbour basin
+  into the town, a market with a fountain and stalls, a temple, an inn, a guild hall, a villa quarter,
+  warehouses, a chandlery, a shipwright, the harbour office, fishers' shacks. Things that were on the old map keep
+  their uids (moved), the brook route still lands at the quay and the coast road at the West Gate.
+- **The Drowned Anchor**, a rough dock tavern by the quay, its taproom a map of its own (`dock_tavern`, lit
+  *Indoors*, four stone walls, a counter, a hearth, kegs and tables) with Hask behind the counter (ale for 3 cp,
+  the harbour's rumours).
+- **People with days of their own:** Captain Isolde Varr on her deck, dock workers carrying cargo by day and
+  drinking at the Drowned Anchor in the evening, a sailor scrubbing the deck, a fisher on the pier, the harbour master
+  with his ledger, a market trader, the watch on the wall walks, guards at both gates, townsfolk, a child, a cat.
+- **The passage sold by the captain** (`scripts/harbour.rhai`): she names the fare (`passage_fare`), refuses whoever
+  can't pay it, sets the sail and casts off (`travel_by`); the voyage fades out at the quay and in at Gull Isle.
+- **New library pieces** (made in Blender by `scripts/art/props/ship_kit.py` and `town_wall_kit.py`): *Ship's hull*,
+  *Ship's mast* (states *furled* / *set*), *Gangplank*, *Town wall* (both faces), *Wall tower*, *Gatehouse*, *Wall
+  stair*; the town's buildings as building props (six town houses, warehouse, harbour office, chandlery, dock tavern,
+  shipwright, temple, inn, guild hall, villa, fisher's shack, lighthouse); the characters *Sea captain*, *Dock
+  worker* (two), *Sailor*, *Tavern keeper*. Library content.
+- **Passage sold by a person** (engine): the script functions `travel_by(world, place, vehicle)` (a journey on a
+  named vehicle: its fare is paid, refused when the party can't pay), `passage_fare(world, place)` and
+  `passage_hours(world, place)` (-1 where no passage goes), the action *Open world map*'s new *By* (a vehicle);
+  a journey by ship or boat fades out on casting off and in on arriving (`status`: ` fade=cast_off|arrive`). Script
+  API 0.41.
+
 ### The forest's ways out
 - **The wilds to the north-east, the mine in a mountain's foot** (the example's Whisperwood, *Example content*): a
   track leaves the forest path just east of the bridge and runs north to a fork with a sign (*Old mine, north.

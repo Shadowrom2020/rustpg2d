@@ -245,7 +245,8 @@ def polar(hull, c, ang):
 
 
 def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvis", "thigh", "waist", "shin", "chest"), bridge=.03, flare=.002,
-          hem_rows=1, colour=None, hem=None, open_top=True, crotch_y=None, bridge_to="Hips", folds=0, fold_amp=.05, thick=.006, ragged=0.0, lift_top=None, around=None):
+          hem_rows=1, colour=None, hem=None, open_top=True, crotch_y=None, bridge_to="Hips", folds=0, fold_amp=.05, thick=.006, ragged=0.0, lift_top=None, around=None,
+          between=1.6, hips_low=.3, fit=True, shin_share=1.0, with_legs=True, fit_above=.1, worn=None):
     """A skirt (sectors None: all round) or panels (sectors [(from, to) angles in degrees round from the front, + to the figure's left])
     as rows of points round the body's slices from y_top down to y_hem: each row the convex hull of the slice (it bridges the legs), lifted,
     smoothed, never narrower below its widest row (it hangs). Each point is weighted to the skin nearest it and, where it bridges a gap, to
@@ -339,29 +340,40 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvi
         jn = body.jnames
 
         def leg_w(side, y):
-            """Down a leg by height: the thigh above the knee, the shin below it (so a sitter's lap lies on the thighs and the hem falls
-            from the knees, rather than the whole skirt swinging up with the thighs)."""
+            """Down a leg by height: the thigh above the knee, below it the thigh still for the most part and the shin for `shin_share`
+            (a walker's skirt swings with the thighs and is not drawn back by a bent knee; the fit to the sitting clips then lets the hem
+            fall from the knees)."""
             w = np.zeros(len(jn))
             knee = body.joint(side + "Leg")[1]
-            a = float(np.clip((knee + .035 * H - y) / (.07 * H), 0, 1))
+            a = shin_share * float(np.clip((knee + .035 * H - y) / (.07 * H), 0, 1))
             w[jn.index(side + "UpLeg")] += 1 - a
             w[jn.index(side + "Leg")] += a
             return w
         for i, p in enumerate(P):
-            if p[1] < crotch:
-                # (below the crotch: between the legs as the two legs are, by how far to each side)
-                f = float(np.clip(.5 + p[0] / spread, 0, 1))
+            if p[1] < crotch and with_legs:
+                # (below the crotch: between the legs as the two legs are, by how far to each side, eased over the width between them so
+                # the cloth between the legs stretches instead of parting)
+                f = float(np.clip(.5 + p[0] / (spread * between), 0, 1))
+                f = f * f * (3 - 2 * f)
                 Wfull[i] = f * leg_w("Left", p[1]) + (1 - f) * leg_w("Right", p[1])
-                # (between the legs, above the knees, part of it stays with the hips: a sitter's skirt sags between the knees
-                # instead of rising with both thighs into a mound)
+                # (between the legs part of it stays with the hips: a walker's skirt is one tube that swings with a share of the legs'
+                # motion, a sitter's sags between the knees instead of rising with both thighs into a mound)
                 mid = 1 - abs(2 * f - 1)
                 knee_y = body.joint("LeftLeg")[1]
                 above = float(np.clip((p[1] - knee_y) / (.05 * H), 0, 1))
-                q = .55 * mid * above
+                q = mid * (hips_low + (.55 - hips_low) * above)
                 Wfull[i] *= (1 - q)
                 Wfull[i, hips] += q
                 blend = float(np.clip((crotch - p[1]) / (.06 * H), 0, 1))
                 Wfull[i] = blend * Wfull[i] + (1 - blend) * nearest_w(cand_all, p)
+                continue
+            if not with_legs and p[1] < crotch + .3 * H:
+                # (a panel hanging free behind: from the shoulder blades down more and more held by the foot of the spine alone, which
+                # stays upright: a sitter's hips tip back and the legs swing, and neither takes it along)
+                g = float(np.clip((crotch + .3 * H - p[1]) / (.25 * H), 0, 1))
+                g = g * g * (3 - 2 * g)
+                Wfull[i] = (1 - g) * nearest_w(cand_all, p)
+                Wfull[i, hips] += g
                 continue
             cand = cand_all[np.abs(body.P[cand_all, 1] - p[1]) < .05 * H]
             if not len(cand):
@@ -376,6 +388,15 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvi
             gap = np.clip((dk[0] - lift - .004) / (bridge * H / 1.75), 0, 1)
             Wfull[i] *= (1 - .85 * gap)
             Wfull[i, hips] += .85 * gap
+        if fit:
+            # (the points below the crotch weighted to the hips and legs alone: fitted to the sitting clips)
+            bi = [jn.index(x) for x in FIT_BONES]
+            region = (P[:, 1] < crotch + fit_above * H) & (Wfull[:, bi].sum(1) > .95 * Wfull.sum(1))
+            knee_r = body.joint("LeftLeg")[1]
+            radii = leg_radii(body)
+            Wfull = fit_weights(body, P, Wfull, lambda M, q0: sit_targets(body, M, q0, P, knee_r, lift * .5 + thick * H / 1.75,
+                                                                          grid=(rows, m, closed), worn=worn), region,
+                                clear=lambda M, Q: clear_legs(body, M, Q, radii, .008 * H + thick * H / 1.75))
         T = []
         for i in range(rows - 1):
             for k in range(m if closed else m - 1):
@@ -417,16 +438,300 @@ def sheet(body, y_top, y_hem, lift, sectors=None, n=28, step=None, zones=("pelvi
     return pieces
 
 
-def legs_inside(body, y_top, y_hem, k=.88):
-    """The legs under a skirt a little thinner (toward their bones), so they stay inside it."""
+# ---------------------------------------------------------------- weights fitted to poses
+# A sheet's weights below the crotch are first made by rules (the legs' share by the side, the hips' share between the legs), then fitted
+# so the sheet does in the sitting clips what cloth does: what lies over the thighs rests on them (no dome standing off the lap), what is
+# between them sags, what hangs below the knees hangs. Each point's weights over the hips and the legs' four bones are the blend whose
+# skinned places come nearest to those targets in the sitting frames and to the rules' own places in the walking frames (so a skirt still
+# swings as one tube), and not far from the rules' weights. Weights only: the engine skins as before.
+FIT_BONES = ("Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "Spine02", "Spine01")
+FIT_SITS = (("sit_straight", (0.4, 1.2, 2.4)), ("Sit_and_Drink", (0.4, 1.4, 2.6)))
+FIT_WALK = ("Walking", 6)
+FIT_WALK_W = .35         # how much the walking frames count against a sitting one
+FIT_KEEP = .012          # a weight's change from the rules costs as much as this many model units of error
+_MATS = {}
+
+
+def pose_mats(body, clip, t):
+    """The skinning matrices of `body` (its joints' order) in its own clip `clip` at `t` seconds (cached)."""
+    import meshclips as mc
+    key = (id(body.src), clip, round(t, 4), round(body.k, 6))
+    if key not in _MATS:
+        tracks = body.src.clips()[clip]
+        pose = mc.pose_at(tracks, t)
+        for d in pose.values():
+            if "translation" in d:
+                d["translation"] = np.asarray(d["translation"]) * body.k
+        sk = mc.Skel.of_body(body)
+        keep = getattr(body, "sit_knees", {}).get(clip)
+        if keep is not None:
+            pose = mc.knees_in(sk, [pose], keep)[0]
+        Wd = sk.world(pose)
+        _MATS[key] = np.array([Wd[j] @ body.ibm[k] for k, j in enumerate(body.joints)])
+    return _MATS[key]
+
+
+def skin_pts(M, P, Wfull):
+    """Points `P` skinned with full weight rows `Wfull` (n x joints) by matrices `M`."""
+    Ph = np.c_[P, np.ones(len(P))]
+    each = np.einsum("bij,nj->nbi", M[:, :3], Ph)          # (n, joints, 3)
+    return np.einsum("nb,nbi->ni", Wfull, each)
+
+
+def sit_targets(body, M, q0, P, knee_y, rest_on, sag=.45, sag_cap=.045, hang_flare=.12, grid=None, worn=None):
+    """Where cloth at the skinned places `q0` (rest places `P`) would lie in a sitting frame (matrices `M`): a point over the thighs, in
+    their top part or above it, rests on them `rest_on` above their top; one above the knees with nothing under it sags by how far it is
+    from what holds it; what hangs below the knees stays. The moves are smoothed over the sheet's `grid` (rows, columns, closed). What the
+    thighs carry is the body's legs and what is `worn` over them already ([(P, J, W)]: the outfit's shell, a tunic's skirt under a panel)."""
+    H = body.height()
+    legs = np.where(body.in_zones("thigh", "shin", "pelvis"))[0]
+    Ph = np.c_[body.P[legs], np.ones(len(legs))]
+    qb = np.zeros((len(legs), 3))
+    for c4 in range(4):
+        qb += body.W[legs, c4:c4 + 1] * np.einsum("nij,nj->ni", M[body.J[legs, c4]], Ph)[:, :3]
+    sup = qb
+    for Pw_, Jw_, Ww_ in worn or []:
+        m_ = Pw_[:, 1] < body.joint("LeftUpLeg")[1]
+        if m_.any():
+            Ph_ = np.c_[Pw_[m_], np.ones(m_.sum())]
+            q_ = np.zeros((m_.sum(), 3))
+            for c4 in range(Jw_.shape[1]):
+                q_ += Ww_[m_, c4:c4 + 1] * np.einsum("nij,nj->ni", M[Jw_[m_, c4]], Ph_)[:, :3]
+            sup = np.r_[sup, q_]
+    # the front of the cloth laid along the lap: as far from its top along the thighs as it hangs below it standing (a short skirt or a
+    # panel lies on the lap and ends there; a long one's lap the same, toward the knees fading into the rules below)
+    q0 = q0.copy()
+    hz = body.joint("Hips")[2]
+    if grid is not None and not os.environ.get("KIT_NO_DRAPE"):
+        rows, m, closed = grid
+        col = np.arange(len(q0)) % m
+        drop = np.clip(P[col, 1] - P[:, 1], 0, None)
+        jn = body.jnames
+        joint = lambda n: (M[jn.index(n)] @ np.r_[body.joint(n), 1])[:3]  # noqa: E731
+        spread = abs(body.joint("LeftUpLeg")[0] - body.joint("RightUpLeg")[0])
+        fL = np.clip(.5 + P[:, 0] / (2 * spread), 0, 1)
+        fL = fL * fL * (3 - 2 * fL)
+        dL, dR = joint("LeftLeg") - joint("LeftUpLeg"), joint("RightLeg") - joint("RightUpLeg")
+        lenL = np.linalg.norm(body.joint("LeftLeg") - body.joint("LeftUpLeg"))
+        d = mb.unit(fL[:, None] * mb.unit(dL) + (1 - fL)[:, None] * mb.unit(dR))
+        T0 = q0[col]
+        knee_at = fL[:, None] * joint("LeftLeg") + (1 - fL)[:, None] * joint("RightLeg")
+        reach = np.clip(((knee_at - T0) * d).sum(1), .2 * lenL, None)
+        along = np.minimum(drop, reach)
+        dr = T0 + d * along[:, None]
+        dr[:, 1] -= np.clip(drop - reach, 0, None)
+        ang = np.degrees(np.arctan2(np.abs(P[:, 0]), P[:, 2] - hz))
+        # (only the lap: toward the knees the rules for what falls from them take over)
+        fade = np.clip((reach - drop) / (.35 * reach), 0, 1)
+        w = (np.clip((75 - ang) / 35, 0, 1) * (drop > 0) * fade)[:, None]
+        q0 = q0 + w * (dr - q0)
+    cell = .012 * H
+    lo = np.minimum(sup.min(0), q0.min(0)) - 2 * cell
+    ix = ((sup[:, [0, 2]] - lo[[0, 2]]) / cell).astype(int)
+    dims = ix.max(0) + 3
+    ixq = np.clip(((q0[:, [0, 2]] - lo[[0, 2]]) / cell).astype(int), 0, None)
+    dims = np.maximum(dims, ixq.max(0) + 3)
+    top = np.full(dims, -np.inf)
+    np.maximum.at(top, (ix[:, 0], ix[:, 1]), sup[:, 1])
+    # (a cell's neighbours: no holes between the mesh's points)
+    t2 = top.copy()
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            t2 = np.maximum(t2, np.roll(np.roll(top, dx, 0), dz, 1))
+    top = t2
+    sup = top[ixq[:, 0], ixq[:, 1]]
+    has = np.isfinite(sup)
+    move = np.zeros_like(q0)
+    lap = P[:, 1] > knee_y
+    # (the front of the cloth, in the rest pose, rests on the thighs wherever it is; elsewhere what is in their top part or above them)
+    front = (P[:, 2] - hz) > .5 * np.abs(P[:, 0])
+    near_top = has & ((q0[:, 1] > sup - .022 * H) | front)
+    move[near_top, 1] = sup[near_top] + rest_on - q0[near_top, 1]
+    free = ~has & lap
+    if free.any():
+        cells = np.argwhere(np.isfinite(top))
+        cxz = lo[[0, 2]] + (cells + .5) * cell
+        d = np.sqrt(((q0[free][:, None, [0, 2]] - cxz[None]) ** 2).sum(2)).min(1)
+        # (less toward the knees: the cloth's edge over them is held across)
+        k = np.clip((P[free, 1] - knee_y) / (.06 * H), 0, 1)
+        move[free, 1] = -np.minimum(sag * d, sag_cap * H) * k
+    # what hangs below the knees hangs from their fronts: no further forward than the legs' front at that place across (the knees', and
+    # between them the line joining them), a little more toward the hem
+    below = P[:, 1] < knee_y
+    if below.any():
+        # (each knee's front: the front of that shin and knee; across the gap the line joining them, past them their own)
+        shin = np.where(body.in_zones("shin"))[0]
+        sh_i = np.searchsorted(legs, shin)
+        kx, kf = [], []
+        for s_ in ("Left", "Right"):
+            m_ = body.side[shin] == s_
+            pts = qb[sh_i[m_]]
+            kx.append(np.median(pts[:, 0]))
+            kf.append(pts[:, 2].max())
+        o_ = np.argsort(kx)
+        f_at = np.interp(q0[:, 0], np.array(kx)[o_], np.array(kf)[o_])
+        drop = np.clip(knee_y - P[:, 1], 0, None)
+        limit = f_at + rest_on + hang_flare * drop
+        over = below & (q0[:, 2] > limit)
+        move[over, 2] = limit[over] - q0[over, 2]
+        # (and hangs its length below them: the hem level between the knees, not drawn up where the hips hold it)
+        jn = body.jnames
+        ky_ = [(M[jn.index(s_ + "Leg")] @ np.r_[body.joint(s_ + "Leg"), 1])[1] for s_ in ("Left", "Right")]
+        y_at = np.interp(q0[:, 0], np.array(kx)[o_], np.array(ky_)[o_]) - (knee_y - P[:, 1])
+        move[below, 1] = y_at[below] - q0[below, 1]
+    if os.environ.get("KIT_FIT_DEBUG"):
+        print(f"      sit: {len(q0)} points, {has.sum()} over legs, {near_top.sum()} rest on them (move {np.abs(move[near_top, 1]).mean() if near_top.any() else 0:.3f}), {free.sum()} sag")
+    if os.environ.get("KIT_FIT_DUMP") and not os.path.exists(os.environ["KIT_FIT_DUMP"]):
+        np.savez(os.environ["KIT_FIT_DUMP"], q0=q0, move=move, qb=qb, P=P)
+    if grid is not None:
+        rows, m, closed = grid
+        mv = move.reshape(rows, m, 3)
+        for _ in range(3):
+            if closed:
+                mv = (np.roll(mv, 1, 1) + 2 * mv + np.roll(mv, -1, 1)) / 4
+            else:
+                mv[:, 1:-1] = (mv[:, :-2] + 2 * mv[:, 1:-1] + mv[:, 2:]) / 4
+            mv[1:-1] = (mv[:-2] + 2 * mv[1:-1] + mv[2:]) / 4
+        move = mv.reshape(-1, 3)
+    return q0 + move
+
+
+def leg_radii(body, bins=10):
+    """Each leg segment's (side, upper joint, lower joint) radius along it in `bins` (the farthest of its skin from its bone, rest)."""
+    out = []
     for side in ("Left", "Right"):
+        for z, a, b_ in (("thigh", "UpLeg", "Leg"), ("shin", "Leg", "Foot")):
+            m = body.in_zones(z) & (body.side == side)
+            A, B_ = body.joint(side + a), body.joint(side + b_)
+            ab = B_ - A
+            t = np.clip(((body.P[m] - A) @ ab) / (ab @ ab), 0, 1)
+            d = np.linalg.norm(body.P[m] - (A + t[:, None] * ab), axis=1)
+            r = np.zeros(bins)
+            k = np.minimum((t * bins).astype(int), bins - 1)
+            np.maximum.at(r, k, d)
+            r = np.maximum(r, np.median(r[r > 0]) * .6 if (r > 0).any() else .04)
+            out.append((side + a, side + b_, A, B_, r))
+    return out
+
+
+def clear_legs(body, M, Q, radii, margin):
+    """Points `Q` (skinned by matrices `M`) pushed out of the legs: no nearer to a leg's bone than its skin there and `margin`."""
+    jn = body.jnames
+    Q = Q.copy()
+    for a, b_, A, B_, r in radii:
+        Ap = (M[jn.index(a)] @ np.r_[A, 1])[:3]
+        Bp = (M[jn.index(b_)] @ np.r_[B_, 1])[:3]
+        ab = Bp - Ap
+        t = np.clip(((Q - Ap) @ ab) / (ab @ ab), 0, 1)
+        foot = Ap + t[:, None] * ab
+        d = Q - foot
+        dn = np.linalg.norm(d, axis=1)
+        need = r[np.minimum((t * len(r)).astype(int), len(r) - 1)] + margin
+        inside = dn < need
+        Q[inside] = foot[inside] + d[inside] / np.maximum(dn[inside], 1e-6)[:, None] * need[inside, None]
+    return Q
+
+
+def fit_weights(body, P, Wfull, targets_of, region, clear=None):
+    """Weights (full rows) of the points `region` (mask) refitted over FIT_BONES: nearest to `targets_of(M, all points skinned)` in the
+    sitting frames and to the rules' places in the walking frames."""
+    jn = body.jnames
+    bi = [jn.index(b) for b in FIT_BONES]
+    idx = np.where(region)[0]
+    if not len(idx):
+        return Wfull
+    W0 = Wfull[idx][:, bi]
+    W0 = W0 / np.maximum(W0.sum(1, keepdims=True), 1e-9)
+    rows_A, rows_b = [], []
+    frames = [(c, t, 1.0, True) for c, ts in FIT_SITS for t in ts]
+    dur = max(tr[2][-1] for tr in body.src.clips()[FIT_WALK[0]])
+    frames += [(FIT_WALK[0], dur * (k + .5) / FIT_WALK[1], FIT_WALK_W, False) for k in range(FIT_WALK[1])]
+    for clip, t, wt, sit in frames:
+        M = pose_mats(body, clip, t)
+        Ph = np.c_[P[idx], np.ones(len(idx))]
+        each = np.einsum("bij,nj->nbi", M[bi, :3], Ph)       # (n, 5, 3)
+        q0 = np.einsum("nb,nbi->ni", W0, each)
+        tgt = targets_of(M, skin_pts(M, P, Wfull))[idx] if sit else q0
+        if clear is not None:
+            tgt = clear(M, tgt)
+        s = np.sqrt(wt)
+        if os.environ.get("KIT_FIT_DEBUG") and sit:
+            wv = int(np.argmax(np.linalg.norm(tgt - q0, axis=1)))
+            print(f"      worst {clip} {t:.1f}: rest {np.round(P[idx[wv]], 3)} prior {np.round(q0[wv], 3)} target {np.round(tgt[wv], 3)} w0 {np.round(W0[wv], 2)}")
+            for b_, e_ in zip(FIT_BONES, each[wv]):
+                print(f"        {b_:10s} {np.round(e_, 3)}")
+        rows_A.append(each.transpose(0, 2, 1) * s)          # (n, 3, 5)
+        rows_b.append(tgt * s)
+    A = np.concatenate(rows_A, 1)                             # (n, 3F, 5)
+    bb = np.concatenate(rows_b, 1)                            # (n, 3F)
+    G = np.einsum("nfi,nfj->nij", A, A)
+    h = np.einsum("nfi,nf->ni", A, bb)
+    c0 = np.einsum("nf,nf->n", bb, bb)
+    mu = FIT_KEEP ** 2 * len(frames)
+    best = np.full(len(idx), np.inf)
+    bestw = W0.copy()
+    import itertools
+    nb = len(FIT_BONES)
+    for k in range(1, 5):
+        for S in itertools.combinations(range(nb), k):
+            S = list(S)
+            n = len(S)
+            K = np.zeros((len(idx), n + 1, n + 1))
+            K[:, :n, :n] = G[:, S][:, :, S] + mu * np.eye(n)
+            K[:, :n, n] = 1
+            K[:, n, :n] = 1
+            r = np.zeros((len(idx), n + 1))
+            r[:, :n] = h[:, S] + mu * W0[:, S]
+            r[:, n] = 1
+            try:
+                sol = np.linalg.solve(K, r[..., None])[..., 0]
+            except np.linalg.LinAlgError:
+                continue
+            w = np.zeros((len(idx), nb))
+            w[:, S] = sol[:, :n]
+            ok = (w >= -1e-9).all(1)
+            # the objective: |A w - b|^2 + mu |w - w0|^2
+            err = np.einsum("ni,nij,nj->n", w, G, w) - 2 * np.einsum("ni,ni->n", w, h) + c0 + mu * ((w - W0) ** 2).sum(1)
+            better = ok & (err < best)
+            best = np.where(better, err, best)
+            bestw[better] = np.clip(w[better], 0, None)
+    if os.environ.get("KIT_FIT_DEBUG"):
+        Af = np.einsum("nfi,ni->nf", A, bestw) - bb
+        A0 = np.einsum("nfi,ni->nf", A, W0) - bb
+        nf = A.shape[1] // 3
+        e1 = np.linalg.norm(Af.reshape(len(idx), nf, 3), axis=2)
+        e0 = np.linalg.norm(A0.reshape(len(idx), nf, 3), axis=2)
+        print(f"    fit {len(idx)} points: error before {e0.mean():.3f} (max {e0.max():.3f}), after {e1.mean():.3f} (max {e1.max():.3f})")
+    out = Wfull.copy()
+    out[idx] = 0
+    out[np.ix_(idx, bi)] = bestw / bestw.sum(1, keepdims=True)
+    return out
+
+
+def first_of(wid, nw):
+    """For each welded vertex, one body vertex with that weld."""
+    first = np.zeros(nw, int)
+    first[wid[::-1]] = np.arange(len(wid))[::-1]
+    return first
+
+
+def legs_inside(body, y_top, y_hem, k=.88, k_thigh=None):
+    """The legs under a skirt a little thinner (toward their bones), so they stay inside it; the thighs under a long one thinner still
+    (`k_thigh`, easing to `k` at the knee: a sitter's lap lies close over them, and they must not show through it)."""
+    H = body.height()
+    for side in ("Left", "Right"):
+        knee = body.joint(side + "Leg")[1]
         for z, (a, bname) in (("thigh", ("UpLeg", "Leg")), ("shin", ("Leg", "Foot"))):
-            m = body.in_zones(z) & (body.side == side) & (body.P[:, 1] < y_top) & (body.P[:, 1] > y_hem - .05 * body.height())
+            m = body.in_zones(z) & (body.side == side) & (body.P[:, 1] < y_top) & (body.P[:, 1] > y_hem - .05 * H)
             A, Bj = body.joint(side + a), body.joint(side + bname)
             ab = Bj - A
             t = np.clip(((body.P[m] - A) @ ab) / (ab @ ab), 0, 1)
             axis = A + t[:, None] * ab
-            body.P[m] = axis + (body.P[m] - axis) * k
+            kk = np.full(m.sum(), k)
+            if k_thigh is not None:
+                e = np.clip((body.P[m, 1] - knee) / (.06 * H), 0, 1)
+                kk = k + (k_thigh - k) * e * e * (3 - 2 * e)
+            body.P[m] = axis + (body.P[m] - axis) * kk[:, None]
 
 
 def box(centre, size, frame, vertex, body, colour):
@@ -719,7 +1024,7 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     if skirt is not None:
         side = "Left"
         y_hem = b.joint(side + "Leg")[1] + (b.joint(side + "Foot")[1] - b.joint(side + "Leg")[1]) * (boot - 1) + .02 * H
-        legs_inside(b, D.rows["crotch"] + .02 * H, y_hem)
+        legs_inside(b, D.rows["crotch"] + .02 * H, y_hem, k_thigh=.74)
     if tunic is not None:
         y_tunic = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * tunic["to"]
         legs_inside(b, D.rows["crotch"] + .02 * H, y_tunic, k=.95)
@@ -773,6 +1078,13 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
 
     # the triangles of the outfit: everything below the collar and above the cuffs
     keep = ~head_tris_of(b)
+    if skirt is not None:
+        # (the legs under a long skirt are not made, but for a stretch above the hem: no one sees them, and a sitter's lap resting close
+        # over them, or the skirt swinging behind a stepping shin, would show them through it)
+        Cb = b.P[b.T].mean(1)
+        knee = b.joint("LeftLeg")[1]
+        tz = b.tri_zone()
+        keep &= ~(np.isin(tz, [mb.ZONES.index("thigh"), mb.ZONES.index("shin")]) & (Cb[:, 1] < D.rows["crotch"] - .005 * H) & (Cb[:, 1] > y_hem + .05 * H))
     tri_idx = np.where(keep)[0]
     # vertex copies by (welded vertex, colour), on the draped surface and lifted by their colour's thickness (the largest of its
     # triangles of that colour); armour further, the upper arms and thighs a little roomier, the edges where a colour ends rolled
@@ -810,6 +1122,13 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
         under = (Pw_t[:, 1] < y_b) & (Pw_t[:, 1] > y_tunic - .02 * H)
         roll[under] = 0
         roomy[under[wid]] = 0
+    flat = np.zeros(nw, bool)
+    if skirt is not None:
+        # (the legs under a long skirt lie flat on the skin: a sitter's lap rests close over them and they must not show through it)
+        Pw_s, _, _ = weld_graph(b)
+        flat = (Pw_s[:, 1] < D.rows["crotch"] + .01 * H) & (Pw_s[:, 1] > y_hem - .03 * H) & np.isin(b.zone[first_of(wid, nw)], [mb.ZONES.index(z) for z in ("thigh", "shin")])
+        roll[flat] = 0
+        roomy[flat[wid]] = 0
     keys = {}
     Pout, Nout, Jout, Wout, src = [], [], [], [], []
     Ccopy = []
@@ -838,6 +1157,8 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
                     w_ = wid[v]
                     # (only the outer of two garments meeting rolls its edge: a belt's over the tunic, not the tunic's under it)
                     L += roomy[v] + (roll[w_] if L >= top_lift.get(w_, 0) - 1e-9 else 0)
+                    if flat[w_]:
+                        L *= .25
                     p, n_ = Q[w_] + Nq[w_] * L, Nq[w_]
                 if b.P[v, 1] < .03 * H:
                     p[1] = max(p[1], b.P[v, 1])
@@ -933,27 +1254,36 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     first = np.zeros(nw, int)
     first[wid[::-1]] = np.arange(len(wid))[::-1]
     shell_pts = Pout[:len(welds)][~np.isin(b.zone[first[welds]], arms_z)]
+    # (what a sitter's lap already carries, for the sheets laid over it)
+    worn = [(Pout[:len(welds)], np.array(Jout[:len(welds)]), np.array(Wout[:len(welds)]))]
     if tunic is not None:
         top = D.rows[table["belt"][0]] - D.belt_half() if table.get("belt") else D.rows["belt"]
         pieces += sheet(b, top + .007 * H, y_tunic, .024, colour=tunic["colour"], hem=tunic["hem"], hem_rows=0, crotch_y=D.rows["crotch"], flare=.005,
-                        folds=7, fold_amp=.035, ragged=.035 if tunic["ragged"] else 0.0, lift_top=.001, around=shell_pts)
+                        folds=7, fold_amp=.035, ragged=.035 if tunic["ragged"] else 0.0, lift_top=.001, around=shell_pts, worn=worn)
+        worn += [(pc[0], pc[2], pc[3]) for pc in pieces[1:]]
     if pauld is not None:
         for side in ("Left", "Right"):
             pieces += pauldron(b, side, shell_pts, pauld.get("kind", "leather"))
     for name, arg in extras:
         if name == "skirt":
             top = D.rows[table["belt"][0]] if table.get("belt") else D.rows["belt"]
-            pieces += sheet(b, top + .006 * H, y_hem, .02, colour=arg["colour"], hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=9, fold_amp=.05, around=shell_pts)
+            pieces += sheet(b, top + .006 * H, y_hem, .02, colour=arg["colour"], hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=9, fold_amp=.05, around=shell_pts,
+                            flare=.006, worn=worn)
         elif name == "faulds":
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .32
-            pieces += sheet(b, D.rows["belt"] - .004 * H, yk, .03, colour=F.METAL_DARK, hem=F.METAL, hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts)
+            pieces += sheet(b, D.rows["belt"] - .004 * H, yk, .03, colour=F.METAL_DARK, hem=F.METAL, hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts,
+                            worn=worn)
         elif name == "panel":
             topy = D.rows[{"chest": "chest", "clav": "clav", "belt": "belt"}[arg["top"]]]
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * arg["legs"]
             w = arg.get("width", .8) * 90 * .62
-            secs = [(-w, w)] + ([(180 - w, 180 + w)] if arg.get("back") else [])
-            pieces += sheet(b, topy, yk, .022, sectors=secs, colour=arg["colour"], hem=arg.get("trim"), hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts,
-                            folds=3, fold_amp=.03, thick=.008)
+            pieces += sheet(b, topy, yk, .022, sectors=[(-w, w)], colour=arg["colour"], hem=arg.get("trim"), hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts,
+                            folds=3, fold_amp=.03, thick=.008, fit_above=.1, worn=worn)
+            if arg.get("back"):
+                # (the back panel hangs from the back, held by the spine, not the hips (a sitter's hips tip back and would swing it out
+                # behind like a board) and not the legs (it hangs free behind them); not fitted to the sitting clips)
+                pieces += sheet(b, topy, yk, .022, sectors=[(180 - w, 180 + w)], colour=arg["colour"], hem=arg.get("trim"), hem_rows=0, crotch_y=D.rows["crotch"],
+                                around=shell_pts, folds=3, fold_amp=.03, thick=.008, bridge_to="Spine02", with_legs=False, fit=False)
             if arg.get("back") and arg["top"] == "clav":
                 pieces += yoke(b, topy, w, shell_pts, arg["colour"])
         elif name == "buttons":

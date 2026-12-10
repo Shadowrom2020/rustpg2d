@@ -81,9 +81,14 @@ WOMAN = clips_of("f")
 # where the feet are: as `sleep` it put sleepers beside the bed; without a `sleep` clip the engine lays the standing pose on the mattress.
 UNMAPPED = ("Sit_and_Drink", "Lie_Down_Hands_Spread")
 
+# How far apart a sitter's knees stay (meshclips.knees_in: the share of the knee's way out beyond its hip joint that is kept). Meshy's
+# sits spread the knees some 60 cm: a skirt or a robe can't hang from knees so far apart, and a woman in a dress sits with them together.
+SIT_KNEES_F = {"sit_straight": .1, "Sit_and_Drink": .1}
+SIT_KNEES_M = {"sit_straight": .45, "Sit_and_Drink": .45}
+
 HANDS = dict(knuckle=0.67, radius=0.155, curl=3.1, thumb=0.55, thumb_side=0.13)
 
 BODIES = {
-    "human_m": dict(source="base/human_male.glb", race="human", female=False, name="Human", stand=1.7467, height=41.0, ids=("hero", "human_m"), hands=HANDS, cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=MAN),
-    "human_f": dict(source="base/human_female.glb", race="human", female=True, name="Human (female)", stand=1.7069, height=40.0, ids=("heroine", "human_f"), hands=HANDS, cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=WOMAN),
+    "human_m": dict(source="base/human_male.glb", race="human", female=False, name="Human", stand=1.7467, height=41.0, ids=("hero", "human_m"), hands=HANDS, cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=MAN, sit_knees=SIT_KNEES_M),
+    "human_f": dict(source="base/human_female.glb", race="human", female=True, name="Human (female)", stand=1.7069, height=40.0, ids=("heroine", "human_f"), hands=HANDS, cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=WOMAN, sit_knees=SIT_KNEES_F),
 }

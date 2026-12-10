@@ -94,6 +94,7 @@ def prepare(bid):
     body.cuff = cuff_field
     body.cut(cuff_field, body.in_zones("fore", "hand"))
     grip = body.close_hands(spec["hands"])
+    body.sit_knees = dict(spec.get("sit_knees", {}))
     return body, grip
 
 
@@ -178,6 +179,9 @@ def clips(bid, body, out):
         if key not in done:
             if where == "own":
                 frames = mc.own(own[clip], body.k)
+                if clip in body.sit_knees:
+                    # (a sitter's knees drawn together: B.BODIES' `sit_knees`)
+                    frames = (frames[0], mc.knees_in(dst, frames[1], body.sit_knees[clip]))
             else:
                 frames = mc.retarget(kit_src, kit_clips[clip], dst)
             times, fr = frames

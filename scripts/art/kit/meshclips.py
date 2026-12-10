@@ -190,6 +190,44 @@ def retarget(src, src_tracks, dst, k_src=1.0, times=None):
     return times, frames
 
 
+def turn_onto(a, b):
+    """The rotation matrix turning direction `a` onto direction `b` (the shortest way)."""
+    a, b = mb.unit(np.asarray(a, float)), mb.unit(np.asarray(b, float))
+    v = np.cross(a, b)
+    c = float(np.dot(a, b))
+    if np.linalg.norm(v) < 1e-9:
+        return np.eye(3)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c)
+
+
+def knees_in(skel, frames, keep):
+    """A sitting clip with the knees drawn together: each thigh turned so its knee's distance from the middle (beyond its hip joint) is
+    `keep` of what it was, the shin keeping its turn in the world (so the foot comes in under the knee). For a body in a skirt, whose
+    cloth cannot reach across knees a hip's width and more apart."""
+    names = skel.names
+    out = []
+    for pose in frames:
+        pose = {n: dict(d) for n, d in pose.items()}
+        for side in ("Left", "Right"):
+            up, leg = names.index(side + "UpLeg"), names.index(side + "Leg")
+            Wd = skel.world(pose)
+            hip, knee = Wd[up][:3, 3], Wd[leg][:3, 3]
+            d = knee - hip
+            # (the knee's way out from the hip joint, measured from the hip joint's own side)
+            d2 = d.copy()
+            d2[0] = d[0] * keep
+            R = turn_onto(d, d2)
+            leg_world = Wd[leg][:3, :3].copy()
+            new_up = R @ Wd[up][:3, :3]
+            par = skel.parent.get(up)
+            Pw = Wd[par][:3, :3] if par is not None else np.eye(3)
+            pose.setdefault(up, {})["rotation"] = mat_quat(Pw.T @ new_up)
+            pose.setdefault(leg, {})["rotation"] = mat_quat(new_up.T @ leg_world)
+        out.append(pose)
+    return out
+
+
 def lowest_per_frame(body, skel, frames, P=None, every=1):
     """The lowest point of `body`'s mesh (rest positions `P`, its weights) in each frame (skinned as the engine does)."""
     P = body.P if P is None else P

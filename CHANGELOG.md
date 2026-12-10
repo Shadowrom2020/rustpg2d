@@ -30,6 +30,11 @@ own, both are released as 0.40.0.
 - **No line down a tree's crown:** a thin card of a 3D model seen edge-on (two of the half-cards round a pine's,
   a spruce's or an oak's axis on every tree) is no longer drawn as a faint line of squeezed texels; any model's
   faces seen nearly edge-on are left out (a closed shape loses nothing: its faces behind fill in).
+- **Trees sway in the wind:** a prop's new field *Sways in the wind* (`wind`, world pixels its top moves; 0 = still)
+  moves a 3D model gently to and fro, more the higher a point, its foot still, neighbours out of step, the shadow
+  along; a stump's own model, and everything on a map lit *Indoors*, stays still. The example's and the starter
+  library's model oaks, pines and spruces (3, the young and small ones 2.5), the starter's snowy pines and reeds (2)
+  sway; the birches, willows and the herb bush (pictures) don't.
 - **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` like the pines (216 and 188 triangles, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
 
 ### Interiors

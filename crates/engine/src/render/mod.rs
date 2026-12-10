@@ -538,7 +538,9 @@ impl Assets {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
             // In the scene: the model itself, standing where its picture would.
             if scene3d::capturing() && gl_current_material().is_none() {
-                scene3d::prop(&model, feet + off, model::facing_yaw(facing), flip, tint);
+                // (In the wind: its own model, not a state's (a felled tree's stump stands still).)
+                let wind = if *model == p.model { p.wind } else { 0.0 };
+                scene3d::prop_in_wind(&model, feet + off, model::facing_yaw(facing), flip, tint, wind);
                 return true;
             }
             // On the ground (the map's Flat layer, a flat prop): the model lying there, under

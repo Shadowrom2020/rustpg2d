@@ -1112,7 +1112,15 @@ within `EDGE_ON` (0.06) of square to the camera's direction (`Globals.camera`; n
 views, whose camera is zero). Nothing is culled in the scene, so a closed mesh's faces behind a
 grazing one fill its few pixels; the shadow passes are left as they are. Kept by
 `scene3d::tests::a_card_seen_edge_on_leaves_no_line`; the forest's frames per second were the same
-within the noise of a shared card. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
+within the noise of a shared card. **Wind** (0.41): a prop with `PropDef::wind` (world pixels its
+top sways; the model trees, snowy pines and reeds) is drawn by `prop_in_wind`; `finish` puts the
+sway, the foot's height and the model's height into the instance's `skin` (unused by still meshes;
+zero for everything else and on a map lit *Indoors*), and `vs_main` and `vs_shadow` move each point
+sideways (`swayed`) by the sway times its height's share squared, two slow waves phased by where the
+prop stands, on `Globals.time.x` (the frame's clock: a fixed step repeats it exactly in tests and
+kept pictures). A state with a model of its own (a stump) is drawn still (`Assets::draw_prop`). The
+normals, the boxes the cover and the clicks use stay the still model's: the sway is a few pixels.
+Kept by `scene3d::tests::a_prop_in_the_wind_sways_from_its_foot`. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
 with a graphics card, off on a software renderer; `RUSTPG_3D_AA`, `RUSTPG_3D_SHADOWS` and
 `RUSTPG_3D_SHADOW_SIZE` override them for a run, to compare on one machine. Outside the scene a live
 pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the
@@ -2641,8 +2649,9 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   (birches, willows, the apple, palm and dead trees, `oak_crown`)
   and three plants stay pictures, lit by the sun as cards and not from its side: the herb bush (two
   generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
-  as well as a card); dune grass lies flat. A card standing edge-on to the view draws as a sliver a pixel wide; a faint thin line down some crowns at game size remains (`padded` in `trees.py` only helps in the model sheet), open for an engine-side fix. No tree sways in the wind (pictures didn't
-  either; the scene has no wind for models). A model stands on the middle of its hitbox, a picture
+  as well as a card); dune grass lies flat. A card standing edge-on to the view no longer draws as a sliver (0.41: faces seen nearly edge-on are dropped,
+  *Faces seen edge-on*). The model trees, the snowy pines and the reeds sway in the wind (0.41, `PropDef::wind`: the
+  vertex stage of the still models' pass, `scene3d`'s `swayed`, the shadows with them); the pictures stay still. A model stands on the middle of its hitbox, a picture
   on its front edge: a placed pine stands half its hitbox's depth further back than its picture did
   (8 px for the big pine, 16 px for the small pines' tile). The wilds' load with the pine models was
   measured on the card only (ROADMAP, 0.40.0's *The weak spots that remain*).

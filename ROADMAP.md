@@ -590,7 +590,8 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'
     thin trunk stick mended; the faint line down some crowns from edge-on cards is **done** (2026-12-10,
     `feature/walls-hud-trees`, approved: any model's faces seen nearly edge-on are dropped, `scene3d::edge_on`). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
-    willows as pictures; no wind sway (none for pictures either).
+    willows as pictures. Wind sway is **done** (2026-12-10, `feature/walls-hud-trees`, approved: `PropDef::wind`, the
+    model trees, snowy pines and reeds sway in the scene's vertex stage; the pictures stay still).
   - **Speed where there is no graphics card:** software renderers run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
     buildings' textures made on the loading thread is the proposal in *Known gaps*).

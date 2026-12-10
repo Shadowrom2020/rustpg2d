@@ -100,9 +100,13 @@ PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "t
 MESHY_HEADS = ["elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
                "orc", "orc_f", "dragonborn", "dragonborn_f"]
 MESHY_NOT_OUTFITS = ("bones",)
-# The bodies made from supplied base meshes (`meshfigures.py`, `bodies.py`, 0.41: the human man and woman): the kit's figure id -> the mesh
+# The bodies made from supplied base meshes (`meshfigures.py`, `bodies.py`, 0.41: the human man and woman, then the dwarves, elves,
+# half-elves, halflings and gnomes): the kit's figure id -> the mesh
 # body. Their figures (the body, its builds by bone scales, the cast on it) and pieces come from meshfigures.py, not from the kit's heads.
-MESH_BODIES = {"hero": "human_m", "heroine": "human_f"}
+MESH_BODIES = {"hero": "human_m", "heroine": "human_f", "dwarf": "dwarf_m", "dwarf_f": "dwarf_f", "elf": "elf_m", "elf_f": "elf_f", "halfelf": "halfelf_m",
+               "halfelf_f": "halfelf_f", "halfling": "halfling_m", "halfling_f": "halfling_f", "gnome": "gnome_m", "gnome_f": "gnome_f"}
+# (a Meshy head whose race is now a mesh body is no longer built round: its pieces and outfits leave the kit)
+MESHY_HEADS = [h for h in MESHY_HEADS if h not in MESH_BODIES]
 # The tailed Meshy heads wear cloaks of their own, split for the tail (lowpoly.py `p_cloak`).
 TAILED_CLOAKS = [h for h in MESHY_HEADS if h in ("tiefling", "tiefling_f", "dragonborn", "dragonborn_f")]
 

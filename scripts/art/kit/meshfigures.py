@@ -74,7 +74,7 @@ class Palette:
 def prepare(bid):
     """The body of `bid` scaled, cut at the collar and the cuffs, its hands closed. Returns (body, grip)."""
     spec = B.BODIES[bid]
-    body = mb.Body(f"{HERE}/{spec['source']}", spec["stand"])
+    body = mb.Body(f"{HERE}/{spec['source']}", spec["stand"], spec.get("prep"))
     H = body.height()
     drop, tilt, side, flat = spec["cuts"]["collar"]
     neck = body.joint("neck")
@@ -189,6 +189,10 @@ def clips(bid, body, out):
             if grounded:
                 fr, low = mc.ground(body, dst, fr)
                 print(f"  {anim or '-':15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm")
+            if clip in spec.get("seat", ()):
+                # (a short body's chair sit: on the chairs' seat, its feet hanging: meshprep.on_seat)
+                import meshprep
+                fr = meshprep.on_seat(body, dst, fr, B.SEAT)
             done[key] = clip
             made[clip] = (times, fr)
         if anim and len(entry) > 3 and entry[3] in (B.FAST, B.LOW):
@@ -297,7 +301,7 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
     if cloak is True:
         parts.append(piece(f"{p}_cloak"))
     elif cloak:
-        parts.append(f"kit_{cloak}_medium_{'f' if spec['female'] else 'm'}")
+        parts.append(f"kit_{cloak}_{spec.get('wings', 'medium')}_{'f' if spec['female'] else 'm'}")
     tones = [list(c) for c in SKIN_TONES]
     sk = colors.get("skin", skin)
     feats = [dict(name="skin", shades=[], colors=tones, mask=st["masks"]["skin"]) | ({"default": list(F.rgb(sk))} if sk else {})]

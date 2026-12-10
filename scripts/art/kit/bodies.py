@@ -86,9 +86,49 @@ UNMAPPED = ("Sit_and_Drink", "Lie_Down_Hands_Spread")
 SIT_KNEES_F = {"sit_straight": .1, "Sit_and_Drink": .1}
 SIT_KNEES_M = {"sit_straight": .45, "Sit_and_Drink": .45}
 
+# `wings`: the kit's build whose wings a winged figure on this body wears (a sprite on the halfling woman).
+# The chairs' seat in model units (where the human's chair sit puts the seat); a short race's `seat` names the clips raised onto it.
+SEAT = 0.392
+SHORT = dict(seat=("sit_straight",), wings="small")
+
 HANDS = dict(knuckle=0.67, radius=0.155, curl=3.1, thumb=0.55, thumb_side=0.13)
+
+# What a race's file needs before it is read as a body (`meshprep.py`): the 24-bone files (elves, half-elves, halflings, gnomes) are
+# rigged under an armature scaled to centimetres and have no end bones (added there); their sneak moves forward (played in place); some
+# name the chair sit otherwise, and the halfling woman has a floor sit only (the halfling man's chair sit is moved onto her, her own
+# kept as `sit_ground`); the chair sit leans forward most of its length (its upright start is taken: `trim`); the gnome woman's file
+# has split corners (welded).
+CHAIR = {"Chair_Sit_Idle_M": "sit_straight"}
+UPRIGHT = {"sit_straight": (0.0, 1.25)}
+PREP = dict(in_place=("Sneaky_Walk",), neck_skin=True)
+HALFLING_F = dict(clips_of("f"), sit_ground=("own", "Sit_Cross_Legged", 8))
 
 BODIES = {
     "human_m": dict(source="base/human_male.glb", race="human", female=False, name="Human", stand=1.7467, height=41.0, ids=("hero", "human_m"), hands=HANDS, cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=MAN, sit_knees=SIT_KNEES_M),
     "human_f": dict(source="base/human_female.glb", race="human", female=True, name="Human (female)", stand=1.7069, height=40.0, ids=("heroine", "human_f"), hands=HANDS, cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=WOMAN, sit_knees=SIT_KNEES_F),
 }
+
+
+def race(bid, source, name, female, stand, height, ids, prep=PREP, clips=None, **more):
+    """A race's body: the human's numbers but where `more` says otherwise."""
+    d = dict(source=source, race=bid.rsplit("_", 1)[0], female=female, name=name, stand=stand, height=height, ids=ids, hands=HANDS,
+             cuts=dict(collar=(0.013, 0.22, 0.5, 0.032), cuff=0.018), skin=dict(), hair_uv=None, clips=clips or (WOMAN if female else clips_of("m")),
+             sit_knees=SIT_KNEES_F if female else SIT_KNEES_M, prep=prep)
+    d.update(more)
+    BODIES[bid] = d
+
+
+# `ears`: pointed ears on the mesh (head pieces leave them out: `meshprep.ear_test`); `beards`: a woman offered beards (the dwarves).
+# Heights as the kit's races stood beside the human (SRD: a dwarf 4 to 5 ft, a halfling about 3, a gnome 3 to 4, an elf a little under a
+# human, a half-elf a human's): `stand` in model units, `height` in world pixels (23.5 a unit, as the human's).
+race("dwarf_m", "base/dwarf_male.glb", "Dwarf", False, 1.376, 32.5, ("dwarf", "dwarf_m"), **dict(SHORT, wings="dwarf"))
+race("dwarf_f", "base/dwarf_female.glb", "Dwarf (female)", True, 1.3479, 31.5, ("dwarf_f", "dwarf_f"), beards=True, **dict(SHORT, wings="dwarf"))
+race("elf_m", "base/elf_male.glb", "Elf", False, 1.70, 40.0, ("elf", "elf_m"), ears=True)
+race("elf_f", "base/elf_female.glb", "Elf (female)", True, 1.66, 39.0, ("elf_f", "elf_f"), ears=True)
+race("halfelf_m", "base/half_elf_male.glb", "Half-elf", False, 1.7467, 41.0, ("halfelf", "halfelf_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), ears=True)
+race("halfelf_f", "base/half_elf_female.glb", "Half-elf (female)", True, 1.7069, 40.0, ("halfelf_f", "halfelf_f"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), ears=True)
+race("halfling_m", "base/halfling_male.glb", "Halfling", False, 1.1407, 27.0, ("halfling", "halfling_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), **SHORT, ears=True)
+race("halfling_f", "base/halfling_female.glb", "Halfling (female)", True, 1.1182, 26.5, ("halfling_f", "halfling_f"), clips=HALFLING_F,
+     prep=dict(PREP, borrow={"sit_straight": ("base/halfling_male.glb", "Chair_Sit_Idle_M")}, trim=UPRIGHT), **SHORT, ears=True)
+race("gnome_m", "base/gnome_male.glb", "Gnome", False, 1.22, 28.5, ("gnome", "gnome_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT, head_tris=2200), **SHORT, ears=True)
+race("gnome_f", "base/gnome_female.glb", "Gnome (female)", True, 1.20, 28.0, ("gnome_f", "gnome_f"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT, weld=True, head_tris=2200), **SHORT, ears=True)

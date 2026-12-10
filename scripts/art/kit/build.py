@@ -65,7 +65,7 @@ import lightgear  # noqa: E402
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
-           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "base/human_male.glb", "base/human_female.glb"]
+           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -558,14 +558,15 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     return defs, files
 
 
-MESH_PREFIXES = tuple(f"{b}_" for b in ("human_m", "human_f"))
+import bodies  # noqa: E402
+MESH_PREFIXES = tuple(f"{bodies.BODIES[b]['ids'][1]}_" for b in kit.MESH_BODIES.values())
 
 
 def mesh_defs(out, files, defs, mesh_at, models):
     """The figures on mesh bodies (`meshfigures.py`: the bodies, their clips, outfits, cloaks, hair, beards and headwear, seconds in
     numpy): their files into `out` and `files`, their definitions into `defs` at the places kept for them, the pieces after."""
     import meshfigures
-    state = meshfigures.build_into(out)
+    state = meshfigures.build_into(out, list(kit.MESH_BODIES.values()))
     for bid in state:
         p = meshfigures.B.BODIES[bid]["ids"][1]
         for f in sorted(os.listdir(f"{out}/models")):

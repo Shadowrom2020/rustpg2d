@@ -207,9 +207,10 @@ is rounded less, then gently).
 
 ## Figures from base meshes (0.41)
 
-The human man and woman are not the kit's own: they are the user's base meshes (`base/human_male.glb`, `base/human_female.glb`), rigged
-by Meshy with its weights and clips. The kit only dresses them. One entry per body in `bodies.py` holds every number a body needs, so the
-next race is a new entry (and its two files), not new code. `meshfigures.py` (numpy, under a minute for both) builds:
+The human man and woman, and since then the dwarves, elves, half-elves, halflings and gnomes, are not the kit's own: they are the user's
+base meshes (`base/<race>_male.glb`, `base/<race>_female.glb`), rigged by Meshy with its weights and clips. The kit only dresses them. One
+entry per body in `bodies.py` holds every number a body needs, so the next race is a new entry (and its two files), not new code.
+`meshfigures.py` (numpy, about half a minute a body) builds:
 
 - **The body file** (`human_m.glb`): the head, the neck down to the collar and the hands from the cuffs, scaled to the kit's height of that
   race and sex (`stand`), the fingers curled once into a fist round the line the engine puts a handle on (`meshbody.Body.close_hands`;
@@ -261,6 +262,36 @@ next race is a new entry (and its two files), not new code. `meshfigures.py` (nu
 
 `build.py` builds them with the rest; `build.py --mesh --out DIR` builds only them and brings the manifest up to date, `apply.py PORT --mesh
 DIR` takes them into the project an editor has open (the example, then the starter library opened as a project, both in repository mode).
+
+### The races' files (`meshprep.py`)
+
+The races' files differ from the humans' in ways `meshprep.py` mends before a body is read (`prep` of the body's entry), so the rest of the
+pipeline sees every body alike:
+
+- **Elves, half-elves, halflings, gnomes** (24 bones): the skeleton hangs under an `Armature` scaled to centimetres (its scale is folded
+  into the bones' places and the inverse binds, so the written files have no scaled node), and the end bones of the hands and toes are
+  missing (added as plain nodes along their parents, at the human's share of the mesh's reach: the fist and the shoes measure along them).
+- **The sneak** (`Sneaky_Walk`) walks forward a metre in every file but the human man's: the hips' way forward is taken out (`in_place`).
+- **The chair sit** is `Chair_Sit_Idle_M` in the half-elves', halfling man's and gnomes' files (read as `sit_straight`), and it leans
+  forward, elbows on the knees, for seven of its ten seconds: its upright first second and a quarter is the sit (`trim`). The halfling
+  woman's file has only a floor sit (`Sit_Cross_Legged`, kept as the extra animation `sit_ground`); her chair sit is the halfling man's,
+  moved onto her skeleton by bone (`borrow`).
+- **Short races sit on the chairs' seat** (`seat`: dwarves, halflings, gnomes): their chair sit is raised as a whole until the seat is at
+  the human's (`bodies.SEAT`, 39 cm in model units), so the feet hang instead of the seat sinking into the chair.
+- **The gnome woman's file** has every triangle's corners split (54,000 vertices for 18,000 triangles): welded first (`weld`). Both
+  gnomes' heads are modelled far denser than the human's (4,400 and 5,000 triangles) and are collapsed to about 2,200 (`head_tris`).
+- **Painted undershirts** (elves, half-elves, halflings) reach up to the collar's line, so a grey edge showed round the neck: the
+  picture's texels under the neck that are not skin are filled from the skin round them (`neck_skin`).
+- **Head pieces fit the head, not the height**: a race's head is larger or smaller for its height than the human's (`meshprep.head_k`,
+  crown to neck joint against the human's share), and hair, beards and headwear are sized by it (`headpieces.Head.H`).
+- **Pointed ears** (`ears`: elves, half-elves, halflings, gnomes) are found beside the skull (wider than its front half at their height,
+  at the heights where they stand out most: `meshprep.ear_test`). Hair, beards, the helmet, the hood and the hats' scalp shells leave
+  their triangles out, the rim closing round them, so the ears stand out through every headpiece; the hats' brims pass above them.
+- **Beards for women** (`beards`: the dwarf woman), and the kit's wings of the race's build for a winged figure on it (`wings`: a sprite
+  on the halfling woman wears the small build's).
+
+Heights: as the kit's races stood beside the human (dwarf 32.5 / 31.5 world pixels, halfling 27 / 26.5), the gnomes a little taller than
+the halflings (28.5 / 28), the elves a little under the human (40 / 39), the half-elves the human's (41 / 40).
 
 ### What a new race needs from its supplier
 

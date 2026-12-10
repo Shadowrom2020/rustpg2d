@@ -1,19 +1,15 @@
 //! Game packs: an exported game's files in one file, `data.pack`, next to the program (in a macOS
 //! app: its Resources), instead of a `data` folder. The game reads the index when it starts and a
-//! file from its offset when it needs it (`sys` serves them where it would read `data/…`); the web
-//! game downloads the pack whole.
+//! file from its offset when it needs it (`sys` serves them where it would read `data/…`).
 //!
 //! Layout: [`MAGIC`], the index's length (u64, little endian), the index (postcard: relative path,
 //! offset from the start of the file data, length), then the files one after another. Index and
 //! files are scrambled with a keystream that depends on the byte's position, so a text or image
 //! editor shows noise. That keeps casual eyes out; it is not protection.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::collections::BTreeMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::path::{Path, PathBuf};
 
-#[cfg(not(target_arch = "wasm32"))]
 use anyhow::bail;
 use anyhow::{Context, Result};
 
@@ -88,7 +84,7 @@ fn read_index(head: &[u8]) -> Result<(Vec<Entry>, u64)> {
     Ok((index, 16 + len))
 }
 
-/// Every file of a pack in memory (the web game, tests).
+/// Every file of a pack in memory (plugins, tests).
 pub fn read_all(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
     let (index, data_start) = read_index(bytes)?;
     index
@@ -103,14 +99,12 @@ pub fn read_all(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>> {
 }
 
 /// A pack opened from disk: its index in memory, files read from the file when asked.
-#[cfg(not(target_arch = "wasm32"))]
 pub struct Pack {
     path: PathBuf,
     files: BTreeMap<String, (u64, u64)>,
     data_start: u64,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Pack {
     /// Opens a pack and reads its index.
     pub fn open(path: &Path) -> Result<Pack> {
@@ -167,7 +161,6 @@ impl Pack {
 
 /// The files under `dir` for a pack: relative paths with `/` (sorted) and their contents. Hidden
 /// files and folders (a leading `.`) are left out.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn read_dir_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
     let mut out = Vec::new();
     for rel in dir_files(dir)? {
@@ -178,7 +171,6 @@ pub fn read_dir_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
 }
 
 /// The relative paths (with `/`, sorted) of the files under `dir`, without hidden ones.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
     fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
         for e in std::fs::read_dir(dir).with_context(|| format!("reading the folder {}", dir.display()))? {
@@ -205,7 +197,6 @@ pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
 
 /// Writes `bytes` to `path` through a temporary file beside it that is then renamed, so `path`
 /// is either the old or the new file, never half of one.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     use std::io::Write;
     let name = path.file_name().context("no file name")?.to_string_lossy();
@@ -219,7 +210,6 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 
 /// Packs the files under `dir` (see [`read_dir_files`]) into the pack file `dest` (written
 /// atomically). Returns how many files it holds.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn pack_dir(dir: &Path, dest: &Path) -> Result<usize> {
     let files = read_dir_files(dir)?;
     write_atomic(dest, &write(&files)?)?;
@@ -227,14 +217,12 @@ pub fn pack_dir(dir: &Path, dest: &Path) -> Result<usize> {
 }
 
 /// Whether a pack's path is safe to unpack: relative, `/`-separated names, no `..` or empty parts.
-#[cfg(not(target_arch = "wasm32"))]
 fn safe_path(rel: &str) -> bool {
     !rel.is_empty() && !rel.contains('\\') && !rel.contains(':') && rel.split('/').all(|p| !p.is_empty() && p != "." && p != "..")
 }
 
 /// Unpacks the pack file `pack` into the folder `dir` (created; files there are overwritten).
 /// Returns how many files it wrote.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn unpack(pack: &Path, dir: &Path) -> Result<usize> {
     let bytes = std::fs::read(pack).with_context(|| format!("reading {}", pack.display()))?;
     let files = read_all(&bytes).with_context(|| format!("reading {}", pack.display()))?;
@@ -252,7 +240,6 @@ pub fn unpack(pack: &Path, dir: &Path) -> Result<usize> {
 }
 
 /// Whether `path` is a pack file (it starts with the pack's magic).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn is_pack_file(path: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 8];

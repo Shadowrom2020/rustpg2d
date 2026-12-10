@@ -151,25 +151,24 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own, and the tests run in about three minutes), and clippy of the game for the web (`--target wasm32-unknown-unknown -p rustpg-game`) and for Windows (`--target x86_64-pc-windows-gnu -p rustpg-game`, no linking) | every PR (required) |
+| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own, and the tests run in about three minutes), and clippy of the game for Windows (`--target x86_64-pc-windows-gnu -p rustpg-game`, no linking) | every PR (required) |
 | *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint, test* built (it compiles nothing; it runs after that job, also when a test there failed): the game and the editor on a copy of the example project under Xvfb (title, a map, the clock, an old save, quick save, a map change + autosave, a fight, the editor's agent server without a window with the MCP smoke client, a game built by an agent client, the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
-| *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), the web game, Windows editor + game (MinGW-w64) | release PRs, manual runs |
+| *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), Windows editor + game (MinGW-w64) | release PRs, manual runs |
 | *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), the smoke run of the AppImage's game and editor under Xvfb (`scripts/ci/package-smoke.sh`, as on Windows and macOS below; plus the editor's home screen, the starter pack and the downloads' contents), downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
 | *Windows* | clippy and tests on `windows-latest` (MSVC) | release PRs, manual runs |
 | *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
 | *Windows package* | the Windows zip unpacked on `windows-latest`: `scripts/ci/package-smoke.sh` runs its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit; WARP (the runner has no graphics card) allowed with `RUSTPG_ALLOW_SOFTWARE=1` | release PRs, manual runs (advisory) |
 | *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then the same smoke run on its game and editor (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
-| *Web game* | the AppImage's editor exports the example for the web (Publishing page), a headless Chrome with SwiftShader's WebGL plays it from a local server with `?autoplay=` (title screen, its picture from the browser console) | release PRs, manual runs (advisory) |
 
 A pull request into `master` (a version on `develop`, or an urgent fix) therefore costs one compile-and-test job (about 8 to 14 minutes with a warm
 cache, as fast as the runner is) and the smoke run on its binaries (2 minutes more); the platform and package
 builds happen when a release branch asks to enter `master`, and with them the smoke runs of the
-packages where their players are (*Windows package*, *macOS package*, *Web game*: advisory, not in
+packages where their players are (*Windows package*, *macOS package*: advisory, not in
 the ruleset, so a runner's hiccup is seen without blocking the release; `scripts/ci/package-smoke.sh`
-runs the same checks on a developer machine: `GAME=… EDITOR=… EXAMPLE=… scripts/ci/package-smoke.sh`,
-`CHECKS=web BROWSER=…` for the web game). To try them earlier, run
+runs the same checks on a developer machine: `GAME=… EDITOR=… EXAMPLE=… scripts/ci/package-smoke.sh`).
+To try them earlier, run
 *Actions › CI › Run workflow* on the branch (all platform jobs, about 25 minutes: the release
 builds start without a cache), or *Actions ›
 Release › Run workflow* (builds the downloads as artifacts, or with *from_commit* = a release
@@ -178,7 +177,7 @@ publishes).
 
 Dependabot opens monthly grouped updates (cargo, GitHub Actions) against `master`; egui and the
 crates built on it (eframe, egui_dock, egui_kittest) come in one group pull request of their own;
-wgpu, winit and glow get only patch updates (the engine draws on egui-wgpu's device) and move
+wgpu and winit get only patch updates (the engine draws on egui-wgpu's device) and move
 with egui by hand.
 
 `cargo xtask` (crates/xtask) runs the same tasks locally: `check-version BRANCH`,
@@ -193,7 +192,6 @@ CI runs them only on pull requests into `master` (once for a version, on `develo
 ```sh
 cargo build --workspace                      # also rebuilds rustpg-game for editor play-tests
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings  # the web game
 cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows
 cargo test --workspace
 ```

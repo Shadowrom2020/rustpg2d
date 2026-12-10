@@ -207,17 +207,10 @@ impl ScriptTimes {
     }
 }
 
-/// Seconds on the real clock (the browser's in a web game).
+/// Seconds on the real clock.
 fn real_clock() -> f64 {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        gfx::web::now()
-    }
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_secs_f64()
 }
 
 /// Rhai operations a script call may take (a runaway loop stops with an error).

@@ -665,7 +665,7 @@ pub type Stamper = std::sync::Arc<dyn Fn(&str) -> Option<super::shared::Stamp> +
 ///
 /// Loaded all at once ([`Models::load`], the editor: in parallel), or on demand ([`Models::lazy`],
 /// the game): what the map needs before its first frame ([`Models::need`], side by side), the rest
-/// beside the frame (threads natively, a few milliseconds a frame on the web), and anything asked
+/// beside the frame (threads), and anything asked
 /// for before it arrived when it is asked for. Either way every question about a model gets the
 /// same answer: one not loaded yet is loaded then.
 #[derive(Default)]
@@ -1057,12 +1057,9 @@ impl Models {
         .as_ref()
     }
 
-    /// Takes what loading beside the frame finished (the web game: works the queue off for a few
-    /// milliseconds first).
+    /// Takes what loading beside the frame finished.
     fn take_arrived(&self) {
         let Some(loader) = &self.loader else { return };
-        #[cfg(target_arch = "wasm32")]
-        loader.work_for(WEB_LOADING_SECS);
         for (n, r) in loader.drain() {
             self.install(&n, r);
         }
@@ -2198,10 +2195,6 @@ fn say_slowest(times: &mut [(f64, Need)]) {
         }
     }
 }
-
-/// How long the web game works off the loading queue each frame (seconds): it has no threads.
-#[cfg(target_arch = "wasm32")]
-const WEB_LOADING_SECS: f64 = 0.004;
 
 /// A loaded model of `def` from its mesh (`fitted`: the rig template it was fitted to).
 fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitted>>) -> Loaded {

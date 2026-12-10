@@ -334,8 +334,7 @@ fn with_suffix(path: &str, n: u32) -> String {
     }
 }
 
-/// Paths inside a package must stay inside the project (the rule lives in `project.rs`, which the
-/// web game compiles too).
+/// Paths inside a package must stay inside the project (the rule lives in `project.rs`).
 pub use crate::project::safe_rel;
 
 impl Bundle {

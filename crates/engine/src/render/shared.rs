@@ -42,7 +42,6 @@ fn path_hash(path: &Path) -> u64 {
     std::hash::Hasher::finish(&h)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn forgotten(hash: u64) -> u64 {
     let map = FORGOTTEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     map.as_ref().and_then(|m| m.get(&hash).copied()).unwrap_or(0)
@@ -63,18 +62,10 @@ pub fn stamp(path: &Path) -> Option<Stamp> {
     if !enabled() {
         return None;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let m = std::fs::metadata(path).ok()?;
-        let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
-        let h = path_hash(path);
-        Some((t, m.len(), h, forgotten(h)))
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = path;
-        None
-    }
+    let m = std::fs::metadata(path).ok()?;
+    let t = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos();
+    let h = path_hash(path);
+    Some((t, m.len(), h, forgotten(h)))
 }
 
 /// Loaded things of one kind by id, each with what it was made from (`K`: its definition and its

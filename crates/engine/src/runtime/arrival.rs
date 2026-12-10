@@ -13,7 +13,6 @@
 //! skinned, their textures' mipmaps); the frames then send them to the card a few milliseconds'
 //! worth at a time. The screen stays black a little longer when that isn't done at the black point
 //! ([`ARRIVAL_WAIT`]); what still isn't done then is done there ([`Game::prepare_view`]).
-//! The web has no threads: there it all happens as the map is entered.
 
 use gfx::prelude::*;
 
@@ -36,17 +35,14 @@ const LOADING_THREADS: usize = 4;
 pub(super) struct ArrivalPrep {
     /// The map, and where the party arrives on it.
     map: String,
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     arrival: Option<super::Arrival>,
     /// The ground's atlas of a map kept in the cache, made on a thread.
-    #[cfg(not(target_arch = "wasm32"))]
     atlas: Option<std::thread::JoinHandle<render::ground::AtlasMade>>,
     /// Its water field was made (or it has none).
     water: bool,
     /// The models it needs, asked of the loader (None: not yet).
     needs: Option<Vec<Need>>,
     /// The still meshes being made on a thread, and those made, waiting for the card.
-    #[cfg(not(target_arch = "wasm32"))]
     making: Option<std::thread::JoinHandle<Vec<render::scene3d::ModelMade>>>,
     made: Vec<render::scene3d::ModelMade>,
     /// Everything asked for was made.
@@ -72,9 +68,7 @@ impl Game {
 
     /// The ground's atlas of the map ahead made on a thread, once the map is here (read or kept in
     /// the cache), when the card hasn't one for its materials.
-    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
     fn start_atlas(&self, prep: &mut ArrivalPrep) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(m) = self.cache.iter().find(|m| m.name == prep.map) {
             if !m.ground.is_empty() && self.ground_draw.wants(m, &self.project.db, self.assets.generation) {
                 let (materials, inputs) = (m.materials.clone(), render::ground::AtlasInputs::of(&self.assets, &self.project.db));
@@ -122,7 +116,6 @@ impl Game {
             }
             return;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         if prep.atlas.as_ref().is_some_and(|t| t.is_finished()) {
             if let Some(made) = prep.atlas.take().and_then(|t| t.join().ok()) {
                 self.ground_draw.adopt(made);
@@ -130,17 +123,14 @@ impl Game {
             return;
         }
         let Some(map) = self.cache.iter().find(|m| m.name == prep.map) else {
-            // (Not read beside the frame, as on the web: it is read at the black point.)
+            // (Not read beside the frame: it is read at the black point.)
             if !self.map_read.as_ref().is_some_and(|r| r.name() == prep.map) {
                 prep.done = true;
             }
             return;
         };
         // Its water field, once its atlas is on the card (a step of its own: 10 to 20 ms).
-        #[cfg(not(target_arch = "wasm32"))]
         let atlas_coming = prep.atlas.is_some();
-        #[cfg(target_arch = "wasm32")]
-        let atlas_coming = false;
         if !prep.water && !atlas_coming {
             prep.water = true;
             if self.ground_draw.prepare_water(map, &self.project.db, self.assets.generation) {
@@ -159,44 +149,38 @@ impl Game {
             prep.needs = Some(list);
             return;
         };
-        // (The web makes them as the map is entered.)
-        #[cfg(target_arch = "wasm32")]
-        let _ = needs;
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if prep.making.is_none() && prep.made.is_empty() {
-                if !self.assets.models.all_loaded(needs) {
-                    return;
-                }
-                let ts = self.ts();
-                let at = arrival_point(map, prep.arrival.as_ref(), ts, false);
-                let ids = render::scene3d::models_unprepared(self.assets.generation, &self.models_round(map, at));
-                let jobs: Vec<(String, render::model::StillJob)> = ids.into_iter().filter_map(|id| Some((id.clone(), self.assets.models.still_job(&id)?))).collect();
-                if jobs.is_empty() {
-                    // (Done once the water is too: its atlas may still be on its way.)
-                    prep.done = prep.water;
-                    return;
-                }
-                prep.making = std::thread::Builder::new()
-                    .name("rustpg-arrival".into())
-                    .spawn(move || {
-                        jobs.into_iter()
-                            .map(|(id, job)| {
-                                let (g, t) = job.make_all();
-                                (id, g, t)
-                            })
-                            .collect()
-                    })
-                    .ok();
-                if prep.making.is_none() {
-                    prep.done = true;
-                }
+        if prep.making.is_none() && prep.made.is_empty() {
+            if !self.assets.models.all_loaded(needs) {
                 return;
             }
-            if prep.making.as_ref().is_some_and(|t| t.is_finished()) {
-                prep.made = prep.making.take().and_then(|t| t.join().ok()).unwrap_or_default();
-                prep.made.reverse();
+            let ts = self.ts();
+            let at = arrival_point(map, prep.arrival.as_ref(), ts, false);
+            let ids = render::scene3d::models_unprepared(self.assets.generation, &self.models_round(map, at));
+            let jobs: Vec<(String, render::model::StillJob)> = ids.into_iter().filter_map(|id| Some((id.clone(), self.assets.models.still_job(&id)?))).collect();
+            if jobs.is_empty() {
+                // (Done once the water is too: its atlas may still be on its way.)
+                prep.done = prep.water;
+                return;
             }
+            prep.making = std::thread::Builder::new()
+                .name("rustpg-arrival".into())
+                .spawn(move || {
+                    jobs.into_iter()
+                        .map(|(id, job)| {
+                            let (g, t) = job.make_all();
+                            (id, g, t)
+                        })
+                        .collect()
+                })
+                .ok();
+            if prep.making.is_none() {
+                prep.done = true;
+            }
+            return;
+        }
+        if prep.making.as_ref().is_some_and(|t| t.is_finished()) {
+            prep.made = prep.making.take().and_then(|t| t.join().ok()).unwrap_or_default();
+            prep.made.reverse();
         }
         // A few milliseconds' worth to the card a frame.
         let t0 = crate::sys::now_secs();
@@ -205,10 +189,7 @@ impl Game {
             render::scene3d::adopt_model(&self.assets.models, self.assets.generation, m);
             prep.models += 1;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         let making = prep.making.is_some();
-        #[cfg(target_arch = "wasm32")]
-        let making = false;
         if prep.made.is_empty() && !making && prep.needs.is_some() && prep.water {
             prep.done = true;
         }
@@ -216,20 +197,16 @@ impl Game {
 
     /// At the black point: what was made ahead and isn't on the card yet goes there (a thread
     /// still making is waited for: it is nearer done than starting again).
-    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     pub(super) fn finish_arrival(&mut self) {
         let Some(mut prep) = self.arrival_prep.take() else { return };
         if !prep.done {
             crate::perf::step("map", "arrival_unready", (crate::sys::now_secs() - prep.started) * 1000.0, &format!("map={} models={} left={}", prep.map, prep.models, prep.made.len()));
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if let Some(made) = prep.atlas.take().and_then(|t| t.join().ok()) {
-                self.ground_draw.adopt(made);
-            }
-            if let Some(made) = prep.making.take().and_then(|t| t.join().ok()) {
-                prep.made.extend(made);
-            }
+        if let Some(made) = prep.atlas.take().and_then(|t| t.join().ok()) {
+            self.ground_draw.adopt(made);
+        }
+        if let Some(made) = prep.making.take().and_then(|t| t.join().ok()) {
+            prep.made.extend(made);
         }
         for m in prep.made {
             render::scene3d::adopt_model(&self.assets.models, self.assets.generation, m);
@@ -239,7 +216,6 @@ impl Game {
     /// The still models of the props and decorations of `map` round point `at` (world pixels): in
     /// a view's size round it and a view more on every side (the camera may stand off the party;
     /// a tall building or a tree stands into the view from below it).
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     fn models_round(&self, map: &Map, at: Vec2) -> Vec<String> {
         let view = render::camera_view(&self.camera());
         let near = Rect::new(at.x - view.w * 1.5, at.y - view.h * 1.5, view.w * 3.0, view.h * 3.0);

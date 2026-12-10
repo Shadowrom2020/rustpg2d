@@ -74,11 +74,10 @@ pub fn texture_entries(n: usize) -> Vec<wgpu::BindGroupLayoutEntry> {
 /// May a software renderer (llvmpipe, lavapipe, WARP) be used? Players get a message instead; tests
 /// and CI set `RUSTPG_ALLOW_SOFTWARE=1`.
 pub fn software_allowed() -> bool {
-    // (In a browser the browser chose what draws.)
-    cfg!(target_arch = "wasm32") || std::env::var("RUSTPG_ALLOW_SOFTWARE").is_ok_and(|v| v != "0" && !v.is_empty())
+    std::env::var("RUSTPG_ALLOW_SOFTWARE").is_ok_and(|v| v != "0" && !v.is_empty())
 }
 
-/// What the device must be able to do. Kept to what WebGL2 offers, so every backend qualifies.
+/// What the device must be able to do: WebGL2's downlevel limits (kept from the web game), which every backend meets.
 pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
         label: Some("gfx device"),
@@ -104,14 +103,12 @@ pub async fn adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'
 }
 
 /// A device without a window, for drawing off screen.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn headless_device() -> Result<(wgpu::Device, wgpu::Queue), Error> {
     headless_parts().map(|(_, _, device, queue)| (device, queue))
 }
 
 /// [`headless_device`] with the instance and adapter it came from (for an embedder that wants them
 /// too: the editor's tests give egui's renderer the device the engine draws with).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue), Error> {
     // One at a time: the Vulkan loader crashes (a segfault in `vkEnumerateInstanceExtensionProperties`) when several
     // threads make their first instance at once, as the tests of one binary do.

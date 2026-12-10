@@ -21,7 +21,6 @@ R(ust)PG draws with the graphics card's own interface, and so do the games you e
 | **Windows** | DirectX 12 (Windows 10 and 11 have it) or a driver with Vulkan |
 | **macOS** | Metal (every Mac that runs macOS 11 has it) |
 | **Linux** | A driver with Vulkan: Mesa 20 or newer for AMD and Intel graphics, NVIDIA's own driver |
-| **A web game** | A browser with WebGL 2 (current Firefox, Chrome, Edge and Safari) |
 
 Without one the editor and the game say so instead of starting: a computer that has only a
 software renderer gets that message too. In a virtual machine, turn on 3D acceleration. To build

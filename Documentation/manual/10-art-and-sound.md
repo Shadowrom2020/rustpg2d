@@ -215,8 +215,7 @@ one.
   by itself and the victory one when Grumbold the cave troll falls, not after every rat.
 - **Sound control in events**: *Play sound* has a **volume** (times the sound's own), a
   **pitch** (1 = as it is, 2 = an octave higher and faster, 0.5 = an octave lower) and a **pan**
-  (-1 left, 1 right); a pitched or panned sound is made once and kept (the web game plays it as
-  it is). *Play music* has a **crossfade** time: the old track fades out while the new one fades
+  (-1 left, 1 right); a pitched or panned sound is made once and kept. *Play music* has a **crossfade** time: the old track fades out while the new one fades
   in. *Play music effect* plays a fanfare once while the music ducks.
 - **The music of the starter library**, eight looping tracks composed in a note notation and
   rendered by a small synthesizer (`scripts/sounds/music/`: `cargo run --release -- OUT_DIR [ID…]`

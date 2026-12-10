@@ -1,6 +1,5 @@
-//! `RUSTPG_PERF=1` (the web game: `index.html?perf=1&autoplay=…`): what loading took, step by
-//! step, and where a frame's time goes, system by system, as `[perf]` lines on stderr (the
-//! browser's console in the web game). One fact a line in `key=value` words, so scripts grep
+//! `RUSTPG_PERF=1`: what loading took, step by step, and where a frame's time goes, system by
+//! system, as `[perf]` lines on stderr. One fact a line in `key=value` words, so scripts grep
 //! them (`scripts/perf/measure.sh`, `Documentation/manual/17-testing.md`):
 //!
 //! - `[perf] load step=NAME ms=N …`: a step of starting the game (project read, sheets,
@@ -22,7 +21,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 const UNREAD: u8 = 2;
 static STATE: AtomicU8 = AtomicU8::new(UNREAD);
 
-/// Whether the report is wanted (`RUSTPG_PERF` set and not `0`; the web game's `perf=1`).
+/// Whether the report is wanted (`RUSTPG_PERF` set and not `0`).
 pub fn on() -> bool {
     match STATE.load(Ordering::Relaxed) {
         UNREAD => {
@@ -35,14 +34,7 @@ pub fn on() -> bool {
 }
 
 fn asked() -> bool {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::env::var("RUSTPG_PERF").is_ok_and(|v| !v.is_empty() && v != "0")
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        crate::sys::web::query().split('&').any(|w| w == "perf=1")
-    }
+    std::env::var("RUSTPG_PERF").is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 /// Starts the clock the report's "since the start" counts from: the first thing a program does
@@ -61,10 +53,7 @@ pub fn say(line: &str) {
     if !on() {
         return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     eprintln!("[perf] {line}");
-    #[cfg(target_arch = "wasm32")]
-    gfx::logging::write("info", &format!("[perf] {line}"));
 }
 
 /// `[perf] SCOPE step=NAME ms=MS[ EXTRA]`.

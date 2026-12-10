@@ -23,7 +23,7 @@ starts in a precise situation (loading never fires *Map enter* triggers; what it
 default: without `abilities` the hero has 10 in each).
 
 What a script can't hear or see is still tested by hand: the sound by ear, the game on another
-platform, in a browser or on a big screen with a real graphics card. The engine's own list of such
+platform or on a big screen with a real graphics card. The engine's own list of such
 checks is `Documentation/dev/hand-tests.md` in its source, a line a check with what to look for; it
 makes a good list for a game before its release too.
 
@@ -65,7 +65,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
 | `reflections on\|off\|auto` | Switches the water's reflections (Options › Graphics › Water reflections) on or off, or back to the device's default (`water=`). *(0.41)* |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
-| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
+| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1), learn / cast a spell, call a script function. |
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
 | `encounters always\|never\|rolled` | Encounters on the way of a world map's journeys: every stretch of a route with an encounter table meets one, none ever does, or the dice decide again (with `seed N` the same each run; `road_encounters=`). *(0.38)* |
 | `attune ITEM` / `unattune ITEM` | The hero attunes to a magic item they carry (an hour passes; outside fights, at most three) / ends it; prints `[autoplay] attune ITEM: ok` or why not. *(0.31)* |
@@ -78,7 +78,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `talkto NAME` | Right-clicks the character named NAME (the rest of the command: `talkto Warden Elm`) where it stands now: the player walks there and talks (characters that wander). |
 | `status` | Prints one `[autoplay]` line with the game state (below). |
 | `shot NAME` | A PNG screenshot (play_test returns it as an image), opaque as players see the screen (a dimmed window's see-through pixels are made solid). |
-| `quit` | Ends the run (play_test appends it). The web game (`index.html?autoplay=…`) finishes the saves being written, prints `[autoplay] quit` to the browser's console, stops its loop and closes its window where the browser lets a page do that (a headless browser's only page): a script driving a browser waits for that line. |
+| `quit` | Ends the run (play_test appends it). |
 
 A fresh game starts with the title screen unless `--no-title` (play_test's default): then it
 begins on the chosen map and spawn, with the map's *Map enter* triggers and cut-scenes
@@ -293,14 +293,13 @@ functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:call
 
 ## Measuring loading and frames
 
-`RUSTPG_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
-console) makes the game say what loading took and where a frame's time goes, as lines starting
+`RUSTPG_PERF=1` makes the game say what loading took and where a frame's time goes, as lines starting
 with `[perf]`, one fact a line in `key=value` words (on the terminal's error output). Nothing is
 measured or printed without it.
 
 | Line | What it says |
 |---|---|
-| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `map_read` (the first map is read first: what it shows is loaded first), `sheets`, `materials`, `models` (the 3D models and item models the first map shows, side by side: `first=` how many it needs, `later=` how many more are loaded beside the frame while the game plays), `buildings`, `assets` (the steps before together), `sounds` (decoded beside the pictures and models: `waited_ms=` how much longer than them they took), `fonts`, `scripts`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started); the web game adds `web_pack` and `web_sounds`. The editor loads every model when it opens a project (side by side) and says `models` and `item_models` for all of them |
+| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `map_read` (the first map is read first: what it shows is loaded first), `sheets`, `materials`, `models` (the 3D models and item models the first map shows, side by side: `first=` how many it needs, `later=` how many more are loaded beside the frame while the game plays), `buildings`, `assets` (the steps before together), `sounds` (decoded beside the pictures and models: `waited_ms=` how much longer than them they took), `fonts`, `scripts`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started). The editor loads every model when it opens a project (side by side) and says `models` and `item_models` for all of them |
 | `load model id=ID ms=N` | the ten 3D models that took longest to load (of those loaded before the game started) |
 | `models needed=N loaded_now=N ms=N waiting=N` | a map is entered: how many models it shows, how many of them weren't loaded yet and were loaded now (side by side), how long that took, how many are still waiting to be loaded beside the frame |
 | `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |

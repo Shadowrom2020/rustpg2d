@@ -1,8 +1,8 @@
 # 16. Troubleshooting
 
 **The editor or the game doesn't start, or shows a message about the graphics driver.**
-R(ust)PG needs DirectX 12 or Vulkan on Windows, Vulkan on Linux and Metal on macOS (a web game:
-a browser with WebGL 2); a software renderer alone isn't enough. Update the graphics driver; in a
+R(ust)PG needs DirectX 12 or Vulkan on Windows, Vulkan on Linux and Metal on macOS; a software
+renderer alone isn't enough. Update the graphics driver; in a
 virtual machine, turn on 3D acceleration. See [Getting started](01-getting-started.md#installing).
 
 **Windows says "Windows protected your PC" / macOS says "Apple could not verify…".**
@@ -47,12 +47,8 @@ change. Open both and keep the one you want.
 **The export refuses a game runner "built from another engine".**
 In a source build, the runner for that platform is older than the editor; a game exported with it
 might not read your maps. Rebuild it with the command the message names (e.g.
-`cargo build --release --target wasm32-unknown-unknown -p rustpg-game` for the web). The release
+`cargo build --release --target x86_64-pc-windows-gnu -p rustpg-game` for Windows). The release
 downloads always ship matching runners.
-
-**A web export shows "The game could not start".**
-The lines under it name the cause. Serve the folder over HTTP (browsers don't run WebAssembly from
-`file://`), and export again with a matching web runner (above).
 
 **Enemies I placed don't come back.**
 Characters placed directly on a map stay defeated. Use an [enemy spawner](04-objects-and-zones.md#enemy-spawners)

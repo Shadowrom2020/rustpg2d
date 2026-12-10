@@ -278,7 +278,7 @@ with the tab not shown these say so and do nothing.
 - `names` the Flags and variables page: `names open flag|variable|text NAME`,
   `names rename KIND OLD NEW`; `status` adds `[names]`.
 - `publish` the Publishing page: `publish name|out VALUE`,
-  `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`, `publish check` = the
+  `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`, `publish check` = the
   pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,
   `publish icon PATH|-` (test on a scratch `out`).
 - `lang` translations on the Languages page (tab `settings:languages`): `lang add CODE`,

@@ -991,19 +991,18 @@ impl Game {
             first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
         }
         let first = first.into_list();
-        // The sounds are decoded beside the pictures and models (natively; one after the other
-        // on the web, decoded before the game starts there).
+        // The sounds are decoded beside the pictures and models.
         let (assets, audio, atlas) = std::thread::scope(|s| {
-            let sounds = (!start.silent && cfg!(not(target_arch = "wasm32"))).then(|| s.spawn(|| {
+            let sounds = (!start.silent).then(|| s.spawn(|| {
                 let t0 = crate::sys::now_secs();
                 let audio = Audio::load(&project);
                 (audio, (crate::sys::now_secs() - t0) * 1000.0)
             }));
             // The first map's ground atlas is made on a thread of its own as soon as the ground's
-            // pictures are loaded (natively; the web makes it as the map is entered).
+            // pictures are loaded.
             let mut atlas = None;
             let assets = Assets::load_for_game_with(&project, &first, &mut |a| {
-                if cfg!(not(target_arch = "wasm32")) && !map.ground.is_empty() {
+                if !map.ground.is_empty() {
                     let (materials, inputs) = (map.materials.clone(), render::ground::AtlasInputs::of(a, &project.db));
                     atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || render::ground::build_atlas(&materials, &inputs)).ok();
                 }
@@ -1313,9 +1312,8 @@ impl Game {
     }
 
     /// Starts making what drawing the game needs before its first frame, beside whatever comes
-    /// next: the 3D scene's pipelines for the player's options (`render::scene3d::prepare_pipelines`;
-    /// on the web only queued, for `gfx::scene::prepare_step` between the frames of the loading
-    /// screen). [`Game::new`] calls it; the web game earlier, while its loading screen shows.
+    /// next: the 3D scene's pipelines for the player's options (`render::scene3d::prepare_pipelines`,
+    /// on threads). [`Game::new`] calls it.
     pub fn prepare_drawing(project: &Project) {
         let s = crate::settings::Settings::load(&project.config.name);
         render::scene3d::set_choices(s.shadows, s.smoothing, s.reflections);

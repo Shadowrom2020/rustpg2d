@@ -106,8 +106,8 @@ impl Input {
         self.mouse_wheel += Vec2::new(x, y);
     }
 
-    /// A finger's news, as the mouse (a tap on a touch screen is a click: the web game in a
-    /// browser); `x`, `y` in pixels of the screen.
+    /// A finger's news, as the mouse (a tap on a touch screen is a click); `x`, `y` in pixels
+    /// of the screen.
     pub fn touch(&mut self, phase: TouchPhase, x: f32, y: f32) {
         match phase {
             TouchPhase::Started => {

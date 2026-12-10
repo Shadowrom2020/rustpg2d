@@ -16,7 +16,7 @@ pub struct Settings {
     /// window's size, [`auto_interface_scale`]; else one of [`INTERFACE_SIZES`]).
     pub interface_size: f32,
     /// The world in three dimensions: the sun's shadows (None: as the device suits, on with a
-    /// graphics card, off on a software renderer and in the web game).
+    /// graphics card, off on a software renderer).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shadows: Option<bool>,
     /// The world in three dimensions: smooth edges (4x MSAA; None: as the device suits, as
@@ -148,10 +148,6 @@ impl Settings {
 
     /// Folder of a game's settings (by the game's name).
     pub fn dir(game_name: &str) -> Option<PathBuf> {
-        // The web game: kept in the browser's storage (`sys`).
-        if cfg!(target_arch = "wasm32") {
-            return Some(PathBuf::from("settings").join(crate::release::slug(game_name)));
-        }
         if let Some(d) = std::env::var_os("RUSTPG_SETTINGS_DIR") {
             return Some(PathBuf::from(d).join(crate::release::slug(game_name)));
         }

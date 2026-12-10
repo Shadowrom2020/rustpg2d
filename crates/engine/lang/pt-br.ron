@@ -568,8 +568,6 @@
         "{} h": "{} h",
         "Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave": "Setas ou clique: escolher um lugar   {key:next_tab} ou clique: como viajar   {key:confirm}: viajar   {key:cancel}: sair",
         "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Setas / WASD ou arrastar: rolar   Roda, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: centralizar em você   {key:map} / {key:cancel}: fechar",
-        "Loading...": "Carregando...",
-        "Loading sounds...": "Carregando sons...",
         "Acrobatics": "Acrobacia",
         "Animal Handling": "Adestrar Animais",
         "Arcana": "Arcanismo",

@@ -125,7 +125,7 @@ pub struct Audio {
     /// Sound effects started since the game last asked ([`Audio::take_heard`]: its captions).
     heard: std::cell::RefCell<Vec<String>>,
     /// Pitched / panned versions of sounds (`play_with`), by `id@pitch/pan`; `None`: couldn't
-    /// be made (the web game), the sound plays as it is.
+    /// be made, the sound plays as it is.
     variants: HashMap<String, Option<Sound>>,
     /// The track fading out under a crossfade (*Play music* with a fade time): id, its gain.
     music_out: Option<(String, f32)>,
@@ -137,32 +137,6 @@ pub struct Audio {
     duck: f32,
     /// Lengths of sounds in seconds (music effects), read once.
     lengths: HashMap<String, f32>,
-}
-
-// The web game: browsers decode sounds asynchronously, so they are loaded (awaited) before the
-// game starts and `Audio::load` takes them from here.
-thread_local! {
-    static PRELOADED: std::cell::RefCell<HashMap<String, Result<Sound, String>>> = std::cell::RefCell::new(HashMap::new());
-    static PRELOADED_RAIN: std::cell::RefCell<Option<Sound>> = const { std::cell::RefCell::new(None) };
-}
-
-/// Loads the project's sounds and the rain loop ahead of [`Audio::load`], waiting for the
-/// decoder (the web game; natively sounds load instantly and this isn't needed). `progress` is
-/// called with (done, total).
-pub async fn preload(project: &Project, mut progress: impl FnMut(usize, usize)) {
-    let total = project.db.sounds.len() + 1;
-    for (k, def) in project.db.sounds.iter().enumerate() {
-        progress(k, total);
-        let res = match crate::sys::read(&project.path(&def.file)).map_err(|e| e.to_string()).and_then(|b| check_format(&b).map(|_| b)) {
-            Ok(bytes) => load_sound_from_bytes(&bytes).await.map_err(|e| e.to_string()),
-            Err(e) => Err(e),
-        };
-        PRELOADED.with(|p| p.borrow_mut().insert(def.id.clone(), res));
-    }
-    progress(total - 1, total);
-    let rain = load_sound_from_bytes(&wav_bytes(&rain_samples(), MIX_RATE)).await.ok();
-    PRELOADED_RAIN.with(|r| *r.borrow_mut() = rain);
-    progress(total, total);
 }
 
 impl Audio {
@@ -211,22 +185,12 @@ impl Audio {
                     .map_err(|e| e.to_string())
             })
         };
-        // (The web game's are decoded already.)
-        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-        let mut decoded: Vec<Option<Result<Sound, String>>> = project.db.sounds.iter().map(|def| PRELOADED.with(|p| p.borrow_mut().remove(&def.id))).collect();
-        // Decoded side by side, as many at once as there are cores (natively; the game starts them
-        // beside its pictures and models, `Game::new`).
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let todo: Vec<usize> = (0..decoded.len()).filter(|&i| decoded[i].is_none()).collect();
-            let done = crate::render::loading::run_side_by_side(&todo, crate::render::loading::threads_now(), &|&i| decode(&project.db.sounds[i]));
-            for (i, r) in todo.into_iter().zip(done) {
-                decoded[i] = Some(r);
-            }
-        }
+        // Decoded side by side, as many at once as there are cores (the game starts them beside its
+        // pictures and models, `Game::new`).
+        let todo: Vec<usize> = (0..project.db.sounds.len()).collect();
+        let decoded = crate::render::loading::run_side_by_side(&todo, crate::render::loading::threads_now(), &|&i| decode(&project.db.sounds[i]));
         for (def, res) in project.db.sounds.iter().zip(decoded) {
             let path = project.path(&def.file);
-            let res = res.unwrap_or_else(|| decode(def));
             match res {
                 Ok(s) => {
                     // (The part its loops repeat: the stretched gapless loop takes it too.)
@@ -243,8 +207,6 @@ impl Audio {
         let files: HashMap<String, PathBuf> = project.db.sounds.iter().filter(|d| sounds.contains_key(&d.id)).map(|d| (d.id.clone(), project.path(&d.file))).collect();
         let enabled = std::env::var_os("RUSTPG_MUTE").is_none();
         let prepared = Prepared::default();
-        // (No threads in the web game, and the browser's audio loops without a gap anyway.)
-        #[cfg(not(target_arch = "wasm32"))]
         if enabled {
             // Long files are likely music: make their loops in the background.
             let long: Vec<(String, PathBuf)> = files.iter().filter(|(_, p)| likely_music(p)).map(|(id, p)| (id.clone(), p.clone())).collect();
@@ -289,10 +251,6 @@ impl Audio {
 
     /// The gapless loop of a sound, made (or taken from the background thread) on first use.
     fn gapless(&mut self, id: &str) -> &Loop {
-        if cfg!(target_arch = "wasm32") {
-            // The browser loops a sound seamlessly (an AudioBufferSourceNode with `loop`).
-            self.loops.entry(id.to_string()).or_insert(Loop::Whole);
-        }
         if !self.loops.contains_key(id) {
             let ready = self.prepared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(id);
             let wav = match ready {
@@ -428,8 +386,7 @@ impl Audio {
 
     /// Plays a sound effect once at `volume` (times its own), `pitch` (1 = as it is, 2 = an
     /// octave higher and twice as fast) and `pan` (-1 left .. 1 right). Pitched or panned
-    /// versions are made once and kept; where they can't be made (the web game) the sound plays
-    /// as it is.
+    /// versions are made once and kept; where they can't be made the sound plays as it is.
     pub fn play_with(&mut self, id: &str, volume: f32, pitch: f32, pan: f32) {
         let (pitch, pan) = ((pitch.clamp(0.25, 4.0) * 100.0).round() / 100.0, (pan.clamp(-1.0, 1.0) * 20.0).round() / 20.0);
         if (pitch - 1.0).abs() < 0.001 && pan.abs() < 0.001 {
@@ -768,9 +725,6 @@ impl Audio {
             return;
         }
         if self.rain.is_none() {
-            self.rain = PRELOADED_RAIN.with(|r| r.borrow_mut().take());
-        }
-        if self.rain.is_none() {
             let bytes = wav_bytes(&rain_samples(), MIX_RATE);
             self.rain = poll_now(load_sound_from_bytes(&bytes)).and_then(|r| r.ok());
         }
@@ -907,7 +861,6 @@ impl Pcm {
 
 /// Whether a sound file is long enough to be music (prepared in the background at load):
 /// Ogg Vorbis over 64 KiB (several seconds), WAV over 1 MiB (about six seconds of stereo).
-#[cfg(not(target_arch = "wasm32"))]
 fn likely_music(path: &std::path::Path) -> bool {
     let len = std::fs::metadata(path).map_or(0, |m| m.len());
     match path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
@@ -935,7 +888,7 @@ pub fn decode(bytes: &[u8]) -> Result<Pcm, String> {
     while at + 8 <= bytes.len() {
         let id = &bytes[at..at + 4];
         let len = u32::from_le_bytes(bytes[at + 4..at + 8].try_into().unwrap()) as usize;
-        // (Checked: a corrupt length must not overflow on 32-bit targets like the web.)
+        // (Checked: a corrupt length must not overflow on 32-bit targets.)
         let Some(end) = at.checked_add(8).and_then(|s| s.checked_add(len)) else { break };
         let body = &bytes[at + 8..end.min(bytes.len())];
         match id {

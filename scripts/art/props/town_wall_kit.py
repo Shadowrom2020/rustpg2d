@@ -14,7 +14,8 @@ Units: world pixels (a tile 32). Each piece's origin is the middle of its footpr
 
 - The wall: 4 tiles long, 3 tiles thick (128 x 96), its wall walk 64 px up between a battlemented parapet on the
   outer side (merlons to 88) and a low one on the inner side (72). Its prop is walked on (`walk_on` Flat 64) and not
-  solid: the map makes the outer and inner rows of tiles solid, so the middle row is the wall walk. Placed mirrored
+  solid; its footprint is the wall walk alone (128 x 32, the middle row: the model reaches a tile past it on either
+  side), and the map makes the outer and inner rows of tiles solid. Placed mirrored
   (`flip`) it runs north to south, its battlements to the west; `town_wall_back` mirrored has them to the east.
 - The tower: 4 x 4 tiles, 136 px high with battlements, a band of string course, arrow slits.
 - The gatehouse: 8 tiles long and 4 thick (256 x 128): two towers 3 tiles wide and between them a way through 2 tiles

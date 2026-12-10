@@ -912,6 +912,9 @@ pub fn coarse(gw: u32, gh: u32) -> Option<u32> {
     (side > COARSE).then(|| side.div_ceil(COARSE))
 }
 
+/// Seconds a detailed field's banks take to show after a coarse one ([`Field::detail_from`]).
+pub const DETAIL_FADE: f64 = 0.6;
+
 /// A map's water field on the card ([`Field::upload`]) and what the frame asks of it.
 pub struct Field {
     pub texture: Texture2D,
@@ -921,6 +924,11 @@ pub struct Field {
     pub size: Vec2,
     /// The texture's pages a row, and the row its pages start at (the table's rows above them).
     pub layout: Vec2,
+    /// When its banks start to show (seconds, `get_time`; fully [`DETAIL_FADE`] later): the depth
+    /// near them, the shallows and the foam. A coarse field drawn while the detailed one is made shows
+    /// none (its banks are up to a texel of 64 px off: stepped shallows, foam in the water), its water
+    /// as deep everywhere; the detailed one after it fades them in; any other shows them at once.
+    pub detail_from: f64,
     /// By block: its place among `wet` ([`NONE`]: no water in it); the water's texels of each such
     /// block (a row's bits a number); blocks across.
     wet_of: Vec<u32>,
@@ -941,6 +949,7 @@ impl Field {
             wet_of: made.wet_of.clone(),
             wet: made.wet.clone(),
             bw: made.bw,
+            detail_from: f64::NEG_INFINITY,
         }
     }
 
@@ -1104,7 +1113,9 @@ pub fn globals(pass: Pass, hour: f32, outdoor: bool, rain: f32, field: Option<&F
         glint = 0.0;
         lift = 0.0;
     }
-    let (px, size, layout, there) = field.map_or((8.0, Vec2::ONE, Vec2::ONE, 0.0), |f| (f.px, f.size, f.layout, 1.0));
+    // (`there`: 0 without a field, else 1 and how much of its banks show: 1 to 2.)
+    let detail = |f: &Field| ((get_time() - f.detail_from) / DETAIL_FADE).clamp(0.0, 1.0) as f32;
+    let (px, size, layout, there) = field.map_or((8.0, Vec2::ONE, Vec2::ONE, 0.0), |f| (f.px, f.size, f.layout, 1.0 + detail(f)));
     let wind = vec2(0.82, 0.57).normalize();
     [
         [pass as u8 as f32, rain, px, there],
@@ -1301,8 +1312,11 @@ fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     let t = u._Time.x;
     let look = water_look(v);
     let f = field_at(world);
-    let d = select(40.0, max(f.x, 0.0), field_there());
-    let dob = select(40.0, f.y, field_there());
+    // (How much of the field's banks show: none on a coarse field drawn while the detailed one is
+    // made, whose banks are up to a texel of 64 px off, then fading in: `Field::detail_from`.)
+    let detail = clamp(g.water[0].w - 1.0, 0.0, 1.0);
+    let d = select(40.0, mix(40.0, max(f.x, 0.0), detail), field_there());
+    let dob = select(40.0, mix(40.0, f.y, detail), field_there());
     let s = water_slope(world, fw, look[2].w, d, f.z);
     let n = normalize(vec3<f32>(-s.x * 0.2, 1.0, -s.y * 0.2));
     // Depth: clear and showing its bed at the bank, darker further out.
@@ -1352,7 +1366,7 @@ fn water_surface(v: f32, world: vec2<f32>, fw: f32) -> vec4<f32> {
     let edge = 1.0 - smoothstep(0.0, 7.0, dob + (s.z - 0.5) * 6.0);
     var foam = edge * smoothstep(0.35, 0.8, s.z + edge * 0.35) * mix(1.0, 0.6, step(0.5, d - dob));
     foam += s.w * smoothstep(0.8, 0.97, s.z) * 0.25;
-    foam = clamp(foam, 0.0, 1.0) * look[0].x;
+    foam = clamp(foam, 0.0, 1.0) * look[0].x * detail;
     // (By night and at dusk the water is lifted a little: a pond still reads as water under the
     // light map.)
     let lift = 1.0 + g.water[4].y;

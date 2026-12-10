@@ -1050,16 +1050,22 @@ is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a
 `MaterialDef.water`) is drawn by depth instead of by its picture. A field of the map's water (a
 texel a ground cell, 8 px, on every map, since 0.41) is made on a thread beside the frames
 (`GroundRenderer::water_field`, keyed by the chunks' revisions and the decorations' places; the
-arrival starts it during the fade-out, `Game::prepare_drawing` waits for it with the rest, the game's
-first map is waited for before the first frame). It is kept by blocks of 16 x 16 texels: only the
+arrival starts it during the fade-out, `Game::prepare_drawing` waits until something of it can be
+drawn, `GroundRenderer::water_drawable`; the game's first map and the pictures of a map wait for the
+detailed one). It is kept by blocks of 16 x 16 texels: only the
 blocks with water or a deck and a ring of eight round them hold numbers, each on a page of 18 x 18
 (a texel of its neighbours round it, so the card's filtering at a block's edge reads what one texture
 over the whole map would), the dry ones share page 0; a table at the texture's corner (a texel a
 block) says where each block's page lies, and the shader looks it up (`field_page`). The numbers are
 the same as one texture over the whole map would hold (a test compares them texel by texel), at most
 48 MB (else a texel for 2, 4… cells; the Wilds take 34 MB, the harbour 0.6). On a map larger than 512
-cells a side a coarse field (8 cells a texel, 30 ms) comes first and the fine one replaces it when it
-is done (0.6 to 1 s on the Wilds); meanwhile the last field of the same map stays. When only the
+cells a side a coarse field (8 cells a texel, 30 ms) comes first: the arrival shows the map with it,
+and the detailed one replaces it when it is done (0.6 to 0.8 s on the Wilds). The coarse field's
+banks are up to a texel of 64 px off (stepped shallows, foam out in the water), so it is drawn as
+water of one depth with no foam (its flow, material and bed kept), and the detailed one's depth near
+the banks, shallows and foam fade in over 0.6 s from that (`Field::detail_from`, carried in the
+globals' field flag). The two fields are never blended as pictures: that would bind both, and the
+scene's eight texture slots are all used. Meanwhile the last field of the same map stays. When only the
 decorations change (the editor's map edits; in the game they don't change), the field keeps its
 numbers and only the blocks within reach of what moved are made again on the thread
 (`Made::restand`; a test: mended equals made anew), then their pages alone go to the card. The

@@ -774,6 +774,7 @@ impl Workspace {
     /// middle of the south wall instead of the doorway ("" = the doorway; [`NO_DOOR`] = the wall
     /// closed), and window `window` (a prop that hangs on walls; "" = none) on the north and west
     /// walls where they face outside (no room beyond them): one in every three pieces.
+    #[allow(clippy::too_many_arguments)]
     pub fn build_room_with(&mut self, r: Rect, wall: &str, floor: &str, all_sides: bool, roof: Option<(&str, RoofKind)>, door: &str, window: &str) -> Result<String, String> {
         let ts = self.ts();
         let wall_def = if wall.is_empty() { None } else { Some(self.wall_prop(wall)?) };
@@ -1507,7 +1508,7 @@ impl Workspace {
         if !crate::rename::valid_name(&new_name) {
             return Err("map names use letters, digits, '_' and '-'".into());
         }
-        if self.maps.iter().any(|m| *m == new_name) {
+        if self.maps.contains(&new_name) {
             return Err(format!("a map named \"{new_name}\" exists"));
         }
         // (Going down, the stair up there rises north of the tile, or south where the outline

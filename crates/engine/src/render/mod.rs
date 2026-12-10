@@ -128,14 +128,14 @@ pub struct Assets {
     pub sheets: HashMap<String, SheetTex>,
     /// Ground materials' textures (CPU images: the ground renderer packs them into an atlas)
     /// and their average colours (overviews).
-    pub materials: HashMap<String, Image>,
+    pub materials: HashMap<String, std::sync::Arc<Image>>,
     pub material_colors: HashMap<String, Color>,
     /// Animation frames of each material's texture (side by side; 1 = still): pictures of a
     /// material show the first.
     pub material_frames: HashMap<String, u32>,
     /// The materials' second textures and detail pictures ([`crate::ground::MaterialDef::second_texture`],
     /// `detail`), by their files (the ground renderer packs them into its atlas too).
-    pub ground_pictures: HashMap<String, Image>,
+    pub ground_pictures: HashMap<String, std::sync::Arc<Image>>,
     /// Changes with every load (renderers rebuild what they made from the images).
     pub generation: u64,
     pub errors: Vec<String>,
@@ -259,35 +259,30 @@ impl Assets {
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
     /// side on the cores). Needs a graphics context on this thread (textures are made here).
     pub fn load(project: &Project) -> Assets {
-        Assets::load_with(project, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))))
+        Assets::load_with(project, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))), &mut |_| {})
     }
 
     /// [`Assets::load`] for the game: 3D models on demand ([`model::Models::lazy`]), what `first`
     /// names (the first map's needs) before the game starts, the rest beside the frame.
     pub fn load_for_game(project: &Project, first: &[model::Need]) -> Assets {
+        Self::load_for_game_with(project, first, &mut |_| {})
+    }
+
+    /// [`Assets::load_for_game`], `materials_loaded` called as soon as the ground's pictures are
+    /// (before the sprite sheets and the models: the first map's ground atlas is made beside them).
+    pub fn load_for_game_with(project: &Project, first: &[model::Need], materials_loaded: &mut dyn FnMut(&Assets)) -> Assets {
         let root = project.root.clone();
         let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
         let root = project.root.clone();
         let stamp: model::Stamper = std::sync::Arc::new(move |rel: &str| shared::stamp(&root.join(rel)));
-        Assets::load_with(project, || model::Models::lazy(&project.db, read, stamp, first))
+        Assets::load_with(project, || model::Models::lazy(&project.db, read, stamp, first), materials_loaded)
     }
 
-    fn load_with(project: &Project, models: impl FnOnce() -> model::Models) -> Assets {
+    fn load_with(project: &Project, models: impl FnOnce() -> model::Models, materials_loaded: &mut dyn FnMut(&Assets)) -> Assets {
         let ts = crate::project::TILE_SIZE as f32;
         let mut errors = Vec::new();
-        let mut sheets = HashMap::new();
         let mut watch = crate::perf::Watch::start();
-        // The pictures decoded side by side (those another owner in this process has taken), the
-        // textures made here.
         let threads = loading::threads_now();
-        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
-            Some(p) => Ok(p),
-            None => Err(decode_image(project, &def.image)),
-        });
-        for (def, d) in project.db.sheets.iter().zip(decoded) {
-            sheets.insert(def.id.clone(), sheet_from(project, def, d, &mut errors));
-        }
-        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
@@ -303,7 +298,7 @@ impl Assets {
             errors.extend(errs);
             material_colors.insert(def.id.clone(), color);
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
-            materials.insert(def.id.clone(), image);
+            materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
         // Their second textures and detail pictures, each file once.
         let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
@@ -314,16 +309,28 @@ impl Assets {
         let mut ground_pictures = HashMap::new();
         for (file, (image, errs)) in extra_files.into_iter().zip(decoded) {
             errors.extend(errs);
-            ground_pictures.insert(file, image);
+            ground_pictures.insert(file, std::sync::Arc::new(image));
         }
         watch.step("load", "materials", &format!("n={}", materials.len()));
+        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() };
+        materials_loaded(&assets);
+        // The pictures decoded side by side (those another owner in this process has taken), the
+        // textures made here.
+        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
+            Some(p) => Ok(p),
+            None => Err(decode_image(project, &def.image)),
+        });
+        for (def, d) in project.db.sheets.iter().zip(decoded) {
+            assets.sheets.insert(def.id.clone(), sheet_from(project, def, d, &mut errors));
+        }
+        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         for e in &errors {
             eprintln!("[assets] {e}");
         }
-        let generation = next_generation();
-        let models = models();
-        errors.extend(models.errors.iter().cloned());
-        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, ground_pictures, generation, errors, models, lit_sheets: Default::default() }
+        assets.models = models();
+        errors.extend(assets.models.errors.iter().cloned());
+        assets.errors = errors;
+        assets
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -349,11 +356,11 @@ impl Assets {
             let (fw, fh) = def.frame_size(image.width as u32, image.height as u32);
             self.material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
             self.material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
-            self.materials.insert(def.id.clone(), image);
+            self.materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
         for file in [&def.second_texture, &def.detail].into_iter().filter(|f| !f.is_empty()) {
             let image = load_image(project, file, &mut errors);
-            self.ground_pictures.insert(file.clone(), image);
+            self.ground_pictures.insert(file.clone(), std::sync::Arc::new(image));
         }
         self.generation = next_generation();
         for e in &errors {

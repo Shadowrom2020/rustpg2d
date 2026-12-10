@@ -2999,4 +2999,18 @@
         frame_h: 599,
         scale: 2,
     ),
+    (
+        id: "table_candles_picture",
+        image: "sprites/prop_pictures/table_candles.png",
+        frame_w: 16,
+        frame_h: 56,
+        scale: 2,
+    ),
+    (
+        id: "table_candles_three_picture",
+        image: "sprites/prop_pictures/table_candles_three.png",
+        frame_w: 28,
+        frame_h: 57,
+        scale: 2,
+    ),
 ]

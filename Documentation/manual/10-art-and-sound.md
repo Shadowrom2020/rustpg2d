@@ -116,7 +116,8 @@ glows in its own colours at full brightness; `--mask` writes a picture of what
 it marked, to look at first). Import keeps the emissive texture (made smaller like the colour
 texture); the AI agents' `model_info` says whether a model glows. In the starter library the lit
 states glow: street lamp, brazier, candelabrum, dungeon and wall torch, wall lantern, candle ledge,
-campfire, bread oven, forge, hearth and fireplace (lit), the crystals, the glowing mushrooms, the
+the candles on a table (their flames' colour given an `emissiveFactor`: a model of plain colours glows by
+its materials' factors), campfire, bread oven, forge, hearth and fireplace (lit), the crystals, the glowing mushrooms, the
 moonpetal, the glowing shrine and the stained-glass window (brightest by day, faint at night); what is
 out or off does not.
 

@@ -51,3 +51,8 @@ and write the starter history.
   as a crossed card. It writes `report.json` with each model's height for its model definition (named
   after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). The oaks (`big_oak*`, `oak_tree*`, `autumn_oak`,
   and their stumps) are built the same way, their crown as clumps of leaves cut from the painted crown; the dead oak stays a picture.
+- `python3 scripts/art/props/table_candles.py OUT_DIR`: the 3D models of *Candles on a table* and *Three candles
+  on a table* (`table_candles_3d.glb`, `table_candles_three_3d.glb`), the figure kit's candle laid out as
+  `scripts/art/kit/wares.py` lays out a ware, raised to the tavern table's top (18 px), the flames' material given
+  an `emissiveFactor` (the wax a faint one); it prints the model definitions (height 32, stand 64, as the
+  wares'). Needs numpy.

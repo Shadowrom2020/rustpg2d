@@ -777,10 +777,14 @@ struct Bounds {
 
 impl Bounds {
     fn of(m: &model::StillMesh) -> Option<Bounds> {
-        let mut it = m.vertices.iter().map(|v| v.position);
+        Self::of_vertices(&m.vertices, m.scale, m.yaw)
+    }
+
+    fn of_vertices(vertices: &[Vertex], scale: f32, yaw: f32) -> Option<Bounds> {
+        let mut it = vertices.iter().map(|v| v.position);
         let first = it.next()?;
         let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
-        Some(Bounds { lo, hi, scale: m.scale, yaw: m.yaw })
+        Some(Bounds { lo, hi, scale, yaw })
     }
 
     /// Its eight corners where model matrix `m` puts them.
@@ -822,13 +826,101 @@ fn shape_of(models: &model::Models, generation: u64, id: &str) -> Option<Rc<Shap
         }
         c.1.entry(id.to_string())
             .or_insert_with(|| {
-                let m = models.still_mesh(id)?;
-                let bounds = Bounds::of(&m)?;
-                let triangles = m.indices.as_chunks::<3>().0.iter().copied().filter(|t| t.iter().all(|&i| (i as usize) < m.vertices.len())).collect();
-                Some(Rc::new(Shape { bounds, positions: m.vertices.iter().map(|v| v.position).collect(), triangles }))
+                let _t = crate::perf::span("model_shape");
+                Shape::of(&models.still_job(id)?.make()).map(Rc::new)
             })
             .clone()
     })
+}
+
+impl Shape {
+    fn of(g: &model::StillGeometry) -> Option<Shape> {
+        let bounds = Bounds::of_vertices(&g.vertices, g.scale, g.yaw)?;
+        let triangles = g.indices.as_chunks::<3>().0.iter().copied().filter(|t| t.iter().all(|&i| (i as usize) < g.vertices.len())).collect();
+        Some(Shape { bounds, positions: g.vertices.iter().map(|v| v.position).collect(), triangles })
+    }
+}
+
+/// Models whose still meshes aren't made for the scene yet (shapes for the see-through cover,
+/// meshes on the card), of `ids`: what [`prepare_models`] makes.
+pub fn models_unprepared(generation: u64, ids: &[String]) -> Vec<String> {
+    let drawing = gfx::ready();
+    SHAPES.with(|c| {
+        let c = c.borrow();
+        STATE.with(|st| {
+            let st = st.borrow();
+            let meshed = |id: &String| st.as_ref().is_some_and(|st| st.generation == generation && st.meshes.contains_key(id));
+            ids.iter().filter(|id| !(c.0 == generation && c.1.contains_key(*id)) || (drawing && !meshed(id))).cloned().collect()
+        })
+    })
+}
+
+/// What [`prepare_models`] makes of one model on a thread: its id, still geometry and texture
+/// made ready (see [`model::StillJob::make_all`]).
+pub type ModelMade = (String, model::StillGeometry, Option<model::StillTexture>);
+
+/// Makes ahead what the first frame that draws models `ids` would make (a map being entered,
+/// behind its fade): their shapes for the see-through cover ([`model_cover`]) and, with drawing
+/// set up, their meshes and textures on the graphics card. The CPU work (the models posed and
+/// skinned, their textures' mipmaps) is done side by side on threads; only the uploads here.
+/// Those made already are left.
+pub fn prepare_models(models: &model::Models, generation: u64, ids: &[String]) {
+    let _t = crate::perf::span("prepare_models");
+    let jobs: Vec<(String, model::StillJob)> = models_unprepared(generation, ids).into_iter().filter_map(|id| Some((id.clone(), models.still_job(&id)?))).collect();
+    let made: Vec<ModelMade> = super::loading::run_side_by_side(&jobs, super::loading::threads_now(), &|(id, job)| {
+        let (g, t) = job.make_all();
+        (id.clone(), g, t)
+    });
+    for m in made {
+        adopt_model(models, generation, m);
+    }
+}
+
+/// Takes in one model made ahead ([`ModelMade`]: on a thread beside the frame): its shape, and
+/// with drawing set up its mesh and texture sent to the card.
+pub fn adopt_model(models: &model::Models, generation: u64, (id, g, texture): ModelMade) {
+    SHAPES.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.0 != generation {
+            *c = (generation, HashMap::new());
+        }
+        c.1.entry(id.clone()).or_insert_with(|| Shape::of(&g).map(Rc::new));
+    });
+    if !gfx::ready() {
+        return;
+    }
+    STATE.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.is_none() {
+            *s = State::new();
+        }
+        let Some(st) = s.as_mut() else { return };
+        if st.generation != generation {
+            st.meshes.clear();
+            st.boxes.clear();
+            st.figure_meshes.clear();
+            st.generation = generation;
+        }
+        if let std::collections::hash_map::Entry::Vacant(slot) = st.meshes.entry(id) {
+            let m = model::StillMesh { texture: models.adopt_still_texture(slot.key(), texture), vertices: g.vertices, indices: g.indices, scale: g.scale, yaw: g.yaw, grounded: g.grounded, parts: g.parts };
+            slot.insert(Entry::of(m).map(Rc::new));
+        }
+    });
+}
+
+/// Makes the scene's pipelines ahead (`gfx::scene::prepare`: on threads beside the loading
+/// natively, a few a frame of the loading screen on the web): those of the smoothing chosen now
+/// and the one-sample ones (the shadow map, the water's reflections, figures drawn as pictures).
+/// Nothing without drawing set up.
+pub fn prepare_pipelines() {
+    if !gfx::ready() {
+        return;
+    }
+    let n = options().smoothing.samples();
+    let samples: Vec<u32> = if n == 1 { vec![1] } else { vec![n, 1] };
+    if let Err(e) = gfx::scene::prepare(SHADER, &samples) {
+        eprintln!("[3d] the scene's shader: {e}");
+    }
 }
 
 /// What 3D model `id` standing at `origin` (turned `yaw`, mirrored when `flip`) covers as the
@@ -1031,6 +1123,24 @@ struct Entry {
     parts: Vec<(std::ops::Range<u32>, Bounds)>,
 }
 
+impl Entry {
+    /// A still mesh sent to the graphics card.
+    fn of(m: model::StillMesh) -> Option<Entry> {
+        let bounds = Bounds::of(&m)?;
+        let parts = m
+            .parts
+            .iter()
+            .map(|r| {
+                let mut it = m.indices.get(r.start as usize..r.end as usize).unwrap_or(&[]).iter().map(|&i| m.vertices[i as usize].position);
+                let first = it.next().unwrap_or(Vec3::ZERO);
+                let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
+                (r.clone(), Bounds { lo, hi, ..bounds })
+            })
+            .collect();
+        Some(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded, parts })
+    }
+}
+
 /// What lives from frame to frame: the pass, the meshes made so far.
 struct State {
     scene: Scene,
@@ -1192,19 +1302,8 @@ impl State {
         self.meshes
             .entry(id.to_string())
             .or_insert_with(|| {
-                let m = models.still_mesh(id)?;
-                let bounds = Bounds::of(&m)?;
-                let parts = m
-                    .parts
-                    .iter()
-                    .map(|r| {
-                        let mut it = m.indices.get(r.start as usize..r.end as usize).unwrap_or(&[]).iter().map(|&i| m.vertices[i as usize].position);
-                        let first = it.next().unwrap_or(Vec3::ZERO);
-                        let (lo, hi) = it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p)));
-                        (r.clone(), Bounds { lo, hi, ..bounds })
-                    })
-                    .collect();
-                Some(Rc::new(Entry { mesh: Rc::new(SceneMesh::new(&m.vertices, &m.indices)), triangles: m.indices.len() as u64 / 3, texture: m.texture, bounds, grounded: m.grounded, parts }))
+                let _t = crate::perf::span("scene_mesh");
+                Entry::of(models.still_mesh(id)?).map(Rc::new)
             })
             .clone()
     }
@@ -3419,8 +3518,8 @@ mod tests {
         map.ground.fill(1);
         map.ground.paint_rect((160.0, 0.0), (255.0, 255.0), 2);
         let mut assets = super::super::Assets::empty(32.0);
-        assets.materials.insert("red".into(), Image::gen_image_color(64, 64, Color::from_rgba(200, 100, 50, 255)));
-        assets.materials.insert("blue".into(), Image::gen_image_color(64, 64, Color::from_rgba(50, 100, 200, 255)));
+        assets.materials.insert("red".into(), std::sync::Arc::new(Image::gen_image_color(64, 64, Color::from_rgba(200, 100, 50, 255))));
+        assets.materials.insert("blue".into(), std::sync::Arc::new(Image::gen_image_color(64, 64, Color::from_rgba(50, 100, 200, 255))));
         (map, assets)
     }
 

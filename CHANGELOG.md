@@ -61,6 +61,14 @@ own, both are released as 0.40.0.
   and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
   *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
   copies keep their pictures).
+- **Light in the taverns' middle:** *Candles on a table* and *Three candles on a table* (new in the starter
+  library): the figure kit's candles at a table's height, their flames glowing, each with a candle's flickering
+  light (4.5 tiles). The example's tavern has them on its four tables and the harbour tavern on its three; the
+  walk between the tables was the darkest part of both rooms (at 20:00 its mean brightness in a screenshot went
+  from about 15 to 39 of 255 in the tavern, 22 to 67 in the harbour tavern). The smithy's middle (13 to 30) has a
+  candle stand between the grindstone and the tool rack and two more wall torches on its north wall, by the anvil
+  and beside the window. The tavern's upper floor, the chapel and the houses were looked at and left as they were.
+  Built by `scripts/art/props/table_candles.py`. Library content.
 
 ### A port town
 - **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled
@@ -267,6 +275,25 @@ own, both are released as 0.40.0.
   seams at a distance; it holds the islands' own colours now (dilated, the islands themselves unchanged). The
   ogre's texture had the same black between its islands and is mended the same way; the troll's was already
   filled. The cow's light patches are painted in its texture and stay. Library content (the example the same).
+
+### The first frame
+- **No hitch after loading or a map change:** what only the first frame of a game or of a map used to make is made
+  before it. The 3D scene's pipelines are made on two threads from the game's first moment (a cold driver cache
+  took 300 to 600 ms for the terrain's alone; the web game makes them behind its loading screen, *Preparing...*),
+  the ground's atlas of the first map's materials beside the loading of the pictures and models, the ground in view,
+  its water and the models of the props round the view while the map is entered, and the game's first frame is drawn
+  once behind the loading and thrown away. A map change does the same during its fade-out: the next map's atlas, its
+  models (loaded first of everything, then posed and their textures made on a thread, sent to the card a few
+  milliseconds a frame) and its water; the screen stays black up to a second longer when that isn't done when the
+  fade is (a debug build reads the village in about 0.3 s; nothing else runs in that black: no key opens a window,
+  no time passes). Measured in a debug build with a cold driver cache, three
+  runs each: the first frame on the village took 1,042 to 1,104 ms and takes 6, on the forest 1,002 to 1,068 and 3
+  to 5, in the tavern 674 to 690 and 3 to 4; the start to the first frame 2.9 to 3.7 s and 2.3 s on the village;
+  the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to
+  the tavern 96 to 105 and 3 to 6, into the village again 324 to 345 and 46 to 47. `[perf]` says `load step=draw_ahead`, `map step=arrival_ready` (or
+  `arrival_unready`) and `map step=prepare`.
+- `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
+  editor config.
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw

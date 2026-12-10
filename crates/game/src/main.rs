@@ -261,6 +261,21 @@ async fn game_main() {
         })
         .await;
         watch.step("load", "web_sounds", "");
+        // The 3D scene's pipelines, one a frame behind the loading screen (natively threads make
+        // them beside the loading; the web has none): the game's first frame then makes none.
+        Game::prepare_drawing(p);
+        loop {
+            let (done, left) = gfx::scene::prepared();
+            if left == 0 {
+                break;
+            }
+            loading_screen("Preparing...", Some(done as f32 / (done + left) as f32));
+            next_frame().await;
+            if !gfx::scene::prepare_step() {
+                break;
+            }
+        }
+        watch.step("load", "web_pipelines", "");
     }
     let result = (|| -> Result<Game> {
         let (project, mut start) = project?;

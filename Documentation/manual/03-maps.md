@@ -296,7 +296,12 @@ one a quarter, so the same wares look different on another tile. They do nothing
 them up, the pointer doesn't frame them, they don't block walking, and E or a click across the
 counter still reaches the keeper; leave the tile in front of the keeper free all the same. The
 *on a stall* ones (*Wares: trout on a stall*, *Wares: a loaf and a pie on a stall*) sit at a
-market stall's height: place them with **Shift** (off the grid) on the stall's front edge. Scenery
+market stall's height: place them with **Shift** (off the grid) on the stall's front edge.
+**Candles on a table** and **Three candles on a table** (0.41, starter library) are the same kind of
+scenery at a table's height (the *Tavern table*'s top): candles in brass dishes whose flames glow, and
+a candle's flickering light (4.5 tiles) that lights the table and the room round it. Place them
+with **Shift** on a table's top, beside what lies there (the example's tavern and harbour tavern
+have them on every table). Scenery
 whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
 the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
 and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the

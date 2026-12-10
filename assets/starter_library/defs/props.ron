@@ -8864,6 +8864,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "spruce_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -8888,6 +8889,7 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "spruce_3d",
         map_symbol: Conifer,
     ),
     (
@@ -8907,6 +8909,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "spruce_young_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -8931,6 +8934,7 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "spruce_young_3d",
         map_symbol: Conifer,
     ),
     (

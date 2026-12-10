@@ -52779,6 +52779,46 @@
                 ],
             },
         ),
+        "model:spruce_3d": (
+            defs: [
+                6871082388433828321,
+            ],
+            files: {
+                "models/spruce_3d.glb": [
+                    13276116514875482578,
+                ],
+            },
+        ),
+        "model:spruce_stump_3d": (
+            defs: [
+                2219770360583539554,
+            ],
+            files: {
+                "models/spruce_stump_3d.glb": [
+                    8939409584995001798,
+                ],
+            },
+        ),
+        "model:spruce_young_3d": (
+            defs: [
+                8279700027781738047,
+            ],
+            files: {
+                "models/spruce_young_3d.glb": [
+                    18402012927933670306,
+                ],
+            },
+        ),
+        "model:spruce_young_stump_3d": (
+            defs: [
+                5867411409562669554,
+            ],
+            files: {
+                "models/spruce_young_stump_3d.glb": [
+                    17877658165609959457,
+                ],
+            },
+        ),
         "model:stairs_down_3d": (
             defs: [
                 3201701294093764941,
@@ -58584,6 +58624,7 @@
         "prop:spruce": (
             defs: [
                 7768854044084569313,
+                13293218356759025607,
             ],
             lang: {
                 "de": [
@@ -58593,6 +58634,7 @@
         ),
         "prop:spruce_young": (
             defs: [
+                11395627067780109012,
                 13152662810619128884,
             ],
             lang: {

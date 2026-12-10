@@ -77013,4 +77013,28 @@
         height: 32.0,
         stand: 64.0,
     ),
+    (
+        id: "spruce_3d",
+        name: "Spruce (3D)",
+        file: "models/spruce_3d.glb",
+        height: 143.8,
+    ),
+    (
+        id: "spruce_stump_3d",
+        name: "Spruce, stump (3D)",
+        file: "models/spruce_stump_3d.glb",
+        height: 14.1,
+    ),
+    (
+        id: "spruce_young_3d",
+        name: "Young Spruce (3D)",
+        file: "models/spruce_young_3d.glb",
+        height: 90.5,
+    ),
+    (
+        id: "spruce_young_stump_3d",
+        name: "Young Spruce, stump (3D)",
+        file: "models/spruce_young_stump_3d.glb",
+        height: 14.1,
+    ),
 ]

@@ -17,6 +17,10 @@ The crown's normals point mostly to the sky (the painting has its own light and 
 sun adds a little on its side). The colours are raised by GAIN: a model is lit where a picture is
 drawn as painted, and lit like this it shows as bright as the picture by day.
 
+A spruce (`spruce`) is simpler: the picture itself on a crossed star of four cards (each card in two pieces, above and below the
+crown's base, showing the picture's half on each side) and a trunk of eight sides up into the crown: 64 triangles. Its colours are
+brightened and warmed (SPRUCE's gain) to the painting's own.
+
 The stump (the prop's *stump* state) is a turned shape read off the stump's outline and painted by
 projecting the picture onto it (`painted.py` beside this script), the roots a crossed cut-out card.
 The reeds are a star of whole cut-out cards.
@@ -648,13 +652,116 @@ def reeds(rgba, cards=8):
     return Atlas(atlas), mesh
 
 
+SPRUCE = dict(gain=np.array([1.42, 1.38, 1.06]), up=0.30, trunk_top=0.4)
+UP = np.array([0.0, 1.0, 0.0])
+
+
+def spruce(rgba):
+    """A spruce: the painting itself on a crossed star of half-cards, and a real trunk up into the crown (64 triangles).
+    Colours brightened and warmed (SPRUCE gain) to the painting's own."""
+    cfg = SPRUCE
+    t = Tree(rgba)
+    p = Painting(rgba)
+    p.even_light(0.6, rows=(t.top, t.cb))
+    t.rgba = p.rgba
+    crown, col = t.sheared()
+    ch = crown.shape[0]
+    half_l = crown[:, :col][:, ::-1]
+    half_r = crown[:, col:]
+    wl, wr = half_l.shape[1], half_r.shape[1]
+    H = pow2(ch, 256, 1024)
+    W = pow2(int((wl + wr) * H / ch) + 40, 128, 512)
+    bark_w = max(16, W // 16)
+    room = W - bark_w - 4
+    fx = min(H / ch, room / (wl + wr))
+    pl, pr = max(8, int(round(wl * fx))), max(8, int(round(wr * fx)))
+    atlas = np.zeros((H, W, 4), np.float32)
+
+    def put(img, x, w, h):
+        im = Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
+        atlas[:h, x:x + w] = np.asarray(im).astype(np.float32) / 255.0
+
+    put(half_l, MARGIN, pl - MARGIN, H)
+    put(half_r, pl + 2 + MARGIN, pr - MARGIN, H)
+    atlas[:, :MARGIN] = atlas[:, MARGIN:MARGIN + 1]
+    atlas[:, pl + 2:pl + 2 + MARGIN] = atlas[:, pl + 2 + MARGIN:pl + 3 + MARGIN]
+    tw = max(4, int(t.trunk_w * 0.7))
+    y0, y1 = min(t.cb + int((t.bottom - t.cb) * 0.35), t.bottom - 12), t.bottom - int(t.trunk_w * 0.3) - 2
+    bark = bark_strip(t, y0, y1, tw)
+    put(bark, W - bark_w, bark_w, H)
+    atlas = bleed(atlas)
+    x = np.power(np.clip(atlas[..., :3], 0, 1), 1.18) * cfg["gain"] * 1.32
+    x = np.where(x < 0.33, x, 0.33 + (x - 0.33) * 0.45)  # (the painting's pale tips and leader come out bleached once lit: held back)
+    atlas[..., :3] = np.clip(x, 0, 1)
+    atlas[:, W - bark_w:, :3] *= 0.62  # (the bark as dark as the painted trunk)
+    regions = {"l": (0, pl), "r": (pl + 2, pl + 2 + pr), "bark": (W - bark_w, W)}
+
+    def uv(region, u, vv):
+        x0, x1 = regions[region]
+        return [(x0 + MARGIN + (x1 - x0 - MARGIN) * u) / W, vv]
+
+    mesh = painted.Mesh()
+    span_l, span_r = wl / SCALE, wr / SCALE
+    top_y, cb_y = t.top, t.cb
+
+    def row_v(y):
+        return (y - top_y) / ch
+
+    up = cfg["up"]
+
+    def leafy(out, upn=None):
+        upn = up if upn is None else upn
+        n = np.asarray(out, float) * (1 - upn) + UP * upn
+        return n / np.linalg.norm(n)
+
+    # the star: four cards, each in two pieces (above and below the crown's base)
+    angles = [90.0 * k for k in range(4)]
+    for k, deg in enumerate(angles):
+        a = math.radians(deg)
+        d = SCREEN_RIGHT * math.cos(a) + VIEW * math.sin(a)
+        side = float(np.dot(d, SCREEN_RIGHT))
+        right = side > 0.01 or (abs(side) <= 0.01 and k == 1)
+        reach = span_r if right else span_l
+        reg = "r" if right else "l"
+        mu = MARGIN / ((pr if right else pl) - MARGIN)
+        for y_lo, y_hi in ((t.bottom, cb_y), (cb_y, top_y)):
+            lo, hi = t.at(y_lo), t.at(y_hi)
+            q = [lo - d * reach * mu, lo + d * reach, hi + d * reach, hi - d * reach * mu]
+            u = [uv(reg, -mu, row_v(y_lo)), uv(reg, 1, row_v(y_lo)), uv(reg, 1, row_v(y_hi)), uv(reg, -mu, row_v(y_hi))]
+            mesh.tri_list(q, [leafy(d * 0.5) for _ in q], u, [(0, 1, 2), (0, 2, 3)])
+    h_cb, h_top = t.height(cb_y), t.height(top_y)
+    # trunk
+    r0 = t.trunk_w / 2 / SCALE
+    tt = cfg["trunk_top"]
+    top_row = cb_y - (cb_y - top_y) * tt
+    hs = [0.0, h_cb, h_cb + (h_top - h_cb) * tt * 0.5, h_cb + (h_top - h_cb) * tt]
+    rs = [r0 * 0.55, r0 * 0.4, r0 * 0.2, r0 * 0.04]
+    ys = [t.base, cb_y, cb_y - (cb_y - top_y) * tt * 0.5, top_row]
+    pts, nor, tuv, faces = [], [], [], []
+    sides = 8
+    for level, (h, r, yy) in enumerate(zip(hs, rs, ys)):
+        centre = SCREEN_RIGHT * ((t.axis_x(yy) - t.cx0) / SCALE) + np.array([0.0, h, 0.0])
+        for s in range(sides + 1):
+            a = 2 * math.pi * s / sides
+            d = SCREEN_RIGHT * math.cos(a) + VIEW * math.sin(a)
+            pts.append(centre + d * r)
+            n = d + np.array([0.0, 0.6, 0.0])
+            nor.append(n / np.linalg.norm(n))
+            tuv.append(uv("bark", 0.5 + 0.5 * math.cos(a), [1.0, 0.6, 0.3, 0.0][level]))
+    m = sides + 1
+    for level in range(len(hs) - 1):
+        for s in range(sides):
+            i0, i1, j0, j1 = level * m + s, level * m + s + 1, (level + 1) * m + s, (level + 1) * m + s + 1
+            faces += [(i0, i1, j0), (i1, j1, j0)]
+    mesh.tri_list(pts, nor, tuv, faces)
+    return Atlas(padded(atlas, mesh)), mesh
+
+
 # ------------------------------------------------------------------ the props
 
 # Each prop: (its painting, frame width, the tree model's builder; whether frame 1 is its stump).
-# The spruces are built the same way as the pines.
+# The spruces are in SPRUCES (a painting on cards, a trunk), the oaks in OAKS.
 PINES = {
-    "spruce": ("spruce.png", 746, True),
-    "spruce_young": ("spruce_young.png", 348, True),
     "big_pine": ("big_pine.png", 774, True),
     "big_pine_slim": ("big_pine_slim.png", 774, True),
     "big_pine_broad": ("big_pine_broad.png", 946, True),
@@ -675,6 +782,7 @@ PINES = {
     "snowy_pine": ("snowy_pine.png", 472, False),
     "snowy_small_pine": ("snowy_small_pine.png", 194, False),
 }
+SPRUCES = {"spruce": ("spruce.png", 746, True), "spruce_young": ("spruce_young.png", 348, True)}
 REEDS = {"reeds": ("reeds.png", 192)}
 # The oaks (their sheets' frame sizes: width, height; every one has a stump in frame 1). The dead oak
 # (no leaves to make clumps of) stays a picture.
@@ -717,6 +825,14 @@ def main():
         models = [dict(state="", **made(out_dir, prop + "_3d", pine(frame_of(library, sheet, fw, 0))))]
         if has_stump:
             models.append(dict(state="stump", **made(out_dir, prop + "_stump_3d", stump(frame_of(library, sheet, fw, 1)))))
+        report[prop] = models
+        print(prop, json.dumps(models))
+    for prop, (file, fw, has_stump) in SPRUCES.items():
+        if only and prop not in only:
+            continue
+        sheet = os.path.join("sprites", "painted", file)
+        models = [dict(state="", **made(out_dir, prop + "_3d", spruce(frame_of(library, sheet, fw, 0)))),
+                  dict(state="stump", **made(out_dir, prop + "_stump_3d", stump(frame_of(library, sheet, fw, 1))))]
         report[prop] = models
         print(prop, json.dumps(models))
     for prop, (file, fw) in REEDS.items():

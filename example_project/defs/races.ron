@@ -661,16 +661,16 @@
         name: "Half-Orc",
         playable: true,
         bodies_male: [
-            "orc",
-            "orc_slim",
-            "orc_sturdy",
-            "orc_muscular",
+            "half_orc",
+            "half_orc_slim",
+            "half_orc_sturdy",
+            "half_orc_muscular",
         ],
         bodies_female: [
-            "orc_f",
-            "orc_f_slim",
-            "orc_f_sturdy",
-            "orc_f_muscular",
+            "half_orc_f",
+            "half_orc_f_slim",
+            "half_orc_f_sturdy",
+            "half_orc_f_muscular",
         ],
         skills: [
             (

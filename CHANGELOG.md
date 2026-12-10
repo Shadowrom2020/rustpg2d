@@ -41,7 +41,8 @@ own, both are released as 0.40.0.
   shadow views at most, each a quarter of the sun's map). No rain falls inside; it is heard, softer.
 - **Doors as 3D models** that turn to fit a wall running either way (*Door*, *Front Door*: a frame filling the
   wall's thickness and height, a leaf that swings open; `scripts/art/props/doors.py`), opened, closed and locked
-  as before; characters on their way open them.
+  as before; characters on their way open them. A locked door's padlock sits on its leaf at about the handle's
+  height, shut or open, whichever way the door is turned (it hung in the air beside the door).
 - **A house is left by its door:** a portal *left by its door* (`by_door`) doesn't move who walks onto it; using
   the door standing in it (E in front, a right-click) does. The way-out door stands whole in its low wall.
   Characters on their schedules still go out and in there.
@@ -50,6 +51,8 @@ own, both are released as 0.40.0.
   windows as the house shows outside, a lamp where a room had too little light, its floor running to its walls,
   a front door to leave by, lit *Indoors*; the chapel one building with a door between its two rooms. The starter
   library's room structures (`room_*`) the same; the windows let in light.
+- **Editor:** a map lit *Indoors* has no *Darkness* field in its settings (it isn't used there; its value stays
+  in the file for when the map is lit another way again).
 - `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);
   `light=Indoors`.
 - **Water:** `water=` and the reflections' pass only when water is in the picture (it was when water was near

@@ -265,6 +265,21 @@ pub fn hides(r: Rect, height: f32, feet: Vec2, held: bool) -> bool {
     overlaps(&block_outline(r, height), keep)
 }
 
+/// Whether a block on footprint `r` raised `height` is drawn over ground point `p` on the screen:
+/// it is drawn after what stands there ([`in_front`]) and its drawn box ([`block_outline`]) holds
+/// the point's place.
+pub fn covers(r: Rect, height: f32, p: Vec2) -> bool {
+    if !in_front(r, p) {
+        return false;
+    }
+    let (poly, s) = (block_outline(r, height), project(p));
+    // (The outline runs clockwise on the screen: the point lies on the inner side of every edge.)
+    (0..poly.len()).all(|k| {
+        let (a, b) = (poly[k], poly[(k + 1) % poly.len()]);
+        (b - a).perp_dot(s - a) >= 0.0
+    })
+}
+
 /// Whether blocks `a` and `b` (footprints) are neighbours in one straight run of wall: in the
 /// same row (the same north and south edges) touching end to end, or in the same column.
 fn in_a_run(a: Rect, b: Rect) -> bool {
@@ -600,6 +615,18 @@ mod tests {
         // Far away in front: left standing.
         assert!(!hides(tile(5.0, 20.0), 48.0, HERO, false));
         assert!(!hides(tile(12.0, 12.0), 48.0, HERO, false));
+    }
+
+    #[test]
+    fn a_block_covers_the_ground_its_box_is_drawn_over() {
+        // A wall 48 high on the tile south of the hero's: drawn over the hero's feet and over the
+        // ground just north-west of its foot, not over its own south side nor anything behind its
+        // box (two tiles north) nor anything it isn't drawn after (west of it).
+        let wall = tile(5.0, 6.0);
+        assert!(covers(wall, 48.0, HERO) && covers(wall, 48.0, vec2(184.0, 190.0)));
+        assert!(!covers(wall, 48.0, vec2(176.0, 230.0)) && !covers(wall, 48.0, vec2(176.0, 120.0)) && !covers(wall, 48.0, vec2(150.0, 300.0)));
+        // Flat, it covers only its own footprint's ground.
+        assert!(!covers(wall, 0.0, HERO));
     }
 
     #[test]

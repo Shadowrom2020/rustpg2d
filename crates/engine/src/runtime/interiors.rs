@@ -98,14 +98,66 @@ impl Game {
         out
     }
 
-    /// Which of the blocks (`blocks`: their footprints) are near walls drawn low inside a building:
-    /// wall pieces with a room behind them (`crate::rooms::Rooms::near`). The same at every moment,
-    /// whoever walks where. None of them on other maps.
-    pub(super) fn near_walls(&self, blocks: &[(Rect, bool)]) -> Vec<bool> {
+    /// Which of the blocks (`blocks`: their footprints, whether each is a wall piece, its height)
+    /// are near walls drawn low inside a building: wall pieces with a room behind them
+    /// (`crate::rooms::Rooms::near`), but for the inner walls that stand whole while the hero is in
+    /// another room ([`Game::stands_whole`]). None of them on other maps.
+    pub(super) fn near_walls(&self, blocks: &[(Rect, bool, f32)]) -> Vec<bool> {
         if !self.indoors() || self.loaded.rooms.count == 0 {
             return vec![false; blocks.len()];
         }
-        blocks.iter().map(|(r, wall)| *wall && self.loaded.rooms.near(*r)).collect()
+        let rooms = &self.loaded.rooms;
+        let here = self.hero_room();
+        // (What may not be hidden: the floor of the hero's room, the feet of whoever and whatever
+        // can be clicked.)
+        let floor: Vec<Vec2> = here.map_or_else(Vec::new, |room| {
+            let ts = self.ts();
+            rooms.runs(room).into_iter().flat_map(|(y, x0, n)| (x0..x0 + n).map(move |x| vec2((x as f32 + 0.5) * ts, (y as f32 + 0.5) * ts))).collect()
+        });
+        let seen: Vec<Vec2> = if here.is_some() { self.clickable_feet() } else { Vec::new() };
+        blocks
+            .iter()
+            .map(|(r, wall, height)| *wall && rooms.near(*r) && !here.is_some_and(|room| self.stands_whole(*r, *height, room, &floor, &seen)))
+            .collect()
+    }
+
+    /// Whether the near wall on footprint `r` raised `height` stands whole while the hero is in
+    /// room `here` (0.41): an inner wall that isn't one of the near walls of the hero's room
+    /// ([`crate::rooms::Rooms::whole_beside`]) and whose drawn box covers neither a tile of that
+    /// room (`floor`: their middles) nor the feet of anything that can be clicked (`seen`). What
+    /// covers the hero is cut down as outside ([`Game::block_cuts`]).
+    fn stands_whole(&self, r: Rect, height: f32, here: u16, floor: &[Vec2], seen: &[Vec2]) -> bool {
+        self.loaded.rooms.whole_beside(r, here) && !floor.iter().chain(seen).any(|p| render::iso::covers(r, height, *p))
+    }
+
+    /// The room the hero is in, the last one stood in while in a doorway (a door's tile is in no
+    /// room), None on the title screen and on a map where the hero hasn't been in a room yet.
+    pub(super) fn hero_room(&self) -> Option<u16> {
+        if self.on_title() {
+            return None;
+        }
+        let mut held = self.held_room.borrow_mut();
+        let key = (self.loaded.map.name.clone(), self.loaded.rooms.key);
+        if held.0 != key {
+            *held = (key, None);
+        }
+        if let Some(room) = self.loaded.rooms.at(self.player.pos) {
+            held.1 = Some(room);
+        }
+        held.1
+    }
+
+    /// Where the things that can be clicked stand (characters, items, props that do something;
+    /// not blocks, not doors: they stand in the walls): what a wall standing whole may not hide.
+    fn clickable_feet(&self) -> Vec<Vec2> {
+        let db = &self.project.db;
+        self.loaded
+            .entities
+            .iter()
+            .enumerate()
+            .filter(|(i, e)| e.active && !(e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(|p| p.block > 0.0 || crate::rooms::is_wall(p))) && self.reacts(*i))
+            .map(|(_, e)| e.body.pos)
+            .collect()
     }
 
     /// Whether door `p` with footprint `r` is a way out: a portal left by its door

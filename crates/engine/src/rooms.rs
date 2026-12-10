@@ -293,6 +293,32 @@ impl Rooms {
         }
     }
 
+    /// The rooms either side of the wall piece on footprint `r` as the view sees it: the one behind
+    /// it (north of a piece running east-west, west of one running north-south; for a square one
+    /// north, west or north-west, as [`Rooms::near`] looks) and the one in front of it (south,
+    /// east; south-east). An inner wall has a room on both sides.
+    pub fn sides(&self, r: Rect) -> (Option<u16>, Option<u16>) {
+        const BEYOND: f32 = 4.0;
+        let c = r.center();
+        let (north, south) = (self.at(vec2(c.x, r.y - BEYOND)), self.at(vec2(c.x, r.bottom() + BEYOND)));
+        let (west, east) = (self.at(vec2(r.x - BEYOND, c.y)), self.at(vec2(r.right() + BEYOND, c.y)));
+        if (r.w - r.h).abs() < 0.5 {
+            (north.or(west).or(self.at(vec2(r.x - BEYOND, r.y - BEYOND))), south.or(east).or(self.at(vec2(r.right() + BEYOND, r.bottom() + BEYOND))))
+        } else if r.w > r.h {
+            (north, south)
+        } else {
+            (west, east)
+        }
+    }
+
+    /// Whether the near wall on footprint `r` may stand whole while the hero is in room `here`: an
+    /// inner wall (a room on both sides, [`Rooms::sides`]) whose room behind isn't `here`, so it
+    /// isn't one of the near walls of the hero's room. (Whether it would hide the hero, the room
+    /// or someone is the caller's to ask.)
+    pub fn whole_beside(&self, r: Rect, here: u16) -> bool {
+        matches!(self.sides(r), (Some(behind), Some(_)) if behind != here)
+    }
+
     /// Which way is inside for something standing on a wall with footprint `r` (a window: its
     /// hitbox, turned onto its wall), and the room there: the side of its long axis a room lies
     /// on. None when both sides or neither are in a room.
@@ -409,6 +435,15 @@ mod tests {
         assert_eq!(two.count, 2);
         assert_ne!(two.tile(3, 3), two.tile(3, 4));
         assert!(inner.iter().all(|r| two.near(*r)));
+        // Its sides: the northern room behind it, the southern one in front; it may stand whole
+        // while the hero is in the southern room, not in the northern one. The outer south wall
+        // has no room in front: never.
+        let (north, south) = (two.tile(3, 3).unwrap(), two.tile(3, 4).unwrap());
+        assert!(inner.iter().all(|r| two.sides(*r) == (Some(north), Some(south))));
+        assert!(inner.iter().all(|r| two.whole_beside(*r, south) && !two.whole_beside(*r, north)));
+        let outer = Rect::new(3.0 * T, 6.0 * T, T, 8.0);
+        assert_eq!(two.sides(outer), (Some(south), None));
+        assert!(!two.whole_beside(outer, north) && !two.whole_beside(outer, south));
         // A doorway in it (one piece left out): one room again.
         let mut walls = closed();
         walls.extend(inner.iter().enumerate().filter(|(k, _)| *k != 2).map(|(_, r)| *r));

@@ -1469,9 +1469,18 @@ rooms once (on entering, `Loaded.rooms`; the editor per drawn frame of an *Indoo
 fill over the tiles: a wall piece (`rooms::is_wall`: a block at least 40 px high, or a door) stops
 the crossings between tile middles its footprint lies across; what reaches the map's edge is
 outside. A wall piece with a room north or west of it is a *near wall*: `Game::block_cuts` ORs it
-into the cut (the 6 px `iso::STUB`, doors `iso::DOORWAY`), so it is the same at every moment, and
-what stands on its face goes with it (`supports`); a door in a portal left by its door
-(`rooms::way_out`) is never cut. The light: no sun (`Sky.indoors`, the sun's strength 0), the
+into the cut (the 6 px `iso::STUB`, doors `iso::DOORWAY`), and what stands on its face goes with
+it (`supports`); a door in a portal left by its door (`rooms::way_out`) is never cut. An inner
+wall (`Rooms::sides`: a room on both sides) whose room behind isn't the hero's (`Game::hero_room`,
+held through a doorway's tile, which is in no room) stands whole (`Rooms::whole_beside`,
+`Game::stands_whole`) unless its box (`iso::covers`) is drawn over a tile middle of the hero's room
+or the feet of something that reacts to a click (not blocks, not doors); what covers the hero is cut
+by `iso::hides` as anywhere. No easing: the cut is binary everywhere (a stub's height, a window on
+its face hidden or not), so the walls change at once as the hero crosses a door. The whole walls of
+the frame are kept (`Game::walls_standing`) for the pointer: a click or a mark on a wall's face
+takes the floor at its foot (`Game::floor_seen`, `mouse::foot_in_front`: along the line of sight,
+world `(1, 1)`, to where it leaves the footprint), not the hidden room's floor;
+`tests/play/inner_walls.rs` keeps both. The light: no sun (`Sky.indoors`, the sun's strength 0), the
 ambient `lighting::INDOOR_FILL` (0.16), and `render/interior.rs` turns the windows (props with
 `PropDef.window`, their opening from the model's span, their inside from `Rooms::inward`) into
 per-room fills and floor patches (the sky's band; the sun's patch, the opening's corners carried

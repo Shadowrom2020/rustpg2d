@@ -441,8 +441,13 @@ is floor closed all round by wall pieces (props drawn as blocks at least 40 px h
 and doors, found by itself when the map is entered and again when its walls change. One gap to the
 map's edge and it is no room. What the view looks at from the south-east hides behind a room's
 **near walls** (its south and east walls, and an inner wall with a room north or west of it): those
-are always drawn as a low course (6 px) that shows where the wall runs, the same at every moment,
-and what hangs on them (windows, torches) isn't drawn. The far walls (north and west) stand whole.
+are drawn as a low course (6 px) that shows where the wall runs, and what hangs on them (windows,
+torches) isn't drawn. The far walls (north and west) stand whole. An **inner wall** (a room on both
+sides) of a room the hero isn't in stands whole too (since 0.41), with what hangs on it, so the
+rooms beside the hero's read as rooms; it goes down to its low course while the hero is in the room
+behind it, and stays low wherever it would cover the floor of the hero's room or something the
+pointer can use (someone, a chest, a lever). The change comes at once as the hero steps through a
+door (no easing), and a wall that would hide the hero is cut down as outside.
 A door that is the way out (in a portal *left by its door*, [Objects and zones](04-objects-and-zones.md))
 stands whole in its low wall, to be seen and clicked; the starter library's *Door* and *Front
 Door* are 3D models (a frame filling the wall's thickness and height, a leaf that swings open)
@@ -472,7 +477,9 @@ or opened with E; the way-out door is used, not walked through). A right-click o
 something ends the walk on its side of a wall: someone lying in a bed against a wall is reached
 from the room the bed is in, not from the tile beyond the wall. A click lands on a thing where its
 picture is: the floor beside a tall thing (a stair, a bookshelf, a door) is floor, even where the
-rectangle round the thing's picture reaches over it.
+rectangle round the thing's picture reaches over it. A click on the face of a wall standing whole
+lands on the floor at its foot, in the room the view sees, not on the floor of the room hidden
+behind it.
 
 **Rooms, doors and levels in the example** (since 0.41): Emberbrook's houses are divided by thin
 walls into rooms with *Door*s between them (a bedroom off the main room in the elder's, the old

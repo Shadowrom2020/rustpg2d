@@ -36,6 +36,11 @@ own, both are released as 0.40.0.
   behind them) are always drawn as a low course, what hangs on them isn't drawn, the far walls stand whole. The
   editor's map view draws them the same; *Layers › Walls whole* stands them up to build them (`mapopt walls on`,
   `walls=` in the map view's status).
+- **Inner walls stand whole while the hero is in another room:** an inner wall (a room on both sides) is low only
+  while the hero is in the room behind it, or where it would cover the floor of the hero's room or something the
+  pointer can use; the rooms beside the hero's read as rooms, with their windows and torches. It changes at once as
+  the hero steps through a door. A click on the face of a wall standing whole lands on the floor at its foot, not
+  in the room hidden behind it.
 - **Light inside:** no sun; a dim fill of 16 % where nothing lights (the corners dark); daylight through the
   windows by the hour (a prop's new *Lets in light*, `PropDef.window`): the room's fill, a band of sky light and a
   patch of sunlight shaped like the window that moves with the hour, warm at dusk, dimmed by rain, nothing but a

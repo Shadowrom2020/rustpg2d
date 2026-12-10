@@ -208,6 +208,11 @@ def lowpoly_tables(style, female):
     t = dict(t)
     if style == "rags":
         t["_ragged"] = True
+    if style == "plate_armor":
+        # (mail under the plates of their own (`plates`); sabatons of the darker metal over the feet)
+        MD = F.MAIL_DARK
+        t.update(torso=[("crotch", MD, .005)], arm=[(0, MD, .005)], leg=[(0, MD, .005), (1.86, F.METAL_DARK, .012)],
+                 belt=None, extra=[("faulds", {})], drape=.3, boot=1.86, _plates=True)
     return t
 
 
@@ -990,6 +995,369 @@ def pauldron(body, side, shell_pts, kind):
     return pieces
 
 
+# ---------------------------------------------------------------- plate
+# Plate armour on a mesh body is mail (the outfit's shell, cut away where a plate hides it) under hard plates of their own: a breastplate
+# and a backplate, a gorget, pauldrons, plates round the upper arms, forearms, thighs and shins, cops over the elbows and knees. Each plate
+# is a smooth shell round the convex hull of what it covers (nothing of the body's relief), stands off it a little, has a bevelled rim in
+# the darker metal with vertices of its own (a sharp edge in the light) and is weighted rigidly: a limb's plates to their bone, a cop half
+# to each bone of its joint, a pauldron to the mean of its shoulder's weights, the cuirass's rows each to the mean of the torso's weights
+# at its height (it bends a little at the waist with the body, as a cuirass's lames do, never with its muscles).
+class PlateColour(str):
+    """A plate's colour (the same as the kit's metal): its triangles are wound to face out, so `build_all` keeps their normals as wound
+    (near a joint the body's nearest point can lie beside a plate rather than under it, and turned by that the light went dark in patches)."""
+
+
+PLATE_METAL, PLATE_EDGE = PlateColour(F.METAL), PlateColour(F.METAL_DARK)
+PLATE_GAP = .008     # how far a plate stands off what is under it (share of a 1.75 m body)
+PLATE_RIM = .006     # a plate's thickness, seen at its rim
+
+
+def plate_piece(P, rows, cols, out, J, W, H, colour=PLATE_METAL, edge_colour=PLATE_EDGE, closed=False, rims=(0, 1, 2, 3)):
+    """A plate from a grid of points (rows x cols, row-major) facing `out`: its outer face and a bevelled rim along its edges (`rims`: 0 the
+    first row, 1 the last, 2 and 3 the first and last columns; a closed grid has no columns' edges), the rim's vertices its own."""
+    m = cols
+    thick = PLATE_RIM * H / 1.75
+    T = []
+    for i in range(rows - 1):
+        for k in range(m if closed else m - 1):
+            a, b_ = i * m + k, i * m + (k + 1) % m
+            T += [[a, a + m, b_], [b_, a + m, b_ + m]]
+    T = np.array(T)
+    n = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    if (n * out[T].mean(1)).sum() < 0:
+        T = T[:, [0, 2, 1]]
+    Ps, Ts, Js, Ws, Cs = [P], [T], [J], [W], [colour] * len(T)
+    n0 = len(P)
+    lines = []
+    if 0 in rims:
+        lines.append((np.arange(m), np.arange(m) + m, closed))
+    if 1 in rims:
+        lines.append(((rows - 1) * m + np.arange(m), (rows - 2) * m + np.arange(m), closed))
+    if not closed:
+        if 2 in rims:
+            lines.append((np.arange(rows) * m, np.arange(rows) * m + 1, False))
+        if 3 in rims:
+            lines.append((np.arange(rows) * m + m - 1, np.arange(rows) * m + m - 2, False))
+    for idx, nb, loop in lines:
+        o = out[idx]
+        eo = P[idx] - P[nb]
+        eo = mb.unit(eo - o * (eo * o).sum(1, keepdims=True))
+        # (the rim runs in under the plate and a little past its edge: bevelled, it faces partly away from the body)
+        A = P[idx]
+        B = A - o * thick + eo * thick * .5
+        k = len(idx)
+        segs = [(s_, s_ + 1) for s_ in range(k - 1)] + ([(k - 1, 0)] if loop else [])
+        tri = np.array([t3 for s0, s1 in segs for t3 in ([s0, s1, k + s1], [s0, k + s1, k + s0])])
+        Pr = np.r_[A, B]
+        nn = np.cross(Pr[tri[:, 1]] - Pr[tri[:, 0]], Pr[tri[:, 2]] - Pr[tri[:, 0]])
+        want = (2 * eo + o)[tri[:, 0] % k]
+        flip = (nn * want).sum(1) < 0
+        tri[flip] = tri[flip][:, [0, 2, 1]]
+        Ps.append(Pr)
+        Ts.append(tri + n0)
+        Js += [J[idx], J[idx]]
+        Ws += [W[idx], W[idx]]
+        Cs += [edge_colour] * len(tri)
+        n0 += 2 * k
+    return np.vstack(Ps), np.vstack(Ts), np.vstack(Js), np.vstack(Ws), np.array(Cs, dtype=object)
+
+
+def full_w(body, idx):
+    """The body's vertices `idx`'s weights as full rows over its joints."""
+    Wf = np.zeros((len(idx), len(body.jnames)))
+    for c4 in range(4):
+        np.add.at(Wf, (np.arange(len(idx)), body.J[idx, c4]), body.W[idx, c4])
+    return Wf
+
+
+def top4(rows):
+    """Full weight rows -> (joints, weights) of their four largest, normalised."""
+    rows = np.atleast_2d(rows)
+    J = np.argsort(-rows, 1)[:, :4]
+    W = np.take_along_axis(rows, J, 1)
+    return J, W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+
+def bones_w(body, n, shares):
+    """`n` points weighted rigidly to bones by name ({name: share})."""
+    row = np.zeros(len(body.jnames))
+    for k, v in shares.items():
+        row[body.jnames.index(k)] += v
+    J, W = top4(row)
+    return np.repeat(J, n, 0), np.repeat(W, n, 0)
+
+
+def smooth_up(R, rounds):
+    """Rings' radii (rows x angles) smoothed round and along, never below what they were (nothing under them comes through)."""
+    for _ in range(rounds):
+        S = (np.roll(R, 1, 1) + 2 * R + np.roll(R, -1, 1)) / 4
+        if len(R) > 2:
+            S[1:-1] = (S[:-2] + 2 * S[1:-1] + S[2:]) / 4
+        R = np.maximum(R, S)
+    return R
+
+
+def _ring_radii(hulls, centres, full):
+    R = np.array([polar(h, c, full) if h is not None and len(h) >= 3 else np.zeros(len(full)) for h, c in zip(hulls, centres)])
+    for i in range(len(R)):
+        bad = R[i] <= 0
+        if bad.any() and (~bad).any():
+            R[i, bad] = np.median(R[i, ~bad])
+    return R
+
+
+def torso_plate(body, pts, y_bot, y_top, y_arm, mid, half_lo, half_hi, rows, cols, off, H, ridge=0.0, hang=.985, hang_below=None):
+    """A breastplate (`mid` 0) or a backplate (180) round the torso's points `pts` from y_bot to y_top: each row the hull of the points at
+    its height, the rows below `hang_below` never drawn in by more than `hang` a row (it falls from the chest), smoothed; its sides from
+    `half_lo` degrees each side of `mid` below the armpits (y_arm) narrowing to `half_hi` at its top (the armholes)."""
+    ys = np.linspace(y_top, y_bot, rows)
+    hulls, cs = [], []
+    band = max(.6 * (y_top - y_bot) / (rows - 1) / H, .012)
+    for y in ys:
+        for tol in (band, 2 * band, 4 * band):
+            s = np.abs(pts[:, 1] - y) < tol * H
+            if s.sum() >= 12:
+                break
+        q = pts[s][:, [0, 2]]
+        hulls.append(hull2(q))
+        cs.append([0.0, (q[:, 1].min() + q[:, 1].max()) / 2])
+    cs = np.array(cs)
+    for _ in range(3):
+        cs[1:-1] = (cs[:-2] + 2 * cs[1:-1] + cs[2:]) / 4
+    step = 5.0
+    degs = np.arange(0, 360, step)
+    RF = _ring_radii(hulls, cs, np.radians(90 - degs))
+    hb = y_top if hang_below is None else hang_below
+    for i in range(1, rows):
+        if ys[i] < hb:
+            RF[i] = np.maximum(RF[i], RF[i - 1] * hang)
+    RF = smooth_up(RF, 3)
+    G = np.zeros((rows, cols, 3))
+    O = np.zeros((rows, cols, 3))
+    for i, y in enumerate(ys):
+        t = float(np.clip((y - y_arm) / max(y_top - y_arm, 1e-9), 0, 1))
+        half = half_lo + (half_hi - half_lo) * t * t * (3 - 2 * t)
+        d = mid + np.linspace(-half, half, cols)
+        r = np.interp(d % 360, np.r_[degs, 360], np.r_[RF[i], RF[i, 0]]) + off
+        if ridge:
+            r += ridge * np.clip(1 - np.abs(d - mid) / 24, 0, 1) ** 1.5
+        dx, dz = np.sin(np.radians(d)), np.cos(np.radians(d))
+        G[i] = np.c_[cs[i, 0] + dx * r, np.full(cols, y), cs[i, 1] + dz * r]
+        O[i] = np.c_[dx, np.zeros(cols), dz]
+    return G.reshape(-1, 3), O.reshape(-1, 3), ys
+
+
+def row_weights(body, ys, zones, H, band=.025, smooth=2):
+    """Each height's weights: the mean of the body's `zones` vertices near it, smoothed over the heights."""
+    sel = np.where(body.in_zones(*zones))[0]
+    Wf = full_w(body, sel)
+    rows = []
+    for y in ys:
+        for tol in (band, 2 * band, 4 * band):
+            m = np.abs(body.P[sel, 1] - y) < tol * H
+            if m.sum() >= 6:
+                break
+        rows.append(Wf[m].mean(0))
+    rows = np.array(rows)
+    for _ in range(smooth):
+        rows[1:-1] = (rows[:-2] + 2 * rows[1:-1] + rows[2:]) / 4
+    return rows
+
+
+def limb_plate(pts, A, B, t0, t1, rows, cols, off, deg=None, front=(0, 0, 1.0), grow=None):
+    """A plate round a limb's axis A-B from t0 to t1 along it: each row the hull of the points `pts` near it across the axis, smoothed;
+    all round (`deg` None) or over the angles deg = (from, to), counted from the front toward the axis's `v` (0 front)."""
+    a = B - A
+    L = np.linalg.norm(a)
+    au = a / L
+    f = np.asarray(front, float)
+    u = mb.unit(f - au * (f @ au))
+    v = np.cross(au, u)
+    rel = pts - A
+    tp = rel @ au / L
+    perp = rel - np.outer(rel @ au, au)
+    X = np.c_[perp @ u, perp @ v]
+    ts = np.linspace(t0, t1, rows)
+    hulls = []
+    band = max(.6 * (t1 - t0) / max(rows - 1, 1), .05)
+    for t in ts:
+        for tol in (band, 2 * band, 4 * band):
+            s = np.abs(tp - t) < tol
+            if s.sum() >= 8:
+                break
+        hulls.append(hull2(X[s]))
+    step = 10.0
+    degs = np.arange(0, 360, step)
+    RF = _ring_radii(hulls, np.zeros((rows, 2)), np.radians(degs))
+    RF = smooth_up(RF, 2)
+    closed = deg is None
+    d = np.linspace(0, 360, cols, endpoint=False) if closed else np.linspace(deg[0], deg[1], cols)
+    G = np.zeros((rows, cols, 3))
+    O = np.zeros((rows, cols, 3))
+    for i, t in enumerate(ts):
+        r = np.interp(d % 360, np.r_[degs, 360], np.r_[RF[i], RF[i, 0]]) + off
+        if grow is not None:
+            r *= grow[i]
+        dirs = np.outer(np.cos(np.radians(d)), u) + np.outer(np.sin(np.radians(d)), v)
+        G[i] = A + au * t * L + dirs * r[:, None]
+        O[i] = dirs
+    return G.reshape(-1, 3), O.reshape(-1, 3), closed
+
+
+# the limbs' plates: (zone, its bone, from, to along it; the mail under it rigid from, to)
+PLATE_LIMBS = (("upper", "Arm", .34, .8, .2, .86), ("fore", "ForeArm", .18, .84, .08, .92), ("thigh", "UpLeg", .15, .84, .05, .9), ("shin", "Leg", .14, .9, .04, .96))
+
+
+def plate_mail_weights(b, D, P, J, W, zone_of):
+    """The mail under the plates moves with them: under a limb's plate rigid with its bone (easing back to the skin's weights past the
+    plate's ends), under the cuirass with its rows' weights. Without it the mail, bending with the skin near a joint, comes through a
+    rigid plate. (P: rest places of the mail's vertices, zone_of: their zones' names.)"""
+    H = D.H
+    Wf = np.zeros((len(P), len(b.jnames)))
+    for c4 in range(J.shape[1]):
+        np.add.at(Wf, (np.arange(len(P)), J[:, c4]), W[:, c4])
+    out = Wf.copy()
+    # (which limb's bone a point is under goes by where it is, not by its zone: near a joint the skin's heaviest bone may be the other one)
+    lim = {z: (bone, r0, r1) for z, bone, _, _, r0, r1 in PLATE_LIMBS}
+    for (z1, z2), extra in ((("upper", "fore"), "chest"), (("thigh", "shin"), "pelvis")):
+        cand = np.isin(zone_of, (z1, z2, extra))
+        t1, d1 = b.along(z1, P[cand])
+        t2, _ = b.along(z2, P[cand])
+        sel = np.where(cand)[0]
+        # (the chest's and the pelvis's vertices only along the limb and near its bone)
+        ok = (zone_of[sel] != extra) | ((t1 > .1) & (d1 < .06 * H))
+        sel, t1, t2 = sel[ok], t1[ok], t2[ok]
+        second = t1 > 1
+        for zz, mm, tt in ((z1, ~second, t1), (z2, second, t2)):
+            bone, r0, r1 = lim[zz]
+            idx = sel[mm]
+            k = np.clip(1 - np.maximum(r0 - tt[mm], tt[mm] - r1) / .1, 0, 1)
+            k = k * k * (3 - 2 * k)
+            rig = np.zeros((len(idx), len(b.jnames)))
+            side = np.where(P[idx, 0] >= 0, "Left", "Right")
+            rig[np.arange(len(idx)), [b.jnames.index(sd + bone) for sd in side]] = 1
+            out[idx] = (1 - k)[:, None] * Wf[idx] + k[:, None] * rig
+    y_bot, y_arm, y_front, _ = plate_rows(D)
+    m = np.isin(zone_of, TORSO) & (P[:, 1] > y_bot - .03 * H) & (P[:, 1] < y_front)
+    if m.any():
+        ys = np.linspace(y_front, y_bot, 9)
+        R = row_weights(b, ys, ("chest", "waist"), H)
+        Ry = np.array([np.interp(P[m, 1], ys[::-1], R[::-1, j]) for j in range(R.shape[1])]).T
+        k = np.clip((P[m, 1] - (y_bot - .03 * H)) / (.03 * H), 0, 1) * np.clip((y_arm - P[m, 1]) / (.03 * H), 0, 1)
+        out[m] = (1 - k)[:, None] * Wf[m] + k[:, None] * Ry
+    return top4(out)
+
+
+PLATE_CUT = dict(arm=(.3, .72), fore=(.3, .75), shin=(.3, .78))
+
+
+def plate_hidden(D, b, C, zn):
+    """The body's triangles (centroids C, zones zn) a plate hides in every pose: their mail is not made."""
+    H = D.H
+    y_bot, y_arm = plate_rows(D)[:2]
+    hid = np.isin(zn, TORSO) & (C[:, 1] > y_bot + .03 * H) & (C[:, 1] < y_arm - .025 * H)
+    ta, tl = D.limb_t(C, "arm"), D.limb_t(C, "leg")
+    hid |= (zn == "fore") & (ta > 1 + PLATE_CUT["fore"][0]) & (ta < 1 + PLATE_CUT["fore"][1])
+    hid |= (zn == "shin") & (tl > 1 + PLATE_CUT["shin"][0]) & (tl < 1 + PLATE_CUT["shin"][1])
+    return hid
+
+
+def plate_rows(D):
+    """The cuirass's bottom, its armpits' height, its front's and back's tops."""
+    H = D.H
+    belt = D.rows["belt_top" if D.female else "belt"]
+    return belt, D.rows["armpit"] - .008 * H, D.rows["clav"] - .006 * H, D.rows["trap"] - .004 * H
+
+
+def plates(b, D, shell, zone_of, side_of, Ns):
+    """The plates over the mail `shell` (points, their zones' names and sides) and over the body (its smoothed normals `Ns`) where the mail
+    under a plate was not made, as if it were."""
+    H = D.H
+    s = H / 1.75
+    shell = np.r_[shell, b.P + Ns * .012 * s]
+    zone_of = np.r_[zone_of, np.array(mb.ZONES)[b.zone]]
+    side_of = np.r_[side_of, b.side]
+    gap = PLATE_GAP * s
+    pieces = []
+    y_bot, y_arm, y_front, y_back = plate_rows(D)
+    torso = np.isin(zone_of, TORSO)
+    tp = shell[torso]
+    for mid, half_lo, half_hi, top, extra, ridge in ((0, 100, 40, y_front, .003 * s, .007 * s), (180, 96, 52, y_back, 0.0, 0.0)):
+        G, O, ys = torso_plate(b, tp, y_bot, top, y_arm, mid, half_lo, half_hi, 9, 17, gap + extra, H, ridge=ridge,
+                               hang_below=D.rows["apex" if D.female else "chest"])
+        J, W = top4(np.repeat(row_weights(b, ys, ("chest", "waist"), H), 17, 0))
+        pieces.append(plate_piece(G, 9, 17, O, J, W, H))
+    # the gorget: a collar round the neck's foot, a little flared over the top of the chest and back
+    nk = b.joint("neck")
+    y0, y1 = D.rows["clav"] - .036 * H, D.rows["neck"] + .04 * H
+    near = np.r_[shell[(np.abs(shell[:, 0]) < .075 * H) & np.isin(zone_of, TORSO) & (shell[:, 1] > y0 - .02 * H)], b.P[b.in_zones("head") & (b.P[:, 1] < y1 + .02 * H) & (b.P[:, 1] > y0)]]
+    A = np.array([0, y0, nk[2]])
+    Bn = np.array([0, y1, nk[2]])
+    G, O, closed = limb_plate(near, A, Bn, 0, 1, 3, 16, gap, front=(0, 0, 1), grow=[1.22, 1.04, 1.0])
+    O = mb.unit(O + np.array([0, .5, 0]) * np.repeat([1.0, .3, 0], 16)[:, None])
+    J, W = top4(np.repeat(row_weights(b, [y0, (y0 + y1) / 2, y1], ("chest", "head"), H, band=.015, smooth=0), 16, 0))
+    pieces.append(plate_piece(G, 3, 16, O, J, W, H, closed=True))
+    # the limbs
+    for side in ("Left", "Right"):
+        sx = 1.0 if side == "Left" else -1.0
+        inner = 90 * sx
+        on = side_of == side
+
+        def at(*zs):
+            # (what lies round that limb: its zones' points on its side, near its bones)
+            q = shell[on & np.isin(zone_of, zs) & (np.abs(shell[:, 0]) > .01 * H)]
+            return q
+
+        def j(n):
+            return b.joint(side + n)
+        arm, fore, hand = j("Arm"), j("ForeArm"), j("Hand")
+        thigh, knee, foot = j("UpLeg"), j("Leg"), j("Foot")
+        # (the pauldron: a dome over the shoulder's cap and a lame under its rim, rigid with the shoulder's mean weights)
+        o = mb.unit(np.array([sx * .55, 1.0, 0.0]))
+        u = mb.unit(np.cross(o, np.array([0, 0, 1.0])))
+        v = np.cross(o, u)
+        cap = shell[(np.linalg.norm(shell - arm, axis=1) < .14 * H) & np.isin(zone_of, ("upper", "chest"))]
+        cand = np.where(b.in_zones("upper", "chest") & (np.linalg.norm(b.P - arm, axis=1) < .07 * H))[0]
+        Jp, Wp = top4(full_w(b, cand).mean(0))
+        for t0, t1, nr, grow, drop in ((0, 56, 5, 1.0, 0.0), (46, 70, 3, 1.03, .012)):
+            th = np.radians(np.linspace(max(t0, 1e-3), t1, nr))
+            ph = np.linspace(0, 2 * np.pi, 16, endpoint=False)
+            Dd = np.array([np.cos(a_) * o + np.sin(a_) * (np.cos(b_) * u + np.sin(b_) * v) for a_ in th for b_ in ph])
+            rel = cap - arm
+            dist = np.linalg.norm(rel, axis=1)
+            cosang = (rel / np.maximum(dist, 1e-9)[:, None]) @ Dd.T
+            R = np.where(cosang > .93, dist[:, None], 0).max(0)
+            R = (np.maximum(R, .04 * H) + gap + .002 * s) * grow
+            # (a plate: smooth, its rows' radii evened out round it)
+            R = R.reshape(nr, 16)
+            R = np.maximum(R, R.mean(1, keepdims=True) * .92)
+            for _ in range(2):
+                R = (np.roll(R, 1, 1) + 2 * R + np.roll(R, -1, 1)) / 4
+            P = arm - o * drop * H + Dd * R.reshape(-1)[:, None]
+            pieces.append(plate_piece(P, nr, 16, Dd, np.repeat(Jp, len(P), 0), np.repeat(Wp, len(P), 0), H, closed=True, rims=(1,)))
+        # (rerebrace: open on the inner side, toward the ribs)
+        G, O, cl = limb_plate(at("upper"), arm, fore, .34, .8, 3, 10, gap, deg=(inner + 55, inner + 305))
+        pieces.append(plate_piece(G, 3, 10, O, *bones_w(b, len(G), {side + "Arm": 1}), H))
+        # (couter: over the elbow's point, half with each bone)
+        e0, e1 = arm + (fore - arm) * .78, fore + (hand - fore) * .22
+        G, O, cl = limb_plate(np.r_[at("upper"), at("fore")], e0, e1, 0, 1, 3, 7, gap + .004 * s, deg=(110, 250))
+        pieces.append(plate_piece(G, 3, 7, O, *bones_w(b, len(G), {side + "Arm": .5, side + "ForeArm": .5}), H))
+        # (vambrace)
+        G, O, cl = limb_plate(at("fore"), fore, hand, .18, .84, 4, 10, gap)
+        pieces.append(plate_piece(G, 4, 10, O, *bones_w(b, len(G), {side + "ForeArm": 1}), H, closed=True))
+        # (cuisse: over the front and the outside of the thigh)
+        G, O, cl = limb_plate(at("thigh", "pelvis"), thigh, knee, .15, .84, 5, 10, gap + .002 * s, deg=(-sx * 40 - 115, -sx * 40 + 115))
+        pieces.append(plate_piece(G, 5, 10, O, *bones_w(b, len(G), {side + "UpLeg": 1}), H))
+        # (poleyn: over the knee's front)
+        k0, k1 = thigh + (knee - thigh) * .8, knee + (foot - knee) * .16
+        G, O, cl = limb_plate(np.r_[at("thigh"), at("shin")], k0, k1, 0, 1, 3, 7, gap + .006 * s, deg=(-80, 80))
+        pieces.append(plate_piece(G, 3, 7, O, *bones_w(b, len(G), {side + "UpLeg": .5, side + "Leg": .5}), H))
+        # (greave)
+        G, O, cl = limb_plate(at("shin", "thigh"), knee, foot, .14, .9, 5, 14, gap)
+        pieces.append(plate_piece(G, 5, 14, O, *bones_w(b, len(G), {side + "Leg": 1}), H, closed=True))
+    return pieces
+
+
 # ---------------------------------------------------------------- an outfit
 
 
@@ -1085,6 +1453,8 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
         knee = b.joint("LeftLeg")[1]
         tz = b.tri_zone()
         keep &= ~(np.isin(tz, [mb.ZONES.index("thigh"), mb.ZONES.index("shin")]) & (Cb[:, 1] < D.rows["crotch"] - .005 * H) & (Cb[:, 1] > y_hem + .05 * H))
+    if table.get("_plates"):
+        keep &= ~plate_hidden(D, b, b.P[b.T].mean(1), np.array(mb.ZONES)[b.tri_zone()])
     tri_idx = np.where(keep)[0]
     # vertex copies by (welded vertex, colour), on the draped surface and lifted by their colour's thickness (the largest of its
     # triangles of that colour); armour further, the upper arms and thighs a little roomier, the edges where a colour ends rolled
@@ -1122,6 +1492,10 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
         under = (Pw_t[:, 1] < y_b) & (Pw_t[:, 1] > y_tunic - .02 * H)
         roll[under] = 0
         roomy[under[wid]] = 0
+    if table.get("_plates"):
+        # (the mail under plates lies close: no room, no rolled edges to come through them)
+        roomy[:] = 0
+        roll[:] = 0
     flat = np.zeros(nw, bool)
     if skirt is not None:
         # (the legs under a long skirt lie flat on the skin: a sitter's lap rests close over them and they must not show through it)
@@ -1173,12 +1547,6 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
         Tout.append(tri)
         Cout.append(col[t])
     Pout, Tout = np.array(Pout), np.array(Tout)
-    if style == "plate_armor":
-        # (the cuirass's ridge down the middle of the breastplate)
-        cz = b.joint("Hips")[2]
-        cols_ = np.array([inv_c for inv_c in Ccopy])
-        m = (cols_ == F.METAL) & (Pout[:, 2] > cz) & (np.abs(Pout[:, 0]) < .07 * H) & (Pout[:, 1] > D.rows["belt"]) & (Pout[:, 1] < D.rows["clav"])
-        Pout[m, 2] += .009 * H * (1 - np.abs(Pout[m, 0]) / (.07 * H)) ** 1.6
     # rims: edges between copies of the same welded vertices at different heights, and the outfit's open edges that are lifted
     vert_w = np.array([0] * len(Pout))
     inv = {}
@@ -1246,7 +1614,12 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     if rimT:
         Tout = np.r_[Tout, np.array(rimT)]
         Cout = Cout + rimC
-    pieces = [(Pout, Tout, np.array(Jout), np.array(Wout), np.array(Cout, dtype=object))]
+    Jout, Wout = np.array(Jout), np.array(Wout)
+    if table.get("_plates"):
+        wl = np.r_[welds, [welds[i] for i in low_copy]].astype(int)
+        rep = first_of(wid, nw)[wl]
+        Jout, Wout = plate_mail_weights(b, D, b.P[rep], Jout, Wout, np.array(mb.ZONES)[b.zone[rep]])
+    pieces = [(Pout, Tout, Jout, Wout, np.array(Cout, dtype=object))]
     src = np.array(src)
 
     # pieces of their own
@@ -1264,6 +1637,9 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
     if pauld is not None:
         for side in ("Left", "Right"):
             pieces += pauldron(b, side, shell_pts, pauld.get("kind", "leather"))
+    if table.get("_plates"):
+        ws = first[welds]
+        pieces += plates(b, D, Pout[:len(welds)], np.array(mb.ZONES)[b.zone[ws]], b.side[ws], Ns)
     for name, arg in extras:
         if name == "skirt":
             top = D.rows[table["belt"][0]] if table.get("belt") else D.rows["belt"]
@@ -1271,8 +1647,14 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
                             flare=.006, worn=worn)
         elif name == "faulds":
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .32
-            pieces += sheet(b, D.rows["belt"] - .004 * H, yk, .03, colour=F.METAL_DARK, hem=F.METAL, hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts,
-                            worn=worn)
+            if table.get("_plates"):
+                # (over mail: short lames of plate round the hips, below the belt)
+                yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .2
+                pieces += sheet(b, plate_rows(D)[0] - .008 * H, yk, .016, colour=F.METAL, hem=F.METAL_DARK, hem_rows=1, crotch_y=D.rows["crotch"], around=shell_pts,
+                                worn=worn)
+            else:
+                pieces += sheet(b, D.rows["belt"] - .004 * H, yk, .03, colour=F.METAL_DARK, hem=F.METAL, hem_rows=0, crotch_y=D.rows["crotch"], around=shell_pts,
+                                worn=worn)
         elif name == "panel":
             topy = D.rows[{"chest": "chest", "clav": "clav", "belt": "belt"}[arg["top"]]]
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * arg["legs"]
@@ -1442,6 +1824,12 @@ def build_all(bid, body, out, full, palette, styles=None):
         name = f"{p}_{style}"
         path = f"{out}/models/{name}.glb"
         Nor = oriented_normals(P, T, b.P)
+        plate = np.array([isinstance(c, PlateColour) for c in C])
+        if plate.any():
+            # (plates face out as they are wound: their normals kept)
+            Np = mb.unit(mb.vertex_normals(P, T[plate]))
+            vs = np.unique(T[plate])
+            Nor[vs] = Np[vs]
         shade = baked_shade(P, T, b.P, b.height(), Nor)
         if True:
             # (every outfit textured: its plain colours' corners take the shade baked for them from their colour's ramp; the clothing

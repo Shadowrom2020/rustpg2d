@@ -17,7 +17,9 @@ Shift held; without it the walk) and what it plays for what it holds (since
 0.38): **carry** and **walk_carry** carrying a prop (the arms around it), **rest_spear** and
 **walk_spear** out of a fight with a spear or polearm in hand (held upright); a model without a
 clip for one of them plays idle, or the plain walk (sitting and lying without a clip show the standing pose,
-cropped or laid down).
+cropped or laid down). A **sleep** clip lies on its back with the head behind the figure (as one
+lies down backwards); the game turns a sleeper away from the bed's head and moves it along the bed
+until the head lies on the pillow, whatever its size (since 0.41).
 
 **Falling and lying (`die`):** a defeated character plays its model's **die** clip once,
 in the way it faced, then its body fades away (it is out of the fight from the moment it is
@@ -67,6 +69,10 @@ races keep their builds as meshes of their own. **Where the hands hold** (the sa
 0.41): two parts of the standing height, how far past the wrist along the forearm and how far toward
 the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
 closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
+**Size of held things** (the same section, since 0.41): how big what its hands hold is drawn against
+the item's own length (items are sized for a grown human): the starter library's halflings and gnomes
+hold theirs at 0.72, the dwarves at 0.85, everyone else at 1. A weapon at the hip and a backpack
+follow it too.
 
 **Cloth that swings** (since 0.41): a piece's model may have bones named `Sway…` (in its file:
 chains of bones hanging from a bone of the body, e.g. `SwayCloak00_0` … `SwayCloak00_3` from the
@@ -233,8 +239,11 @@ colours, under the flat colours that colour features change:
   agree between them (a half-elf stands as tall as a human). The cloak, the robe and the dress swing
   on every race (*Cloth that swings*): the cloak's sides fall behind the arms, so a hanging or
   swinging arm passes in front of its edge, and on the short races it ends above the ankles. Long
-  hair and the ponytail lie over the back of every outfit, the plate's backplate included. The
-  children of the cast stand on the halfling bodies.
+  hair and the ponytail lie over the back of every outfit, the plate's backplate included. Hair and
+  beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
+  head, a long beard a body of hair over the chest (a dwarf's down to the belt). The helmet and the
+  hood cover pointed ears. Every body lies in a bed with its own **sleep** clip, its head on the
+  pillow. The children of the cast stand on the halfling bodies.
 - **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
   gnome, half-orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
   heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
@@ -250,9 +259,10 @@ colours, under the flat colours that colour features change:
   head's neck, a tail where the race has one), so a race's bodies wear their own.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
   a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
-- **Cloaks:** lying over both shoulders with a collar and a clasp at the throat, as wide as the
-  shoulders at the top and a little wider at the hem, to mid-calf; for tieflings and dragonborn one
-  per build with a slit the tail comes out of.
+- **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
+  it, falling loosely and straight to just above the ground (the playable races' bodies; on the
+  short races above the ankles); the hood is one piece with it, its cowl lying on the cloak's
+  shoulders; for tieflings and dragonborn one per build with a slit the tail comes out of.
 - **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
   light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
   as rings; the same size and grip as before), built by

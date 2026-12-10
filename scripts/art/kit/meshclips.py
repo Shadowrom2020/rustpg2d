@@ -340,3 +340,53 @@ def aim_at_face(body, skel, frames, reach=.5):
     kern = np.hanning(2 * w + 3)[1:-1]
     smooth = np.convolve(np.pad(held, w, mode="edge"), kern / kern.sum(), "valid")[:n]
     return [turned(p, a) if a > 1e-4 else p for p, a in zip(frames, np.maximum(smooth, need))]
+
+
+def lying(body, skel, frames, lift):
+    """A sleeper's still pose from a lying-down clip's last frame: turned round the upright so the head lies straight behind the figure
+    (its back's way: -z), the hips where they were (the game keeps a clip's hips over the spot it draws at), raised so its lowest point
+    is `lift` above the ground (a mattress). The game draws a sleeper facing away from the side the bed's head is on, its hips moved
+    toward the head so the head lies on the pillow (`Pose::Lie`, `render::sleeper_place`). Returns (times, frames): two equal frames."""
+    pose = {n: dict(d) for n, d in frames[-1].items()}
+    names = skel.names
+    W = skel.world(pose)
+    at = lambda n: W[names.index(n)][:3, 3]  # noqa: E731
+    head = at("Head")
+    toes = [n for n in ("LeftToeBase", "RightToeBase", "LeftFoot", "RightFoot") if n in names]
+    feet = np.mean([at(n) for n in toes[:2]], 0)
+    d = head - feet
+    # (a turn round y taking the feet-to-head line onto -z)
+    a = np.arctan2(d[0], d[2]) - np.arctan2(0.0, -1.0)
+    c, s = np.cos(-a), np.sin(-a)
+    A = np.eye(4)
+    A[:3, :3] = [[c, 0, s], [0, 1, 0], [-s, 0, c]]
+    hips = names.index("Hips")
+    hw = W[hips][:3, 3]
+    A[:3, 3] = (hw - A[:3, :3] @ hw) * [1, 0, 1]
+    p = skel.parent.get(hips)
+    Pw = W[p] if p is not None else np.eye(4)
+    L = skel.local(hips, pose)
+    L2 = np.linalg.inv(Pw) @ A @ Pw @ L
+    sc = np.linalg.norm(L2[:3, :3], axis=0)
+    d_ = pose.setdefault(hips, {})
+    d_["rotation"] = mat_quat(L2[:3, :3] / sc)
+    d_["translation"] = L2[:3, 3]
+    out, low = ground(body, skel, [pose])
+    out = on_ground_raise(skel, out, lift)
+    return [0.0, 1.0], [out[0], {n: dict(v) for n, v in out[0].items()}]
+
+
+def on_ground_raise(skel, frames, up):
+    """Every frame raised by `up` (model units) along the world's up."""
+    hips = skel.names.index("Hips")
+    p = skel.parent.get(hips)
+    Pw = skel.world({})[p] if p is not None else np.eye(4)
+    u = np.linalg.inv(Pw[:3, :3]) @ np.array([0, 1.0, 0])
+    out = []
+    for pose in frames:
+        pose = {n: dict(d) for n, d in pose.items()}
+        d = pose.setdefault(hips, {})
+        tr = np.asarray(d.get("translation", skel.nodes[hips].get("translation", [0, 0, 0])), float)
+        d["translation"] = tr + u * up / max(np.linalg.norm(Pw[:3, :3] @ u), 1e-9)
+        out.append(pose)
+    return out

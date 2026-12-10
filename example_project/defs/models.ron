@@ -378,6 +378,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -573,6 +578,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -775,6 +785,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -971,6 +986,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -1174,6 +1194,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -1245,6 +1270,7 @@
             "dwarf_m_beard_long",
         ],
         grip: Some((0.0751, 0.0401)),
+        held_scale: 0.85,
     ),
     (
         id: "dwarf_f",
@@ -1373,6 +1399,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -1444,6 +1475,7 @@
             "dwarf_f_hair_bun",
         ],
         grip: Some((0.0735, 0.0281)),
+        held_scale: 0.85,
     ),
     (
         id: "orc",
@@ -2740,6 +2772,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -3020,6 +3057,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -3291,6 +3333,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -3501,6 +3548,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -3706,6 +3758,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -3984,6 +4041,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -4183,6 +4245,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -4570,6 +4637,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -4778,6 +4850,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -4983,6 +5060,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -5254,6 +5336,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -5532,6 +5619,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -5797,6 +5889,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -6075,6 +6172,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -6283,6 +6385,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -6487,6 +6594,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -6774,6 +6886,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -6979,6 +7096,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -7191,6 +7313,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -7265,6 +7392,7 @@
             "halfling_m_hair_short",
         ],
         grip: Some((0.055, 0.028)),
+        held_scale: 0.72,
     ),
     (
         id: "child_girl",
@@ -7393,6 +7521,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -7478,6 +7611,7 @@
             "halfling_f_hair_ponytail",
         ],
         grip: Some((0.0639, 0.0242)),
+        held_scale: 0.72,
     ),
     (
         id: "dog",
@@ -7961,6 +8095,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -11267,6 +11406,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -11337,6 +11481,7 @@
             "halfling_m_hair_short",
         ],
         grip: Some((0.055, 0.028)),
+        held_scale: 0.72,
     ),
     (
         id: "halfling_f",
@@ -11465,6 +11610,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -11541,6 +11691,7 @@
             "halfling_f_hair_ponytail",
         ],
         grip: Some((0.0639, 0.0242)),
+        held_scale: 0.72,
     ),
     (
         id: "skeleton",
@@ -12002,6 +12153,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -12207,6 +12363,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -12418,6 +12579,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -12626,6 +12792,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -12826,6 +12997,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -13034,6 +13210,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -13313,6 +13494,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -13519,6 +13705,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -13731,6 +13922,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -13940,6 +14136,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -14140,6 +14341,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -16678,6 +16884,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -16887,6 +17098,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -17087,6 +17303,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -17298,6 +17519,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -17498,6 +17724,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -17710,6 +17941,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -17913,6 +18149,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -18113,6 +18354,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -18325,6 +18571,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -18526,6 +18777,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -18732,6 +18988,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -18931,6 +19192,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -19309,6 +19575,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -19508,6 +19779,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -19720,6 +19996,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -19921,6 +20202,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -20133,6 +20419,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -20334,6 +20625,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -20546,6 +20842,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -20752,6 +21053,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -20963,6 +21269,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -21158,6 +21469,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -23160,6 +23476,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -23251,6 +23572,7 @@
             "kit_wings_feather_small_f",
         ],
         grip: Some((0.0639, 0.0242)),
+        held_scale: 0.72,
     ),
     (
         id: "dretch",
@@ -28103,6 +28425,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -29325,6 +29652,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -29863,6 +30195,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -30066,6 +30403,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -30141,6 +30483,7 @@
             "dwarf_m_beard_long",
         ],
         grip: Some((0.0751, 0.0401)),
+        held_scale: 0.85,
     ),
     (
         id: "deep_gnome",
@@ -30269,6 +30612,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -30338,6 +30686,7 @@
             "halfling_m_leather_armor",
         ],
         grip: Some((0.055, 0.028)),
+        held_scale: 0.72,
     ),
     (
         id: "azer",
@@ -30466,6 +30815,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -30542,6 +30896,7 @@
             "dwarf_m_beard_long",
         ],
         grip: Some((0.0751, 0.0401)),
+        held_scale: 0.85,
     ),
     (
         id: "kit_wings_feather_medium_m",
@@ -32932,6 +33287,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -33197,6 +33557,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -33459,6 +33824,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -33737,6 +34107,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -34003,6 +34378,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -34266,6 +34646,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -34545,6 +34930,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -34810,6 +35200,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -35072,6 +35467,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -35350,6 +35750,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -35616,6 +36021,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -35879,6 +36289,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -37259,6 +37674,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -37397,6 +37817,7 @@
             ),
         ],
         grip: Some((0.0751, 0.0401)),
+        held_scale: 0.85,
     ),
     (
         id: "dwarf_sturdy",
@@ -37525,6 +37946,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -37663,6 +38089,7 @@
             ),
         ],
         grip: Some((0.0751, 0.0401)),
+        held_scale: 0.85,
     ),
     (
         id: "dwarf_muscular",
@@ -37791,6 +38218,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -37939,6 +38371,7 @@
             ),
         ],
         grip: Some((0.0751, 0.0401)),
+        held_scale: 0.85,
     ),
     (
         id: "dwarf_f_slim",
@@ -38067,6 +38500,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -38205,6 +38643,7 @@
             ),
         ],
         grip: Some((0.0735, 0.0281)),
+        held_scale: 0.85,
     ),
     (
         id: "dwarf_f_sturdy",
@@ -38333,6 +38772,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -38471,6 +38915,7 @@
             ),
         ],
         grip: Some((0.0735, 0.0281)),
+        held_scale: 0.85,
     ),
     (
         id: "dwarf_f_muscular",
@@ -38599,6 +39044,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -38747,6 +39197,7 @@
             ),
         ],
         grip: Some((0.0735, 0.0281)),
+        held_scale: 0.85,
     ),
     (
         id: "halfling_slim",
@@ -38875,6 +39326,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -39012,6 +39468,7 @@
             ),
         ],
         grip: Some((0.055, 0.028)),
+        held_scale: 0.72,
     ),
     (
         id: "halfling_sturdy",
@@ -39140,6 +39597,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -39277,6 +39739,7 @@
             ),
         ],
         grip: Some((0.055, 0.028)),
+        held_scale: 0.72,
     ),
     (
         id: "halfling_muscular",
@@ -39402,6 +39865,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -39552,6 +40020,7 @@
             ),
         ],
         grip: Some((0.055, 0.028)),
+        held_scale: 0.72,
     ),
     (
         id: "halfling_f_slim",
@@ -39677,6 +40146,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -39823,6 +40297,7 @@
             ),
         ],
         grip: Some((0.0639, 0.0242)),
+        held_scale: 0.72,
     ),
     (
         id: "halfling_f_sturdy",
@@ -39948,6 +40423,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -40094,6 +40574,7 @@
             ),
         ],
         grip: Some((0.0639, 0.0242)),
+        held_scale: 0.72,
     ),
     (
         id: "halfling_f_muscular",
@@ -40219,6 +40700,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -40375,6 +40861,7 @@
             ),
         ],
         grip: Some((0.0639, 0.0242)),
+        held_scale: 0.72,
     ),
     (
         id: "orc_slim",
@@ -42870,6 +43357,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -43065,6 +43557,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -43267,6 +43764,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -43337,6 +43839,7 @@
             "gnome_m_hair_short",
         ],
         grip: Some((0.0657, 0.0243)),
+        held_scale: 0.72,
     ),
     (
         id: "gnome_f",
@@ -43465,6 +43968,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -43536,6 +44044,7 @@
             "gnome_f_hair_bun",
         ],
         grip: Some((0.0524, 0.0267)),
+        held_scale: 0.72,
     ),
     (
         id: "halfelf_slim",
@@ -43661,6 +44170,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -43929,6 +44443,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -44191,6 +44710,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -44469,6 +44993,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -44735,6 +45264,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -44998,6 +45532,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -45277,6 +45816,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -45414,6 +45958,7 @@
             ),
         ],
         grip: Some((0.0657, 0.0243)),
+        held_scale: 0.72,
     ),
     (
         id: "gnome_sturdy",
@@ -45542,6 +46087,11 @@
                 fps: 8.0,
             ),
             (
+                anim: "sleep",
+                clip: "Sleep",
+                fps: 8.0,
+            ),
+            (
                 anim: "read",
                 clip: "Read",
                 fps: 8.0,
@@ -45679,6 +46229,7 @@
             ),
         ],
         grip: Some((0.0657, 0.0243)),
+        held_scale: 0.72,
     ),
     (
         id: "gnome_muscular",
@@ -45804,6 +46355,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -45954,6 +46510,7 @@
             ),
         ],
         grip: Some((0.0657, 0.0243)),
+        held_scale: 0.72,
     ),
     (
         id: "gnome_f_slim",
@@ -46079,6 +46636,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -46220,6 +46782,7 @@
             ),
         ],
         grip: Some((0.0524, 0.0267)),
+        held_scale: 0.72,
     ),
     (
         id: "gnome_f_sturdy",
@@ -46345,6 +46908,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -46486,6 +47054,7 @@
             ),
         ],
         grip: Some((0.0524, 0.0267)),
+        held_scale: 0.72,
     ),
     (
         id: "gnome_f_muscular",
@@ -46611,6 +47180,11 @@
             (
                 anim: "sit",
                 clip: "sit_straight",
+                fps: 8.0,
+            ),
+            (
+                anim: "sleep",
+                clip: "Sleep",
                 fps: 8.0,
             ),
             (
@@ -46762,6 +47336,7 @@
             ),
         ],
         grip: Some((0.0524, 0.0267)),
+        held_scale: 0.72,
     ),
     (
         id: "kit_hair_short_tiefling",

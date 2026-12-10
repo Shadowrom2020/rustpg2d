@@ -178,6 +178,14 @@ def clips(bid, body, out):
         where, clip = entry[0], entry[1]
         key = (where, clip)
         if key not in done:
+            if where == "lie":
+                # (asleep: the lying-down clip's end, still, the head behind, on a mattress: B.MATTRESS in model units)
+                times, fr = mc.own(own[clip], body.k)
+                frames = mc.lying(body, dst, fr, B.MATTRESS * spec["stand"] / spec["height"])
+                done[key] = "Sleep"
+                made["Sleep"] = frames
+                print(f"  {anim:15s} lie   {clip:30s} its last frame, lying on a mattress")
+                continue
             if where in ("own", "aim"):
                 frames = mc.own(own[clip], body.k)
                 if where == "aim":
@@ -315,6 +323,8 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
             feats.append(dict(name=f, shades=[], default=list(F.rgb(colors[f]))))
     d = dict(id=fid, name=name, file=f"models/{p}.glb", clip_files=[f"models/{p}_clips.glb"], height=round(spec["height"] * scale * 2) / 2, clips=st["clips"],
              features=feats, stand=spec["stand"], grip=st["grip"], parts=parts)
+    if spec.get("held", 1) != 1:
+        d["held_scale"] = spec["held"]
     if playable:
         d["playable"] = True
     if spec["female"]:
@@ -360,6 +370,8 @@ def definitions(state):
             d = dict(id=bodyid, name=spec["name"] + (f" ({kind})" if kind else ""), file=f"models/{p}.glb", clip_files=[f"models/{p}_clips.glb"], height=spec["height"],
                      clips=st.get("clips", []), features=[{kk: v for kk, v in f.items() if v not in (None, [])} | {"shades": f["shades"]} for f in feats],
                      playable=True, stand=spec["stand"], grip=st["grip"], parts=own_parts)
+            if spec.get("held", 1) != 1:
+                d["held_scale"] = spec["held"]
             if spec["female"]:
                 d["female"] = True
             if kind:

@@ -1081,10 +1081,18 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   back (the plate's backplate); mining aimed at a rock face (`Aimed_Heavy_Hammer_Swing`); a sway collider round a chain's
   fastening narrowed, not ignored. Half-elves measured: as tall as humans. Pictures: `target/figures/races.html`.
 
-  **What remains.** Half-orc, tiefling and dragonborn wait for the user's meshes. The sleeper: the lying clip's end pose
-  lies with its feet toward the facing, a bed's facing names the head's side: it needs the engine to turn a `sleep` clip
-  round in a bed (not done: no Rust change in that job). Not looked at yet: a held item's scale on the small races, ears
-  under helmets and hoods, the skirt's hem in a stride, the cloak against a chair.
+  **Fifth pass (2026-12-10), after the user's look:** "The cloak is strange, normally it would fall over the shoulder and be
+  locked somewhere on the front on the neck or upper chest. The hooded cloak: the hood isn't really connected to the cloak.
+  Long hair and beard look like they are just painted onto the base mesh". The cloak is a yoke lying on the shoulders,
+  closed by a brooch at the throat and open below, falling straight; the hood grows out of its neckline (its cowl on the
+  yoke); hair and beards are shells and masses with volume and locks, a long beard a body of hair; the helmet encloses
+  pointed ears (the hood did); `ModelDef.held_scale` (approved) draws what small folk hold smaller; every body has a `sleep`
+  clip (the lie-down's end on a mattress) and the engine turns and moves a sleeper so its head lies on the pillow
+  (approved); the ore veins have a work spot. Pictures: `target/figures/races.html#pass5`.
+
+  **What remains.** Half-orc, tiefling and dragonborn wait for the user's meshes. A seated figure's cloak still reaches the
+  floor behind the seat (a chair is no sway collider); the skirt's hem in a stride and the robe's lap as before. The player
+  gathering with E plays no animation (an engine proposal: play the model's `mine` / `chop` clip by the gathering's tool).
 
 - [x] The harbour becomes a port town, with a ship to board — `feature/port-town`
 

@@ -2018,10 +2018,12 @@ def colliders(b, pts, rods, pct=85, back=()):
     return out
 
 
-# The cloak hangs: its rings (CLOAK_BAND above the armpits on the shoulders, CLOAK_RINGS below them down to the hem) bend with the sway
-# chains (CLOAK_CHAINS across, SWAY_BONES each, a joint every CLOAK_RINGS / SWAY_BONES rings) that hang from the upper spine.
-CLOAK_BAND = 3
+# The cloak lies on the shoulders and hangs from them: CLOAK_YOKE rows from the neckline over the shoulders' slope down to the armpits
+# (closed at the throat by a clasp, opening below it), then CLOAK_RINGS rings straight down to the hem that bend with the sway chains
+# (CLOAK_CHAINS across, SWAY_BONES each, a joint every CLOAK_RINGS / SWAY_BONES rings) hanging from the upper spine.
+CLOAK_YOKE = 7
 CLOAK_RINGS = 8
+CLOAK_COLS = 29
 CLOAK_RODS = [("Hips", "neck"), ("LeftArm", "LeftForeArm"), ("RightArm", "RightForeArm"), ("LeftForeArm", "LeftHand"), ("RightForeArm", "RightHand"),
               ("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
 SKIRT_RODS = [("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
@@ -2050,107 +2052,294 @@ def hang_weights(b, P, hem_y=None):
     return top4(rows)
 
 
+CLOAK_FRONT = 80        # the front edges' place at the armpits (degrees from the front, round the side)
+CLOAK_TUCK = 30         # and how much further back they go within the upper arm's length below them
+CLOAK_CLASP = 2.5       # the two front edges at the clasp (degrees either side of the front)
+
+
 def cloak_edge(t):
     """The cloak's side edges (degrees from the front, round the side) at `t` (0 the armpits' ring, 1 the hem): beside the shoulders at
-    the band, then tucked behind the arms within the upper arm's length (`CLOAK_TUCK`), so a hanging arm or a hand swinging back passes
+    the armpits, then tucked behind the arms within the upper arm's length (`CLOAK_TUCK`), so a hanging arm or a hand swinging back passes
     in front of the edge instead of through it."""
     return CLOAK_FRONT + CLOAK_TUCK * np.clip(np.asarray(t, float) * 3, 0, 1)
 
 
-CLOAK_FRONT = 80
-CLOAK_TUCK = 30
+def yoke_edge(s):
+    """The front edges over the shoulders at `s` (0 the neckline, 1 the armpits): together at the clasp, then apart over the chest to beside
+    the shoulders' fronts."""
+    s = np.asarray(s, float)
+    return CLOAK_CLASP + (CLOAK_FRONT - CLOAK_CLASP) * np.clip(s, 0, 1) ** .75
 
 
-def hanging_cloak(b, rows, pts, colour, hem_colour):
-    """The cloak's back: a sheet with thickness from the neck's foot over the shoulders (CLOAK_BAND rings round what is there) and then
-    straight down in CLOAK_RINGS rings to the hem (`b.cloak_hem` of the height above the ground: the body's `cloak` in `bodies.py`), each
-    ring clear of everything under the shoulders at any height (`pts`: the dressed outfits), its sides tucked behind the arms
-    (`cloak_edge`), widening toward the hem, with a few vertical folds deepening toward it."""
+def hanging_cloak(b, rows, pts, colour, hem_colour, collar=None, cloth=None, plate=None):
+    """The cloak: a sheet with thickness that lies on the shoulders and falls from them. Its top is the neckline (at the nape behind, at the
+    collarbones in front), where the two front edges meet under a clasp; CLOAK_YOKE rows go down over the shoulders' slope (each point
+    clear of what is worn there, never closer in than the row above it, so it drapes from the widest point instead of clinging), the
+    front edges parting over the chest to beside the shoulders; below the armpits CLOAK_RINGS rings fall straight to the hem (`b.cloak_hem`
+    of the height above the ground: the body's `cloak` in `bodies.py`), clear of everything under the shoulders at any height (`pts`: the
+    dressed outfits), the sides tucked behind the arms (`cloak_edge`), a little wider toward the hem, with a few vertical folds deepening
+    toward it; the neckline above the collars of `collar` (the clothes' and the leather's: a gorget may stand above it). Returns the
+    sheet, its neckline and where the clasp is (its place and the way out of the chest there)."""
     H = b.height()
     cz = b.joint("Hips")[2]
-    y0 = rows["trap"] + .004 * H
+    c = np.array([0.0, cz])
+    y_back = rows["trap"] + .006 * H
+    y_front = rows["clav"] - .004 * H
     y_sh = rows["armpit"]
     hem = getattr(b, "cloak_hem", .05) * H
-    ys = np.r_[np.linspace(y0, y_sh, CLOAK_BAND), np.linspace(y_sh, hem, CLOAK_RINGS + 1)[1:]]
-    cols = 25
-    ts = np.r_[np.zeros(CLOAK_BAND), np.arange(1, CLOAK_RINGS + 1) / CLOAK_RINGS]
-    D = np.array([np.linspace(e, 360 - e, cols) for e in cloak_edge(ts)])
-    degs = D[0]
-    c = np.array([0.0, cz])
-
-    def ang_of(dg):
-        return np.radians(90 - dg)
-
-    def radius(sel):
-        q = pts[sel][:, [0, 2]]
-        return polar(hull2(q), c, ang_of(degs)) if len(q) >= 3 else np.zeros(cols)
-    R = []
-    for y in ys[:CLOAK_BAND]:
-        R.append(radius(np.abs(pts[:, 1] - y) < .02 * H) + .012 * H)
-    # (the torso's and the legs' width: the elbows and hands swing free beside it)
+    cols = CLOAK_COLS
+    lift = .013 * H
+    zn = b.joint("neck")[2]   # (round the neck's axis, which stands in front of the hips')
+    # the yoke: laid on at the neckline and falling over the shoulders to the armpits' ring as a quarter ellipse in each radial plane
+    # (out from the neck first, then down), then pushed out of what is worn there and smoothed, a few times over (a shrink-wrap)
+    pd = np.degrees(np.arctan2(pts[:, 0], pts[:, 2] - zn)) % 360
+    pr = np.hypot(pts[:, 0], pts[:, 2] - zn)
+    pdeg = np.arange(0, 360.1, 2.5)
+    # (the neckline's height round the neck: at the nape and the collarbones, above the collars under it, eased round)
+    y0s = []
+    nk = b.P[b.in_zones("head")]
+    nk = nk[np.abs(nk[:, 1] - y_back) < .015 * H]
+    r_nk = float(np.median(np.hypot(nk[:, 0], nk[:, 2] - zn))) if len(nk) else .04 * H
+    for dg in pdeg:
+        front = np.cos(np.radians(dg) / 2) ** 2
+        y0 = y_back + (y_front - y_back) * front
+        if collar is not None:
+            # (above the collar of what is worn under it near the neck, which rises at the nape and the sides)
+            cd = np.degrees(np.arctan2(collar[:, 0], collar[:, 2] - zn)) % 360
+            cw = (np.abs((cd - dg + 180) % 360 - 180) < 6) & (collar[:, 1] > y_sh) & (collar[:, 1] < y0 + .06 * H)
+            # (the collar round the neck, not a shoulder piece further out)
+            cw &= np.hypot(collar[:, 0], collar[:, 2] - zn) < r_nk + .03 * H
+            if cw.any():
+                y0 = max(y0, collar[cw, 1].max() + .003 * H)
+        y0s.append(y0)
+    y0s = np.array(y0s)
+    raw = y0s.copy()
+    for _ in range(4):
+        y0s = np.maximum(raw, (np.roll(y0s, 1) + 2 * y0s + np.roll(y0s, -1)) / 4)
+    if os.environ.get("KIT_DEBUG"):
+        print("  r_nk", round(r_nk / H, 4), "y0", [(int(d), round(float(y) / H, 3)) for d, y in zip(pdeg[::12], y0s[::12])])
+    # (the neckline round the widest of what is worn at its height near the neck: a collar, a gorget)
+    Qa = pts if cloth is None else cloth
+    qd = np.degrees(np.arctan2(Qa[:, 0], Qa[:, 2] - zn)) % 360
+    qr = np.hypot(Qa[:, 0], Qa[:, 2] - zn)
+    r_neck = []
+    for dg, y0 in zip(pdeg, y0s):
+        w = (np.abs((qd - dg + 180) % 360 - 180) < 8) & (np.abs(Qa[:, 1] - y0) < .01 * H) & (qr < r_nk + .045 * H)
+        r_neck.append(max(qr[w].max() if w.any() else r_nk, r_nk))
+    r_neck = np.array(r_neck)
+    for _ in range(3):
+        r_neck = np.maximum(r_neck, (np.roll(r_neck, 1) + 2 * r_neck + np.roll(r_neck, -1)) / 4)
+    # (the armpits' ring: round the torso and the upper arms there, eased round)
+    sel = np.abs(pts[:, 1] - y_sh) < .02 * H
+    r_arm = polar(hull2(pts[sel][:, [0, 2]]), np.array([0.0, zn]), np.radians(90 - pdeg)) + lift
+    for _ in range(4):
+        r_arm = (np.roll(r_arm, 1) + 2 * r_arm + np.roll(r_arm, -1)) / 4
+    ss = np.linspace(0, 1, CLOAK_YOKE)
+    D = np.array([np.linspace(float(yoke_edge(s_)), 360 - float(yoke_edge(s_)), cols) for s_ in ss])
+    X = np.zeros((CLOAK_YOKE, cols, 3))
+    for i, s_ in enumerate(ss):
+        dg = D[i]
+        y0 = np.interp(dg, pdeg, y0s)
+        r0 = np.interp(dg, pdeg, r_neck) + lift * .6
+        r1 = np.interp(dg, pdeg, r_arm)
+        a_ = s_ * np.pi / 2
+        r = r0 + (r1 - r0) * np.sin(a_)
+        y = y0 - (y0 - y_sh) * (1 - np.cos(a_))
+        X[i] = np.c_[np.sin(np.radians(dg)) * r, y, zn + np.cos(np.radians(dg)) * r]
+    # (what is worn there: the cloth of the outfits and the body under it, not the bare neck and head; above the neckline only what stands
+    # further out than a gorget: shoulder guards the cloth lies over)
+    if plate is not None:
+        # (the plate's gorget round the neck stays under the neckline or shows above it; its pauldrons and breastplate are lain over)
+        pr_ = np.hypot(plate[:, 0], plate[:, 2] - zn)
+        Qa = np.r_[Qa, plate[(pr_ > r_nk + .05 * H) | (plate[:, 1] < y_sh + .03 * H)]]
+        qd = np.degrees(np.arctan2(Qa[:, 0], Qa[:, 2] - zn)) % 360
+        qr = np.hypot(Qa[:, 0], Qa[:, 2] - zn)
+    y_top = np.interp(qd, pdeg, y0s)
+    keep = (Qa[:, 1] > y_sh - .03 * H) & ((Qa[:, 1] < y_top + .002 * H) | (qr > r_nk + .05 * H))
+    Qp = Qa[keep]
+    for it in range(30):
+        # normals of the grid (out of the body: away from the axis and up)
+        du = np.gradient(X, axis=0)
+        dv = np.gradient(X, axis=1)
+        Nn = np.cross(dv, du)
+        Nn /= np.maximum(np.linalg.norm(Nn, axis=2, keepdims=True), 1e-12)
+        radial = X - np.array([0, 0, zn])
+        radial[..., 1] = 0
+        flip = (Nn * radial).sum() < 0
+        if flip:
+            Nn *= -1
+        V = X.reshape(-1, 3)
+        Nf = Nn.reshape(-1, 3)
+        push = np.zeros(len(V))
+        for c0 in range(0, len(V), 64):
+            d = Qp[None] - V[c0:c0 + 64, None]
+            along = (d * Nf[c0:c0 + 64, None]).sum(2)
+            side = np.linalg.norm(d - along[..., None] * Nf[c0:c0 + 64, None], axis=2)
+            need = np.where((side < .025 * H) & (along > -.06 * H) & (along < .05 * H), along + lift, -1)
+            push[c0:c0 + 64] = np.clip(need.max(1), 0, .008 * H)
+        push[:cols] = 0
+        if os.environ.get("KIT_DEBUG") and it in (0, 20):
+            for vi in np.argsort(-push)[:4]:
+                d = Qp - V[vi]
+                al = d @ Nf[vi]
+                sd = np.linalg.norm(d - al[:, None] * Nf[vi], axis=1)
+                m = (sd < .025 * H) & (al > -.06 * H) & (al < .05 * H)
+                j = np.argmax(np.where(m, al, -9))
+                print("   v", vi, divmod(vi, cols), np.round(V[vi] / H, 3), "n", np.round(Nf[vi], 2), "p", np.round(Qp[j] / H, 3), "along", round(al[j] / H, 4))
+        if os.environ.get("KIT_DEBUG"):
+            print("  yoke push", it, round(float(push.max() / H), 4), int((push > 0).sum()))
+        # (the neckline stays where it was laid)
+        push[:cols] = 0
+        V = V + Nf * push[:, None]
+        X = V.reshape(X.shape)
+        if it < 26:
+            # (smoothed along the rows and down the columns; the neckline and the armpits' row keep their heights)
+            Xs = X.copy()
+            Xs[:, 1:-1] = (X[:, :-2] + 2 * X[:, 1:-1] + X[:, 2:]) / 4
+            Xs[1:-1] = (Xs[:-2] + 2 * Xs[1:-1] + Xs[2:]) / 4
+            Xs[0] = X[0]
+            Xs[-1, :, 1] = y_sh
+            X = Xs
+    X[-1, :, 1] = y_sh
+    du, dv = np.gradient(X, axis=0), np.gradient(X, axis=1)
+    Nyoke = np.cross(dv, du)
+    Nyoke /= np.maximum(np.linalg.norm(Nyoke, axis=2, keepdims=True), 1e-12)
+    radial = X - np.array([0, 0, zn])
+    radial[..., 1] = 0
+    if (Nyoke * radial).sum() < 0:
+        Nyoke *= -1
+    Y = [X[i, :, 1] for i in range(CLOAK_YOKE)]
+    R = [np.hypot(X[i, :, 0], X[i, :, 2] - cz) for i in range(CLOAK_YOKE)]
+    D = [np.degrees(np.arctan2(X[i, :, 0], X[i, :, 2] - cz)) % 360 for i in range(CLOAK_YOKE)]
+    # (the degrees of a row run on from the front edge round to the other: no jump at 360)
+    D = [np.unwrap(np.radians(d)) * 180 / np.pi for d in D]
+    D = [d + 360 * np.round((ss_e - d[0]) / 360) for d, ss_e in zip(D, [float(yoke_edge(s_)) for s_ in ss])]
+    prev = (D[-1], R[-1])
+    # below the armpits: from the yoke's last row straight down
     q_clear = pts[(pts[:, 1] < y_sh) & (np.abs(pts[:, 0]) < abs(b.joint("LeftArm")[0]))][:, [0, 2]]
     h_clear = hull2(q_clear)
-    for k, y in enumerate(ys[CLOAK_BAND:]):
+    hang = np.linspace(y_sh, hem, CLOAK_RINGS + 1)[1:]
+    for k, y in enumerate(hang):
         t = (k + 1) / CLOAK_RINGS
-        dg = D[CLOAK_BAND + k]
+        dg = np.linspace(*(lambda e: (e, 360 - e))(float(cloak_edge(t))), cols)
         ease = min(1.0, t * 2.5)
-        band = np.interp(dg, degs, R[CLOAK_BAND - 1])
-        clear = polar(h_clear, c, ang_of(dg)) + .02 * H
+        band = np.interp(dg, prev[0], prev[1])
+        clear = polar(h_clear, c, np.radians(90 - dg)) + .02 * H
         r = band + (np.maximum(clear, band) - band) * ease
-        # (wider toward the hem, most behind; a few vertical folds, deeper toward the hem)
+        # (a little wider toward the hem, most behind; a few vertical folds, deeper toward the hem)
         back = np.clip(np.cos(np.radians(dg - 180)), 0, 1)
-        r = r * (1 + .05 * t + .12 * t * back) + .022 * H * t ** .7 * np.sin(2 * np.pi * 5 * (dg - dg[0]) / (dg[-1] - dg[0]))
+        r = r * (1 + .02 * t + .05 * t * back) + .02 * H * t ** .7 * np.sin(2 * np.pi * 5 * (dg - dg[0]) / (dg[-1] - dg[0]))
+        D.append(dg)
+        Y.append(np.full(cols, y))
         R.append(r)
-    R = np.array(R)
-    G = np.zeros((len(ys), cols, 3))
+    D, Y, R = np.array(D), np.array(Y), np.array(R)
+    nr = len(D)
+    G = np.zeros((nr, cols, 3))
     out = np.zeros_like(G)
-    for i, y in enumerate(ys):
+    for i in range(nr):
         dx, dz = np.sin(np.radians(D[i])), np.cos(np.radians(D[i]))
-        G[i] = np.c_[dx * R[i], np.full(cols, y), cz + dz * R[i]]
-        out[i] = np.c_[dx, np.zeros(cols), dz]
+        G[i] = np.c_[dx * R[i], Y[i], cz + dz * R[i]]
+        out[i] = np.c_[dx, np.zeros(cols), dz] if i >= CLOAK_YOKE else Nyoke[i]
+    # (over the shoulders the cloth faces up as much as out: its thickness along the surface's own normal)
     P = G.reshape(-1, 3)
     O = out.reshape(-1, 3)
-    P2, T2, _, _, C2 = slab(P, len(ys), cols, O, .008 * H / 1.75, b, np.arange(len(b.P)), colour)
-    # (the hem's colour on the lowest ring's band)
-    hem_tris = (P2[T2].mean(1)[:, 1] < ys[-1] + (ys[-2] - ys[-1]) * .3)
+    P2, T2, _, _, C2 = slab(P, nr, cols, O, .008 * H / 1.75, b, np.arange(len(b.P)), colour)
+    hem_tris = (P2[T2].mean(1)[:, 1] < hang[-1] + (hang[-2] - hang[-1]) * .3)
     C2 = np.array([hem_colour if h else colour for h in hem_tris])
-    # The sway chains: CLOAK_CHAINS columns from side to side, a joint every CLOAK_RINGS / SWAY_BONES rings from the armpits' ring (where
+    # The sway chains: CLOAK_CHAINS columns from side to side, a joint every CLOAK_RINGS / SWAY_BONES rings from the armpits' row (where
     # the cloth leaves the shoulders) down; the tip is the hem.
     chain_cols = np.round(np.linspace(0, cols - 1, CLOAK_CHAINS)).astype(int)
-    top = CLOAK_BAND - 1
+    top = CLOAK_YOKE - 1
     at = top + np.arange(SWAY_BONES + 1) * CLOAK_RINGS / SWAY_BONES
     heads = []
     for k in chain_cols:
-        heads.append(np.array([G[int(np.floor(a)), k] + (G[min(int(np.floor(a)) + 1, len(ys) - 1), k] - G[int(np.floor(a)), k]) * (a - np.floor(a)) for a in at]))
+        heads.append(np.array([G[int(np.floor(a)), k] + (G[min(int(np.floor(a)) + 1, nr - 1), k] - G[int(np.floor(a)), k]) * (a - np.floor(a)) for a in at]))
     bones, idx = chain_bones(b, heads, "Cloak", "Spine")
-    # (above the armpits' ring as before, on the shoulders and the upper spine; below it on the chains)
     band_rows = np.zeros((len(P2), len(b.jnames) + len(bones)))
     J0, W0 = hang_weights(b, P2)
     for c4 in range(4):
         np.add.at(band_rows, (np.arange(len(P2)), J0[:, c4]), W0[:, c4])
-    seg = (ys[top] - hem) / SWAY_BONES
-    sdown = (ys[top] - P2[:, 1]) / seg
+    # (the yoke lies on the shoulders and moves with them as the clothes under it do: the torso's weights nearest each point (not the
+    # arms': a sitter's arms reach forward and would drag it into a ruff), eased into the hanging weights toward the armpits' row, where
+    # the chains take over)
+    nyoke = CLOAK_YOKE * cols
+    Js, Ws = skin_w(b, P[:nyoke], np.where(b.in_zones("chest"))[0])
+    own = np.zeros((nyoke, band_rows.shape[1]))
+    for c4 in range(4):
+        np.add.at(own, (np.arange(nyoke), Js[:, c4]), Ws[:, c4])
+    ease = np.repeat(np.clip((1 - ss) / .4, 0, 1), cols)[:, None]
+    for off in (0, len(P)):
+        band_rows[off:off + nyoke] = ease * own + (1 - ease) * band_rows[off:off + nyoke]
+    seg = (y_sh - hem) / SWAY_BONES
+    sdown = (y_sh - P2[:, 1]) / seg
     deg = np.degrees(np.arctan2(P2[:, 0], P2[:, 2] - cz)) % 360
     edge = cloak_edge(np.clip(sdown / SWAY_BONES, 0, 1))
     across = (deg - edge) / ((360 - 2 * edge) / (CLOAK_CHAINS - 1))
     rows_c = chain_rows(len(b.jnames) + len(bones), sdown, across, idx, closed=False)
     J, W = top4(np.where((sdown < 0)[:, None], band_rows, rows_c))
     _CLOAK_BONES[id(b)] = bones
-    return P2, T2, J, W, C2
+    # the neckline's rolled edge, and where the clasp goes (between the two front ends of the neckline)
+    ends = (G[0, 0] + G[0, -1]) / 2
+    clasp = (ends + np.array([0, 0, .003 * H]), np.array([0, -.25, 1.0]) / np.hypot(.25, 1))
+    _YOKE[id(b)] = (G[:CLOAK_YOKE].copy(), Nyoke.copy(), J[:nyoke].reshape(CLOAK_YOKE, cols, 4), W[:nyoke].reshape(CLOAK_YOKE, cols, 4))
+    return (P2, T2, J, W, C2), G[0], clasp
+
+
+def rolled_edge(b, line, radius, colour, n=6):
+    """A thin roll of cloth along `line` (points), weighted as the cloak's top is."""
+    import headpieces as HP
+    P, T, _, _, C = HP.tube(np.asarray(line), radius, b, colour, n=n, cap=False)
+    J, W = hang_weights(b, P)
+    return P, T, J, W, C
+
+
+def clasp_piece(b, at, out, H, colour, rim):
+    """The clasp: a round brooch on the throat, its face turned out of the chest, a raised boss in its middle."""
+    o = np.asarray(out, float) / np.linalg.norm(out)
+    x = np.cross([0, 1.0, 0], o)
+    x /= np.linalg.norm(x)
+    y = np.cross(o, x)
+    prof = [(0, -.002), (.011, -.002), (.013, .0), (.011, .0028), (.0065, .0033), (.004, .0065), (0, .007)]
+    n = 16
+    P = []
+    for r, h in prof:
+        for k in range(n):
+            a = 2 * np.pi * k / n
+            P.append(at + (r * np.cos(a) * x + r * np.sin(a) * y + h * o) * H)
+    P = np.array(P)
+    T, cols = [], []
+    for i in range(len(prof) - 1):
+        for k in range(n):
+            a_, c_ = i * n + k, i * n + (k + 1) % n
+            T += [[a_, c_, a_ + n], [c_, c_ + n, a_ + n]]
+            cols += [rim if i in (1, 2) else colour] * 2
+    T = np.array(T)
+    N = mb.vertex_normals(P, T)
+    if ((P - at) * N).sum() < 0:
+        T = T[:, [0, 2, 1]]
+    J, W = hang_weights(b, P)
+    return P, T, J, W, np.array(cols, dtype=object)
 
 
 _CLOAK = {}
 _CLOAK_BONES = {}
+_YOKE = {}       # the cloak's yoke on each body (its grid, normals and weights): a hood's cowl lies on it
 _DRESSED = {}
 
 
-def dressed_points(body, female, style):
-    """The points of outfit `style` dressed on `body` (cached: the cloak and long hair are fitted round them)."""
-    key = (id(body), female, style)
+def dressed_points(body, female, style, cloth=False):
+    """The points of outfit `style` dressed on `body` (cached: the cloak and long hair are fitted round them); `cloth`: only the cloth's
+    (not the skin the outfit leaves bare)."""
+    key = (id(body), female, style, cloth)
     if key not in _DRESSED:
         import meshfigures as MF
         _, dressed, _ = dress(body, female, style, MF.head_tris, glove_tris)
-        _DRESSED[key] = np.vstack([d[0] for d in dressed])
+        _DRESSED[(id(body), female, style, False)] = np.vstack([d[0] for d in dressed])
+        cl = []
+        for P_, T_, _, _, C_ in dressed:
+            keep = np.array([c != SKIN for c in C_], bool)
+            cl.append(P_[np.unique(T_[keep])] if keep.any() else P_[:0])
+        _DRESSED[(id(body), female, style, True)] = np.vstack(cl)
     return _DRESSED[key]
 
 
@@ -2168,7 +2357,8 @@ def widest_back(body, female):
 
 
 def cloak_pieces(body, female):
-    """The cloak's pieces on `body` (cached), and the points of what it is fitted round with its own: what a hood's cape lies over."""
+    """The cloak's pieces on `body` (cached), and the points of what it is fitted round with its own; its yoke (the grid over the
+    shoulders and its normals) is in `_YOKE`: a hood's cowl grows out of it."""
     key = (id(body), female)
     if key in _CLOAK:
         return _CLOAK[key]
@@ -2200,24 +2390,26 @@ def cloak_pieces(body, female):
     cape_around = np.vstack([around] + cape_around)
     # (fastened at the shoulders and falling free from there, straight down to just above the ground: not fitted to the body below the
     # shoulders anywhere; clear of the widest outfit (the plate with its pauldrons) and of the seat, a little wider toward the hem)
-    pieces = [hanging_cloak(b, rows, np.r_[around, cape_around], cl, dark)]
+    collar = np.vstack([dressed_points(body, female, st, cloth=True) for st in ("clothes", "leather_armor")])
+    cloth = np.vstack([dressed_points(body, female, st, cloth=True) for st in ("clothes", "leather_armor")] + [b.P[b.in_zones("chest", "upper")]])
+    sheet_, neckline, (at, out) = hanging_cloak(b, rows, np.r_[around, cape_around], cl, dark, collar=collar, cloth=cloth,
+                                                plate=dressed_points(body, female, "plate_armor", cloth=True))
+    pieces = [sheet_]
     # (its chains' bones; the colliders as thick as the widest outfit, the plate, round each rod)
     _CLOAK_BONES[key] = (_CLOAK_BONES.pop(id(b)), colliders(b, np.vstack([Q for Q in dressed_all]), CLOAK_RODS, pct=70, back=[("Hips", "neck")]))
-    back = pieces[0][0]
-    # (a short shoulder cape over it, open in front at the shoulders' fronts (its ends hang there, not laid on the chest), gathered at the
-    # neck and falling in folds over the shoulders: no stiff ring)
-    cape = sheet(b, rows["trap"] + .012 * H, rows["clav"] - .05 * H, .022, sectors=[(58, 302)], zones=("chest", "upper"), colour=cl, hem=dark, crotch_y=-1,
-                 bridge_to="Spine", step=.012 * H, folds=11, fold_amp=.05, thick=.006, lift_top=.01, flare=.004, around=np.r_[cape_around, back])
-    cape = [(p[0], p[1], *hang_weights(b, p[0]), p[4]) for p in cape]
-    pieces += cape
-    over = np.r_[cape_around, back, np.vstack([p[0] for p in cape])]
+    _YOKE[key] = _YOKE.pop(id(b))
+    # (a thin rolled edge along the neckline, and the clasp that closes it at the throat)
+    pieces.append(rolled_edge(b, neckline, .0035 * H, dark))
+    pieces.append(clasp_piece(b, at, out, H, F.rgb(F.TRIM), F.rgb(F.LEATHER_DARK)))
+    over = np.r_[cape_around, sheet_[0]]
     _CLOAK[key] = (pieces, over)
     return _CLOAK[key]
 
 
 def cloak(bid, body, out):
-    """The cloak (the kit's `cloak` slot): a sheet over the back from the shoulders to the calves, a short cape over the shoulders; plain
-    colours (the kit's cloak green), its colour the feature `cloak` (the hood's too). Returns its piece definition."""
+    """The cloak (the kit's `cloak` slot): cloth lying on the shoulders, closed at the throat by a brooch, open below it and falling
+    straight to just above the ground (`hanging_cloak`); plain colours (the kit's cloak green), its colour the feature `cloak` (the hood's
+    too). Returns its piece definition."""
     import bodies as B
     spec = B.BODIES[bid]
     _, p = spec["ids"]

@@ -19,6 +19,12 @@ own, both are released as 0.40.0.
 - **Where the hands hold** (`ModelDef.grip`): how far past the wrist and toward the palm a hand holds things, in parts of
   the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
 - **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
+- **Size of held things** (`ModelDef.held_scale`, *Size of held things*): how big what a figure's hands hold (and a weapon
+  at its hip, a backpack) is drawn against the item's own length; 1 by default. The starter library's halflings and gnomes
+  hold theirs at 0.72, the dwarves at 0.85, so a halfling's sword is no longer a human's.
+- **Sleepers with a sleep clip lie in the bed:** a model's `sleep` clip lies with the head behind the figure; the game turns
+  the sleeper away from the bed's head and moves it along the bed so the head lies on the pillow, whatever its size (a
+  lying-down clip played as it was put sleepers on the floor beside the bed).
 - **Cloth that swings** (`ModelDef.sway`, *Cloth that swings*): a piece's bones named `Sway…` hang in chains from a
   bone of the body and swing on their own in the game, figure by figure: they trail behind a walker, swing forward when it
   stops, come round late when it turns, fall with gravity and stay out of the body's colliders (rods on named bones and the
@@ -78,6 +84,22 @@ own, both are released as 0.40.0.
   women, `kit_<outfit>_<race>_<build>`, the hair, beards and headwear round those heads) are gone from the starter library and
   the example; a project's own definition naming one must name the new pieces (`dwarf_m_<outfit>`, `elf_f_hair_<style>`…).
   The model ids (`dwarf`, `elf_f`, their builds, the cast) stay, so characters, races and saves still find them.
+
+### Fifth pass on the figures
+- **The cloak hangs from the shoulders:** its cloth lies on the shoulders, closed at the throat by a gold brooch and open
+  below it, and falls loosely and straight to just above the ground; from behind it is narrow at the neck, no longer a
+  barrel with a collar ring. The tunic no longer shows through it.
+- **The hood is one piece with the cloak:** it comes up out of the cloak's neckline round the head (the ears inside it), its
+  cowl lying on the cloak's shoulders in the same cloth, with no gap at the nape.
+- **Hair and beards are real bodies of hair:** thick locks over the head and a fringe; long hair a mass of locks falling from
+  the back of the head with uneven ends; the ponytail a tube of locks with a tie; a long beard a body of hair over the chest
+  (a dwarf's down to the belt), short beards thick round the jaw.
+- **Ears under helmets and hoods:** on elves, half-elves, halflings and gnomes the helmet is a dome round the whole head, so
+  the pointed ears are under it, as under the hood.
+- **Small folk hold smaller things** (halflings and gnomes 0.72, dwarves 0.85 of a human's sword, bow or lantern).
+- **Every body sleeps in the bed** with a `sleep` clip of its own (the lie-down's end, on the mattress), its head on the pillow.
+- **Miners stand at the rock:** the ore veins (copper, iron, silver, gem, coal) have a work spot in front of them, as the
+  anvil has.
 
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away

@@ -68,7 +68,7 @@ def clips_of(sex, sneak="Sneaky_Walk"):
         "sneak": ("own", sneak, 12), "die": ("own", "Dead", 12),
         "jump": ("own", "Jump_with_Arms_Open", 12, None, False), "fish": ("own", "fish", 12),
         "chop": ("own", "Right_Hand_Sword_Slash", 12, FAST), "mine": ("aim", "Heavy_Hammer_Swing", 12, LOW),
-        "sit": ("own", "sit_straight", 8),
+        "sit": ("own", "sit_straight", 8), "sleep": ("lie", "Lie_Down_Hands_Spread", 8),
         "read": ("kit", "Read", 8), "carry": ("kit", "Carry", 8), "walk_carry": ("kit", "Walk_carry", 12), "rest_spear": ("kit", "Rest_spear", 8),
         "walk_spear": ("kit", "Walk_spear", 12),
         "sweep": ("kit", f"Sweep_medium_{m}", 20), "craft": ("kit", f"Forge_medium_{m}", 20, 0.0), "farm": ("kit", f"Hoe_medium_{m}", 20, 0.0),
@@ -79,8 +79,11 @@ def clips_of(sex, sneak="Sneaky_Walk"):
 MAN = clips_of("m", sneak="Sneaky_Walk_inplace")
 WOMAN = clips_of("f")
 # Clips of the set no animation plays yet (kept in the clip file: a creator may map them). Lie_Down_Hands_Spread lies on the floor
-# where the feet are: as `sleep` it put sleepers beside the bed; without a `sleep` clip the engine lays the standing pose on the mattress.
+# where the feet are; `sleep` is its last frame held still, turned so the head lies behind the figure and raised onto a mattress
+# (`meshclips.lying`, where "lie"): the game draws a sleeper facing away from the bed's head, so the head lies on the pillow.
 UNMAPPED = ("Sit_and_Drink", "Lie_Down_Hands_Spread")
+# A bed's mattress above the floor (world pixels, as the engine's `MATTRESS`): a sleeper's pose is raised by it.
+MATTRESS = 10.0
 
 # How far apart a sitter's knees stay (meshclips.knees_in: the share of the knee's way out beyond its hip joint that is kept). Meshy's
 # sits spread the knees some 60 cm: a skirt or a robe can't hang from knees so far apart, and a woman in a dress sits with them together.
@@ -91,8 +94,9 @@ SIT_KNEES_M = {"sit_straight": .45, "Sit_and_Drink": .45}
 # The chairs' seat in model units (where the human's chair sit puts the seat); a short race's `seat` names the clips raised onto it.
 SEAT = 0.392
 # `cloak_hem`: the cloak's hem above the ground (parts of the height; .05 by default): the short races' end above the ankles, so a
-# sitter's cloak on the raised seat doesn't pile on the floor behind the chair.
-SHORT = dict(seat=("sit_straight",), wings="small", cloak_hem=.1)
+# sitter's cloak on the raised seat doesn't pile on the floor behind the chair. `held`: how big what the hands hold is drawn
+# (`ModelDef.held_scale`: items are sized for a grown human; a halfling's or a gnome's sword is smaller, a dwarf's a little).
+SHORT = dict(seat=("sit_straight",), wings="small", cloak_hem=.1, held=.72)
 
 HANDS = dict(knuckle=0.67, radius=0.155, curl=3.1, thumb=0.55, thumb_side=0.13)
 
@@ -124,8 +128,8 @@ def race(bid, source, name, female, stand, height, ids, prep=PREP, clips=None, *
 # `ears`: pointed ears on the mesh (head pieces leave them out: `meshprep.ear_test`); `beards`: a woman offered beards (the dwarves).
 # Heights as the kit's races stood beside the human (SRD: a dwarf 4 to 5 ft, a halfling about 3, a gnome 3 to 4, an elf a little under a
 # human, a half-elf a human's): `stand` in model units, `height` in world pixels (23.5 a unit, as the human's).
-race("dwarf_m", "base/dwarf_male.glb", "Dwarf", False, 1.376, 32.5, ("dwarf", "dwarf_m"), **dict(SHORT, wings="dwarf"))
-race("dwarf_f", "base/dwarf_female.glb", "Dwarf (female)", True, 1.3479, 31.5, ("dwarf_f", "dwarf_f"), beards=True, **dict(SHORT, wings="dwarf"))
+race("dwarf_m", "base/dwarf_male.glb", "Dwarf", False, 1.376, 32.5, ("dwarf", "dwarf_m"), **dict(SHORT, wings="dwarf", held=.85))
+race("dwarf_f", "base/dwarf_female.glb", "Dwarf (female)", True, 1.3479, 31.5, ("dwarf_f", "dwarf_f"), beards=True, **dict(SHORT, wings="dwarf", held=.85))
 race("elf_m", "base/elf_male.glb", "Elf", False, 1.70, 40.0, ("elf", "elf_m"), ears=True)
 race("elf_f", "base/elf_female.glb", "Elf (female)", True, 1.66, 39.0, ("elf_f", "elf_f"), ears=True)
 race("halfelf_m", "base/half_elf_male.glb", "Half-elf", False, 1.7467, 41.0, ("halfelf", "halfelf_m"), prep=dict(PREP, clip_names=CHAIR, trim=UPRIGHT), ears=True)

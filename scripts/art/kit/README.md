@@ -214,7 +214,8 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
 
 - **The body file** (`human_m.glb`): the head, the neck down to the collar and the hands from the cuffs, scaled to the kit's height of that
   race and sex (`stand`), the fingers curled once into a fist round the line the engine puts a handle on (`meshbody.Body.close_hands`;
-  the grip point goes into the definition's `grip`, so a sword, a bow, a mug or a hammer passes through the fist). Only the colour picture
+  the grip point goes into the definition's `grip`, so a sword, a bow, a mug or a hammer passes through the fist; the short races' `held`
+  goes into `held_scale`, so what they hold is drawn smaller: 0.72 for halflings and gnomes, 0.85 for dwarves). Only the colour picture
   is kept, at 1024 px (JPEG), with a strip of the garments' plain colours under it; the skin is found by colour into a mask
   (`human_m_skin_mask.png`) for the masked `skin` feature: every skin tone of the creator tints the painted skin and keeps its shading,
   the lips (redder than the skin round them) stay as painted. The painted underwear stays too; clothing covers it (it shows with the
@@ -250,19 +251,31 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   swatch's ramp: folds, armpits and the cloth under a belt are darker). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
   and `SKIRT_COLUMNS` even columns: every `SKIRT_COLUMNS / SKIRT_CHAINS`-th column hangs on a chain of `SWAY_BONES` sway bones (`SwaySkirt<cc>_<j>`,
   from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
-  hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak (`cloak_pieces`, `hanging_cloak`): fastened at the
-  shoulders and falling free and straight to just above the ground (`CLOAK_BAND` rings over the shoulders, `CLOAK_RINGS` below them; the
-  hem at the body's `cloak_hem` of its height, above the ankles on the short races), its sides beside the shoulders at the band and
-  tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), so an arm passes in front of its edge,
-  each ring clear of the widest outfit (the plate with its pauldrons) and the seat at any height, wider toward the hem, with a few
-  vertical folds; the rings down to the armpits weighted by `hang_weights` (the shoulder band to the shoulders and the upper spine), the
-  rest on the sway chains (no arm, leg or lower spine). A short shoulder cape over it is open at the shoulders' fronts and clears
-  the pauldrons; its colour is the feature `cloak`, which the hood shares (the hood's cape lies over the cloak's and hangs the same way).
-- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples), hanging parts
-  (long hair, a long beard, a hood's cape) as sheets with thickness, locks or folds and an uneven end, standing over the clothes; hats as
-  turned shapes. Long hair and the ponytail are built once for every outfit, so they lie over the widest back of all
-  (`garments.widest_back`: the backs of `HAIR_CLEARS`, the plate's backplate and gorget, the mail, the leather, the robe, between the
-  shoulder blades; the pauldrons beside it are left out, they would spread the hair into a cape).
+  hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak
+  (`cloak_pieces`, `hanging_cloak`): a *yoke* of `CLOAK_YOKE` rows lies on the shoulders, from a neckline round the neck (just above the
+  collars of the clothes and the leather, below the jaw) out to the shoulders' ring at the armpits' height; it is shrink-wrapped onto what
+  it covers (the clothes, the leather and the torso; the plate where it stands out from the neck) so the cloth lies on the shoulders, with
+  `lift` to spare. In front it is open: its two edges (`yoke_edge`) meet at the throat, where a brooch (`clasp_piece`, gold with a dark
+  rim) closes it, and part below it in a V; a thin rolled edge (`rolled_edge`) runs along the neckline. Below the armpits it falls free
+  and straight to just above the ground (`CLOAK_RINGS` rings, the hem at the body's `cloak_hem` of its height, above the ankles on the
+  short races), its sides tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), a little wider toward
+  the hem, with a few vertical folds. The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
+  `hang_weights` at the armpits; the rings below hang on the sway chains. From behind it is narrow at the neck and widens over the
+  shoulders. Its colour is the feature `cloak`, which the hood shares; the yoke's rows (`garments._YOKE`) are where the hood's cowl lies.
+- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples). Hair and beards
+  have *volume* (`volume`): the head's triangles under them, subdivided (twice on a coarse head), lifted into a thick shell (thicker on the
+  crown, thinning toward its edge), smoothed so a blocky skull's corners round off, then rippled in locks running from the crown
+  (`locks`), with a rim down to the skin; a fringe of locks over the forehead (`Head.region`'s `teeth`). Long hair adds a hanging mass
+  (`hanging_hair`): from the back of the head over the nape and the back, falling straight from the head's widest, thick at the top and
+  thinner at its sides and end, rippled in `HANG_LOCKS` locks that end in points of different lengths; it lies over the widest back of all
+  outfits (`garments.widest_back`: the backs of `HAIR_CLEARS`, the plate's backplate and gorget, the mail, the leather, the robe; the
+  pauldrons beside it are left out, they would spread the hair into a cape). The ponytail is a tube of rippled locks with a leather tie,
+  pushed out of the back. A long beard is a body of hair of its own (`long_beard`): rings of rippled locks from under the chin down over
+  the chest (`BEARD_LONG`: a dwarf's reaches the belt), wide and deep at the chin and narrowing to a point, in front of the widest chest an
+  outfit has, weighted from the head bone at the chin to the chest's middle below. Headwear: the helmet is a cap with a rim and a nose
+  guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The hood
+  (`hood`) is one piece with the cloak: from the crown round the head (roomy, the ears inside it, the face open) down round the neck,
+  its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
 - **Builds** are bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular; the engine widens the bones' flesh and everything
   worn on them follows), not separate meshes.
 
@@ -291,8 +304,9 @@ pipeline sees every body alike:
 - **Head pieces fit the head, not the height**: a race's head is larger or smaller for its height than the human's (`meshprep.head_k`,
   crown to neck joint against the human's share), and hair, beards and headwear are sized by it (`headpieces.Head.H`).
 - **Pointed ears** (`ears`: elves, half-elves, halflings, gnomes) are found beside the skull (wider than its front half at their height,
-  at the heights where they stand out most: `meshprep.ear_test`). Hair, beards, the helmet, the hood and the hats' scalp shells leave
-  their triangles out, the rim closing round them, so the ears stand out through every headpiece; the hats' brims pass above them.
+  at the heights where they stand out most: `meshprep.ear_test`). Hair, beards and the hats' scalp shells leave their triangles out (after
+  subdividing, so the hole is fine), the rim closing round them, so the ears stand out through them; the hats' brims pass above them. The
+  helmet (`eared_helmet`) and the hood enclose them: the ears are under them.
 - **Beards for women** (`beards`: the dwarf woman), and the kit's wings of the race's build for a winged figure on it (`wings`: a sprite
   on the halfling woman wears the small build's).
 
@@ -316,8 +330,10 @@ longer legs and smaller head make it look a little taller beside one.
   `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing aimed at a rock face in front: `aim` in
   `bodies.py`, `meshclips.aim_at_face` turns the upper body back through the blow until the hand is at half the height, the clip
   `Aimed_Heavy_Hammer_Swing`; the stance with a weapon drawn is
-  `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped: Meshy's lie-down lies on the floor
-  where the feet are, beside a bed, so a sleeper is laid on the mattress by the engine as before).
+  `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped. `sleep` is the clip `Sleep`, made
+  from the lie-down's last frame held still (`meshclips.lying`): turned so the head lies straight behind the figure, raised onto a
+  mattress (`bodies.MATTRESS`, the engine's). The game draws a sleeper facing away from the bed's head and moves its hips toward the
+  head, so the head lies on the pillow whatever the body's size (`render::sleeper_place`).
 - Then an entry in `bodies.py` (its file, the kit's height of that race and sex, the ids it replaces, the collar and cuff cuts and the
   fist, checked on a contact sheet: `cargo run -p rustpg-engine --example figure_sheet -- PROJECT JOBS`), `kit.MESH_BODIES`, and a build.
 

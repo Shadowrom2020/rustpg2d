@@ -417,6 +417,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -462,6 +466,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -513,6 +521,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -558,6 +570,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -609,6 +625,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,

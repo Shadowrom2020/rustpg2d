@@ -52,10 +52,17 @@ class Head:
                      side + (back - side) * np.clip((a - .5) / .5, 0, 1) ** 1.2)
         return self.top - h * self.H
 
-    def region(self, front, side, back, where=None, cut=True):
-        """Cuts the head along a line and returns its triangles above it."""
+    def region(self, front, side, back, where=None, cut=True, teeth=0.0):
+        """Cuts the head along a line and returns its triangles above it; `teeth`: the line in front dips in locks that deep (a fringe)."""
         b = self.b
-        f = lambda P: P[:, 1] - self.line(front, side, back, P)  # noqa: E731
+
+        def f(P):
+            y = P[:, 1] - self.line(front, side, back, P)
+            if teeth:
+                fr = np.clip(1 - self.azimuth(P) / 70, 0, 1)
+                saw = np.abs(((P[:, 0] / (.018 * self.H)) % 2) - 1)
+                y = y + teeth * self.H * fr * saw
+            return y
         zone = b.in_zones("head") if where is None else where
         if cut:
             b.cut(f, zone)
@@ -102,6 +109,111 @@ def shell(head, tris, lift, colour, rim=HAIR_DARK):
     return P[keep], remap[Tall], b.J[src[keep]], b.W[src[keep]], cols
 
 
+def subdivided(P, T, Wf, N, times):
+    """`times` rounds of midpoint subdivision of the triangles (P, T), the full weight rows `Wf` and normals `N` carried along."""
+    for _ in range(times):
+        e = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]
+        es = np.sort(e, 1)
+        uniq, inv = np.unique(es, axis=0, return_inverse=True)
+        mid = len(P) + inv.reshape(3, -1).T
+        P = np.r_[P, (P[uniq[:, 0]] + P[uniq[:, 1]]) / 2]
+        Wf = np.r_[Wf, (Wf[uniq[:, 0]] + Wf[uniq[:, 1]]) / 2]
+        N = np.r_[N, mb.unit(N[uniq[:, 0]] + N[uniq[:, 1]])]
+        a, b_, c = T[:, 0], T[:, 1], T[:, 2]
+        ab, bc, ca = mid[:, 0], mid[:, 1], mid[:, 2]
+        T = np.r_[np.c_[a, ab, ca], np.c_[ab, b_, bc], np.c_[ca, bc, c], np.c_[ab, bc, ca]]
+    return P, T, Wf, N
+
+
+def border_distance(P, T, rounds=40):
+    """Each vertex's distance along the surface to the open border (relaxed over the edges)."""
+    e = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]
+    es = np.sort(e, 1)
+    uniq, cnt = np.unique(es, axis=0, return_counts=True)
+    d = np.full(len(P), np.inf)
+    d[np.unique(uniq[cnt == 1])] = 0
+    ln = np.linalg.norm(P[uniq[:, 0]] - P[uniq[:, 1]], axis=1)
+    for _ in range(rounds):
+        np.minimum.at(d, uniq[:, 0], d[uniq[:, 1]] + ln)
+        np.minimum.at(d, uniq[:, 1], d[uniq[:, 0]] + ln)
+    return d
+
+
+def locks(head, P, n=22, twist=1.7):
+    """A lock pattern over the head (0 in a parting between locks, 1 on a lock's ridge): locks running down from the crown, a little
+    uneven."""
+    phi = np.arctan2(P[:, 0], P[:, 2] - head.cz)
+    return .5 + .5 * np.cos(n * phi + twist * np.sin(3 * phi) + .8 * np.sin(5 * phi + 1.3))
+
+
+def volume(head, tris, lift, colour, dark=HAIR_DARK, subdiv=1, lock_n=22, lock_amp=.35, edge=.4, edge_w=.012, groove=.16, smooth=3):
+    """Hair (a beard, a cap) with body: the head's triangles `tris` (welded, subdivided `subdiv` times) lifted by `lift` (a number or a
+    function of the places) in locks (`lock_n` round the head, ridges `lock_amp` of the lift higher than the partings, the partings in the
+    dark shade), thinning toward its edge (to `edge` of the lift within `edge_w` of the height), smoothed `smooth` times, a rim down to the skin on its
+    edges.
+    Returns a piece."""
+    b = head.b
+    H = head.H
+    wd = b.weld
+    T = wd[b.T[tris]]
+    used = np.unique(T)
+    idx = -np.ones(len(b.P), int)
+    idx[used] = np.arange(len(used))
+    T = idx[T]
+    base = b.P[used]
+    nj = len(b.jnames)
+    Wf = np.zeros((len(used), nj))
+    for c4 in range(4):
+        np.add.at(Wf, (np.arange(len(used)), b.J[used, c4]), b.W[used, c4])
+    # (a coarse head (the gnome woman's) is subdivided once more, so the locks have room)
+    edge_len = np.linalg.norm(base[T[:, 0]] - base[T[:, 1]], axis=1).mean()
+    base, T, Wf, N = subdivided(base, T, Wf, head.Ns[used], subdiv + (edge_len > .011 * H))
+    if getattr(b, "ear_test", None) is not None:
+        # (the ears stand out through it: left out after subdividing, so the hole round each is fine, not jagged)
+        ear = b.ear_test(base)
+        T = T[ear[T].sum(1) < 1]
+        used2 = np.unique(T)
+        idx2 = -np.ones(len(base), int)
+        idx2[used2] = np.arange(len(used2))
+        base, Wf, N, T = base[used2], Wf[used2], N[used2], idx2[T]
+    L = lift(base) if callable(lift) else np.full(len(base), float(lift))
+    lk = locks(head, base, lock_n)
+    db = border_distance(base, T)
+    L = L * (edge + (1 - edge) * np.clip(db / (edge_w * H), 0, 1))
+    Q = base + N * L[:, None]
+    e = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]
+    # (its mass smoothed over its neighbours a few times, which rounds a blocky skull's corners, never closer to the skin than half its
+    # lift, its edge kept; the locks laid on after, so they stay crisp)
+    nb = np.r_[e, e[:, ::-1]]
+    deg = np.bincount(nb[:, 0], minlength=len(Q)).astype(float)
+    still = db < 1e-9
+    for _ in range(smooth):
+        avg = np.zeros_like(Q)
+        np.add.at(avg, nb[:, 0], Q[nb[:, 1]])
+        Qn = .5 * Q + .5 * avg / np.maximum(deg, 1)[:, None]
+        Q = np.where(still[:, None], Q, Qn)
+        under = .5 * L - ((Q - base) * N).sum(1)
+        Q = Q + N * np.maximum(under, 0)[:, None]
+    Q = Q + N * (L * lock_amp * (lk - .5))[:, None]
+    es = np.sort(e, 1)
+    uniq, cnt = np.unique(es, axis=0, return_counts=True)
+    border = {tuple(x) for x in uniq[cnt == 1]}
+    n0 = len(Q)
+    inner = base + N * .001
+    rimT = [[c, a, n0 + a] for a, c in e if (min(a, c), max(a, c)) in border] + [[c, n0 + a, n0 + c] for a, c in e if (min(a, c), max(a, c)) in border]
+    P = np.r_[Q, inner]
+    Tall = np.r_[T, np.array(rimT, int).reshape(-1, 3)]
+    ct = lk[T].mean(1)
+    cols = np.array([dark if c < groove else colour for c in ct] + [dark] * len(rimT), dtype=object)
+    keep = np.unique(Tall)
+    remap = -np.ones(len(P), int)
+    remap[keep] = np.arange(len(keep))
+    Wa = np.r_[Wf, Wf][keep]
+    top = np.argsort(-Wa, 1)[:, :4]
+    W4 = np.take_along_axis(Wa, top, 1)
+    return P[keep], remap[Tall], top, W4 / np.maximum(W4.sum(1, keepdims=True), 1e-9), cols
+
+
 def head_bone(b):
     """Weights of the head bone alone (as a body vertex of the crown has them)."""
     j = b.jnames.index("Head")
@@ -145,8 +257,9 @@ def ball(centre, radius, b, colour, n=14, squash=(1, 1, 1)):
     return turned(prof, centre, n=18, colour=colour, b=b)
 
 
-def tube(points, radius, b, colour, n=10):
-    """A tube along `points` (radius per point), weighted to the skin nearest each ring (a ponytail follows the neck)."""
+def tube(points, radius, b, colour, n=10, cap=True, ridges=0):
+    """A tube along `points` (radius per point), weighted to the skin nearest each ring (a ponytail follows the neck); `cap`: its end
+    closed by a point; `ridges`: locks round it (the radius rippled, the partings in the dark shade)."""
     points = np.asarray(points, float)
     radius = np.broadcast_to(radius, (len(points),))
     P, Wr, Jr = [], [], []
@@ -156,24 +269,32 @@ def tube(points, radius, b, colour, n=10):
         x = mb.unit(np.cross(d, [0, 0, 1.0]) if abs(d[2]) < .9 else np.cross(d, [1.0, 0, 0]))
         y = np.cross(d, x)
         for a in np.arange(n) * 2 * np.pi / n:
-            P.append(p + radius[i] * (np.cos(a) * x + np.sin(a) * y))
+            rip = 1 + .14 * np.cos(ridges * a + i * .5) if ridges else 1
+            P.append(p + radius[i] * rip * (np.cos(a) * x + np.sin(a) * y))
     P = np.array(P)
     T = []
     for i in range(len(points) - 1):
         for k in range(n):
             a, c = i * n + k, i * n + (k + 1) % n
             T += [[a, a + n, c], [c, a + n, c + n]]
-    ci = len(P)
-    P = np.r_[P, [points[-1] + mb.unit(points[-1] - points[-2]) * radius[-1] * .5]]
-    last = (len(points) - 1) * n
-    T += [[last + k, ci, last + (k + 1) % n] for k in range(n)]
+    if cap:
+        ci = len(P)
+        P = np.r_[P, [points[-1] + mb.unit(points[-1] - points[-2]) * radius[-1] * .5]]
+        last = (len(points) - 1) * n
+        T += [[last + k, ci, last + (k + 1) % n] for k in range(n)]
     T = np.array(T)
     N = mb.vertex_normals(P, T)
-    cen = np.r_[np.repeat(points, n, 0), points[-1:]]
+    cen = np.r_[np.repeat(points, n, 0), points[-1:]][:len(P)]
     if ((P - cen) * N).sum() < 0:
         T = T[:, [0, 2, 1]]
-    J, W = nearest_weights(b, P, head_share=np.r_[np.repeat(np.linspace(1, .3, len(points)), n), .3])
-    return P, T, J, W, np.array([colour] * len(T), dtype=object)
+    J, W = nearest_weights(b, P, head_share=np.r_[np.repeat(np.linspace(1, .3, len(points)), n), .3][:len(P)])
+    cols = [colour] * len(T)
+    if ridges:
+        k = np.arange(len(P)) % n
+        part = np.cos(ridges * k * 2 * np.pi / n + (np.arange(len(P)) // n) * .5) < -.6
+        part[len(points) * n:] = False
+        cols = [HAIR_DARK if part[t].mean() > .5 else colour for t in T]
+    return P, T, J, W, np.array(cols, dtype=object)
 
 
 def nearest_weights(b, P, head_share=None):
@@ -202,6 +323,12 @@ def crown_lift(head, base, top_extra):
     return lambda P: base + top_extra * np.clip((P[:, 1] - (head.top - .07 * head.H)) / (.07 * head.H), 0, 1)
 
 
+HAIR_LIFT = .012        # scalp hair's thickness (share of the head's height measure), more on the crown
+HAIR_CROWN = .009
+HANG_LOCKS = 9          # locks across long hair's back
+HANG_ROOM = .016        # how far it stands off the head and the back (share of the head's height measure)
+
+
 def hair(head, style, female):
     H = head.H
     pieces = []
@@ -209,38 +336,121 @@ def hair(head, style, female):
         tris = head.region(.035, .1, .16)
         C = head.b.P[head.b.T].mean(1)
         tris &= np.abs(C[:, 0]) < .016 * H
-        pieces.append(shell(head, tris, lambda P: .004 * H + .03 * H * np.clip(1 - np.abs(P[:, 0]) / (.016 * H), 0, 1) ** .7
-                            * np.clip((P[:, 1] - (head.top - .1 * H)) / (.04 * H), 0, 1), HAIR))
+        pieces.append(volume(head, tris, lambda P: .006 * H + .03 * H * np.clip(1 - np.abs(P[:, 0]) / (.016 * H), 0, 1) ** .7
+                             * np.clip((P[:, 1] - (head.top - .1 * H)) / (.04 * H), 0, 1), HAIR, lock_n=40, lock_amp=.3, edge=.6))
         return pieces
-    # (the hairline: at the forehead in front, down to the ears' tops at the sides, to the nape behind)
-    tris = head.region(.036 if not female else .038, .072, .118)
-    pieces.append(shell(head, tris, crown_lift(head, .006 * H if style == "short" else .008 * H, .006 * H), HAIR))
+    # (the hairline: at the forehead in front, a fringe of locks over it, down to the ears' tops at the sides, to the nape behind)
+    tris = head.region(.036 if not female else .038, .072, .118, teeth=.012 if style != "short" else .008)
+    lift = crown_lift(head, HAIR_LIFT * H * (.8 if style == "short" else 1.05), HAIR_CROWN * H * (.8 if style == "short" else 1))
+    pieces.append(volume(head, tris, lift, HAIR, subdiv=1, lock_n=26 if style == "short" else 22, lock_amp=.75, groove=-1))
     b = head.b
     back_z = b.P[b.in_zones("head"), 2].min()
     # (what hangs below the neck lies over the widest back an outfit has: the plate's backplate and gorget, `garments.widest_back`)
     back = G.widest_back(head.src, head.female)
     if style == "long":
-        pieces += G.sheet(b, head.top - .1 * H, head.top - (.3 if female else .26) * H, .03 * H, sectors=[(118, 242)], zones=("head", "chest"), bridge_to="Spine",
-                          colour=HAIR, hem=None, crotch_y=-1, folds=5, fold_amp=.07, thick=.022, ragged=.025, lift_top=.008 * H, around=back)
+        pieces.append(hanging_hair(head, back, head.top - .06 * H, head.top - (.33 if female else .29) * H))
     elif style == "ponytail":
-        start = np.array([0, head.top - .06 * H, back_z - .01 * H])
-        pts = [start + np.array([0, -k * .035 * H, -.012 * H * np.sin(min(k, 3) / 3 * np.pi / 2)]) for k in range(6)]
-        rad = np.linspace(.016, .008, 6) * H
+        start = np.array([0, head.top - .055 * H, back_z - .016 * H])
+        pts = [start + np.array([0, -k * .035 * H, -.014 * H * np.sin(min(k, 3) / 3 * np.pi / 2)]) for k in range(7)]
+        rad = np.linspace(.022, .009, 7) * H
+        push = np.zeros(len(pts))
         for k, q in enumerate(pts):
             # (behind the outfits' backs at its height, its own thickness and a little more off them)
             near = back[(np.abs(back[:, 1] - q[1]) < .02 * H) & (np.abs(back[:, 0]) < .05 * H)]
             if len(near):
-                q[2] = min(q[2], near[:, 2].min() - rad[k] - .006 * H)
-        pieces.append(tube(pts, rad, b, HAIR))
+                push[k] = max(0.0, q[2] - (near[:, 2].min() - rad[k] - .006 * H))
+        # (pushed back by the most any point below it needs, eased: it bends once over the back, no kink)
+        push = np.maximum.accumulate(push)
+        push = np.convolve(np.r_[push[0], push, push[-1]], [.25, .5, .25], "valid")
+        for k, q in enumerate(pts):
+            q[2] -= push[k]
+        pieces.append(tube(pts, rad, b, HAIR, n=14, ridges=7))
+        # (tied at its root)
+        pieces.append(tube([pts[0] + np.array([0, .004 * H, .006 * H]), pts[0] + np.array([0, -.006 * H, -.004 * H])], rad[0] * 1.08, b, F.rgb(F.LEATHER_DARK), n=14))
     elif style == "bun":
-        c = np.array([0, head.top - .045 * H, back_z - .012 * H])
-        pieces.append(ball(c, .026 * H, b, HAIR))
+        c = np.array([0, head.top - .045 * H, back_z - .016 * H])
+        pieces.append(ball(c, .032 * H, b, HAIR))
     return pieces
+
+
+def hanging_hair(head, back, y_top, y_end):
+    """Long hair's body below the crown: a mass with thickness from the back of the head (where it grows out of the scalp's hair) down
+    over the nape and the back, falling straight from the head's widest instead of following the neck in, narrowing toward its end, its
+    surface rippled in HANG_LOCKS locks that end in points of different lengths. It lies over `back` (the widest back of the outfits)."""
+    b = head.b
+    H = head.H
+    hp = b.P[b.in_zones("head")]
+    cz = head.cz
+    rows, cols = 12, 25
+    ys = np.linspace(y_top, y_end, rows)
+    u = np.linspace(-1, 1, cols)
+    obst = np.r_[hp, back]
+    R = np.zeros((rows, cols))
+    D = np.zeros((rows, cols))
+    for i, y in enumerate(ys):
+        t = i / (rows - 1)
+        half = 80 - 34 * t ** .8
+        dg = 180 + u * half
+        D[i] = dg
+        sel = np.abs(obst[:, 1] - y) < .012 * H
+        q = obst[sel][:, [0, 2]] if sel.sum() >= 8 else obst[:, [0, 2]]
+        R[i] = G.polar(G.hull2(q), np.array([0.0, cz]), np.radians(90 - dg)) + HANG_ROOM * H
+        if i:
+            # (it falls from the head's widest: never closer in than the row above)
+            R[i] = np.maximum(R[i], R[i - 1] * .985)
+    # (locks: rippled across, the ripple deepening downward; their ends of different lengths)
+    lk = np.cos(HANG_LOCKS * np.pi * (u + 1) / 2 * 2)
+    depth = np.linspace(.2, 1, rows) ** .8
+    R = R * (1 + .07 * depth[:, None] * lk[None])
+    Y = np.repeat(ys[:, None], cols, 1)
+    tooth = (.5 + .5 * np.cos(HANG_LOCKS * np.pi * (u + 1))) * .05 * H + .02 * H * np.abs(u)
+    for i in range(rows):
+        Y[i] = Y[i] + tooth * (i / (rows - 1)) ** 2
+    X = np.zeros((rows, cols, 3))
+    X[..., 0] = np.sin(np.radians(D)) * R
+    X[..., 1] = Y
+    X[..., 2] = cz + np.cos(np.radians(D)) * R
+    out = np.zeros_like(X)
+    out[..., 0] = np.sin(np.radians(D))
+    out[..., 2] = np.cos(np.radians(D))
+    thick = np.linspace(.024, .01, rows)[:, None, None] * H * np.ones((1, cols, 1))
+    # (thinner at its sides)
+    thick = thick * (.55 + .45 * (1 - np.abs(u)) ** .5)[None, :, None]
+    Pout = X.reshape(-1, 3)
+    Pin = (X - out * thick).reshape(-1, 3)
+    n = len(Pout)
+    T = []
+    for i in range(rows - 1):
+        for k in range(cols - 1):
+            a, c = i * cols + k, i * cols + k + 1
+            T += [[a, a + cols, c], [c, a + cols, c + cols]]
+    T = np.array(T)
+    N = mb.vertex_normals(Pout, T)
+    if (N * out.reshape(-1, 3)).sum() < 0:
+        T = T[:, [0, 2, 1]]
+    T2 = [T, T[:, [0, 2, 1]] + n]
+    lines = [[i * cols for i in range(rows)], [i * cols + cols - 1 for i in range(rows)], [(rows - 1) * cols + k for k in range(cols)], list(range(cols))]
+    for ln in lines:
+        for a_, b_ in zip(ln[:-1], ln[1:]):
+            T2.append(np.array([[a_, b_, b_ + n], [a_, b_ + n, a_ + n], [a_, b_ + n, b_], [a_, a_ + n, b_ + n]]))
+    T2 = np.vstack(T2)
+    P = np.r_[Pout, Pin]
+    # (the head's bone down to below the skull, then more and more the neck's and the chest's)
+    share = np.clip((Y.reshape(-1) - (head.top - .16 * H)) / (.08 * H), 0, 1)
+    J, W = nearest_weights(b, P, head_share=np.r_[share, share] * .9 + .1 * (np.r_[share, share] > .99))
+    part = (lk < -.75)[None].repeat(rows, 0).reshape(-1)
+    cols_ = [HAIR_DARK if part[t % n].mean() > .5 and t.max() < n else HAIR for t in T2]
+    return P, T2, J, W, np.array(cols_, dtype=object)
+
+
+BEARD_LONG = dict(dwarf=.22)   # a long beard's length by race (share of the height), others BEARD_LONG_DEFAULT
+BEARD_LONG_DEFAULT = .12
 
 
 def beard(head, kind):
     H = head.H
     b = head.b
+    Hb = b.height()
     nose = b.P[b.in_zones("head")][np.argmax(b.P[b.in_zones("head"), 2])]
     # (below the cheekbones, in front of the ears, round the mouth; the jaw's underside down to the throat)
     y_cheek = nose[1] - .004 * H
@@ -255,11 +465,303 @@ def beard(head, kind):
     # (the mouth left bare)
     mouth = (np.abs(C[:, 0]) < .014 * H) & (np.abs(C[:, 1] - (nose[1] - .024 * H)) < .006 * H) & (C[:, 2] > nose[2] - .03 * H)
     tris &= ~mouth
-    pieces = [shell(head, tris, .006 * H, HAIR)]
+    # (thick on the chin and the jaw, thinner up the cheeks and the sideburns)
+    def lift(P):
+        t = np.clip((nose[1] - .025 * H - P[:, 1]) / (.04 * H), 0, 1)
+        return .006 * H + (.02 if kind == "long" else .015) * H * t
+    pieces = [volume(head, tris, lift, HAIR, subdiv=1, lock_n=34, lock_amp=.5, edge=.5, edge_w=.008)]
     if kind == "long":
-        pieces += G.sheet(b, nose[1] - .045 * H, nose[1] - .16 * H, .026 * H, sectors=[(-34, 34)], zones=("head", "chest"), bridge_to="Spine", colour=HAIR,
-                          crotch_y=-1, folds=3, fold_amp=.06, thick=.024, ragged=.02, lift_top=.008 * H)
+        pieces.append(long_beard(head, nose, BEARD_LONG.get(getattr(head, "race", ""), BEARD_LONG_DEFAULT) * Hb))
     return pieces
+
+
+def long_beard(head, nose, length):
+    """A long beard's body: from under the chin down over the chest, wide and deep at the chin and narrowing to a point, its section
+    rippled in locks; it hangs in front of the widest chest an outfit has (`HAIR_CLEARS`' fronts)."""
+    b = head.b
+    H = head.H
+    front = np.vstack([G.dressed_points(head.src, head.female, st, cloth=True) for st in G.HAIR_CLEARS])
+    front = front[np.abs(front[:, 0]) < .03 * H]
+    y0 = nose[1] - .055 * H
+    z0 = nose[2] - .035 * H
+    n = 9
+    ys = y0 - np.linspace(0, 1, n) ** 1.1 * length
+    pts, w, d = [], [], []
+    z_prev = z0
+    for k, y in enumerate(ys):
+        t = k / (n - 1)
+        dk = (.028 - .014 * t) * H
+        near = front[np.abs(front[:, 1] - y) < .015 * H]
+        z = z0 - .006 * H * t
+        if len(near):
+            z = max(z, near[:, 2].max() + dk / 2 + .002 * H)
+        z = max(z, z_prev - .01 * H)
+        z_prev = z
+        pts.append([0, y, z])
+        w.append((.075 - .05 * t ** .9) * H)
+        d.append(dk)
+    pts = np.array(pts)
+    # (rings: ellipses rippled in locks, the last a point)
+    m = 20
+    P = []
+    for k, (p, ww, dd) in enumerate(zip(pts, w, d)):
+        for a in np.arange(m) * 2 * np.pi / m:
+            rip = 1 + .1 * np.cos(7 * a + k * .6)
+            P.append(p + np.array([np.cos(a) * ww / 2 * rip, 0, np.sin(a) * dd / 2 * rip]))
+    P = np.array(P)
+    T = []
+    for i in range(n - 1):
+        for k in range(m):
+            a, c = i * m + k, i * m + (k + 1) % m
+            T += [[a, a + m, c], [c, a + m, c + m]]
+    tip = len(P)
+    P = np.r_[P, [pts[-1] + np.array([0, -.02 * H, -.004 * H])]]
+    last = (n - 1) * m
+    T += [[last + k, tip, last + (k + 1) % m] for k in range(m)]
+    T = np.array(T)
+    N = mb.vertex_normals(P, T)
+    cen = np.r_[np.repeat(pts, m, 0), pts[-1:]]
+    if ((P - cen) * N).sum() < 0:
+        T = T[:, [0, 2, 1]]
+    # (its lock partings in the dark shade)
+    ang = np.arctan2(P[:, 2] - cen[:, 2], P[:, 0] - cen[:, 0])
+    dark = (np.cos(7 * ang) < -.6)[T].mean(1) > .5
+    # (the head's bone at the chin, more and more the chest's skin right behind it: the middle of the chest, whose own weights the body
+    # moves by (the nearest skin anywhere carries the arms' bones, which swing it aside))
+    share = np.r_[np.repeat(np.linspace(.85, 0, n) ** 1.5, m), 0.]
+    mid = np.where(b.in_zones("chest", "head") & (np.abs(b.P[:, 0]) < .025 * H) & (b.P[:, 2] > b.joint("neck")[2]))[0]
+    hj = b.jnames.index("Head")
+    Wf = np.zeros((len(P), len(b.jnames)))
+    for i, p in enumerate(P):
+        o = mid[np.argsort(np.abs(b.P[mid, 1] - p[1]))[:6]]
+        for v in o:
+            for c in range(4):
+                Wf[i, b.J[v, c]] += b.W[v, c] / len(o)
+        Wf[i] *= 1 - share[i]
+        Wf[i, hj] += share[i]
+    J = np.argsort(-Wf, 1)[:, :4]
+    W = np.take_along_axis(Wf, J, 1)
+    W = W / W.sum(1, keepdims=True)
+    return P, T, J, W, np.array([HAIR_DARK if dk else HAIR for dk in dark], dtype=object)
+
+
+# The hood: one piece of cloth from the crown over the head (roomy, the ears inside it) and down round the neck onto the shoulders, where its
+# cowl lies on the cloak's yoke (`garments._YOKE`): the same cloth, the cloak's colour, so with the cloak it reads as one hooded cloak.
+HOOD_COLS = 29          # round it (the cloak's yoke has as many)
+HOOD_ROOM = .02         # how far it stands off the head (share of the height)
+HOOD_FACE = 58          # the face opening's half width (degrees from the front, at its widest)
+HOOD_COWL = 3           # the cloak's yoke rows the cowl covers (from its neckline)
+
+
+def hood(head):
+    """The hood (see above): rows from the crown down past the chin round the head (shrink-wrapped over it and the ears with `HOOD_ROOM`
+    to spare, the face open), a neck that falls straight from the jaw onto the cloak's neckline, and the cowl on the yoke's first rows."""
+    b = head.b
+    H = head.H
+    Hb = b.height()
+    cols = HOOD_COLS
+    nose = b.P[b.in_zones("head")][np.argmax(b.P[b.in_zones("head"), 2])]
+    cl = F.rgb(F.CLOAK)
+    dark = tuple(int(c * .7) for c in cl)
+    G.cloak_pieces(head.src, head.female)
+    Xy, Ny, Jy, Wy = G._YOKE[(id(head.src), head.female)]
+    # (on the yoke, closest at the cowl's edge, so it reads as the cloak's own cloth turned up into the hood)
+    lift = np.linspace(.007, .004, HOOD_COWL + 1) * Hb
+    cowl = Xy[:HOOD_COWL + 1] + Ny[:HOOD_COWL + 1] * lift[:, None, None]
+    hp = b.P[b.in_zones("head")]
+    cz = head.cz
+    y_crown = head.top - .002 * H
+    y_jaw = nose[1] - .075 * H
+    y_face, h_face = nose[1] - .006 * H, .062 * H
+    n_head = 12
+    # (denser near the crown, where the dome turns)
+    ys = y_crown - (y_crown - y_jaw) * np.linspace(0, 1, n_head) ** 1.4
+    rows, cen = [], []
+    for y in ys:
+        # (the face's opening: an oval round the eyes, nose and mouth)
+        f = 1 - ((y - y_face) / h_face) ** 2
+        e = HOOD_FACE * np.sqrt(f) if f > 0 else 0.0
+        dg = np.linspace(e, 360 - e, cols)
+        # (the head's slice there; near the crown what is above it, the dome's cap)
+        sel = (hp[:, 1] > y - .012 * H) & (hp[:, 1] < y + .012 * H)
+        q = hp[sel][:, [0, 2]] if sel.sum() >= 8 else hp[hp[:, 1] > y - .02 * H][:, [0, 2]]
+        # (roomy, less so at the crown's rim, where the dome rounds over)
+        room = HOOD_ROOM * H * (.55 + .45 * min(1.0, (y_crown - y) / (.04 * H)))
+        r = G.polar(G.hull2(q), np.array([0.0, cz]), np.radians(90 - dg)) + room
+        rows.append(np.c_[np.sin(np.radians(dg)) * r, np.full(cols, y), cz + np.cos(np.radians(dg)) * r])
+    X = np.array(rows)
+    # (the dome over the crown: two rows rounding in above the first, so the top is round, not a lid)
+    top = []
+    for k_, f_ in ((.5, .95), (.8, .65)):
+        r0 = X[0] - np.array([0, 0, cz])
+        r0[:, 1] = 0
+        top.append(np.array([0, 0, cz]) + r0 * f_ + np.array([0, y_crown + HOOD_ROOM * H * k_, 0]))
+    X = np.r_[np.array(top[::-1]), X]
+    ys = np.r_[[y_crown + HOOD_ROOM * H * .8, y_crown + HOOD_ROOM * H * .5], ys]
+    n_head += 2
+    # (below the crown the hood never narrows toward the jaw: it hangs from the head's widest round the neck)
+    for i in range(1, n_head):
+        rr = np.hypot(X[i, :, 0], X[i, :, 2] - cz)
+        rp = np.hypot(X[i - 1, :, 0], X[i - 1, :, 2] - cz)
+        if ys[i] < nose[1] + .03 * H:
+            k = np.maximum(rr, rp * .995) / np.maximum(rr, 1e-9)
+            X[i, :, 0] *= k
+            X[i, :, 2] = cz + (X[i, :, 2] - cz) * k
+    # below the head: from the head's widest ring (falling straight, behind and at the sides) down onto the yoke's row HOOD_COWL, a cone
+    # over the neck and the cloak's neckline, column by column; it lies on the yoke where the shoulders rise into it (the shrink-wrap)
+    r_env = np.hypot(X[n_head // 2:n_head, :, 0], X[n_head // 2:n_head, :, 2] - cz).max(0)
+    r_j = np.hypot(X[-1, :, 0], X[-1, :, 2] - cz)
+    k = np.maximum(r_j, r_env * .97) / np.maximum(r_j, 1e-9)
+    X[-1, :, 0] *= k
+    X[-1, :, 2] = cz + (X[-1, :, 2] - cz) * k
+    n_neck = 4
+    land = cowl[-1]
+    neck = [X[-1] + (land - X[-1]) * t for t in np.linspace(0, 1, n_neck + 2)[1:-1]]
+    X = np.r_[X, np.array(neck), land[None]]
+    nr = len(X)
+    fixed = np.zeros(nr, bool)
+    fixed[-1] = True
+    # shrink-wrap the head part over the head and the ears (no ear pokes through), smoothing between
+    # (and the yoke's rows above where it lands, as the cloak lies on the shoulders)
+    Q = np.r_[hp[hp[:, 1] > y_jaw - .03 * H], cowl[:-1].reshape(-1, 3)]
+    # (more room over the cloak's shoulders than over the head: the yoke moves with the torso, the hood's lower rows partly with the head)
+    ramp = np.r_[np.full(n_head, .012), np.linspace(.016, .007, nr - n_head)]
+    clear = np.repeat(ramp, cols) * H
+    for it in range(24):
+        du, dv = np.gradient(X, axis=0), np.gradient(X, axis=1)
+        Nn = np.cross(dv, du)
+        Nn /= np.maximum(np.linalg.norm(Nn, axis=2, keepdims=True), 1e-12)
+        rad = X - np.array([0, 0, cz])
+        rad[..., 1] = 0
+        if (Nn * rad).sum() < 0:
+            Nn *= -1
+        V = X.reshape(-1, 3)
+        Nf = Nn.reshape(-1, 3)
+        push = np.zeros(len(V))
+        for c0 in range(0, len(V), 64):
+            d = Q[None] - V[c0:c0 + 64, None]
+            al = (d * Nf[c0:c0 + 64, None]).sum(2)
+            sd = np.linalg.norm(d - al[..., None] * Nf[c0:c0 + 64, None], axis=2)
+            need = np.where((sd < .02 * H) & (al > -.05 * H) & (al < .05 * H), al + clear[c0:c0 + 64, None], -1)
+            push[c0:c0 + 64] = np.clip(need.max(1), 0, .006 * H)
+        push[np.repeat(fixed, cols)] = 0
+        X = (V + Nf * push[:, None]).reshape(X.shape)
+        if it < 22:
+            Xs = X.copy()
+            Xs[:, 1:-1] = (X[:, :-2] + 2 * X[:, 1:-1] + X[:, 2:]) / 4
+            Xs[1:-1] = (Xs[:-2] + 2 * Xs[1:-1] + Xs[2:]) / 4
+            Xs[fixed] = X[fixed]
+            Xs[0] = X[0]
+            X = Xs
+    # (the crown closed by a point a little behind the top: the hood's peak)
+    peak = np.array([0, y_crown + HOOD_ROOM * H * .98, cz - .006 * H])
+    P = X.reshape(-1, 3)
+    du, dv = np.gradient(X, axis=0), np.gradient(X, axis=1)
+    Nn = np.cross(dv, du)
+    Nn /= np.maximum(np.linalg.norm(Nn, axis=2, keepdims=True), 1e-12)
+    rad = X - np.array([0, 0, cz])
+    rad[..., 1] = 0
+    if (Nn * rad).sum() < 0:
+        Nn *= -1
+    P2, T2, _, _, C2 = G.slab(P, nr, cols, Nn.reshape(-1, 3), .006 * Hb / 1.75, b, np.arange(len(b.P)), cl, edge_colour=dark)
+    n0 = len(P2)
+    P2 = np.r_[P2, [peak]]
+    cap = np.array([[k, n0, k + 1] for k in range(cols - 1)])
+    cn = np.cross(P2[cap[:, 1]] - P2[cap[:, 0]], P2[cap[:, 2]] - P2[cap[:, 0]])
+    if cn[:, 1].sum() < 0:
+        cap = cap[:, [0, 2, 1]]
+    T2 = np.r_[T2, cap]
+    C2 = np.r_[C2, np.array([cl] * len(cap), dtype=object)]
+    # weights: the head bone over the head; the cowl the cloak's yoke's own (it moves with the cloak under it); the neck between them
+    # eased from the cloak's neckline onto the head
+    nj = len(b.jnames)
+    hj = b.jnames.index("Head")
+    Wg = np.zeros((nr, cols, nj))
+    for i in range(nr):
+        # (the yoke's weights nearest each point, more of them the lower it is: all of them at the cloak's neckline and below)
+        yk = cowl.reshape(-1, 3)
+        d = np.linalg.norm(X[i][:, None] - yk[None], axis=2)
+        near = np.argmin(d, 1)
+        y_neckline = cowl[0, :, 1]
+        t = np.clip((y_jaw - X[i, :, 1]) / np.maximum(y_jaw - y_neckline, 1e-6), 0, 1) if i >= n_head - 1 else np.zeros(cols)
+        if fixed[i]:
+            t = np.ones(cols)
+        Jn, Wn = Jy[:HOOD_COWL + 1].reshape(-1, 4)[near], Wy[:HOOD_COWL + 1].reshape(-1, 4)[near]
+        for c4 in range(4):
+            np.add.at(Wg[i], (np.arange(cols), Jn[:, c4]), Wn[:, c4] * t)
+        Wg[i, :, hj] += 1 - t
+    Wf = Wg.reshape(-1, nj)
+    Wf = np.r_[Wf, Wf, [np.eye(nj)[hj]]][:len(P2)]
+    J, W = G.top4(Wf)
+    return [(P2, T2, J, W, C2)]
+
+
+def eared_helmet(head, nose, colour, rim):
+    """A helmet for a head with pointed ears: a dome round the whole head, the ears inside it (each height's slice of the head, ears and
+    all, with a little room), down to the brow in front, below the ears at the sides and to the nape behind; the head bone's. Returns the
+    piece and the middle of its front edge (where a nose guard hangs)."""
+    b = head.b
+    H = head.H
+    hp = b.P[b.in_zones("head")]
+    ear = b.ear_test(hp)
+    cz = head.cz
+    cols, n = 36, 11
+    dg = np.linspace(-180, 180, cols, endpoint=False)
+    y_crown = head.top - .002 * H
+    brow = nose[1] + .05 * H
+    side = min(hp[ear][:, 1].min() - .01 * H, head.top - .1 * H) if ear.any() else head.top - .1 * H
+    back = head.top - .11 * H
+    f = np.clip(np.cos(np.radians(dg)), 0, 1) ** 2
+    g = np.clip(-np.cos(np.radians(dg)), 0, 1)
+    y_b = f * brow + (1 - f) * (side * (1 - g) + back * g)
+    room = .012 * H
+    Y = np.zeros((n, cols))
+    need = np.zeros((n, cols))
+    for k in range(cols):
+        Y[:, k] = y_crown - (y_crown - y_b[k]) * np.linspace(0, 1, n) ** 1.3
+        for i, y in enumerate(Y[:, k]):
+            sel = np.abs(hp[:, 1] - y) < .012 * H
+            q = hp[sel][:, [0, 2]] if sel.sum() >= 8 else hp[hp[:, 1] > y - .02 * H][:, [0, 2]]
+            need[i, k] = G.polar(G.hull2(q), np.array([0.0, cz]), np.radians(90 - dg[k:k + 1]))[0]
+    # (round and smooth: the slices' radii, ears and all, below the crown's turn never narrower than above, smoothed round and down; never
+    # closer than a little room to the head and the ears)
+    R = need + room
+    for i in range(3, n):
+        R[i] = np.maximum(R[i], R[i - 1] * .99)
+    for _ in range(4):
+        R = (np.roll(R, 1, 1) + 2 * R + np.roll(R, -1, 1)) / 4
+        R[1:-1] = (R[:-2] + 2 * R[1:-1] + R[2:]) / 4
+        R = np.maximum(R, need + .5 * room)
+    X = np.zeros((n, cols, 3))
+    X[..., 0] = np.sin(np.radians(dg))[None] * R
+    X[..., 1] = Y
+    X[..., 2] = cz + np.cos(np.radians(dg))[None] * R
+    # (the dome over the crown: rows rounding in above the first, closed by a point)
+    top = []
+    for k_, f_ in ((.5, .93), (.85, .6), (1.0, .25)):
+        r0 = X[0] - np.array([0, 0, cz])
+        r0[:, 1] = 0
+        top.append(np.array([0, 0, cz]) + r0 * f_ + np.array([0, y_crown + room * k_, 0]))
+    X = np.r_[np.array(top[::-1]), X]
+    rows = len(X)
+    P = X.reshape(-1, 3)
+    rad = X - np.array([0, 0, cz])
+    rad[..., 1] = (X[..., 1] - (head.top - .06 * H)).clip(0)
+    out = (rad / np.maximum(np.linalg.norm(rad, axis=2, keepdims=True), 1e-9)).reshape(-1, 3)
+    P2, T2, _, _, C2 = G.slab(P, rows, cols, out, .007 * H, b, np.arange(len(b.P)), colour, edge_colour=rim, closed=True)
+    n0 = len(P2)
+    P2 = np.r_[P2, [[0, y_crown + room * 1.05, cz]]]
+    cap = np.array([[k, n0, (k + 1) % cols] for k in range(cols)])
+    cn = np.cross(P2[cap[:, 1]] - P2[cap[:, 0]], P2[cap[:, 2]] - P2[cap[:, 0]])
+    if cn[:, 1].sum() < 0:
+        cap = cap[:, [0, 2, 1]]
+    T2 = np.r_[T2, cap]
+    C2 = np.r_[C2, np.array([colour] * len(cap), dtype=object)]
+    J1, W1 = head_bone(b)
+    J = np.repeat(J1[None], len(P2), 0)
+    W = np.repeat(W1[None], len(P2), 0)
+    front = X[-1, np.argmin(np.abs(dg))]
+    return (P2, T2, J, W, C2), front
 
 
 def headwear(head, kind):
@@ -268,34 +770,20 @@ def headwear(head, kind):
     pieces = []
     metal, cloth, straw = F.rgb(F.METAL), F.rgb(F.CLOTH), F.rgb(F.STRAW)
     if kind == "helmet":
-        # (a round cap down to the brow and the ears, a rim, a nose guard: not a flat cap)
-        tris = head.region(.05, .085, .1)
-        pieces.append(shell(head, tris, crown_lift(head, .016 * H, .008 * H), metal, rim=F.rgb(F.METAL_DARK)))
         nose = b.P[b.in_zones("head")][np.argmax(b.P[b.in_zones("head"), 2])]
         c = np.array([0, head.top - .062 * H, nose[2] - .006 * H])
+        if getattr(b, "ear_test", None) is not None:
+            # (pointed ears: a helmet round them, so they are under it)
+            piece, front = eared_helmet(head, nose, metal, F.rgb(F.METAL_DARK))
+            pieces.append(piece)
+            c = np.array([0, front[1] - .016 * H, front[2] + .002 * H])
+        else:
+            # (a round cap down to the brow and the ears, a rim, a nose guard: not a flat cap)
+            tris = head.region(.05, .085, .1)
+            pieces.append(shell(head, tris, crown_lift(head, .016 * H, .008 * H), metal, rim=F.rgb(F.METAL_DARK)))
         pieces.append(G.box(c, (.005 * H, .022 * H, .004 * H), np.eye(3), int(np.argmax(b.P[:, 1])), b, F.rgb(F.METAL_DARK)))
     elif kind == "hood":
-        # (the head and the neck, the face open, a cape over the shoulders)
-        C = b.P[b.T].mean(1)
-        z = b.tri_zone()
-        nose = b.P[b.in_zones("head")][np.argmax(b.P[b.in_zones("head"), 2])]
-        yc = nose[1] - .008 * H
-        oval = lambda P: (P[:, 0] / (.036 * H)) ** 2 + ((P[:, 1] - yc) / (.05 * H)) ** 2 - 1 + 3 * (P[:, 2] < head.cz)  # noqa: E731
-        b.cut(oval, b.in_zones("head"))
-        head.Ns = G.smooth_normals(b)
-        C = b.P[b.T].mean(1)
-        z = b.tri_zone()
-        tris = (z == mb.ZONES.index("head")) & (oval(C) > 0) & (C[:, 1] > nose[1] - .07 * H)
-        # (the cloak's colour and feature, not the clothing's: a hood is not lost in a robe of its colour; its cape lies over the cloak's
-        # cape and over the plate's pauldrons, whatever is worn under it)
-        cl = F.rgb(F.CLOAK)
-        dark = tuple(int(c * .7) for c in cl)
-        pieces.append(shell(head, tris, crown_lift(head, .014 * H, .01 * H), cl, rim=dark))
-        _, over = G.cloak_pieces(head.src, head.female)
-        cape = G.sheet(b, nose[1] - .06 * H, nose[1] - .17 * H, .016 * H, zones=("head", "chest", "upper"), bridge_to="Spine", colour=cl, hem=dark, crotch_y=-1,
-                       step=.014 * H, folds=10, fold_amp=.05, thick=.006, lift_top=.012 * H, flare=.004, around=over)
-        # (it hangs from the shoulders and the upper spine as the cloak does: no arm's weights)
-        pieces += [(p[0], p[1], *G.hang_weights(b, p[0]), p[4]) for p in cape]
+        pieces += hood(head)
     elif kind == "straw_hat":
         c = np.array([0, head.top - .045 * H, head.cz])
         tris = head.region(.045, .055, .06)
@@ -335,7 +823,7 @@ def build_all(bid, body, out):
     defs = []
     for slot, style, name in jobs:
         head = Head(body.copy())
-        head.src, head.female = body, female
+        head.src, head.female, head.race = body, female, spec["race"]
         pieces = {"hair": lambda: hair(head, style, female), "beard": lambda: beard(head, style), "headwear": lambda: headwear(head, style)}[slot]()
         P, T, J, W, C = G.merge(pieces)
         N = mb.vertex_normals(P, T)

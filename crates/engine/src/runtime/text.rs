@@ -123,8 +123,8 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
 /// Font License 1.1; exported games carry the licence in `rustpg-LICENSE.txt`).
 pub const LETTERING_FONT: &[u8] = include_bytes!("../../fonts/IMFeENit28P.ttf");
 
-/// Loads and installs the fonts `project` uses (the files through `sys`, so packed and web
-/// games find them too).
+/// Loads and installs the fonts `project` uses (the files through `sys`, so packed games find
+/// them too).
 pub fn install_project(project: &crate::project::Project) {
     let roles = &project.config.fonts;
     let mut fonts = Vec::new();

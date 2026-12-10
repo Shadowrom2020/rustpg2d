@@ -381,7 +381,7 @@ impl Studio {
                 }
                 Err(e) => println!("[findsetting] failed: {e}"),
             },
-            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
+            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`,
             // `publish check` prints the pre-flight, `publish go` exports.
             "publish" => match arg(1) {
                 // `publish go` starts the export on its thread (`status` says `result=running:STEP K/N`),
@@ -412,7 +412,7 @@ impl Studio {
                     pre.writes.iter().for_each(|s| println!("[publish] writes: {s}"));
                 }
                 // (Alone: what it takes.)
-                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|web|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
+                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
                 what => {
                     if let Err(e) = self.shell.pages.publish.set(&self.shell.ws, what, &cmd.get(2..).unwrap_or_default().join(" ")) {
                         println!("[script] {e}");

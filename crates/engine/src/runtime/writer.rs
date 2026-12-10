@@ -8,7 +8,6 @@
 //!
 //! Each file is written whole ([`crate::sys::write`]: beside it, then renamed over it), so a game
 //! closed or killed while a save is written leaves the old file or the new one, never half of one.
-//! The web has no threads: there the same work is done at once, in the frame that asked for it.
 
 use std::path::PathBuf;
 
@@ -35,7 +34,7 @@ pub(super) enum Done {
 }
 
 impl Job {
-    /// Does the job (on the writer thread, or at once on the web): `None` when there is nothing
+    /// Does the job (on the writer thread, or at once without one): `None` when there is nothing
     /// to say.
     fn run(self) -> Option<Done> {
         // (`RUSTPG_PERF`: what the writer took, beside the frame: `[perf] save step=beside_KIND`.)
@@ -98,38 +97,31 @@ impl Job {
 /// The writer: one thread, made when the first job comes, ended (its jobs done) when the game is.
 #[derive(Default)]
 pub(super) struct Writer {
-    #[cfg(not(target_arch = "wasm32"))]
     thread: Option<native::Thread>,
-    /// What came of jobs done at once (the web, or no thread could be made).
+    /// What came of jobs done at once (no thread could be made).
     done: Vec<Done>,
 }
 
 impl Writer {
-    /// Hands `job` over: natively to the thread (in order after the ones before), on the web
-    /// done at once.
+    /// Hands `job` over to the thread (in order after the ones before); done at once when no
+    /// thread could be made.
     pub(super) fn send(&mut self, job: Job) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            if self.thread.is_none() {
-                self.thread = native::Thread::start();
-            }
-            let job = match &self.thread {
-                Some(t) => match t.send(job) {
-                    Ok(()) => return,
-                    Err(job) => job,
-                },
-                None => job,
-            };
-            // (No thread: the work is done here, as on the web.)
-            self.done.extend(job.run());
+        if self.thread.is_none() {
+            self.thread = native::Thread::start();
         }
-        #[cfg(target_arch = "wasm32")]
+        let job = match &self.thread {
+            Some(t) => match t.send(job) {
+                Ok(()) => return,
+                Err(job) => job,
+            },
+            None => job,
+        };
+        // (No thread: the work is done here.)
         self.done.extend(job.run());
     }
 
     /// What finished since the last call, in order.
     pub(super) fn finished(&mut self) -> Vec<Done> {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(t) = &self.thread {
             self.done.extend(t.finished());
         }
@@ -139,14 +131,12 @@ impl Writer {
     /// Waits until every job handed over is done (its file written or failed): before reading
     /// what was written, and when the game ends.
     pub(super) fn wait(&self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(t) = &self.thread {
             t.wait();
         }
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod native {
     use std::sync::mpsc::{channel, Receiver, Sender};
     use std::sync::{Arc, Condvar, Mutex};

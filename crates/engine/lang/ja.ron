@@ -569,8 +569,6 @@
         "{} h": "{}時間",
         "Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave": "矢印キーかクリック：場所を選ぶ   {key:next_tab} かクリック：行き方   {key:confirm}：出発する   {key:cancel}：去る",
         "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "矢印 / WASD かドラッグ：スクロール   ホイール、{key:zoom_in} / {key:zoom_out}：ズーム   {key:map_center}：自分を中央に   {key:map} / {key:cancel}：閉じる",
-        "Loading...": "読み込み中...",
-        "Loading sounds...": "サウンドを読み込み中...",
         "Acrobatics": "軽業",
         "Animal Handling": "動物使い",
         "Arcana": "魔法学",

@@ -588,7 +588,8 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     the young oak, their five shapes each and the autumn oak are models (`trees.py`: the painting on
     half-cards, a trunk and boughs, eighteen clumps of leaves from the painted crown; 226 triangles,
     the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'
-    thin trunk stick mended (a faint line down some crowns from edge-on cards remains: needs an engine proposal). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
+    thin trunk stick mended; the faint line down some crowns from edge-on cards is **done** (2026-12-10,
+    `feature/walls-hud-trees`, approved: any model's faces seen nearly edge-on are dropped, `scene3d::edge_on`). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
     willows as pictures; no wind sway (none for pictures either).
   - **Speed where there is no graphics card:** software renderers run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the

@@ -1103,7 +1103,16 @@ still under the light map's multiply. So a glowing part fares as a prop drawn as
 (`fs_card`: lit by none of the scene's light, only darkened by the sun's shadow, then multiplied by the
 light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
 bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
-before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
+before. **Faces seen edge-on** (0.41): a thin card of a model (the half-cards of
+`scripts/art/props/trees.py`'s crowns: four round the axis, turned in quarters, so two stand
+along the view on every placed copy) seen nearly edge-on was rasterised as a one-pixel sliver of its
+texels squeezed together, a faint line down the crown. `fs_solid`, `fs_cut` and `fs_faded` drop a
+fragment whose face's geometric normal (`edge_on`: the cross of the world point's derivatives) is
+within `EDGE_ON` (0.06) of square to the camera's direction (`Globals.camera`; none in the shadow
+views, whose camera is zero). Nothing is culled in the scene, so a closed mesh's faces behind a
+grazing one fill its few pixels; the shadow passes are left as they are. Kept by
+`scene3d::tests::a_card_seen_edge_on_leaves_no_line`; the forest's frames per second were the same
+within the noise of a shared card. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
 with a graphics card, off on a software renderer; `RUSTPG_3D_AA`, `RUSTPG_3D_SHADOWS` and
 `RUSTPG_3D_SHADOW_SIZE` override them for a run, to compare on one machine. Outside the scene a live
 pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the

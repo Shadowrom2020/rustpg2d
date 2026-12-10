@@ -27,6 +27,9 @@ own, both are released as 0.40.0.
   too (lava is not). Library content.
 
 ### Spruces as models
+- **No line down a tree's crown:** a thin card of a 3D model seen edge-on (two of the half-cards round a pine's,
+  a spruce's or an oak's axis on every tree) is no longer drawn as a faint line of squeezed texels; any model's
+  faces seen nearly edge-on are left out (a closed shape loses nothing: its faces behind fill in).
 - **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` like the pines (216 and 188 triangles, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
 
 ### Interiors

@@ -2549,6 +2549,19 @@ fn vs_shadow_skin(v: SkinIn) -> VertexOut {
     return o;
 }
 
+// Whether the face at world point `world` is seen edge-on from the camera (within EDGE_ON of it):
+// a thin card (a half-card of a tree's crown) turned along the view shows only as a line of its
+// texels squeezed together, so its fragments are dropped. A closed mesh loses nothing by it: no
+// face is culled, the faces behind a grazing one fill its few pixels. Its geometric normal from the
+// world point's derivatives (called where control flow is uniform); no camera direction (the shadow
+// views'): never.
+const EDGE_ON: f32 = 0.06;
+fn edge_on(world: vec3<f32>) -> bool {
+    let n = cross(dpdx(world), dpdy(world));
+    let l = length(n);
+    return l > 0.0 && dot(g.camera.xyz, g.camera.xyz) > 0.25 && abs(dot(n / l, normalize(g.camera.xyz))) < EDGE_ON;
+}
+
 // Below a figure's cut (sitting without a clip of its own: the legs go).
 fn cut_off(i: VertexOut) -> bool {
     return i.extra.z > 0.0 && i.world.y < i.extra.z;
@@ -2783,7 +2796,8 @@ fn emitted(i: VertexOut) -> vec3<f32> {
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i) || mirror_cut(i.world)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     // (The pictures a sketch is made from, `Still`: its colours, normals or depth.)
@@ -2804,7 +2818,8 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5 || cut_off(i)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i)) {
         discard;
     }
     return vec4<f32>(0.0);
@@ -2816,7 +2831,8 @@ fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
 fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i) || mirror_cut(i.world)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     let a = clamp(i.tint.a, 0.0, 1.0);
@@ -3763,6 +3779,43 @@ mod tests {
             assert!(cw > frame.0 * 2, "the heap's cell grew past twice its frame {frame:?}: {cw} x {ch}");
             let (frame, cell, ..) = sheet(model::MANNEQUIN);
             assert_eq!(cell, (frame.0 * 2, frame.1 * 2), "a figure's cells are twice its frame");
+        });
+    }
+
+    /// A thin board (a tree's half-card) seen edge-on is not drawn as a line of its squeezed texels:
+    /// turned along the view it leaves (nearly) nothing, turned across it is drawn whole; a box
+    /// seen corner-on keeps every face.
+    #[test]
+    fn a_card_seen_edge_on_leaves_no_line() {
+        on_gpu(|v| {
+            use crate::defs::{Database, ModelDef};
+            let mut db = Database::default();
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new("board", "models/board.glb") });
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new("box", "models/box.glb") });
+            db.reindex();
+            let mut assets = super::super::Assets::empty(32.0);
+            // (A board 48 wide and next to nothing deep; a box.)
+            assets.models = model::Models::load(&db, &|path| Ok(box_glb(if path.contains("board") { vec3(48.0, 40.0, 0.02) } else { vec3(24.0, 40.0, 24.0) })));
+            prepare_models(&assets.models, assets.generation, &["board".to_string(), "box".to_string()]);
+            let feet = vec2(176.0, 190.0);
+            // How many pixels the model shows, turned `yaw` (an eighth of a turn either way and a little
+            // more, as a placed copy's turn is never exact: one way the board runs nearly along the
+            // view's own direction on the ground, the other across it).
+            let drawn = |id: &str, yaw: f32| {
+                begin(v, &[]);
+                set_anchor(feet);
+                prop(id, feet, yaw, false, WHITE);
+                finish(&assets, Sky::outdoor(12.0)).expect("the scene's pass");
+                let img = last_picture().expect("a picture").get_texture_data();
+                // (Its orange, not its shadow.)
+                img.bytes.chunks(4).filter(|p| p[3] > 128 && i32::from(p[0]) > i32::from(p[2]) + 40).count()
+            };
+            let quarter = std::f32::consts::FRAC_PI_4 + 0.03;
+            let (a, b, whole) = (drawn("board", quarter), drawn("board", -quarter), drawn("box", quarter));
+            eprintln!("[edge_on] the board turned one way {a}, the other {b}; the box {whole}");
+            let (along, across) = (a.min(b), a.max(b));
+            assert!(across > 1000 && whole > 1000, "the board turned across and the box are drawn: {across}, {whole}");
+            assert!(along * 50 < across, "the board along the view leaves a line: {along} pixels (across {across})");
         });
     }
 

@@ -285,10 +285,11 @@ fn collide(mut p: Vec3, root: Vec3, sides: &[Vec3], caps: &[Capsule], r: f32, gr
     for cap in caps {
         let c = cap.closest(p);
         let d = p - c;
-        let rr = cap.r + r;
         // (A collider the chain hangs from inside, an arm under a cloak's front edge at the
-        // shoulder, would only push its first points about.)
-        if d.length_squared() >= rr * rr || root.distance_squared(cap.closest(root)) < rr * rr {
+        // shoulder, is narrowed to the fastening's distance from its line for this chain: whole it
+        // would only push the chain's first points about, left out the arm swung through the cloth.)
+        let rr = (cap.r + r).min(root.distance(cap.closest(root)) * 0.98);
+        if rr <= 1e-6 || d.length_squared() >= rr * rr {
             continue;
         }
         let axis = (cap.b - cap.a).normalize_or_zero();
@@ -555,6 +556,19 @@ mod tests {
         // A point started inside, below the line, leaves it on the fastening's side (above).
         let q = collide(Vec3::new(0.0, 0.47, 0.2), Vec3::new(0.0, 0.62, 0.0), &[Vec3::new(0.0, 0.5, 0.2)], &[cap], 0.01, -10.0);
         assert!(q.y > 0.5 + 0.06, "{q}");
+    }
+
+    #[test]
+    fn a_collider_round_the_fastening_still_keeps_the_chain_out() {
+        // An arm hanging under a cloak's front edge: the chain's fastening lies within the arm's
+        // radius; points further down, in front of the arm's line, are pushed out to the
+        // fastening's distance from it, not left inside the arm.
+        let cap = Capsule { a: Vec3::new(0.0, 1.4, 0.0), b: Vec3::new(0.0, 0.8, 0.0), r: 0.08 };
+        let root = Vec3::new(0.0, 1.35, -0.06);
+        let q = collide(Vec3::new(0.0, 1.0, -0.01), root, &[Vec3::new(0.0, 1.0, -0.01)], &[cap], 0.01, -10.0);
+        let keep = root.distance(cap.closest(root)) * 0.98;
+        assert!(q.distance(cap.closest(q)) >= keep - 1e-4, "{q}");
+        assert!(q.z < -0.05, "behind the arm, the fastening's side: {q}");
     }
 
     #[test]

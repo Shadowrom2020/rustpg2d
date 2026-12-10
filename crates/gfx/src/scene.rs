@@ -221,8 +221,9 @@ pub enum Kind {
 
 /// How many textures a frame binds for its draws ([`SceneFrame::extras`], group 3): the ground's
 /// (its materials' atlas and table, the noise, what lies on it) and the water's (its field, the
-/// mirrored picture, the ripples, the foam). WebGL 2 samples 16 textures in a fragment shader: the
-/// draw's texture and its emissive one, the shadow map and these.
+/// mirrored picture, the ripples, the foam): all eight are used, by every map alike (no map has more
+/// to bind). The device samples 16 textures in a fragment shader: the draw's texture and its emissive
+/// one, the shadow map and these; raising it is a matter of a new texture to bind, not of a map.
 pub const EXTRAS: usize = 8;
 
 /// How edges are smoothed.

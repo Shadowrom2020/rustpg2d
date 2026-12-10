@@ -809,6 +809,25 @@ impl Models {
         times
     }
 
+    /// Asks for what `needs` names that isn't loaded yet first of everything loading beside the
+    /// frame, on up to `threads` workers, without waiting (a map about to be entered, during its
+    /// fade-out); [`Models::all_loaded`] tells when it has arrived.
+    pub fn need_beside(&self, needs: &[Need], threads: usize) {
+        let Some(loader) = &self.loader else { return };
+        let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
+        if missing.is_empty() {
+            return;
+        }
+        loader.queue_first(&missing);
+        loader.background(threads);
+    }
+
+    /// Whether everything `needs` names has arrived (or failed; arrivals are taken in each frame's
+    /// [`Models::begin_frame`]).
+    pub fn all_loaded(&self, needs: &[Need]) -> bool {
+        !needs.iter().any(|n| self.slot_empty(n))
+    }
+
     /// Whether `n` is one of the project's and not loaded (nor failed) yet.
     fn slot_empty(&self, n: &Need) -> bool {
         match n {
@@ -1743,23 +1762,43 @@ impl Models {
     /// poses it).
     pub fn still_mesh(&self, id: &str) -> Option<StillMesh> {
         let l = self.get(id)?;
+        let g = still_geometry(l);
+        Some(StillMesh { vertices: g.vertices, indices: g.indices, texture: self.still_texture(id), scale: g.scale, yaw: g.yaw, grounded: g.grounded, parts: g.parts })
+    }
+
+    /// The texture of model `id`'s still mesh ([`Models::still_mesh`]): made on the card when
+    /// first asked for.
+    pub fn still_texture(&self, id: &str) -> Option<Texture2D> {
+        let l = self.get(id)?;
+        texture_for(l, &Appearance { model: id.to_string(), ..Default::default() }, None)
+    }
+
+    /// What makes model `id`'s still mesh on any thread ([`StillJob::make`], [`StillJob::make_all`]:
+    /// with its texture's levels when the texture isn't on the card yet; the model loaded now when
+    /// it hasn't arrived yet). None when it has no mesh.
+    pub fn still_job(&self, id: &str) -> Option<StillJob> {
+        let l = self.get(id)?;
         let look = Appearance { model: id.to_string(), ..Default::default() };
-        let gear = Gear::default();
-        let req = PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
-        let (clip, _, time) = clip_frame(l, &req);
-        let world = l.model.pose(clip.as_deref().and_then(|n| l.model.clip(n)), time);
-        let mut skinned = Vec::new();
-        l.model.skin(&world, &mut skinned);
-        let vertices = skinned.iter().zip(&l.model.vertices).map(|((p, n), v)| Vertex { position: *p, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
-        Some(StillMesh {
-            vertices,
-            indices: l.model.indices.iter().map(|&i| i as u32).collect(),
-            texture: texture_for(l, &look, None),
-            scale: l.def.height.max(4.0) / l.height,
-            yaw: clip.and_then(|n| l.align.get(&n).copied()).unwrap_or(0.0),
-            grounded: l.lowest < l.height * 0.1,
-            parts: l.model.parts.clone(),
-        })
+        let texture = !l.textures.borrow().contains_key(&still_key(&look)) && l.levels.borrow().is_none() && l.texture.is_some() && feature_colors(&l.def, &look, None).is_empty();
+        Some(StillJob { core: l.core.clone(), texture })
+    }
+
+    /// Model `id`'s still texture from what [`StillJob::make_all`] made on another thread (only
+    /// the upload is left), else as [`Models::still_texture`] makes it.
+    pub fn adopt_still_texture(&self, id: &str, made: Option<StillTexture>) -> Option<Texture2D> {
+        let l = self.get(id)?;
+        let key = still_key(&Appearance { model: id.to_string(), ..Default::default() });
+        if let Some(t) = l.textures.borrow().get(&key) {
+            return Some(t.clone());
+        }
+        match made {
+            Some(StillTexture { image, levels }) => {
+                let t = levels.upload(&image, l.emissive.as_ref());
+                l.textures.borrow_mut().insert(key, t.clone());
+                Some(t)
+            }
+            None => self.still_texture(id),
+        }
     }
 
     /// A live pose ([`Cell::live`]) drawn: into the scene while it is collected (`feet` in the
@@ -2311,7 +2350,7 @@ pub struct RigView {
 }
 
 /// The clip of a request, its frame number and the time in it.
-fn clip_frame(l: &Loaded, req: &PoseReq) -> (Option<String>, u32, f32) {
+fn clip_frame(l: &Core, req: &PoseReq) -> (Option<String>, u32, f32) {
     let map = l.def.clip_of(req.anim).or_else(|| l.def.clip_of("idle"));
     let clip = map.and_then(|m| l.model.clip(&m.clip)).or_else(|| l.model.clips.first());
     let Some(clip) = clip else { return (None, 0, 0.0) };
@@ -2357,6 +2396,74 @@ pub struct StillMesh {
     pub grounded: bool,
     /// Ranges of `indices` drawn apart ([`Model::parts`]).
     pub parts: Vec<std::ops::Range<u32>>,
+}
+
+/// A still model's mesh at rest without its texture ([`StillMesh`]): what any thread can make
+/// ([`Models::still_job`]).
+pub struct StillGeometry {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub scale: f32,
+    pub yaw: f32,
+    pub grounded: bool,
+    pub parts: Vec<std::ops::Range<u32>>,
+}
+
+/// A model to make the still geometry of on another thread ([`Models::still_job`]), and whether
+/// its texture's levels are made there too.
+pub struct StillJob {
+    core: std::sync::Arc<Core>,
+    texture: bool,
+}
+
+/// A still model's texture made ready on another thread: its picture bled and its levels
+/// ([`Models::adopt_still_texture`] uploads them).
+pub struct StillTexture {
+    image: Image,
+    levels: Levels,
+}
+
+impl StillJob {
+    /// The still geometry.
+    pub fn make(&self) -> StillGeometry {
+        still_geometry(&self.core)
+    }
+
+    /// The still geometry, and its texture made ready when it isn't on the card yet (the CPU work
+    /// [`Models::still_texture`] would do: the picture bled, its mipmaps).
+    pub fn make_all(&self) -> (StillGeometry, Option<StillTexture>) {
+        let texture = self.texture.then(|| self.core.texture.clone()).flatten().map(|mut image| {
+            image.bleed(4);
+            let levels = Levels::of(&image, self.core.emissive.as_ref());
+            StillTexture { image, levels }
+        });
+        (self.make(), texture)
+    }
+}
+
+/// The key of a look's texture in [`Loaded::textures`] (as [`texture_for`] keeps it, on no body).
+fn still_key(look: &Appearance) -> u64 {
+    hash(&(&look.colors, None::<&String>))
+}
+
+/// Model `c` at rest: the first frame of its idle clip, skinned ([`Models::still_mesh`]).
+fn still_geometry(c: &Core) -> StillGeometry {
+    let look = Appearance { model: c.def.id.clone(), ..Default::default() };
+    let gear = Gear::default();
+    let req = PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
+    let (clip, _, time) = clip_frame(c, &req);
+    let world = c.model.pose(clip.as_deref().and_then(|n| c.model.clip(n)), time);
+    let mut skinned = Vec::new();
+    c.model.skin(&world, &mut skinned);
+    let vertices = skinned.iter().zip(&c.model.vertices).map(|((p, n), v)| Vertex { position: *p, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
+    StillGeometry {
+        vertices,
+        indices: c.model.indices.iter().map(|&i| i as u32).collect(),
+        scale: c.def.height.max(4.0) / c.height,
+        yaw: clip.and_then(|n| c.align.get(&n).copied()).unwrap_or(0.0),
+        grounded: c.lowest < c.height * 0.1,
+        parts: c.model.parts.clone(),
+    }
 }
 
 /// A pose rendered for a still picture ([`Models::still`]): its colours without light (alpha:
@@ -2406,6 +2513,7 @@ fn feature_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelD
 /// `body`: the model a piece is worn on.
 fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<Texture2D> {
     let key = hash(&(&look.colors, body.map(|b| &b.id)));
+    debug_assert!(body.is_some() || key == still_key(look));
     if let Some(t) = l.textures.borrow().get(&key) {
         return Some(t.clone());
     }

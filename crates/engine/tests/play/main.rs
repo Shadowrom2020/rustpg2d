@@ -33,6 +33,7 @@ mod decks;
 mod doors;
 mod equip_slot;
 mod fight_cursor;
+mod first_frame;
 mod furniture;
 mod headless;
 mod hero_from_definition;

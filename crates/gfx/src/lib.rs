@@ -75,6 +75,9 @@ impl std::error::Error for Error {}
 
 /// Everything the drawing, input and time functions work on. One per thread that draws.
 pub(crate) struct Context {
+    /// The 3D scene's shaders and their pipelines ([`scene::prepare`]); dropped first (fields drop
+    /// in this order), so the threads making pipelines stop before the rest goes.
+    pub shaders: scene::Shaders,
     pub gpu: gpu::Gpu,
     pub gl: batch::Batch,
     /// What "the screen" is right now.
@@ -187,6 +190,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
     gl.screen_size = screen.logical_size();
     let fonts = text::FontsStorage::new(&gpu);
     let ctx = Context {
+        shaders: Default::default(),
         gpu,
         gl,
         screen,

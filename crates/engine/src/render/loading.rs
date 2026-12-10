@@ -71,6 +71,19 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
         self.inner.changed.notify_all();
     }
 
+    /// Puts `keys` first in the queue, in their order (those being made or made already are left).
+    pub fn queue_first(&self, keys: &[K]) {
+        let mut s = self.inner.lock();
+        for k in keys.iter().rev() {
+            if !s.busy.contains(k) && !s.done.contains_key(k) {
+                s.todo.retain(|q| q != k);
+                s.todo.push_front(k.clone());
+            }
+        }
+        drop(s);
+        self.inner.changed.notify_all();
+    }
+
     /// `key` made: taken from a worker that made it (or waiting for the one making it), else made
     /// here now (out of the queue).
     pub fn take(&self, key: &K) -> Result<V, String> {

@@ -471,8 +471,11 @@ pub struct GroundRenderer {
     failed: bool,
     noise: Option<Texture2D>,
     /// What the atlas was built from: the map's material list, their definitions, the assets.
-    built: Option<(Vec<String>, Vec<Option<MaterialDef>>, u64)>,
+    built: Option<AtlasKey>,
     atlas: Option<(Texture2D, Texture2D, Vec2)>,
+    /// Atlases on the card besides the one drawn with: made ahead for a map about to be entered
+    /// ([`GroundRenderer::adopt`]), or the one of the map left (the way back).
+    ready: Vec<Ready>,
     /// Map identity of the cell textures (name, size).
     map_key: (String, u32, u32),
     chunks: HashMap<(u32, u32), Chunk>,
@@ -490,6 +493,30 @@ pub struct GroundRenderer {
     /// edits, the kinds); when it was made (seconds).
     water: Option<(u64, Option<std::rc::Rc<super::water::Field>>)>,
     water_made: f64,
+    /// Water fields kept beside it (the newest last, at most [`KEEP_WATER`]): one made ahead for a
+    /// map about to be entered ([`GroundRenderer::prepare_water`]), the last map's (the way back).
+    water_kept: Vec<(u64, Option<std::rc::Rc<super::water::Field>>)>,
+}
+
+/// Water fields kept beside the map's own.
+const KEEP_WATER: usize = 2;
+
+/// What the water field of `map` is made of (the map, its ground's and decorations' edits, the
+/// kinds of its cell values), as a key.
+fn water_key(map: &Map, kinds: &super::water::Kinds) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (&map.name, map.width, map.height, &kinds.water[..], &kinds.deck[..], &kinds.bed[..]).hash(&mut h);
+    let (cw, ch) = map.ground.chunks_size();
+    for cy in 0..ch {
+        for cx in 0..cw {
+            map.ground.rev(cx, cy).hash(&mut h);
+        }
+    }
+    for d in &map.decor {
+        (d.x, d.y).hash(&mut h);
+    }
+    h.finish()
 }
 
 struct Chunk {
@@ -554,7 +581,9 @@ impl GroundRenderer {
     pub fn reset(&mut self) {
         self.chunks.clear();
         self.built = None;
+        self.ready.clear();
         self.water = None;
+        self.water_kept.clear();
     }
 
     fn shader(&mut self) -> Option<Material> {
@@ -608,158 +637,72 @@ impl GroundRenderer {
             .clone()
     }
 
-    /// Builds the atlas and the material table for the map's materials when they changed.
-    /// `images`: each material's texture by its id; `extras`: the second textures and detail
-    /// pictures by their files.
-    fn prepare(&mut self, map: &Map, db: &Database, images: &HashMap<String, Image>, extras: &HashMap<String, Image>, generation: u64) {
-        let defs: Vec<Option<MaterialDef>> = map.materials.iter().map(|id| db.material(id).cloned()).collect();
-        if self.built.as_ref().is_some_and(|(m, d, g)| *m == map.materials && *d == defs && *g == generation) && self.atlas.is_some() {
+    /// Builds the atlas and the material table for the map's materials when they changed: one
+    /// made ahead ([`GroundRenderer::adopt`]) is taken, else it is made here.
+    fn prepare(&mut self, map: &Map, db: &Database, assets: &super::Assets) {
+        let key = atlas_key(&map.materials, db, assets.generation);
+        if self.built.as_ref().is_some_and(|b| *b == key) && self.atlas.is_some() {
             return;
         }
-        let n = map.materials.len().min(MAX_MATERIALS);
-        let fallback = super::placeholder(64, 64);
-        let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map.materials[k]))).collect();
-        // The beds the water looks name that the map doesn't use: in the table after its own.
-        let mut ids: Vec<String> = map.materials.iter().take(n).cloned().collect();
-        for k in 0..n {
-            let bed = materials[k].water.as_ref().map(|w| w.bed.clone()).unwrap_or_default();
-            if !bed.is_empty() && !ids.contains(&bed) && ids.len() < 2 * MAX_MATERIALS {
-                if let Some(d) = db.material(&bed) {
-                    ids.push(bed);
-                    materials.push(d.clone());
-                }
-            }
+        if !self.ready.iter().any(|r| r.key == key) {
+            let _t = crate::perf::span("ground_atlas");
+            let made = build_atlas(&map.materials, &AtlasInputs::of(assets, db));
+            self.adopt(made);
         }
-        // The pictures: each material's texture (its frames side by side), then the second
-        // textures and detail pictures that are loaded (`owner`: whose, and which of the two).
-        let mut pictures: Vec<(std::borrow::Cow<Image>, u32)> = materials
-            .iter()
-            .enumerate()
-            .map(|(k, def)| {
-                let img = images.get(&ids[k]).or_else(|| images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), std::borrow::Cow::Borrowed);
-                (img, def.frames.max(1) as u32)
-            })
-            .collect();
-        let mut owner: Vec<(usize, u32)> = Vec::new();
-        for (k, def) in materials.iter().enumerate() {
-            for (row, file) in [(5, &def.second_texture), (6, &def.detail)] {
-                if let Some(img) = extras.get(file).filter(|i| !file.is_empty() && i.width >= 8 && i.height >= 8) {
-                    pictures.push((std::borrow::Cow::Borrowed(img), 1));
-                    owner.push((k, row));
-                }
-            }
+        let Some(i) = self.ready.iter().position(|r| r.key == key) else { return };
+        let r = self.ready.remove(i);
+        // (The atlas left kept for a while: the way back is often the next change.)
+        if let (Some((atlas, info, px)), Some(built), Some(kinds)) = (self.atlas.take(), self.built.take(), self.kinds.take()) {
+            self.ready.insert(0, Ready { key: built, atlas, info, px, kinds, shores: self.shores.clone(), overs: self.overs.clone() });
         }
-        // The slots, packed; textures halved (and their density with them) until they fit the
-        // device's largest texture.
-        let limit = gfx::device().0.limits().max_texture_dimension_2d.clamp(2048, 8192);
-        let mut halved = vec![0u32; pictures.len()];
-        let frame_of = |img: &Image, frames: u32| (img.width as u32 / frames.max(1), img.height as u32);
-        let (mut slots, (aw, ah)) = loop {
-            let mut slots: Vec<Slot> = pictures.iter().map(|(img, frames)| {
-                let (fw, fh) = frame_of(img, *frames);
-                slot_for(fw, fh, *frames)
-            }).collect();
-            if let Some(size) = pack(&mut slots, limit) {
-                break (slots, size);
-            }
-            // The largest picture of all at half its size.
-            let Some(k) = (0..pictures.len()).filter(|&k| pictures[k].0.width > 16).max_by_key(|&k| pictures[k].0.width as u32 * pictures[k].0.height as u32) else {
-                let mut slots: Vec<Slot> = (0..pictures.len()).map(|_| slot_for(8, 8, 1)).collect();
-                let size = pack(&mut slots, limit).unwrap_or((SLOT_UNIT, SLOT_UNIT));
-                break (slots, size);
-            };
-            pictures[k].0 = std::borrow::Cow::Owned(pictures[k].0.half());
-            halved[k] += 1;
-        };
-        let mut atlas = Image::gen_image_color(aw as u16, ah as u16, Color::new(0.0, 0.0, 0.0, 0.0));
-        let mut info = vec![0u8; (INFO_W * INFO_ROWS * 4) as usize];
-        let mut put = |v: usize, row: u32, px: [u8; 4]| {
-            let i = ((row * INFO_W + v as u32) * 4) as usize;
-            info[i..i + 4].copy_from_slice(&px);
-        };
-        for ((img, frames), slot) in pictures.iter().zip(slots.iter_mut()) {
-            let (fw, _) = frame_of(img, *frames);
-            let cols = slot.side / slot.w;
-            for f in 0..slot.frames {
-                let (ox, oy) = (slot.at.0 + f % cols * slot.w, slot.at.1 + f / cols * slot.h);
-                for y in 0..slot.h.min(img.height as u32) {
-                    let src = ((y * img.width as u32 + f * fw) * 4) as usize;
-                    let len = (slot.w.min(fw).min((img.width as u32).saturating_sub(f * fw)) * 4) as usize;
-                    let dst = (((oy + y) * aw + ox) * 4) as usize;
-                    atlas.bytes[dst..dst + len].copy_from_slice(&img.bytes[src..src + len]);
-                }
-            }
-        }
-        let place = |slot: &Slot| [(slot.at.0 / SLOT_UNIT) as u8, (slot.at.1 / SLOT_UNIT) as u8, (slot.w / 8) as u8, (slot.h / 8) as u8];
-        for (k, def) in materials.iter().enumerate() {
-            let (slot, v) = (&slots[k], k + 1);
-            put(v, 0, place(slot));
-            let soft = match def.edge {
-                Edge::Straight => 128,
-                Edge::Soft => 255,
-                Edge::Round => 64,
-            };
-            put(v, 1, [soft, (def.edge_noise.clamp(0.0, 4.0) * 32.0) as u8, def.priority, 0]);
-            if let Some(r) = def.rim {
-                put(v, 2, [r.color[0], r.color[1], r.color[2], r.width.clamp(1, 8)]);
-            }
-            let flow = |f: f32| (f.clamp(-127.0, 127.0) + 128.0).round() as u8;
-            // (Water drawn as water: the first frame still, as its bed would be.)
-            if def.water.is_some() {
-                put(v, 3, [128, 128, slot.frames as u8, 0]);
-            } else {
-                put(v, 3, [flow(def.scroll[0]), flow(def.scroll[1]), slot.frames as u8, (def.fps.clamp(0.0, 25.5) * 10.0).round() as u8]);
-            }
-            // Texels per world pixel (sixteenths; a halved picture has half), the slot's side
-            // (eighths), whether its repetition is broken up (not on floors laid along the cells).
-            let texels = def.texels.clamp(0.0625, 15.9) / (1u32 << halved[k]) as f32;
-            put(v, 4, [(texels * 16.0).round().clamp(1.0, 255.0) as u8, (slot.side / 8).min(255) as u8, u8::from(def.edge == Edge::Soft), 0]);
-            // The second texture's patches (quarter tiles) and share, the detail picture's size
-            // (tiles); rows 5 and 6 hold the two pictures' places when they are loaded.
-            put(v, 7, [(def.patch_size.clamp(0.25, 63.0) * 4.0).round() as u8, (def.second_share.clamp(0.0, 1.0) * 255.0).round() as u8, def.detail_size.clamp(1.0, 255.0).round() as u8, 0]);
-            if let Some(s) = def.shore.filter(|_| def.shore_cells() > 0 && def.water.is_none()) {
-                put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
-                put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
-            }
-            // The water look (`render/water.rs`): (water, -, foam, reflect), (the shallows'
-            // colour, how far the bed shows in pixels), (the deep colour, the flow in quarter
-            // pixels a second).
-            if let Some(w) = &def.water {
-                let unit = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
-                put(v, 10, [255, 0, unit(w.foam), unit(w.reflect)]);
-                put(v, 11, [w.shallow[0], w.shallow[1], w.shallow[2], w.clearness.clamp(0.0, 255.0).round() as u8]);
-                put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
-            }
-        }
-        let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
-        for (k, def) in materials.iter().enumerate().take(n) {
-            kinds.water[k + 1] = def.water.is_some();
-            kinds.deck[k + 1] = def.lies_over;
-            let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
-            kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);
-        }
-        self.kinds = Some(std::rc::Rc::new(kinds));
-        for (i, &(k, row)) in owner.iter().enumerate() {
-            put(k + 1, row, place(&slots[materials.len() + i]));
-        }
+        self.ready.truncate(KEEP_ATLASES);
+        self.kinds = Some(r.kinds);
         // The cells keep their distances to the border of the materials with a shore: when those
         // change, every cell texture is made again.
-        let (mut shores, mut overs) = (vec![0u8; 256], vec![false; 256]);
-        for (k, def) in materials.iter().enumerate().take(n) {
-            shores[k + 1] = if def.water.is_some() { 0 } else { def.shore_cells() };
-            overs[k + 1] = def.lies_over;
-        }
-        if shores != self.shores || overs != self.overs {
+        if r.shores != self.shores || r.overs != self.overs {
             self.chunks.clear();
-            self.shores = shores;
-            self.overs = overs;
         }
-        let atlas_tex = Texture2D::from_image_mipmapped(&atlas, LEVELS);
-        atlas_tex.set_filter(FilterMode::Nearest);
-        let info_tex = Texture2D::from_rgba8(INFO_W as u16, INFO_ROWS as u16, &info);
-        info_tex.set_filter(FilterMode::Nearest);
-        self.atlas = Some((atlas_tex, info_tex, vec2(aw as f32, ah as f32)));
-        self.built = Some((map.materials.clone(), defs, generation));
+        self.shores = r.shores;
+        self.overs = r.overs;
+        self.atlas = Some((r.atlas, r.info, r.px));
+        self.built = Some(key);
+    }
+
+    /// Sends an atlas made ahead ([`build_atlas`], on any thread) to the graphics card, for the
+    /// map whose materials it was made of ([`GroundRenderer::wants`] tells whether one is needed).
+    pub fn adopt(&mut self, made: AtlasMade) {
+        if self.ready.iter().any(|r| r.key == made.key) || self.built.as_ref() == Some(&made.key) {
+            return;
+        }
+        let atlas = Texture2D::from_mips(&made.atlas, &made.mips);
+        atlas.set_filter(FilterMode::Nearest);
+        let info = Texture2D::from_rgba8(INFO_W as u16, INFO_ROWS as u16, &made.info);
+        info.set_filter(FilterMode::Nearest);
+        self.ready.push(Ready { key: made.key, atlas, info, px: made.px, kinds: std::rc::Rc::new(made.kinds), shores: made.shores, overs: made.overs });
+        // (The newest kept: what a change made ahead is about to draw.)
+        while self.ready.len() > KEEP_ATLASES {
+            self.ready.remove(0);
+        }
+    }
+
+    /// Whether drawing `map` needs an atlas made (none for its materials is on the card).
+    pub fn wants(&self, map: &Map, db: &Database, generation: u64) -> bool {
+        let key = atlas_key(&map.materials, db, generation);
+        self.built.as_ref() != Some(&key) && !self.ready.iter().any(|r| r.key == key)
+    }
+
+    /// The keys of the atlases on the card (a map whose atlas is among them needs none made).
+    pub fn atlas_keys(&self) -> Vec<AtlasKey> {
+        self.built.iter().cloned().chain(self.ready.iter().map(|r| r.key.clone())).collect()
+    }
+
+    /// Whether every chunk of `map` in `view` has its cell texture made, as it is now (tests).
+    pub fn chunks_ready(&self, map: &Map, view: Rect) -> bool {
+        let span = (CHUNK_CELLS * CELL) as f32;
+        let (cw, ch) = map.ground.chunks_size();
+        let (cx0, cy0) = ((view.x / span).floor().max(0.0) as u32, (view.y / span).floor().max(0.0) as u32);
+        let (cx1, cy1) = (((view.right() / span).ceil().max(0.0) as u32).min(cw), ((view.bottom() / span).ceil().max(0.0) as u32).min(ch));
+        (cy0..cy1).all(|cy| (cx0..cx1).all(|cx| self.blank(map, cx, cy) || self.chunks.get(&(cx, cy)).is_some_and(|c| c.revs == chunk_revs(&map.ground, cx, cy))))
     }
 
     /// Draws the ground of `map` inside `view` (world pixels) with the current camera; `tint`
@@ -774,7 +717,7 @@ impl GroundRenderer {
             self.chunks.clear();
             self.map_key = key;
         }
-        self.prepare(map, db, &assets.materials, &assets.ground_pictures, assets.generation);
+        self.prepare(map, db, assets);
         let noise = self.noise();
         let Some((atlas, info, atlas_px)) = self.atlas.clone() else { return };
         let chunks = self.chunks_in(map, view);
@@ -805,10 +748,12 @@ impl GroundRenderer {
             self.chunks.clear();
             self.map_key = key;
         }
-        self.prepare(map, db, &assets.materials, &assets.ground_pictures, assets.generation);
+        self.prepare(map, db, assets);
         let noise = self.noise();
         let (atlas, info, atlas_px) = self.atlas.clone()?;
+        let t = crate::perf::span("ground_chunks");
         let chunks = self.chunks_in(map, view);
+        drop(t);
         let water = self.water_field(map).map(|f| (f.texture.clone(), f.px, f.size, f));
         Some(SceneGround { atlas, info, noise, atlas_px, chunks, water })
     }
@@ -817,35 +762,68 @@ impl GroundRenderer {
     /// decorations or its materials changed; while they keep changing (a brush stroke in the
     /// editor) at most four times a second. None without water.
     fn water_field(&mut self, map: &Map) -> Option<std::rc::Rc<super::water::Field>> {
-        use std::hash::{Hash, Hasher};
         let kinds = self.kinds.clone()?;
         if !kinds.water.iter().any(|w| *w) {
-            self.water = None;
+            self.keep_water();
             return None;
         }
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        (&map.name, map.width, map.height, std::rc::Rc::as_ptr(&kinds) as usize).hash(&mut h);
-        let (cw, ch) = map.ground.chunks_size();
-        for cy in 0..ch {
-            for cx in 0..cw {
-                map.ground.rev(cx, cy).hash(&mut h);
-            }
-        }
-        for d in &map.decor {
-            (d.x, d.y).hash(&mut h);
-        }
-        let key = h.finish();
+        let key = water_key(map, &kinds);
         let now = get_time();
         match &self.water {
             Some((k, f)) if *k == key => return f.clone(),
             Some((_, f)) if f.is_some() && now - self.water_made < 0.25 && now >= self.water_made => return f.clone(),
             _ => {}
         }
+        // (One made ahead, or the last map's.)
+        if let Some(i) = self.water_kept.iter().position(|(k, _)| *k == key) {
+            let kept = self.water_kept.remove(i);
+            self.keep_water();
+            self.water = Some(kept.clone());
+            return kept.1;
+        }
         let _t = crate::perf::span("water_field");
         let field = super::water::build(map, &kinds).map(|d| std::rc::Rc::new(super::water::Field::upload(&d)));
+        self.keep_water();
         self.water = Some((key, field.clone()));
         self.water_made = now;
         field
+    }
+
+    /// The map's water field put beside the others (another one is about to be the map's).
+    fn keep_water(&mut self) {
+        if let Some(w) = self.water.take() {
+            self.water_kept.push(w);
+        }
+        while self.water_kept.len() > KEEP_WATER {
+            self.water_kept.remove(0);
+        }
+    }
+
+    /// Makes the water field of `map` ahead (the map about to be entered: the frame it is entered
+    /// then only takes it), once its materials' atlas is on the card. True when one was made.
+    pub fn prepare_water(&mut self, map: &Map, db: &Database, generation: u64) -> bool {
+        let key = atlas_key(&map.materials, db, generation);
+        let kinds = match (&self.built, &self.kinds) {
+            (Some(b), Some(k)) if *b == key => k.clone(),
+            _ => match self.ready.iter().find(|r| r.key == key) {
+                Some(r) => r.kinds.clone(),
+                None => return false,
+            },
+        };
+        if map.ground.is_empty() || !kinds.water.iter().any(|w| *w) {
+            return false;
+        }
+        let wkey = water_key(map, &kinds);
+        if self.water.as_ref().is_some_and(|(k, _)| *k == wkey) || self.water_kept.iter().any(|(k, _)| *k == wkey) {
+            return false;
+        }
+        let _t = crate::perf::span("water_field");
+        let field = super::water::build(map, &kinds).map(|d| std::rc::Rc::new(super::water::Field::upload(&d)));
+        self.water_kept.push((wkey, field));
+        while self.water_kept.len() > KEEP_WATER {
+            self.water_kept.remove(0);
+        }
+        true
     }
 
     /// The chunks of `map` with ground in or round them inside `view`: each one's cell texture
@@ -890,15 +868,7 @@ impl GroundRenderer {
     /// The cell texture of chunk (`cx`, `cy`), uploaded again when it or a neighbour changed.
     fn cells(&mut self, map: &Map, cx: u32, cy: u32) -> Texture2D {
         let g = &map.ground;
-        let mut revs: u64 = 0;
-        for dy in -1i64..=1 {
-            for dx in -1i64..=1 {
-                let (x, y) = (cx as i64 + dx, cy as i64 + dy);
-                if x >= 0 && y >= 0 {
-                    revs = revs.wrapping_mul(31).wrapping_add(g.rev(x as u32, y as u32) as u64 + 1);
-                }
-            }
-        }
+        let revs = chunk_revs(g, cx, cy);
         let frame = self.frame;
         if let Some(c) = self.chunks.get_mut(&(cx, cy)) {
             if c.revs == revs {
@@ -914,6 +884,218 @@ impl GroundRenderer {
     }
 }
 
+
+/// What an atlas was made of: a map's material list, their definitions, the assets' generation.
+pub type AtlasKey = (Vec<String>, Vec<Option<MaterialDef>>, u64);
+
+fn atlas_key(materials: &[String], db: &Database, generation: u64) -> AtlasKey {
+    (materials.to_vec(), materials.iter().map(|id| db.material(id).cloned()).collect(), generation)
+}
+
+/// How many atlases are kept on the card besides the one drawn with.
+const KEEP_ATLASES: usize = 1;
+
+/// An atlas on the card, not drawn with now ([`GroundRenderer::adopt`]).
+struct Ready {
+    key: AtlasKey,
+    atlas: Texture2D,
+    info: Texture2D,
+    px: Vec2,
+    kinds: std::rc::Rc<super::water::Kinds>,
+    shores: Vec<u8>,
+    overs: Vec<bool>,
+}
+
+/// What an atlas is made from, for any thread: the materials' pictures and their second
+/// textures and detail pictures (shared, not copied), every material's definition, the largest
+/// texture side the device takes, the assets' generation.
+#[derive(Clone)]
+pub struct AtlasInputs {
+    pub images: HashMap<String, std::sync::Arc<Image>>,
+    pub extras: HashMap<String, std::sync::Arc<Image>>,
+    pub defs: Vec<MaterialDef>,
+    pub limit: u32,
+    pub generation: u64,
+}
+
+impl AtlasInputs {
+    /// Those of `assets` and `db` (the main thread: the device is asked its largest texture).
+    pub fn of(assets: &super::Assets, db: &Database) -> AtlasInputs {
+        let limit = if gfx::ready() { gfx::device().0.limits().max_texture_dimension_2d.clamp(2048, 8192) } else { 8192 };
+        AtlasInputs { images: assets.materials.clone(), extras: assets.ground_pictures.clone(), defs: db.materials.clone(), limit, generation: assets.generation }
+    }
+}
+
+/// An atlas made ahead ([`build_atlas`]): its picture and mipmaps, the material table, its size,
+/// what the water field is made from, the shores and decks the cell textures are made with.
+pub struct AtlasMade {
+    key: AtlasKey,
+    atlas: Image,
+    mips: Vec<Image>,
+    info: Vec<u8>,
+    px: Vec2,
+    kinds: super::water::Kinds,
+    shores: Vec<u8>,
+    overs: Vec<bool>,
+}
+
+/// Makes the atlas and the material table of the materials `map_materials` (a map's list) on any
+/// thread: the CPU work (packing, the pictures copied in, the mipmaps), uploaded by
+/// [`GroundRenderer::adopt`]. (On the village's 25 materials, an 8192 x 3072 atlas, the mipmaps
+/// alone took 170 ms of a debug build's first frame.)
+pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade {
+    let n = map_materials.len().min(MAX_MATERIALS);
+    let fallback = super::placeholder(64, 64);
+    let defs: Vec<Option<MaterialDef>> = map_materials.iter().map(|id| inputs.defs.iter().find(|d| d.id == *id).cloned()).collect();
+    let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map_materials[k]))).collect();
+    // The beds the water looks name that the map doesn't use: in the table after its own.
+    let mut ids: Vec<String> = map_materials.iter().take(n).cloned().collect();
+    for k in 0..n {
+        let bed = materials[k].water.as_ref().map(|w| w.bed.clone()).unwrap_or_default();
+        if !bed.is_empty() && !ids.contains(&bed) && ids.len() < 2 * MAX_MATERIALS {
+            if let Some(d) = inputs.defs.iter().find(|d| d.id == bed) {
+                ids.push(bed);
+                materials.push(d.clone());
+            }
+        }
+    }
+    // The pictures: each material's texture (its frames side by side), then the second
+    // textures and detail pictures that are loaded (`owner`: whose, and which of the two).
+    let mut pictures: Vec<(std::borrow::Cow<Image>, u32)> = materials
+        .iter()
+        .enumerate()
+        .map(|(k, def)| {
+            let img = inputs.images.get(&ids[k]).or_else(|| inputs.images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), |i| std::borrow::Cow::Borrowed(&**i));
+            (img, def.frames.max(1) as u32)
+        })
+        .collect();
+    let mut owner: Vec<(usize, u32)> = Vec::new();
+    for (k, def) in materials.iter().enumerate() {
+        for (row, file) in [(5, &def.second_texture), (6, &def.detail)] {
+            if let Some(img) = inputs.extras.get(file).filter(|i| !file.is_empty() && i.width >= 8 && i.height >= 8) {
+                pictures.push((std::borrow::Cow::Borrowed(&**img), 1));
+                owner.push((k, row));
+            }
+        }
+    }
+    // The slots, packed; textures halved (and their density with them) until they fit the
+    // device's largest texture.
+    let limit = inputs.limit;
+    let mut halved = vec![0u32; pictures.len()];
+    let frame_of = |img: &Image, frames: u32| (img.width as u32 / frames.max(1), img.height as u32);
+    let (mut slots, (aw, ah)) = loop {
+        let mut slots: Vec<Slot> = pictures.iter().map(|(img, frames)| {
+            let (fw, fh) = frame_of(img, *frames);
+            slot_for(fw, fh, *frames)
+        }).collect();
+        if let Some(size) = pack(&mut slots, limit) {
+            break (slots, size);
+        }
+        // The largest picture of all at half its size.
+        let Some(k) = (0..pictures.len()).filter(|&k| pictures[k].0.width > 16).max_by_key(|&k| pictures[k].0.width as u32 * pictures[k].0.height as u32) else {
+            let mut slots: Vec<Slot> = (0..pictures.len()).map(|_| slot_for(8, 8, 1)).collect();
+            let size = pack(&mut slots, limit).unwrap_or((SLOT_UNIT, SLOT_UNIT));
+            break (slots, size);
+        };
+        pictures[k].0 = std::borrow::Cow::Owned(pictures[k].0.half());
+        halved[k] += 1;
+    };
+    let mut atlas = Image::gen_image_color(aw as u16, ah as u16, Color::new(0.0, 0.0, 0.0, 0.0));
+    let mut info = vec![0u8; (INFO_W * INFO_ROWS * 4) as usize];
+    let mut put = |v: usize, row: u32, px: [u8; 4]| {
+        let i = ((row * INFO_W + v as u32) * 4) as usize;
+        info[i..i + 4].copy_from_slice(&px);
+    };
+    for ((img, frames), slot) in pictures.iter().zip(slots.iter_mut()) {
+        let (fw, _) = frame_of(img, *frames);
+        let cols = slot.side / slot.w;
+        for f in 0..slot.frames {
+            let (ox, oy) = (slot.at.0 + f % cols * slot.w, slot.at.1 + f / cols * slot.h);
+            for y in 0..slot.h.min(img.height as u32) {
+                let src = ((y * img.width as u32 + f * fw) * 4) as usize;
+                let len = (slot.w.min(fw).min((img.width as u32).saturating_sub(f * fw)) * 4) as usize;
+                let dst = (((oy + y) * aw + ox) * 4) as usize;
+                atlas.bytes[dst..dst + len].copy_from_slice(&img.bytes[src..src + len]);
+            }
+        }
+    }
+    let place = |slot: &Slot| [(slot.at.0 / SLOT_UNIT) as u8, (slot.at.1 / SLOT_UNIT) as u8, (slot.w / 8) as u8, (slot.h / 8) as u8];
+    for (k, def) in materials.iter().enumerate() {
+        let (slot, v) = (&slots[k], k + 1);
+        put(v, 0, place(slot));
+        let soft = match def.edge {
+            Edge::Straight => 128,
+            Edge::Soft => 255,
+            Edge::Round => 64,
+        };
+        put(v, 1, [soft, (def.edge_noise.clamp(0.0, 4.0) * 32.0) as u8, def.priority, 0]);
+        if let Some(r) = def.rim {
+            put(v, 2, [r.color[0], r.color[1], r.color[2], r.width.clamp(1, 8)]);
+        }
+        let flow = |f: f32| (f.clamp(-127.0, 127.0) + 128.0).round() as u8;
+        // (Water drawn as water: the first frame still, as its bed would be.)
+        if def.water.is_some() {
+            put(v, 3, [128, 128, slot.frames as u8, 0]);
+        } else {
+            put(v, 3, [flow(def.scroll[0]), flow(def.scroll[1]), slot.frames as u8, (def.fps.clamp(0.0, 25.5) * 10.0).round() as u8]);
+        }
+        // Texels per world pixel (sixteenths; a halved picture has half), the slot's side
+        // (eighths), whether its repetition is broken up (not on floors laid along the cells).
+        let texels = def.texels.clamp(0.0625, 15.9) / (1u32 << halved[k]) as f32;
+        put(v, 4, [(texels * 16.0).round().clamp(1.0, 255.0) as u8, (slot.side / 8).min(255) as u8, u8::from(def.edge == Edge::Soft), 0]);
+        // The second texture's patches (quarter tiles) and share, the detail picture's size
+        // (tiles); rows 5 and 6 hold the two pictures' places when they are loaded.
+        put(v, 7, [(def.patch_size.clamp(0.25, 63.0) * 4.0).round() as u8, (def.second_share.clamp(0.0, 1.0) * 255.0).round() as u8, def.detail_size.clamp(1.0, 255.0).round() as u8, 0]);
+        if let Some(s) = def.shore.filter(|_| def.shore_cells() > 0 && def.water.is_none()) {
+            put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
+            put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
+        }
+        // The water look (`render/water.rs`): (water, -, foam, reflect), (the shallows'
+        // colour, how far the bed shows in pixels), (the deep colour, the flow in quarter
+        // pixels a second).
+        if let Some(w) = &def.water {
+            let unit = |x: f32| (x.clamp(0.0, 1.0) * 255.0).round() as u8;
+            put(v, 10, [255, 0, unit(w.foam), unit(w.reflect)]);
+            put(v, 11, [w.shallow[0], w.shallow[1], w.shallow[2], w.clearness.clamp(0.0, 255.0).round() as u8]);
+            put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
+        }
+    }
+    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
+    for (k, def) in materials.iter().enumerate().take(n) {
+        kinds.water[k + 1] = def.water.is_some();
+        kinds.deck[k + 1] = def.lies_over;
+        let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
+        kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);
+    }
+
+    for (i, &(k, row)) in owner.iter().enumerate() {
+        put(k + 1, row, place(&slots[materials.len() + i]));
+    }
+    // The cells keep their distances to the border of the materials with a shore (when those
+    // change, every cell texture is made again).
+    let (mut shores, mut overs) = (vec![0u8; 256], vec![false; 256]);
+    for (k, def) in materials.iter().enumerate().take(n) {
+        shores[k + 1] = if def.water.is_some() { 0 } else { def.shore_cells() };
+        overs[k + 1] = def.lies_over;
+    }
+    let mips = atlas.mip_chain(LEVELS).split_off(1);
+    let key = (map_materials.to_vec(), defs, inputs.generation);
+    AtlasMade { key, atlas, mips, info, px: vec2(aw as f32, ah as f32), kinds, shores, overs }
+}
+
+/// The edit counters of chunk (`cx`, `cy`) and its neighbours, as its cell texture was made with.
+fn chunk_revs(g: &crate::ground::Ground, cx: u32, cy: u32) -> u64 {
+    let mut revs: u64 = 0;
+    for dy in -1i64..=1 {
+        for dx in -1i64..=1 {
+            let (x, y) = (cx as i64 + dx, cy as i64 + dy);
+            if x >= 0 && y >= 0 {
+                revs = revs.wrapping_mul(31).wrapping_add(g.rev(x as u32, y as u32) as u64 + 1);
+            }
+        }
+    }
+    revs
+}
 
 /// The cell texture of chunk (`cx`, `cy`): its cells and a border of two cells from its
 /// neighbours, a cell's value in red (alpha 255); past the map's edge the edge cells go on (no

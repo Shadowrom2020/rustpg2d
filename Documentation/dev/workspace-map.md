@@ -345,7 +345,7 @@ crates/engine/src/      library: everything shared by game and editor
                         delete (backup first); the editor's cleanup.rs / cleanupwin.rs (Assets menu, when a project is left)
   script_refs.rs        ids inside scripts: string arguments of API calls (API_IDS), used for
                         renames (rename_in_script) and the editor's script check
-  runtime/              Game: mod.rs (loop, actions, drawing), status.rs (`Game::status`: the status line written a field a line), writer.rs (save games, thumbnails and photos encoded and written by one thread, in order; `Game::finish_writes`), mapread.rs (the next map read and its `ground::TileGrids` made on a thread while the screen fades out), charwin (the tabbed character window:
+  runtime/              Game: mod.rs (loop, actions, drawing), status.rs (`Game::status`: the status line written a field a line), writer.rs (save games, thumbnails and photos encoded and written by one thread, in order; `Game::finish_writes`), mapread.rs (the next map read and its `ground::TileGrids` made on a thread while the screen fades out), arrival.rs (what a map's first frame would make, made before it: `Game::prepare_view` as a map is entered, `prepare_arrival` a step a frame of a change's fade-out, `draw_ahead`; `ground_ready` / `models_ready` for tests), charwin (the tabbed character window:
                         Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
                         cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), bodies (falling
                         and lying: the model's `die` clip played once and held, RtEntity.fall / Game.player_fall, a defeated body

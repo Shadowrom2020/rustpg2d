@@ -45,6 +45,14 @@ impl MapRead {
         &self.name
     }
 
+    /// Whether the thread is done, so [`take`](Self::take) won't wait.
+    pub(super) fn done(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.thread.is_finished();
+        #[cfg(target_arch = "wasm32")]
+        true
+    }
+
     /// The map read and its grids (waiting for the thread when it isn't done), the map named as
     /// `Project::load_map` names it.
     pub(super) fn take(self) -> Result<(Map, TileGrids)> {

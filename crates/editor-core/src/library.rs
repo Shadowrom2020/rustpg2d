@@ -360,7 +360,7 @@ impl Workspace {
                     let image = std::fs::read(self.project.path(&def.texture)).ok().and_then(|b| gfx::texture::Image::from_file_with_format(&b, None).ok());
                     if let Some(image) = image {
                         self.assets.material_frames.insert(id.to_string(), def.frames.max(1) as u32);
-                        self.assets.materials.insert(id.to_string(), image);
+                        self.assets.materials.insert(id.to_string(), std::sync::Arc::new(image));
                     }
                 }
                 return true;

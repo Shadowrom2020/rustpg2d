@@ -42,6 +42,7 @@ mod factions;
 mod hooks;
 mod races;
 mod needs;
+mod arrival;
 mod paperdoll;
 mod npc_items;
 mod occupancy;
@@ -118,7 +119,6 @@ use crate::entity::{EntityKind, Facing};
 use input::Act;
 use crate::events::runner::{conditions_met, ActionCtx, ActionHost, ActionRunner, Step};
 use crate::events::{Action, GameEvent, Trigger};
-use crate::map::transition::edge_destination;
 use crate::map::{Edge, EdgeLink, Map, ZoneKind};
 use crate::project::Project;
 use crate::render::{self, Assets};
@@ -740,6 +740,8 @@ pub struct Game {
     writer: writer::Writer,
     /// The next map, read beside the frame while the screen fades out (`mapread.rs`).
     map_read: Option<mapread::MapRead>,
+    /// The map ahead made ready during the fade-out that leads there (`arrival.rs`).
+    arrival_prep: Option<arrival::ArrivalPrep>,
     /// The tile grids made with the map read beside the frame, for entering it.
     map_grids: Option<(String, crate::ground::TileGrids)>,
     /// The screen was read back once (`thumbs.rs`, [`Game::warm_read_back`]).
@@ -966,6 +968,8 @@ impl Game {
         }
         // (`RUSTPG_PERF`: each step of making the game said.)
         let mut watch = crate::perf::Watch::start();
+        // The scene's pipelines are made beside the loading (the driver compiles them).
+        Self::prepare_drawing(&project);
         // The enabled plugins join the project for this game (hooks, menus, definitions).
         let plugins = crate::plugins::apply(&mut project);
         watch.step("load", "plugins", &format!("n={}", plugins.ids.len()));
@@ -989,13 +993,21 @@ impl Game {
         let first = first.into_list();
         // The sounds are decoded beside the pictures and models (natively; one after the other
         // on the web, decoded before the game starts there).
-        let (assets, audio) = std::thread::scope(|s| {
+        let (assets, audio, atlas) = std::thread::scope(|s| {
             let sounds = (!start.silent && cfg!(not(target_arch = "wasm32"))).then(|| s.spawn(|| {
                 let t0 = crate::sys::now_secs();
                 let audio = Audio::load(&project);
                 (audio, (crate::sys::now_secs() - t0) * 1000.0)
             }));
-            let assets = Assets::load_for_game(&project, &first);
+            // The first map's ground atlas is made on a thread of its own as soon as the ground's
+            // pictures are loaded (natively; the web makes it as the map is entered).
+            let mut atlas = None;
+            let assets = Assets::load_for_game_with(&project, &first, &mut |a| {
+                if cfg!(not(target_arch = "wasm32")) && !map.ground.is_empty() {
+                    let (materials, inputs) = (map.materials.clone(), render::ground::AtlasInputs::of(a, &project.db));
+                    atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || render::ground::build_atlas(&materials, &inputs)).ok();
+                }
+            });
             // (The sum of its steps: sheets, materials, models (the first map's, with its item models), buildings.)
             watch.step("load", "assets", "");
             let waited = crate::sys::now_secs();
@@ -1018,7 +1030,7 @@ impl Game {
                 }
             };
             watch.lap();
-            (assets, audio)
+            (assets, audio, atlas)
         });
         text::install_project(&project);
         watch.step("load", "fonts", &format!("n={}", project.db.fonts.len()));
@@ -1088,6 +1100,7 @@ impl Game {
             thumb_request: None,
             writer: Default::default(),
             map_read: None,
+            arrival_prep: None,
             map_grids: None,
             read_back_ready: false,
             after_thumb: None,
@@ -1252,6 +1265,11 @@ impl Game {
             game.runner.push(&[Action::Cutscene { function: f.clone() }], &ActionCtx::default());
         }
         watch.step("load", "setup", "");
+        // (The atlas made beside the loading, waited for if it isn't done.)
+        if let Some(made) = atlas.and_then(|t| t.join().ok()) {
+            game.ground_draw.adopt(made);
+            watch.step("load", "ground_atlas", "");
+        }
         game.enter_map(map, arrival);
         if start.cutscene.is_some() {
             // (Its cut-scene played instead of the map's Map enter triggers: those that run once
@@ -1260,9 +1278,12 @@ impl Game {
         }
         if start.title {
             game.title_scene();
+            // (The title's own view: what its first frame draws.)
+            game.prepare_view();
         }
         watch.step("load", "enter_map", &format!("entities={}", game.loaded.entities.len()));
         game.warm_read_back();
+        game.draw_ahead();
         crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
         crate::perf::memory("game_made");
         if crate::perf::on() {
@@ -1272,6 +1293,16 @@ impl Game {
             game.perf.borrow_mut().load.made_at = crate::perf::since_start_ms();
         }
         Ok(game)
+    }
+
+    /// Starts making what drawing the game needs before its first frame, beside whatever comes
+    /// next: the 3D scene's pipelines for the player's options (`render::scene3d::prepare_pipelines`;
+    /// on the web only queued, for `gfx::scene::prepare_step` between the frames of the loading
+    /// screen). [`Game::new`] calls it; the web game earlier, while its loading screen shows.
+    pub fn prepare_drawing(project: &Project) {
+        let s = crate::settings::Settings::load(&project.config.name);
+        render::scene3d::set_choices(s.shadows, s.smoothing, s.reflections);
+        render::scene3d::prepare_pipelines();
     }
 
     fn ts(&self) -> f32 {
@@ -1573,6 +1604,7 @@ impl Game {
         self.assets.models.need(&needs.into_list());
         self.enter_map_now(map, arrival);
         self.let_go_of_left_maps();
+        self.prepare_view();
         if crate::perf::on() {
             let name = self.loaded.map.name.clone();
             crate::perf::step("map", "enter", watch.total(), &format!("map={name} entities={}", self.loaded.entities.len()));
@@ -1705,30 +1737,7 @@ impl Game {
             self.cache.push_front(old.map);
             self.cache.truncate(MAP_CACHE);
         }
-        let m = &self.loaded.map;
-        let center = vec2(m.width as f32 * ts / 2.0, m.height as f32 * ts / 2.0);
-        let pos = match &arrival {
-            Arrival::Pos(p) => *p,
-            Arrival::Spawn(name) => {
-                let spawn = m.spawn_point(name).or_else(|| {
-                    m.zones.iter().find(|z| matches!(z.kind, ZoneKind::Spawn))
-                });
-                if spawn.is_none() {
-                    eprintln!("[game] map '{}' has no spawn '{name}', using center", m.name);
-                }
-                spawn.map_or(center, |z| z.arrival_point(ts))
-            }
-            Arrival::Edge { edge, pos, link } => {
-                edge_destination(*edge, *pos, link, m.width, m.height, &m.edges, ts)
-            }
-            Arrival::Beside(name) => match m.zones.iter().find(|z| z.name == *name) {
-                Some(z) => z.beside_point(m.width, m.height, ts),
-                None => {
-                    eprintln!("[game] map '{}' has no transition zone '{name}', using center", m.name);
-                    center
-                }
-            },
-        };
+        let pos = arrival::arrival_point(&self.loaded.map, Some(&arrival), ts, true);
         // Never inside something solid (a gate post at a map edge, a prop placed on a spawn).
         self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
         self.place_companions();
@@ -1795,6 +1804,7 @@ impl Game {
             self.companions_follow_again();
         }
         self.read_map_beside(map);
+        self.start_arrival(map, &arrival);
         self.fade = Fade::Out { t: 0.0, map: map.to_string(), arrival };
     }
 
@@ -1826,6 +1836,8 @@ impl Game {
             self.autosave_pending = true;
         }
         let mut watch = crate::perf::Watch::start();
+        // (What the fade-out made ready and didn't send to the card yet goes there now.)
+        self.finish_arrival();
         match self.take_map(&map_name) {
             Ok(map) => {
                 watch.step("map", "read", &format!("map={map_name}"));
@@ -2989,7 +3001,14 @@ impl Game {
             Fade::None => {}
             Fade::Out { t, .. } => {
                 *t += dt;
-                if *t >= FADE_TIME {
+                // (The map ahead made ready a step a frame meanwhile; the screen stays black a
+                // little longer when that isn't done at the black point: `arrival::ARRIVAL_WAIT`.)
+                let (black, late) = (*t >= FADE_TIME, *t >= FADE_TIME + arrival::ARRIVAL_WAIT);
+                let ready = self.arrival_ready();
+                if !ready && !late {
+                    self.prepare_arrival();
+                }
+                if black && (self.arrival_ready() || late) {
                     if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
                         self.finish_transition(map, arrival);
                     }
@@ -4323,6 +4342,7 @@ impl Game {
         // Loading wins over a fade-out or a "leave them behind?" question already running.
         self.leaving = None;
         self.leave_hold = 0.0;
+        self.start_arrival(&map, &Arrival::Pos(pos));
         self.fade = Fade::Out { t: 0.0, map, arrival: Arrival::Pos(pos) };
         self.ui.toast("Game loaded".into());
         if self.hooked("load") {

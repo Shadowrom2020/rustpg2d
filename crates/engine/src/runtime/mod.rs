@@ -108,6 +108,19 @@ mod roadside;
 mod vehicles;
 pub use roadside::RoadEncounters;
 
+/// Lets go of everything the game and the renderer keep on the graphics device between frames on
+/// this thread (the 3D scene and its layers, the water's and the parchment's pictures, the blends,
+/// the fonts, the skin's pictures), so that `gfx::close` after it destroys the device while the
+/// process is still whole. The game calls it when it ends, the editor when its window has closed;
+/// what draws afterwards makes them again (fonts and skin by installing them).
+pub fn release_graphics() {
+    render::release();
+    parchment::release();
+    pictures::release();
+    text::release();
+    skin::release();
+}
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{anyhow, Context, Result};

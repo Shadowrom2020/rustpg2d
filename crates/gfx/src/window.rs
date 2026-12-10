@@ -125,15 +125,20 @@ pub fn poll_once<F: Future<Output = ()> + ?Sized>(f: Pin<&mut F>) -> bool {
 /// until it finishes (tools that render pictures, tests).
 pub fn run_headless(width: u32, height: u32, main: impl Future<Output = ()>) -> Result<(), crate::Error> {
     crate::init_headless(width, height)?;
-    let mut main = std::pin::pin!(main);
-    loop {
-        crate::begin_frame();
-        let done = poll_once(main.as_mut());
-        crate::end_frame();
-        if done {
-            return Ok(());
+    {
+        let mut main = std::pin::pin!(main);
+        loop {
+            crate::begin_frame();
+            let done = poll_once(main.as_mut());
+            crate::end_frame();
+            if done {
+                break;
+            }
         }
     }
+    // The program's future (and what it holds) has gone: the device goes before the process ends.
+    crate::close();
+    Ok(())
 }
 
 pub use app::run;
@@ -178,9 +183,13 @@ mod app {
         let event_loop = event_loop()?;
         event_loop.set_control_flow(ControlFlow::Poll);
         let mut app = App { conf, main: Some(Box::pin(main)), shown: None, error: None };
-        event_loop.run_app(&mut app).map_err(|e| Error::Gpu(e.to_string()))?;
-        // The program's future (and what it holds: textures, the game) goes before the device.
+        let ran = event_loop.run_app(&mut app).map_err(|e| Error::Gpu(e.to_string()));
+        // The program's future (and what it holds: textures, the game) goes first, then the
+        // window's surface, then the device ([`crate::close`]), while the process is still whole.
         app.main = None;
+        app.shown = None;
+        crate::close();
+        ran?;
         match app.error.take() {
             Some(e) => Err(e),
             None => Ok(()),

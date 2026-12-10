@@ -294,6 +294,12 @@ own, both are released as 0.40.0.
   `arrival_unready`) and `map step=prepare`.
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
+- **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or
+  an abort (8 of 30 debug runs that quit three seconds after starting on the forest, with a cold driver cache): the
+  graphics device was still alive when the process ended and the driver's own threads, still compiling the 3D
+  scene's shaders, ran into its exit. The game, the editor and its agent server without a window now give up every
+  texture and the device before they end, and wait for the card (`gfx::close`): 0 of those 30 runs crash now, nor
+  any of 300 quits each on the title screen, on a map and in the middle of a map change.
 
 ### Desktop only
 - **The web game is gone** (the user's decision of 2026-12-10): R(ust)PG makes games for Linux, Windows and macOS.

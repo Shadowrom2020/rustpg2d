@@ -469,6 +469,25 @@ qualifies. A software adapter (llvmpipe,
 lavapipe, WARP) is refused with a message unless `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI);
 `RUSTPG_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
 
+**The end** (`gfx::close`). The device is destroyed while the process is still whole: the window's
+`run` and `run_headless` drop the program's future (the game, and with it its textures), then the
+window's surface, then the context (`gfx::close`: the pipelines' threads joined, the GPU waited on);
+the game first lets go of what the engine keeps in thread-locals between frames
+(`rustpg_engine::runtime::release_graphics`: the 3D scene, the water's and the parchment's pictures,
+the blends, the fonts, the skin's pictures), the editor does both when its window has closed and
+at the end of `--headless`. A thread that drew and ends gives its context up the same way
+(`free_ended`). Left to `exit`, the NVIDIA driver was sometimes still compiling a pipeline on a
+worker of its own (a cold shader cache: a fresh `HOME`) while its library's exit handler tore its
+state down, and the game crashed as it ended (`double free or corruption`, a segmentation fault:
+about one run in ten to twenty; the back traces of the core dumps all had a `libnvidia-gpucomp`
+worker compiling and the main thread in `exit` in `libEGL_nvidia` / `libGLX_nvidia`). With the
+device destroyed first the driver's workers are gone before `exit` (gdb: no driver thread is left
+at `exit`). Measured 2026-12-10 (debug build, RTX 4060, `RUSTPG_OFFSCREEN=1280x720`, a fresh `HOME` a
+run): 300 starts and quits each on the title screen, on the village and in the middle of a map
+change's fade, none crashed; started on the forest and quit three seconds later, 30 runs: 8 crashed
+before (6 aborts, 2 segmentation faults), none after; the editor's Play tab on the forest closed, or the editor quit with it running, 30 times
+each, none crashed.
+
 **A frame.** `begin_frame` moves the clock on, empties the camera stack, resets the draw list and
 puts a clear to black at its start; every drawing function ends in `Batch::geometry`, which adds
 triangles to the list; `end_frame` sends the list to the GPU (`flush`) and ends the input's frame
@@ -2165,7 +2184,8 @@ in, behind the black): entering it (15 to 25 ms), the live figures' first poses 
 cover and HUD; the first map change to the village and to the forest keeps the screen black 0.15 to 0.25 s longer
 than the fade (`ARRIVAL_WAIT`). The `before` binary ended with a crash at exit in 4 of its 15 runs (exit codes 139 and 134,
 `double free or corruption`), the changed one in none of these 15 and in 2 of about 40 runs while it was
-built: the crash is older than this change and not mended by it (§8 *Known gaps*).
+built: the crash was older than this change, and is mended since by destroying the device before the process
+ends (§3, *The end*).
 
 **One way of drawing** (0.39, `3d-cleanup`, taken 2026-12-06; release builds, the RTX 4060, off screen
 at 1280 x 720 without vsync, `RUSTPG_PERF=1`, ten seconds standing after loading, two runs each;
@@ -2488,11 +2508,6 @@ still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak sp
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
-- The game sometimes crashes as it ends (seen 2026-12-10: `double free or corruption (!prev)`, exit code 134, or
-  a segmentation fault, 139, after the autoplay's `quit` and the last status line; 6 of about 70 debug runs with
-  `RUSTPG_OFFSCREEN`, before and after the first-frame change, and in a smoke run's log of 2026-12-09). Not
-  looked into: something dropped twice or in the wrong order at the end (the graphics context, the loading or
-  pipeline threads, the writer). Scripts that read the last status line are not affected; a crash report would be.
 - Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
   from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
   renderers) is left out on a deck rather than drawn on the water under it, and

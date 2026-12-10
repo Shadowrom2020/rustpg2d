@@ -406,6 +406,8 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **The travel screen during a paid passage** no longer says `closed="The fare..."` in `status`: on the way it
+  shows the journey's route and hours, its fare already paid.
 - **Model textures repeat where the model asks for it:** a glTF texture whose sampler says *repeat* (or
   *mirrored repeat*) and whose texture coordinates go past its edges is drawn repeated, as Blender shows it,
   instead of stretching its edge pixels: the example's fence sections, rock cliff and wooden post showed streaks
@@ -610,6 +612,9 @@ own, both are released as 0.40.0.
   (the editor started a window with them; the game read `-h` alone).
 
 ### Editor
+- **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
+  (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
+  *Always bright* ones.
 - **Pictures of big props show all of them:** the camera that takes a model's picture stands back as far as the
   model reaches and sees as deep, and a model that never moves is framed whole. The ship's hull and mast, the
   gatehouse, the town walls and their stairs, the stairs up and the bridge spans were cut by the camera's far
@@ -716,6 +721,8 @@ own, both are released as 0.40.0.
 - **The wilds' sign** reads as a sign in the world, in German too.
 
 ### Example
+- **The tavern's candles in sight:** the candles on the table by the flower pot stood behind a mug; they stand at the
+  table's front corner now (content only).
 - **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.
 - **The smith's blow, hoeing and sitting upright:** the kit's figures have clips of their own for hammering,
   hoeing and sitting (one for each build, `scripts/art/kit/clips.py`). Hammering (`craft`) is a one-handed blow
@@ -821,6 +828,8 @@ own, both are released as 0.40.0.
   so no orange specks on its stones light up; also in the starter library.
 
 ### Starter library
+- **The smith's hammer has an icon in the new style:** rendered from its model onto the gear icons' sheet like the
+  others (`scripts/art/kit/icons.py`), instead of the old pixel icon; the example the same.
 - **Beds:** the sleeper lies 8 px nearer the foot of the `bed` and `inn_bed`, so the head is on the pillow.
 - **The painted variants and the ripples in use:** the natural ground materials have their painted
   variant as second texture (mud too), the liquids their ripple maps as a detail picture laid small

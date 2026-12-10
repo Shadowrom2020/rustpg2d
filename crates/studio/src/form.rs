@@ -1504,8 +1504,10 @@ fn hand_made(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut 
 /// value's type, the field, the field beside it, those choices). Left out of the form then (its
 /// value stays as it is in the file).
 const UNUSED_BESIDE: &[(&str, &str, &str, &[&str])] = &[
-    // (An *Indoors* map's light comes from its windows and lamps.)
-    ("MapLighting", "darkness", "mode", &["Indoors"]),
+    // (An *Indoors* map's light comes from its windows and lamps, an *Always bright* one has no
+    // darkness; only a map that follows the clock turns to a night colour: `render::lighting::ambient`.)
+    ("MapLighting", "darkness", "mode", &["Indoors", "Bright"]),
+    ("MapLighting", "night_color", "mode", &["Indoors", "Bright", "Dark"]),
 ];
 
 /// Whether field `key` of a value of type `ty` is unused while `map` holds what it does ([`UNUSED_BESIDE`]).
@@ -2347,7 +2349,7 @@ mod ui_tests {
     }
 
     #[test]
-    fn an_indoors_map_has_no_darkness_field() {
+    fn darkness_and_night_colour_only_where_the_light_mode_uses_them() {
         // (The map's settings as its Inspector shows them; its light inside comes from windows and lamps.)
         struct Map {
             value: Value,
@@ -2362,19 +2364,24 @@ mod ui_tests {
             Map { value },
         );
         h.run();
-        assert!(h.query_all_by_label("Darkness").next().is_some(), "a map that follows the clock has its darkness");
-        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
-        h.run();
-        h.get_by_label("Indoors").click();
-        h.run_steps(3);
-        assert_eq!(h.state().value["lighting"]["mode"], "Indoors");
-        assert!(h.query_all_by_label("Darkness").next().is_none(), "an Indoors map doesn't use its darkness");
+        let shown = |h: &Harness<'_, Map>, label: &str| h.query_all_by_label(label).next().is_some();
+        assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "a map that follows the clock has its darkness and night colour");
+        let mode = |h: &mut Harness<'_, Map>, to: &str| {
+            h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
+            h.run();
+            h.get_by_label(to).click();
+            h.run_steps(3);
+            assert_eq!(h.state().value["lighting"]["mode"], to);
+        };
+        mode(&mut h, "Indoors");
+        assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an Indoors map uses neither its darkness nor its night colour");
         assert_eq!(h.state().value["lighting"]["darkness"], 0.7, "kept as it is in the file");
-        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
-        h.run();
-        h.get_by_label("Dark").click();
-        h.run_steps(3);
-        assert!(h.query_all_by_label("Darkness").next().is_some(), "a dark map has it again");
+        mode(&mut h, "Dark");
+        assert!(shown(&h, "Darkness") && !shown(&h, "Night colour"), "a dark map has its darkness again, no night colour (always black)");
+        mode(&mut h, "Bright");
+        assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an always bright map has no darkness");
+        mode(&mut h, "Outdoor");
+        assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "both again for a map that follows the clock");
     }
 
     #[test]

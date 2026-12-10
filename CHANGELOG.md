@@ -48,6 +48,20 @@ own, both are released as 0.40.0.
   definition naming one of them must name the new pieces (`human_m_<outfit>`, `human_f_hair_<style>`…). The model ids
   `hero`, `heroine`, their builds and the cast keep their ids, so characters, races and saves still find them.
 
+### Races from base meshes
+- **Dwarves, elves, half-elves, halflings and gnomes are new**, man and woman each, from the user's own base meshes, the way the
+  humans were made: the playable races in every build and the people of the cast on them (the dwarf trader, the elves, the
+  elven herbalist…). Every outfit the humans have (the dress for women), the
+  cloak and hood, five hair styles, two beards (dwarf women may wear one too) and five kinds of headwear are made for each
+  body and head, sized to the race's head; pointed ears stay clear of hair and headwear. Each race has the humans' animation
+  names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the rest.
+- The figure kit builds them (`scripts/art/kit/bodies.py` entries, the files' preparation in `meshprep.py`: welding, the
+  armature's scale, hand and toe ends, a lighter head, skin at the neckline, ears).
+- **Breaking:** the kit's files of these races (`dwarf.glb`, `elf.glb`, `gnome.glb`, `halfelf.glb`, `halfling.glb`, their
+  women, `kit_<outfit>_<race>_<build>`, the hair, beards and headwear round those heads) are gone from the starter library and
+  the example; a project's own definition naming one must name the new pieces (`dwarf_m_<outfit>`, `elf_f_hair_<style>`…).
+  The model ids (`dwarf`, `elf_f`, their builds, the cast) stay, so characters, races and saves still find them.
+
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
   from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the

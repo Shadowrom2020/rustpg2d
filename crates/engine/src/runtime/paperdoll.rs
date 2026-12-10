@@ -134,6 +134,10 @@ impl Game {
         if let Some(a) = self.route_anim(super::routes::Walker::Player) {
             return a;
         }
+        // A gathering stroke (felling, mining) plays over the swing it came with.
+        if let Some(s) = &self.stroke {
+            return s.anim();
+        }
         let c = &self.combat;
         if c.strike > 0.0 {
             let p = 1.0 - c.strike / c.strike_len.max(0.05);

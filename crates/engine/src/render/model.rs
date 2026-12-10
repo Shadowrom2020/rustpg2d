@@ -167,6 +167,7 @@ pub fn anim_req(anim: super::character::Anim, now: f32) -> (&'static str, f32, b
         Anim::Block(p) => ("block", DEFAULT_HIT * p as f32 / 1000.0, true),
         // (1000: the clip's last frame, where the body lies.)
         Anim::Die(p) => ("die", p.min(1000) as f32 / 1000.0, true),
+        Anim::Once(n, p) => (n, p.min(1000) as f32 / 1000.0, true),
     }
 }
 

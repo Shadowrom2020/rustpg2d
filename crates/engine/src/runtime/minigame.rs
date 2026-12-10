@@ -343,8 +343,13 @@ impl Game {
 }
 
 impl Game {
-    /// The tool the player holds instead of the weapon: the rod while fishing.
+    /// The tool the player holds instead of the weapon: the rod while fishing, the axe or pick of a
+    /// gathering stroke.
     pub(super) fn player_tool_in_use(&self) -> Option<String> {
+        // (A gathering stroke: the axe or the pick it strikes with.)
+        if let Some(s) = self.stroke.as_ref().filter(|s| !s.item.is_empty()) {
+            return Some(s.item.clone());
+        }
         let fishing = matches!(self.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));
         fishing.then(|| self.world.equipment.tool.as_ref().map(|t| t.item.clone())).flatten()
     }

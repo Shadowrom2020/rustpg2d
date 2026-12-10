@@ -823,6 +823,8 @@ pub struct Game {
     heal_pick: Option<healing::HealPick>,
     /// Chips flying off gathered props.
     chips: Vec<gather::Chip>,
+    /// The hero's gathering stroke playing now (`chop`, `mine`).
+    stroke: Option<gather::Stroke>,
     /// Seconds to the next check of regrowing props.
     regrow_timer: f32,
     /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
@@ -1181,6 +1183,7 @@ impl Game {
             moods: Default::default(),
             heal_pick: None,
             chips: Vec::new(),
+            stroke: None,
             regrow_timer: 0.0,
             round_clock: Default::default(),
             perf: std::cell::RefCell::new(Perf { log: crate::perf::on(), ..Perf::default() }),

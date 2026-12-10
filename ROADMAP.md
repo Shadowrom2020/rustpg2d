@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, interiors with four walls, rooms, levels and their own light, and the forest's ways to the wilds and the mine: 0.41.0, the user's requests of 2026-12-08), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, interiors with four walls, rooms, levels and their own light, and the forest's ways to the wilds and the mine: 0.41.0, the user's requests of 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -148,7 +148,7 @@ encounters and vehicles, plugin keys, round ground). Their record is [CHANGELOG.
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md);
 the notes written while they were built are in git history (`ROADMAP.md` before its clean-ups of
 2026-11-30, 2026-12-05 and 2026-12-06).
-Done and waiting for their release with 0.41.0: *In three dimensions* (0.39.0) and *Finer shapes* (0.40.0, but for what its two open items say). Next: *A world more beautiful* (0.41.0).
+Done and waiting for their release with 0.41.0: *In three dimensions* (0.39.0) and *Finer shapes* (0.40.0, but for what its two open items say). Next: *A world more beautiful* (0.41.0), then *Engine optimization* (0.42.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -364,7 +364,7 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.43.0).
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.44.0).
 
   **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
   gamepad works.
@@ -391,7 +391,7 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     ignored and not written again).
   - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
     Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.43.0)
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.44.0)
     sets nothing up for it.
 
   **Decided while building.**
@@ -1386,7 +1386,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   sounds were split in two everywhere (a loading screen, sounds decoded one by one before the title,
   `localStorage` beside files), and its software path was the slowest place the game ran (112 to
   227 ms a frame on SwiftShader, 2026-12-09). Its own roadmap item (*The web game's download size*,
-  0.43.0) is dropped with it.
+  in *Shipping*) is dropped with it.
 
   **Design.** Remove, never redesign: the `wasm32` branches, gfx's browser backend, the engine's web
   storage and loading screen, the export (`publish web`, `release::export_web`, the web runner and its
@@ -1426,12 +1426,73 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   anew, the play test `water_field`. Left: painting the ground still makes the whole field again (on the
   thread).
 
-## 0.42.0 — Learning
+## 0.42.0 — Engine optimization
+
+The engine made faster and tidier, now that it is a desktop engine only (the user's request of
+2026-12-10: "as we now removed the web version we should plan refactorings and performance
+improvements through threading … introduce a new Roadmap item before that: Engine optimization.
+There we'll consolidate ideas for improvements to the game engine"; *Learning* and *Shipping*
+moved back by one for it). Until 0.41.0 every graphics and threading idea needed a second,
+reduced path for the browser; that reason is gone (0.41.0's *The web game leaves* and *The
+graphics limits after the web game*).
+
+**This section is a place to gather ideas, not yet a plan.** An idea goes on the list with what
+was measured or seen and where; before the release starts the list is weighed with the user
+(worth against size and risk), and what is chosen becomes items in the roadmap's usual shape
+(*Goal, Design, Engine, Touch points, Verify*). Rules for everything here: measure first
+(`RUSTPG_PERF=1`, `scripts/perf/measure.sh`, the stress project of `scripts/perf/stress.py`) and
+again after, on a card and on a software renderer; no change of look or behaviour unless the idea
+says so; no format change without its own decision; each Rust change confirmed with the user in a
+short plan (CLAUDE.md, *Content first*).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+- [ ] Ideas gathered — to be weighed with the user before 0.42.0 starts
+
+  **Threads (work beside the frame).** Only the main thread makes textures; everything before
+  that can be prepared on a thread and handed over (`render/loading.rs`, the map ahead of
+  0.41.0's first-frame work, the water's field).
+  - *The first frame on a very large map.* On the Wilds (1,024 × 1,024 tiles) the first frame
+    takes 107 to 147 ms: the overlays 66 to 76 ms, the minimap's picture 29 to 40 ms (measured
+    2026-12-10 with the water field's work, dev and release). The minimap's picture made on a
+    thread with the map ahead, or the part round the hero first; what the overlays build for the
+    whole map found and prepared ahead or kept to what is in view.
+  - *Painting the ground in the editor* still makes a large map's whole water field again (on its
+    thread since 0.41.0): mended block by block as a decoration change is.
+  - *What still runs on the main thread and could run beside it:* to be listed by measuring a
+    session on the stress project and on the Wilds (a frame's time by system: `[perf]` lines), not
+    guessed here.
+
+  **Lighter drawing.**
+  - *Lighter meshes for heads and hair* (the proposal of 0.40.0's *Speed where there is no
+    graphics card*, not decided): on a software renderer the figures' triangles are most of a
+    frame; to be measured again once 0.41.0's mesh figures are in.
+  - *The grade pass on a software renderer:* four fifths of a software frame (measured
+    2026-12-09, `Documentation/architecture.md` *Known gaps*).
+  - *The wind's cost:* the trees' sway may cost about 5 % in the forest; not confirmed on a quiet
+    card (2026-12-10).
+
+  **Refactorings (no change a player sees).**
+  - *What the browser left in the code's shape:* comments and structures that still explain
+    themselves by WebGL 2 or by a single thread, where a simpler desktop form exists; each named
+    with what it would save, none done for its own sake (0.41.0 lifted the device limits and the
+    bones' texture, and kept the ground's atlas, the eight scene textures and the draw list's
+    indices for reasons that still hold).
+  - *Small ones noted on the way:* `gfx/src/scene.rs` says its globals are at most 1,024 bytes
+    while they are 2,048; a piece with sway chains whose `sway` definition is removed stands up
+    off the head in the sit clip instead of staying rigid.
+
+  **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
+  finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
+  where, the number or the picture, who found it and when.
+
+## 0.43.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
 *A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
-*A world more beautiful* on 2026-12-08: it was 0.41.0 until then).
+*A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
+2026-12-10: it was 0.42.0 until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -1491,7 +1552,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.43.0 — Shipping
+## 0.44.0 — Shipping
 
 Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
 browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;

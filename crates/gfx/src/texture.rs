@@ -22,6 +22,27 @@ pub enum FilterMode {
     Nearest = 1,
 }
 
+/// What a texture shows past its edges, on one axis (texture coordinates outside 0..1): its edge
+/// pixels drawn on (the default), the picture again, or the picture again mirrored (glTF's
+/// samplers' wrap modes).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum Wrap {
+    #[default]
+    Clamp = 0,
+    Repeat = 1,
+    Mirror = 2,
+}
+
+impl Wrap {
+    fn of(n: u8) -> Wrap {
+        match n {
+            1 => Wrap::Repeat,
+            2 => Wrap::Mirror,
+            _ => Wrap::Clamp,
+        }
+    }
+}
+
 /// A picture in memory: RGBA, 8 bits each, rows from the top.
 #[derive(Clone)]
 pub struct Image {
@@ -252,6 +273,9 @@ pub(crate) struct TexInner {
     pub width: u32,
     pub height: u32,
     filter: AtomicU8,
+    /// How it wraps across and down ([`Texture2D::set_wrap`]): [`Wrap`]'s numbers, across in the
+    /// low four bits.
+    wrap: AtomicU8,
     /// The bind groups of the texture with the linear and the nearest sampler, made when first drawn.
     bind: [OnceLock<wgpu::BindGroup>; 2],
     /// What of it glows ([`Texture2D::set_emissive`]): the 3D scene adds it after lighting.
@@ -306,6 +330,7 @@ impl Texture2D {
             width: width.max(1),
             height: height.max(1),
             filter: AtomicU8::new(filter as u8),
+            wrap: AtomicU8::new(0),
             bind: [OnceLock::new(), OnceLock::new()],
             emissive: OnceLock::new(),
             scene_bind: [OnceLock::new(), OnceLock::new()],
@@ -430,6 +455,19 @@ impl Texture2D {
         }
     }
 
+    /// How the texture shows past its edges, across (`u`) and down (`v`): clamped to its edge
+    /// unless set (a model's texture repeats where its file's sampler says so). Set before the
+    /// texture is first drawn: its bind groups keep the sampler they were made with.
+    pub fn set_wrap(&self, u: Wrap, v: Wrap) {
+        self.0.wrap.store(u as u8 | (v as u8) << 4, Ordering::Relaxed);
+    }
+
+    /// How it wraps across and down ([`Texture2D::set_wrap`]).
+    pub fn wrap(&self) -> (Wrap, Wrap) {
+        let w = self.0.wrap.load(Ordering::Relaxed);
+        (Wrap::of(w & 15), Wrap::of(w >> 4))
+    }
+
     /// The same texture (macroquad told apart owning and weak clones; here every clone shares).
     pub fn weak_clone(&self) -> Texture2D {
         self.clone()
@@ -443,7 +481,7 @@ impl Texture2D {
                 layout: &gpu.texture_layout,
                 entries: &[
                     wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(if filter == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear }) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(gpu.sampler(filter, self.wrap())) },
                 ],
             })
         })
@@ -467,16 +505,17 @@ impl Texture2D {
     pub(crate) fn scene_bind_group(&self, gpu: &Gpu, none: &Texture2D) -> &wgpu::BindGroup {
         let filter = self.filter();
         self.0.scene_bind[filter as usize].get_or_init(|| {
-            let sampler = |f: FilterMode| if f == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear };
             let glow = self.emissive().unwrap_or(none);
+            // (The emissive texture is read with the same coordinates: it wraps as the colour does.)
+            let wrap = self.wrap();
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("gfx scene texture"),
                 layout: &gpu.scene_layout,
                 entries: &[
                     wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler(filter)) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(gpu.sampler(filter, wrap)) },
                     wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&glow.0.view) },
-                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(sampler(glow.filter())) },
+                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(gpu.sampler(glow.filter(), wrap)) },
                 ],
             })
         })

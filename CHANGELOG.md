@@ -406,6 +406,11 @@ own, both are released as 0.40.0.
   it turns figures and props; it stood still as its icon.
 
 ### Game
+- **Model textures repeat where the model asks for it:** a glTF texture whose sampler says *repeat* (or
+  *mirrored repeat*) and whose texture coordinates go past its edges is drawn repeated, as Blender shows it,
+  instead of stretching its edge pixels: the example's fence sections, rock cliff and wooden post showed streaks
+  and now show their planks and stone. A texture used only inside its edges stays clamped (no seams where the
+  filter would blend the opposite edge in); of a dozen models drawn before and after, only those four changed.
 - **Companion orders on B:** the companions' orders menu opens with B by default (it was G, which is also
   *Drop item* in the inventory, so the Controls page showed G twice; O, the first choice, is the *Quest
   glance* plugin's key). A key the player bound in Options stays as it is.

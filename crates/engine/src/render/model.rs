@@ -14,6 +14,7 @@ use std::hash::{Hash, Hasher};
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation};
 use gfx::prelude::*;
+use gfx::texture::Wrap;
 
 use crate::defs::{Appearance, ClipMap, Database, HoldStyle, ModelDef, DEFAULT_HIT};
 use crate::entity::Facing;
@@ -621,6 +622,8 @@ struct ItemCore {
     image: Option<Image>,
     /// What of it glows ([`Model::emissive`]).
     glow: Option<Image>,
+    /// How its texture wraps ([`Model::wrap`]).
+    wrap: (Wrap, Wrap),
     /// The longest side of its bounds (model units).
     len: f32,
     /// The spread of its points (for its automatic front).
@@ -1214,7 +1217,7 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap)).clone();
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
@@ -1427,13 +1430,13 @@ impl Models {
                 if l.textures.borrow().contains_key(key) {
                     return;
                 }
-                let t = made.upload();
+                let t = made.upload(l.model.wrap);
                 l.textures.borrow_mut().insert(*key, t);
             }
             TextureTarget::Item(file) => {
                 let Some(mesh) = self.item(file) else { return };
                 if mesh.texture.borrow().is_none() {
-                    let t = made.upload();
+                    let t = made.upload(mesh.wrap);
                     *mesh.texture.borrow_mut() = Some(t);
                 }
             }
@@ -1896,7 +1899,7 @@ impl Models {
         }
         match made {
             Some(StillTexture { image, levels }) => {
-                let t = levels.upload(&image, l.emissive.as_ref());
+                let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
                 l.textures.borrow_mut().insert(key, t.clone());
                 Some(t)
             }
@@ -2276,7 +2279,7 @@ fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp:
     let uvs = model.vertices.iter().map(|v| v.uv).collect();
     let colors = model.vertices.iter().map(|v| v.color).collect();
     let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, len, cov });
+    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, wrap: model.wrap, len, cov });
     if let Some(st) = st {
         SHARED_ITEMS.put(file, st, &core);
     }
@@ -2364,9 +2367,11 @@ impl Levels {
         Levels { colour: rest(image), glow: glow.map_or_else(Vec::new, rest) }
     }
 
-    /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels.
-    fn upload(&self, image: &Image, glow: Option<&Image>) -> Texture2D {
+    /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels,
+    /// wrapping as `wrap` says ([`Model::wrap`]).
+    fn upload(&self, image: &Image, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
         let t = Texture2D::from_mips(image, &self.colour);
+        t.set_wrap(wrap.0, wrap.1);
         if let Some(g) = glow {
             t.set_emissive(Texture2D::from_mips(g, &self.glow));
         }
@@ -2586,10 +2591,10 @@ impl TextureJob {
 }
 
 impl TextureMade {
-    fn upload(&self) -> Texture2D {
+    fn upload(&self, wrap: (Wrap, Wrap)) -> Texture2D {
         match (&self.image, &self.levels) {
-            (Some(img), Some(levels)) => levels.upload(img, self.glow.as_ref()),
-            _ => model_texture(None, self.glow.as_ref()),
+            (Some(img), Some(levels)) => levels.upload(img, self.glow.as_ref(), wrap),
+            _ => model_texture(None, self.glow.as_ref(), wrap),
         }
     }
 }
@@ -2688,7 +2693,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     let features = feature_colors(&l.def, look, body);
     // (Made ready where the model was: only the upload is left.)
     if let Some((levels, image)) = features.is_empty().then(|| l.levels.borrow_mut().take()).flatten().zip(l.texture.as_ref()) {
-        let t = levels.upload(image, l.emissive.as_ref());
+        let t = levels.upload(image, l.emissive.as_ref(), l.model.wrap);
         l.textures.borrow_mut().insert(key, t.clone());
         return Some(t);
     }
@@ -2696,7 +2701,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
-    let t = model_texture(Some(&img), l.emissive.as_ref());
+    let t = model_texture(Some(&img), l.emissive.as_ref(), l.model.wrap);
     l.textures.borrow_mut().insert(key, t.clone());
     Some(t)
 }
@@ -2704,13 +2709,14 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
 /// A model's texture on the graphics card: filtered linearly, with mipmaps (a big texture on a
 /// small pose doesn't shimmer), clear texels given the colour beside them (no dark seams where
 /// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
-/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way).
-fn model_texture(image: Option<&Image>, glow: Option<&Image>) -> Texture2D {
+/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way);
+/// `wrap`: how it shows past its edges ([`Model::wrap`]).
+fn model_texture(image: Option<&Image>, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
     match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
-            Levels::of(&img, glow).upload(&img, glow)
+            Levels::of(&img, glow).upload(&img, glow, wrap)
         }
         None => {
             let t = Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]);
@@ -3171,7 +3177,7 @@ fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, 
             Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap)).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }

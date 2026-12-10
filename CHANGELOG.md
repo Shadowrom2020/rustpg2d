@@ -61,6 +61,14 @@ own, both are released as 0.40.0.
   and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
   *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
   copies keep their pictures).
+- **Light in the taverns' middle:** *Candles on a table* and *Three candles on a table* (new in the starter
+  library): the figure kit's candles at a table's height, their flames glowing, each with a candle's flickering
+  light (4.5 tiles). The example's tavern has them on its four tables and the harbour tavern on its three; the
+  walk between the tables was the darkest part of both rooms (at 20:00 its mean brightness in a screenshot went
+  from about 15 to 39 of 255 in the tavern, 22 to 67 in the harbour tavern). The smithy's middle (13 to 30) has a
+  candle stand between the grindstone and the tool rack and two more wall torches on its north wall, by the anvil
+  and beside the window. The tavern's upper floor, the chapel and the houses were looked at and left as they were.
+  Built by `scripts/art/props/table_candles.py`. Library content.
 
 ### A port town
 - **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled

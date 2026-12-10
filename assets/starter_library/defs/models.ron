@@ -96192,4 +96192,18 @@
         file: "models/town_wall_stairs_3d.glb",
         height: 74.0,
     ),
+    (
+        id: "table_candles_3d",
+        name: "Candles on a table (3D)",
+        file: "models/table_candles_3d.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "table_candles_three_3d",
+        name: "Three candles on a table (3D)",
+        file: "models/table_candles_three_3d.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
 ]

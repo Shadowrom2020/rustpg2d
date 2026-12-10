@@ -8627,7 +8627,7 @@
         id: "port_house_blue",
         name: "Narrow town house (blue)",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_house_blue_picture",
             frame: 0,
         ),
         solid: true,
@@ -8714,7 +8714,7 @@
         id: "port_house_cream",
         name: "Town house (cream)",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_house_cream_picture",
             frame: 0,
         ),
         solid: true,
@@ -8801,7 +8801,7 @@
         id: "port_house_brick",
         name: "Merchant\'s house (brick)",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_house_brick_picture",
             frame: 0,
         ),
         solid: true,
@@ -8927,7 +8927,7 @@
         id: "port_house_stone",
         name: "Narrow stone house",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_house_stone_picture",
             frame: 0,
         ),
         solid: true,
@@ -9014,7 +9014,7 @@
         id: "port_house_tall",
         name: "Tall town house (grey stone)",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_house_tall_picture",
             frame: 0,
         ),
         solid: true,
@@ -9161,7 +9161,7 @@
         id: "port_warehouse",
         name: "Warehouse",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_warehouse_picture",
             frame: 0,
         ),
         solid: true,
@@ -9267,7 +9267,7 @@
         id: "port_harbour_office",
         name: "Harbour master\'s office",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_harbour_office_picture",
             frame: 0,
         ),
         solid: true,
@@ -9374,7 +9374,7 @@
         id: "port_chandlery",
         name: "Ship\'s chandlery",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_chandlery_picture",
             frame: 0,
         ),
         solid: true,
@@ -9481,7 +9481,7 @@
         id: "port_temple",
         name: "Temple of the Tide Mother",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_temple_picture",
             frame: 0,
         ),
         solid: true,
@@ -9597,7 +9597,7 @@
         id: "port_inn",
         name: "The Gull\'s Rest (inn)",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_inn_picture",
             frame: 0,
         ),
         solid: true,
@@ -9753,7 +9753,7 @@
         id: "port_guild_hall",
         name: "Merchants\' guild hall",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_guild_hall_picture",
             frame: 0,
         ),
         solid: true,
@@ -9939,7 +9939,7 @@
         id: "port_villa",
         name: "Villa",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_villa_picture",
             frame: 0,
         ),
         solid: true,
@@ -10115,7 +10115,7 @@
         id: "port_fisher_shack",
         name: "Fisher\'s shack",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_fisher_shack_picture",
             frame: 0,
         ),
         solid: true,
@@ -10182,7 +10182,7 @@
         id: "port_shipwright",
         name: "Shipwright\'s shed",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_shipwright_picture",
             frame: 0,
         ),
         solid: true,
@@ -10268,7 +10268,7 @@
         id: "port_lighthouse",
         name: "Lighthouse",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_lighthouse_picture",
             frame: 0,
         ),
         solid: true,
@@ -10371,7 +10371,7 @@
         id: "port_house_timber",
         name: "Timber town house",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "port_house_timber_picture",
             frame: 0,
         ),
         solid: true,
@@ -10468,7 +10468,7 @@
         id: "dock_tavern_house",
         name: "The Drowned Anchor (dock tavern)",
         sprite: (
-            sheet: "hall_timber_picture",
+            sheet: "dock_tavern_house_picture",
             frame: 0,
         ),
         solid: true,

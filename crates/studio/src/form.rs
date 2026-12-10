@@ -1500,6 +1500,19 @@ fn hand_made(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut 
     }
 }
 
+/// The fields a value doesn't use while a field beside them holds one of some choices: (the
+/// value's type, the field, the field beside it, those choices). Left out of the form then (its
+/// value stays as it is in the file).
+const UNUSED_BESIDE: &[(&str, &str, &str, &[&str])] = &[
+    // (An *Indoors* map's light comes from its windows and lamps.)
+    ("MapLighting", "darkness", "mode", &["Indoors"]),
+];
+
+/// Whether field `key` of a value of type `ty` is unused while `map` holds what it does ([`UNUSED_BESIDE`]).
+fn unused_beside(ty: &str, key: &str, map: &serde_json::Map<String, Value>) -> bool {
+    UNUSED_BESIDE.iter().any(|(t, k, beside, choices)| *t == ty && *k == key && map.get(*beside).and_then(Value::as_str).is_some_and(|now| choices.contains(&now)))
+}
+
 /// The fields of an object but those `skip` names, as a form shows them (what a hand-made
 /// editor leaves to the form). True when something changed.
 pub(crate) fn fields_but(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], map: &mut serde_json::Map<String, Value>, skip: &[&str], depth: usize) -> bool {
@@ -1628,7 +1641,8 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                 return crate::statblock::body(ui, cx, &fields, v, depth);
             }
             let Value::Object(map) = v else { return false };
-            for field in &fields {
+            let unused: Vec<&str> = fields.iter().map(|f| f.key).filter(|key| unused_beside(node.type_name(), key, map)).collect();
+            for field in fields.iter().filter(|f| !unused.contains(&f.key)) {
                 changed |= field_ui(ui, cx, field, map, depth);
             }
             // (What the schema doesn't know: shown as it is.)
@@ -2330,6 +2344,37 @@ mod ui_tests {
         h.state_mut().show_all = true;
         h.run();
         assert!(h.query_all_by_label("Hit points (old)").next().is_some());
+    }
+
+    #[test]
+    fn an_indoors_map_has_no_darkness_field() {
+        // (The map's settings as its Inspector shows them; its light inside comes from windows and lamps.)
+        struct Map {
+            value: Value,
+        }
+        let mut value = schema::map_settings().blank();
+        value["lighting"] = serde_json::json!({ "mode": "Outdoor", "darkness": 0.7 });
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 3000.0)).build_ui_state(
+            |ui, s: &mut Map| {
+                let mut cx = Cx { lists: &[], maps: &[], show_all: false, compact: true, pictures: None, refs: None, asks: Vec::new(), said: Default::default() };
+                sections_ui(ui, &mut cx, schema::map_settings(), &mut s.value, schema::MAP_SECTIONS);
+            },
+            Map { value },
+        );
+        h.run();
+        assert!(h.query_all_by_label("Darkness").next().is_some(), "a map that follows the clock has its darkness");
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
+        h.run();
+        h.get_by_label("Indoors").click();
+        h.run_steps(3);
+        assert_eq!(h.state().value["lighting"]["mode"], "Indoors");
+        assert!(h.query_all_by_label("Darkness").next().is_none(), "an Indoors map doesn't use its darkness");
+        assert_eq!(h.state().value["lighting"]["darkness"], 0.7, "kept as it is in the file");
+        h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
+        h.run();
+        h.get_by_label("Dark").click();
+        h.run_steps(3);
+        assert!(h.query_all_by_label("Darkness").next().is_some(), "a dark map has it again");
     }
 
     #[test]

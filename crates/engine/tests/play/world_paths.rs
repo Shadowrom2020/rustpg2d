@@ -5,19 +5,25 @@
 //! and turns the journey back (`journey_turn_back`) on the rowing boat, which ends where it set
 //! out; the boat's seats and load refusing the way; *Give vehicle* and *Take vehicle* as quests'
 //! rewards, and the script functions `give_vehicle`, `take_vehicle`, `has_vehicle`, `vehicles`,
-//! `vehicle_place` and `journey_vehicle` asked by a script.
+//! `vehicle_place` and `journey_vehicle` asked by a script. And the paid passage the port town's
+//! (0.41) leaves to `vehicles`: the example's own captain talked to, refused, paid and sailing
+//! (her `harbour.rhai`, the mast set and furled again); `travel_by` and *Open world map* with *By*
+//! (as a quest's reward) taking the party's own boat, refused for its seats, the
+//! hired horse refused without its fare and ridden with it, and `passage_fare` / `passage_hours`
+//! asked where a horse is hired out (and for a place nothing sold there goes to).
 
 use rustpg_engine::common_events::CommonEventDef;
+use rustpg_engine::entity::EntityKind;
 use rustpg_engine::events::{Action, VarOp};
 use rustpg_engine::gfx::prelude::*;
 use rustpg_engine::project::Project;
 use rustpg_engine::quest::{QuestDef, QuestRewards};
-use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
 use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
 use rustpg_engine::state::Companion;
 use rustpg_engine::worldmaps::{RouteEvent, When};
 
-use crate::common::{example_copy, frames, until, Scratch};
+use crate::common::{example_copy, field, frames, until, Scratch};
 
 const WORLD: &str = "emberbrook_region";
 
@@ -35,6 +41,18 @@ fn paths_gift() { start_quest("paths_gift"); complete_quest("paths_gift"); }
 fn paths_loss() { start_quest("paths_loss"); complete_quest("paths_loss"); }
 fn paths_horse() { give_vehicle("horse", "emberbrook_region", "harbour"); }
 fn paths_sell() { take_vehicle("rowing_boat"); }
+fn paths_fares() {
+    set_var("horse_fare", passage_fare("emberbrook_region", "harbour"));
+    set_var("horse_minutes", (passage_hours("emberbrook_region", "harbour") * 60.0).round().to_int());
+    set_var("no_fare", passage_fare("emberbrook_region", "isle"));
+    set_var("no_hours", passage_hours("emberbrook_region", "isle").to_int());
+}
+fn paths_ride() { travel_by("emberbrook_region", "harbour", "horse"); }
+fn paths_row_home() { travel_by("emberbrook_region", "village", "rowing_boat"); }
+fn paths_ride_home() { travel_by("emberbrook_region", "village", "horse"); }
+fn paths_sail_back() { travel_by("emberbrook_region", "harbour", "ship"); }
+fn paths_row() { start_quest("paths_row"); complete_quest("paths_row"); }
+fn paths_row_again() { start_quest("paths_row_again"); complete_quest("paths_row_again"); }
 fn paths_ask() {
     set_flag("paths_has_boat", has_vehicle("rowing_boat"));
     set_flag("paths_has_horse", has_vehicle("horse"));
@@ -73,11 +91,16 @@ fn settled(game: &mut Game) {
 /// The example on a scratch copy with the test's script, `change` applied to its project, the game
 /// started in the village (without its intro), the clock at 9.
 fn start(tmp: &Scratch, change: impl FnOnce(&mut Project)) -> Game {
+    start_at(tmp, "village", "start", change)
+}
+
+/// As [`start`], at `map`'s `spawn`.
+fn start_at(tmp: &Scratch, map: &str, spawn: &str, change: impl FnOnce(&mut Project)) -> Game {
     example_copy(&tmp.join("proj"));
     std::fs::write(tmp.join("proj/scripts/paths_test.rhai"), SCRIPT).unwrap();
     let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
     change(&mut project);
-    let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("paths_quiet".into()), ..Default::default() }).expect("the game starts");
+    let mut game = Game::new(project, StartOptions { title: false, map: Some(map.into()), spawn: Some(spawn.into()), cutscene: Some("paths_quiet".into()), ..Default::default() }).expect("the game starts");
     settled(&mut game);
     game.world.hour = 9.0;
     game
@@ -337,4 +360,204 @@ fn quests_give_and_take_vehicles_and_scripts_ask_after_them() {
     game.run_script("paths_ask");
     frames(&mut game, 2);
     assert!(!flag(&game, "paths_has_boat") && !flag(&game, "paths_has_horse") && game.world.var("paths_owned") == 0 && flag(&game, "paths_no_horse_place"), "nothing owned again");
+}
+
+/// A key pressed for a frame, then a few frames.
+fn press(game: &mut Game, name: &str) {
+    let key = key_from_name(name).unwrap_or_else(|| panic!("no key {name}"));
+    inject(&[key], &[key]);
+    frames(game, 1);
+    inject(&[], &[]);
+    frames(game, 3);
+}
+
+/// The dialog's text (`dialog_text=` runs to the next field: it has spaces).
+fn dialog_text(game: &Game) -> String {
+    let status = game.status();
+    let Some(at) = status.find(" dialog_text=") else { return String::new() };
+    let rest = &status[at + 13..];
+    rest[..rest.find(" inv=").unwrap_or(rest.len())].to_string()
+}
+
+/// The captain talked to with a right-click on her tile (the hero walks up first), her question
+/// typed out, the answer `down` rows below the first taken with E; then her reply, which must say
+/// `reply`, read and closed.
+fn ask_captain(game: &mut Game, at: (f32, f32), down: usize, reply: &str) {
+    let pos = game.tile_to_screen(at.0, at.1);
+    let b = MouseButton::Right;
+    inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(None);
+    assert!(until(game, 600, |g| field(g, "dialog") == "true"), "the captain talks: tile={} {}", field(game, "tile"), said(game, "talk"));
+    assert!(dialog_text(game).contains("Coming aboard?"), "her question: {}", dialog_text(game));
+    frames(game, 100);
+    for _ in 0..down {
+        press(game, "down");
+    }
+    press(game, "e");
+    assert!(until(game, 60, |g| dialog_text(g).contains(reply)), "her reply says '{reply}': {}", dialog_text(game));
+    for _ in 0..6 {
+        if field(game, "dialog") != "true" {
+            break;
+        }
+        press(game, "e");
+        frames(game, 20);
+    }
+    assert_eq!(field(game, "dialog"), "false", "the talk ends");
+}
+
+/// The mast's state as the harbour's saved world holds it (the live map's is written there on saving).
+fn mast_state(game: &mut Game, uid: u32) -> Option<String> {
+    game.save_game("mast").expect("saved");
+    game.finish_writes();
+    game.world.entities.get("harbour").and_then(|m| m.get(&uid)).and_then(|e| e.state.clone())
+}
+
+#[test]
+fn the_example_captain_sells_the_passage_to_gull_isle_by_her_talk() {
+    if !crate::common::start("world_paths::the_example_captain_sells_the_passage_to_gull_isle_by_her_talk", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_captain");
+    // (The sea lane as the example has it; no encounters at sea: that is `vehicles`' part.)
+    let mut game = start_at(&tmp, "harbour", "arrive", |_| {});
+    game.set_road_encounters(RoadEncounters::Never);
+    // Captain Isolde on the Grey Heron's deck and its mast, as the example places them.
+    let harbour = rustpg_engine::map::io::load(&tmp.join("proj/maps/harbour.map")).expect("the harbour loads");
+    let captain = harbour.entities.iter().find(|e| e.kind == EntityKind::Character && e.def == "sea_captain").expect("the captain in the harbour");
+    let at = ((captain.x / 32.0).floor(), (captain.y / 32.0).floor());
+    let mast = harbour.entities.iter().find(|e| e.name == "ship_mast").expect("the ship's mast").uid;
+    let fare = 50 * 6;
+
+    // An empty purse: she says so, nothing is paid and nobody sails.
+    let cash = game.money_cp();
+    assert!(game.pay_cp(cash), "the purse emptied");
+    ask_captain(&mut game, at, 0, "your purse says otherwise");
+    frames(&mut game, 5);
+    assert_eq!(said(&game, "journey"), "-", "no voyage without the fare");
+    assert_eq!(game.money_cp(), 0);
+
+    // With the fare, *Not today*: nothing.
+    game.give_cp(1000);
+    ask_captain(&mut game, at, 1, "Suit yourself");
+    frames(&mut game, 5);
+    assert_eq!(said(&game, "journey"), "-", "no voyage when the hero declines");
+    assert_eq!(game.money_cp(), 1000);
+
+    // *Sail to Gull Isle*: the mast set, the fare paid, the ship casts off and the voyage takes the
+    // sea lane's six hours to the isle.
+    let set_out = game.world.total_hours();
+    ask_captain(&mut game, at, 0, "Set the sail!");
+    assert!(until(&mut game, 60, |g| g.world.journey.is_some()), "the voyage starts: {}", game.status());
+    assert!(said(&game, "journey").contains("route=sea_lane from=harbour to=isle") && said(&game, "journey").contains(&format!("vehicle=ship(passage) paid={fare}")), "{}", said(&game, "journey"));
+    assert_eq!(game.money_cp(), 1000 - fare, "the fare paid");
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the voyage ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "gull_isle");
+    assert!((game.world.total_hours() - set_out - 6.0).abs() < 0.1, "six hours at sea");
+    assert_eq!(mast_state(&mut game, mast).as_deref(), Some("set"), "the sail was set as she cast off");
+
+    // Back in port (the passage sold on the isle too), the sail is furled again.
+    game.run_script("paths_sail_back");
+    assert!(until(&mut game, 60, |g| g.world.journey.is_some()), "the voyage back starts: {}", game.status());
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the voyage back ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "harbour");
+    assert_eq!(game.money_cp(), 1000 - 2 * fare);
+    assert_eq!(mast_state(&mut game, mast).as_deref(), Some("furled"), "furled on entering the harbour");
+}
+
+#[test]
+fn travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare() {
+    if !crate::common::start("world_paths::travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("world_paths_by");
+    let mut game = start(&tmp, |p| {
+        // *Open world map* with *To* and *By* as quests' rewards (an action, not the script's `travel_by`).
+        let by_boat = Action::OpenWorldMap { world: WORLD.into(), place: String::new(), travel_to: "harbour".into(), by: "rowing_boat".into() };
+        for id in ["paths_row", "paths_row_again"] {
+            p.db.quests.push(QuestDef { id: id.into(), title: id.into(), stages: vec!["Go".into()], rewards: QuestRewards { actions: vec![by_boat.clone()], ..Default::default() }, ..Default::default() });
+        }
+        let w = p.db.world_maps.iter_mut().find(|w| w.id == WORLD).unwrap();
+        w.routes.iter_mut().for_each(|r| r.events.clear());
+    });
+    game.set_road_encounters(RoadEncounters::Never);
+    let w = game.project.db.world_map(WORLD).unwrap();
+    let road = w.route("coast_road").expect("the coast road").clone();
+    let hire = w.place("village").and_then(|p| p.passage.iter().find(|s| s.vehicle == "horse")).expect("the village hires out a horse").clone();
+    let speed = game.project.db.vehicle("horse").expect("the horse").speed;
+    let brook = w.route("brook").unwrap().hours() / game.project.db.vehicle("rowing_boat").unwrap().speed;
+    let fare = hire.fare_for(&road);
+
+    // What the village sells, asked by a script: the horse to the harbour; nothing to the isle.
+    game.run_script("paths_fares");
+    frames(&mut game, 2);
+    assert_eq!(game.world.var("horse_fare"), fare as i64, "passage_fare: the horse's hire for the coast road");
+    assert_eq!(game.world.var("horse_minutes"), (road.hours() / speed * 60.0).round() as i64, "passage_hours: the road's hours on horseback");
+    assert_eq!((game.world.var("no_fare"), game.world.var("no_hours")), (-1, -1), "nothing sold from the village to the isle");
+
+    // The horse without its fare: a message, nothing paid, no journey.
+    let cash = game.money_cp();
+    assert!(game.pay_cp(cash), "the purse emptied");
+    game.give_cp(fare - 1);
+    game.run_script("paths_ride");
+    frames(&mut game, 3);
+    assert_eq!(said(&game, "journey"), "-", "no ride without the fare");
+    assert_eq!(said(&game, "travel"), "-", "the screen stays shut");
+    assert_eq!(game.money_cp(), fare - 1, "nothing paid");
+    assert!(game.status().contains("you can't pay it."), "the reason is said: {}", game.status());
+
+    // The party's boat by the quest's action: four are too many for its three seats.
+    game.run_script("paths_boat");
+    assert!(until(&mut game, 30, |g| said(g, "vehicles") == format!("rowing_boat@{WORLD}/village")), "{}", said(&game, "vehicles"));
+    for (k, name) in ["Ada", "Bran", "Cole"].iter().enumerate() {
+        game.world.companions.push(Companion { map: "village".into(), uid: 900_000 + k as u32, name: name.to_string(), ..Default::default() });
+    }
+    game.run_script("paths_row");
+    frames(&mut game, 5);
+    assert_eq!(said(&game, "journey"), "-", "no journey for four in the boat");
+    assert!(game.status().contains("Too many for Rowing boat."), "the reason is said: {}", game.status());
+    // Three: the action rows them down the brook, with nothing to pay, fading out as it casts off.
+    game.world.companions.pop();
+    let set_out = game.world.total_hours();
+    game.run_script("paths_row_again");
+    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the journey starts: {}", game.status());
+    let j = said(&game, "journey");
+    assert!(j.contains("route=brook from=village to=harbour") && j.contains("vehicle=rowing_boat(own)") && !j.contains("paid="), "{j}");
+    assert!(said(&game, "travel").contains("fade=cast_off"), "{}", said(&game, "travel"));
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "harbour");
+    assert!((game.world.total_hours() - set_out - brook as f64).abs() < 0.1, "down the brook in its hours");
+    assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/harbour"), "the boat lies where it went");
+    assert_eq!(game.money_cp(), fare - 1, "the own boat costs nothing (no upkeep)");
+
+    // No horse is hired out at the harbour: `travel_by` does nothing. The boat back up the brook by the script.
+    game.run_script("paths_ride_home");
+    frames(&mut game, 3);
+    assert_eq!(said(&game, "journey"), "-", "no horse at the harbour");
+    game.run_script("paths_row_home");
+    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the boat back: {}", game.status());
+    assert!(said(&game, "journey").contains("route=brook from=harbour to=village"), "{}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "village");
+
+    // With the fare the horse is hired: paid as the party sets out, the road in its hours on horseback,
+    // and the horse stays behind (the boat in the village).
+    game.give_cp(1);
+    let set_out = game.world.total_hours();
+    game.run_script("paths_ride");
+    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the ride starts: {}", game.status());
+    let j = said(&game, "journey");
+    assert!(j.contains(&format!("route={} from=village to=harbour", road.id)) && j.contains(&format!("vehicle=horse(passage) paid={fare}")), "{j}");
+    assert_eq!(game.money_cp(), 0, "the fare paid");
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the ride ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "harbour");
+    assert!((game.world.total_hours() - set_out - (road.hours() / speed) as f64).abs() < 0.1, "the road on horseback");
+    assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/village"), "a hired horse isn't the party's");
 }

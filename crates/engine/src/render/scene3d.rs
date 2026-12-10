@@ -129,6 +129,8 @@ struct Solid {
     part: Option<usize>,
     /// Lying flat on the ground under everything standing ([`lying`]).
     lie: bool,
+    /// How far its top sways in the wind (world pixels; 0 still: [`prop_in_wind`]).
+    wind: f32,
 }
 
 /// A block (a wall piece, a counter) as a box.
@@ -262,7 +264,7 @@ pub fn begin(view: iso::View, materials: &[(&Material, gfx::scene::Look)]) {
     c.open_slot();
     // (What was laid on the ground from a model while the flats were drawn: under everything.)
     let lying = LAYERS.with(|l| std::mem::take(&mut l.borrow_mut().lying));
-    c.solids.extend(lying.into_iter().map(|(model, origin, yaw, flip, tint)| Solid { model, origin, yaw, flip, tint, seq: 0, part: None, lie: true }));
+    c.solids.extend(lying.into_iter().map(|(model, origin, yaw, flip, tint)| Solid { model, origin, yaw, flip, tint, seq: 0, part: None, lie: true, wind: 0.0 }));
     CAPTURE.with(|k| *k.borrow_mut() = Some(c));
     CAPTURING.with(|c| c.set(true));
 }
@@ -317,9 +319,16 @@ fn with_capture(f: impl FnOnce(&mut Capture)) {
 /// `yaw` radians (its facing), mirrored as a decoration placed mirrored, tinted (its alpha: how
 /// see-through it is drawn).
 pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
+    prop_in_wind(model, origin, yaw, flip, tint, 0.0);
+}
+
+/// [`prop`] swaying in the wind ([`crate::defs::PropDef::wind`]): its top `wind` world pixels to
+/// and fro, less the lower a point is, its foot still (`vs_main`'s `swayed`); still on a map lit
+/// *Indoors* ([`set_indoors`]).
+pub fn prop_in_wind(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color, wind: f32) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None, lie: false });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: None, lie: false, wind });
     });
 }
 
@@ -328,7 +337,7 @@ pub fn prop(model: &str, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
 pub fn prop_part(model: &str, part: usize, origin: Vec2, yaw: f32, flip: bool, tint: Color) {
     with_capture(|c| {
         let seq = c.seq();
-        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part), lie: false });
+        c.solids.push(Solid { model: model.to_string(), origin, yaw, flip, tint, seq, part: Some(part), lie: false, wind: 0.0 });
     });
 }
 
@@ -1462,6 +1471,8 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             st.generation = assets.generation;
         }
         let opts = options();
+        // (Nothing sways in the wind inside a building.)
+        let indoors = sky.indoors || INDOORS.with(|i| i.get());
         let v = cap.view;
         let vp = view_matrix(&v);
         let (right, cam_up, back) = camera_axes();
@@ -1529,7 +1540,10 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 }
                 let m = Mat4::from_translation(Vec3::Y * cap.lift_of(s.seq)) * solid_matrix(s.origin, s.yaw, s.flip, &e.bounds);
                 seen.push(seen_of(&bounds.corners(m), s.seq));
-                instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], ..Default::default() });
+                // (In the wind: how far the top sways, where the foot is and how high the top
+                // stands, world pixels; `vs_main`'s `swayed`.)
+                let wind = if s.wind > 0.0 && !indoors { [s.wind, m.w_axis.y + e.bounds.lo.y * e.bounds.scale, ((e.bounds.hi.y - e.bounds.lo.y) * e.bounds.scale).max(1.0), 0.0] } else { [0.0; 4] };
+                instances.push(Instance { model: cols(m), tint: rgba(s.tint), extra: [e.grounded as u8 as f32, 0.0, 0.0, 0.0], skin: wind });
             }
             stats.solids += list.len();
             stats.models += 1;
@@ -2424,7 +2438,26 @@ struct VertexIn {
     @location(7) m3: vec4<f32>,
     @location(8) tint: vec4<f32>,
     @location(9) extra: vec4<f32>,
+    // (A still prop: its sway in the wind, `swayed`; nothing else uses it.)
+    @location(10) skin: vec4<f32>,
 };
+
+// World point `p` of a prop swaying in the wind (`skin`: how far its top sways, the height of its
+// foot and of its top above that, world pixels): moved sideways by the sway times its height's
+// share squared, so the foot stays and the crown moves most; two slow waves whose phase follows
+// where the prop stands, so neighbours sway out of step. The time is the frame's clock (a fixed
+// step's in tests and kept pictures).
+fn swayed(p: vec3<f32>, skin: vec4<f32>, at: vec3<f32>) -> vec3<f32> {
+    if (skin.x <= 0.0) {
+        return p;
+    }
+    let h = clamp((p.y - skin.y) / skin.z, 0.0, 1.0);
+    let phase = at.x * 0.013 + at.z * 0.021;
+    let t = g.time.x;
+    let a = sin(t * 1.3 + phase) * 0.8 + sin(t * 2.3 + phase * 1.7) * 0.2;
+    let b = sin(t * 1.1 + phase * 0.6 + 1.0) * 0.35;
+    return p + vec3<f32>(a, 0.0, b) * (skin.x * h * h);
+}
 
 // (Invariant: a see-through mesh's depth pass and its colour pass reach the same depths.)
 struct VertexOut {
@@ -2440,7 +2473,7 @@ struct VertexOut {
 @vertex
 fn vs_main(v: VertexIn) -> VertexOut {
     let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
-    let p = m * vec4<f32>(v.position, 1.0);
+    let p = vec4<f32>(swayed((m * vec4<f32>(v.position, 1.0)).xyz, v.skin, v.m3.xyz), 1.0);
     var o: VertexOut;
     o.clip = g.view_proj * p;
     o.uv = v.uv;
@@ -2547,6 +2580,19 @@ fn vs_shadow_skin(v: SkinIn) -> VertexOut {
     o.tint = v.tint;
     o.extra = vec4<f32>(0.0, 0.0, v.skin.y, 0.0);
     return o;
+}
+
+// Whether the face at world point `world` is seen edge-on from the camera (within EDGE_ON of it):
+// a thin card (a half-card of a tree's crown) turned along the view shows only as a line of its
+// texels squeezed together, so its fragments are dropped. A closed mesh loses nothing by it: no
+// face is culled, the faces behind a grazing one fill its few pixels. Its geometric normal from the
+// world point's derivatives (called where control flow is uniform); no camera direction (the shadow
+// views'): never.
+const EDGE_ON: f32 = 0.06;
+fn edge_on(world: vec3<f32>) -> bool {
+    let n = cross(dpdx(world), dpdy(world));
+    let l = length(n);
+    return l > 0.0 && dot(g.camera.xyz, g.camera.xyz) > 0.25 && abs(dot(n / l, normalize(g.camera.xyz))) < EDGE_ON;
 }
 
 // Below a figure's cut (sitting without a clip of its own: the legs go).
@@ -2783,7 +2829,8 @@ fn emitted(i: VertexOut) -> vec3<f32> {
 fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i) || mirror_cut(i.world)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     // (The pictures a sketch is made from, `Still`: its colours, normals or depth.)
@@ -2804,7 +2851,8 @@ fn fs_solid(i: VertexOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
-    if (c.a < 0.5 || cut_off(i)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i)) {
         discard;
     }
     return vec4<f32>(0.0);
@@ -2816,7 +2864,8 @@ fn fs_cut(i: VertexOut) -> @location(0) vec4<f32> {
 fn fs_faded(i: VertexOut) -> @location(0) vec4<f32> {
     let c = textureSample(Texture, TextureSampler, i.uv) * i.color;
     let e = emitted(i);
-    if (c.a < 0.5 || cut_off(i) || mirror_cut(i.world)) {
+    let edge = edge_on(i.world);
+    if (c.a < 0.5 || edge || cut_off(i) || mirror_cut(i.world)) {
         discard;
     }
     let a = clamp(i.tint.a, 0.0, 1.0);
@@ -2900,7 +2949,7 @@ fn fs_pane(i: VertexOut) -> @location(0) vec4<f32> {
 fn vs_shadow(v: VertexIn) -> VertexOut {
     let m = mat4x4<f32>(v.m0, v.m1, v.m2, v.m3);
     var o: VertexOut;
-    o.clip = g.light * (m * vec4<f32>(v.position, 1.0));
+    o.clip = g.light * vec4<f32>(swayed((m * vec4<f32>(v.position, 1.0)).xyz, v.skin, v.m3.xyz), 1.0);
     o.uv = v.uv;
     o.color = v.color;
     o.n = vec3<f32>(0.0, 1.0, 0.0);
@@ -3763,6 +3812,96 @@ mod tests {
             assert!(cw > frame.0 * 2, "the heap's cell grew past twice its frame {frame:?}: {cw} x {ch}");
             let (frame, cell, ..) = sheet(model::MANNEQUIN);
             assert_eq!(cell, (frame.0 * 2, frame.1 * 2), "a figure's cells are twice its frame");
+        });
+    }
+
+    /// A thin board (a tree's half-card) seen edge-on is not drawn as a line of its squeezed texels:
+    /// turned along the view it leaves (nearly) nothing, turned across it is drawn whole; a box
+    /// seen corner-on keeps every face.
+    #[test]
+    fn a_card_seen_edge_on_leaves_no_line() {
+        on_gpu(|v| {
+            use crate::defs::{Database, ModelDef};
+            let mut db = Database::default();
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new("board", "models/board.glb") });
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new("box", "models/box.glb") });
+            db.reindex();
+            let mut assets = super::super::Assets::empty(32.0);
+            // (A board 48 wide and next to nothing deep; a box.)
+            assets.models = model::Models::load(&db, &|path| Ok(box_glb(if path.contains("board") { vec3(48.0, 40.0, 0.02) } else { vec3(24.0, 40.0, 24.0) })));
+            prepare_models(&assets.models, assets.generation, &["board".to_string(), "box".to_string()]);
+            let feet = vec2(176.0, 190.0);
+            // How many pixels the model shows, turned `yaw` (an eighth of a turn either way and a little
+            // more, as a placed copy's turn is never exact: one way the board runs nearly along the
+            // view's own direction on the ground, the other across it).
+            let drawn = |id: &str, yaw: f32| {
+                begin(v, &[]);
+                set_anchor(feet);
+                prop(id, feet, yaw, false, WHITE);
+                finish(&assets, Sky::outdoor(12.0)).expect("the scene's pass");
+                let img = last_picture().expect("a picture").get_texture_data();
+                // (Its orange, not its shadow.)
+                img.bytes.chunks(4).filter(|p| p[3] > 128 && i32::from(p[0]) > i32::from(p[2]) + 40).count()
+            };
+            let quarter = std::f32::consts::FRAC_PI_4 + 0.03;
+            let (a, b, whole) = (drawn("board", quarter), drawn("board", -quarter), drawn("box", quarter));
+            eprintln!("[edge_on] the board turned one way {a}, the other {b}; the box {whole}");
+            let (along, across) = (a.min(b), a.max(b));
+            assert!(across > 1000 && whole > 1000, "the board turned across and the box are drawn: {across}, {whole}");
+            assert!(along * 50 < across, "the board along the view leaves a line: {along} pixels (across {across})");
+        });
+    }
+
+    /// A prop in the wind ([`prop_in_wind`]) sways with the frame's clock: its top moves to and fro,
+    /// its foot stays; a still prop, and one inside a building, don't move.
+    #[test]
+    fn a_prop_in_the_wind_sways_from_its_foot() {
+        on_gpu(|v| {
+            use crate::defs::{Database, ModelDef};
+            let mut db = Database::default();
+            db.models.push(ModelDef { height: 120.0, ..ModelDef::new("pole", "models/pole.glb") });
+            db.reindex();
+            let mut assets = super::super::Assets::empty(32.0);
+            assets.models = model::Models::load(&db, &|_| Ok(box_glb(vec3(16.0, 120.0, 16.0))));
+            prepare_models(&assets.models, assets.generation, &["pole".to_string()]);
+            let feet = vec2(176.0, 200.0);
+            // The middles (x, screen pixels) of the pole's top rows and of its foot's, `wind`
+            // swaying, at clock time `t` (seconds), lit as `sky`.
+            let drawn = |wind: f32, t: f32, sky: Sky| {
+                gfx::time::set_fixed_step(Some(t - gfx::time::shader_time()));
+                gfx::end_frame();
+                gfx::begin_frame();
+                begin(v, &[]);
+                set_anchor(feet);
+                prop_in_wind("pole", feet, 0.3, false, WHITE, wind);
+                finish(&assets, sky).expect("the scene's pass");
+                let img = last_picture().expect("a picture").get_texture_data();
+                let w = img.width as usize;
+                let rows: Vec<f32> = img
+                    .bytes
+                    .chunks(4 * w)
+                    .filter_map(|row| {
+                        let xs: Vec<usize> = row.chunks(4).enumerate().filter(|(_, p)| p[3] > 128 && i32::from(p[0]) > i32::from(p[2]) + 40).map(|(x, _)| x).collect();
+                        (!xs.is_empty()).then(|| xs.iter().sum::<usize>() as f32 / xs.len() as f32)
+                    })
+                    .collect();
+                assert!(rows.len() > 40, "the pole is drawn: {} rows", rows.len());
+                let mid = |r: &[f32]| r.iter().sum::<f32>() / r.len() as f32;
+                (mid(&rows[..6]), mid(&rows[rows.len() - 6..]))
+            };
+            let spread = |wind: f32, sky: Sky| {
+                let at: Vec<(f32, f32)> = [1.0, 1.6, 2.2, 2.8, 3.4].into_iter().map(|t| drawn(wind, t, sky)).collect();
+                let range = |f: fn(&(f32, f32)) -> f32| at.iter().map(f).fold(f32::MIN, f32::max) - at.iter().map(f).fold(f32::MAX, f32::min);
+                (range(|p| p.0), range(|p| p.1))
+            };
+            let (top, foot) = spread(8.0, Sky::outdoor(12.0));
+            let (still_top, still_foot) = spread(0.0, Sky::outdoor(12.0));
+            let (inside_top, _) = spread(8.0, Sky { indoors: true, ..Sky::outdoor(12.0) });
+            gfx::time::set_fixed_step(None);
+            eprintln!("[wind] the top moves {top:.2} px, the foot {foot:.2}; still {still_top:.2} / {still_foot:.2}; indoors {inside_top:.2}");
+            assert!(top > 3.0, "the top sways: {top}");
+            assert!(foot < 0.75, "the foot stays: {foot}");
+            assert!(still_top < 0.01 && still_foot < 0.01 && inside_top < 0.01, "nothing else moves: {still_top} {still_foot} {inside_top}");
         });
     }
 

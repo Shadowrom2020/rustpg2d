@@ -111,6 +111,16 @@ impl Game {
         self.loaded.decks.seen_at(self.camera().screen_to_world(p))
     }
 
+    /// The floor the pointer shows over ground point `p` (a point [`Game::mouse_world_at`] gave):
+    /// on the face of a wall standing whole inside a building, the floor at the wall's foot in
+    /// front of it (the room the view sees), not the floor of the room hidden behind it.
+    pub(super) fn floor_seen(&self, p: Vec2) -> Vec2 {
+        let walls = self.walls_standing.borrow();
+        // (The wall drawn last there: the one nearest the viewer.)
+        let Some(r) = walls.iter().filter(|(r, h)| crate::render::iso::covers(*r, *h, p)).map(|(r, _)| *r).max_by(|a, b| (a.right() + a.bottom()).total_cmp(&(b.right() + b.bottom()))) else { return p };
+        foot_in_front(r, p)
+    }
+
     /// Where ground point `p` shows on the screen, on a deck its top's place.
     pub(super) fn seen_on_screen(&self, p: Vec2) -> Vec2 {
         self.view().to_screen(p) - vec2(0.0, self.deck_px(p))
@@ -507,7 +517,8 @@ impl Game {
         self.mouse.idle = 0.0;
         let w = self.mouse_world();
         let ts = self.ts();
-        let tile = ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
+        let floor = self.floor_seen(w);
+        let tile = ((floor.x / ts).floor() as i32, (floor.y / ts).floor() as i32);
         if !self.loaded.map.in_bounds(tile.0, tile.1) {
             return;
         }
@@ -523,7 +534,7 @@ impl Game {
             None if right => Goal::InteractTile(tile),
             _ => Goal::Walk(tile),
         };
-        self.click_marker = Some((w, 0.0));
+        self.click_marker = Some((floor, 0.0));
         // Already next to the target: no path needed. Someone keeping a stall: only from its
         // front, when that can be reached (else from wherever the hero can talk to them).
         let front = match goal {
@@ -782,7 +793,8 @@ impl Game {
             Some(Pick::Door(t)) => return Some(Mark::Door(t.0, t.1)),
             None => {}
         }
-        let t = ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
+        let floor = self.floor_seen(w);
+        let t = ((floor.x / ts).floor() as i32, (floor.y / ts).floor() as i32);
         self.loaded.map.in_bounds(t.0, t.1).then_some(Mark::Tile(t.0, t.1))
     }
 
@@ -843,6 +855,15 @@ pub(super) fn prop_made_usable(def: Option<&crate::defs::PropDef>, name: &str) -
     !name.is_empty() || def.is_some_and(|d| d.interactive || d.climb)
 }
 
+/// The floor just in front of the wall on footprint `r` where the line of sight through ground
+/// point `p` meets its foot: the view looks from the south-east, so the point on the screen above
+/// `p` lies on `p`'s line towards the viewer (world `(1, 1)`), and the wall's south or east face
+/// stands where that line leaves its footprint.
+pub(super) fn foot_in_front(r: Rect, p: Vec2) -> Vec2 {
+    let t = (r.bottom() - p.y).min(r.right() - p.x).max(0.0);
+    p + Vec2::splat(t + 1.0)
+}
+
 /// Whether screen point `s` is not below the near edges of a footprint whose corners show at
 /// `corners` on the screen (in order round it): the two edges meeting at its lowest corner, taken
 /// as whole lines. What stands upright on the footprint, however high, lies above them; the
@@ -867,6 +888,19 @@ pub(super) fn upright_holds(corners: &[Vec2; 4], s: Vec2) -> bool {
 mod tests {
     use super::*;
     use crate::project::Project;
+
+    #[test]
+    fn a_wall_face_is_the_floor_at_its_foot() {
+        // A thin wall along the foot of row 5 (y 184 to 192): a ground point behind it on the line
+        // of sight lands just south of it, the same column of the screen; one in front stays.
+        let wall = Rect::new(96.0, 184.0, 192.0, 8.0);
+        let foot = foot_in_front(wall, vec2(180.0, 170.0));
+        assert_eq!((foot.x - foot.y, (foot.y / 32.0).floor()), (10.0, 6.0), "{foot:?}");
+        assert_eq!(foot_in_front(wall, vec2(200.0, 200.0)), vec2(201.0, 201.0));
+        // An east-west wall's east end: the line leaves through its east face.
+        let post = Rect::new(280.0, 160.0, 8.0, 32.0);
+        assert_eq!(foot_in_front(post, vec2(270.0, 170.0)), vec2(289.0, 189.0));
+    }
 
     #[test]
     fn the_floor_beside_a_tall_thing_is_floor() {

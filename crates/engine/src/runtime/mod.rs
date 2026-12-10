@@ -854,6 +854,12 @@ pub struct Game {
     /// The placed props not drawn this frame because they lie on the face of a block cut down
     /// ([`Game::supports`]): the pointer doesn't find them.
     gone_with_walls: std::cell::RefCell<Vec<usize>>,
+    /// The room the hero was last in on this map (its name and rooms' key): held while the hero
+    /// crosses a doorway ([`Game::hero_room`]).
+    held_room: std::cell::RefCell<((String, u64), Option<u16>)>,
+    /// The wall pieces drawn whole inside a building this frame (footprints, heights): what the
+    /// pointer sees on their faces is their foot ([`Game::floor_seen`]).
+    walls_standing: std::cell::RefCell<Vec<(Rect, f32)>>,
     /// Placed entities of other maps read from disk for companions (`placed_instance`), once
     /// per game: map files don't change while it runs.
     placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
@@ -1186,6 +1192,8 @@ impl Game {
             cover_alpha: std::cell::Cell::new(1.0),
             on_top: Default::default(),
             gone_with_walls: Default::default(),
+            held_room: Default::default(),
+            walls_standing: Default::default(),
             placed_cache: Default::default(),
             order_menu: None,
             bar: Default::default(),
@@ -1361,6 +1369,37 @@ impl Game {
 
     fn ts(&self) -> f32 {
         self.assets.tile_size
+    }
+
+    /// Whether the HUD is drawn under the fade's black this frame: while a map change fades out
+    /// and in (the black where the loading sign shows), so the HUD and its minimap fade with the
+    /// map they belong to. Not on the title screen, nor while a window of its own is open (the
+    /// inventory, the skills, a shop: they are drawn as before).
+    pub(super) fn hud_under_fade(&self) -> bool {
+        self.fade_cover() > 0.0 && !self.on_title() && self.no_window_open() && !self.inv.is_open() && !self.skills_open()
+    }
+
+    /// Whether none of the game's own windows that take the place of the inventory is open (the
+    /// companion window, crafting, a shop, the journal, choosing whom to heal, the order menu).
+    fn no_window_open(&self) -> bool {
+        !(self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.heal_picking() || self.order_menu_open())
+    }
+
+    /// The HUD: the portrait and bars, the companions' rows, the clock and date, the script's
+    /// HUD elements (the minimap among them), the timers (not while the interface is hidden),
+    /// and, under a map change's black, the action bar and the buttons too
+    /// ([`Game::hud_under_fade`]; else the inventory's drawing draws them).
+    fn draw_hud_layer(&self) {
+        if !self.ui_hidden {
+            self.draw_hud();
+            self.draw_companion_rows();
+            self.draw_clock();
+            self.draw_script_hud();
+            self.draw_timers();
+        }
+        if self.hud_under_fade() {
+            self.draw_bar_and_buttons();
+        }
     }
 
     /// How black the fade makes the screen now (0..1).
@@ -2047,8 +2086,8 @@ impl Game {
     /// Which of `items` are blocks cut down to a stub this frame: those whose drawn box covers
     /// the hero or, in a fight, the one whose turn it is ([`render::iso::hides`]; held a little
     /// longer once cut), with their neighbours in the same straight run of wall
-    /// ([`render::iso::with_runs`]); inside a building also every near wall, at every moment
-    /// ([`Game::near_walls`]). Worked out once a frame, so the block, what stands on it and the
+    /// ([`render::iso::with_runs`]); inside a building also the near walls but for the inner walls
+    /// of other rooms ([`Game::near_walls`]). Worked out once a frame, so the block, what stands on it and the
     /// status agree.
     fn block_cuts(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<bool> {
         let mut watched = Vec::new();
@@ -2094,8 +2133,8 @@ impl Game {
         for ((k, ..), cut) in blocks.iter().zip(render::iso::with_runs(&rects, &bare, &straight, render::iso::RUN)) {
             cuts[*k] = cut;
         }
-        // Inside a building the near walls are low whoever stands where.
-        let walls: Vec<(Rect, bool)> = blocks.iter().map(|(k, key, r, _)| (*r, key.0 != 2 && self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| crate::rooms::is_wall(p)))).collect();
+        // Inside a building the near walls are low, but for the inner walls of other rooms.
+        let walls: Vec<(Rect, bool, f32)> = blocks.iter().map(|(k, key, r, height)| (*r, key.0 != 2 && self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| crate::rooms::is_wall(p)), *height)).collect();
         for ((k, ..), near) in blocks.iter().zip(self.near_walls(&walls)) {
             cuts[*k] |= near;
         }
@@ -2105,6 +2144,8 @@ impl Game {
                 cuts[*k] = false;
             }
         }
+        // The wall pieces standing whole inside a building: a click on their faces lands at their foot.
+        *self.walls_standing.borrow_mut() = if self.indoors() { blocks.iter().zip(&walls).filter(|((k, ..), (_, wall, _))| *wall && !cuts[*k]).map(|(_, (r, _, h))| (*r, *h)).collect() } else { Vec::new() };
         let at: std::collections::HashMap<(u8, usize), usize> = blocks.iter().enumerate().filter(|(_, b)| sector(b)).map(|(j, b)| (b.1, j)).collect();
         for b in blocks.iter().zip(&bare).filter(|(b, cut)| sector(b) && **cut).map(|(b, _)| b) {
             let (room, s) = (b.1 .1 >> 10, b.1 .1 & 1023);
@@ -4927,6 +4968,11 @@ impl Game {
         self.draw_screen_tint();
         self.draw_screen_cover();
         let alpha = self.fade_cover();
+        // (The HUD goes under a map change's black, fading out and in with it.)
+        let under = self.hud_under_fade();
+        if under {
+            self.draw_hud_layer();
+        }
         if alpha > 0.0 {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0., 0., 0., alpha));
             self.draw_loading_sign(alpha);
@@ -4934,12 +4980,8 @@ impl Game {
         self.draw_hurt_flash();
         self.draw_blinded();
         if !self.on_title() {
-            if !self.ui_hidden {
-                self.draw_hud();
-                self.draw_companion_rows();
-                self.draw_clock();
-                self.draw_script_hud();
-                self.draw_timers();
+            if !under {
+                self.draw_hud_layer();
             }
             self.draw_fight_hud(&cam);
             // (Under the windows an event on the way opens: a merchant's shop.)

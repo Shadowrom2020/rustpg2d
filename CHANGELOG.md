@@ -27,6 +27,14 @@ own, both are released as 0.40.0.
   too (lava is not). Library content.
 
 ### Spruces as models
+- **No line down a tree's crown:** a thin card of a 3D model seen edge-on (two of the half-cards round a pine's,
+  a spruce's or an oak's axis on every tree) is no longer drawn as a faint line of squeezed texels; any model's
+  faces seen nearly edge-on are left out (a closed shape loses nothing: its faces behind fill in).
+- **Trees sway in the wind:** a prop's new field *Sways in the wind* (`wind`, world pixels its top moves; 0 = still)
+  moves a 3D model gently to and fro, more the higher a point, its foot still, neighbours out of step, the shadow
+  along; a stump's own model, and everything on a map lit *Indoors*, stays still. The example's and the starter
+  library's model oaks, pines and spruces (3, the young and small ones 2.5), the starter's snowy pines and reeds (2)
+  sway; the birches, willows and the herb bush (pictures) don't.
 - **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` like the pines (216 and 188 triangles, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
 
 ### Interiors
@@ -36,6 +44,11 @@ own, both are released as 0.40.0.
   behind them) are always drawn as a low course, what hangs on them isn't drawn, the far walls stand whole. The
   editor's map view draws them the same; *Layers › Walls whole* stands them up to build them (`mapopt walls on`,
   `walls=` in the map view's status).
+- **Inner walls stand whole while the hero is in another room:** an inner wall (a room on both sides) is low only
+  while the hero is in the room behind it, or where it would cover the floor of the hero's room or something the
+  pointer can use; the rooms beside the hero's read as rooms, with their windows and torches. It changes at once as
+  the hero steps through a door. A click on the face of a wall standing whole lands on the floor at its foot, not
+  in the room hidden behind it.
 - **Light inside:** no sun; a dim fill of 16 % where nothing lights (the corners dark); daylight through the
   windows by the hour (a prop's new *Lets in light*, `PropDef.window`): the room's fill, a band of sky light and a
   patch of sunlight shaped like the window that moves with the hour, warm at dusk, dimmed by rain, nothing but a
@@ -340,6 +353,10 @@ own, both are released as 0.40.0.
   it. The settings' *Look & feel* page turns it off or sets the time (*Sign on a long map change*). In the debug
   runs above the black is shorter, so it showed in none of them. `status` says `loading_sign=`;
   `RUSTPG_ARRIVAL_HOLD=SECONDS` holds every map change's black that long (scripted runs).
+- **The HUD goes with a map change's black:** the portrait, the clock and date, the action bar, the buttons and the
+  minimap fade out with the screen and come back with the next map's fade-in; the black (with its sign) shows
+  nothing else, and the minimap never the map being left. Fades a script makes over the screen, cut-scenes and
+  `hide_ui()` are as before.
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
 - **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or

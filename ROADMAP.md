@@ -1122,9 +1122,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   town's loading and frame times; the German translation complete; the manual's chapter on
   travel and the example's tour updated.
 
-- [~] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`
+- [~] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`, `feature/interiors-2`
 
-  **Part 1 done (merged into `develop` on 2026-12-10, with `bugfix/interiors-mends`); part 2 open.** Part 1:
+  **Part 1 done (merged into `develop` on 2026-12-10, with `bugfix/interiors-mends`); part 2 built on `feature/interiors-2` (*Status* of 2026-12-10 below says what and what is still open).** Part 1:
   four walls with the near ones low, *Indoors* light, doors as models, houses left by their door, the
   example's interiors closed and lit (*Status* below). Part 2, still to build: what *Status* names as
   remaining (rooms by use with inner doors, the houses' variety as library structures, stairs, the
@@ -1254,6 +1254,20 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   left *Always bright*) and the ship's cabin, the Build tool making closed rooms with a door where
   the portal is, the check for a room without light or without a way in, the fill strip south of a
   room being walkable (the south wall's hitbox blocks its tile row).
+
+  **Status (2026-12-10, `feature/interiors-2`).** Built: the Build tool's *Walls* with a door in the
+  middle, *Room* with a door in its south wall and windows on its outer walls, the *Level* mode (a
+  new map above or below joined by a stair and portals; `map.level`); the interiors check in
+  Problems (`interiorcheck.rs`: no way out, a door to nowhere, no light, a window on an inner wall
+  with *Take it away*, a stair with no way back with *Add the way back*). The example: eleven
+  houses divided into rooms with doors (bedrooms, the bakery's kitchen and the baker's room, the
+  apothecary's, the smithy's bedroom and store, the tavern's kitchen), floors after their owners,
+  schedules walked through the doors; the tavern's and the farmhouse's cellars (lamp-lit, a store
+  room locked with Greta's keys); the wizard's tower lit *Indoors* with a third floor; the *Grey
+  Heron*'s cabin below deck. Remaining: floor plans as structures in the starter library (a few of
+  each kind), a merchant's house or manor, curtains and doorways, the chapel's sacristy and the
+  wayside not reworked, the tower's round rooms take no daylight through their windows (no
+  rooms of wall pieces there), the fill strip south of a room.
 
   **Example.** All interiors, as above.
 

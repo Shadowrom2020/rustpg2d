@@ -21,11 +21,18 @@ impl Game {
         let scale = self.ts() / 32.0;
         self.weather_fx.update(dt, w, view, scale);
         let rain = if w.kind == WeatherKind::Rain && !self.on_title() { 0.1 + 0.2 * w.intensity } else { 0.0 };
+        // (Inside a building it rains outside: heard on the roof, quieter.)
+        let rain = if self.indoors() { rain * 0.5 } else { rain };
         self.audio.set_rain(rain);
     }
 
     /// The ambient light with the weather's tint (rain darkens the scene).
+    /// Inside a building the weather is outside: it dims only what comes in through the windows
+    /// (`render::interior`), not the lamps and the fill.
     pub(super) fn weather_ambient(&self, ambient: Option<Color>) -> Option<Color> {
+        if self.indoors() {
+            return ambient;
+        }
         render::weather::tint_ambient(ambient, self.weather())
     }
 
@@ -33,7 +40,8 @@ impl Game {
     /// the scene got (dims the particles at night).
     pub(super) fn draw_weather(&mut self, view: Rect, ambient: Option<Color>) {
         let w = self.weather();
-        if !w.active() || self.on_title() {
+        // (Nothing falls inside a building.)
+        if !w.active() || self.on_title() || self.indoors() {
             return;
         }
         let brightness = ambient.map_or(1.0, |c| (c.r + c.g + c.b) / 3.0);

@@ -1241,6 +1241,34 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   room structures, the golden picture of the house (`tests/golden/house.png`, the map
   view's and the house's tab: looked at, then blessed).
 
+  **Decided after the study (the user, 2026-12-09).** "Interiors: Walls always low, windows
+  vanish 6px stub, Light inside by windows and lamps, corners should be dark 0.16 is okay.
+  nearest one or two lamps or windows cast a shadow. a shaped patch following the hour. maps of
+  their own, short fade". And on the first pictures: "Some walls have a black gap between the
+  ground and the wall. I guess this is due to the exit door. We should remove this 'extra' floor
+  tile and add a clickable door to exit the building." / "Also in the chapel, between the two
+  rooms is a black gap, this could be removed and a wall can divide the building into rooms
+  without that black gap." / "also keep in mind that I wanted doors between rooms that can be
+  opened, closed and locked. I would suggest a 3D model with two states that can be turned to fit
+  every wall".
+
+  **Status (2026-12-09, `feature/interiors`).** Built: rooms by a flood fill (`rooms.rs`); the near
+  walls always low (6 px), what hangs on them gone, far walls whole, in the game and the editor's
+  map view (*Walls whole* to build); `LightMode::Indoors` (no sun, fill 0.16, window daylight as
+  room fills, sky bands and sun patches shaped like the window that follow the hour, warm at dusk,
+  none at night, rain dims; `PropDef.window`); shadows from the nearest one or two lamps or sunlit
+  windows on the desktop (halves of the sun's shadow map, bind group 2), none on the web; the
+  level change's fade 0.25 s out and 0.25 s in (`FADE_TIME`), levels stay maps of their own; the
+  *Door* and *Front Door* as turnable 3D models with open / closed states and locks; houses left
+  by a door in the wall (`Portal.by_door`), floors to the walls, the chapel one building with a
+  door between its rooms; the example's fourteen interiors and the library's room structures
+  closed, windowed, lit and *Indoors*. Remaining: rooms divided by use with inner doors (taproom,
+  kitchen, store, bedrooms…), the variety of houses and floor plans as structures in the library,
+  the tavern's and the smithy's new layouts, stairs to cellars, the wizard's tower (a picture room,
+  left *Always bright*) and the ship's cabin, the Build tool making closed rooms with a door where
+  the portal is, the check for a room without light or without a way in, the fill strip south of a
+  room being walkable (the south wall's hitbox blocks its tile row).
+
   **Example.** All interiors, as above.
 
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the

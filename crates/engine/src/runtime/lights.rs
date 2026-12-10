@@ -43,7 +43,12 @@ impl Game {
                 out.push(Light::of(self.player.pos, ts * 0.6, &l));
             }
         }
+        let indoors = self.indoors();
         for e in self.loaded.entities.iter().filter(|e| e.active) {
+            // (Inside, a window's own light is not used: daylight comes through it.)
+            if indoors && e.kind == EntityKind::Prop && self.project.db.prop(&e.def).is_some_and(|p| p.window > 0.0) {
+                continue;
+            }
             let Some(l) = self.entity_light(e) else { continue };
             // Roughly the middle of the sprite (the flame of a tall lamp is near its top).
             let lift = match e.kind {
@@ -116,7 +121,7 @@ impl Game {
     /// Small clock (top right) on maps with day and night.
     pub(super) fn draw_clock(&self) {
         let _font = super::text::role(super::text::Role::Hud);
-        if self.loaded.map.lighting.mode != LightMode::Outdoor {
+        if !matches!(self.loaded.map.lighting.mode, LightMode::Outdoor | LightMode::Indoors) {
             return;
         }
         let night = crate::render::lighting::is_night(self.world.hour);

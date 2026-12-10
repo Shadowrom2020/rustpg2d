@@ -122,7 +122,7 @@ impl Workspace {
                         .iter()
                         .filter_map(|z| match &z.kind {
                             ZoneKind::Transition { target_map, target_zone } => Some(format!("{target_map}/{target_zone}")),
-                            ZoneKind::Portal { target_map, target_spawn } => Some(format!("{target_map}/{target_spawn} (portal)")),
+                            ZoneKind::Portal { target_map, target_spawn, .. } => Some(format!("{target_map}/{target_spawn} (portal)")),
                             _ => None,
                         })
                         .collect();
@@ -679,7 +679,7 @@ impl Workspace {
     fn zone_parts(&self, kind: &Value, triggers: &Option<Value>, loot: &Option<Value>) -> Result<ZoneParts, String> {
         let kind: ZoneKind = serde_json::from_value(kind.clone()).map_err(|e| format!("kind: {e} (e.g. \"Spawn\", \"Trigger\", {{\"Portal\":{{\"target_map\":\"m\",\"target_spawn\":\"s\"}}}})"))?;
         match &kind {
-            ZoneKind::Portal { target_map, target_spawn } => {
+            ZoneKind::Portal { target_map, target_spawn, .. } => {
                 if !self.maps.contains(target_map) {
                     return Err(format!("portal target_map \"{target_map}\" is not a map.{}", suggestions(target_map, self.maps.iter().map(String::as_str))));
                 }

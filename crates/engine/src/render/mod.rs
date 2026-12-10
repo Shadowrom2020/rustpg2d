@@ -4,6 +4,7 @@
 //! far out, an [`Overview`] texture with one pixel per tile stands in for the map (minimaps,
 //! the editor), so even a 1024x1024 map renders fast.
 
+pub mod interior;
 pub mod iso;
 pub mod character;
 pub mod fish;

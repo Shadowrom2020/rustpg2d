@@ -491,6 +491,7 @@ impl Studio {
                             }
                             "weather" => view.opts.weather = on,
                             "parallax" => view.opts.parallax = on,
+                            "walls" => view.opts.whole_walls = on,
                             "ground" => view.layers[0] = on,
                             "scenery" => view.layers[1] = on,
                             "things" => view.layers[2] = on,

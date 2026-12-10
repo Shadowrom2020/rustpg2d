@@ -193,6 +193,10 @@ across map changes and in save games.
   route needs (a ferry paid for, a cart ride): the clock moves on by the route's time and the
   place's map is entered; without a route the party is simply there
   ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). *Since 0.38*
+  With **By** (a vehicle, since 0.41) the journey is made with it: a vehicle of the party's lying
+  where it is, else the passage on one sold there, its fare or upkeep paid and its encounters
+  rolled; the map fades out as it casts off and the travel screen fades out as it arrives. No such
+  way or too little money: only a message (the script's `travel_by`).
 - **Give vehicle** / **Take vehicle**: the party gets a [vehicle](09-gameplay.md#mounts-and-vehicles)
   (a horse, a boat, a ship), waiting at the *Place* of the *World* map (both empty: where the party
   is), or loses one it owns (the one waiting where the party is, else the first). *Since 0.38*

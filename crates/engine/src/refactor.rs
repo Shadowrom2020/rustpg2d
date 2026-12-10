@@ -639,7 +639,10 @@ impl Renamer<'_> {
             Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } => self.fix(RefKind::Map, map),
             Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => self.fix(RefKind::Sound, sound),
             Action::CallCommon { id } => self.fix(RefKind::CommonEvent, id),
-            Action::OpenWorldMap { world, .. } => self.fix(RefKind::WorldMap, world),
+            Action::OpenWorldMap { world, by, .. } => {
+                self.fix(RefKind::WorldMap, world);
+                self.fix(RefKind::Vehicle, by);
+            }
             Action::GiveVehicle { vehicle, world, .. } => {
                 self.fix(RefKind::Vehicle, vehicle);
                 self.fix(RefKind::WorldMap, world);
@@ -1389,7 +1392,7 @@ mod tests {
             y: 0,
             w: 1,
             h: 1,
-            kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into() },
+            kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into(), by_door: false },
             triggers: vec![],
             loot: None,
             shape: Default::default(),

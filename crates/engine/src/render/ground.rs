@@ -458,8 +458,9 @@ pub struct SceneGround {
     pub atlas_px: Vec2,
     pub chunks: Vec<(Texture2D, Vec2, Vec2)>,
     /// The map's water field (`render::water`): its texture, world pixels a texel, its size in
-    /// texels, and whether any of its water is in view. None without water.
-    pub water: Option<(Texture2D, f32, Vec2, bool)>,
+    /// texels, and the field itself (whether its water is in the picture: [`super::water::Field::shown`]).
+    /// None without water.
+    pub water: Option<(Texture2D, f32, Vec2, std::rc::Rc<super::water::Field>)>,
 }
 
 /// The ground shader, the material atlas and table of the map being drawn, and the chunks'
@@ -808,7 +809,7 @@ impl GroundRenderer {
         let noise = self.noise();
         let (atlas, info, atlas_px) = self.atlas.clone()?;
         let chunks = self.chunks_in(map, view);
-        let water = self.water_field(map).map(|f| (f.texture.clone(), f.px, f.size, f.seen(view)));
+        let water = self.water_field(map).map(|f| (f.texture.clone(), f.px, f.size, f));
         Some(SceneGround { atlas, info, noise, atlas_px, chunks, water })
     }
 

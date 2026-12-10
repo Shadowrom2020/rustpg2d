@@ -950,7 +950,7 @@ impl Workspace {
                 let target = Target::Zone(name.clone(), z.uid);
                 let place = format!("map {name}: {who}");
                 match &z.kind {
-                    ZoneKind::Portal { target_map, target_spawn } => {
+                    ZoneKind::Portal { target_map, target_spawn, .. } => {
                         to.insert(target_map.clone());
                         if target_map.is_empty() {
                             out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: "the portal leads nowhere (no target map)".into(), target: target.clone() });

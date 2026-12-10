@@ -1,5 +1,5 @@
-//! Walking a pier (props walked on, `PropDef::walk_on`): the harbour's pier of the example, its
-//! ramp up from the quay and its deck 12 px over the water. `deck=` says how high the hero stands;
+//! Walking a pier (props walked on, `PropDef::walk_on`): the harbour's fishing pier of the example, its
+//! ramp down from the Long Quay and its deck 12 px over the water. `deck=` says how high the hero stands;
 //! a click on the deck's top where it is seen, near its edge over the water, walks to the tile
 //! clicked (the pointer finds the deck's top, not the water under the same screen point).
 
@@ -43,26 +43,27 @@ fn the_hero_walks_up_the_ramp_onto_the_pier_and_a_click_on_its_edge_lands_there(
     example_copy(&tmp.join("proj"));
     std::fs::write(tmp.join("proj/scripts/deck_test.rhai"), "fn deck_quiet() {}\n").unwrap();
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
-    // On the quay west of the pier (its ramp is tile 28, its deck 29..36, rows 16 and 17).
-    let at = vec2(26.0 * 32.0 + 16.0, 17.0 * 32.0 + 16.0);
+    // On the Long Quay north of the fishing pier (its ramp is row 58, its deck rows 59..65, columns 26 and 27).
+    let at = vec2(26.0 * 32.0 + 16.0, 56.0 * 32.0 + 16.0);
     let mut game = Game::new(project, StartOptions { title: false, map: Some("harbour".into()), pos: Some(at), cutscene: Some("deck_quiet".into()), ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 400, |g| !g.fading()), "the map is entered");
     frames(&mut game, 5);
-    assert_eq!(field(&game, "tile"), "(26,17)");
+    assert_eq!(field(&game, "tile"), "(26,56)");
     let decks = field(&game, "deck");
     assert!(decks.starts_with("-/") && decks != "-/0", "on the quay, beside the map's decks: deck={decks}");
-    // Halfway up the ramp: half the deck's height.
-    walk_to(&mut game, 28.0, 17.0, (28, 17));
+    // Halfway down the ramp: about half the deck's height (the walk ends where the feet reach the
+    // tile, a little south of its middle when coming from the north).
+    walk_to(&mut game, 26.0, 58.0, (26, 58));
     let h = deck(&game).unwrap_or(-1.0);
-    assert!((4.0..=8.0).contains(&h), "about halfway up the ramp (12 px at its top): deck={}", field(&game, "deck"));
+    assert!((4.0..=9.0).contains(&h), "about halfway up the ramp (12 px at its top): deck={}", field(&game, "deck"));
     // Out on the deck.
-    walk_to(&mut game, 33.0, 17.0, (33, 17));
+    walk_to(&mut game, 27.0, 60.0, (27, 60));
     assert_eq!(deck(&game), Some(12.0), "the deck: deck={}", field(&game, "deck"));
-    // Near the deck's north edge (4 px in from the water): the ground under that screen point is
-    // the water north of the pier (row 15, blocked), the deck's top seen there is row 16.
-    walk_to(&mut game, 1080.0 / 32.0 - 0.5, 516.0 / 32.0 - 0.5, (33, 16));
-    assert_eq!(deck(&game), Some(12.0), "the deck's north row: deck={}", field(&game, "deck"));
-    // Back down onto the quay: off the deck again.
-    walk_to(&mut game, 26.0, 16.0, (26, 16));
+    // Near the deck's west edge (4 px in from the water): the ground under that screen point is
+    // the water west of the pier (column 25, blocked), the deck's top seen there is column 26.
+    walk_to(&mut game, 836.0 / 32.0 - 0.5, 61.0, (26, 61));
+    assert_eq!(deck(&game), Some(12.0), "the deck's west column: deck={}", field(&game, "deck"));
+    // Back up onto the quay: off the deck again.
+    walk_to(&mut game, 25.0, 56.0, (25, 56));
     assert!(field(&game, "deck").starts_with("-/"), "off the pier: deck={}", field(&game, "deck"));
 }

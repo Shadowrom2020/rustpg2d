@@ -83,6 +83,11 @@ crates/engine/src/      library: everything shared by game and editor
                         checks), RULES_VERSION (ProjectConfig.rules_version). WorldState.abilities /
                         proficiencies / rolls + check() / roll_dice(); runtime/rolls.rs shows checks, the journal's
                         Rolls page, status rolls= abilities= prof= profs=
+  rooms.rs              the rooms of an interior (0.41): Rooms::of = a flood fill over the wall pieces (is_wall: a
+                        block >= WALL high or a door), a room number per tile, `near` = a near wall drawn low,
+                        `inward` = a window's inside, `way_out` = a door in a portal left by its door (stands
+                        whole); runtime/interiors.rs (Loaded.rooms, near_walls, room= / indoor= status),
+                        the editor's studio/src/scene.rs draws the same
   races.rs              RaceDef (defs/races.ron): bodies per sex, creator looks, proficiencies (no max HP / speed / defense since 0.36: walk_ft, hp_per_level, traits; adopt_old_speeds converts 0.35's speed percent on load)
                         (RaceDef.skills), size, SRD data (parent = subrace's race, merged(), ability_bonuses,
                         walk_ft, size_category, darkvision_ft, languages, resistances, traits, choices
@@ -323,6 +328,14 @@ crates/engine/src/      library: everything shared by game and editor
                         mirror_cut, fs_glow); render/ground.rs makes the field again (GroundRenderer::water_field,
                         on entering and at most four times a second while the ground or decorations change); tests
                         a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
+  render/interior.rs    the light inside a building (0.41, LightMode::Indoors): Window (window_of: a prop with
+                        PropDef.window, its opening from Models::span, its inward side and room from rooms.rs),
+                        patches (the sky's band and the sun's patch through each window by the hour, rain; Patch =
+                        a quad on the floor), fills / fill_of (a room's daylight), casters (the nearest CASTERS = 2
+                        lamps or sunlit windows that cast shadows: Caster::Lamp / Window), patch_picture; drawn into
+                        the light map by lighting.rs LightPass::draw_indoors and in the scene's shader (scene3d.rs
+                        `indoor`: Globals.patches / casters, the casters' shadow views in halves of the sun's
+                        shadow map, gfx::scene::ShadowView); runtime/interiors.rs gathers it for a frame
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs)
   script.rs             Rhai engine and the script API
   unused.rs             unused assets: models / sheets / sounds / materials / fonts nothing names (other defs, config,

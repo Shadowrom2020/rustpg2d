@@ -30,6 +30,7 @@ mod money;
 mod skills;
 mod spells;
 mod lights;
+mod interiors;
 mod magic_items;
 mod creator;
 mod patrol;
@@ -482,6 +483,11 @@ struct Loaded {
     decks: crate::decks::Decks,
     /// Whether the project has props that are walked on: only then are placed ones looked for.
     deck_defs: bool,
+    /// The map's rooms (`crate::rooms`), found when a map lit *Indoors* is entered (none on others).
+    rooms: crate::rooms::Rooms,
+    /// Where its windows stand on a map lit *Indoors*: the prop, its facing and feet (their
+    /// openings are taken each frame: `Game::windows`, their models may still be loading).
+    window_spots: Vec<(String, Facing, Vec2)>,
 }
 
 impl Loaded {
@@ -1086,7 +1092,7 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], occupancy: Default::default(), materials: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new() },
             project,
             assets,
             audio,
@@ -1209,6 +1215,7 @@ impl Game {
         game.scripts.set_recipes(game.project.db.recipes.clone(), game.project.db.tool_kinds());
         game.scripts.set_quests(&game.db_original.quests);
         game.scripts.set_world_maps(game.project.db.world_maps.clone());
+        game.scripts.set_vehicles(game.project.db.vehicles.clone());
         game.scripts.set_consumables(game.project.db.items.iter().filter(|d| d.consumable).map(|d| d.id.clone()).collect());
         game.scripts.set_item_charges(game.project.db.items.iter().filter(|d| d.max_charges() > 0).map(|d| (d.id.clone(), d.max_charges())).collect());
         game.scripts.set_factions(game.project.config.factions.clone());
@@ -1614,6 +1621,7 @@ impl Game {
         let scenery_decks = crate::decks::Decks::of_map(&map, &self.project.db);
         let deck_defs = self.project.db.props.iter().any(|p| p.walk_on.is_some());
         let mut tile_lights = Vec::new();
+        let indoors = map.lighting.mode == crate::map::LightMode::Indoors;
         let mut occupancy = occupancy::Occupancy::new(map.width, map.height);
         // Decorations: solid ones are marked for good, ladders climbed, lamps lit.
         let decor_looks: Vec<crate::decor::DecorLook> = map.decor_defs.iter().map(|id| crate::decor::DecorLook::of(&self.project.db, id, 0)).collect();
@@ -1645,7 +1653,8 @@ impl Game {
                     }
                 }
             }
-            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours()) {
+            // (Inside, a window's own light is not used: daylight comes through it, `render::interior`.)
+            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours() && !(indoors && p.window > 0.0)) {
                 if let Some(l) = p.state_light(d.state_index()) {
                     let lift = self.assets.sprite_size(p.state_look(d.state_index()).0, ts).y * 0.65;
                     let feet = vec2(d.x as f32, d.y as f32);
@@ -1673,8 +1682,10 @@ impl Game {
         let hours = hours::Hours::of(&map, &self.project.db);
         part(&mut watch, "enter_hours");
         let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true);
+        // Inside: the rooms, and where the windows stand.
+        let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
         part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs });
+        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.follow_the_hour();
@@ -1908,7 +1919,10 @@ impl Game {
         let (n, c) = self.blocks_drawn.get();
         self.blocks_drawn.set((n + 1, c + cut as u32));
         set_default_camera();
-        let height = if cut { p.block.min(render::iso::STUB) } else { p.block };
+        // (Inside a building a door in a near wall goes down to its threshold: a doorway in the low
+        // course.)
+        let low = if p.door && self.indoors() { render::iso::DOORWAY } else { render::iso::STUB };
+        let height = if cut { p.block.min(low) } else { p.block };
         self.assets.draw_prop_block(&self.view(), p, state, facing, feet, height, tint);
     }
 
@@ -1943,8 +1957,9 @@ impl Game {
     /// Which of `items` are blocks cut down to a stub this frame: those whose drawn box covers
     /// the hero or, in a fight, the one whose turn it is ([`render::iso::hides`]; held a little
     /// longer once cut), with their neighbours in the same straight run of wall
-    /// ([`render::iso::with_runs`]). Worked out once a frame, so the block, what stands on it and
-    /// the status agree.
+    /// ([`render::iso::with_runs`]); inside a building also every near wall, at every moment
+    /// ([`Game::near_walls`]). Worked out once a frame, so the block, what stands on it and the
+    /// status agree.
     fn block_cuts(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<bool> {
         let mut watched = Vec::new();
         if !self.on_title() {
@@ -1988,6 +2003,17 @@ impl Game {
         let mut cuts = vec![false; items.len()];
         for ((k, ..), cut) in blocks.iter().zip(render::iso::with_runs(&rects, &bare, &straight, render::iso::RUN)) {
             cuts[*k] = cut;
+        }
+        // Inside a building the near walls are low whoever stands where.
+        let walls: Vec<(Rect, bool)> = blocks.iter().map(|(k, key, r, _)| (*r, key.0 != 2 && self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| crate::rooms::is_wall(p)))).collect();
+        for ((k, ..), near) in blocks.iter().zip(self.near_walls(&walls)) {
+            cuts[*k] |= near;
+        }
+        // A door that is the way out stands whole in its low wall, to be seen and clicked.
+        for (k, _, r, _) in &blocks {
+            if self.drawn_prop(items[*k].0).is_some_and(|(p, ..)| self.exit_door_at(p, *r)) {
+                cuts[*k] = false;
+            }
         }
         let at: std::collections::HashMap<(u8, usize), usize> = blocks.iter().enumerate().filter(|(_, b)| sector(b)).map(|(j, b)| (b.1, j)).collect();
         for b in blocks.iter().zip(&bare).filter(|(b, cut)| sector(b) && **cut).map(|(b, _)| b) {
@@ -3256,7 +3282,7 @@ impl Game {
                 return;
             }
             let portal = self.loaded.map.zones.iter().find(|z| z.uid == uid).and_then(|z| match &z.kind {
-                ZoneKind::Portal { target_map, target_spawn } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
+                ZoneKind::Portal { target_map, target_spawn, by_door: false } => Some((target_map.clone(), Arrival::Spawn(target_spawn.clone()))),
                 ZoneKind::Transition { target_map, target_zone } if !target_map.is_empty() => Some((target_map.clone(), Arrival::Beside(target_zone.clone()))),
                 _ => None,
             });
@@ -4491,6 +4517,8 @@ impl Game {
         }
         drop(t);
         let t = crate::perf::span("draw_shadows");
+        // (Inside a building no sun casts: the patches under what stands keep their strength.)
+        render::scene3d::set_indoors(self.indoors());
         // Soft shadows under the figures, on the ground under everything standing (in three
         // dimensions with the sun's shadows the figures cast their own, and these stay faint).
         set_camera(&self.camera());
@@ -4691,10 +4719,22 @@ impl Game {
         let scene_light = self.weather_ambient(dark);
         // Lights show only where it is dark: weather alone (by day) just tints the scene.
         let lights = if scene_light.is_some() && dark.is_some() { self.lights() } else { Vec::new() };
+        // Inside a building: the daylight through the windows and the rooms it fills, and the
+        // nearest lights that cast (`render::interior`).
+        let inside = self.indoors().then(|| self.indoor_light());
         if render::scene3d::capturing() {
-            // (The lamps light the scene's surfaces from their sides: `scene3d::lamps`.)
+            // (The lamps light the scene's surfaces from their sides: `scene3d::lamps`; inside, over
+            // the light of the hero's room.)
             if let Some(ambient) = scene_light {
-                render::scene3d::lamps(ambient, &lights, ts, get_time());
+                let base = match (&inside, self.scene_dimmed()) {
+                    (Some(i), false) => if self.darkvision_ft() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
+                    _ => ambient,
+                };
+                render::scene3d::lamps(base, &lights, ts, get_time());
+            }
+            if let Some(i) = &inside {
+                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player.pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.hour) } else { Vec::new() };
+                render::scene3d::indoor(i.patches.clone(), casters);
             }
             let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
             // (Rings on the water where it rains.)
@@ -4731,7 +4771,8 @@ impl Game {
         let t = crate::perf::span("draw_lights");
         if let Some(ambient) = scene_light {
             let panes = if dark.is_some() { self.window_panes() } else { Vec::new() };
-            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, get_time());
+            let (fills, patches) = inside.as_ref().map_or((&[][..], &[][..]), |i| (&i.fills[..], &i.patches[..]));
+            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, get_time());
             // The lamps' streaks on the water, after the light map: the night doesn't dim them.
             render::scene3d::draw_glow();
             set_camera(&cam);
@@ -5661,8 +5702,8 @@ impl ActionHost for Game {
                 self.nourish(*food, *water);
                 Step::Continue
             }
-            Action::OpenWorldMap { world, place, travel_to } => {
-                self.open_world_map_action(world, place, travel_to);
+            Action::OpenWorldMap { world, place, travel_to, by } => {
+                self.open_world_map_action(world, place, travel_to, by);
                 Step::Continue
             }
             Action::GiveVehicle { vehicle, world, place } => {

@@ -31,6 +31,18 @@ and write the starter history.
   made from the *Plank deck* material (`pier_kit_atlas.png`, embedded in each model as a JPEG); it prints
   each model's height for its model definition. The props walked on carry `walk_on` (the manual's
   *Props*: decks, piers and bridges).
+- `blender -b --factory-startup -P scripts/art/props/ship_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
+  the ship kit (*Ship's hull*, *Ship's mast* furled and set, *Gangplank*: `ship_hull_3d.glb`, `ship_mast_3d.glb`,
+  `ship_mast_set_3d.glb`, `ship_gangplank_3d.glb`), a single-masted merchant ship on one texture made from the *Plank
+  deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the hull's deck and the gangplank are
+  walked on. Faces are cut at whole texture repeats (`clip_cells`): the game samples a model's texture clamped to
+  its edge, so a face whose UVs run past 0..1 would smear. It prints each model's height.
+- `blender -b --factory-startup -P scripts/art/props/town_wall_kit.py -- assets/starter_library/sprites/buildings/wall_ashlar_grey.png OUT_DIR`:
+  the town wall kit (*Town wall* and its back, *Wall tower*, *Gatehouse*, *Wall stair*: `town_wall_3d.glb`,
+  `town_wall_back_3d.glb`, `town_wall_tower_3d.glb`, `town_gatehouse_3d.glb`, `town_wall_stairs_3d.glb`), blocks of
+  the *Grey ashlar* wall picture, cut at whole repeats the same way; the wall walk and the stair are walked on. It
+  prints each model's height. Both kits' pictures are Blender renders of the models (the editor's prop picture cuts
+  models this big off).
 - `python3 scripts/art/props/trees.py assets/starter_library OUT_DIR [PROP...]`: the 3D models of the
   pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
   `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from

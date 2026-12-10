@@ -5,7 +5,9 @@
 //! Isle is closed without a ship ("Only by ship") or the fare, and travelled with the ship's
 //! passage there and back; the ship's own table (outlaws and rats on the deck) is met on its
 //! journey; with upkeep on, a waiting boat costs its upkeep at midnight, a day not paid is owed and
-//! the next journey with it waits until all of it is paid.
+//! the next journey with it waits until all of it is paid; a captain's script (0.41) reads the
+//! passage's fare and hours and sails with `travel_by`, refused without the fare, the voyage fading
+//! out as she casts off and in at the isle.
 
 use rustpg_engine::gfx::prelude::*;
 use rustpg_engine::project::Project;
@@ -54,7 +56,11 @@ fn start(tmp: &Scratch, map: &str, spawn: &str, upkeep: bool) -> Game {
     example_copy(&tmp.join("proj"));
     std::fs::write(
         tmp.join("proj/scripts/vehicle_test.rhai"),
-        format!("fn vehicle_test() {{ open_world_map(\"{WORLD}\"); }}\nfn vehicle_quiet() {{}}\nfn vehicle_boat() {{ give_vehicle(\"rowing_boat\"); }}\n"),
+        format!(
+            "fn vehicle_test() {{ open_world_map(\"{WORLD}\"); }}\nfn vehicle_quiet() {{}}\nfn vehicle_boat() {{ give_vehicle(\"rowing_boat\"); }}\n\
+             fn captain_ask() {{ set_var(\"fare\", passage_fare(\"{WORLD}\", \"isle\")); set_var(\"hours\", passage_hours(\"{WORLD}\", \"isle\").to_int()); set_var(\"none\", passage_fare(\"{WORLD}\", \"village\")); }}\n\
+             fn captain_sail() {{ travel_by(\"{WORLD}\", \"isle\", \"ship\"); }}\nfn captain_walk() {{ travel_by(\"{WORLD}\", \"village\", \"ship\"); }}\n"
+        ),
     )
     .unwrap();
     let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
@@ -241,6 +247,54 @@ fn the_sea_lane_needs_a_ship_and_its_passage_takes_the_party_to_gull_isle_and_ba
     travel(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     assert_eq!(game.money_cp(), 1000 - 2 * fare);
+}
+
+#[test]
+fn a_captain_sells_the_passage_in_a_script_and_the_voyage_fades_out_and_in() {
+    if !crate::common::start("vehicles::a_captain_sells_the_passage_in_a_script_and_the_voyage_fades_out_and_in", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("vehicles_captain");
+    let mut game = start(&tmp, "harbour", "arrive", false);
+    // The fare and hours from the world map's own numbers: 50 cp an hour of the six-hour sea lane.
+    game.run_script("captain_ask");
+    frames(&mut game, 2);
+    let fare = 50 * 6;
+    assert_eq!((game.world.var("fare"), game.world.var("hours"), game.world.var("none")), (fare, 6, -1), "no ship sails to the village");
+
+    // Too little money: a message, nothing paid, no journey.
+    let cash = game.money_cp();
+    assert!(game.pay_cp(cash), "the purse emptied");
+    game.give_cp(fare as u32 - 1);
+    game.run_script("captain_sail");
+    frames(&mut game, 3);
+    assert_eq!(said(&game, "journey"), "-", "no journey without the fare");
+    assert_eq!(said(&game, "travel"), "-", "the screen stays shut");
+    assert_eq!(game.money_cp(), fare as u32 - 1, "nothing paid");
+    assert!(game.status().contains("The fare is 3 gp: you can't pay it."), "the reason is said: {}", game.status());
+    // No ship goes where no sea route leads.
+    game.give_cp(1);
+    game.run_script("captain_walk");
+    frames(&mut game, 3);
+    assert_eq!(said(&game, "journey"), "-", "the ship doesn't take the coast road");
+
+    // With the fare: paid, the map fades out as she casts off, then the voyage, then the isle.
+    let set_out = game.world.total_hours();
+    game.run_script("captain_sail");
+    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the voyage starts: {}", game.status());
+    assert!(said(&game, "journey").contains(&format!("vehicle=ship(passage) paid={fare}")), "{}", said(&game, "journey"));
+    assert_eq!(game.money_cp(), 0, "the fare paid");
+    assert!(said(&game, "travel").contains("fade=cast_off"), "{}", said(&game, "travel"));
+    // (The journey waits while she casts off.)
+    let progress = said(&game, "journey");
+    frames(&mut game, 5);
+    assert_eq!(said(&game, "journey"), progress, "the clock waits for the fade");
+    assert!(until(&mut game, 60, |g| !said(g, "travel").contains("fade=")), "the screen fades in: {}", said(&game, "travel"));
+    assert!(until(&mut game, 400, |g| said(g, "travel").contains("fade=arrive")), "the arrival fades: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the voyage ends: {}", said(&game, "journey"));
+    settled(&mut game);
+    assert_eq!(said(&game, "map"), "gull_isle");
+    assert!((game.world.total_hours() - set_out - 6.0).abs() < 0.1, "six hours at sea");
 }
 
 #[test]

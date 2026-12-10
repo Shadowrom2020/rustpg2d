@@ -1232,6 +1232,26 @@
                 ],
             },
         ),
+        "character:dock_worker": (
+            defs: [
+                4885209869534367664,
+            ],
+            lang: {
+                "de": [
+                    11302275892417088833,
+                ],
+            },
+        ),
+        "character:dock_worker_f": (
+            defs: [
+                4674732059586030799,
+            ],
+            lang: {
+                "de": [
+                    18124214934017521087,
+                ],
+            },
+        ),
         "character:dog": (
             defs: [
                 4792077303991532758,
@@ -3659,6 +3679,16 @@
                 ],
             },
         ),
+        "character:sailor": (
+            defs: [
+                113059189410000759,
+            ],
+            lang: {
+                "de": [
+                    8331556600986287476,
+                ],
+            },
+        ),
         "character:salamander": (
             defs: [
                 505359542262607449,
@@ -3727,6 +3757,16 @@
             lang: {
                 "de": [
                     5972182468784868562,
+                ],
+            },
+        ),
+        "character:sea_captain": (
+            defs: [
+                15460356431531036542,
+            ],
+            lang: {
+                "de": [
+                    1085495739072470983,
                 ],
             },
         ),
@@ -4116,6 +4156,16 @@
             lang: {
                 "de": [
                     6797590494925548641,
+                ],
+            },
+        ),
+        "character:tavern_keeper": (
+            defs: [
+                15943919222597573155,
+            ],
+            lang: {
+                "de": [
+                    15641423243416230948,
                 ],
             },
         ),
@@ -23002,6 +23052,46 @@
                     5431079138188602129,
                     10303601971195488754,
                     15681785891529298118,
+                ],
+            },
+        ),
+        "model:door_front_3d": (
+            defs: [
+                16510867859367087721,
+            ],
+            files: {
+                "models/door_front_3d.glb": [
+                    846022812097108457,
+                ],
+            },
+        ),
+        "model:door_front_open_3d": (
+            defs: [
+                13366157291635225055,
+            ],
+            files: {
+                "models/door_front_open_3d.glb": [
+                    14840603723857143902,
+                ],
+            },
+        ),
+        "model:door_room_3d": (
+            defs: [
+                12246734998234536372,
+            ],
+            files: {
+                "models/door_room_3d.glb": [
+                    13230925664992467822,
+                ],
+            },
+        ),
+        "model:door_room_open_3d": (
+            defs: [
+                170401971459128746,
+            ],
+            files: {
+                "models/door_room_open_3d.glb": [
+                    2804818707061785560,
                 ],
             },
         ),
@@ -53610,6 +53700,47 @@
                 ],
             },
         ),
+        "model:ship_gangplank_3d": (
+            defs: [
+                9493703004415189750,
+            ],
+            files: {
+                "models/ship_gangplank_3d.glb": [
+                    5617816759793903877,
+                ],
+            },
+        ),
+        "model:ship_hull_3d": (
+            defs: [
+                17611026722726776990,
+            ],
+            files: {
+                "models/ship_hull_3d.glb": [
+                    12310399991232111991,
+                    14022877569510877557,
+                ],
+            },
+        ),
+        "model:ship_mast_3d": (
+            defs: [
+                18103052681147171223,
+            ],
+            files: {
+                "models/ship_mast_3d.glb": [
+                    13417935729439302977,
+                ],
+            },
+        ),
+        "model:ship_mast_set_3d": (
+            defs: [
+                11410759831880048339,
+            ],
+            files: {
+                "models/ship_mast_set_3d.glb": [
+                    7644759788984912970,
+                ],
+            },
+        ),
         "model:shrieker": (
             defs: [
                 7953247753742859199,
@@ -54864,6 +54995,56 @@
             lang: {
                 "de": [
                     16488794534309741270,
+                ],
+            },
+        ),
+        "model:town_gatehouse_3d": (
+            defs: [
+                4423037025251143473,
+            ],
+            files: {
+                "models/town_gatehouse_3d.glb": [
+                    5591764907303576396,
+                ],
+            },
+        ),
+        "model:town_wall_3d": (
+            defs: [
+                10098259077094988334,
+            ],
+            files: {
+                "models/town_wall_3d.glb": [
+                    14374273810940003400,
+                ],
+            },
+        ),
+        "model:town_wall_back_3d": (
+            defs: [
+                6541512867789573330,
+            ],
+            files: {
+                "models/town_wall_back_3d.glb": [
+                    15455383341365476593,
+                ],
+            },
+        ),
+        "model:town_wall_stairs_3d": (
+            defs: [
+                11270643466970938409,
+            ],
+            files: {
+                "models/town_wall_stairs_3d.glb": [
+                    10717507438595208903,
+                ],
+            },
+        ),
+        "model:town_wall_tower_3d": (
+            defs: [
+                17981404948009024922,
+            ],
+            files: {
+                "models/town_wall_tower_3d.glb": [
+                    11706181570584937725,
                 ],
             },
         ),
@@ -57861,6 +58042,16 @@
                 ],
             },
         ),
+        "prop:dock_tavern_house": (
+            defs: [
+                7026022777062509710,
+            ],
+            lang: {
+                "de": [
+                    5202619097540449587,
+                ],
+            },
+        ),
         "prop:double_gate": (
             defs: [
                 3812972355397347831,
@@ -58216,6 +58407,7 @@
             defs: [
                 2999230288350052042,
                 5059073679413439560,
+                8308827259757357766,
                 11126338277011511572,
             ],
             lang: {
@@ -59291,6 +59483,166 @@
                 3242704746660908854,
             ],
         ),
+        "prop:port_chandlery": (
+            defs: [
+                8210412120394841516,
+            ],
+            lang: {
+                "de": [
+                    11143048362239061451,
+                ],
+            },
+        ),
+        "prop:port_fisher_shack": (
+            defs: [
+                12854512039133566151,
+            ],
+            lang: {
+                "de": [
+                    7686047247713419258,
+                ],
+            },
+        ),
+        "prop:port_guild_hall": (
+            defs: [
+                1567639748058790910,
+            ],
+            lang: {
+                "de": [
+                    18356796885352633370,
+                ],
+            },
+        ),
+        "prop:port_harbour_office": (
+            defs: [
+                11714318154579720879,
+            ],
+            lang: {
+                "de": [
+                    10394451617380808665,
+                ],
+            },
+        ),
+        "prop:port_house_blue": (
+            defs: [
+                6779774172970172099,
+            ],
+            lang: {
+                "de": [
+                    7393511323254374179,
+                ],
+            },
+        ),
+        "prop:port_house_brick": (
+            defs: [
+                5519173892756584506,
+            ],
+            lang: {
+                "de": [
+                    16611959164052576563,
+                ],
+            },
+        ),
+        "prop:port_house_cream": (
+            defs: [
+                15898450031997217152,
+            ],
+            lang: {
+                "de": [
+                    12057743371613906982,
+                ],
+            },
+        ),
+        "prop:port_house_stone": (
+            defs: [
+                2197606813423106731,
+            ],
+            lang: {
+                "de": [
+                    13090478467546896285,
+                ],
+            },
+        ),
+        "prop:port_house_tall": (
+            defs: [
+                9798979847844660213,
+            ],
+            lang: {
+                "de": [
+                    15161407750185492893,
+                ],
+            },
+        ),
+        "prop:port_house_timber": (
+            defs: [
+                12935329910933991757,
+            ],
+            lang: {
+                "de": [
+                    11650532647138440473,
+                ],
+            },
+        ),
+        "prop:port_inn": (
+            defs: [
+                6426373815841675760,
+            ],
+            lang: {
+                "de": [
+                    8932381125057738474,
+                ],
+            },
+        ),
+        "prop:port_lighthouse": (
+            defs: [
+                12091871030141498535,
+            ],
+            lang: {
+                "de": [
+                    2562273922125388614,
+                ],
+            },
+        ),
+        "prop:port_shipwright": (
+            defs: [
+                10796022820681405666,
+            ],
+            lang: {
+                "de": [
+                    11527425110133261352,
+                ],
+            },
+        ),
+        "prop:port_temple": (
+            defs: [
+                3837086141979176335,
+            ],
+            lang: {
+                "de": [
+                    16922155016645568201,
+                ],
+            },
+        ),
+        "prop:port_villa": (
+            defs: [
+                11440936399698588769,
+            ],
+            lang: {
+                "de": [
+                    10452305045010824853,
+                ],
+            },
+        ),
+        "prop:port_warehouse": (
+            defs: [
+                1310093176452399644,
+            ],
+            lang: {
+                "de": [
+                    1299944860550247796,
+                ],
+            },
+        ),
         "prop:post_left": (
             defs: [
                 9686175239305927929,
@@ -59416,6 +59768,7 @@
             defs: [
                 1953470766122695929,
                 3977128262572059269,
+                8891292128886548561,
                 10531103305575234115,
             ],
             lang: {
@@ -59534,6 +59887,37 @@
             lang: {
                 "de": [
                     2461334325139131301,
+                ],
+            },
+        ),
+        "prop:ship_gangplank": (
+            defs: [
+                15605300903401541206,
+            ],
+            lang: {
+                "de": [
+                    2383488557075152983,
+                ],
+            },
+        ),
+        "prop:ship_hull": (
+            defs: [
+                8150088713931665105,
+                10369868139304260434,
+            ],
+            lang: {
+                "de": [
+                    13640737406897946495,
+                ],
+            },
+        ),
+        "prop:ship_mast": (
+            defs: [
+                12929774603581785712,
+            ],
+            lang: {
+                "de": [
+                    10227623967154066039,
                 ],
             },
         ),
@@ -60578,6 +60962,58 @@
                 ],
             },
         ),
+        "prop:town_gatehouse": (
+            defs: [
+                15355764234531432432,
+            ],
+            lang: {
+                "de": [
+                    17083767154342197812,
+                ],
+            },
+        ),
+        "prop:town_wall": (
+            defs: [
+                2241878388096331695,
+                11334105253630807669,
+            ],
+            lang: {
+                "de": [
+                    18386454692535098951,
+                ],
+            },
+        ),
+        "prop:town_wall_back": (
+            defs: [
+                6675232715085939722,
+                11803484551948905332,
+            ],
+            lang: {
+                "de": [
+                    9360829700812920872,
+                ],
+            },
+        ),
+        "prop:town_wall_stairs": (
+            defs: [
+                16581192783844951765,
+            ],
+            lang: {
+                "de": [
+                    6090857934433359007,
+                ],
+            },
+        ),
+        "prop:town_wall_tower": (
+            defs: [
+                6251468170060698324,
+            ],
+            lang: {
+                "de": [
+                    12873165296424265350,
+                ],
+            },
+        ),
         "prop:townhouse_blue_house": (
             defs: [
                 2530057031828931121,
@@ -60949,6 +61385,7 @@
             defs: [
                 2568122167931368989,
                 5074774100109603546,
+                8706810890601508473,
             ],
             lang: {
                 "de": [
@@ -60966,6 +61403,7 @@
             defs: [
                 1264642493052879413,
                 5268881822389886520,
+                14531570709892205647,
             ],
             lang: {
                 "de": [
@@ -60983,6 +61421,7 @@
             defs: [
                 6658097682083282532,
                 13328350145796894653,
+                16282203881476912579,
             ],
             lang: {
                 "de": [
@@ -60998,6 +61437,7 @@
         ),
         "prop:window_stained_glass": (
             defs: [
+                4390176944383944310,
                 6143984379534143890,
                 15844932959744113301,
             ],
@@ -63568,6 +64008,16 @@
                 "sprites/prop_pictures/desert_rock.png": [
                     4542937101118257277,
                     6879777586348418855,
+                ],
+            },
+        ),
+        "sheet:dock_tavern_house_picture": (
+            defs: [
+                14243680373718176148,
+            ],
+            files: {
+                "sprites/prop_pictures/dock_tavern_house.png": [
+                    5006043532595660177,
                 ],
             },
         ),
@@ -68664,6 +69114,166 @@
                 ],
             },
         ),
+        "sheet:port_chandlery_picture": (
+            defs: [
+                7013043830624446759,
+            ],
+            files: {
+                "sprites/prop_pictures/port_chandlery.png": [
+                    6517573383177523901,
+                ],
+            },
+        ),
+        "sheet:port_fisher_shack_picture": (
+            defs: [
+                6446340259606397568,
+            ],
+            files: {
+                "sprites/prop_pictures/port_fisher_shack.png": [
+                    5009058036030900130,
+                ],
+            },
+        ),
+        "sheet:port_guild_hall_picture": (
+            defs: [
+                12166756876239691221,
+            ],
+            files: {
+                "sprites/prop_pictures/port_guild_hall.png": [
+                    14867842680665721786,
+                ],
+            },
+        ),
+        "sheet:port_harbour_office_picture": (
+            defs: [
+                5210881803552413322,
+            ],
+            files: {
+                "sprites/prop_pictures/port_harbour_office.png": [
+                    10694670622987195013,
+                ],
+            },
+        ),
+        "sheet:port_house_blue_picture": (
+            defs: [
+                403755473020221017,
+            ],
+            files: {
+                "sprites/prop_pictures/port_house_blue.png": [
+                    12866583969952594795,
+                ],
+            },
+        ),
+        "sheet:port_house_brick_picture": (
+            defs: [
+                12134476193181939339,
+            ],
+            files: {
+                "sprites/prop_pictures/port_house_brick.png": [
+                    6355950816764577811,
+                ],
+            },
+        ),
+        "sheet:port_house_cream_picture": (
+            defs: [
+                16149978509623671147,
+            ],
+            files: {
+                "sprites/prop_pictures/port_house_cream.png": [
+                    2228007307608033648,
+                ],
+            },
+        ),
+        "sheet:port_house_stone_picture": (
+            defs: [
+                8926151532881219225,
+            ],
+            files: {
+                "sprites/prop_pictures/port_house_stone.png": [
+                    1732149118000589357,
+                ],
+            },
+        ),
+        "sheet:port_house_tall_picture": (
+            defs: [
+                222382525729029794,
+            ],
+            files: {
+                "sprites/prop_pictures/port_house_tall.png": [
+                    1533600603635799053,
+                ],
+            },
+        ),
+        "sheet:port_house_timber_picture": (
+            defs: [
+                9341450325822222866,
+            ],
+            files: {
+                "sprites/prop_pictures/port_house_timber.png": [
+                    17328777114118350470,
+                ],
+            },
+        ),
+        "sheet:port_inn_picture": (
+            defs: [
+                10398117292850634658,
+            ],
+            files: {
+                "sprites/prop_pictures/port_inn.png": [
+                    13855580246468952054,
+                ],
+            },
+        ),
+        "sheet:port_lighthouse_picture": (
+            defs: [
+                12928431500189632695,
+            ],
+            files: {
+                "sprites/prop_pictures/port_lighthouse.png": [
+                    1727192887268230763,
+                ],
+            },
+        ),
+        "sheet:port_shipwright_picture": (
+            defs: [
+                10193326147628720123,
+            ],
+            files: {
+                "sprites/prop_pictures/port_shipwright.png": [
+                    1258495270932423084,
+                ],
+            },
+        ),
+        "sheet:port_temple_picture": (
+            defs: [
+                11102008961543713625,
+            ],
+            files: {
+                "sprites/prop_pictures/port_temple.png": [
+                    10081945263858835949,
+                ],
+            },
+        ),
+        "sheet:port_villa_picture": (
+            defs: [
+                12225434322947862645,
+            ],
+            files: {
+                "sprites/prop_pictures/port_villa.png": [
+                    18419570220824763172,
+                ],
+            },
+        ),
+        "sheet:port_warehouse_picture": (
+            defs: [
+                797810899686189799,
+            ],
+            files: {
+                "sprites/prop_pictures/port_warehouse.png": [
+                    5435357548968501118,
+                ],
+            },
+        ),
         "sheet:portraits": (
             defs: [
                 16816053424952109537,
@@ -69030,6 +69640,36 @@
             files: {
                 "sprites/sheep_classic.png": [
                     9553530878790346277,
+                ],
+            },
+        ),
+        "sheet:ship_gangplank_picture": (
+            defs: [
+                15464728091460976072,
+            ],
+            files: {
+                "sprites/prop_pictures/ship_gangplank.png": [
+                    16783691555964680395,
+                ],
+            },
+        ),
+        "sheet:ship_hull_picture": (
+            defs: [
+                14135711457679101126,
+            ],
+            files: {
+                "sprites/prop_pictures/ship_hull.png": [
+                    8144273291242764754,
+                ],
+            },
+        ),
+        "sheet:ship_mast_picture": (
+            defs: [
+                4026258555551080409,
+            ],
+            files: {
+                "sprites/prop_pictures/ship_mast.png": [
+                    2454237764229852206,
                 ],
             },
         ),
@@ -69934,6 +70574,56 @@
                 "sprites/town_crier.png": [
                     4993358217515141761,
                     14200014549781612438,
+                ],
+            },
+        ),
+        "sheet:town_gatehouse_picture": (
+            defs: [
+                41784667890174615,
+            ],
+            files: {
+                "sprites/prop_pictures/town_gatehouse.png": [
+                    2401537992896837609,
+                ],
+            },
+        ),
+        "sheet:town_wall_back_picture": (
+            defs: [
+                16485458271782888297,
+            ],
+            files: {
+                "sprites/prop_pictures/town_wall_back.png": [
+                    5767211546445391662,
+                ],
+            },
+        ),
+        "sheet:town_wall_picture": (
+            defs: [
+                10173272567244760140,
+            ],
+            files: {
+                "sprites/prop_pictures/town_wall.png": [
+                    4818122907658726923,
+                ],
+            },
+        ),
+        "sheet:town_wall_stairs_picture": (
+            defs: [
+                5265169133689737416,
+            ],
+            files: {
+                "sprites/prop_pictures/town_wall_stairs.png": [
+                    13247529859678984365,
+                ],
+            },
+        ),
+        "sheet:town_wall_tower_picture": (
+            defs: [
+                15470489142902480259,
+            ],
+            files: {
+                "sprites/prop_pictures/town_wall_tower.png": [
+                    9747296460562088071,
                 ],
             },
         ),
@@ -76890,17 +77580,21 @@
             defs: [
                 7355075680841967779,
                 7429539929015104462,
+                9576699241751338897,
+                16171435624470631059,
                 18423788432103292053,
             ],
         ),
         "structure:room_bedroom": (
             defs: [
                 4675965491365756885,
+                6801726033765205677,
                 7713285280996873898,
                 8118438048852314733,
                 13033357050189411987,
                 14229714296844417394,
                 14252895111981197558,
+                16362713808488791515,
             ],
         ),
         "structure:room_chapel": (
@@ -76908,30 +77602,38 @@
                 3621882393111878288,
                 4698741251883700661,
                 8340277721002426076,
+                8756194707049925054,
+                17281190386753310541,
                 17536103838007636188,
             ],
         ),
         "structure:room_small": (
             defs: [
+                594142526855476974,
                 4437421286019748404,
                 4729740251533477578,
                 9175595373258598353,
+                13590943016471103086,
                 15273591891697976256,
             ],
         ),
         "structure:room_smithy": (
             defs: [
                 1564452861963268875,
+                7366161750624481456,
+                8450168771338394160,
                 11260409056912809910,
                 14079090457440745084,
             ],
         ),
         "structure:room_storage": (
             defs: [
+                4290906690794147828,
                 6450881080213953113,
                 6795665636647787394,
                 7653305321380632906,
                 13128788600137004966,
+                15209551765784519280,
             ],
         ),
         "structure:room_tavern": (
@@ -76939,6 +77641,8 @@
                 677176907100559077,
                 1233736278608938917,
                 2422369187507220947,
+                6752527185405114059,
+                7603067883810934886,
                 13355546224246954975,
                 17752088809529373688,
                 18308802501383578969,

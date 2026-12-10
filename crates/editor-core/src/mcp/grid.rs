@@ -77,7 +77,7 @@ pub fn render_collision(map: &Map, r: &Region, solid: &dyn Fn(u32, u32) -> bool)
 pub fn zone_kind(k: &ZoneKind) -> String {
     match k {
         ZoneKind::Spawn => "spawn".into(),
-        ZoneKind::Portal { target_map, target_spawn } => format!("portal -> {target_map}/{target_spawn}"),
+        ZoneKind::Portal { target_map, target_spawn, by_door } => format!("portal -> {target_map}/{target_spawn}{}", if *by_door { " (by its door)" } else { "" }),
         ZoneKind::Trigger => "trigger".into(),
         ZoneKind::Spawner { character, count, respawn } => format!("spawner {character} x{count} ({respawn:?})"),
         ZoneKind::Transition { target_map, target_zone } => format!("transition -> {target_map}/{target_zone}"),

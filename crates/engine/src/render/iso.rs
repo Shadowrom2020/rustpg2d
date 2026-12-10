@@ -166,6 +166,10 @@ pub const HEIGHT: f32 = 0.866_025_4;
 /// where the wall runs.
 pub const STUB: f32 = 6.0;
 
+/// The height a door in a near wall inside a building is drawn at (world pixels): its threshold,
+/// so the low course of the wall shows a doorway where it is.
+pub const DOORWAY: f32 = 1.0;
+
 /// Draws a block: footprint `r` (world pixels) raised `height` world pixels, its visible faces
 /// (south, east, top) through `v` in window pixels (the caller sets the default camera), each
 /// showing `tex` (a texture and the source rect of the picture), shaded like the pre-rendered

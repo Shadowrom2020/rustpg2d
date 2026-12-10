@@ -1088,6 +1088,13 @@ pub enum Action {
         place: String,
         #[serde(default)]
         travel_to: String,
+        /// With *Travel to*: the vehicle the journey is made with (its id, since 0.41), the passage
+        /// sold where the party is or a vehicle of the party's lying there: its fare or upkeep is
+        /// paid, its own encounters and rules apply, and the map fades out as it casts off. When
+        /// there is no such way or the party can't pay, nothing happens but a message. Empty: on
+        /// foot (a road, else any route).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        by: String,
     },
     /// The party gets the vehicle `vehicle` (*World* › *Vehicles*: bought, a reward): it lies at
     /// the place `place` of the world map `world`, or (both empty) where the party is on a world
@@ -1473,7 +1480,7 @@ impl Action {
             Action::CureDisease { disease: String::new() },
             Action::Parallel { actions: vec![] },
             Action::ChangeShape { who: "self".into(), form: String::new(), keep_hp: true },
-            Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new() },
+            Action::OpenWorldMap { world: String::new(), place: String::new(), travel_to: String::new(), by: String::new() },
             Action::GiveVehicle { vehicle: String::new(), world: String::new(), place: String::new() },
             Action::TakeVehicle { vehicle: String::new() },
         ]

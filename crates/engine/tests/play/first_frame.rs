@@ -2,7 +2,8 @@
 //! is made (beside the loading), the ground of a map (its atlas, the cell textures of the chunks in
 //! view) and the models of the props round the view while it is entered, behind the loading or
 //! the fade. Pinned without clocks: the frames that follow make no pipeline of their own, and a map
-//! entered has every chunk and model in view made before anything of it is drawn.
+//! entered has every chunk and model in view, and its figures' textures, made before anything of
+//! it is drawn.
 
 use rustpg_engine::gfx;
 use rustpg_engine::project::Project;
@@ -59,6 +60,7 @@ fn first_frames_find_their_pipelines_ground_and_models_made() {
     assert!(entered, "the village is entered: {}", field(&game, "map"));
     assert!(game.ground_ready(), "the village's ground in view is made as it is entered");
     assert!(game.models_ready(), "the village's models in view are made as it is entered");
+    assert!(game.figures_ready(), "the textures of the village's figures are made as it is entered");
     frames(&mut game, 5);
     assert_eq!(gfx::scene::made_on_the_spot(), spot, "the village's first frames made (or waited for) pipelines of their own");
 }

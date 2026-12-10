@@ -1309,7 +1309,14 @@ first pass, the live figures' first poses, the HUD's letters), its picture cover
 real one. A map change does the same during its fade-out, a step a frame (`Game::prepare_arrival`:
 the map read beside the frame, its atlas on a thread, its models asked of the loader first, then
 the still meshes round the arrival on a thread and sent to the card a few milliseconds a frame,
-its water field), and the screen stays black up to `ARRIVAL_WAIT` (1 s) longer when that isn't
+the recoloured textures of the figures it places and of the items they hold made on a thread too,
+`Models::texture_jobs`, and adopted a few milliseconds a frame, its water field); what is left of
+them when the map is entered is made side by side in `prepare_view` (`Game::figures_ready`). While
+the fade covers the screen (`COVERED`, 90 % black) a frame makes live poses only for 4 ms
+(`Models::set_covered`: a figure not posed yet shows its fallback for a frame or two behind the
+black, and nothing at all once the budget is spent), the models the maps left behind are let go of
+in the update after the one that entered the map (`let_go_due`; at the start at once), and the
+freed pages go back to the system on a thread. The screen stays black up to `ARRIVAL_WAIT` (1 s) longer when that isn't
 done at the black point (a debug build reads the village in about 300 ms, more than the fade's
 0.25 s); during that black nothing but the fade runs (`Game::update` returns after `fade_out`:
 no keys, no windows opened, no time passing), and the frame drawn ahead puts the screen's
@@ -2186,6 +2193,28 @@ than the fade (`ARRIVAL_WAIT`). The `before` binary ended with a crash at exit i
 `double free or corruption`), the changed one in none of these 15 and in 2 of about 40 runs while it was
 built: the crash was older than this change, and is mended since by destroying the device before the process
 ends (§3, *The end*).
+
+**A map change's first second** (0.41, taken 2026-12-10, the same way: `RUSTPG_PERF=1`, a cold driver cache, three
+runs each; the village from a crafted save (F9), then to the tavern and back; the tavern to the forest and back;
+*before* = the branch with only the new `[perf]` parts, *after* = with the figures' textures made during the
+fade, the poses' time budget behind the black, the let-go in the next update, the freed pages given back on a
+thread and the look's size read without loading its model; runs started only while no other game used the card,
+which another session shared):
+
+| | before | after |
+|---|---|---|
+| the first frame on the tavern (ms) | 3.7 (3.1 / 3.7 / 11.9) | 3.4 (3.4 / 2.1 / 4.1) |
+| to the village after the load: the worst frame of its first second (ms) | 59.8 (28.7 / 59.8 / 69.0) | 10.3 (9.1 / 10.3 / 11.9) |
+| to the village again | 44.2 (43.2 / 44.2 / 75.5) | 9.3 (9.3 / 11.3 / 8.6) |
+| tavern to forest | 42.0 (41.0 / 42.0 / 59.2) | 17.2 (15.7 / 17.2 / 23.2) |
+| back to the tavern | 3.9 (3.9 / 3.1 / 6.9), 6.5 | 3.0 (3.0 / 2.9 / 3.2), 4.5 (3.9 / 96.9 / 4.5) |
+| made ready, since the fade began (ms; the fade is 250): village, again, forest | 507, 100, 466 | 310, 84, 360 |
+| the worst frame of the whole run (ms): village runs, forest runs | 71.9, 42.0 | 20.4, 17.2 |
+
+The 96.9 ms frame is drawing alone with no part named (update 0.2 ms), as the stalls seen while another game
+drew on the card; the slowest named frames left are the fade-out's steps (`prepare_arrival`, the water field 16
+to 18 ms). The black after the fade is not longer: the arrival is ready 60 to 160 ms after the fade has reached
+black instead of 200 to 520.
 
 **One way of drawing** (0.39, `3d-cleanup`, taken 2026-12-06; release builds, the RTX 4060, off screen
 at 1280 x 720 without vsync, `RUSTPG_PERF=1`, ten seconds standing after loading, two runs each;

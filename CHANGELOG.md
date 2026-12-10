@@ -292,6 +292,12 @@ own, both are released as 0.40.0.
   the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to
   the tavern 96 to 105 and 3 to 6, into the village again 324 to 345 and 46 to 47. `[perf]` says `load step=draw_ahead`, `map step=arrival_ready` (or
   `arrival_unready`) and `map step=prepare`.
+- **Smooth after a map change into the village or the forest:** the figures' recoloured textures (and those of
+  the tools in their hands) are made on a thread during the fade-out, the live poses keep to a few milliseconds a
+  frame while the screen is black, the models the left maps used are let go of a frame later and their memory
+  given back beside the frame. Measured in a debug build, three runs each: the worst frame of the first second on
+  the village after a map change took 29 to 75 ms and takes 9 to 12, on the forest 41 to 59 and 16 to 23; the
+  arrival is ready 0.31 to 0.41 s after the fade began instead of 0.46 to 0.77 (the fade is 0.25 s).
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
 - **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or

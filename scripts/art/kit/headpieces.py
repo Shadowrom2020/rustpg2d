@@ -27,6 +27,10 @@ BEARDS = ("short", "long")
 HEADWEAR = ("helmet", "hood", "straw_hat", "chef_hat", "wizard_hat")
 
 
+EAR_OUT = .006         # how far an ear's points stand off the skull (share of the head's height measure)
+EAR_ROOT = .032        # the tallest an ear's root is where it joins the head (the same share); a pointed ear's tip stands above it
+
+
 class Head:
     """The head of a body: its centre, its height marks (shares of the standing height), and its triangles."""
 
@@ -41,6 +45,68 @@ class Head:
         self.cy = self.top - .065 * H
         self.Ns = G.smooth_normals(body)
 
+    def ears(self):
+        """The ears as they stand out of the skull: (a test of points for the ear itself, its root: (azimuth front, azimuth back, top,
+        bottom)). The skull's radius round the head's upright axis is taken at each height and azimuth from its surface round there,
+        the ear left out (a low share of the radii in a bin, then the median over a wide window of bins). The ear's core is what stands
+        more than `EAR_OUT` off it beside the head between the jaw and the brow; its root is the box round the core (azimuth and
+        height, a little wider), and the ear is what stands off the skull at all inside that box. Cached."""
+        if getattr(self, "_ears", None) is not None:
+            return self._ears
+        b, H = self.b, self.H
+        P = b.P[b.in_zones("head")]
+        ny, na = 40, 36
+        y0, y1 = self.top - .2 * H, self.top - .02 * H
+        lo, hi = self.top - .135 * H, self.top - .035 * H
+
+        def coords(Q):
+            yb = np.clip(((Q[:, 1] - y0) / (y1 - y0) * ny).astype(int), 0, ny - 1)
+            az = self.azimuth(Q)
+            ab = np.clip((az / 180 * na).astype(int), 0, na - 1)
+            return yb, az, ab, np.hypot(Q[:, 0], Q[:, 2] - self.cz)
+        yb, az, ab, r = coords(P)
+        sides = {}
+        for sd in (1, -1):
+            m = np.sign(P[:, 0]) == sd
+            grid = np.full((ny, na), np.nan)
+            for i in range(ny):
+                for k in range(na):
+                    sel = m & (yb == i) & (ab == k)
+                    if sel.sum():
+                        grid[i, k] = np.percentile(r[sel], 25)
+            sk = np.full_like(grid, np.nan)
+            for i in range(ny):
+                for k in range(na):
+                    w = grid[max(0, i - 4):i + 5, max(0, k - 4):k + 5]
+                    if np.isfinite(w).any():
+                        sk[i, k] = np.nanmedian(w)
+            sk = np.where(np.isfinite(sk), sk, np.nanmax(sk))
+            core = m & (P[:, 1] > lo) & (P[:, 1] < hi) & (az > 75) & (az < 145) & (r > sk[yb, ab] + EAR_OUT * H)
+            if core.sum() < 4:
+                continue
+            # (the ear is one lump: what of the core lies far from its middle is something else, a coarse triangle of the skull)
+            mid = np.array([np.median(az[core]), np.median(P[core, 1])])
+            near = core & (np.abs(az - mid[0]) < 25) & (np.abs(P[:, 1] - mid[1]) < .035 * H)
+            if near.sum() < 4:
+                continue
+            q = P[near]
+            # (its box: round all but a stray point or two)
+            box = (np.percentile(az[near], 2) - 4, np.percentile(az[near], 98) + 4, np.percentile(q[:, 1], 99) + .006 * H, np.percentile(q[:, 1], 1) - .006 * H)
+            sides[sd] = (sk, box)
+        root = tuple(np.mean([v[1][j] for v in sides.values()]) for j in range(4)) if sides else None
+
+        def test(Q, root_share=0.0):
+            # (`root_share`: the front share of the box, where the ear's bowl joins the head, counts whole, near the skull or not)
+            Q = np.asarray(Q)
+            res = np.zeros(len(Q), bool)
+            yb_, az_, ab_, r_ = coords(Q)
+            for sd, (sk, (a0, a1, t, bt)) in sides.items():
+                inside = (np.sign(Q[:, 0]) == sd) & (az_ > a0) & (az_ < a1) & (Q[:, 1] < t) & (Q[:, 1] > bt)
+                res |= inside & ((r_ > sk[yb_, ab_] + .0025 * H) | (az_ < a0 + root_share * (a1 - a0)))
+            return res
+        self._ears = (test, root)
+        return self._ears
+
     def azimuth(self, P):
         """Degrees round the head from the front (0) to the back (180)."""
         return np.degrees(np.arctan2(np.abs(P[:, 0]), P[:, 2] - self.cz))
@@ -52,12 +118,37 @@ class Head:
                      side + (back - side) * np.clip((a - .5) / .5, 0, 1) ** 1.2)
         return self.top - h * self.H
 
-    def region(self, front, side, back, where=None, cut=True, teeth=0.0):
-        """Cuts the head along a line and returns its triangles above it; `teeth`: the line in front dips in locks that deep (a fringe)."""
+    def hairline(self, front, side, back, P):
+        """A hairline that goes round the ears (`ears`): from the forehead (`front`) to the ear's root, its top in front of it (`side`
+        at most), just over the ear's root where it joins the head, down behind the root under the ear's rim, and behind it down over the scalp to
+        the nape (`back`): so the hair runs behind the ear and the ear stands out of it. Heights as `line`. Without ears: `line`."""
+        _, root = self.ears()
+        if root is None:
+            return self.line(front, side, back, P)
+        a0, a1, top, bottom = root
+        H = self.H
+        a = self.azimuth(P)
+        d_bot = (self.top - bottom) / H - .004
+        # (a pointed ear's root is no taller than a round one's: its tip stands out through the hair over it)
+        d_top = max(min(side, (self.top - top) / H + .004), d_bot - EAR_ROOT)
+        # (in front: the forehead to the ear's top; no sideburn: a strip that narrow on the head's triangles stands up in spikes)
+        fr = front + (d_top - front) * np.clip(a / a0, 0, 1) ** 1.5
+        # (over the ear's root (its front half, where the bowl joins the head): just above its top; then down behind the root to its
+        # bottom, the rim standing out over the hair there; behind the ear down to the nape)
+        am = a0 + .5 * (a1 - a0)
+        drop = np.clip((a - am) / 6, 0, 1)
+        over = d_top + (d_bot - d_top) * (3 * drop ** 2 - 2 * drop ** 3)
+        behind = d_bot + (max(back, d_bot) - d_bot) * np.clip((a - a1) / (180 - a1), 0, 1) ** .8
+        h = np.where(a <= a0, fr, np.where(a <= a1, over, behind))
+        return self.top - h * H
+
+    def region(self, front, side, back, where=None, cut=True, teeth=0.0, ears=False):
+        """Cuts the head along a line and returns its triangles above it; `teeth`: the line in front dips in locks that deep (a fringe);
+        `ears`: the line goes round the ears (`hairline`)."""
         b = self.b
 
         def f(P):
-            y = P[:, 1] - self.line(front, side, back, P)
+            y = P[:, 1] - (self.hairline if ears else self.line)(front, side, back, P)
             if teeth:
                 fr = np.clip(1 - self.azimuth(P) / 70, 0, 1)
                 saw = np.abs(((P[:, 0] / (.018 * self.H)) % 2) - 1)
@@ -146,7 +237,7 @@ def locks(head, P, n=22, twist=1.7):
     return .5 + .5 * np.cos(n * phi + twist * np.sin(3 * phi) + .8 * np.sin(5 * phi + 1.3))
 
 
-def volume(head, tris, lift, colour, dark=HAIR_DARK, subdiv=1, lock_n=22, lock_amp=.35, edge=.4, edge_w=.012, groove=.16, smooth=3):
+def volume(head, tris, lift, colour, dark=HAIR_DARK, subdiv=1, lock_n=22, lock_amp=.35, edge=.4, edge_w=.012, groove=.16, smooth=3, ears=True):
     """Hair (a beard, a cap) with body: the head's triangles `tris` (welded, subdivided `subdiv` times) lifted by `lift` (a number or a
     function of the places) in locks (`lock_n` round the head, ridges `lock_amp` of the lift higher than the partings, the partings in the
     dark shade), thinning toward its edge (to `edge` of the lift within `edge_w` of the height), smoothed `smooth` times, a rim down to the skin on its
@@ -168,9 +259,10 @@ def volume(head, tris, lift, colour, dark=HAIR_DARK, subdiv=1, lock_n=22, lock_a
     # (a coarse head (the gnome woman's) is subdivided once more, so the locks have room)
     edge_len = np.linalg.norm(base[T[:, 0]] - base[T[:, 1]], axis=1).mean()
     base, T, Wf, N = subdivided(base, T, Wf, head.Ns[used], subdiv + (edge_len > .011 * H))
-    if getattr(b, "ear_test", None) is not None:
-        # (the ears stand out through it: left out after subdividing, so the hole round each is fine, not jagged)
-        ear = b.ear_test(base)
+    if ears:
+        # (the ears stand out of it from their root: what stands off the skull there is left out after subdividing, so the hole is
+        # the ear's own outline, not a patch round it)
+        ear = head.ears()[0](base)
         T = T[ear[T].sum(1) < 1]
         used2 = np.unique(T)
         idx2 = -np.ones(len(base), int)
@@ -327,6 +419,7 @@ HAIR_LIFT = .012        # scalp hair's thickness (share of the head's height mea
 HAIR_CROWN = .009
 HANG_LOCKS = 9          # locks across long hair's back
 HANG_ROOM = .016        # how far it stands off the head and the back (share of the head's height measure)
+HANG_CHAINS = 5         # sway chains across long hair's back
 
 
 def hair(head, style, female):
@@ -339,8 +432,8 @@ def hair(head, style, female):
         pieces.append(volume(head, tris, lambda P: .006 * H + .03 * H * np.clip(1 - np.abs(P[:, 0]) / (.016 * H), 0, 1) ** .7
                              * np.clip((P[:, 1] - (head.top - .1 * H)) / (.04 * H), 0, 1), HAIR, lock_n=40, lock_amp=.3, edge=.6))
         return pieces
-    # (the hairline: at the forehead in front, a fringe of locks over it, down to the ears' tops at the sides, to the nape behind)
-    tris = head.region(.036 if not female else .038, .072, .118, teeth=.012 if style != "short" else .008)
+    # (the hairline: at the forehead in front, a fringe of locks over it, round each ear where it joins the head, behind it to the nape)
+    tris = head.region(.036 if not female else .038, .072, .122, teeth=.012 if style != "short" else .008, ears=True)
     lift = crown_lift(head, HAIR_LIFT * H * (.8 if style == "short" else 1.05), HAIR_CROWN * H * (.8 if style == "short" else 1))
     pieces.append(volume(head, tris, lift, HAIR, subdiv=1, lock_n=26 if style == "short" else 22, lock_amp=.75, groove=-1))
     b = head.b
@@ -364,9 +457,16 @@ def hair(head, style, female):
         push = np.convolve(np.r_[push[0], push, push[-1]], [.25, .5, .25], "valid")
         for k, q in enumerate(pts):
             q[2] -= push[k]
-        pieces.append(tube(pts, rad, b, HAIR, n=14, ridges=7))
+        tail = tube(pts, rad, b, HAIR, n=14, ridges=7)
+        # (one sway chain along it from its second ring, where it leaves the tie, to its end: `HEAD_SWAY`)
+        idx = hang_chains(head, [list(pts[1:])], "Tail")
+        ring = np.r_[np.repeat(np.arange(len(pts)), 14), len(pts) - 1][:len(tail[0])]
+        J, W = hang_weights(head, idx, ring - 1.0, np.zeros(len(tail[0])), len(tail[0]))
+        pieces.append((tail[0], tail[1], J, W, tail[4]))
         # (tied at its root)
-        pieces.append(tube([pts[0] + np.array([0, .004 * H, .006 * H]), pts[0] + np.array([0, -.006 * H, -.004 * H])], rad[0] * 1.08, b, F.rgb(F.LEATHER_DARK), n=14))
+        tie = tube([pts[0] + np.array([0, .004 * H, .006 * H]), pts[0] + np.array([0, -.006 * H, -.004 * H])], rad[0] * 1.08, b, F.rgb(F.LEATHER_DARK), n=14)
+        J1, W1 = head_bone(b)
+        pieces.append((tie[0], tie[1], np.repeat(J1[None], len(tie[0]), 0), np.repeat(W1[None], len(tie[0]), 0), tie[4]))
     elif style == "bun":
         c = np.array([0, head.top - .045 * H, back_z - .016 * H])
         pieces.append(ball(c, .032 * H, b, HAIR))
@@ -435,114 +535,285 @@ def hanging_hair(head, back, y_top, y_end):
             T2.append(np.array([[a_, b_, b_ + n], [a_, b_ + n, a_ + n], [a_, b_ + n, b_], [a_, a_ + n, b_ + n]]))
     T2 = np.vstack(T2)
     P = np.r_[Pout, Pin]
-    # (the head's bone down to below the skull, then more and more the neck's and the chest's)
-    share = np.clip((Y.reshape(-1) - (head.top - .16 * H)) / (.08 * H), 0, 1)
-    J, W = nearest_weights(b, P, head_share=np.r_[share, share] * .9 + .1 * (np.r_[share, share] > .99))
+    # (the head's bone down to below the skull, then HANG_CHAINS sway chains across fastened there, four bones each: `HEAD_SWAY`)
+    a0 = float(np.argmax(ys <= head.top - .15 * H))
+    nb = 4
+    seg = (rows - 1 - a0) / nb
+    cc = np.linspace(2, cols - 3, HANG_CHAINS)
+    heads = []
+    for c in cc:
+        k0 = int(np.floor(c))
+        g = c - k0
+        col = X[:, k0] * (1 - g) + X[:, min(k0 + 1, cols - 1)] * g
+        heads.append([col[int(np.floor(a))] + (col[min(int(np.floor(a)) + 1, rows - 1)] - col[int(np.floor(a))]) * (a - np.floor(a))
+                      for a in a0 + seg * np.arange(nb + 1)])
+    idx = hang_chains(head, heads, "Hair")
+    r_, c_ = np.divmod(np.arange(n), cols)
+    J, W = hang_weights(head, idx, np.r_[(r_ - a0) / seg, (r_ - a0) / seg], np.interp(np.r_[c_, c_], cc, np.arange(len(cc))), len(P))
     part = (lk < -.75)[None].repeat(rows, 0).reshape(-1)
     cols_ = [HAIR_DARK if part[t % n].mean() > .5 and t.max() < n else HAIR for t in T2]
     return P, T2, J, W, np.array(cols_, dtype=object)
 
 
+# Long beards, long hair and the ponytail hang on sway chains (the engine's `ModelDef::sway`, as the cloak does) fastened to the head's
+# bone: their roots move with the head, the rest falls by gravity, keeps its shape as stiffly as hair does (a beard more than long hair)
+# and lies on the chest, the shoulders and the back (the colliders) instead of passing through them. Short hair and short beards stay on
+# the head alone.
+HEAD_SWAY = dict(
+    beard=dict(stiffness=.45, damping=.92, gravity=1.0, radius=.006, across=.8),
+    hair=dict(stiffness=.3, damping=.9, gravity=1.0, radius=.008, across=.7),
+    ponytail=dict(stiffness=.25, damping=.9, gravity=1.0, radius=.008, across=0.0),
+)
+
+
+def hang_chains(head, heads, prefix):
+    """Sway chains `heads` (each its points from the fastening down to the tip) hung from the head's bone: kept on `head` (its bones and
+    each chain's joint indices) for the piece's file. Returns the joint indices."""
+    bones, idx = G.chain_bones(head.b, heads, prefix, "Head")
+    head.sway_bones = getattr(head, "sway_bones", []) + bones
+    return idx
+
+
+def hang_weights(head, idx, sdown, across, n_points):
+    """Weights of a hanging piece's points: `sdown` bones down its chains from their fastening (above it: the head's bone alone, eased
+    over the first half bone), `across` chains across (0 the first). Returns (joints, weights)."""
+    b = head.b
+    n_all = len(b.jnames) + len(head.sway_bones)
+    rows = G.chain_rows(n_all, np.clip(sdown, 0, None), across, idx, False)
+    on_head = np.clip(-np.asarray(sdown, float) * 2 + 1, 0, 1)
+    rows *= (1 - on_head)[:, None]
+    rows[:, b.jnames.index("Head")] += on_head
+    return G.top4(rows)
+
+
+def head_colliders(head, front):
+    """What a hanging piece lies on: the torso (as deep as the clothes in front of it, `front`, or behind it), the neck, the shoulders.
+    In parts of the standing height (the engine's `SwayCollider`)."""
+    b = head.b
+    Hs = b.height()
+    n, h = b.joint("neck"), b.joint("Head")
+    cl = G.dressed_points(head.src, head.female, "clothes", cloth=True)
+    hips = b.joint("Hips")
+    ab = n - hips
+    t = np.clip(((cl - hips) @ ab) / (ab @ ab), 0, 1)
+    line = hips + t[:, None] * ab
+    d = np.linalg.norm(cl - line, axis=1)
+    mid = (np.abs(cl[:, 0]) < .04 * Hs) & (t > .55) & ((cl[:, 2] > line[:, 2]) if front else (cl[:, 2] < line[:, 2]))
+    torso = np.percentile(d[mid], 90) if mid.sum() > 8 else .07 * Hs
+    S = b.P[b.in_zones("head", "chest")]
+    ab2 = h - n
+    t2 = ((S - n) @ ab2) / (ab2 @ ab2)
+    sel = (t2 > .35) & (t2 < .8)
+    # (the neck's own skin: behind the jaw's line, not the jaw)
+    sel &= S[:, 2] < n[2] + .01 * Hs
+    neck = np.percentile(np.linalg.norm(S[sel] - (n + t2[sel, None] * ab2), axis=1), 40) if sel.sum() > 8 else .03 * Hs
+    out = [dict(bone="Hips", to="neck", radius=round(float(torso / Hs), 4)), dict(bone="neck", to="Head", radius=round(float(neck / Hs), 4))]
+    # (the shoulders: what is worn over them, from the neck's side to the arm's root)
+    top = cl[(cl[:, 1] > b.joint("LeftArm")[1] - .04 * Hs) & (cl[:, 1] < n[1] + .02 * Hs)]
+    out += G.colliders(b, top, [("LeftShoulder", "LeftArm"), ("RightShoulder", "RightArm")], pct=80)
+    return out
+
+
 BEARD_LONG = dict(dwarf=.22)   # a long beard's length by race (share of the height), others BEARD_LONG_DEFAULT
 BEARD_LONG_DEFAULT = .12
+BEARD_SHORT = .035      # how far a short beard hangs below the jaw at the chin (share of the head's height measure)
+BEARD_LOCKS = 11        # locks across what hangs below the jaw
+
+
+def face_part(b, tris, seed):
+    """The triangles of `tris` joined to triangle `seed` through shared corners (welded): the face, without what a cut left apart (the
+    throat under the jaw)."""
+    T = b.weld[b.T]
+    idx = np.where(tris)[0]
+    parent = {}
+
+    def find(x):
+        while parent.get(x, x) != x:
+            parent[x] = parent.get(parent[x], parent[x])
+            x = parent[x]
+        return x
+    for t in idx:
+        a, c, d = (int(v) for v in T[t])
+        for u in (c, d):
+            ra, ru = find(a), find(u)
+            if ra != ru:
+                parent[ru] = ra
+    root = find(int(T[seed, 0]))
+    keep = np.zeros_like(tris)
+    keep[idx] = [find(int(T[t, 0])) == root for t in idx]
+    return keep
+
+
+def jaw_line(head, nose):
+    """The jaw's edge as a height round the head: under the chin in front (the lowest of the chin's front), rising to its angle a little
+    under the ear's bottom (`Head.ears`; without ears well under the nose) at the ear's root. What is below it is the jaw's underside, the throat
+    and the neck. Returns a function of points."""
+    b, H = head.b, head.H
+    S = b.P[b.in_zones("head")]
+    mid = S[(np.abs(S[:, 0]) < .01 * H) & (S[:, 1] < nose[1] - .03 * H) & (S[:, 1] > nose[1] - .1 * H)]
+    chin = mid[np.argmax(mid[:, 2])]
+    under = mid[mid[:, 2] > chin[2] - .02 * H]
+    y0 = under[:, 1].min() + .002 * H
+    _, root = head.ears()
+    # (the jaw's angle is a little under the ear's bottom)
+    a0, y1 = (root[0], root[3] - .02 * H) if root is not None else (95.0, nose[1] - .05 * H)
+    return lambda P: y0 + (y1 - y0) * np.clip(head.azimuth(P) / a0, 0, 1) ** 2
 
 
 def beard(head, kind):
+    """A beard: hair on the face only (the cheeks below the cheekbones, the jaw, the chin, round the mouth: never under the jaw, the throat
+    or the neck, which stay bare), and a body of hair hanging from the jaw's edge down and a little forward (`beard_hang`): short, or for a
+    long beard wide at the jaw and tapering to a point over the chest. All on the head's bone (the long one's lower part more and more on
+    the chest's middle), so it moves with the face, not the neck."""
     H = head.H
     b = head.b
     Hb = b.height()
     nose = b.P[b.in_zones("head")][np.argmax(b.P[b.in_zones("head"), 2])]
-    # (below the cheekbones, in front of the ears, round the mouth; the jaw's underside down to the throat)
+    # (below the cheekbones, in front of the ears, round the mouth)
     y_cheek = nose[1] - .004 * H
     f = lambda P: (y_cheek - .02 * H * np.clip((np.abs(P[:, 0]) - .02 * H) / (.02 * H), 0, 1)) - P[:, 1]  # noqa: E731
     front = lambda P: P[:, 2] - (head.cz - .012 * H)  # noqa: E731
+    jaw = jaw_line(head, nose)
+    under = lambda P: P[:, 1] - jaw(P)  # noqa: E731
     b.cut(f, b.in_zones("head"))
     b.cut(front, b.in_zones("head"))
+    b.cut(under, b.in_zones("head"))
     head.Ns = G.smooth_normals(b)
     C = b.P[b.T].mean(1)
     z = b.tri_zone()
-    tris = (z == mb.ZONES.index("head")) & (f(C) > 0) & (front(C) > 0) & (C[:, 1] > nose[1] - .06 * H)
+    tris = (z == mb.ZONES.index("head")) & (f(C) > 0) & (front(C) > 0) & (C[:, 1] > nose[1] - .08 * H)
+    # (not below the jaw's edge (its underside, the throat, the neck); the face is what stays joined to the chin)
+    tris &= under(C) > 0
+    seed = np.where(tris)[0][np.argmin(np.linalg.norm(C[tris] - (nose + np.array([0, -.035 * H, -.01 * H])), axis=1))]
+    tris = face_part(b, tris, seed)
     # (the mouth left bare)
     mouth = (np.abs(C[:, 0]) < .014 * H) & (np.abs(C[:, 1] - (nose[1] - .024 * H)) < .006 * H) & (C[:, 2] > nose[2] - .03 * H)
     tris &= ~mouth
-    # (thick on the chin and the jaw, thinner up the cheeks and the sideburns)
+
+    # (thick on the chin and the jaw, thinner up the cheeks)
     def lift(P):
         t = np.clip((nose[1] - .025 * H - P[:, 1]) / (.04 * H), 0, 1)
-        return .006 * H + (.02 if kind == "long" else .015) * H * t
-    pieces = [volume(head, tris, lift, HAIR, subdiv=1, lock_n=34, lock_amp=.5, edge=.5, edge_w=.008)]
-    if kind == "long":
-        pieces.append(long_beard(head, nose, BEARD_LONG.get(getattr(head, "race", ""), BEARD_LONG_DEFAULT) * Hb))
-    return pieces
+        return .006 * H + (.016 if kind == "long" else .013) * H * t
+    face = volume(head, tris, lift, HAIR, subdiv=1, lock_n=34, lock_amp=.5, edge=.35, edge_w=.008, ears=False)
+    J, W = head_bone(b)
+    face = (face[0], face[1], np.repeat(J[None], len(face[0]), 0), np.repeat(W[None], len(face[0]), 0), face[4])
+    length = BEARD_LONG.get(getattr(head, "race", ""), BEARD_LONG_DEFAULT) * Hb if kind == "long" else BEARD_SHORT * H
+    return [face, beard_hang(head, tris, lift, nose, length, kind == "long")]
 
 
-def long_beard(head, nose, length):
-    """A long beard's body: from under the chin down over the chest, wide and deep at the chin and narrowing to a point, its section
-    rippled in locks; it hangs in front of the widest chest an outfit has (`HAIR_CLEARS`' fronts)."""
+def beard_hang(head, tris, lift, nose, length, long):
+    """What of a beard hangs below the jaw: a mass of hair from the jaw's edge (the face part's lowest edge, round from cheek to cheek,
+    tucked under the face part's hair), falling `length` at the chin and less toward the cheeks, a little forward, rippled in BEARD_LOCKS
+    locks that end in points. A long one narrows toward its end and lies in front of the widest chest an outfit has (`HAIR_CLEARS`)."""
     b = head.b
     H = head.H
-    front = np.vstack([G.dressed_points(head.src, head.female, st, cloth=True) for st in G.HAIR_CLEARS])
-    front = front[np.abs(front[:, 0]) < .03 * H]
-    y0 = nose[1] - .055 * H
-    z0 = nose[2] - .035 * H
-    n = 9
-    ys = y0 - np.linspace(0, 1, n) ** 1.1 * length
-    pts, w, d = [], [], []
-    z_prev = z0
-    for k, y in enumerate(ys):
-        t = k / (n - 1)
-        dk = (.028 - .014 * t) * H
-        near = front[np.abs(front[:, 1] - y) < .015 * H]
-        z = z0 - .006 * H * t
-        if len(near):
-            z = max(z, near[:, 2].max() + dk / 2 + .002 * H)
-        z = max(z, z_prev - .01 * H)
-        z_prev = z
-        pts.append([0, y, z])
-        w.append((.075 - .05 * t ** .9) * H)
-        d.append(dk)
-    pts = np.array(pts)
-    # (rings: ellipses rippled in locks, the last a point)
-    m = 20
-    P = []
-    for k, (p, ww, dd) in enumerate(zip(pts, w, d)):
-        for a in np.arange(m) * 2 * np.pi / m:
-            rip = 1 + .1 * np.cos(7 * a + k * .6)
-            P.append(p + np.array([np.cos(a) * ww / 2 * rip, 0, np.sin(a) * dd / 2 * rip]))
-    P = np.array(P)
+    V = np.unique(b.T[tris])
+    Pv = b.P[V]
+    sa = np.sign(Pv[:, 0]) * head.azimuth(Pv)
+    # (the jaw's edge: the lowest of the face part in each slice round the head, eased along)
+    amax = min(np.percentile(np.abs(sa), 92), 100)
+    cols = 25
+    u = np.linspace(-1, 1, cols)
+    jaw = np.zeros((cols, 3))
+    for k, uu in enumerate(u):
+        a = uu * amax
+        sel = np.abs(sa - a) < 6
+        if sel.sum() == 0:
+            sel = np.argsort(np.abs(sa - a))[:3]
+        q = Pv[sel]
+        jaw[k] = q[np.argmin(q[:, 1])]
+    for _ in range(3):
+        jaw[1:-1] = .25 * jaw[:-2] + .5 * jaw[1:-1] + .25 * jaw[2:]
+    # (outward round the head at each column, level)
+    out = jaw - np.array([0, 0, head.cz])
+    out[:, 1] = 0
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-9)
+    Lj = lift(jaw)
+    rows = 14 if long else 6
+    t = np.linspace(0, 1, rows)
+    # (longest at the chin, toward the cheeks a little of it; its ends in points of different lengths)
+    fall = length * ((.25 if long else .3) + (.75 if long else .7) * np.cos(np.abs(u) * np.pi / 2) ** (1.0 if long else .9))
+    # (to nothing at the jaw's angle, so no flap stands there)
+    ends = 1 - np.abs(u) ** 5
+    fall = fall * ends
+    tooth = (.5 + .5 * np.cos(BEARD_LOCKS * np.pi * (u + 1))) * (.03 if long else .01) * H
+    X = np.zeros((rows, cols, 3))
+    thick = np.zeros((rows, cols))
+    for i, tt in enumerate(t):
+        # (from a little above the jaw's edge, under the face part's hair)
+        drop = -.006 * H + tt ** 1.1 * fall + tooth * tt ** 2
+        narrow = 1 - (.75 if long else .2) * tt ** .8
+        p = jaw.copy()
+        p[:, 0] *= narrow
+        p[:, 1] -= drop
+        # (its ends sink into the skin at the jaw's angle, under the face part's hair)
+        p += out * (Lj * (.85 + .3 * tt) * ends - .004 * H * (1 - ends))[:, None]
+        # (a little forward as it falls)
+        p[:, 2] += (.012 if long else .006) * H * tt
+        X[i] = p
+        thick[i] = (Lj * .9 + (.012 if long else .005) * H * (1 - abs(u)) ** .5) * (1 - .5 * tt) * (.3 + .7 * ends)
+    if long:
+        # (in front of the widest chest: each row moved forward as far as its deepest point needs, never back again)
+        front = np.vstack([G.dressed_points(head.src, head.female, st, cloth=True) for st in G.HAIR_CLEARS])
+        # (the chest's, from the neck's root down: a collar or gorget round the neck lies behind the jaw, under the face part)
+        front = front[front[:, 1] < b.joint("neck")[1]]
+        need = 0.0
+        for i in range(rows):
+            y = X[i, :, 1].mean()
+            near = front[(np.abs(front[:, 1] - y) < .015 * H) & (np.abs(front[:, 0]) < .03 * H)]
+            if len(near):
+                inner_z = X[i, cols // 2, 2] - thick[i, cols // 2]
+                need = max(need, near[:, 2].max() + .004 * H - inner_z)
+            X[i, :, 2] += need
+    # (locks: rippled across, deeper downward)
+    lk = np.cos(BEARD_LOCKS * np.pi * (u + 1))
+    X += out[None] * (.004 * H * (.3 + t[:, None]) * lk[None])[..., None]
+    # (its back: toward the neck, so it is a body of hair, not a sheet)
+    back = X - out[None] * thick[..., None]
+    back[0] = X[0] - out * (Lj * 1.2)[:, None]
+    Pout = X.reshape(-1, 3)
+    Pin = back.reshape(-1, 3)
+    n = len(Pout)
     T = []
-    for i in range(n - 1):
-        for k in range(m):
-            a, c = i * m + k, i * m + (k + 1) % m
-            T += [[a, a + m, c], [c, a + m, c + m]]
-    tip = len(P)
-    P = np.r_[P, [pts[-1] + np.array([0, -.02 * H, -.004 * H])]]
-    last = (n - 1) * m
-    T += [[last + k, tip, last + (k + 1) % m] for k in range(m)]
+    for i in range(rows - 1):
+        for k in range(cols - 1):
+            a, c = i * cols + k, i * cols + k + 1
+            T += [[a, a + cols, c], [c, a + cols, c + cols]]
     T = np.array(T)
-    N = mb.vertex_normals(P, T)
-    cen = np.r_[np.repeat(pts, m, 0), pts[-1:]]
-    if ((P - cen) * N).sum() < 0:
+    N = mb.vertex_normals(Pout, T)
+    if (N * np.repeat(out[None], rows, 0).reshape(-1, 3)).sum() < 0:
         T = T[:, [0, 2, 1]]
-    # (its lock partings in the dark shade)
-    ang = np.arctan2(P[:, 2] - cen[:, 2], P[:, 0] - cen[:, 0])
-    dark = (np.cos(7 * ang) < -.6)[T].mean(1) > .5
-    # (the head's bone at the chin, more and more the chest's skin right behind it: the middle of the chest, whose own weights the body
-    # moves by (the nearest skin anywhere carries the arms' bones, which swing it aside))
-    share = np.r_[np.repeat(np.linspace(.85, 0, n) ** 1.5, m), 0.]
-    mid = np.where(b.in_zones("chest", "head") & (np.abs(b.P[:, 0]) < .025 * H) & (b.P[:, 2] > b.joint("neck")[2]))[0]
-    hj = b.jnames.index("Head")
-    Wf = np.zeros((len(P), len(b.jnames)))
-    for i, p in enumerate(P):
-        o = mid[np.argsort(np.abs(b.P[mid, 1] - p[1]))[:6]]
-        for v in o:
-            for c in range(4):
-                Wf[i, b.J[v, c]] += b.W[v, c] / len(o)
-        Wf[i] *= 1 - share[i]
-        Wf[i, hj] += share[i]
-    J = np.argsort(-Wf, 1)[:, :4]
-    W = np.take_along_axis(Wf, J, 1)
-    W = W / W.sum(1, keepdims=True)
-    return P, T, J, W, np.array([HAIR_DARK if dk else HAIR for dk in dark], dtype=object)
+    T2 = [T, T[:, [0, 2, 1]] + n]
+    lines = [[i * cols for i in range(rows)], [i * cols + cols - 1 for i in range(rows)], [(rows - 1) * cols + k for k in range(cols)], list(range(cols))]
+    for ln in lines:
+        for a_, b_ in zip(ln[:-1], ln[1:]):
+            T2.append(np.array([[a_, b_, b_ + n], [a_, b_ + n, a_ + n], [a_, b_ + n, b_], [a_, a_ + n, b_ + n]]))
+    T2 = np.vstack(T2)
+    P = np.r_[Pout, Pin]
+    if long:
+        # (three sway chains across, fastened under the jaw (the second row), three bones each down to its end: `HEAD_SWAY`)
+        cc = np.array([cols * .25, (cols - 1) / 2, cols * .75 - 1])
+        a0, nb = 1.0, 3
+        seg = (rows - 1 - a0) / nb
+        heads = []
+        for c in cc:
+            k0 = int(np.floor(c))
+            g = c - k0
+            col = X[:, k0] * (1 - g) + X[:, min(k0 + 1, cols - 1)] * g
+            heads.append([col[int(np.floor(a))] + (col[min(int(np.floor(a)) + 1, rows - 1)] - col[int(np.floor(a))]) * (a - np.floor(a))
+                          for a in a0 + seg * np.arange(nb + 1)])
+        idx = hang_chains(head, heads, "Beard")
+        r_, c_ = np.divmod(np.arange(n), cols)
+        sdown = np.r_[(r_ - a0) / seg, (r_ - a0) / seg]
+        q = np.interp(np.r_[c_, c_], cc, np.arange(len(cc)))
+        J, W = hang_weights(head, idx, sdown, q, len(P))
+    else:
+        # (a short beard is the head's alone)
+        J, W = head_bone(b)
+        J, W = np.repeat(J[None], len(P), 0), np.repeat(W[None], len(P), 0)
+    part = (lk < -.7)[None].repeat(rows, 0).reshape(-1)
+    cols_ = [HAIR_DARK if t_.max() < n and part[t_].mean() > .5 else HAIR for t_ in T2]
+    return P, T2, J, W, np.array(cols_, dtype=object)
 
 
 # The hood: one piece of cloth from the crown over the head (roomy, the ears inside it) and down round the neck onto the shoulders, where its
@@ -829,11 +1100,15 @@ def build_all(bid, body, out):
         N = mb.vertex_normals(P, T)
         cols = list(dict.fromkeys(tuple(c) for c in C))
         prim = np.array([cols.index(tuple(c)) for c in C])
-        n = mb.write_piece(f"{out}/models/{name}.glb", head.b, name, P, N, T, J, W, colours=cols, prim_of=prim)
-        print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB", flush=True)
+        bones = getattr(head, "sway_bones", [])
+        n = mb.write_piece(f"{out}/models/{name}.glb", head.b, name, P, N, T, J, W, colours=cols, prim_of=prim, bones=bones)
+        print(f"  models/{name}.glb: {len(T)} triangles, {n // 1024} KB" + (f", {len(bones)} sway bones" if bones else ""), flush=True)
         label = {"hair": f"{style.capitalize()} hair", "beard": f"{style.capitalize()} beard"}.get(slot, style.replace("_", " ").capitalize())
         d = dict(id=name, name=f"{label} ({spec['name'].lower()})", file=f"models/{name}.glb", height=spec["height"],
                  part=dict(slot=slot, style=style if slot == "headwear" else f"{slot}_{style}", **({} if slot == "headwear" else {"offer": True})))
+        if bones:
+            kind = "beard" if slot == "beard" else "ponytail" if style == "ponytail" else "hair"
+            d["sway"] = dict(HEAD_SWAY[kind], colliders=head_colliders(head, front=slot == "beard"))
         if slot in ("hair", "beard"):
             d["features"] = [dict(name="hair", shades=[list(HAIR), list(HAIR_DARK)], colors=[list(x) for x in G.HAIRS])]
         else:

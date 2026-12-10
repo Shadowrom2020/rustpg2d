@@ -262,7 +262,11 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   the hem, with a few vertical folds. The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
   `hang_weights` at the armpits; the rings below hang on the sway chains. From behind it is narrow at the neck and widens over the
   shoulders. Its colour is the feature `cloak`, which the hood shares; the yoke's rows (`garments._YOKE`) are where the hood's cowl lies.
-- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples). Hair and beards
+  Behind the neck the yoke is draped after every smoothing step (`yoke_drape`): the neckline's back raised to the rows below, each row
+  no narrower and lower than the one above, at its laid angle, so the nape lies flat on the upper back without creases.
+- **Hair, beards, headwear** (`headpieces.py`): fitted to that head by hairlines cut into its surface (no bare temples). Round the ear the
+  hairline (`Head.hairline`) runs down in front of the ear to its root (`Head.ears`: where the ear joins the head, found on the mesh),
+  over the root and on behind the ear down to the nape; the ear's own triangles are left out, so hair never wraps the ear. Hair and beards
   have *volume* (`volume`): the head's triangles under them, subdivided (twice on a coarse head), lifted into a thick shell (thicker on the
   crown, thinning toward its edge), smoothed so a blocky skull's corners round off, then rippled in locks running from the crown
   (`locks`), with a rim down to the skin; a fringe of locks over the forehead (`Head.region`'s `teeth`). Long hair adds a hanging mass
@@ -270,9 +274,14 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   thinner at its sides and end, rippled in `HANG_LOCKS` locks that end in points of different lengths; it lies over the widest back of all
   outfits (`garments.widest_back`: the backs of `HAIR_CLEARS`, the plate's backplate and gorget, the mail, the leather, the robe; the
   pauldrons beside it are left out, they would spread the hair into a cape). The ponytail is a tube of rippled locks with a leather tie,
-  pushed out of the back. A long beard is a body of hair of its own (`long_beard`): rings of rippled locks from under the chin down over
-  the chest (`BEARD_LONG`: a dwarf's reaches the belt), wide and deep at the chin and narrowing to a point, in front of the widest chest an
-  outfit has, weighted from the head bone at the chin to the chest's middle below. Headwear: the helmet is a cap with a rim and a nose
+  pushed out of the back. A beard grows on the face only (`beard`): the skin above the jaw's line (`jaw_line`: the chin's bottom rising
+  to the ear's root) and in front, the cheeks, jawline, chin and upper lip (`face_part`), thickened and weighted to the head bone; from
+  its lowest edge a mass hangs (`beard_hang`), down and a little forward, in `BEARD_LOCKS` locks ending in points: a short beard's a
+  little, a long one's to `BEARD_LONG` (a dwarf's to the belt), wide at the jaw and tapering, in front of the widest chest an outfit has.
+  Nothing roots on the neck or moves with it. Long beards, long hair and the ponytail hang on sway chains of their own (`hang_chains`,
+  `hang_weights`: three across a beard, `HANG_CHAINS` across long hair, one along the ponytail, their root rows on the head bone) with
+  `HEAD_SWAY`'s stiffness and colliders on the torso, neck and shoulders (`head_colliders`, measured on the body and its outfits), so
+  they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the helmet is a cap with a rim and a nose
   guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The hood
   (`hood`) is one piece with the cloak: from the crown round the head (roomy, the ears inside it, the face open) down round the neck,
   its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.

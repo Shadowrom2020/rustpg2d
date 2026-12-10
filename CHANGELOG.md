@@ -30,6 +30,11 @@ own, both are released as 0.40.0.
   stops, come round late when it turns, fall with gravity and stay out of the body's colliders (rods on named bones and the
   ground). Stiffness, damping, gravity, the cloth's thickness, how chains side by side hold together and the colliders are
   the model's numbers. Pictures of a pose show the cloth settled; nothing of it is saved.
+- **Gathering plays a stroke:** each gathering hit turns the hero to the prop and plays its model's `mine` clip for a pick's
+  tool kind (`pickaxe`, `pick`, a kind named for mining) or its `chop` clip for an axe's (`axe`, `hatchet`, one named for
+  chopping or felling), once from its start, with the tool in hand; walking off ends it. A model without the clip, another
+  kind or bare hands play nothing of their own. `status`: `gather=` shows `stroke:chop` / `stroke:mine` while it plays,
+  `anims=` `player:chop`.
 
 ### Human figures from base meshes
 - **The human man and woman are new**: the user's own base meshes (painted, rigged, twenty clips of their own) replace the
@@ -100,6 +105,19 @@ own, both are released as 0.40.0.
 - **Every body sleeps in the bed** with a `sleep` clip of its own (the lie-down's end, on the mattress), its head on the pillow.
 - **Miners stand at the rock:** the ore veins (copper, iron, silver, gem, coal) have a work spot in front of them, as the
   anvil has.
+
+### Sixth pass on the figures
+- **Hair ends at the ears:** on every body the hairline runs down in front of the ear to where it joins the head, over its
+  root and on behind it to the nape; the ear itself stays free (found on each head's mesh), long hair falls behind it, and
+  pointed ears come out of the hair only from their root.
+- **Beards grow on the face:** a beard covers the cheeks, the jawline, the chin and the upper lip and hangs down and a
+  little forward from the jaw; the neck stays bare (nothing grows on it or moves with it). A long beard is wide at the jaw
+  and tapers to its end; the dwarf's is no longer a rope.
+- **Long beards, long hair and the ponytail hang and swing:** they hang on sway chains (a long beard on three chains from
+  the jaw, long hair on five from the back of the head, the ponytail on one) and fall with gravity, lie on the chest and the
+  back (kept out of the chest, neck, shoulders and back), swing a little when the head turns or the figure walks and settle
+  when it stops; stiffer than cloth, so they keep their shape. Short hair and short beards stay on the head.
+- **The cloak's nape is plain:** without the hood its neckline lies flat on the upper back, a clean edge without creases.
 
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away

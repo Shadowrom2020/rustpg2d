@@ -1092,9 +1092,18 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   clip (the lie-down's end on a mattress) and the engine turns and moves a sleeper so its head lies on the pillow
   (approved); the ore veins have a work spot. Pictures: `target/figures/races.html#pass5`.
 
+  **Sixth pass (2026-12-10), after the user's look:** "many hair styles look odd because there is no hair behind the ears";
+  "Beards grow on the face and they hang down from the face, beards don't stick to the neck"; the cloak without the hood
+  has "strange creases near the back of the neck"; "mining and chopping should get an animation"; long beards "look somehow
+  wrong": beards as hair with a simple physics simulation, as the cloaks and skirts have. The hairline runs to the ear's root
+  and on behind the ear (the root found on the mesh); beards grow from the face above the jaw's line only and hang from it;
+  long beards, long hair and the ponytail hang on sway chains (no engine change: chains anchored on the head bone, colliders
+  on torso, neck and shoulders); the cloak's nape is draped flat; gathering plays the model's `mine` / `chop` clip by the
+  tool kind (approved engine change, `runtime/gather.rs`). Pictures: `target/figures/races.html#pass6`.
+
   **What remains.** Half-orc, tiefling and dragonborn wait for the user's meshes. A seated figure's cloak still reaches the
-  floor behind the seat (a chair is no sway collider); the skirt's hem in a stride and the robe's lap as before. The player
-  gathering with E plays no animation (an engine proposal: play the model's `mine` / `chop` clip by the gathering's tool).
+  floor behind the seat (a chair is no sway collider); the skirt's hem in a stride and the robe's lap as before. The `chop`
+  clip is the sword's slash (the body turns with it): a chop of its own, two-handed at the trunk, would read better.
 
 - [x] The harbour becomes a port town, with a ship to board — `feature/port-town`
 

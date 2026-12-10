@@ -60275,6 +60275,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0855,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0331,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0723,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0744,
+                ),
+            ],
+        )),
     ),
     (
         id: "human_m_hair_ponytail",
@@ -60345,6 +60374,35 @@
                 "wizard",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0855,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0331,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0723,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0744,
+                ),
+            ],
         )),
     ),
     (
@@ -60629,6 +60687,35 @@
                 "wizard",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0937,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0356,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0723,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0744,
+                ),
+            ],
         )),
     ),
     (
@@ -62033,6 +62120,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0732,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.033,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0605,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0594,
+                ),
+            ],
+        )),
     ),
     (
         id: "human_f_hair_ponytail",
@@ -62089,6 +62205,35 @@
                 "wizard_f",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0732,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.033,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0605,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0594,
+                ),
+            ],
         )),
     ),
     (
@@ -63369,6 +63514,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.1078,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0754,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.1002,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0995,
+                ),
+            ],
+        )),
     ),
     (
         id: "dwarf_m_hair_ponytail",
@@ -63408,6 +63582,35 @@
                 "dwarf_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.1078,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0754,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.1002,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0995,
+                ),
+            ],
         )),
     ),
     (
@@ -63568,6 +63771,35 @@
                 "dwarf_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.1175,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0754,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.1002,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0995,
+                ),
+            ],
         )),
     ),
     (
@@ -64532,6 +64764,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0712,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0441,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0806,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0866,
+                ),
+            ],
+        )),
     ),
     (
         id: "dwarf_f_hair_ponytail",
@@ -64569,6 +64830,35 @@
                 "dwarf_f_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0712,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0441,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0806,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0866,
+                ),
+            ],
         )),
     ),
     (
@@ -64721,6 +65011,35 @@
                 "dwarf_f_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.1299,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0441,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0806,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0866,
+                ),
+            ],
         )),
     ),
     (
@@ -65610,6 +65929,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0673,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.026,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0678,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0635,
+                ),
+            ],
+        )),
     ),
     (
         id: "elf_m_hair_ponytail",
@@ -65648,6 +65996,35 @@
                 "elf_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0673,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.026,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0678,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0635,
+                ),
+            ],
         )),
     ),
     (
@@ -65804,6 +66181,35 @@
                 "elf_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.1057,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0265,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0678,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0635,
+                ),
+            ],
         )),
     ),
     (
@@ -66793,6 +67199,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0605,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0232,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0537,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0538,
+                ),
+            ],
+        )),
     ),
     (
         id: "elf_f_hair_ponytail",
@@ -66832,6 +67267,35 @@
                 "elf_herbalist",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0605,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0232,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0537,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0538,
+                ),
+            ],
         )),
     ),
     (
@@ -67797,6 +68261,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0973,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0382,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0699,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0692,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfelf_m_hair_ponytail",
@@ -67834,6 +68327,35 @@
                 "halfelf_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0973,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0382,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0699,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0692,
+                ),
+            ],
         )),
     ),
     (
@@ -67986,6 +68508,35 @@
                 "halfelf_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.09,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0386,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0699,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0692,
+                ),
+            ],
         )),
     ),
     (
@@ -68940,6 +69491,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0693,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0305,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0567,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0583,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfelf_f_hair_ponytail",
@@ -68977,6 +69557,35 @@
                 "halfelf_f_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0693,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0305,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0567,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0583,
+                ),
+            ],
         )),
     ),
     (
@@ -69956,6 +70565,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0863,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0393,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0682,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0684,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfling_m_hair_ponytail",
@@ -69995,6 +70633,35 @@
                 "halfling_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0863,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0393,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0682,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0684,
+                ),
+            ],
         )),
     ),
     (
@@ -70155,6 +70822,35 @@
                 "halfling_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.101,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.039,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0682,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0684,
+                ),
+            ],
         )),
     ),
     (
@@ -71149,6 +71845,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0775,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0367,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0642,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0646,
+                ),
+            ],
+        )),
     ),
     (
         id: "halfling_f_hair_ponytail",
@@ -71188,6 +71913,35 @@
                 "sprite",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0775,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0367,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0642,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0646,
+                ),
+            ],
         )),
     ),
     (
@@ -72153,6 +72907,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0925,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0493,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0687,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0707,
+                ),
+            ],
+        )),
     ),
     (
         id: "gnome_m_hair_ponytail",
@@ -72190,6 +72973,35 @@
                 "gnome_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0925,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0493,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0687,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0707,
+                ),
+            ],
         )),
     ),
     (
@@ -72342,6 +73154,35 @@
                 "gnome_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.45,
+            damping: 0.92,
+            gravity: 1.0,
+            radius: 0.006,
+            across: 0.8,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.092,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0491,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0687,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0707,
+                ),
+            ],
         )),
     ),
     (
@@ -73296,6 +74137,35 @@
             ],
             offer: true,
         )),
+        sway: Some((
+            stiffness: 0.3,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0825,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0459,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0593,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0607,
+                ),
+            ],
+        )),
     ),
     (
         id: "gnome_f_hair_ponytail",
@@ -73333,6 +74203,35 @@
                 "gnome_f_sturdy",
             ],
             offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.25,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.0,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "neck",
+                    radius: 0.0825,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0459,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0593,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0607,
+                ),
+            ],
         )),
     ),
     (

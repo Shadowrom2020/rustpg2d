@@ -2071,6 +2071,34 @@ def yoke_edge(s):
     return CLOAK_CLASP + (CLOAK_FRONT - CLOAK_CLASP) * np.clip(s, 0, 1) ** .75
 
 
+def yoke_drape(X, D, zn, step):
+    """The yoke's grid (rows from the neckline down, laid at the degrees `D` round the neck's axis) draped: each point back at its laid
+    degree (what is worn pushed some round the neck, a twist), down each column every row at least as far out from the axis as the one
+    above it and (behind the neck) at least `step` lower, the neckline behind it raised where a row under it stands higher
+    (over a collar, the trapezius) and eased along: so the cloth falls from the neckline over the shoulders without a fold pinched back
+    under it (at the nape, where what is worn pushed a row out and up and the next was smoothed back in)."""
+    X = X.copy()
+    off = np.abs((D - 180 + 180) % 360 - 180)      # (degrees from the back)
+    back = np.clip((np.cos(np.radians(off[0])) - np.cos(np.radians(80))) / (np.cos(np.radians(35)) - np.cos(np.radians(80))), 0, 1)
+    # (the heights behind the neck only: over the shoulders the cloth keeps clear of the collar under it)
+    fall = np.repeat(back[None], len(X), 0)
+    top = (X[1:, :, 1] + step * np.arange(1, len(X))[:, None]).max(0)
+    raise_ = np.maximum(top - X[0, :, 1], 0) * back
+    for _ in range(3):
+        raise_[1:-1] = (raise_[:-2] + 2 * raise_[1:-1] + raise_[2:]) / 4
+    X[0, :, 1] += raise_
+    # (and a smooth line, no teeth along it)
+    for _ in range(2):
+        X[0, 1:-1, 1] = X[0, 1:-1, 1] + ((X[0, :-2, 1] + 2 * X[0, 1:-1, 1] + X[0, 2:, 1]) / 4 - X[0, 1:-1, 1]) * back[1:-1]
+    r = np.hypot(X[..., 0], X[..., 2] - zn)
+    for i in range(1, len(X)):
+        r[i] = np.maximum(r[i], r[i - 1])
+        X[i, :, 1] = X[i, :, 1] + (np.minimum(X[i, :, 1], X[i - 1, :, 1] - step) - X[i, :, 1]) * fall[i]
+    X[1:, :, 0] = np.sin(np.radians(D[1:])) * r[1:]
+    X[1:, :, 2] = zn + np.cos(np.radians(D[1:])) * r[1:]
+    return X
+
+
 def hanging_cloak(b, rows, pts, colour, hem_colour, collar=None, cloth=None, plate=None):
     """The cloak: a sheet with thickness that lies on the shoulders and falls from them. Its top is the neckline (at the nape behind, at the
     collarbones in front), where the two front edges meet under a clasp; CLOAK_YOKE rows go down over the shoulders' slope (each point
@@ -2200,6 +2228,7 @@ def hanging_cloak(b, rows, pts, colour, hem_colour, collar=None, cloth=None, pla
             Xs[0] = X[0]
             Xs[-1, :, 1] = y_sh
             X = Xs
+        X = yoke_drape(X, D, zn, .002 * H)
     X[-1, :, 1] = y_sh
     du, dv = np.gradient(X, axis=0), np.gradient(X, axis=1)
     Nyoke = np.cross(dv, du)

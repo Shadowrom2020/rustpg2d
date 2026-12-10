@@ -297,15 +297,15 @@
   },
   "models/dwarf_f_beard_long.glb": {
    "mesh": true,
-   "sha256": "6f567bab322f95a3007d29618e871ce2912fd24daf05c76c7206d1e361d1114d",
-   "triangles": 2156,
-   "vertices": 1587
+   "sha256": "a0259860e09dd7fcba9f0b776da6756dbdd7f930f35bfd99051fe10702828e70",
+   "triangles": 3064,
+   "vertices": 2128
   },
   "models/dwarf_f_beard_short.glb": {
    "mesh": true,
-   "sha256": "24da39ca978ff39e6c779c19e9c24d184ede3762cb60c6e058173212645013ad",
-   "triangles": 1816,
-   "vertices": 1286
+   "sha256": "92a9e8e89cfd3f70fff24d002b331e82b5bbbea104114ac87c38764e50f3fb83",
+   "triangles": 2232,
+   "vertices": 1592
   },
   "models/dwarf_f_chain_mail.glb": {
    "mesh": true,
@@ -325,7 +325,7 @@
   },
   "models/dwarf_f_cloak.glb": {
    "mesh": true,
-   "sha256": "5b037f53500d287558916465d8bd071fe47cd0b047b606e0671a3443073b7a6a",
+   "sha256": "925b6f8a085bff5ded6f715b40979d4eb4f4c297d9d8ec7fe74dfaf17a9d78ff",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -353,15 +353,15 @@
   },
   "models/dwarf_f_hair_bun.glb": {
    "mesh": true,
-   "sha256": "0e7e24b6e24c5cc4758f4e70e8484ef55b1287b42770db3fd1522bcd925f06ff",
-   "triangles": 3776,
-   "vertices": 2272
+   "sha256": "a005869cf498244ae97231c425dd05ee199f037ebc44536c5cb812bcc184fe14",
+   "triangles": 3551,
+   "vertices": 2137
   },
   "models/dwarf_f_hair_long.glb": {
    "mesh": true,
-   "sha256": "9d72a899340242a8848ffcc798346572357c6b94acb550021dc1d0dee0c72245",
-   "triangles": 4608,
-   "vertices": 2720
+   "sha256": "7f01e852002fcfeb32c1c9c2780f077a2a710f2480be124c169107884da17e87",
+   "triangles": 4383,
+   "vertices": 2585
   },
   "models/dwarf_f_hair_mohawk.glb": {
    "mesh": true,
@@ -371,15 +371,15 @@
   },
   "models/dwarf_f_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "c0783cb0f4f364aa1d16e548b08770ea2e070d72cdb6bc5572531843ff67ef52",
-   "triangles": 3496,
-   "vertices": 2202
+   "sha256": "0cadb7c5bbf8a935e775e4d0e056e5139106c63ff6dc228e9a3e8baec0a43940",
+   "triangles": 3271,
+   "vertices": 2067
   },
   "models/dwarf_f_hair_short.glb": {
    "mesh": true,
-   "sha256": "314cf06bdd156c1a8ebf40ba200ccd4391377ccf58c2f2c19ddede5d58b116d8",
-   "triangles": 3256,
-   "vertices": 2004
+   "sha256": "fad96012a0c2903cb9f943e2ebd9d010a3e7fd6901745885b55481c870c9742e",
+   "triangles": 3015,
+   "vertices": 1858
   },
   "models/dwarf_f_helmet.glb": {
    "mesh": true,
@@ -389,7 +389,7 @@
   },
   "models/dwarf_f_hood.glb": {
    "mesh": true,
-   "sha256": "a8d1e33fadc63b7f07b8fe17c48fbc7d52a1cbfbb7a0155e5f2e94807a3d9eba",
+   "sha256": "41a2c8064eceb3fd2e4ac92da9608fff33cddf192fd7bc36a8cee9f756ab6a9f",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -465,15 +465,15 @@
   },
   "models/dwarf_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "b0a0e7d36ec2fb1181575c101e5338db02b308ff49f918678095dd1f7df0dd1f",
-   "triangles": 2684,
-   "vertices": 1898
+   "sha256": "e9423398af7395ae117f6c60a3bbec665ed6668698203fba8f01994fa29e4607",
+   "triangles": 3592,
+   "vertices": 2474
   },
   "models/dwarf_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "f27acb7d44c98886486da775684c35e3fa40bd99d1dcfc1cbf7dbc81b4245fae",
-   "triangles": 2344,
-   "vertices": 1597
+   "sha256": "79d8d122d34bc48b761e4d351389b13ebc4eabc44d3da72bd05b8b8f336557bc",
+   "triangles": 2760,
+   "vertices": 1938
   },
   "models/dwarf_m_chain_mail.glb": {
    "mesh": true,
@@ -493,7 +493,7 @@
   },
   "models/dwarf_m_cloak.glb": {
    "mesh": true,
-   "sha256": "a73896a14a949e4d06de4953a673dfe207fec5143867409b37ac6088101315c6",
+   "sha256": "13c1078dad252a3e3dfa3a3201773f252595b0e1bdedc7c2bac0cc56c83555a8",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -515,15 +515,15 @@
   },
   "models/dwarf_m_hair_bun.glb": {
    "mesh": true,
-   "sha256": "e7372fc42b56ec9fbcc4463b4a06ff107f5580851360437f41b9ba2ecbc14d1a",
-   "triangles": 3808,
-   "vertices": 2270
+   "sha256": "ba0e2ad6bfcf1b7780a9edca2b7018cf6abdb55ed4bb84a5690f7773bf096ab7",
+   "triangles": 3404,
+   "vertices": 2059
   },
   "models/dwarf_m_hair_long.glb": {
    "mesh": true,
-   "sha256": "3c657e09d6dc9a385fde63194e046084e446587a57031fc501972a00a1287ea6",
-   "triangles": 4640,
-   "vertices": 2718
+   "sha256": "fb031a9f6bd68c06693896c328b65587daa9d2d7a859b7f2f8fb85466ed130ff",
+   "triangles": 4236,
+   "vertices": 2507
   },
   "models/dwarf_m_hair_mohawk.glb": {
    "mesh": true,
@@ -533,15 +533,15 @@
   },
   "models/dwarf_m_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "62bbb0aa6fe6a6f96b1bf3e5007cee4ab881a278005734a692bbd96bc3efc8ba",
-   "triangles": 3528,
-   "vertices": 2200
+   "sha256": "b128b59da42779f902e95975fd56517321a3597360fec5cc8d25a66684adb980",
+   "triangles": 3124,
+   "vertices": 1989
   },
   "models/dwarf_m_hair_short.glb": {
    "mesh": true,
-   "sha256": "157c76cbeffd05cb189a55cf84de49cfc72b55d1438047e1c415df60503207be",
-   "triangles": 3280,
-   "vertices": 1998
+   "sha256": "f8ea51f1a6e26e2b19f560624705086ad878d3bf1b8b61025ebcf9e8bf6527f6",
+   "triangles": 2868,
+   "vertices": 1780
   },
   "models/dwarf_m_helmet.glb": {
    "mesh": true,
@@ -551,7 +551,7 @@
   },
   "models/dwarf_m_hood.glb": {
    "mesh": true,
-   "sha256": "2d78932e7c93ce81526ca1c425b4ee10fa965b8aa846dc1c00f2bfa20f9867fe",
+   "sha256": "217c73a1d6a74781012a6e3451e8c14b127e369b4485cf4d505611fcea6bef4d",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -661,7 +661,7 @@
   },
   "models/elf_f_cloak.glb": {
    "mesh": true,
-   "sha256": "8189a62a81d013faaf7b8fa5a1392a7cbc79c9f994cdb98240c88acb8072aa50",
+   "sha256": "546e0ed8c56cddd4b540a1f5ad016a6bbdbd8c885bc1489e402c1121ae65b92e",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -689,15 +689,15 @@
   },
   "models/elf_f_hair_bun.glb": {
    "mesh": true,
-   "sha256": "2698ea902cb993eb3bca64a3098e545c1060ecb9d3adcf7ca352745bb9c4e198",
-   "triangles": 3544,
-   "vertices": 2081
+   "sha256": "2a11b38b63a7963312a8f00c48657d52d118062866bc1b5a44d2a6be7027b22d",
+   "triangles": 3656,
+   "vertices": 2197
   },
   "models/elf_f_hair_long.glb": {
    "mesh": true,
-   "sha256": "0be5eb83fa7408fc7b43c86c69e5b7a4d8a4f1fabf5cb5194b251ae3ab267658",
-   "triangles": 4376,
-   "vertices": 2529
+   "sha256": "d8558c3d9a9a2f2db7d34a2e5febfe462a3e543e847a12b22216009128cd9b89",
+   "triangles": 4488,
+   "vertices": 2645
   },
   "models/elf_f_hair_mohawk.glb": {
    "mesh": true,
@@ -707,15 +707,15 @@
   },
   "models/elf_f_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "47b65178f68277252305f3071bf1483493d3e03dc7091e2f2851cae55b41cccf",
-   "triangles": 3264,
-   "vertices": 2011
+   "sha256": "02bd97f04d32ef22ca1e5edbda2ca217cf48dde2447df396c668ac10d6c1c153",
+   "triangles": 3376,
+   "vertices": 2127
   },
   "models/elf_f_hair_short.glb": {
    "mesh": true,
-   "sha256": "f371743171f6755237a2b818d41d951504f80e3906044a0374babe080b5da35d",
-   "triangles": 2976,
-   "vertices": 1774
+   "sha256": "abf8629a464d89a493d2f6f5e485fc83a528965fe241979b6c1c5068fe5c676a",
+   "triangles": 3120,
+   "vertices": 1909
   },
   "models/elf_f_helmet.glb": {
    "mesh": true,
@@ -725,7 +725,7 @@
   },
   "models/elf_f_hood.glb": {
    "mesh": true,
-   "sha256": "bc32ff2d12be3c693bb7aec54f35ac29ef50b3b81ad76ed548d604f14a69de37",
+   "sha256": "0f1460dc9cfc58bddf31d882aa3f453fd0abb8d4b3bdd389e1991f51277312e1",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -801,15 +801,15 @@
   },
   "models/elf_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "b0f8a8428d72463dc1d24098b5afeef8e4cc63d3b0023f150aa2d8a825641dab",
-   "triangles": 2428,
-   "vertices": 1830
+   "sha256": "058d12bcda9427c8f18863b243df3e0e280ac17e2f421c932e65d5d49443f5c4",
+   "triangles": 3296,
+   "vertices": 2322
   },
   "models/elf_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "6ae90fba14999ec582c1edea628257b8d5d0fcf8078cb280239b7f44633ed44f",
-   "triangles": 2088,
-   "vertices": 1529
+   "sha256": "cd22be19cbc1aac83469dc00978a0167fe481eb21d402348a9392ea14a6cc8ba",
+   "triangles": 2464,
+   "vertices": 1786
   },
   "models/elf_m_chain_mail.glb": {
    "mesh": true,
@@ -829,7 +829,7 @@
   },
   "models/elf_m_cloak.glb": {
    "mesh": true,
-   "sha256": "1b4ef86530e297593e27744cd39abbb8f83ff9ab9b7caa506e50e27fa7e38c63",
+   "sha256": "b50c207041361494674eaa1eb353b854ac7a53b94d2d1c3677ded83cfba92221",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -851,15 +851,15 @@
   },
   "models/elf_m_hair_bun.glb": {
    "mesh": true,
-   "sha256": "9647af7a39751a405c2b1eed54518c73ada9ee6be2bf731d06bffffb571c84fb",
-   "triangles": 3625,
-   "vertices": 2195
+   "sha256": "6c676602832490fec824ad961902b348c5bf2a3f1e9ea1b1d1db28dd1922ae01",
+   "triangles": 3248,
+   "vertices": 1963
   },
   "models/elf_m_hair_long.glb": {
    "mesh": true,
-   "sha256": "ee6d627c9c1ad608bb15876ce8a079a02da135ba66a4cca4a2360d97267b2e2c",
-   "triangles": 4457,
-   "vertices": 2643
+   "sha256": "396a8d54d40b14aacb0cccafacd1372c38398597678d1d0b787a998f912444c7",
+   "triangles": 4080,
+   "vertices": 2411
   },
   "models/elf_m_hair_mohawk.glb": {
    "mesh": true,
@@ -869,15 +869,15 @@
   },
   "models/elf_m_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "4bff59a1ffbe27669d033cdfc7c885b5ec2fe1f28592bc2ca71cee3e0e837b0d",
-   "triangles": 3345,
-   "vertices": 2125
+   "sha256": "feddf33f463f508a2744e124a00fb7769b7a5f89936fff387377909376c2e73f",
+   "triangles": 2968,
+   "vertices": 1893
   },
   "models/elf_m_hair_short.glb": {
    "mesh": true,
-   "sha256": "cf04edd17d3bbbb5e5dcfaa7fc8c79d88305a995010dce184f50c29ae3cfd94f",
-   "triangles": 3073,
-   "vertices": 1905
+   "sha256": "ba52ed64054a57c37e6e0d86e441f6aa468bad007603c02bedd94ccfac06c2f5",
+   "triangles": 2688,
+   "vertices": 1672
   },
   "models/elf_m_helmet.glb": {
    "mesh": true,
@@ -887,7 +887,7 @@
   },
   "models/elf_m_hood.glb": {
    "mesh": true,
-   "sha256": "1245fb080617c8babe7537b41db770b742b73d53895aba362c39bbe49d79af56",
+   "sha256": "df101734d362608f8046b933695e96edf746dc6fa0b3f3de889a58a107b0b9b2",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1056,7 +1056,7 @@
   },
   "models/gnome_f_cloak.glb": {
    "mesh": true,
-   "sha256": "fdf60c9961d81b30e64dcac0ecfb15d4cfdc5905181f545307dc8685c2b8bf59",
+   "sha256": "d93f1de4124a2fdc8092629c279e5343bf7cb362807bb7a2f2f3bcbdd9a1c8b5",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1084,15 +1084,15 @@
   },
   "models/gnome_f_hair_bun.glb": {
    "mesh": true,
-   "sha256": "b24b04f7de7b13bf256cb1e2272d4725baa2de40daccf7e71f9c361d6f3f4272",
-   "triangles": 3714,
-   "vertices": 2200
+   "sha256": "b3c8cfef4db6727edb1e1f07bb9f0b287785a58fb90f8bd8d194fef2ee71d323",
+   "triangles": 6133,
+   "vertices": 3639
   },
   "models/gnome_f_hair_long.glb": {
    "mesh": true,
-   "sha256": "744b16f5f75a0275f53f8f747802023ff2d520fb4e1583bc93de0844e0db1bd1",
-   "triangles": 4546,
-   "vertices": 2648
+   "sha256": "4ff28abe3a95cd2e60accefd3113a624f3c87640a60aa091a28bdbeba8d9e4d4",
+   "triangles": 6965,
+   "vertices": 4087
   },
   "models/gnome_f_hair_mohawk.glb": {
    "mesh": true,
@@ -1102,15 +1102,15 @@
   },
   "models/gnome_f_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "09b565e096a653881b6416ec730c7a86ce44c6f69305b2cfe5368fdeb52896a5",
-   "triangles": 3434,
-   "vertices": 2130
+   "sha256": "4850af4326390b165490c26078a165e47e86a582402220578bf024846bb1a6e3",
+   "triangles": 5853,
+   "vertices": 3569
   },
   "models/gnome_f_hair_short.glb": {
    "mesh": true,
-   "sha256": "118c5b601e46483071f2f495a1d13b17115238598e7699f665e0bb80ce241890",
-   "triangles": 3193,
-   "vertices": 1930
+   "sha256": "d41dcfb783ce61c581ebff7906f1237a418471e620d51da4fb2f34933100582a",
+   "triangles": 5621,
+   "vertices": 3387
   },
   "models/gnome_f_helmet.glb": {
    "mesh": true,
@@ -1120,7 +1120,7 @@
   },
   "models/gnome_f_hood.glb": {
    "mesh": true,
-   "sha256": "8297ca6270715d16946ac3b4c5a99ebce8d4114206b858206044fb1b3c3fa34b",
+   "sha256": "508559a21cafab0f7ab000a39b830cab0c89b06baeea6099ea8c0ad99684d718",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1196,15 +1196,15 @@
   },
   "models/gnome_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "550e093ae1829de7f8b96d6657e1ac86485589059931dd0068696ff2ba8360f4",
-   "triangles": 2036,
-   "vertices": 1528
+   "sha256": "c5446b647f95ee14e39250a7df93ff2b35c035a70eff4a3b3d7e3d19a3832373",
+   "triangles": 3328,
+   "vertices": 2296
   },
   "models/gnome_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "4ebc9575bfcf15b6fffd5922fbed12d04c952de034ec5f3cfe14bb5e863145d4",
-   "triangles": 1696,
-   "vertices": 1227
+   "sha256": "428b7e674c671b767891dff2061399ae38c3e3bebda648444487e044d58cc65f",
+   "triangles": 2496,
+   "vertices": 1760
   },
   "models/gnome_m_chain_mail.glb": {
    "mesh": true,
@@ -1224,7 +1224,7 @@
   },
   "models/gnome_m_cloak.glb": {
    "mesh": true,
-   "sha256": "72a3ed7ec6eef37c16a09cddbfcf453a58ddc2c19c106d24f7b083b8977379b6",
+   "sha256": "9246706f66a996de21c514eaff620a5b476f68c510b15d953eff7b05f992d4fb",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1246,15 +1246,15 @@
   },
   "models/gnome_m_hair_bun.glb": {
    "mesh": true,
-   "sha256": "07e27f688e2d0d64c61acc9b1151da39d1a9287f0407df9f5ee377bdf39fb914",
-   "triangles": 2669,
-   "vertices": 1650
+   "sha256": "5a1e3632981fd00f9d7f4b238e535a6ce9e10bf325cf124f037e04023bd3482b",
+   "triangles": 3615,
+   "vertices": 2237
   },
   "models/gnome_m_hair_long.glb": {
    "mesh": true,
-   "sha256": "29c4d02c9193203f5159532d8316a256a0d8cec23ad6e0b7e904ccafd5fdcb94",
-   "triangles": 3501,
-   "vertices": 2098
+   "sha256": "fbaee4e6244d2eb5fce688f0e182c2ab467e8a166b2e15eccff5ec315105b6b3",
+   "triangles": 4447,
+   "vertices": 2685
   },
   "models/gnome_m_hair_mohawk.glb": {
    "mesh": true,
@@ -1264,15 +1264,15 @@
   },
   "models/gnome_m_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "dd7cad2c9576d57ba20b42965e717250c3a299a8b680a030d6142fc043e198f3",
-   "triangles": 2389,
-   "vertices": 1580
+   "sha256": "d41feb37e2dd6aa0d1e0571e7f760cbbdefc577babcc679e35f814141ad51eae",
+   "triangles": 3335,
+   "vertices": 2167
   },
   "models/gnome_m_hair_short.glb": {
    "mesh": true,
-   "sha256": "4a87d78137a592372e4f182e657187840256a6f31ceba79d3acc79cf2379bdbf",
-   "triangles": 2173,
-   "vertices": 1409
+   "sha256": "c83aedd122132c098f513bdd11879aef37e8c34b0f82e9f95c9b414c45db8db8",
+   "triangles": 3111,
+   "vertices": 1986
   },
   "models/gnome_m_helmet.glb": {
    "mesh": true,
@@ -1282,7 +1282,7 @@
   },
   "models/gnome_m_hood.glb": {
    "mesh": true,
-   "sha256": "c6f63602ef89cb4ec7bb8aa1e1b5fdc8e948fe16a95853417c5b19276150b552",
+   "sha256": "860ffed5da24d3283eac1ca9947a96f1afaa08a624f3d93fb16c01f477fb6c0f",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1408,7 +1408,7 @@
   },
   "models/halfelf_f_cloak.glb": {
    "mesh": true,
-   "sha256": "4414afa322888d231cb5650c170b1fa0b96e52da1104d66e44ea29a6a039c8e9",
+   "sha256": "e8f31c950b1ceda21df5ffee425cad3038942f57ab6ade7e44667019e2c5225c",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1436,15 +1436,15 @@
   },
   "models/halfelf_f_hair_bun.glb": {
    "mesh": true,
-   "sha256": "883cbfb503db13c22a32e068ac90a8621c29e1414da3ed95a385a25294b65f7f",
-   "triangles": 4080,
-   "vertices": 2469
+   "sha256": "e374fc4dba30fa32623e633195ea9a6efc8fce91eaab20303688d2ddfabea3b5",
+   "triangles": 3925,
+   "vertices": 2345
   },
   "models/halfelf_f_hair_long.glb": {
    "mesh": true,
-   "sha256": "2a90c829b73fedb2597d9bfd0577047400a70afcb136f0cb70062408e24dae2a",
-   "triangles": 4912,
-   "vertices": 2917
+   "sha256": "8fd6f6e986755bb78c97aa4d563d4bd9eb4a4a3e0df794bfa0455f8a8a35e36f",
+   "triangles": 4757,
+   "vertices": 2793
   },
   "models/halfelf_f_hair_mohawk.glb": {
    "mesh": true,
@@ -1454,15 +1454,15 @@
   },
   "models/halfelf_f_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "0c4bda8d78571ff0515042c26781d221cbbd2224409c6f01fab0c30debbc104d",
-   "triangles": 3800,
-   "vertices": 2399
+   "sha256": "1147847c05364943a870a797e6efafe6b15b5a33623d76fadb2ff4d5bb5add88",
+   "triangles": 3645,
+   "vertices": 2275
   },
   "models/halfelf_f_hair_short.glb": {
    "mesh": true,
-   "sha256": "e1b6e6b3c2d457155cc91e54ce4976e89cf4e6dbf6c03850508457ff874b3e44",
-   "triangles": 3552,
-   "vertices": 2194
+   "sha256": "112395ce4156e46b29d17d7dd66e66d64823a00b4acc597f94eb09054a5d4c6c",
+   "triangles": 3421,
+   "vertices": 2097
   },
   "models/halfelf_f_helmet.glb": {
    "mesh": true,
@@ -1472,7 +1472,7 @@
   },
   "models/halfelf_f_hood.glb": {
    "mesh": true,
-   "sha256": "cb9d7406dae93d23914f0d83b766fe97f1ca5daa6363f4d11d93375303d5c7ce",
+   "sha256": "c4b1e9e43debafc1cece7ffd9c3796d409c4c3bd6fb6f427e0de36fd0fee0de3",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1548,15 +1548,15 @@
   },
   "models/halfelf_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "cab5aea9b26bbef0e5b0d3d9816a891e1508416610ce4f4497344a96ad6a2276",
-   "triangles": 2444,
-   "vertices": 1795
+   "sha256": "7e8467e042349e7a6c22148f9a477dd625b242e33c3ba15a21e8a24fc1b89e51",
+   "triangles": 3256,
+   "vertices": 2289
   },
   "models/halfelf_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "a1a0fdadf8e3682adc5fafbebec30a8fddcf009dbe1297123f19a104f9b43328",
-   "triangles": 2104,
-   "vertices": 1494
+   "sha256": "ca6429974d14b876e9d5437d513904e84ce0b2328233f700c4b96cfeba0ed802",
+   "triangles": 2424,
+   "vertices": 1753
   },
   "models/halfelf_m_chain_mail.glb": {
    "mesh": true,
@@ -1576,7 +1576,7 @@
   },
   "models/halfelf_m_cloak.glb": {
    "mesh": true,
-   "sha256": "41ee9ff4c5a95dd4938399af417a9b51ed23c697f4504a52e7e4d584d357df57",
+   "sha256": "d4712831adf99c3bee36bbc08a01231da65c440e9a46d213999eb4fc58346408",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1598,15 +1598,15 @@
   },
   "models/halfelf_m_hair_bun.glb": {
    "mesh": true,
-   "sha256": "3ac7d8c2917e61e35572fb35b9763a59d6d65d125ffd1278f39391b2cb3c2f42",
-   "triangles": 3699,
-   "vertices": 2230
+   "sha256": "d5bb3dfb225e4fc0e9e2dc9bf6af64b6bda27b65d2254e7c29671f1bf675fca1",
+   "triangles": 3408,
+   "vertices": 2049
   },
   "models/halfelf_m_hair_long.glb": {
    "mesh": true,
-   "sha256": "975c9cd8a08904769766f3fcf935fe85c7e055bb710a75c6e80c0c401caa80eb",
-   "triangles": 4531,
-   "vertices": 2678
+   "sha256": "c833537c423f3bc3bcf7aae621094ec2773f38fb69ab88b41eff4807cf222ad4",
+   "triangles": 4240,
+   "vertices": 2497
   },
   "models/halfelf_m_hair_mohawk.glb": {
    "mesh": true,
@@ -1616,15 +1616,15 @@
   },
   "models/halfelf_m_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "19879184145b17c523d303f67f4ab94572cd31f2359b1d58ab5cf9634b7029f4",
-   "triangles": 3419,
-   "vertices": 2160
+   "sha256": "1a419d8e5cec49f55e1a630d9f67982556e2bb1564cf9f9dd890652c4788fa3f",
+   "triangles": 3128,
+   "vertices": 1979
   },
   "models/halfelf_m_hair_short.glb": {
    "mesh": true,
-   "sha256": "a738284e81955ebfa22d85ccb4396dc2c4e8c11ae309460fb7cef180934b789a",
-   "triangles": 3147,
-   "vertices": 1943
+   "sha256": "df6f0b898408ad55b3aea0e455aac1b589968d333b839064507b473596f84ae6",
+   "triangles": 2856,
+   "vertices": 1762
   },
   "models/halfelf_m_helmet.glb": {
    "mesh": true,
@@ -1634,7 +1634,7 @@
   },
   "models/halfelf_m_hood.glb": {
    "mesh": true,
-   "sha256": "4ac5c3ee8722bbd20cbc657b62eeecf3238ed0b54b2b4ba148e5563001eda838",
+   "sha256": "df89fd050f21704d409e99aa5234012daae71dd9e866f95b0f74fa96847192ab",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1726,7 +1726,7 @@
   },
   "models/halfling_f_cloak.glb": {
    "mesh": true,
-   "sha256": "90a5bd8615cde80652112c721db3ae57443390a34a6878999588564cad8145cb",
+   "sha256": "7f0198eb6b50da10952e98d92ff8a7b65963ea34d68282f55cc5b9f9b7a89645",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1754,15 +1754,15 @@
   },
   "models/halfling_f_hair_bun.glb": {
    "mesh": true,
-   "sha256": "ef24bfc4b276f34d1feeff3b3a850769a83d04287bfe2e561ba614dce7093d31",
-   "triangles": 4379,
-   "vertices": 2700
+   "sha256": "eff2f1ec79287b0de7ac239e92928742b9bc9c6b495db8b9dca1e74f2c46b146",
+   "triangles": 4677,
+   "vertices": 2763
   },
   "models/halfling_f_hair_long.glb": {
    "mesh": true,
-   "sha256": "bb0da7375030f25a369ca76a082b3269b70023e8c4c53f8e0c749db159da41e3",
-   "triangles": 5211,
-   "vertices": 3148
+   "sha256": "f76f63337c9fe31e77f0eab182b849db2967b52966340f7d753f2fa54d8f6168",
+   "triangles": 5509,
+   "vertices": 3211
   },
   "models/halfling_f_hair_mohawk.glb": {
    "mesh": true,
@@ -1772,15 +1772,15 @@
   },
   "models/halfling_f_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "676beec875109bfa9c62ad6d6050e89dd9b4c21d2b4cd4413204ed8dae052f1c",
-   "triangles": 4099,
-   "vertices": 2630
+   "sha256": "5b428bc9d2831f8a402f7339b0c9c47f053ebb44f45f5c68e365071d5ec1fab1",
+   "triangles": 4397,
+   "vertices": 2693
   },
   "models/halfling_f_hair_short.glb": {
    "mesh": true,
-   "sha256": "cb063447d2b348b820bf48afdf5da98c548f4bbbc17d895857f812a3b56016f6",
-   "triangles": 3835,
-   "vertices": 2417
+   "sha256": "3c92bfa9247996e0355b433f4e331656617c2f48fd919dd39165d0dda6750fc4",
+   "triangles": 4125,
+   "vertices": 2470
   },
   "models/halfling_f_helmet.glb": {
    "mesh": true,
@@ -1790,7 +1790,7 @@
   },
   "models/halfling_f_hood.glb": {
    "mesh": true,
-   "sha256": "cd1fafd99812189b64413430e29b6ba60211636affd14db2e85d3f834cdf1fc1",
+   "sha256": "7a45278a728cf5c1b6ef10d18a2df4115d36ea71138f05e4579c687bbc4f5321",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1866,15 +1866,15 @@
   },
   "models/halfling_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "ae2ca98155bd959db692d3ce16b41b26e60047453cd905d6097a8ecc0b2e2b5f",
-   "triangles": 2412,
-   "vertices": 1767
+   "sha256": "10766ddc612c2b9ded251c3d37069af083ea70120f1fba117496c5e1d87abfe8",
+   "triangles": 3224,
+   "vertices": 2242
   },
   "models/halfling_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "573662ed0f658685d81744a3ee24813e70d78bb759ffc295f5118ad8b29599e5",
-   "triangles": 2072,
-   "vertices": 1466
+   "sha256": "81d5b8ea397d2bc3ad5846b4df292c682179edc809bb642b8f93279737d7eb69",
+   "triangles": 2392,
+   "vertices": 1706
   },
   "models/halfling_m_chain_mail.glb": {
    "mesh": true,
@@ -1894,7 +1894,7 @@
   },
   "models/halfling_m_cloak.glb": {
    "mesh": true,
-   "sha256": "2487bcab407b6c779cb614b9ccae4acde3de6cdd95a77bab46dd1edbabf764ae",
+   "sha256": "a2c07b22106a89e0d21350bbdbaa2fa24eb7365f585615c15ac717e7bd0a20ce",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1916,15 +1916,15 @@
   },
   "models/halfling_m_hair_bun.glb": {
    "mesh": true,
-   "sha256": "dd35ea3c78174009b1ae3dbb68cf59a567a73417405305a9c15b14956d309a4c",
-   "triangles": 3457,
-   "vertices": 2093
+   "sha256": "368c1928d6e39e35de47625744b387101fe0f15564dd4dda1ec1f963254e62bf",
+   "triangles": 3416,
+   "vertices": 2074
   },
   "models/halfling_m_hair_long.glb": {
    "mesh": true,
-   "sha256": "06ec24cd535cbbf87f96d45639b3c96a2dd64971fe2f85ee69d211107e031f2c",
-   "triangles": 4289,
-   "vertices": 2541
+   "sha256": "8ba0c7c33126a97b27a97b6f21c0afaa3a206de1f8fdd3b8626ed0ab5192fb41",
+   "triangles": 4248,
+   "vertices": 2522
   },
   "models/halfling_m_hair_mohawk.glb": {
    "mesh": true,
@@ -1934,15 +1934,15 @@
   },
   "models/halfling_m_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "0054fd8812fcd6aabc65bb4ef2985de5e9fd4dbdc7e003e570a9e344e620f52d",
-   "triangles": 3177,
-   "vertices": 2023
+   "sha256": "2955a67cfa4637111b4db5928a13139a27a3e0267cad747f1e7ed6c007e51f8c",
+   "triangles": 3136,
+   "vertices": 2004
   },
   "models/halfling_m_hair_short.glb": {
    "mesh": true,
-   "sha256": "647c97be2c3fb08556358d50686997f49e8e02cf2c9032d221d5fd0bd08c7b49",
-   "triangles": 2881,
-   "vertices": 1785
+   "sha256": "276fd7a2c6875a5cba9f2152961b2faf15b51a1e44251acc4a8f01438ab2a87a",
+   "triangles": 2832,
+   "vertices": 1756
   },
   "models/halfling_m_helmet.glb": {
    "mesh": true,
@@ -1952,7 +1952,7 @@
   },
   "models/halfling_m_hood.glb": {
    "mesh": true,
-   "sha256": "4ccde44d3fa8b018750d280f376288b1d7489bf125c3a367bce9ee52ca7dad0d",
+   "sha256": "09aa8bfb664ff49bf3ae80b4dbff43693d62c14f148d5892ed520fd3faef27e4",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2069,7 +2069,7 @@
   },
   "models/human_f_cloak.glb": {
    "mesh": true,
-   "sha256": "8c9f588be09c3180b21f84827573218128a855f119d714ea8c324aa0b3112834",
+   "sha256": "c5c64cdea5c5af5a5d2bc6705585e1f6d1b5646039cdef093b72abf81b452453",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2097,15 +2097,15 @@
   },
   "models/human_f_hair_bun.glb": {
    "mesh": true,
-   "sha256": "052d864e5ae12d12ac07c40be98674e3e2fa82f26ab52b89c05bcbf942dca4db",
-   "triangles": 4096,
-   "vertices": 2420
+   "sha256": "875aaedacd21a3c8d37ea35adcb5494807a3655c890bebd53c797d1e2b920f09",
+   "triangles": 3741,
+   "vertices": 2226
   },
   "models/human_f_hair_long.glb": {
    "mesh": true,
-   "sha256": "ae914788c3b71c6bab4866161d214a4dc3238ff3896c2532f66d7a4135e3417a",
-   "triangles": 4928,
-   "vertices": 2868
+   "sha256": "da1462f0e8a596570e230358b270683ed08fbeb5fffb0f8242fc7007e4433f14",
+   "triangles": 4573,
+   "vertices": 2674
   },
   "models/human_f_hair_mohawk.glb": {
    "mesh": true,
@@ -2115,15 +2115,15 @@
   },
   "models/human_f_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "fe443cede8cf712e0d8fb0142359bacfa738651aec80f2cb91628a62670c4d19",
-   "triangles": 3816,
-   "vertices": 2350
+   "sha256": "e41928b2a990eba78ec266926b44fff1d43392d262952d74275abb793eeeab41",
+   "triangles": 3461,
+   "vertices": 2156
   },
   "models/human_f_hair_short.glb": {
    "mesh": true,
-   "sha256": "352c2fd2a1538eacd429c1f150066e96129ab6fa20d7ced11e55c4b0e6735461",
-   "triangles": 3552,
-   "vertices": 2143
+   "sha256": "a7e908c9dbed5fecc7db8b1e2b2eac7f890a9ddbc26f7ecf971ac273a9c3923b",
+   "triangles": 3205,
+   "vertices": 1953
   },
   "models/human_f_helmet.glb": {
    "mesh": true,
@@ -2133,7 +2133,7 @@
   },
   "models/human_f_hood.glb": {
    "mesh": true,
-   "sha256": "8384e5ca4af8c3f9403a681285afc2603f0c30aa58ec402545aa3dc35781181c",
+   "sha256": "032eb4511aad242ce843467e1fde90daeff89ca3d43b78b83d8e524a95e57b1a",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2209,15 +2209,15 @@
   },
   "models/human_m_beard_long.glb": {
    "mesh": true,
-   "sha256": "4af97e0078293468d96d0cbb5a1158d5b35c3d759ef17fc3894fed8fd215fb2a",
-   "triangles": 2468,
-   "vertices": 1891
+   "sha256": "f5454dea75d60313a28c32cb6d88004cd974572e9e18998aabffd49d32cb6b71",
+   "triangles": 3744,
+   "vertices": 2622
   },
   "models/human_m_beard_short.glb": {
    "mesh": true,
-   "sha256": "36432c0759cb271a62523222674c15bcdb0763a6e00770a8807c095371bda32b",
-   "triangles": 2128,
-   "vertices": 1590
+   "sha256": "3906a44505f8137a6b43e3d0da2d53bb23f9a0be850ae79faeefce25947fbf43",
+   "triangles": 2912,
+   "vertices": 2086
   },
   "models/human_m_chain_mail.glb": {
    "mesh": true,
@@ -2237,7 +2237,7 @@
   },
   "models/human_m_cloak.glb": {
    "mesh": true,
-   "sha256": "5080a5e12be201604b62b97fae68c0817a502c5dfba103860c10b2164bdcb45d",
+   "sha256": "f670ca65e67e449a1337535d1e4dcb03aea0a71e8b2e70d04783f2264ea1c720",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2259,15 +2259,15 @@
   },
   "models/human_m_hair_bun.glb": {
    "mesh": true,
-   "sha256": "1b8856b085cdb5ae134ac4bc3e6b2a017fcde34c3aa667d776def9bd48110b3a",
-   "triangles": 2872,
-   "vertices": 1778
+   "sha256": "abc1389bf024fca370cf34b244b919eec8ad9193db4226cf4008fef78fad959b",
+   "triangles": 3914,
+   "vertices": 2350
   },
   "models/human_m_hair_long.glb": {
    "mesh": true,
-   "sha256": "32e9ad92da7da02b8092effd7d983814799696002d659ba36f32657c1cd48f90",
-   "triangles": 3704,
-   "vertices": 2226
+   "sha256": "62d56bf13acadce813310c7d9c97956165bc4394a15c43943340ca9410e645b5",
+   "triangles": 4746,
+   "vertices": 2798
   },
   "models/human_m_hair_mohawk.glb": {
    "mesh": true,
@@ -2277,15 +2277,15 @@
   },
   "models/human_m_hair_ponytail.glb": {
    "mesh": true,
-   "sha256": "ff874db965d529792edf7838edbbf663106c25bded70842b6f91bd5a4bfb678c",
-   "triangles": 2592,
-   "vertices": 1708
+   "sha256": "9ea31284b3fb948830713fc55d8ad00b50a1acdaadcbf7ff838d75ab374afaba",
+   "triangles": 3634,
+   "vertices": 2280
   },
   "models/human_m_hair_short.glb": {
    "mesh": true,
-   "sha256": "e1545c803c80660e4e446891846b986d4fa1b3b8a2296125b86f08d6b580065f",
-   "triangles": 2344,
-   "vertices": 1503
+   "sha256": "97e2ab8ca3ce8f0ed3a682f7e7bbbd70feae3a8c975914d659ae021b3c96b4fc",
+   "triangles": 3354,
+   "vertices": 2062
   },
   "models/human_m_helmet.glb": {
    "mesh": true,
@@ -2295,7 +2295,7 @@
   },
   "models/human_m_hood.glb": {
    "mesh": true,
-   "sha256": "225f6316f0bc71b022cd80ae356a06769f469bc030e918d17ad3aff7df2221be",
+   "sha256": "3c073822602e1fe46cc268557e0e69218192864cfdb65c88cf050603c6d834aa",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -11560,5 +11560,5 @@
   "base/human_female.glb",
   "base/human_male.glb"
  ],
- "sources": "b3c573b227241259ab8b0307f62bbd6decc9bbf33bf1378e6dfc4f312fd60bc1"
+ "sources": "b2d0957967d4c441a2878617dda1ae10f704cf5fd799b72da5f6b3f9c5e65ad3"
 }

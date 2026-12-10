@@ -32,7 +32,8 @@ class Head:
 
     def __init__(self, body):
         self.b = body
-        self.H = body.height()
+        # (a race's head larger or smaller for its height than the human's: its pieces sized by its head, `meshprep.head_prep`)
+        self.H = body.height() * getattr(body, "head_k", 1.0)
         H = self.H
         P = body.P[body.in_zones("head")]
         self.top = P[:, 1].max()
@@ -68,6 +69,9 @@ def shell(head, tris, lift, colour, rim=HAIR_DARK):
     """Head triangles `tris` lifted by `lift` (a number or a function of the rest positions), welded, a rim down to the skin on open edges.
     Returns a piece (P, T, J, W, colour per triangle)."""
     b = head.b
+    if getattr(b, "ear_test", None) is not None:
+        # (pointed ears stand out through hair and headwear: their triangles are left out, the rim closes round them)
+        tris = tris & (b.ear_test(b.P[b.T].reshape(-1, 3)).reshape(-1, 3).sum(1) < 2)
     wd = b.weld
     T = wd[b.T[tris]]
     used = np.unique(T)
@@ -314,9 +318,12 @@ def build_all(bid, body, out):
     _, p = spec["ids"]
     female = spec["female"]
     jobs = [("hair", s, f"{p}_hair_{s}") for s in HAIR_STYLES]
-    if not female:
+    if not female or spec.get("beards"):
         jobs += [("beard", s, f"{p}_beard_{s}") for s in BEARDS]
     jobs += [("headwear", s, f"{p}_{s}") for s in HEADWEAR]
+    if spec.get("prep"):
+        import meshprep
+        meshprep.head_prep(body, spec)
     defs = []
     for slot, style, name in jobs:
         head = Head(body.copy())

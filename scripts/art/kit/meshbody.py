@@ -128,7 +128,7 @@ class Body:
     """A supplied base mesh scaled to `height` (model units, the figure's standing height): its mesh (P N UV J W T), skeleton (nodes,
     joints, inverse binds) and clips, all scaled alike."""
 
-    def __init__(self, path, height):
+    def __init__(self, path, height, spec=None):
         g = Glb(path)
         self.src = g
         prim = g.j["meshes"][0]["primitives"][0]
@@ -162,6 +162,10 @@ class Body:
         groups = {b: z for z, bones in GROUPS.items() for b in bones}
         self.zone_of_joint = np.array([ZONES.index(groups.get(n, "chest")) for n in self.jnames])
         self._labels()
+        if spec:
+            # (what a race's file needs first: split corners welded, a scaled armature folded in, end bones, the clips' names)
+            import meshprep
+            meshprep.prepare(self, spec)
 
     # -- the skeleton --
     def world(self, local=None):

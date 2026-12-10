@@ -2722,8 +2722,11 @@ impl MapView {
                         pieces += p.ws.wall_line(&wall, from, world);
                     }
                     let what = p.ws.def_label(EntityKind::Prop, &wall);
-                    p.ws.commit_map(*before, &format!("Build {pieces} pieces of {what}"));
-                    p.ws.set_status(if pieces == 0 { format!("{what} stands there already") } else { format!("Built {pieces} pieces of {what}") });
+                    // (With a door chosen: the new wall's middle piece becomes it.)
+                    let door = if self.build.wall_door.is_empty() || pieces == 0 { None } else { p.ws.door_in_new_wall(before.decor(), &self.build.wall_door) };
+                    let with = if door.is_some() { " with a door" } else { "" };
+                    p.ws.commit_map(*before, &format!("Build {pieces} pieces of {what}{with}"));
+                    p.ws.set_status(if pieces == 0 { format!("{what} stands there already") } else { format!("Built {pieces} pieces of {what}{with}") });
                 }
             }
             Some(Drag::BuildRect { from }) if held => self.drag = Some(Drag::BuildRect { from }),
@@ -2735,7 +2738,7 @@ impl MapView {
                     let b = &self.build;
                     let done = match b.mode {
                         BuildMode::Room if b.round => p.ws.build_round_room(r, &b.wall, &b.floor),
-                        BuildMode::Room => p.ws.build_room(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof))),
+                        BuildMode::Room => p.ws.build_room_with(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof)), if b.all_sides { &b.room_door } else { "" }, if b.all_sides { &b.room_window } else { "" }),
                         BuildMode::House if b.round => p.ws.build_round_house(r, &b.style, b.storeys, b.round_roof),
                         BuildMode::House => p.ws.build_house(r, &b.style, b.storeys),
                         _ => p.ws.build_roof(&build::tiles_in(r, ts), &b.style, b.roof, &b.wall),
@@ -2867,6 +2870,14 @@ impl MapView {
                     build::Put::Gap => "",
                 };
                 let done = p.ws.put_opening(world, self.build.put, piece);
+                p.ws.set_status(done.unwrap_or_else(|e| e));
+            }
+            BuildMode::Level => {
+                let window = if self.build.level_up { self.build.room_window.clone() } else { String::new() };
+                let done = p.ws.add_level(tile, self.build.level_up, &self.build.level_name, &window);
+                if done.is_ok() {
+                    self.build.level_name.clear();
+                }
                 p.ws.set_status(done.unwrap_or_else(|e| e));
             }
         }
@@ -3558,6 +3569,13 @@ impl MapView {
                             draw_line(a.x, a.y, e.x, e.y, 4.0 * px, col);
                         }
                         (_, BuildMode::Roof) if b.roof_draw != RoofDraw::Rectangle => draw_rectangle_lines(fx, fy, ts, ts, 2.0 * px, col),
+                        // The stair's tile (going up, the two it rises over north of it).
+                        (_, BuildMode::Level) => {
+                            draw_rectangle_lines(fx, fy, ts, ts, 3.0 * px, col);
+                            if b.level_up {
+                                draw_rectangle_lines(fx, fy - 2.0 * ts, ts, 2.0 * ts, 1.5 * px, Color::new(1.0, 0.85, 0.2, 0.5));
+                            }
+                        }
                         (_, BuildMode::Doors) => {
                             // What a click would change.
                             if let Some(hit) = ws.build_pick(w, |d| build::is_wall(d) || build::is_house(d)) {

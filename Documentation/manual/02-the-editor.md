@@ -279,7 +279,12 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   script leads to from the start map, quests without stages, an activity that works at nothing (a
   smith, a farmer, a woodcutter, a miner or a worker with no *At* and nothing on its tile or in front of it), script functions defined twice,
   untranslated texts and leftover translations per language, and what *Publishing* checks before
-  an export (the start spawn, the player character, languages without a file).
+  an export (the start spawn, the player character, languages without a file); and on a map lit
+  *Indoors* (since 0.41, the **interiors check**): a room with no way out (no door to another room and
+  no doorway, on a map that has a way away), a door between two walls with no room on either side,
+  a map with no lamp, candle, fire or window (dark but for the dim fill), a window on an inner
+  wall (one with a room on both sides: no day comes through it), and a stair or portal up or down
+  to another indoor map with nothing there leading back.
 
 A click on the place goes there: a definition opens, a thing or zone is selected on its map, a
 script opens at the line. Errors come first, then warnings, each by area; more than twenty of one
@@ -291,7 +296,9 @@ start map that doesn't exist offer the ones to **choose** from (*Choose one…*)
 no spawn point* offers **Add a spawn point** (one on the start map's free tile nearest its middle,
 named as the setting says: one step), and a plugin that needs a newer script API **Switch it off**
 (the game leaves it out anyway; its files and values stay), or **Take the library's version** when
-the asset library has one this editor runs. After a fix the project is checked again. The status bar shows the counts of the last check.
+the asset library has one this editor runs. A window on an inner wall offers **Take it away**, and a
+stair to a level with no way back **Add the way back** (a spawn beside where the stair arrives and a
+portal on it leading back, named `from_…` and `to_…` after the maps). After a fix the project is checked again. The status bar shows the counts of the last check.
 
 Checking everything takes a moment, so it is done once when the project opens and then when you ask. Once something changed after the
 check (a field, a map, an undo, a script saved, files another program changed), the tab says

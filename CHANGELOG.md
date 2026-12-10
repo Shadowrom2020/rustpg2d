@@ -51,6 +51,24 @@ own, both are released as 0.40.0.
   windows as the house shows outside, a lamp where a room had too little light, its floor running to its walls,
   a front door to leave by, lit *Indoors*; the chapel one building with a door between its two rooms. The starter
   library's room structures (`room_*`) the same; the windows let in light.
+- **Rooms, doors and levels in the example:** its houses divided into rooms by thin walls with doors between them
+  (bedrooms, a kitchen and a store behind the shop of the bakery, the apothecary, the smithy and the tavern, back
+  rooms in Finn's cottage and Tilda's shop), each lit by its own windows or candles, the people's days walked
+  through them (stops and a few candles and chairs moved so every stop can be reached); floors after their owners
+  (carpet in the elder's bedroom, stone in the old stone house, planks in Finn's cottage, flagstones in the
+  farmhouse). New maps: the Copper Kettle's **cellar** (a stair behind the bar; kegs, barrels, a store room locked
+  with Greta's keys) and the farmhouse's, lamp-lit, without windows; a third floor of the wizard's tower
+  (*Aurelian's Study*); the *Grey Heron*'s cabin below deck, down a hatch on its deck at Brindle Cove. The towers'
+  floors are lit *Indoors* now (by their candles).
+- **The Build tool builds rooms and levels:** *Walls* can put a door into the middle of the wall just dragged
+  (*Door in the middle*); *Room* with all four sides a door into its south wall and windows on its outer walls;
+  the new **Level** mode makes the level above or below as a map of its own (as big as the rooms, the same wall and
+  floor) joined by a stair and a pair of portals. Commands `map.walls … door DOOR`, `map.room … all door DOOR window
+  WINDOW`, `map.level X Y up|down [NAME]`; script words `mapbuild walls door=…`, `mapbuild room … door=… window=…`,
+  `mapbuild level up|down [NAME]`.
+- **The interiors check** (Problems, on maps lit *Indoors*): a room with no way out, a door that leads nowhere, a map
+  with nothing that gives light, a window on an inner wall (*Take it away*), a stair or portal to another indoor map
+  with no way back (*Add the way back*).
 - **Editor:** a map lit *Indoors* has no *Darkness* field in its settings (it isn't used there; its value stays
   in the file for when the map is lit another way again).
 - `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);

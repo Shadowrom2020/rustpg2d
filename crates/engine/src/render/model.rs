@@ -14,6 +14,7 @@ use std::hash::{Hash, Hasher};
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation};
 use gfx::prelude::*;
+use gfx::texture::Wrap;
 
 use crate::defs::{Appearance, ClipMap, Database, HoldStyle, ModelDef, DEFAULT_HIT};
 use crate::entity::Facing;
@@ -407,6 +408,9 @@ struct Core {
     /// A still model standing on the ground: where it stands (model units, x east / z south
     /// from its origin, at rest), for its contact shadow; None for figures and things in the air.
     ground: Option<Rect>,
+    /// How far the model reaches from its origin at rest (model units): pictures of it are taken
+    /// from further back than that ([`pose_camera`]).
+    reach: f32,
     /// A still model's lowest point at rest (model units above its origin, the ground it stands
     /// on); 0 for figures.
     lowest: f32,
@@ -562,6 +566,8 @@ struct Cache {
     live_made: u64,
     /// Live poses made this frame ([`LIVE_PER_FRAME`]).
     live_now: u32,
+    /// Milliseconds new live poses took this frame (a covered frame keeps to [`COVERED_MS`]).
+    live_ms: f64,
 }
 
 /// Live poses kept at most: past it those not asked for in the last [`LIVE_FRAMES`] frames go
@@ -573,6 +579,10 @@ const LIVE_FRAMES: u64 = 300;
 /// millisecond); past it a figure shows the nearest moment of the same pose made before, so a crowd
 /// coming into view spreads its cost over a few frames.
 const LIVE_PER_FRAME: u32 = 6;
+/// Milliseconds of new live poses a covered frame makes at most ([`Models::set_covered`]): past them a
+/// figure never seen before waits for a later frame (a debug build makes a figure's pose in about
+/// 2 ms, a release build in half of one).
+const COVERED_MS: f64 = 4.0;
 
 impl Cache {
     /// Keeps a new picture `cell` under `key`, letting go of the pictures asked for longest ago
@@ -612,6 +622,8 @@ struct ItemCore {
     image: Option<Image>,
     /// What of it glows ([`Model::emissive`]).
     glow: Option<Image>,
+    /// How its texture wraps ([`Model::wrap`]).
+    wrap: (Wrap, Wrap),
     /// The longest side of its bounds (model units).
     len: f32,
     /// The spread of its points (for its automatic front).
@@ -691,6 +703,9 @@ pub struct Models {
     let_go_above: Option<f64>,
     /// Poses are live everywhere, not only in the scene ([`Models::set_live`]).
     live: std::cell::Cell<bool>,
+    /// The frame is (nearly) covered: a figure never seen before past the frame's budget is left
+    /// out of it ([`Models::set_covered`]).
+    covered: std::cell::Cell<bool>,
 }
 
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
@@ -1202,7 +1217,7 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap)).clone();
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
@@ -1251,6 +1266,16 @@ impl Models {
 
     pub fn has(&self, id: &str) -> bool {
         self.get(id).is_some()
+    }
+
+    /// The model a look is drawn as (its own, else the mannequin), without loading it: a model of
+    /// the project not loaded yet counts as its own (it is drawn once it has arrived; one that
+    /// failed to load is the mannequin). Sizes by race need no more ([`Self::look_of`] loads it).
+    pub fn look_model<'a>(&self, a: &'a Appearance) -> &'a str {
+        match self.loaded.get(&a.model).map(|s| s.get()) {
+            Some(None) | Some(Some(Some(_))) => &a.model,
+            None | Some(Some(None)) => MANNEQUIN,
+        }
     }
 
     /// What a look is drawn as: its model, else the mannequin.
@@ -1341,12 +1366,81 @@ impl Models {
         c.frame += 1;
         c.renders = 0;
         c.live_now = 0;
+        c.live_ms = 0.0;
     }
 
     /// The pose: live while the scene is collected and everywhere after [`Models::set_live`] (the
     /// game), else its picture at [`PX`] ([`Models::picture`]).
     pub fn pose(&self, db: &Database, req: &PoseReq) -> Option<Cell> {
         self.pose_with(db, req, true, PX, self.live_now())
+    }
+
+    /// The textures the figures of `looks` (with what they wear and hold) and item models `items`
+    /// would make when first drawn and haven't yet, as jobs for another thread (their CPU work: a
+    /// look's colours, the picture bled, its mipmaps); [`Self::adopt_texture`] sends what a job
+    /// made to the card. A map change makes those of the map ahead in its black
+    /// (`runtime/arrival.rs`): a figure's first pose otherwise makes its texture in the frame that
+    /// draws it (10 to 15 ms of a debug build's frame).
+    pub fn texture_jobs(&self, db: &Database, looks: &[(Appearance, Gear)], items: &[String]) -> Vec<TextureJob> {
+        let mut out: Vec<TextureJob> = Vec::new();
+        let mut add = |job: TextureJob| {
+            if !out.iter().any(|j| j.target == job.target) {
+                out.push(job);
+            }
+        };
+        for (look, gear) in looks {
+            let a = self.look_of(look);
+            let Some(l) = self.get(&a.model) else { continue };
+            if let Some(job) = texture_job(l, &a, None) {
+                add(job);
+            }
+            for id in parts_of(db, &a.model, &a, gear) {
+                if let Some(job) = self.get(&id).and_then(|p| texture_job(p, &a, Some(&l.def))) {
+                    add(job);
+                }
+            }
+            for f in gear.weapon.iter().chain(&gear.offhand).chain(&gear.back).filter_map(|i| db.item(i)?.model.as_ref().map(|m| m.file.clone())) {
+                if let Some(job) = self.item_texture_job(&f) {
+                    add(job);
+                }
+            }
+        }
+        for f in items {
+            if let Some(job) = self.item_texture_job(f) {
+                add(job);
+            }
+        }
+        out
+    }
+
+    fn item_texture_job(&self, file: &str) -> Option<TextureJob> {
+        let mesh = self.item(file)?;
+        if mesh.texture.borrow().is_some() {
+            return None;
+        }
+        Some(TextureJob { target: TextureTarget::Item(file.to_string()), image: mesh.image.clone(), glow: mesh.glow.clone(), features: Vec::new() })
+    }
+
+    /// Sends a texture [`TextureJob::make`] made to the card, where the first drawing of its figure
+    /// or item finds it (one made meanwhile stays).
+    pub fn adopt_texture(&self, made: TextureMade) {
+        match &made.target {
+            TextureTarget::Model(id, key) => {
+                let Some(l) = self.get(id) else { return };
+                if l.textures.borrow().contains_key(key) {
+                    return;
+                }
+                let t = made.upload(l.model.wrap);
+                l.textures.borrow_mut().insert(*key, t);
+            }
+            TextureTarget::Item(file) => {
+                let Some(mesh) = self.item(file) else { return };
+                if mesh.texture.borrow().is_none() {
+                    let t = made.upload(mesh.wrap);
+                    *mesh.texture.borrow_mut() = Some(t);
+                }
+            }
+        }
     }
 
     /// The pose's picture at density `px` (picture pixels per world pixel; a portrait always at
@@ -1361,6 +1455,14 @@ impl Models {
     /// workshops keep pictures).
     pub fn set_live(&self, on: bool) {
         self.live.set(on);
+    }
+
+    /// The frame drawn now is (nearly) covered, by the fade of a map change: past [`COVERED_MS`]
+    /// of new live poses a figure never seen before is left out of it (unseen under the black), so
+    /// a map full of figures entered spreads their first poses over the first frames of its
+    /// fade-in instead of making them all in one.
+    pub fn set_covered(&self, on: bool) {
+        self.covered.set(on);
     }
 
     /// The pose's picture, or live (the scene's tests).
@@ -1637,7 +1739,9 @@ impl Models {
                 *stamp = now;
                 return Some(cell.clone());
             }
-            if budget && c.live_now >= LIVE_PER_FRAME {
+            // (A covered frame past its time: as over budget, and a figure never seen before waits.)
+            let covered = budget && self.covered.get() && c.live_ms >= COVERED_MS;
+            if covered || budget && c.live_now >= LIVE_PER_FRAME {
                 // Over budget: the nearest moment of the same animation, else the same look facing
                 // the same way in another one; a figure never seen before is made all the same (it
                 // would be missing for a frame).
@@ -1646,10 +1750,14 @@ impl Models {
                 if let Some(cell) = c.live.iter().filter(|(k, _)| look(k)).min_by_key(|(k, _)| near(k)).map(|(_, (cell, _))| cell.clone()) {
                     return Some(cell);
                 }
+                if covered {
+                    return None;
+                }
             }
             c.live_now += 1;
             drop(c);
             let _t = crate::perf::span("pose_live");
+            let t0 = crate::sys::now_secs();
             let p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
             let s = shot(l, req, px, &p);
             let mut cell = cell_of(l, &p, &s);
@@ -1658,6 +1766,7 @@ impl Models {
             cell.live = Some(std::rc::Rc::new(Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop: s.crop }));
             let mut c = self.cache.borrow_mut();
             c.live_made += 1;
+            c.live_ms += (crate::sys::now_secs() - t0) * 1000.0;
             if c.live.len() >= LIVE_KEEP {
                 c.live.retain(|_, (_, stamp)| *stamp + LIVE_FRAMES >= now);
                 if c.live.len() >= LIVE_KEEP {
@@ -1790,7 +1899,7 @@ impl Models {
         }
         match made {
             Some(StillTexture { image, levels }) => {
-                let t = levels.upload(&image, l.emissive.as_ref());
+                let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
                 l.textures.borrow_mut().insert(key, t.clone());
                 Some(t)
             }
@@ -2170,7 +2279,7 @@ fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp:
     let uvs = model.vertices.iter().map(|v| v.uv).collect();
     let colors = model.vertices.iter().map(|v| v.color).collect();
     let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, len, cov });
+    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, wrap: model.wrap, len, cov });
     if let Some(st) = st {
         SHARED_ITEMS.put(file, st, &core);
     }
@@ -2236,7 +2345,8 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
+    let reach = { let (lo, hi) = still.unwrap_or_else(|| model.bounds()); lo.abs().max(hi.abs()).length() };
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest }
 }
 
 /// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
@@ -2257,9 +2367,11 @@ impl Levels {
         Levels { colour: rest(image), glow: glow.map_or_else(Vec::new, rest) }
     }
 
-    /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels.
-    fn upload(&self, image: &Image, glow: Option<&Image>) -> Texture2D {
+    /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels,
+    /// wrapping as `wrap` says ([`Model::wrap`]).
+    fn upload(&self, image: &Image, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
         let t = Texture2D::from_mips(image, &self.colour);
+        t.set_wrap(wrap.0, wrap.1);
         if let Some(g) = glow {
             t.set_emissive(Texture2D::from_mips(g, &self.glow));
         }
@@ -2434,6 +2546,74 @@ impl StillJob {
     }
 }
 
+/// What a [`TextureJob`] makes the texture of.
+#[derive(Clone, PartialEq)]
+enum TextureTarget {
+    /// A model in a look's colours: its id and the key in [`Loaded::textures`].
+    Model(String, u64),
+    /// An item model by file.
+    Item(String),
+}
+
+/// A texture to make ready on another thread ([`Models::texture_jobs`]).
+pub struct TextureJob {
+    target: TextureTarget,
+    image: Option<Image>,
+    glow: Option<Image>,
+    /// The colour features to recolour (each feature's shades and its colour).
+    features: Vec<(Vec<[u8; 3]>, [u8; 3])>,
+}
+
+/// A texture made ready ([`TextureJob::make`]) for [`Models::adopt_texture`].
+pub struct TextureMade {
+    target: TextureTarget,
+    image: Option<Image>,
+    levels: Option<Levels>,
+    glow: Option<Image>,
+}
+
+impl TextureJob {
+    /// The CPU work of [`texture_for`] (and of an item's first texture): the colours, the picture
+    /// bled, its mipmaps.
+    pub fn make(self) -> TextureMade {
+        let TextureJob { target, image, glow, features } = self;
+        let image = image.map(|mut img| {
+            if !features.is_empty() {
+                let f: Vec<(&[[u8; 3]], [u8; 3])> = features.iter().map(|(s, c)| (s.as_slice(), *c)).collect();
+                super::recolor::recolor(&mut img.bytes, &f);
+            }
+            img.bleed(4);
+            img
+        });
+        let levels = image.as_ref().map(|img| Levels::of(img, glow.as_ref()));
+        TextureMade { target, image, levels, glow }
+    }
+}
+
+impl TextureMade {
+    fn upload(&self, wrap: (Wrap, Wrap)) -> Texture2D {
+        match (&self.image, &self.levels) {
+            (Some(img), Some(levels)) => levels.upload(img, self.glow.as_ref(), wrap),
+            _ => model_texture(None, self.glow.as_ref(), wrap),
+        }
+    }
+}
+
+/// The job of `l`'s texture in the colours of `look` (on `body`, a piece), as [`texture_for`] would
+/// make it; None when it is on the card already or only its upload is left (made where the model
+/// was: [`Loaded::levels`]).
+fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<TextureJob> {
+    let key = hash(&(&look.colors, body.map(|b| &b.id)));
+    if l.textures.borrow().contains_key(&key) {
+        return None;
+    }
+    let features: Vec<(Vec<[u8; 3]>, [u8; 3])> = feature_colors(&l.def, look, body).into_iter().map(|(s, c)| (s.to_vec(), c)).collect();
+    if features.is_empty() && l.levels.borrow().is_some() {
+        return None;
+    }
+    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.texture.clone(), glow: l.emissive.clone(), features })
+}
+
 /// The key of a look's texture in [`Loaded::textures`] (as [`texture_for`] keeps it, on no body).
 fn still_key(look: &Appearance) -> u64 {
     hash(&(&look.colors, None::<&String>))
@@ -2513,7 +2693,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     let features = feature_colors(&l.def, look, body);
     // (Made ready where the model was: only the upload is left.)
     if let Some((levels, image)) = features.is_empty().then(|| l.levels.borrow_mut().take()).flatten().zip(l.texture.as_ref()) {
-        let t = levels.upload(image, l.emissive.as_ref());
+        let t = levels.upload(image, l.emissive.as_ref(), l.model.wrap);
         l.textures.borrow_mut().insert(key, t.clone());
         return Some(t);
     }
@@ -2521,7 +2701,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
-    let t = model_texture(Some(&img), l.emissive.as_ref());
+    let t = model_texture(Some(&img), l.emissive.as_ref(), l.model.wrap);
     l.textures.borrow_mut().insert(key, t.clone());
     Some(t)
 }
@@ -2529,13 +2709,14 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
 /// A model's texture on the graphics card: filtered linearly, with mipmaps (a big texture on a
 /// small pose doesn't shimmer), clear texels given the colour beside them (no dark seams where
 /// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
-/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way).
-fn model_texture(image: Option<&Image>, glow: Option<&Image>) -> Texture2D {
+/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way);
+/// `wrap`: how it shows past its edges ([`Model::wrap`]).
+fn model_texture(image: Option<&Image>, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
     match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
-            Levels::of(&img, glow).upload(&img, glow)
+            Levels::of(&img, glow).upload(&img, glow, wrap)
         }
         None => {
             let t = Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]);
@@ -2785,15 +2966,18 @@ fn pose_camera(l: &Loaded, bust: bool, target: Vec3, fw: u32, fh: u32, ppu: f32,
     let (screen_right, screen_down, back) = view_axes(e);
     let target = target + screen_right * (shift.x / ppu) + screen_down * (shift.y / ppu);
     let span = if bust { l.height * 0.42 } else { fh as f32 / ppu };
+    // (Back far enough, and deep enough, for the whole model: models made in world pixels, the
+    // town walls' and the ship's kits, reach hundreds of units; the rest stays 50 units back.)
+    let away = (l.reach * 3.0).max(50.0);
     Camera3D {
-        position: target + back * 50.0,
+        position: target + back * away,
         target,
         up: Vec3::Y,
         fovy: span,
         aspect: Some(fw as f32 / fh as f32),
         projection: Projection::Orthographics,
         z_near: 0.1,
-        z_far: 100.0,
+        z_far: away * 2.0,
     }
 }
 
@@ -2854,10 +3038,12 @@ fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
                 let s = to_px0(p);
                 (lo, hi) = (lo.min(s), hi.max(s));
             }
-            // (Wide objects, a cart or a market stall, reach further than a figure's arms.)
+            // (Wide objects, a cart or a market stall, reach further than a figure's arms. A model
+            // that never moves is all there is to frame: nothing of it is left out.)
             let (lo3, hi3) = l.model.bounds();
             let across = (hi3.x - lo3.x).max(hi3.z - lo3.z) * ppu;
-            let cap = (l.def.height.max(4.0) * PX * k * 1.5).max(across * 1.2);
+            let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
+            let cap = if still { f32::INFINITY } else { (l.def.height.max(4.0) * PX * k * 1.5).max(across * 1.2) };
             let grow = |d: f32| if d <= 0.0 { 0 } else { (((d + 2.0).min(cap) / 8.0).ceil() * 8.0) as u32 };
             [grow(-lo.x), grow(hi.x - w as f32), grow(-lo.y), grow(hi.y - h as f32)]
         };
@@ -2991,7 +3177,7 @@ fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, 
             Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap)).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }

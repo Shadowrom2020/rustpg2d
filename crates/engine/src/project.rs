@@ -105,6 +105,10 @@ pub struct ProjectConfig {
     /// engine draws them, 0 sharp, up to 3 soft (a hazy day).
     #[serde(default = "default_softness", skip_serializing_if = "is_default_softness")]
     pub shadow_softness: f32,
+    /// The sign shown on the black of a map change that takes long: the name of the map being
+    /// entered and a quietly moving mark, fading in once the screen has stayed black a while.
+    #[serde(default, skip_serializing_if = "LoadingSign::is_default")]
+    pub loading_sign: LoadingSign,
     /// The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts
     /// built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in
     /// Japanese and Chinese).
@@ -135,6 +139,35 @@ pub struct ProjectConfig {
 
 fn is_yes(b: &bool) -> bool {
     *b
+}
+
+/// The sign on the black of a long map change ([`ProjectConfig::loading_sign`]).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct LoadingSign {
+    /// Shown at all. Off: the screen stays plain black however long the next map takes.
+    #[serde(default = "yes")]
+    pub shown: bool,
+    /// How long the screen stays black after the fade-out before the sign fades in (seconds).
+    /// A map that is ready sooner shows none.
+    #[serde(default = "default_sign_after")]
+    pub after: f32,
+}
+
+fn default_sign_after() -> f32 {
+    0.5
+}
+
+impl Default for LoadingSign {
+    fn default() -> Self {
+        LoadingSign { shown: true, after: default_sign_after() }
+    }
+}
+
+impl LoadingSign {
+    pub fn is_default(&self) -> bool {
+        *self == LoadingSign::default()
+    }
 }
 
 fn default_softness() -> f32 {
@@ -348,6 +381,7 @@ impl ProjectConfig {
             map_titles: Default::default(),
             eight_facings: true,
             shadow_softness: default_softness(),
+            loading_sign: Default::default(),
             fonts: Default::default(),
             skin: String::new(),
             title: Default::default(),

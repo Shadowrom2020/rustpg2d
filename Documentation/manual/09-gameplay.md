@@ -1843,6 +1843,16 @@ Achievements belong to the **player, not to a save game**: they are kept next to
 and listed on the **Achievements** page of the title and pause menus ("N of M unlocked", the date of
 each, *Reset achievements*).
 
+## Map changes
+
+Going to another map (a door, a map's edge, a portal, *Teleport*) fades the screen to black and
+in again on the new map; what the new map needs (its ground, its models) is made ready during the
+fade-out, and the screen stays black up to a second longer when that isn't done yet. When it stays
+black longer than half a second, a small **sign** fades in on the black: the name of the map being
+entered (its title, translated) and three dots lit in turn; it fades out with the black. The
+*Look & feel* page's **Sign on a long map change** turns it off or sets after how many seconds of
+black it shows (since 0.41).
+
 ## Saving
 
 - **Autosave** after every map change (once the new map's events are done), plus the *Autosave*

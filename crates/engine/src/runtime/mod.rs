@@ -43,6 +43,7 @@ mod hooks;
 mod races;
 mod needs;
 mod arrival;
+mod loadsign;
 mod paperdoll;
 mod npc_items;
 mod occupancy;
@@ -108,6 +109,19 @@ mod roadside;
 mod vehicles;
 pub use roadside::RoadEncounters;
 
+/// Lets go of everything the game and the renderer keep on the graphics device between frames on
+/// this thread (the 3D scene and its layers, the water's and the parchment's pictures, the blends,
+/// the fonts, the skin's pictures), so that `gfx::close` after it destroys the device while the
+/// process is still whole. The game calls it when it ends, the editor when its window has closed;
+/// what draws afterwards makes them again (fonts and skin by installing them).
+pub fn release_graphics() {
+    render::release();
+    parchment::release();
+    pictures::release();
+    text::release();
+    skin::release();
+}
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{anyhow, Context, Result};
@@ -163,6 +177,9 @@ impl Mover {
     }
 }
 const FADE_TIME: f32 = 0.25;
+/// How black the fade has to be for a frame to count as covered (`render::model::Models::set_covered`):
+/// a figure left out of it for a frame is not seen.
+const COVERED: f32 = 0.9;
 
 /// How dark the soft shadow under a figure is at its middle (the look study's stronger shadows).
 const FIGURE_SHADOW: f32 = 0.55;
@@ -935,6 +952,13 @@ pub struct Game {
     player: Body,
     zones_inside: HashSet<u32>,
     fade: Fade,
+    /// The map entered in the last update lets go of the models the maps left behind in the next
+    /// (`needs.rs`, `Game::let_go_of_left_maps`).
+    let_go_due: bool,
+    /// How much of the sign on a long map change's black shows, 0..1 (`loadsign.rs`).
+    loading_sign: f32,
+    /// Seconds every map change's black lasts at least (`RUSTPG_ARRIVAL_HOLD`, [`Game::hold_arrival`]).
+    arrival_hold: f32,
     ui: Ui,
     pub debug: bool,
     pending_events: Vec<(GameEvent, Source)>,
@@ -1204,6 +1228,9 @@ impl Game {
             player,
             zones_inside: HashSet::new(),
             fade: Fade::In { t: FADE_TIME },
+            let_go_due: false,
+            loading_sign: 0.0,
+            arrival_hold: Game::arrival_hold_from_env(),
             ui: Ui::default(),
             debug: false,
             pending_events: Vec::new(),
@@ -1272,6 +1299,11 @@ impl Game {
             watch.step("load", "ground_atlas", "");
         }
         game.enter_map(map, arrival);
+        // (At the start the let-go is done at once: nothing is loaded yet that it could let go of,
+        // while in the first update it would let go of the models that arrived beside the frame.)
+        if std::mem::take(&mut game.let_go_due) {
+            game.let_go_of_left_maps();
+        }
         if start.cutscene.is_some() {
             // (Its cut-scene played instead of the map's Map enter triggers: those that run once
             // count as run, or the start map's intro plays when the party comes back.)
@@ -1300,13 +1332,18 @@ impl Game {
     /// meanwhile; the screen stays black a little longer when that isn't done at the black point
     /// (`arrival::ARRIVAL_WAIT`), then the map is changed.
     fn fade_out(&mut self, dt: f32) {
+        let hold = self.arrival_hold;
         let Fade::Out { t, .. } = &mut self.fade else { return };
         *t += dt;
-        let (black, late) = (*t >= FADE_TIME, *t >= FADE_TIME + arrival::ARRIVAL_WAIT);
-        if !self.arrival_ready() && !late {
+        // (A hold asked for keeps the black at least that long: `loadsign.rs`.)
+        let (black, held, late) = (*t >= FADE_TIME, *t < FADE_TIME + hold, *t >= FADE_TIME + arrival::ARRIVAL_WAIT.max(hold));
+        // (A frame that made a step doesn't change the map too: the two would make one long frame.)
+        let stepped = !self.arrival_ready() && !late;
+        if stepped {
             self.prepare_arrival();
         }
-        if black && (self.arrival_ready() || late) {
+        self.update_loading_sign(dt);
+        if black && !held && ((self.arrival_ready() && !stepped) || late) {
             if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
                 self.finish_transition(map, arrival);
             }
@@ -1324,6 +1361,15 @@ impl Game {
 
     fn ts(&self) -> f32 {
         self.assets.tile_size
+    }
+
+    /// How black the fade makes the screen now (0..1).
+    pub(super) fn fade_cover(&self) -> f32 {
+        match &self.fade {
+            Fade::None => 0.0,
+            Fade::Out { t, .. } => (t / FADE_TIME).min(1.0),
+            Fade::In { t } => (t / FADE_TIME).max(0.0),
+        }
     }
 
     /// One "art pixel" of the classic 16px tile grid: world-space sizes of effects, markers
@@ -1486,10 +1532,16 @@ impl Game {
     }
 
     fn build_entities(&mut self, map: &Map) -> Vec<RtEntity> {
+        let mut watch = crate::perf::Watch::start();
+        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         let mut out = self.build_map_entities(map);
+        part(&mut watch, "entities_placed");
         out.extend(self.build_companions());
+        part(&mut watch, "entities_companions");
         out.extend(self.build_visitors(&map.name));
+        part(&mut watch, "entities_visitors");
         out.extend(self.build_corpses(map));
+        part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
         for p in self.world.dropped.get(&map.name).into_iter().flatten() {
             let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true, 0);
@@ -1612,6 +1664,8 @@ impl Game {
 
     fn enter_map(&mut self, map: Map, arrival: Arrival) {
         let watch = crate::perf::Watch::start();
+        let mut parts = crate::perf::Watch::start();
+        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         // What it shows loaded side by side first (the rest of the models arrive beside the frame).
         let mut needs = needs::Needs::default();
         needs.map(&self.project.db, &map);
@@ -1619,8 +1673,11 @@ impl Game {
             needs.look(&self.project.db, &a, &self.world.equipment);
         }
         self.assets.models.need(&needs.into_list());
+        part(&mut parts, "enter_needs");
         self.enter_map_now(map, arrival);
-        self.let_go_of_left_maps();
+        // (The models the maps left behind are let go of in the next update: 4 to 10 ms of a
+        // debug build, kept out of the frame that enters it.)
+        self.let_go_due = true;
         self.prepare_view();
         if crate::perf::on() {
             let name = self.loaded.map.name.clone();
@@ -1632,6 +1689,7 @@ impl Game {
     }
 
     fn enter_map_now(&mut self, mut map: Map, arrival: Arrival) {
+        let mut leaving = crate::perf::Watch::start();
         // (Leaving the map ends a fight: those who fought stay behind, the party gets up and is
         // let go as when a fight ends; its events belong to the map left.)
         self.wind_down();
@@ -1654,8 +1712,9 @@ impl Game {
         self.persist_patrols();
         let ts = self.ts();
         // (`RUSTPG_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
-        let mut watch = crate::perf::Watch::start();
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
+        part(&mut leaving, "enter_leave");
+        let mut watch = crate::perf::Watch::start();
         // Tiles painted solid in the collision layer; the painted ground adds tiles with half
         // their cells blocked (for planning), decorations what they cover (occupancy).
         // (Made beside the frame with the map when it was read there.)
@@ -1800,6 +1859,7 @@ impl Game {
         self.road_map_entered();
         // Who lies here lies already (a downed companion, a hero loaded lying down).
         self.settle_bodies();
+        part(&mut watch, "enter_events");
     }
 
     /// Starts a fade-out; the map switches when the screen is black.
@@ -2852,6 +2912,11 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        // The map entered in the update before lets go of what the maps left behind need no more
+        // (not in the frame that entered it).
+        if std::mem::take(&mut self.let_go_due) {
+            self.let_go_of_left_maps();
+        }
         // The windows, the HUD and the pointer count in points of the interface's size (the
         // world's view is the same in any: `render::iso::View::rescaled`).
         self.interface_on();
@@ -3030,6 +3095,7 @@ impl Game {
                 if *t <= 0.0 {
                     self.fade = Fade::None;
                 }
+                self.update_loading_sign(dt);
             }
         }
 
@@ -4430,8 +4496,10 @@ impl Game {
         self.frame_view.set(None);
         self.frame_view.set(Some((self.view(), ui_scale())));
         self.assets.models.begin_frame();
-        // The game's figures are drawn live, in the world and its windows.
+        // The game's figures are drawn live, in the world and its windows; under the black of a
+        // map change's fade-in the first poses of a map's figures are spread over its frames.
         self.assets.models.set_live(true);
+        self.assets.models.set_covered(self.fade_cover() >= COVERED);
         // (Renders into a texture: before any camera is set.)
         let t = crate::perf::span("draw_minimap_picture");
         self.prepare_minimap();
@@ -4858,13 +4926,10 @@ impl Game {
         self.draw_pictures(&cam);
         self.draw_screen_tint();
         self.draw_screen_cover();
-        let alpha = match &self.fade {
-            Fade::None => 0.0,
-            Fade::Out { t, .. } => (t / FADE_TIME).min(1.0),
-            Fade::In { t } => (t / FADE_TIME).max(0.0),
-        };
+        let alpha = self.fade_cover();
         if alpha > 0.0 {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0., 0., 0., alpha));
+            self.draw_loading_sign(alpha);
         }
         self.draw_hurt_flash();
         self.draw_blinded();

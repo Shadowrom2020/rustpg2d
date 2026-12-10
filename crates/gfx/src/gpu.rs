@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::texture::{FilterMode, Wrap};
 use crate::Error;
 
 /// Every colour picture this crate draws into or samples from.
@@ -14,6 +15,9 @@ pub struct Gpu {
     pub queue: Arc<wgpu::Queue>,
     pub nearest: wgpu::Sampler,
     pub linear: wgpu::Sampler,
+    /// The samplers of textures that don't clamp to their edges ([`Gpu::sampler`]): by filter,
+    /// then the wrap across and down ([`Wrap`]'s numbers), made when first asked for.
+    wrapping: [std::sync::OnceLock<wgpu::Sampler>; 18],
     /// Group 1 of every pipeline: the draw call's texture and its sampler.
     pub texture_layout: wgpu::BindGroupLayout,
     /// Group 1 of the 3D scene's main pass (`scene.rs`): the draw's texture and its emissive
@@ -25,22 +29,8 @@ pub struct Gpu {
 
 impl Gpu {
     pub fn new(device: Arc<wgpu::Device>, queue: Arc<wgpu::Queue>) -> Gpu {
-        // (Textures with mipmaps, `Texture2D::from_image_mipmapped`, blend between their levels
-        // when filtered linearly; the rest have one level.)
-        let sampler = |filter| {
-            device.create_sampler(&wgpu::SamplerDescriptor {
-                label: Some("gfx sampler"),
-                address_mode_u: wgpu::AddressMode::ClampToEdge,
-                address_mode_v: wgpu::AddressMode::ClampToEdge,
-                address_mode_w: wgpu::AddressMode::ClampToEdge,
-                mag_filter: filter,
-                min_filter: filter,
-                mipmap_filter: if filter == wgpu::FilterMode::Linear { wgpu::MipmapFilterMode::Linear } else { wgpu::MipmapFilterMode::Nearest },
-                ..Default::default()
-            })
-        };
-        let nearest = sampler(wgpu::FilterMode::Nearest);
-        let linear = sampler(wgpu::FilterMode::Linear);
+        let nearest = make_sampler(&device, FilterMode::Nearest, (Wrap::Clamp, Wrap::Clamp));
+        let linear = make_sampler(&device, FilterMode::Linear, (Wrap::Clamp, Wrap::Clamp));
         let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("gfx texture"), entries: &texture_entries(1) });
         let scene_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("gfx scene texture"), entries: &texture_entries(2) });
         let uniform_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -52,8 +42,38 @@ impl Gpu {
                 count: None,
             }],
         });
-        Gpu { device, queue, nearest, linear, texture_layout, scene_layout, uniform_layout }
+        Gpu { device, queue, nearest, linear, wrapping: Default::default(), texture_layout, scene_layout, uniform_layout }
     }
+
+    /// The sampler of a texture filtered with `filter` that wraps as `wrap` says (across, down).
+    pub fn sampler(&self, filter: FilterMode, wrap: (Wrap, Wrap)) -> &wgpu::Sampler {
+        match wrap {
+            (Wrap::Clamp, Wrap::Clamp) if filter == FilterMode::Nearest => &self.nearest,
+            (Wrap::Clamp, Wrap::Clamp) => &self.linear,
+            _ => self.wrapping[filter as usize * 9 + wrap.0 as usize * 3 + wrap.1 as usize].get_or_init(|| make_sampler(&self.device, filter, wrap)),
+        }
+    }
+}
+
+/// A sampler: `filter` between pixels (and between mipmap levels when linear; textures with
+/// mipmaps, `Texture2D::from_image_mipmapped`, blend between them), `wrap` past the edges.
+fn make_sampler(device: &wgpu::Device, filter: FilterMode, (u, v): (Wrap, Wrap)) -> wgpu::Sampler {
+    let mode = |w: Wrap| match w {
+        Wrap::Clamp => wgpu::AddressMode::ClampToEdge,
+        Wrap::Repeat => wgpu::AddressMode::Repeat,
+        Wrap::Mirror => wgpu::AddressMode::MirrorRepeat,
+    };
+    let linear = filter == FilterMode::Linear;
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("gfx sampler"),
+        address_mode_u: mode(u),
+        address_mode_v: mode(v),
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: if linear { wgpu::FilterMode::Linear } else { wgpu::FilterMode::Nearest },
+        min_filter: if linear { wgpu::FilterMode::Linear } else { wgpu::FilterMode::Nearest },
+        mipmap_filter: if linear { wgpu::MipmapFilterMode::Linear } else { wgpu::MipmapFilterMode::Nearest },
+        ..Default::default()
+    })
 }
 
 /// Layout entries of `n` textures, each followed by its sampler (bindings 2k and 2k + 1).

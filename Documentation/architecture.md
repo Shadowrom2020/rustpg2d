@@ -469,6 +469,25 @@ qualifies. A software adapter (llvmpipe,
 lavapipe, WARP) is refused with a message unless `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI);
 `RUSTPG_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
 
+**The end** (`gfx::close`). The device is destroyed while the process is still whole: the window's
+`run` and `run_headless` drop the program's future (the game, and with it its textures), then the
+window's surface, then the context (`gfx::close`: the pipelines' threads joined, the GPU waited on);
+the game first lets go of what the engine keeps in thread-locals between frames
+(`rustpg_engine::runtime::release_graphics`: the 3D scene, the water's and the parchment's pictures,
+the blends, the fonts, the skin's pictures), the editor does both when its window has closed and
+at the end of `--headless`. A thread that drew and ends gives its context up the same way
+(`free_ended`). Left to `exit`, the NVIDIA driver was sometimes still compiling a pipeline on a
+worker of its own (a cold shader cache: a fresh `HOME`) while its library's exit handler tore its
+state down, and the game crashed as it ended (`double free or corruption`, a segmentation fault:
+about one run in ten to twenty; the back traces of the core dumps all had a `libnvidia-gpucomp`
+worker compiling and the main thread in `exit` in `libEGL_nvidia` / `libGLX_nvidia`). With the
+device destroyed first the driver's workers are gone before `exit` (gdb: no driver thread is left
+at `exit`). Measured 2026-12-10 (debug build, RTX 4060, `RUSTPG_OFFSCREEN=1280x720`, a fresh `HOME` a
+run): 300 starts and quits each on the title screen, on the village and in the middle of a map
+change's fade, none crashed; started on the forest and quit three seconds later, 30 runs: 8 crashed
+before (6 aborts, 2 segmentation faults), none after; the editor's Play tab on the forest closed, or the editor quit with it running, 30 times
+each, none crashed.
+
 **A frame.** `begin_frame` moves the clock on, empties the camera stack, resets the draw list and
 puts a clear to black at its start; every drawing function ends in `Batch::geometry`, which adds
 triangles to the list; `end_frame` sends the list to the GPU (`flush`) and ends the input's frame
@@ -1274,7 +1293,7 @@ triangles clipped to each slice. A pose's frame is the model's standard frame gr
 sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the standard frame inside
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
-**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). For buildings that work is done at the start instead (0.40, *The weak spots that remain*): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`) side by side on the loading threads; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (a first cold run 385; these with the change's first version, which held the full levels), and on a busier machine 332 to 338 before against 210 to 211 with the version kept; the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) were still made when first drawn; since 0.41 those of the props and decorations in and round the view are made while a map is entered (*The first frame*, below), the rest when first drawn: their levels would be held as long as a model is, for every model loaded.
+**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). It wraps as the glTF sampler of its first textured material says (`Model::wrap`, `model::texture_wrap`, gfx's `Wrap` and a sampler per wrap), but only along an axis whose texture coordinates leave 0..1: a model made against the clamping the engine did before keeps it (0.41). For buildings that work is done at the start instead (0.40, *The weak spots that remain*): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`) side by side on the loading threads; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (a first cold run 385; these with the change's first version, which held the full levels), and on a busier machine 332 to 338 before against 210 to 211 with the version kept; the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) were still made when first drawn; since 0.41 those of the props and decorations in and round the view are made while a map is entered (*The first frame*, below), the rest when first drawn: their levels would be held as long as a model is, for every model loaded.
 **The first frame** (0.41). What only the first drawing of a game or of a map used to make is made
 before it, behind the loading or the fade, so no frame after either is longer than an ordinary
 one by more than a few milliseconds (measured in §8, *Measured baselines*). While the game is made
@@ -1290,13 +1309,29 @@ first pass, the live figures' first poses, the HUD's letters), its picture cover
 real one. A map change does the same during its fade-out, a step a frame (`Game::prepare_arrival`:
 the map read beside the frame, its atlas on a thread, its models asked of the loader first, then
 the still meshes round the arrival on a thread and sent to the card a few milliseconds a frame,
-its water field), and the screen stays black up to `ARRIVAL_WAIT` (1 s) longer when that isn't
+the recoloured textures of the figures it places and of the items they hold made on a thread too,
+`Models::texture_jobs`, and adopted a few milliseconds a frame, its water field); what is left of
+them when the map is entered is made side by side in `prepare_view` (`Game::figures_ready`). While
+the fade covers the screen (`COVERED`, 90 % black) a frame makes live poses only for 4 ms
+(`Models::set_covered`: a figure not posed yet shows its fallback for a frame or two behind the
+black, and nothing at all once the budget is spent), the models the maps left behind are let go of
+in the update after the one that entered the map (`let_go_due`; at the start at once), and the
+freed pages go back to the system on a thread. The screen stays black up to `ARRIVAL_WAIT` (1 s) longer when that isn't
 done at the black point (a debug build reads the village in about 300 ms, more than the fade's
 0.25 s); during that black nothing but the fade runs (`Game::update` returns after `fade_out`:
 no keys, no windows opened, no time passing), and the frame drawn ahead puts the screen's
 interface scale back as it found it (the editor's dialog preview draws into the same screen). Kept by `tests/play/first_frame.rs` (no clocks: the frames after the game is made and after
 a map change make no pipeline of their own, `gfx::scene::made_on_the_spot`; a map entered has its
 ground and models in view made before its first frame, `Game::ground_ready`, `models_ready`).
+**The loading sign** (0.41, `runtime/loadsign.rs`): when the black after the fade-out lasts longer
+than `ProjectConfig::loading_sign.after` (0.5 s), the title of the map ahead (`Game::map_title`,
+translated) and three dots lit in turn fade in over it (0.3 s), drawn through `skin` with the HUD's
+font, and fade out with the next map's fade-in; status `loading_sign=MAP:A`. `RUSTPG_ARRIVAL_HOLD`
+(`Game::hold_arrival`) keeps every change's black at least that long, for scripted pictures and
+`tests/play/loading_sign.rs` (fixed steps, no clock). Measured without a hold (debug, the runs of
+*A map change's first second* in §8): the arrival is ready 60 to 160 ms after the black, so the
+sign showed in none of the 9 changes to the village and the forest; before those changes one of
+the 9 waited 518 ms and would have shown it.
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
 `@lying:<item>` made from the item's mesh when it is first drawn, a live pose in the scene casting
 the sun's shadow, with a faint contact patch (`Assets::draw_item`, `draw_item_contact`, `item_rect`:
@@ -2172,7 +2207,30 @@ in, behind the black): entering it (15 to 25 ms), the live figures' first poses 
 cover and HUD; the first map change to the village and to the forest keeps the screen black 0.15 to 0.25 s longer
 than the fade (`ARRIVAL_WAIT`). The `before` binary ended with a crash at exit in 4 of its 15 runs (exit codes 139 and 134,
 `double free or corruption`), the changed one in none of these 15 and in 2 of about 40 runs while it was
-built: the crash is older than this change and not mended by it (§8 *Known gaps*).
+built: the crash was older than this change, and is mended since by destroying the device before the process
+ends (§3, *The end*).
+
+**A map change's first second** (0.41, taken 2026-12-10, the same way: `RUSTPG_PERF=1`, a cold driver cache, three
+runs each; the village from a crafted save (F9), then to the tavern and back; the tavern to the forest and back;
+*before* = the branch with only the new `[perf]` parts, *after* = with the figures' textures made during the
+fade, the poses' time budget behind the black, the let-go in the next update, the freed pages given back on a
+thread and the look's size read without loading its model; runs started only while no other game used the card,
+which another session shared):
+
+| | before | after |
+|---|---|---|
+| the first frame on the tavern (ms) | 3.7 (3.1 / 3.7 / 11.9) | 3.4 (3.4 / 2.1 / 4.1) |
+| to the village after the load: the worst frame of its first second (ms) | 59.8 (28.7 / 59.8 / 69.0) | 10.3 (9.1 / 10.3 / 11.9) |
+| to the village again | 44.2 (43.2 / 44.2 / 75.5) | 9.3 (9.3 / 11.3 / 8.6) |
+| tavern to forest | 42.0 (41.0 / 42.0 / 59.2) | 17.2 (15.7 / 17.2 / 23.2) |
+| back to the tavern | 3.9 (3.9 / 3.1 / 6.9), 6.5 | 3.0 (3.0 / 2.9 / 3.2), 4.5 (3.9 / 96.9 / 4.5) |
+| made ready, since the fade began (ms; the fade is 250): village, again, forest | 507, 100, 466 | 310, 84, 360 |
+| the worst frame of the whole run (ms): village runs, forest runs | 71.9, 42.0 | 20.4, 17.2 |
+
+The 96.9 ms frame is drawing alone with no part named (update 0.2 ms), as the stalls seen while another game
+drew on the card; the slowest named frames left are the fade-out's steps (`prepare_arrival`, the water field 16
+to 18 ms). The black after the fade is not longer: the arrival is ready 60 to 160 ms after the fade has reached
+black instead of 200 to 520.
 
 **One way of drawing** (0.39, `3d-cleanup`, taken 2026-12-06; release builds, the RTX 4060, off screen
 at 1280 x 720 without vsync, `RUSTPG_PERF=1`, ten seconds standing after loading, two runs each;
@@ -2495,11 +2553,6 @@ still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak sp
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
-- The game sometimes crashes as it ends (seen 2026-12-10: `double free or corruption (!prev)`, exit code 134, or
-  a segmentation fault, 139, after the autoplay's `quit` and the last status line; 6 of about 70 debug runs with
-  `RUSTPG_OFFSCREEN`, before and after the first-frame change, and in a smoke run's log of 2026-12-09). Not
-  looked into: something dropped twice or in the wrong order at the end (the graphics context, the loading or
-  pipeline threads, the writer). Scripts that read the last status line are not affected; a crash report would be.
 - Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
   from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
   renderers) is left out on a deck rather than drawn on the water under it, and

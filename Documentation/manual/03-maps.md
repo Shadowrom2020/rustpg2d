@@ -409,7 +409,7 @@ Select nothing (Esc) and the Inspector shows the map's settings.
 | **Always bright** | The default: no darkness. |
 | **Outdoor (day & night)** | Bright by day, darker at night by the map's *Night darkness*, with warm dusk and dawn, towards its *Night colour*. The game shows the time of day. |
 | **Dark (dungeon, cave)** | Constant darkness; at 100 % only light sources show anything. |
-| **Indoors** | The inside of a building (since 0.41): no sun and no sun shadows; a dim fill (16 %) where nothing lights, daylight through the windows by the hour, lamps and fires. Its rooms' near walls are drawn low ([Inside a building](#inside-a-building)). |
+| **Indoors** | The inside of a building (since 0.41): no sun and no sun shadows; a dim fill (16 %) where nothing lights, daylight through the windows by the hour, lamps and fires. Its *Darkness* isn't used (the editor hides the field). Its rooms' near walls are drawn low ([Inside a building](#inside-a-building)). |
 
 #### Inside a building
 

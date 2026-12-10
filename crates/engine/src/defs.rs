@@ -419,6 +419,87 @@ pub struct ModelDef {
     /// palm). None: 0.041 along the forearm, on its line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grip: Option<[f32; 2]>,
+    /// Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones
+    /// named `Sway…` hang in chains from a bone of the body and are not posed by the clip but swing
+    /// each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body
+    /// by its colliders. These are its numbers. None: such bones stay where they were built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sway: Option<Sway>,
+}
+
+/// How a model's sway chains swing ([`ModelDef::sway`]). The chains are found in the model file by
+/// their bones' names: every bone whose name starts with `Sway` belongs to one; a chain hangs from
+/// the first such bone whose parent is a bone of the body (the fastening, which moves with the
+/// body) down through its children. Chains side by side are joined in the order of their names.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Sway {
+    /// How strongly the cloth keeps the shape it was built in, against the body's own turning
+    /// (0: it hangs limp from its fastening; 1: stiff as a board). A cloak about 0.1, a skirt 0.2.
+    #[serde(default = "sway_stiffness")]
+    pub stiffness: f32,
+    /// How much of its swing it loses each second (0: it swings on and on; 1: it stops at once).
+    #[serde(default = "sway_damping")]
+    pub damping: f32,
+    /// How strongly gravity pulls it (1: as hard as a falling stone; less: lighter, floating
+    /// cloth).
+    #[serde(default = "one_f32")]
+    pub gravity: f32,
+    /// How far it keeps off the body's colliders and the ground: its thickness, in parts of the
+    /// standing height (0.01 is about 2 cm on a person).
+    #[serde(default = "sway_radius")]
+    pub radius: f32,
+    /// How firmly chains side by side keep their distance (0: each swings on its own and the cloth
+    /// between them may stretch; 1: they stay as far apart as they were built).
+    #[serde(default = "sway_across")]
+    pub across: f32,
+    /// The chains go all round (a skirt): the last one is joined to the first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
+    /// What it can't go through: round shapes along bones of the body (the thighs, the shins, the
+    /// arms, the torso). The ground is always one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colliders: Vec<SwayCollider>,
+}
+
+impl Default for Sway {
+    fn default() -> Self {
+        Sway { stiffness: sway_stiffness(), damping: sway_damping(), gravity: 1.0, radius: sway_radius(), across: sway_across(), closed: false, colliders: Vec::new() }
+    }
+}
+
+fn sway_stiffness() -> f32 {
+    0.1
+}
+fn sway_damping() -> f32 {
+    0.9
+}
+fn sway_radius() -> f32 {
+    0.01
+}
+fn sway_across() -> f32 {
+    0.5
+}
+
+/// A collider of the body that swaying cloth keeps out of ([`Sway::colliders`]): a rounded rod
+/// along a bone, from its joint to the next.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SwayCollider {
+    /// The bone of the body it lies along (`LeftUpLeg`, `Spine01`; upper or lower case alike).
+    pub bone: String,
+    /// The bone where it ends (its joint); empty: the bone's first child (a thigh's ends at the
+    /// knee).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub to: String,
+    /// How thick it is round the bone's line, in parts of the standing height (a thigh about
+    /// 0.05).
+    #[serde(default = "collider_radius")]
+    pub radius: f32,
+}
+
+fn collider_radius() -> f32 {
+    0.05
 }
 
 /// How a build widens one bone ([`ModelDef::bone_scales`]).
@@ -547,7 +628,7 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, sway: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.

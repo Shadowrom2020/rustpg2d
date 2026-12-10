@@ -278,6 +278,9 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
+  render/sway.rs        cloth that swings (ModelDef::sway): rig_of (the Sway… bone chains of a piece), settle (a
+                        pose's chains at rest, for pictures), live_bones (a figure's own chains stepped at a fixed
+                        step in the world's pixels, by owner: sway::owner round the hero and each entity), Sim::step
   render/scene3d.rs     the world as a 3D scene, the one way the game, the editor's map view and the web game draw:
                         live_picture / parts_picture / live_stills draw live poses into pictures (thumbnails, workshops,
                         Models::sheet, bust_image, item icons) and Models::still (sketches);

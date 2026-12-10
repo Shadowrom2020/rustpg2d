@@ -290,6 +290,9 @@ pub struct LivePart {
     pub mesh: FigureMesh,
     pub texture: Option<Texture2D>,
     pub bones: Vec<Mat4>,
+    /// Its sway chains in the pose ([`super::sway`]): `bones` holds them settled, a figure drawn
+    /// with an owner simulates them from frame to frame. None for most.
+    pub sway: Option<std::rc::Rc<super::sway::PoseSway>>,
 }
 
 /// A pose drawn live ([`Cell::live`]): its meshes, world pixels per model unit, the box round
@@ -423,6 +426,8 @@ struct Core {
     /// Its build by bone scaling ([`ModelDef::bone_scales`]): per scaled node, the matrix its
     /// world transform is multiplied by for skinning ([`Core::skin_world`]).
     shape: Vec<(usize, Mat4)>,
+    /// Its sway chains ([`ModelDef::sway`], the bones named `Sway…`); None without any.
+    rig: Option<super::sway::Rig>,
 }
 
 /// A colour feature's mask at the texture's size (a byte per texel) and the masked part's mean
@@ -1322,7 +1327,7 @@ impl Models {
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
-        let part = LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: Some(texture), bones: vec![bone] };
+        let part = LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: Some(texture), bones: vec![bone], sway: None };
         let view = glam::camera::rh::proj::directx::orthographic(-span / 2.0, span / 2.0, -span / 2.0, span / 2.0, 0.1, 50.0) * glam::camera::rh::view::look_at_mat4(vec3(0.0, 0.0, 10.0), Vec3::ZERO, Vec3::Y);
         let picture = super::scene3d::parts_picture(self, &[part], view, size, size)?;
         // Outlined: four dark copies a pixel aside under it.
@@ -2365,7 +2370,8 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
     let shape = shape_of(def, &model);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape }
+    let rig = super::sway::rig_of(&model);
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape, rig }
 }
 
 /// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
@@ -2655,6 +2661,10 @@ impl Posed {
         for b in self.parts.iter_mut().flat_map(|p| p.bones.iter_mut()) {
             *b = m * *b;
         }
+        // (A still turned on: its chains stay as settled.)
+        for p in &mut self.parts {
+            p.sway = None;
+        }
         self.turn = m * self.turn;
     }
 
@@ -2686,25 +2696,20 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         .collect();
     // The same as meshes with their bones (a live pose): the body's joints in the pose.
     let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * sw[j] * *ib).collect();
-    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones }];
+    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones, sway: None }];
     // The pieces it wears, in the body's pose.
     let pieces: Vec<Mesh> = parts
         .iter()
         .map(|p| {
             let bind = p.binds.borrow_mut().entry(l.def.id.clone()).or_insert_with(|| std::rc::Rc::new(p.model.bind_to(&l.model))).clone();
-            p.model.skin_on(&sw, &bind, &mut skinned);
-            let vertices = skinned
-                .iter()
-                .zip(&p.model.vertices)
-                .map(|((q, n), v)| {
-                    let n = turn.transform_vector3(*n);
-                    Vertex { position: turn.transform_point3(*q), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
-                })
-                .collect();
-            let texture = texture_for(p, req.look, Some(&l.def));
             // (As `Model::skin_on`: a joint the body lacks stays where it was bound.)
-            let bones = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| sw.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
-            live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones });
+            let mut bones: Vec<Mat4> = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| sw.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
+            // Its sway chains hang from the body, settled at rest in the pose.
+            let sway = p.rig.as_ref().zip(p.def.sway.as_ref()).and_then(|(rig, s)| sway_pose(rig, s, p, l, &sw, &world, turn, yaw, &mut bones)).map(std::rc::Rc::new);
+            p.model.skin_mats(&bones, &mut skinned);
+            let vertices = skinned.iter().zip(&p.model.vertices).map(|((q, n), v)| Vertex { position: *q, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
+            let texture = texture_for(p, req.look, Some(&l.def));
+            live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones, sway });
             Mesh { vertices, indices: p.model.indices.clone(), texture }
         })
         .collect();
@@ -2779,7 +2784,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                 }
             };
             let (m, far, bone) = placed_item_at(spec, mesh, anchor, to_axis, to_front, spec.size * PX / l.ppu);
-            live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+            live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
             held.push((m, layer.id.clone(), far));
         }
     }
@@ -2792,7 +2797,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         // (Along the thigh: no outward tilt, the leg is narrower below.)
         let axis = (down - fwd * 0.45 - out * 0.05).normalize_or(down);
         let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * PX / l.ppu);
-        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, id.to_string(), far));
     }
     // A backpack on the upper back: against the back's skin, its top along the spine, its front
@@ -2804,7 +2809,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let up = turn.transform_vector3(m.transform_vector3(bb.up)).normalize_or(Vec3::Y);
         let out = turn.transform_vector3(m.transform_vector3(bb.out)).normalize_or(-Vec3::Z);
         let (m, far, bone) = placed_item_at(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
-        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, req.gear.back.clone().unwrap_or_default(), far));
     }
     // A carried prop: its own model, at the figure's scale as it stands on the map, upright in
@@ -2813,11 +2818,57 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     if let Some(p) = carried.filter(|_| !req.bust) {
         let face = Mat4::from_rotation_y(facing_yaw(req.facing) + extra);
         let (mesh, middle, bone) = carried_prop(p, l, &vertices, &hands3, face);
-        live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone] });
+        live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone], sway: None });
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
     let (hands, chest) = body_points(l, &world, turn, &vertices, &hands3);
     Posed { vertices, pieces, held, hands, chest, turn, world, target, parts: live }
+}
+
+/// Piece `p`'s sway chains in a pose of body `l` (`sw` its skinning transforms, `world` its joints,
+/// `turn` and `yaw` the pose's turn): hung from the body's bones as built, then settled at rest in
+/// the pose ([`super::sway::settle`]); their bones in `bones` are set so. None when no chain hangs
+/// from a bone the body has.
+#[allow(clippy::too_many_arguments)]
+fn sway_pose(rig: &super::sway::Rig, s: &crate::defs::Sway, p: &Loaded, l: &Loaded, sw: &[Mat4], world: &[Mat4], turn: Mat4, yaw: f32, bones: &mut [Mat4]) -> Option<super::sway::PoseSway> {
+    use super::sway::{Capsule, Params, PoseChain, PoseSway};
+    let body_node = |name: &str| l.model.nodes.iter().position(|n| n.name.eq_ignore_ascii_case(name));
+    let mut chains = Vec::new();
+    for c in &rig.chains {
+        let Some(anchor) = body_node(&p.model.nodes[c.anchor].name).filter(|&a| a < sw.len()) else { continue };
+        // (Carried as the body carries the bone it hangs from.)
+        let carry = turn * sw[anchor] * c.anchor_rest.inverse();
+        let kin: Vec<Vec3> = c.rest.iter().map(|q| carry.transform_point3(*q)).collect();
+        let kin_bones: Vec<Mat4> = c.joints.iter().zip(&c.bone_rest).map(|(&k, r)| carry * *r * p.model.inverse_bind.get(k).copied().unwrap_or(Mat4::IDENTITY)).collect();
+        chains.push(PoseChain { bones: c.joints.clone(), kin, settled: Vec::new(), kin_bones });
+    }
+    if chains.is_empty() {
+        return None;
+    }
+    let h = l.height;
+    let child = |a: usize| (0..l.model.nodes.len()).find(|&n| l.model.nodes[n].parent == Some(a) && l.model.joints.contains(&n));
+    let caps: Vec<Capsule> = s
+        .colliders
+        .iter()
+        .filter_map(|c| {
+            let a = body_node(&c.bone)?;
+            let b = if c.to.is_empty() { child(a)? } else { body_node(&c.to)? };
+            let at = |n: usize| -> Option<Vec3> { Some(turn.transform_point3(world.get(n)?.w_axis.truncate())) };
+            Some(Capsule { a: at(a)?, b: at(b)?, r: c.radius.max(0.0) * h })
+        })
+        .collect();
+    let kin: super::sway::Points = chains.iter().map(|c| c.kin.clone()).collect();
+    let settled = super::sway::settle(&kin, &caps, &Params::of(s, h, 0.0));
+    for (c, x) in chains.iter_mut().zip(settled) {
+        c.settled = x;
+    }
+    let pose = PoseSway { chains, caps, sway: s.clone(), height: h, yaw };
+    for (k, m) in pose.bones_at(&pose.settled()) {
+        if let Some(b) = bones.get_mut(k) {
+            *b = m;
+        }
+    }
+    Some(pose)
 }
 
 /// A hand's grip in a pose (`world`, model space): the point it holds things at ([`ModelDef::grip`]:

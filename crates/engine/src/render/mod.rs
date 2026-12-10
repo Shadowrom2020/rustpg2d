@@ -16,6 +16,7 @@ pub mod model;
 pub mod recolor;
 pub mod shared;
 pub mod sketch;
+pub mod sway;
 pub mod parallax;
 pub mod scene3d;
 pub mod water;

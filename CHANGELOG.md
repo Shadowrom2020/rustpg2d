@@ -19,6 +19,11 @@ own, both are released as 0.40.0.
 - **Where the hands hold** (`ModelDef.grip`): how far past the wrist and toward the palm a hand holds things, in parts of
   the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
 - **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
+- **Cloth that swings** (`ModelDef.sway`, *Cloth that swings*): a piece's bones named `Sway…` hang in chains from a
+  bone of the body and swing on their own in the game, figure by figure: they trail behind a walker, swing forward when it
+  stops, come round late when it turns, fall with gravity and stay out of the body's colliders (rods on named bones and the
+  ground). Stiffness, damping, gravity, the cloth's thickness, how chains side by side hold together and the colliders are
+  the model's numbers. Pictures of a pose show the cloth settled; nothing of it is saved.
 
 ### Human figures from base meshes
 - **The human man and woman are new**: the user's own base meshes (painted, rigged, twenty clips of their own) replace the
@@ -26,6 +31,10 @@ own, both are released as 0.40.0.
   people of the cast on them (villagers, guards, the smith, farmers, priests, bandits, vampires, devas…). Every outfit, a
   cloak, five hair styles, two beards and five kinds of headwear are made for these bodies and heads; skin tones tint the
   painted skin through a mask; builds are bone scales of one body; hands close into fists round what they hold.
+- **The cloak and the long skirts swing:** the cloak hangs from the shoulders on five chains of four sway bones and
+  trails, swings and settles with the figure, kept out of the arms, legs and back (it passes through a chair's back); the
+  robe's and the dress's skirts hang from the hips on eight chains round the legs, one tube the legs walk inside, lying on
+  a sitter's lap and falling from the knees. The legs under them are painted in the dark cloth colour.
 - **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
   belt, sleeves and trousers are roomy, hems flare, cuffs, collars and round necklines have an edge; armour has its own
   forms (pauldrons, a cuirass line, faulds); folds and the shade under belts and in armpits are painted into the cloth.

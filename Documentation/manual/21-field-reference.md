@@ -26,6 +26,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Offered as female** `female` | Character creator | true or false |  |
 | **Part** `part` | Pieces | a ModelPart or null | A piece of other models (hair, an outfit, a helmet), drawn on a body with the body's pose. |
 | **Parts** `parts` | Pieces | a list of ids of models | A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise. |
+| **Cloth that swings** `sway` | Pieces | a Sway or null | Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones named Sway… hang in chains from a bone of the body and are not posed by the clip but swing each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body by its colliders. These are its numbers. None: such bones stay where they were built. |
 | **Build: bone scales** `bone_scales` | Build and hands | a list of BoneScale | A build of the body by its bones: each listed bone's flesh made wider or narrower across the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow. |
 | **Where the hands hold** `grip` | Build and hands | 2 numbers or null | Where the hands hold things, in parts of the standing height: how far past the wrist along the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the palm). None: 0.041 along the forearm, on its line. |
 

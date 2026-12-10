@@ -68,6 +68,23 @@ races keep their builds as meshes of their own. **Where the hands hold** (the sa
 the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
 closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
 
+**Cloth that swings** (since 0.41): a piece's model may have bones named `Sway…` (in its file:
+chains of bones hanging from a bone of the body, e.g. `SwayCloak00_0` … `SwayCloak00_3` from the
+spine). The clips don't pose them: in the game each figure's chains swing on their own, frame by
+frame, as it walks, runs, stops, turns, strikes and sits: they trail behind a walker, swing forward
+when it stops and come round late when it turns, fall with gravity and are kept out of the body by
+**colliders**, rounded rods along named bones (thighs, shins, arms, the torso) and the ground, so a
+sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swings** (*Pieces* in
+its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
+**damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
+a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
+side keep their distance) and **chains close round** (a skirt's ring), with its **colliders**
+(a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
+starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
+robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose
+(thumbnails, the editor's previews, contact sheets) show the cloth settled as it hangs at rest; a
+chair's back is no collider (a cloak on a seated figure passes through it); nothing of it is saved.
+
 ### Demo figures
 
 Since 0.37 the starter library has four realistic figures made with Meshy (a modelled, textured

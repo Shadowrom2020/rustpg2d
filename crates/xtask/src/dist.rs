@@ -13,18 +13,17 @@
 //! - `SHA256SUMS` of what it wrote.
 //!
 //! The editor packaged is the binary named by [`EDITOR`] (the package in `crates/studio`). Every
-//! editor gets the game runners of the other platforms and the web game next to it, so it exports games for Linux, Windows, macOS and browsers
-//! (`editor-core`'s `export::game_binary` / `web_binary` look next to the editor and, in the macOS
+//! editor gets the game runners of the other platforms next to it, so it exports games for Linux, Windows and macOS
+//! (`editor-core`'s `export::game_binary` looks next to the editor and, in the macOS
 //! app, in `Contents/Resources`; `files::bundled_example` finds the example project at
 //! `share/rustpg/example_project`, next to the editor or in `Contents/Resources`).
 //!
 //! Options: `--out DIR` (default `dist/`), `--bin-dir DIR` (the Linux release binaries, default
-//! `target/release`), `--web-wasm FILE` (the game for browsers with its loader `.js` beside it, as
-//! `cargo xtask-web` writes them; default `target/web/rustpg-game.wasm`), `--windows-dir DIR`
+//! `target/release`), `--windows-dir DIR`
 //! (the editor's `.exe` and `rustpg-game.exe`, cross-compiled with MinGW-w64; default
 //! `target/x86_64-pc-windows-gnu/release`), `--macos-dir DIR` (the universal editor and
 //! `rustpg-game`, built on a Mac and joined with `lipo`; default `target/macos`).
-//! `--require-web`, `--require-windows`, `--require-macos`: fail without them (CI).
+//! `--require-windows`, `--require-macos`: fail without them (CI).
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -64,23 +63,6 @@ pub fn dist(args: &[String]) -> Result<()> {
             None => println!("{}: no glibc version information", b.display()),
         }
     }
-    // The web game.
-    let wasm = opt("--web-wasm").unwrap_or_else(|| root.join("target/web/rustpg-game.wasm"));
-    let wasm = if wasm.is_file() {
-        if !std::fs::read(&wasm)?.starts_with(b"\0asm") {
-            bail!("{} is not a WebAssembly file", wasm.display());
-        }
-        if !wasm.with_extension("js").is_file() {
-            bail!("{} has no loader beside it ({}): cargo xtask-web writes both", wasm.display(), wasm.with_extension("js").display());
-        }
-        println!("{}: the web game", wasm.display());
-        Some(wasm)
-    } else if flag("--require-web") {
-        bail!("the web game is missing: cargo build --release --target wasm32-unknown-unknown -p rustpg-game && cargo xtask-web");
-    } else {
-        println!("no web game ({}): the packaged editors won't export web games", wasm.display());
-        None
-    };
     // Windows: editor and game.
     let win_dir = opt("--windows-dir").unwrap_or_else(|| root.join("target/x86_64-pc-windows-gnu/release"));
     let (win_editor, win_game) = (win_dir.join(format!("{EDITOR}.exe")), win_dir.join("rustpg-game.exe"));
@@ -145,10 +127,6 @@ pub fn dist(args: &[String]) -> Result<()> {
         license: "MIT".into(),
     };
     // Next to the editor, where the Publishing page looks for them (editor-core's export.rs).
-    if let Some(w) = &wasm {
-        spec.files.push(Entry { dest: "lib/rustpg/rustpg-game.wasm".into(), src: Source::Path(w.clone()), exec: false });
-        spec.files.push(Entry { dest: "lib/rustpg/rustpg-game.js".into(), src: Source::Path(w.with_extension("js")), exec: false });
-    }
     if windows {
         spec.files.push(Entry { dest: "lib/rustpg/rustpg-game.exe".into(), src: Source::Path(win_game.clone()), exec: false });
     }
@@ -190,10 +168,6 @@ pub fn dist(args: &[String]) -> Result<()> {
         if macos {
             files.push(("rustpg-game-macos".into(), std::fs::read(&mac_game)?, 0o644));
         }
-        if let Some(w) = &wasm {
-            files.push(("rustpg-game.wasm".into(), std::fs::read(w)?, 0o644));
-            files.push(("rustpg-game.js".into(), std::fs::read(w.with_extension("js"))?, 0o644));
-        }
         for (rel, path) in &examples {
             files.push((format!("example_project/{rel}"), std::fs::read(path)?, 0o644));
         }
@@ -232,10 +206,6 @@ pub fn dist(args: &[String]) -> Result<()> {
         put(&res.join("rustpg-game-linux"), &std::fs::read(&game)?, false)?;
         if windows {
             put(&res.join("rustpg-game.exe"), &std::fs::read(&win_game)?, false)?;
-        }
-        if let Some(w) = &wasm {
-            put(&res.join("rustpg-game.wasm"), &std::fs::read(w)?, false)?;
-            put(&res.join("rustpg-game.js"), &std::fs::read(w.with_extension("js"))?, false)?;
         }
         put(&res.join("LICENSE"), &std::fs::read(&license)?, false)?;
         for (rel, path) in &examples {
@@ -387,9 +357,9 @@ Your files:
 - the asset library: %LOCALAPPDATA%\\rustpg\\library
 - settings and the recent projects: %APPDATA%\\rustpg
 
-The Publishing page makes games for Windows (rustpg-game.exe), Linux (rustpg-game-linux),
-macOS (rustpg-game-macos) and browsers (rustpg-game.wasm), all in this folder. AppImage and
-Flatpak packages are made by R(ust)PG on Linux.
+The Publishing page makes games for Windows (rustpg-game.exe), Linux (rustpg-game-linux)
+and macOS (rustpg-game-macos), all in this folder. AppImage and Flatpak packages are made by
+R(ust)PG on Linux.
 
 Documentation and source: https://github.com/Shadowrom2020/rustpg2d
 R(ust)PG is MIT licensed: see LICENSE.txt.

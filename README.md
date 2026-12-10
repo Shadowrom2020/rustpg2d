@@ -13,8 +13,8 @@
 **Make the isometric RPG you always wanted to play.** R(ust)PG is a complete toolkit for classic
 role-playing games seen at an angle from above: a map and content editor and a fast game engine
 written in Rust. Paint your
-world, fill it with villagers, monsters and quests, and export a finished game for Windows, macOS,
-Linux and the browser with one click. Free and open source under the MIT license; the games you
+world, fill it with villagers, monsters and quests, and export a finished game for Windows, macOS
+and Linux with one click. Free and open source under the MIT license; the games you
 make are yours.
 
 Current version: **0.38.0-alpha.1** (a pre-release) — see the [CHANGELOG](CHANGELOG.md) for what changed, the
@@ -95,8 +95,8 @@ for how to use it all.
 - Played with mouse and keyboard only (no controllers; consoles and the Steam Deck are not supported), named save games with pictures, autosave.
 
 **Shipping**
-- Export a standalone game for **Windows, macOS, Linux and the web** from the editor on any of these systems; its files ship packed in one data file.
-- The web export writes a zip ready to upload to **itch.io** as an HTML game; Linux games also as AppImage and Flatpak.
+- Export a standalone game for **Windows, macOS and Linux** from the editor on any of these systems; its files ship packed in one data file.
+- Each export also as a zip, ready to upload to **itch.io** as a download; Linux games also as AppImage and Flatpak.
 
 **Building with AI, if you like**
 - The editor's built-in [AI agent server](Documentation/manual/13-ai-agents.md) lets Claude Code, Cursor and other assistants read your project, build maps, quests and scripts with you, and play-test the result. Every change shows up in the editor at once and can be undone.
@@ -153,7 +153,7 @@ runners for every platform and the example project, for:
 | **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg-X.Y.Z-x86_64.AppImage` or `rustpg-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg-X.Y.Z.flatpak`. |
 
 All of them need a graphics driver with DirectX 12 or Vulkan on Windows, Vulkan on Linux, Metal on macOS (a virtual machine
-needs 3D acceleration); exported web games need a browser with WebGL 2.
+needs 3D acceleration). R(ust)PG is for the desktop: there is no web version of the editor or of exported games.
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download
@@ -205,8 +205,6 @@ cargo build --release --workspace                 # release builds, used by expo
 The editor's exports use the game runner of the machine it runs on and look for the others next to
 themselves or in `target/`. Build the ones you need:
 
-- **Web:** `rustup target add wasm32-unknown-unknown`, then
-  `cargo build --release --target wasm32-unknown-unknown -p rustpg-game`.
 - **Windows** (from Linux): `rustup target add x86_64-pc-windows-gnu`, the MinGW-w64 cross compiler
   (`gcc-mingw-w64-x86-64` on Debian / Ubuntu, `mingw-w64-gcc` on Arch), then
   `cargo build --release --target x86_64-pc-windows-gnu -p rustpg-game`.

@@ -732,9 +732,8 @@ impl Key {
 
 /// What every pass made from one shader on one device shares: the module, its layouts and its
 /// pipelines. A pipeline is made when a frame first asks for it, or before ([`prepare`]): on
-/// threads beside the loading natively (a wgpu device may be used from any thread; the driver
-/// compiles the pipeline there, which with a cold shader cache took a third of a second for the
-/// ground's), a few at a time while a loading screen is drawn on the web ([`prepare_step`]).
+/// threads beside the loading (a wgpu device may be used from any thread; the driver compiles the
+/// pipeline there, which with a cold shader cache took a third of a second for the ground's).
 /// A pipeline asked for while a thread makes it is waited for, not made twice.
 pub(crate) struct Shader {
     device: Arc<wgpu::Device>,
@@ -761,10 +760,8 @@ struct Made {
 
 impl Shader {
     fn new(gpu: &Gpu, wgsl: &str) -> Result<Shader, Error> {
-        #[cfg(not(target_arch = "wasm32"))]
         let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = gpu.device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("scene"), source: wgpu::ShaderSource::Wgsl(wgsl.into()) });
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(e) = pollster::block_on(scope.pop()) {
             return Err(Error::Shader(e.to_string()));
         }
@@ -899,7 +896,6 @@ impl Shader {
 #[derive(Default)]
 pub(crate) struct Shaders {
     list: Vec<(u64, Arc<Shader>)>,
-    #[cfg(not(target_arch = "wasm32"))]
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
@@ -908,15 +904,13 @@ impl Drop for Shaders {
         for (_, s) in &self.list {
             s.lock().stop = true;
         }
-        #[cfg(not(target_arch = "wasm32"))]
         for t in self.threads.drain(..) {
             let _ = t.join();
         }
     }
 }
 
-/// How many threads make pipelines ahead (natively).
-#[cfg(not(target_arch = "wasm32"))]
+/// How many threads make pipelines ahead.
 const THREADS: usize = 2;
 
 fn hash_of(wgsl: &str) -> u64 {
@@ -939,9 +933,7 @@ fn shader(wgsl: &str) -> Result<Arc<Shader>, Error> {
 }
 
 /// Makes the pipelines a pass of `wgsl` draws with ([`Key::all`] for each of `samples`) before a
-/// frame asks for them: natively on threads beside whatever this thread does next (loading), on
-/// the web (no threads) only queued, for [`prepare_step`] to make one at a time between the
-/// frames of a loading screen. A frame that asks for one not made yet makes it then (or waits for
+/// frame asks for them, on threads beside whatever this thread does next (loading). A frame that asks for one not made yet makes it then (or waits for
 /// the thread making it). Fails only when the shader doesn't compile.
 pub fn prepare(wgsl: &str, samples: &[u32]) -> Result<(), Error> {
     let s = shader(wgsl)?;
@@ -955,25 +947,16 @@ pub fn prepare(wgsl: &str, samples: &[u32]) -> Result<(), Error> {
             }
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let ctx = get_context();
-        ctx.shaders.threads.retain(|t| !t.is_finished());
-        while ctx.shaders.threads.len() < THREADS {
-            let s = s.clone();
-            match std::thread::Builder::new().name("gfx-pipelines".into()).spawn(move || while s.make_next() {}) {
-                Ok(t) => ctx.shaders.threads.push(t),
-                Err(_) => break,
-            }
+    let ctx = get_context();
+    ctx.shaders.threads.retain(|t| !t.is_finished());
+    while ctx.shaders.threads.len() < THREADS {
+        let s = s.clone();
+        match std::thread::Builder::new().name("gfx-pipelines".into()).spawn(move || while s.make_next() {}) {
+            Ok(t) => ctx.shaders.threads.push(t),
+            Err(_) => break,
         }
     }
     Ok(())
-}
-
-/// Makes one pipeline waiting to be made ahead ([`prepare`]) here and now: false when none waits.
-/// (The web's loading screen calls it between its frames; natively the threads have them.)
-pub fn prepare_step() -> bool {
-    get_context().shaders.list.iter().any(|(_, s)| s.make_next())
 }
 
 /// Pipelines a drawing had to make or wait for since the program started (made ahead, none: tests).

@@ -569,8 +569,6 @@
         "{} h": "{} godz.",
         "Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave": "Strzałki lub klik: wybierz miejsce   {key:next_tab} lub klik: jak podróżować   {key:confirm}: podróżuj   {key:cancel}: wyjdź",
         "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Strzałki / WASD lub przeciągnij: przewijaj   Kółko, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: do ciebie   {key:map} / {key:cancel}: zamknij",
-        "Loading...": "Wczytywanie...",
-        "Loading sounds...": "Wczytywanie dźwięków...",
         "Acrobatics": "Akrobatyka",
         "Animal Handling": "Opieka nad zwierzętami",
         "Arcana": "Wiedza tajemna",

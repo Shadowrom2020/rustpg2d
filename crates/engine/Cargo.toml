@@ -21,7 +21,7 @@ png = "0.18"
 libm = "0.2"
 # Decodes music (Ogg Vorbis) to make its loops gapless (audio.rs).
 lewton = "0.10"
-# The script language, with its default features on every target (its clock: `timestamp()`).
+# The script language, with its default features (its clock: `timestamp()`).
 rhai.workspace = true
 # 3D character models (model.rs): glTF binary files from Meshy, Blender and other tools.
 gltf = { version = "1", default-features = false, features = ["utils", "names", "KHR_materials_emissive_strength"] }
@@ -30,14 +30,8 @@ ttf-parser = { version = "0.25", default-features = false, features = ["no-std-f
 # The shapes of definitions for the editor's forms (schema.rs), only with the feature `schema`.
 schemars = { version = "1", optional = true, features = ["preserve_order"] }
 serde_json = { version = "1", optional = true, features = ["preserve_order"] }
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# Zip files: asset packages (library.rs) and exported games (release.rs).
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-
-# The web game (wasm32-unknown-unknown, through wasm-bindgen: `cargo xtask-web`): Rhai's random hash
-# seeds come from the browser (getrandom's `wasm_js`), its clock from `performance.now()` (web-time).
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-rhai = { workspace = true, features = ["wasm-bindgen"] }
 
 [[example]]
 name = "schema"

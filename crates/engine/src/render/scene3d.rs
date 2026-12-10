@@ -1,5 +1,5 @@
 //! The world as a 3D scene (0.39.0, *In three dimensions*): the one way the game, the editor's map
-//! view and the web game draw what stands on a map.
+//! view draw what stands on a map.
 //!
 //! While [`Game::draw`](crate::runtime::Game::draw) (or the editor's map view) walks what stands
 //! on the map in its depth order (between [`begin`] and [`finish`], [`set_anchor`] for each thing),
@@ -30,12 +30,12 @@
 //! order, or standing inside a prop drawn before it (a peddler on his sack), is pushed toward the
 //! camera just far enough to be in front of it ([`card_bias`]), as the order drew it.
 //!
-//! Options (natively the environment; the web game `index.html?3d_aa=ss…`):
+//! Options (the environment):
 //! `RUSTPG_3D_AA` = `msaa` (4x), `ss` (drawn twice as large each way) or `none`;
 //! `RUSTPG_3D_SHADOWS=0` / `1`; `RUSTPG_3D_SHADOW_SIZE` (texels a side, 2048); `RUSTPG_3D_REFLECTIONS=0` / `1`
-//! (`3d_reflections`: what stands at the water mirrored in it). Without them the player's choices in the
+//! (what stands at the water mirrored in it). Without them the player's choices in the
 //! Options (*Shadows*, *Smoothing*, *Water reflections*: [`set_choices`]) count, else a graphics card draws with MSAA,
-//! shadows and reflections, a software renderer and the web game without any (the user's decisions of
+//! shadows and reflections, a software renderer without any (the user's decisions of
 //! 2026-12-06 and 2026-12-09).
 //!
 //! Water (`render::water`): a material with a water look is drawn by the ground's `surface` as water;
@@ -53,18 +53,9 @@ use gfx::scene::{Instance, Kind, Scene, SceneDraw, SceneFrame, SceneMesh, Smooth
 
 use super::{iso, model};
 
-/// Reads option `name` (the web game: `web=VALUE` in the page's address).
-fn option(name: &str, web: &str) -> Option<String> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = web;
-        std::env::var(name).ok().filter(|v| !v.is_empty())
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = name;
-        crate::sys::web::query().split('&').find_map(|w| w.strip_prefix(&format!("{web}=")).map(str::to_string))
-    }
+/// Reads option `name` from the environment.
+fn option(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
 }
 
 /// The scene's options (the module's docs).
@@ -97,25 +88,24 @@ pub fn set_reflections(reflections: Option<bool>) {
 /// said), whether the device takes them, the shadow map's size.
 type BaseOptions = (Option<Smoothing>, Option<bool>, Option<bool>, bool, u32);
 
-/// The options: the environment's (the web game's address), else the player's choices
-/// ([`set_choices`]), else a graphics card's defaults (MSAA, shadows), or none of either on a
-/// software renderer and in the web game. The device is asked once drawing is set up (the adapter
+/// The options: the environment's, else the player's choices ([`set_choices`]), else a graphics
+/// card's defaults (MSAA, shadows), or none of either on a software renderer. The device is asked once drawing is set up (the adapter
 /// is known then).
 pub fn options() -> Options {
     static BASE: std::sync::OnceLock<BaseOptions> = std::sync::OnceLock::new();
     let (aa, shadows, reflections, full, shadow_size) = *BASE.get_or_init(|| {
         // (Tests take the card's defaults on any adapter: their kept pictures are the same on a
         // card and on a software renderer, as CI's.)
-        let full = crate::paths::under_test().is_some() || (!cfg!(target_arch = "wasm32") && !(gfx::ready() && gfx::scene::software_adapter()));
-        let aa = match option("RUSTPG_3D_AA", "3d_aa").as_deref() {
+        let full = crate::paths::under_test().is_some() || !(gfx::ready() && gfx::scene::software_adapter());
+        let aa = match option("RUSTPG_3D_AA").as_deref() {
             Some("ss") => Some(Smoothing::Super2),
             Some("none") => Some(Smoothing::None),
             Some("msaa") => Some(Smoothing::Msaa4),
             _ => None,
         };
-        let shadows = option("RUSTPG_3D_SHADOWS", "3d_shadows").map(|v| v != "0");
-        let reflections = option("RUSTPG_3D_REFLECTIONS", "3d_reflections").map(|v| v != "0");
-        let size = option("RUSTPG_3D_SHADOW_SIZE", "3d_shadow_size").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
+        let shadows = option("RUSTPG_3D_SHADOWS").map(|v| v != "0");
+        let reflections = option("RUSTPG_3D_REFLECTIONS").map(|v| v != "0");
+        let size = option("RUSTPG_3D_SHADOW_SIZE").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
         (aa, shadows, reflections, full, size)
     });
     let (chosen_shadows, chosen_smoothing, chosen_reflections) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
@@ -652,8 +642,8 @@ pub fn contact_share() -> f32 {
     }
 }
 
-/// The shadows as the `status` line says them: `on`, `off` (the Options, a software renderer, the
-/// web game: the ground patches under what stands instead).
+/// The shadows as the `status` line says them: `on`, `off` (the Options, a software renderer: the
+/// ground patches under what stands instead).
 pub fn shadows_said() -> &'static str {
     if options().shadows {
         "on"
@@ -908,8 +898,7 @@ pub fn adopt_model(models: &model::Models, generation: u64, (id, g, texture): Mo
     });
 }
 
-/// Makes the scene's pipelines ahead (`gfx::scene::prepare`: on threads beside the loading
-/// natively, a few a frame of the loading screen on the web): those of the smoothing chosen now
+/// Makes the scene's pipelines ahead (`gfx::scene::prepare`: on threads beside the loading): those of the smoothing chosen now
 /// and the one-sample ones (the shadow map, the water's reflections, figures drawn as pictures).
 /// Nothing without drawing set up.
 pub fn prepare_pipelines() {
@@ -3091,7 +3080,6 @@ mod tests {
     /// the scene's whole pass: the picture isn't empty, the card beside shows, the one behind is
     /// hidden by the wall (the depth buffer), and each lands where its picture would. Skipped
     /// without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wall_hides_a_card_behind_it() {
         let (w, h) = (320u32, 240u32);
@@ -3144,7 +3132,6 @@ mod tests {
 
     /// Runs `f` on a thread with a graphics device of its own and a 320 x 240 screen, its view
     /// round (176, 176); skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
-    #[cfg(not(target_arch = "wasm32"))]
     fn on_gpu(f: impl FnOnce(iso::View) + Send + 'static) {
         let (w, h) = (320u32, 240u32);
         std::thread::spawn(move || {
@@ -3162,7 +3149,6 @@ mod tests {
     }
 
     /// A picture's pixel at screen point `s` (RGBA).
-    #[cfg(not(target_arch = "wasm32"))]
     fn pixel(t: &Texture2D, v: &iso::View, s: Vec2) -> [i32; 4] {
         let img = t.get_texture_data();
         let (x, y) = ((s.x * img.width as f32 / v.screen.x) as usize, (s.y * img.height as f32 / v.screen.y) as usize);
@@ -3171,14 +3157,12 @@ mod tests {
     }
 
     /// A card `h` high of one colour standing at `feet`, as a figure's pose is drawn.
-    #[cfg(not(target_arch = "wasm32"))]
     fn figure(v: &iso::View, feet: Vec2, h: f32, colour: &Texture2D) {
         set_camera(&v.upright(feet));
         set_anchor(feet);
         card(colour, Rect::new(0.0, 0.0, 4.0, 4.0), Rect::new(feet.x - 8.0, feet.y - h, 16.0, h), false, WHITE, false);
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn colour(rgba: [u8; 4]) -> Texture2D {
         Texture2D::from_rgba8(4, 4, &[rgba; 16].concat())
     }
@@ -3186,7 +3170,6 @@ mod tests {
     /// The depth order's word keeps: a figure standing inside a box drawn before it (a peddler on
     /// his sack) shows in front of the whole box, and of two cards at the same feet the later shows
     /// (as the depth order drew them over each other).
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_figure_inside_what_was_drawn_before_stays_in_front() {
         on_gpu(|v| {
@@ -3214,7 +3197,6 @@ mod tests {
 
     /// What is faded over the hero (a see-through wall) is blended over what stands behind it,
     /// once, instead of hiding it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_faded_wall_shows_what_stands_behind_it() {
         on_gpu(|v| {
@@ -3235,7 +3217,6 @@ mod tests {
 
     /// What is drawn flat while the scene collects (an arrow, a spell flying) lands where it was
     /// drawn, in the scene: hidden by a wall in front of what it belongs to, seen in the open.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn flat_drawing_lands_in_the_scene() {
         on_gpu(|v| {
@@ -3267,14 +3248,12 @@ mod tests {
     }
 
     /// The pixels a picture covers (alpha over a half, not a shadow's black), its width and its colours.
-    #[cfg(not(target_arch = "wasm32"))]
     struct Cover {
         on: Vec<bool>,
         w: usize,
         rgba: Vec<u8>,
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     impl Cover {
         fn of(t: &Texture2D) -> Cover {
             let img = t.get_texture_data();
@@ -3310,7 +3289,6 @@ mod tests {
     /// A figure squashed flat by its bones (each scaled unevenly, as the blob template's Die
     /// squashes an ooze into a puddle) has its normals turned up, toward the flat side, by the
     /// figures' shader, not down toward the ground (then it went dark); the CPU's skinning agrees.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_squashed_figure_faces_up() {
         let m = Mat4::from_scale(vec3(1.0, 0.2, 1.0));
@@ -3347,7 +3325,6 @@ mod tests {
     /// A skinned figure lands where its rendered pose's picture stood (the same pixels, nearly),
     /// its hit flash is drawn in the flash's colour over it, sitting cuts it off below the part
     /// drawn and lying lays it down along the ground; its bones went to the card.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_skinned_figure_stands_where_its_picture_stood() {
         on_gpu(|v| {
@@ -3422,7 +3399,6 @@ mod tests {
 
     /// New live poses are spread over frames: past the frame's few, a figure stands in its nearest
     /// moment already made, and the new moment comes in the next frame.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn new_live_poses_wait_for_the_next_frame() {
         on_gpu(|_| {
@@ -3454,14 +3430,12 @@ mod tests {
     }
 
     /// Where `Models::draw` puts a pose's standard frame at `feet` (scale 1).
-    #[cfg(not(target_arch = "wasm32"))]
     fn picture_frame(cell: &model::Cell, feet: Vec2) -> Rect {
         let at = feet - cell.feet / cell.px;
         Rect::new(at.x + cell.base.x / cell.px, at.y + cell.base.y / cell.px, cell.base.w / cell.px, cell.base.h / cell.px)
     }
 
     /// A lit pane is marked where it shows, not where a wall stands in front of it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_pane_is_marked_only_where_it_shows() {
         on_gpu(|v| {
@@ -3511,7 +3485,6 @@ mod tests {
     }
 
     /// A map's ground of two materials, red west of x = 160 and blue east of it, 8 x 8 tiles.
-    #[cfg(not(target_arch = "wasm32"))]
     fn two_grounds() -> (crate::map::Map, super::super::Assets) {
         let mut map = crate::map::Map::new("two", 8, 8);
         map.materials = vec!["red".into(), "blue".into()];
@@ -3525,7 +3498,6 @@ mod tests {
 
     /// The ground lies in the scene with its materials where the flat drawing has them, and the
     /// sun's shadow of what stands on it darkens it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_ground_lies_in_the_scene_and_takes_the_shadows() {
         on_gpu(|v| {
@@ -3555,7 +3527,6 @@ mod tests {
     /// What lies on the ground (drawn between [`flats_begin`] and [`flats_end`]) is under what
     /// stands, hidden behind a wall; what is marked on it after the scene (a fight's tiles, the
     /// editor's grid) is over everything standing, as the pictures before 0.39 had it.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn marks_go_over_what_stands_and_flats_under_it() {
         on_gpu(|v| {
@@ -3585,7 +3556,6 @@ mod tests {
 
     /// The shadow map is drawn when what casts changed, not again for the same frame; something
     /// faded casts at its fade's strength. Skipped where the device draws no shadows.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn the_shadow_map_is_drawn_when_needed_and_faded_things_cast_faintly() {
         on_gpu(|v| {
@@ -3618,7 +3588,6 @@ mod tests {
 
     /// A thing that casts no shadow ([`casts_no_shadow`]: a prop whose `shadow` is off, a door in
     /// its wall) leaves the ground lit, as a block, a card or a mesh; the next thing casts again.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn what_casts_no_shadow_leaves_the_ground_lit() {
         on_gpu(|v| {
@@ -3660,7 +3629,6 @@ mod tests {
 
     /// What glows (a texture's emissive texture: glTF's emissive) is added after the light: a
     /// block in a pillar's shadow goes dark, the same block glowing keeps its colour there.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn what_glows_keeps_its_colour_in_the_shade() {
         on_gpu(|v| {
@@ -3700,7 +3668,6 @@ mod tests {
 
     /// A `.glb` of a plain-coloured box of `size` (model units: across, up, front to back),
     /// standing on the ground round its middle: a still model.
-    #[cfg(not(target_arch = "wasm32"))]
     fn box_glb(size: Vec3) -> Vec<u8> {
         let half = vec3(size.x / 2.0, size.y / 2.0, size.z / 2.0);
         let (mut bin, mut normals, mut indices) = (Vec::new(), Vec::new(), Vec::new());
@@ -3755,7 +3722,6 @@ mod tests {
     /// A contact sheet's cells hold a still model as wide and deep as it is (a heap of treasure, a
     /// campfire: much wider than tall, where a figure's frame is 1.1 times its height): none of it
     /// is cut off at a cell's sides or bottom. A figure's cells stay twice its frame.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_wide_flat_model_keeps_its_sides_in_its_picture() {
         on_gpu(|_| {
@@ -3792,7 +3758,6 @@ mod tests {
 
     /// A lamp lights the face of a wall turned to it more than the light map's circle alone
     /// would, and the one turned aside less; without lamps the scene is as before.
-    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn a_lamp_lights_the_face_turned_to_it() {
         on_gpu(|v| {

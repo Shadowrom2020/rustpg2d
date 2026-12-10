@@ -14,8 +14,8 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         layer_target = a picture the screen's size whose alpha is coverage, set_screen_target = what is drawn for the
                         screen goes into one), material.rs
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
-                        code), input.rs (Input: fed by the window or an embedder), window.rs (winit: desktop and
-                        the web's canvas), audio.rs (kira), web.rs (the browser's services), time.rs (shader_time = the materials'
+                        code), input.rs (Input: fed by the window or an embedder), window.rs (winit),
+                        audio.rs (kira), time.rs (shader_time = the materials'
                         `_Time.x`), gpu.rs, scene.rs
                         (the 3D scene's pass, 0.39: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
@@ -278,7 +278,7 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
-  render/scene3d.rs     the world as a 3D scene, the one way the game, the editor's map view and the web game draw:
+  render/scene3d.rs     the world as a 3D scene, the one way the game and the editor's map view draw:
                         live_picture / parts_picture / live_stills draw live poses into pictures (thumbnails, workshops,
                         Models::sheet, bust_image, item icons) and Models::still (sketches);
                         what stands is collected while Game::draw (and the editor's map view, studio's scene.rs) walks
@@ -307,7 +307,7 @@ crates/engine/src/      library: everything shared by game and editor
                         of the light map's circles (lighting.rs Light::now, `under` / `height`) to the shader, which
                         lights the faces turned to them (solid_light); `options` = the environment, then the
                         player's Options › Graphics › Shadows / Smoothing (set_choices from runtime/menu.rs
-                        apply_settings), then the device (software and web: off);
+                        apply_settings), then the device (software: off);
                         `casts` says whether the soft patches under what stands (render/mod.rs contact shadows,
                         the figures' blobs) give way to the shadow map; tests a_wall_hides_a_card_behind_it,
                         a_figure_inside_what_was_drawn_before_stays_in_front, a_faded_wall_shows_what_stands_behind_it,
@@ -405,7 +405,7 @@ crates/engine/src/      library: everything shared by game and editor
                         shared.rs = what the editor and its Play tab load alike (models' `Core`, items' `ItemCore`, sheets' `SheetPicture`) shared by weak
                         references keyed by definition + file stamps; `shared::enable` (Workspace with a GPU), off in the game binary;
                         loading.rs = loading beside the frame (0.36.2): `run_side_by_side` (scoped threads over a list), `Loader` (a queue
-                        worked off by background threads, on the web a few ms a frame; asked twice = made once); the game's models
+                        worked off by background threads; asked twice = made once); the game's models
                         load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
                         the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
                         lighting.rs = day/night ambient, LightPass light map, tile_lights; window_light (lit windows'
@@ -435,7 +435,7 @@ crates/engine/src/      library: everything shared by game and editor
                         starter_update.rs = a pack's update asset by asset (StarterHistory, plan, apply, backup);
                         starter_pack.rs = 0.35's starter library file (.r2dlib), read only
   release.rs            standalone game export (Platform:
-                        Linux / Windows / MacOS = <Name>.app, data in Contents/Resources; export_web;
+                        Linux / Windows / MacOS = <Name>.app, data in Contents/Resources;
                         packed = data.pack, else a loose data folder; bundled_root mounts the pack);
                         pack.rs = the data.pack format (scrambled index + files; Pack reads by seek);
                         macsign.rs = ad-hoc signing of exported macOS apps (CodeResources + code
@@ -444,10 +444,8 @@ crates/engine/src/      library: everything shared by game and editor
                         engine/lang/<code>.ron: de, fr, es, pt-br, it, pl, ru, ja, zh-hans; builtin_ui), tr (content, used by expand_text + translate_db), tr_ui (runtime
                         texts, `{}` templates), content_texts / template (translation templates);
                         runtime/text.rs = the draw_text / measure_text the runtime imports (translating)
-  sys.rs                the game's file / clock access: native std::fs (+ a mounted data.pack), web =
-                        in-memory files from data.pack + localStorage (web/rustpg.js plugin); use it,
-                        not std::fs, in game code
-  web/                  index.html of exported web games (the runner pair comes from `cargo xtask-web`)
+  sys.rs                the game's file / clock access: std::fs (+ a mounted data.pack); use it, not
+                        std::fs, in game code
   desktop.rs            Windows start-up of game and editor (attach console, panic message box);
                         icon.rs = window icons, hero_icon (icon.png, else the player portrait) /
                         fit_icon / emblem (also the packages' icons; exports write the icon as
@@ -471,11 +469,11 @@ crates/xtask/           `cargo xtask check-version | check-branch | release-note
                         merge already tested or a change of documents alone, master's cache filled), workflows/release.yml (merging a release PR =
                         tag + GitHub Release with the packages of the merged PR's CI run),
                         workflows/builds.yml (release builds of every platform in parallel: macOS per
-                        architecture, Linux + xtask, web, Windows), workflows/macos-app.yml (codesign +
+                        architecture, Linux + xtask, Windows), workflows/macos-app.yml (codesign +
                         zip of the app the Packages job assembled), both called by ci.yml and release.yml,
                         actions/packages (assembly: llvm-lipo, xtask dist, smoke test; no compiling);
                         scripts/ci/smoke.sh (every PR's runtime smoke), scripts/ci/package-smoke.sh (a
-                        release's packages run on Linux, Windows, macOS and in a browser),
+                        release's packages run on Linux, Windows and macOS),
                         dependabot, PR / issue templates
 assets/starter_library/ the editor's starter asset library: a library folder (project.ron, defs/,
                         sprites/, materials/, tilesets/ (pictures of converted tiles), sounds/, fonts/,

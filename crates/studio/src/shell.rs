@@ -4113,7 +4113,7 @@ impl Viewer<'_> {
             if (f.is_empty() || "ai agents mcp".contains(&f)) && ui.selectable_label(false, "AI agents").on_hover_text("An AI assistant works in the project with you: the agent server and the set-up for its program").clicked() {
                 self.asks.push(Ask::Open(Tab::Agents));
             }
-            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows, macOS and the web").clicked() {
+            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows and macOS").clicked() {
                 self.asks.push(Ask::Open(Tab::Publish));
             }
         });

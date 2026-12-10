@@ -534,7 +534,6 @@ pub fn folder_files(root: &Path, id: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 /// The plugin `plugins/<id>` of `root` as the bytes of a pack of its own (`.rpgpack`,
 /// `crate::packs::Pack::of_plugin`): what a plugin is shared as.
 pub fn pack(root: &Path, id: &str) -> Result<Vec<u8>> {
@@ -546,7 +545,6 @@ pub fn pack(root: &Path, id: &str) -> Result<Vec<u8>> {
     crate::packs::Pack::of_plugin(id, &def, crate::pack::read_dir_files(&dir)?).to_bytes()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 /// The plugins of a file someone shared: a pack (each plugin it holds), or a plugin file of 0.35.
 /// Each with its id, its definition and its files (relative to its folder).
 pub fn from_file(bytes: &[u8]) -> Result<Vec<(String, PluginDef, Files)>> {
@@ -618,7 +616,6 @@ pub fn install(project: &mut Project, id: &str, def: &PluginDef, files: &[(Strin
     Ok(Installed { id: id.to_string(), name: def.name.clone(), version: def.version.clone(), replaced })
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 /// Installs the plugin of another folder (the asset library's `plugins/<id>`).
 pub fn install_from(project: &mut Project, from_root: &Path, id: &str) -> Result<Installed> {
     let def = read_def(from_root, id)?;

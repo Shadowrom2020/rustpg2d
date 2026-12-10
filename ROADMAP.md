@@ -588,7 +588,7 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'
     thin trunk stick mended (a faint line down some crowns from edge-on cards remains: needs an engine proposal). Stays: the herb bush, the tumbleweed, the dead oak, the birches and
     willows as pictures; no wind sway (none for pictures either).
-  - **Speed where there is no graphics card:** software renderers and the web game run at about
+  - **Speed where there is no graphics card:** software renderers run at about
     half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
     buildings' textures made on the loading thread is the proposal in *Known gaps*).
     *Waits for 0.41.0 (the user, 2026-12-08: "skip the 2nd, lighter figure mesh for now and wait what 0.41.0
@@ -629,8 +629,8 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     event and by chance, `journey_turn_back`, turning back with a vehicle, the seats and load
     refusals, *Give vehicle* / *Take vehicle* as a quest's reward.
   - **Small ones noted on the way:** *Drop item* and *Orders (companions)* both on G; the
-    Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; the web
-    runner not exiting on `quit` when headless; `mcp_build` fragile under load.
+    Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; `mcp_build` fragile under load
+    (the web runner not exiting on `quit` when headless left with the web game, 2026-12-10).
   - **The user's hand tests** (`Documentation/dev/hand-tests.md`): what they tick leaves *Known
     gaps*, what they find becomes fixes of this item.
 
@@ -1039,7 +1039,15 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   for the tail's motion and for cloth cut through; in the game at game size from behind,
   and in the creator's preview; the bestiary's fiend, imp and kobold.
 
-- [ ] The harbour becomes a port town, with a ship to board — `feature/port-town`
+- [x] The harbour becomes a port town, with a ship to board — `feature/port-town`
+
+  **Done (merged into `develop` on 2026-12-10).** The harbour is *Brindle Cove*, a walled port town
+  (112 x 76: walls with towers, the West Gate and the barred Hill Gate, wall walks and stairs, the Long
+  Quay with the *Grey Heron* moored along it, piers, a canal with bridges, market, temple, rich quarter,
+  docks, fishers' shacks, a lighthouse); the *Drowned Anchor* with its taproom as a map of its own;
+  Captain Isolde Varr sells the passage to Gull Isle (`harbour.rhai`: `passage_fare`, `travel_by`); the
+  ship and the city walls are Blender kits (`scripts/art/props/ship_kit.py`, `town_wall_kit.py`). The
+  plan below is kept as it was written.
 
   **Decided (the user, 2026-12-08).** "The Harbor should be a real fantasy city. I want to
   replace the makeshift harbor with a fantasy port town that shows the potential and
@@ -1094,8 +1102,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     spot and stalls move into the town with their uids kept (saves name them). The village's
     way to the harbour leads to the town's gate.
   - **Size and speed:** the town is the example's largest map; its loading time and frame
-    time are measured against the village's (`scripts/perf/measure.sh`) and kept playable
-    on the web game.
+    time are measured against the village's (`scripts/perf/measure.sh`).
 
   **Engine.** None decided. Candidates to put to the user with the plan: the dialog-sold
   passage above; a ship as a structure with a walkable deck over water, should the decks of
@@ -1116,6 +1123,12 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   travel and the example's tour updated.
 
 - [~] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`, `feature/interiors-2`
+
+  **Part 1 done (merged into `develop` on 2026-12-10, with `bugfix/interiors-mends`); part 2 built on `feature/interiors-2` (*Status* of 2026-12-10 below says what and what is still open).** Part 1:
+  four walls with the near ones low, *Indoors* light, doors as models, houses left by their door, the
+  example's interiors closed and lit (*Status* below). Part 2, still to build: what *Status* names as
+  remaining (rooms by use with inner doors, the houses' variety as library structures, stairs, the
+  tower and the ship's cabin, the Build tool's closed rooms, the checks).
 
   **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
   draw them complete with 4 walls (not obscuring the characters) and look into interior
@@ -1225,17 +1238,17 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   opened, closed and locked. I would suggest a 3D model with two states that can be turned to fit
   every wall".
 
-  **Status (2026-12-09, `feature/interiors`).** Built: rooms by a flood fill (`rooms.rs`); the near
+  **Status (2026-12-09, `feature/interiors`; part 1).** Built: rooms by a flood fill (`rooms.rs`); the near
   walls always low (6 px), what hangs on them gone, far walls whole, in the game and the editor's
   map view (*Walls whole* to build); `LightMode::Indoors` (no sun, fill 0.16, window daylight as
   room fills, sky bands and sun patches shaped like the window that follow the hour, warm at dusk,
   none at night, rain dims; `PropDef.window`); shadows from the nearest one or two lamps or sunlit
-  windows on the desktop (halves of the sun's shadow map, bind group 2), none on the web; the
+  windows (halves of the sun's shadow map, bind group 2); the
   level change's fade 0.25 s out and 0.25 s in (`FADE_TIME`), levels stay maps of their own; the
   *Door* and *Front Door* as turnable 3D models with open / closed states and locks; houses left
   by a door in the wall (`Portal.by_door`), floors to the walls, the chapel one building with a
   door between its rooms; the example's fourteen interiors and the library's room structures
-  closed, windowed, lit and *Indoors*. Remaining: rooms divided by use with inner doors (taproom,
+  closed, windowed, lit and *Indoors*. Remaining (part 2): rooms divided by use with inner doors (taproom,
   kitchen, store, bedrooms…), the variety of houses and floor plans as structures in the library,
   the tavern's and the smithy's new layouts, stairs to cellars, the wizard's tower (a picture room,
   left *Always bright*) and the ship's cabin, the Build tool making closed rooms with a door where
@@ -1264,7 +1277,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   every kind of house walked through door by door and floor by floor, a locked inner door,
   a household's day (who is in which room at which hour), each floor plan stamped from the
   library into an empty project;
-  frame times of the tavern against today's on the card, on lavapipe and in the web game;
+  frame times of the tavern against today's on the card and on lavapipe;
   the editor's map view; the manual's chapters on building and on light.
 
 - [x] The forest's ways out: the wilds to the north-east, the mine in a mountain's foot — `feature/forest-ways`
@@ -1335,6 +1348,30 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   and bluer. Known: the pieces are voxel rock (blocky close up); the goblin archers attack anyone on
   the forest path at the bridge's east end (also before this item), where the track starts.
 
+- [x] The web game leaves — `feature/no-web-game`
+
+  **Decided (the user, 2026-12-10).** R(ust)PG is for the desktop only: Linux, Windows and macOS. The
+  web game goes completely; every Rust change it needs was approved.
+
+  **Goal.** No web game left: no code split by target, no web dependencies, no web export, no web
+  checks in CI, no documents that promise one; the desktop exactly as before.
+
+  **Why.** The browser held the desktop back: the 3D scene kept to WebGL2's limits (the downlevel
+  limits, bones in a texture, no texture arrays for the ground, a small water field), threads and
+  sounds were split in two everywhere (a loading screen, sounds decoded one by one before the title,
+  `localStorage` beside files), and its software path was the slowest place the game ran (112 to
+  227 ms a frame on SwiftShader, 2026-12-09). Its own roadmap item (*The web game's download size*,
+  0.43.0) is dropped with it.
+
+  **Design.** Remove, never redesign: the `wasm32` branches, gfx's browser backend, the engine's web
+  storage and loading screen, the export (`publish web`, `release::export_web`, the web runner and its
+  page, `cargo xtask-web`, `wasm-bindgen-cli-support`), CI's web jobs and checks, the texts only the
+  web game drew, and the documents. What the browser held back on the desktop stays as it is and is
+  listed in `Documentation/architecture.md` §8 *Known gaps* (*Held back by the web game*).
+
+  **Done (2026-12-10).** All of the above; `Cargo.lock` has 20 crates fewer. **Breaking:** games can
+  no longer be exported for the browser; the desktop downloads go to itch.io instead.
+
 ## 0.42.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
@@ -1402,29 +1439,11 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
 ## 0.43.0 — Shipping
 
-Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
-touch controls, phones in the browser and Android were dropped then, the user's decision: the
-engine is mouse and keyboard only).
+Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
+browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;
+the web game left on 2026-12-10, 0.41.0's *The web game leaves*).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
-
-- [ ] The web game's download size — `feature/web-download-size` (moved from the backlog)
-
-  **Goal.** A web export starts sooner.
-
-  **Design.** Today `data.pack` is fetched whole before the game starts, and the 3D models are
-  the larger part of it.
-  - Models become separate files, fetched on map enter (the player's model and those of the
-    map's characters) and when a character first needs one (the game loads models on demand
-    since 0.36.2).
-  - `data.pack` keeps everything else and shows its download progress.
-  - Desktop stays as it is.
-
-  **Engine.** `sys.rs` (web), the web files of the export (`web/`), `release::export_web`, model
-  loading in `render/model.rs`.
-
-  **Verify.** Headless Brave: start, walk, talk; the start download size measured before and
-  after.
 
 - [ ] Steamworks — `feature/steamworks`
 
@@ -1516,7 +1535,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 
   **Design.** A bug bash:
   - the example and the samples played through on every platform: Linux (AppImage, Flatpak),
-    Windows, macOS, web;
+    Windows, macOS;
   - performance on big maps;
   - the manual read through, with every screenshot current;
   - the problems list empty for the example and the samples.

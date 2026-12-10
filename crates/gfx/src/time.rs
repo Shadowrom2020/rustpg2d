@@ -1,12 +1,10 @@
 //! The clock of frames.
 
-#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 
 use crate::get_context;
 
 pub(crate) struct Clock {
-    #[cfg(not(target_arch = "wasm32"))]
     start: Instant,
     /// Seconds since the start, at the last frame's begin.
     now: f64,
@@ -18,7 +16,6 @@ pub(crate) struct Clock {
 impl Clock {
     pub fn new() -> Clock {
         Clock {
-            #[cfg(not(target_arch = "wasm32"))]
             start: Instant::now(),
             now: 0.0,
             frame: 1.0 / 60.0,
@@ -27,14 +24,7 @@ impl Clock {
     }
 
     fn real(&self) -> f64 {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.start.elapsed().as_secs_f64()
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            crate::web::now()
-        }
+        self.start.elapsed().as_secs_f64()
     }
 
     pub fn tick(&mut self) {

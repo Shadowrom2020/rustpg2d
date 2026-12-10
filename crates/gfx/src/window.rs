@@ -123,7 +123,6 @@ pub fn poll_once<F: Future<Output = ()> + ?Sized>(f: Pin<&mut F>) -> bool {
 
 /// Runs a program's future without a window: frames are drawn off screen, as fast as they come,
 /// until it finishes (tools that render pictures, tests).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn run_headless(width: u32, height: u32, main: impl Future<Output = ()>) -> Result<(), crate::Error> {
     crate::init_headless(width, height)?;
     let mut main = std::pin::pin!(main);
@@ -170,15 +169,11 @@ mod app {
         main: Option<Pin<Box<dyn Future<Output = ()>>>>,
         shown: Option<Shown>,
         error: Option<Error>,
-        /// The web: the device is asked for in the background; this is where its answer lands.
-        #[cfg(target_arch = "wasm32")]
-        pending: std::rc::Rc<std::cell::RefCell<Option<Result<Shown, Error>>>>,
     }
 
     /// Opens the window and runs `main` in it, one step per frame, until it finishes. Fails when
     /// there is no graphics adapter to draw with (a software renderer doesn't count, see
     /// [`gpu::software_allowed`]).
-    #[cfg(not(target_arch = "wasm32"))]
     pub fn run(conf: Conf, main: impl Future<Output = ()> + 'static) -> Result<(), Error> {
         let event_loop = event_loop()?;
         event_loop.set_control_flow(ControlFlow::Poll);
@@ -192,23 +187,11 @@ mod app {
         }
     }
 
-    /// The web: draws on the page's canvas and runs `main`, one step per frame of the browser.
-    /// Returns at once; the browser keeps calling. A browser that can't draw gets a message.
-    #[cfg(target_arch = "wasm32")]
-    pub fn run(conf: Conf, main: impl Future<Output = ()> + 'static) -> Result<(), Error> {
-        use winit::platform::web::EventLoopExtWebSys;
-        let event_loop = EventLoop::new().map_err(|e| Error::Gpu(e.to_string()))?;
-        event_loop.set_control_flow(ControlFlow::Wait);
-        event_loop.spawn_app(App { conf, main: Some(Box::pin(main)), shown: None, error: None, pending: Default::default() });
-        Ok(())
-    }
-
     /// The event loop. On Linux a window of X11 where there is one (also under Wayland, through
     /// XWayland), as macroquad's were: a Wayland compositor stops handing out frames to a window
     /// that is covered, and a game waiting for the display then stands still (scripted runs with
     /// the window behind others never finish). `RUSTPG_WAYLAND=1` asks for a Wayland window;
     /// without an X server it is one anyway.
-    #[cfg(not(target_arch = "wasm32"))]
     fn event_loop() -> Result<EventLoop<()>, Error> {
         #[allow(unused_mut)]
         let mut builder = EventLoop::builder();
@@ -224,27 +207,15 @@ mod app {
         builder.build().map_err(|e| Error::Gpu(e.to_string()))
     }
 
-    /// The window as the configuration asks for it (the web: the page's canvas).
+    /// The window as the configuration asks for it.
     fn make_window(c: &Conf, event_loop: &ActiveEventLoop) -> Result<Arc<Window>, Error> {
-        #[allow(unused_mut)]
         let mut attrs = Window::default_attributes().with_title(c.window_title.clone()).with_resizable(c.window_resizable);
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            attrs = attrs.with_inner_size(LogicalSize::new(c.window_width.max(1) as f64, c.window_height.max(1) as f64));
-            if c.fullscreen {
-                attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)));
-            }
-            if let Some(icon) = &c.icon {
-                attrs = attrs.with_window_icon(winit::window::Icon::from_rgba(icon.big.to_vec(), 64, 64).ok());
-            }
+        attrs = attrs.with_inner_size(LogicalSize::new(c.window_width.max(1) as f64, c.window_height.max(1) as f64));
+        if c.fullscreen {
+            attrs = attrs.with_fullscreen(Some(Fullscreen::Borderless(None)));
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            use winit::platform::web::WindowAttributesExtWebSys;
-            attrs = match crate::web::canvas() {
-                Some(canvas) => attrs.with_canvas(Some(canvas)),
-                None => attrs.with_append(true),
-            };
+        if let Some(icon) = &c.icon {
+            attrs = attrs.with_window_icon(winit::window::Icon::from_rgba(icon.big.to_vec(), 64, 64).ok());
         }
         Ok(Arc::new(event_loop.create_window(attrs).map_err(|e| Error::Gpu(e.to_string()))?))
     }
@@ -365,50 +336,17 @@ mod app {
                     return event_loop.exit();
                 }
             };
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(event_loop.owned_display_handle())));
-                match pollster::block_on(connect(window, instance, self.conf.clone())) {
-                    Ok(s) => self.shown = Some(s),
-                    Err(e) => {
-                        self.error = Some(e);
-                        event_loop.exit();
-                    }
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(event_loop.owned_display_handle())));
+            match pollster::block_on(connect(window, instance, self.conf.clone())) {
+                Ok(s) => self.shown = Some(s),
+                Err(e) => {
+                    self.error = Some(e);
+                    event_loop.exit();
                 }
-            }
-            #[cfg(target_arch = "wasm32")]
-            {
-                let (pending, conf) = (self.pending.clone(), self.conf.clone());
-                window.request_redraw();
-                let again = window.clone();
-                wasm_bindgen_futures::spawn_local(async move {
-                    // WebGL 2 only: reading a texture back at once (screenshots, save thumbnails)
-                    // goes through its context, see `Texture2D::get_texture_data`.
-                    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-                    desc.backends = wgpu::Backends::GL;
-                    let instance = wgpu::Instance::new(desc);
-                    let r = connect(window, instance, conf).await;
-                    *pending.borrow_mut() = Some(r);
-                    again.request_redraw();
-                });
             }
         }
 
         fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-            // The web: the device arrives a little after the canvas.
-            #[cfg(target_arch = "wasm32")]
-            if self.shown.is_none() {
-                match self.pending.borrow_mut().take() {
-                    Some(Ok(s)) => self.shown = Some(s),
-                    Some(Err(e)) => {
-                        crate::web::log("error", &format!("R(ust)PG: {e}"));
-                        crate::web::alert(&format!("The game can't start: {e}"));
-                        self.main = None;
-                        return event_loop.exit();
-                    }
-                    None => {}
-                }
-            }
             if self.shown.is_none() {
                 return;
             }
@@ -430,17 +368,13 @@ mod app {
                 }
                 WindowEvent::Focused(false) => input.release_all(),
                 WindowEvent::KeyboardInput { event, .. } => {
-                    #[cfg(not(target_arch = "wasm32"))]
                     let logical = {
                         use winit::platform::modifier_supplement::KeyEventExtModifierSupplement;
                         event.key_without_modifiers()
                     };
-                    #[cfg(target_arch = "wasm32")]
-                    let logical = event.logical_key.clone();
                     let key = key_code(&logical, event.physical_key);
                     match event.state {
                         ElementState::Pressed => {
-                            crate::audio::user_gesture();
                             input.key_down(key, event.repeat);
                             if let Some(text) = &event.text {
                                 for c in text.chars().filter(|c| !c.is_control()) {
@@ -459,12 +393,11 @@ mod app {
                         winit::event::MouseButton::Middle => MouseButton::Middle,
                         _ => MouseButton::Unknown,
                     };
-                    crate::audio::user_gesture();
                     input.mouse_button(b, state == ElementState::Pressed);
                 }
                 WindowEvent::MouseWheel { delta, .. } => match delta {
                     MouseScrollDelta::LineDelta(x, y) => input.wheel(x, y),
-                    // Touchpads (and browsers): about 40 pixels make a notch.
+                    // Touchpads: about 40 pixels make a notch.
                     MouseScrollDelta::PixelDelta(p) => input.wheel(p.x as f32 / 40.0, p.y as f32 / 40.0),
                 },
                 WindowEvent::Touch(t) => {
@@ -474,16 +407,7 @@ mod app {
                         winit::event::TouchPhase::Ended => TouchPhase::Ended,
                         winit::event::TouchPhase::Cancelled => TouchPhase::Cancelled,
                     };
-                    crate::audio::user_gesture();
                     input.touch(phase, t.location.x as f32, t.location.y as f32);
-                }
-                // The web: a frame per frame of the browser.
-                #[cfg(target_arch = "wasm32")]
-                WindowEvent::RedrawRequested => {
-                    self.frame(event_loop);
-                    if let Some(s) = &self.shown {
-                        s.window.request_redraw();
-                    }
                 }
                 _ => {}
             }
@@ -492,7 +416,6 @@ mod app {
         /// A frame whenever the events are through: presenting waits for the display (vsync), so
         /// this paces itself. (Asking for redraws instead is throttled a second time by Wayland's
         /// frame callbacks, and every few frames one is missed.)
-        #[cfg(not(target_arch = "wasm32"))]
         fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
             self.frame(event_loop);
         }

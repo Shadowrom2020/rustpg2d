@@ -35,7 +35,7 @@ own, both are released as 0.40.0.
   along; a stump's own model, and everything on a map lit *Indoors*, stays still. The example's and the starter
   library's model oaks, pines and spruces (3, the young and small ones 2.5), the starter's snowy pines and reeds (2)
   sway; the birches, willows and the herb bush (pictures) don't.
-- **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` like the pines (216 and 188 triangles, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
+- **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` as the painting itself on a crossed star of half-cards with a real trunk, brightened and warmed to the painting's own colours (64 triangles each, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
 
 ### Interiors
 - **Four walls, low where they would hide the room** (the user's choice: walls always low, windows vanish, a 6 px

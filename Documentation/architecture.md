@@ -2666,7 +2666,7 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
   from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
-  The spruces (`spruce`, `spruce_young`: 216 and 188 triangles, stumps 118) are models built by the pine's function. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
+  The spruces (`spruce`, `spruce_young`: 64 triangles each, stumps 118) are models built by `trees.py`'s `spruce`: the painting on a crossed star of half-cards and a real trunk, colours brightened and warmed to the painting's. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
   half-cards, a trunk and boughs, eighteen clumps of leaves cut from the painted crown). The other trees
   (birches, willows, the apple, palm and dead trees, `oak_crown`)
   and three plants stay pictures, lit by the sun as cards and not from its side: the herb bush (two

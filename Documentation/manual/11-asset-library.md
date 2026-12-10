@@ -70,7 +70,7 @@ painting itself on upright cards round the trunk, so from the front a tree shows
 outline, and tiers of branches cut from it that give the crown depth from above; a felled pine's
 stump is a model of its own); the **oaks** (the big oak and the young oak with all their shapes, the
 autumn oak) are built by the same script, their crown as clumps of leaves cut from the painted crown;
-the **spruces** (*Spruce*, *Young Spruce*, with their stumps) are built from their paintings the same way; the other trees (birches, willows, the apple, palm and dead trees), the herb bush and the
+the **spruces** (*Spruce*, *Young Spruce*, with their stumps) are built from their paintings too (the painting on crossed half-cards, with a trunk); the other trees (birches, willows, the apple, palm and dead trees), the herb bush and the
 tumbleweed stay pictures, as do the props that lie flat
 (bones, animal skull, dune grass, snow drift, lily pads); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are

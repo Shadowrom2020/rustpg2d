@@ -1,4 +1,4 @@
-"""python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]: 3D models of the pines, the oaks and the reeds,
+"""python3 scripts/art/props/trees.py LIBRARY OUT_DIR [PROP...]: 3D models of the pines, the spruces, the oaks and the reeds,
 made from their painted pictures (the same bytes each run; needs numpy and Pillow).
 
 LIBRARY is the starter library (`assets/starter_library`), which has every painting (`sprites/painted/`).
@@ -651,8 +651,10 @@ def reeds(rgba, cards=8):
 # ------------------------------------------------------------------ the props
 
 # Each prop: (its painting, frame width, the tree model's builder; whether frame 1 is its stump).
-# The other conifers (the spruces) and the snowy pines' snow stay pictures for now.
+# The spruces are built the same way as the pines.
 PINES = {
+    "spruce": ("spruce.png", 746, True),
+    "spruce_young": ("spruce_young.png", 348, True),
     "big_pine": ("big_pine.png", 774, True),
     "big_pine_slim": ("big_pine_slim.png", 774, True),
     "big_pine_broad": ("big_pine_broad.png", 946, True),

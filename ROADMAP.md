@@ -581,8 +581,10 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     of the example and the starter library (big, young and small pines with all their shapes, the
     two snowy pines) and the reeds are models built from their paintings by
     `scripts/art/props/trees.py` (104 to 216 triangles, the stumps 78 to 118, the reeds 16), the
-    felled pines' stumps too; the spruces (`spruce`, `spruce_young`), the other conifers, stay
-    pictures. The oak's second round (the user, 2026-12-09: "Oak: apply") is **done**: the big and
+    felled pines' stumps too; the spruces (`spruce`, `spruce_young`) are models too (2026-12-10,
+    `feature/weak-spots-props`: the pine's builder, 216 and 188 triangles, stumps 118; the lever, ice block, frozen
+    bush, small cactus and the glows (forge, hearth, candle ledge) were looked at again and are mended since
+    `533e30a8` and `acfada0b`: checked in the game by day and night). The oak's second round (the user, 2026-12-09: "Oak: apply") is **done**: the big and
     the young oak, their five shapes each and the autumn oak are models (`trees.py`: the painting on
     half-cards, a trunk and boughs, eighteen clumps of leaves from the painted crown; 226 triangles,
     the stumps 78 to 118), felling and regrowing as before; the study's pale patches and the pines'

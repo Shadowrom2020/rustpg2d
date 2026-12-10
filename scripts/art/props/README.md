@@ -44,7 +44,7 @@ and write the starter history.
   prints each model's height. Both kits' pictures are Blender renders of the models (the editor's prop picture cuts
   models this big off).
 - `python3 scripts/art/props/trees.py assets/starter_library OUT_DIR [PROP...]`: the 3D models of the
-  pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
+  spruces (`spruce`, `spruce_young`) and pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
   `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from
   their paintings (`sprites/painted/`): four upright half-cards of the painting round the axis, branch
   tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots

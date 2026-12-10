@@ -26,6 +26,9 @@ own, both are released as 0.40.0.
   *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
   too (lava is not). Library content.
 
+### Spruces as models
+- **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` like the pines (216 and 188 triangles, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
+
 ### Interiors
 - **Four walls, low where they would hide the room** (the user's choice: walls always low, windows vanish, a 6 px
   stub): a building's inside is a map lit **Indoors** (a new *Lighting* mode). Its walls make rooms (found when the

@@ -319,9 +319,9 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | Graphics | Fullscreen | On / off |
 | | View size | *Closer*, *Normal* or *Wider*: how much of the world the view shows (a quarter larger, or a fifth smaller, than normal). The view itself follows the window's size: a tile is 96 × 48 pixels in a window 720 pixels high and 144 × 72 at 1080; from 1440 on a taller window shows more of the world (up to half again as much at 2160), and a wide window shows more at its sides |
 | | Interface size | How large the windows, menus, the dialog box and the HUD are drawn, apart from the world (since 0.37): *Auto* (the default) follows the window, 100 % in a window of 1280 × 720, 150 % at 1920 × 1080, 300 % at 3840 × 2160, down to 60 % in a small window; or 75 % to 400 % chosen. A size too large for the window is drawn at the largest that keeps every window on screen, shown in brackets beside it |
-| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer and in the web game, where they cost much |
-| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
-| | Water reflections | On / off (since 0.41): what stands at the water (houses, trees, piles, people) mirrored in it, broken by its ripples. Off, the water still mirrors the sky. On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
+| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer, where they cost much |
+| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer (as *Shadows*) |
+| | Water reflections | On / off (since 0.41): what stands at the water (houses, trees, piles, people) mirrored in it, broken by its ripples. Off, the water still mirrors the sky. On with a graphics card, off on a software renderer (as *Shadows*) |
 | | Shake & flash | The screen shake and red flash when hurt, shakes from explosions, and the short pause when a blow lands |
 | | Show FPS | On / off |
 | Sound | Master, Music, Effects, Ambience volume | In 10 % steps (ambience = the rain and the sounds of places: birds, rivers, a tavern's murmur) |
@@ -333,7 +333,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |
 
-Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS, and in the browser for web games. Achievements are kept there too, not in save games.
+Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS. Achievements are kept there too, not in save games.
 
 ## Photo mode
 
@@ -354,7 +354,7 @@ Pictures are PNG files at the window's size, named after the game and the moment
 (`Emberbrook-2026-11-15_10-05-18.png`), in your Pictures folder: `~/Pictures/<game name>` on
 Linux (or wherever `XDG_PICTURES_DIR` points, e.g. `~/Bilder`), `Pictures\<game name>` on Windows,
 `~/Pictures/<game name>` on macOS; when that can't be written, a `photos` folder next to the save
-games. The browser version offers each picture as a download.
+games.
 
 ## Where saves are kept
 
@@ -363,4 +363,3 @@ games. The browser version offers each picture as a download.
 | Linux | `~/.local/share/<game-name>/saves` (Flatpak: `~/.var/app/<app id>/data/<game-name>/saves`) |
 | Windows | `%APPDATA%\<game-name>\saves` |
 | macOS | `~/Library/Application Support/<game-name>/saves` |
-| Web | The browser's storage for the site |

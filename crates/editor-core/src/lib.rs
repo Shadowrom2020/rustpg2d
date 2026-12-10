@@ -37,6 +37,7 @@ pub mod names;
 pub mod package;
 pub mod packjob;
 pub mod packs;
+pub mod interiorcheck;
 pub mod pixels;
 pub mod plugins;
 pub mod problems;

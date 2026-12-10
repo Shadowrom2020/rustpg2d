@@ -4,25 +4,20 @@
 # release checks (bash: Linux, macOS, and Git Bash on Windows):
 #   - Packages (Linux): the binaries out of the AppImage, under Xvfb (.github/actions/packages);
 #   - Windows package: the Windows zip unpacked on windows-latest (ci.yml);
-#   - macOS package: the signed app on macos-latest (ci.yml);
-#   - Web game: the editor out of the AppImage exports the example for the web, a headless Chrome
-#     plays it (ci.yml).
-# What it checks (sections, CHECKS="game editor web", default "game editor"):
+#   - macOS package: the signed app on macos-latest (ci.yml).
+# What it checks (sections, CHECKS="game editor", default both):
 #   game    the title screen (`status`: menu=title) and a clean exit (code 0); a map entered
 #           (--no-title --map house: map=house, hp=Some(), its picture (`shot`) not one colour;
 #   editor  the agent server without a window (--headless --mcp): initialize, the tools, a picture
 #           of the village drawn off screen (screenshot_map) not one colour; the editor's window
 #           (RUSTPG_STUDIO_SCRIPT) opening the village: status focus=map:village, its picture not
-#           one colour, a clean exit;
-#   web     the editor's Publishing page exports the example for the web, a local web server serves
-#           it, BROWSER (Chrome / Chromium / Brave, headless, SwiftShader's WebGL) opens it with
-#           ?autoplay=: the status line (menu=title) and the picture from the browser console.
+#           one colour, a clean exit.
 # Every run has a time limit (LIMIT seconds): a window that hangs (on Windows a panic waits in a
 # message box) fails instead of holding the runner.
 #
 #   GAME=<game binary> EDITOR=<editor binary> EXAMPLE=<example_project> scripts/ci/package-smoke.sh
-#   WORK=<dir> (logs and pictures kept there), PORT (the agent server's, default 7745; the web
-#   server takes PORT+1), LIMIT (seconds per run, default 240), BROWSER (for CHECKS=web).
+#   WORK=<dir> (logs and pictures kept there), PORT (the agent server's, default 7745), LIMIT
+#   (seconds per run, default 240).
 # Needs curl and Python 3 (reads the pictures; standard library only). Prints PASS / FAIL lines as
 # smoke.sh does and exits with 1 when a check failed.
 # Without a graphics card set RUSTPG_ALLOW_SOFTWARE=1 (a software renderer is refused otherwise:
@@ -266,58 +261,6 @@ EOF
     expect "the editor's window opens a map" "$(grep '^\[status\]' "$WORK/editor-window.log" | tail -1)" "focus=map:village" "map=village" || tail -20 "$WORK/editor-window.log"
     picture "the editor's window" "$WORK/editor-window.png"
     expect "the editor quits cleanly" "$(grep '^\[exit\]' "$WORK/editor-window.log")" "[exit] 0"
-  fi
-fi
-
-# ---------------------------------------------------------------- the web game
-if want web; then
-  BROWSER=${BROWSER:-}
-  if [ -z "$BROWSER" ]; then
-    for b in google-chrome google-chrome-stable chromium chromium-browser brave; do
-      if command -v "$b" > /dev/null; then BROWSER=$(command -v "$b"); break; fi
-    done
-  fi
-  if [ -z "$EDITOR" ] || [ -z "$BROWSER" ]; then
-    fail "the web game: needs EDITOR (exports it) and BROWSER (plays it)"
-  else
-    EDITOR=$(native "$EDITOR")
-    # Exported by the editor's Publishing page: the web game alone.
-    cp -R "$WORK/proj" "$WORK/web-proj"
-    (RUSTPG_STUDIO_SCRIPT="wait 2; publish linux off; publish windows off; publish macos off; publish zip off; publish pack off; publish appimage off; publish flatpak off; publish web on; publish out $WORK/web-out; publish go; publish wait; status; quit" \
-      limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/web-proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/web-export.log"
-    page=$(find "$WORK/web-out" -name index.html 2> /dev/null | head -1)
-    if ! expect "the editor exports the web game" "$(grep '^\[publish\]' "$WORK/web-export.log" | tail -1)" "result=done"; then
-      tail -20 "$WORK/web-export.log"
-    elif [ -n "$page" ]; then
-      site=$(dirname "$page")
-      "$PY" -m http.server "$((PORT + 1))" --bind 127.0.0.1 --directory "$site" > "$WORK/web-server.log" 2>&1 &
-      server=$!
-      script="wait 3; status; shot web; quit"
-      query=$("$PY" -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$script")
-      # Headless with SwiftShader's WebGL (no graphics card); the console's lines on stderr. The
-      # script's `quit` prints `[autoplay] quit` and closes the page where the browser lets it: the
-      # browser is stopped once that line is in the log (or it ended), or at the limit.
-      limit "$LIMIT" "$BROWSER" --headless=new --no-sandbox --no-first-run --no-default-browser-check --user-data-dir="$WORK/browser" \
-        --use-angle=swiftshader --enable-unsafe-swiftshader --enable-logging=stderr --v=0 \
-        "http://127.0.0.1:$((PORT + 1))/index.html?autoplay=$query" > "$WORK/web-browser.log" 2>&1 &
-      browser=$!
-      for _ in $(seq 1 "$LIMIT"); do
-        grep -q '\[autoplay\] quit' "$WORK/web-browser.log" 2> /dev/null && break
-        kill -0 "$browser" 2> /dev/null || break
-        sleep 1
-      done
-      kill "$browser" 2> /dev/null
-      wait "$browser" 2> /dev/null
-      kill "$server" 2> /dev/null
-      wait "$server" 2> /dev/null
-      expect "the web game's title screen (in the browser)" "$(grep -o '\[autoplay\].*' "$WORK/web-browser.log" | grep -v '^\[autoplay\] quit' | tail -1)" "menu=title" || grep -iE 'error|panicked|CONSOLE' "$WORK/web-browser.log" | tail -20
-      expect "the web game ends on the script's quit" "$(grep -o '\[autoplay\] quit' "$WORK/web-browser.log" | tail -1)" "[autoplay] quit"
-      grep -o 'data:image/png;base64,[A-Za-z0-9+/=]*' "$WORK/web-browser.log" | head -1 | cut -d, -f2 > "$WORK/web-shot.b64"
-      "$PY" -c 'import base64, sys; open(sys.argv[2], "wb").write(base64.b64decode(open(sys.argv[1]).read().strip()))' "$WORK/web-shot.b64" "$WORK/web-title.png" 2> /dev/null
-      picture "the web game's picture" "$WORK/web-title.png"
-    else
-      fail "the web export: no index.html under $WORK/web-out (log $WORK/web-export.log)"
-    fi
   fi
 fi
 

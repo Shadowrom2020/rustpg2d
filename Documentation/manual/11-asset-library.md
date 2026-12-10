@@ -135,7 +135,7 @@ painted for it. The rest of the starter library is not in that look yet. These a
 - **characters, creatures and people**: the voxel figures of the figure kit, their pieces (hair,
   outfits) and the races' bodies, and the pixel dialog portraits;
 - **held and worn items**: the item models in the hands and on the body;
-- **props**: the 3D props (furniture, lamps, the market stalls and their wares, crates, chests,
+- **props**: the 3D props (furniture, lamps, the candles on a table, the market stalls and their wares, crates, chests,
   gates…) and the small painted props of the first batch (doors, torches, lanterns, the campfire,
   the counter…);
 - **item, spell and status icons**;

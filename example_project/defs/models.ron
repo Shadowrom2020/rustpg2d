@@ -61993,6 +61993,20 @@
         height: 74.0,
     ),
     (
+        id: "table_candles_3d",
+        name: "Candles on a table (3D)",
+        file: "models/table_candles_3d.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "table_candles_three_3d",
+        name: "Three candles on a table (3D)",
+        file: "models/table_candles_three_3d.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
         id: "dwarf_m_rags",
         name: "Rags (dwarf)",
         file: "models/dwarf_m_rags.glb",

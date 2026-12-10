@@ -41,8 +41,7 @@ pub mod imageio;
 pub mod inventory;
 pub mod item_category;
 pub mod lang;
-// Asset library and game export: editor features (zip), not in the web game.
-#[cfg(not(target_arch = "wasm32"))]
+// Asset library and game export: editor features (zip).
 pub mod library;
 pub mod macsign;
 pub mod map;
@@ -51,8 +50,7 @@ pub mod model;
 pub mod path;
 pub mod perf;
 pub mod pack;
-// Packs (zip): what the editor installs, shares and offers from sources; not in the web game.
-#[cfg(not(target_arch = "wasm32"))]
+// Packs (zip): what the editor installs, shares and offers from sources.
 pub mod packs;
 pub mod paths;
 pub mod progression;
@@ -69,7 +67,6 @@ pub mod schema;
 pub mod script;
 pub mod script_api;
 pub mod script_refs;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod unused;
 pub mod visual;
 pub mod worldmaps;
@@ -77,9 +74,7 @@ pub mod vehicles;
 pub mod settings;
 pub mod skills;
 pub mod srd;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod starter_pack;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod starter_update;
 pub mod state;
 pub mod sys;
@@ -93,5 +88,5 @@ pub const ENGINE_BUILD: &str = env!("RUSTPG_ENGINE_BUILD");
 
 /// [`ENGINE_BUILD`] between markers, kept in every game runner binary (`rustpg-game` keeps it
 /// alive): game exports read it from the file ([`release::runner_build`]), which works for the
-/// runners of other platforms and the web too (they can't be run here to ask them).
+/// runners of other platforms too (they can't be run here to ask them).
 pub static ENGINE_BUILD_TAG: &str = concat!("rustpg-engine-build:", env!("RUSTPG_ENGINE_BUILD"), ";");

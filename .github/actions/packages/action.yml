@@ -1,5 +1,5 @@
 name: Assemble R(ust)PG packages
-description: Assembles the downloads from the release builds of builds.yml (Linux, web, Windows, macOS per architecture; no compiling here, so no Rust toolchain) - universal macOS binaries with llvm-lipo, then the AppImage, Flatpak and Windows zip of the R(ust)PG toolkit and the unsigned macOS app (xtask dist, artifact rustpg-macos-app-unsigned for the macos-app job); a smoke test of the Linux binaries under Xvfb and of the downloads' contents.
+description: Assembles the downloads from the release builds of builds.yml (Linux, Windows, macOS per architecture; no compiling here, so no Rust toolchain) - universal macOS binaries with llvm-lipo, then the AppImage, Flatpak and Windows zip of the R(ust)PG toolkit and the unsigned macOS app (xtask dist, artifact rustpg-macos-app-unsigned for the macos-app job); a smoke test of the Linux binaries under Xvfb and of the downloads' contents.
 runs:
   using: composite
   steps:
@@ -15,11 +15,6 @@ runs:
       with:
         name: rustpg-linux-build
         path: target/release
-    - name: Web build
-      uses: actions/download-artifact@v8
-      with:
-        name: rustpg-web-build
-        path: target/web
     - name: Windows build
       uses: actions/download-artifact@v8
       with:
@@ -53,7 +48,7 @@ runs:
         done
     - name: AppImage, Flatpak, Windows zip, macOS app
       shell: bash
-      run: target/release/xtask dist --out dist --require-web --require-windows --require-macos --macos-dir target/macos
+      run: target/release/xtask dist --out dist --require-windows --require-macos --macos-dir target/macos
     - name: The unsigned macOS app for the macos-app job
       uses: actions/upload-artifact@v7
       with:
@@ -74,10 +69,9 @@ runs:
         # window opening a map (scripts/ci/package-smoke.sh, logs in $RUNNER_TEMP/rustpg-package-smoke).
         GAME="$RUNNER_TEMP/squashfs-root/usr/bin/rustpg-game" EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg/example_project" \
           WORK="$RUNNER_TEMP/rustpg-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"
-        test "$(head -c 4 squashfs-root/usr/lib/rustpg/rustpg-game.wasm | od -An -c | tr -d ' ')" = '\0asm'
         test "$(head -c 2 squashfs-root/usr/lib/rustpg/rustpg-game.exe)" = "MZ"
         test "$(head -c 4 squashfs-root/usr/lib/rustpg/rustpg-game-macos | od -An -tx1 | tr -d ' ')" = "cafebabe"
-        test "$(unzip -l "$GITHUB_WORKSPACE"/dist/rustpg-*-windows-x86_64.zip | grep -cE '/(rustpg-editor\.exe|rustpg-game\.exe|rustpg-game-linux|rustpg-game-macos|rustpg-game\.wasm|example_project/project\.ron)$')" -eq 6
+        test "$(unzip -l "$GITHUB_WORKSPACE"/dist/rustpg-*-windows-x86_64.zip | grep -cE '/(rustpg-editor\.exe|rustpg-game\.exe|rustpg-game-linux|rustpg-game-macos|example_project/project\.ron)$')" -eq 5
         test "$(tar -tf "$GITHUB_WORKSPACE/dist/macos/macos-app.tar" | grep -cE 'Contents/(MacOS/rustpg-editor|MacOS/rustpg-game|Info\.plist|Resources/rustpg-game-linux|Resources/rustpg-game\.exe|Resources/example_project/project\.ron)$')" -eq 6
         # The editor (rustpg-editor, the AppImage's command) without a project: its home screen.
         RUSTPG_STUDIO_SCRIPT="wait 2; status; quit" timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" \

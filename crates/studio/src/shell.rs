@@ -232,7 +232,7 @@ const MAP_SUBMENUS: &[(&str, &[&str])] = &[
     ("Ground", &["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth", "map.fill", "map.collision"]),
     ("Selection", &["map.set", "map.move", "map.turn", "map.align", "map.duplicate", "map.replace", "map.interactive", "map.make_scenery", "map.copy", "map.cut", "map.paste", "map.delete"]),
     ("Routes", &["map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot"]),
-    ("Build", &["map.walls", "map.room", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
+    ("Build", &["map.walls", "map.room", "map.level", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
     ("Structure", &["map.save_structure", "map.open_structure", "map.resize_structure"]),
     ("Outliner", &["map.hide", "map.show", "map.lock", "map.unlock"]),
 ];
@@ -4113,7 +4113,7 @@ impl Viewer<'_> {
             if (f.is_empty() || "ai agents mcp".contains(&f)) && ui.selectable_label(false, "AI agents").on_hover_text("An AI assistant works in the project with you: the agent server and the set-up for its program").clicked() {
                 self.asks.push(Ask::Open(Tab::Agents));
             }
-            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows, macOS and the web").clicked() {
+            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows and macOS").clicked() {
                 self.asks.push(Ask::Open(Tab::Publish));
             }
         });

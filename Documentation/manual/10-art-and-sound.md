@@ -116,7 +116,8 @@ glows in its own colours at full brightness; `--mask` writes a picture of what
 it marked, to look at first). Import keeps the emissive texture (made smaller like the colour
 texture); the AI agents' `model_info` says whether a model glows. In the starter library the lit
 states glow: street lamp, brazier, candelabrum, dungeon and wall torch, wall lantern, candle ledge,
-campfire, bread oven, forge, hearth and fireplace (lit), the crystals, the glowing mushrooms, the
+the candles on a table (their flames' colour given an `emissiveFactor`: a model of plain colours glows by
+its materials' factors), campfire, bread oven, forge, hearth and fireplace (lit), the crystals, the glowing mushrooms, the
 moonpetal, the glowing shrine and the stained-glass window (brightest by day, faint at night); what is
 out or off does not.
 
@@ -214,8 +215,7 @@ one.
   by itself and the victory one when Grumbold the cave troll falls, not after every rat.
 - **Sound control in events**: *Play sound* has a **volume** (times the sound's own), a
   **pitch** (1 = as it is, 2 = an octave higher and faster, 0.5 = an octave lower) and a **pan**
-  (-1 left, 1 right); a pitched or panned sound is made once and kept (the web game plays it as
-  it is). *Play music* has a **crossfade** time: the old track fades out while the new one fades
+  (-1 left, 1 right); a pitched or panned sound is made once and kept. *Play music* has a **crossfade** time: the old track fades out while the new one fades
   in. *Play music effect* plays a fanfare once while the music ducks.
 - **The music of the starter library**, eight looping tracks composed in a note notation and
   rendered by a small synthesizer (`scripts/sounds/music/`: `cargo run --release -- OUT_DIR [ID…]`

@@ -1859,7 +1859,7 @@ each, *Reset achievements*).
 
 P (or *Photo mode* in the pause menu) freezes the world and hides the HUD; the player moves the
 camera, zooms (0.5× to 3×), may hide themselves and show another hour's light, and takes pictures
-of the world alone (PNG, into the Pictures folder; a download in the web game). The controls are in
+of the world alone (PNG, into the Pictures folder). The controls are in
 the [Player's guide](15-players-guide.md#photo-mode). Not during cut-scenes, dialogs, open windows
 or on the title screen.
 

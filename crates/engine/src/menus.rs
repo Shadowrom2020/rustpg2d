@@ -21,7 +21,7 @@ pub enum MenuEntry {
     Achievements,
     /// Title and pause menu: the Credits page (`ProjectConfig::credits`).
     Credits,
-    /// Title: close the game (not in web games).
+    /// Title: close the game.
     Exit,
     /// Pause menu: back to the game.
     Resume,

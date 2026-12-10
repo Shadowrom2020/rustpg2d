@@ -201,14 +201,19 @@ nothing.
   painted, its MATERIAL word is not used). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
-- `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] [round] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | make | clear | save [house=PROP] NAME`
+- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
   so drag them along one axis; `round`: the *Round* switch of the Room and House modes (the
   ellipse inside the dragged rectangle: a round room, a round house under a cone unless `dome` or
   `flat`); `doors` on a round building puts the door or window in by the angle clicked; `save` =
   the *House* panel's house built last, or `house=PROP`, saved as a structure with its wings.
   The `[mapview]` status line's `build=` says `room:WALL:FLOOR:round` and
-  `house:WALL:LOOK:storeysN:round:cone:house=…` for round ones.
+  `house:WALL:LOOK:storeysN:round:cone:house=…` for round ones. Since 0.41: `walls … door=DOOR`
+  puts that door into the new wall's middle piece (`build=walls:WALL:door=DOOR`); `room … all
+  door=DOOR window=WINDOW` puts the door into the south wall (`door=none`: closed) and hangs the
+  window on the north and west walls where they face outside (`build=room:WALL:FLOOR:all:door=…:window=…`);
+  `level up|down [NAME]` then `mapclick X Y` on a room's floor adds a level (a new map joined by a
+  stair there: `build=level:WALL:up:NAME:window=…`).
 - `mapselect NAME` selects a placed thing by name.
 - `mapact delete|duplicate|turn|interactive|scenery|copy|cut|paste|row|column|route|stops|hide|show|lock|unlock|try K`
   on the selection. `try K`: event K of the selected thing alone, played at once
@@ -278,7 +283,7 @@ with the tab not shown these say so and do nothing.
 - `names` the Flags and variables page: `names open flag|variable|text NAME`,
   `names rename KIND OLD NEW`; `status` adds `[names]`.
 - `publish` the Publishing page: `publish name|out VALUE`,
-  `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`, `publish check` = the
+  `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`, `publish check` = the
   pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,
   `publish icon PATH|-` (test on a scratch `out`).
 - `lang` translations on the Languages page (tab `settings:languages`): `lang add CODE`,

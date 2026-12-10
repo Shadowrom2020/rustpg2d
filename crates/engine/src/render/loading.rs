@@ -1,7 +1,6 @@
 //! Loading beside the frame: a queue of things to read and make from their files (a 3D model
-//! parsed, its texture downsized and reduced), worked off by threads of the standard library
-//! natively and a few milliseconds a frame on the web (no threads there), and handed to the main
-//! thread whole. What the queue makes is plain CPU data: only the main thread makes textures from
+//! parsed, its texture downsized and reduced), worked off by threads of the standard library,
+//! and handed to the main thread whole. What the queue makes is plain CPU data: only the main thread makes textures from
 //! it (gfx's graphics context lives on the main thread and refuses any other).
 //!
 //! A thing asked for is made once: asked while the queue still waits for it, the asker makes it
@@ -24,8 +23,7 @@ struct State<K, V> {
     done: HashMap<K, Result<V, String>>,
     /// The owner is gone: workers stop after what they are making.
     stop: bool,
-    /// Background workers still running (none on the web).
-    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    /// Background workers still running.
     workers: usize,
     /// Things made in all (tests).
     made: u64,
@@ -71,6 +69,19 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
         self.inner.changed.notify_all();
     }
 
+    /// Puts `keys` first in the queue, in their order (those being made or made already are left).
+    pub fn queue_first(&self, keys: &[K]) {
+        let mut s = self.inner.lock();
+        for k in keys.iter().rev() {
+            if !s.busy.contains(k) && !s.done.contains_key(k) {
+                s.todo.retain(|q| q != k);
+                s.todo.push_front(k.clone());
+            }
+        }
+        drop(s);
+        self.inner.changed.notify_all();
+    }
+
     /// `key` made: taken from a worker that made it (or waiting for the one making it), else made
     /// here now (out of the queue).
     pub fn take(&self, key: &K) -> Result<V, String> {
@@ -96,8 +107,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
         r
     }
 
-    /// `keys` made, side by side on up to `threads` threads of the standard library (one after
-    /// the other on the web): the queue's workers' results taken, those a worker is making waited
+    /// `keys` made, side by side on up to `threads` threads of the standard library: the queue's workers' results taken, those a worker is making waited
     /// for, the rest made now. In the order of `keys`.
     pub fn take_many(&self, keys: &[K], threads: usize) -> Vec<(K, Result<V, String>)> {
         // Claimed here: out of the queue, marked busy.
@@ -157,7 +167,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
     }
 
     /// Makes what waits in the queue here, in its order, until `secs` have passed (at least one
-    /// thing when anything waits): the web game's frames, and tests. The results wait in
+    /// thing when anything waits): tests. The results wait in
     /// [`Self::drain`].
     pub fn work_for(&self, secs: f64) {
         let start = crate::sys::now_secs();
@@ -180,45 +190,40 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
     }
 
     /// Starts `threads` workers beside the frame that make what waits in the queue, in its order,
-    /// and end when it is empty (natively; on the web nothing: [`Self::work_for`] there).
+    /// and end when it is empty.
     pub fn background(&self, threads: usize) {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let mut s = self.inner.lock();
-            let more = threads.saturating_sub(s.workers).min(s.todo.len());
-            s.workers += more;
-            drop(s);
-            for _ in 0..more {
-                let inner = self.inner.clone();
-                let spawned = std::thread::Builder::new().name("rustpg-loading".into()).spawn(move || {
-                    loop {
-                        let mut s = inner.lock();
-                        let next = if s.stop { None } else { s.todo.pop_front() };
-                        let Some(k) = next else {
-                            s.workers -= 1;
-                            return;
-                        };
-                        s.busy.insert(k.clone());
-                        drop(s);
-                        let r = Self::make(&inner.work, &k);
-                        let mut s = inner.lock();
-                        s.busy.remove(&k);
-                        s.made += 1;
-                        if !s.stop {
-                            s.done.insert(k, r);
-                        }
-                        drop(s);
-                        inner.changed.notify_all();
+        let mut s = self.inner.lock();
+        let more = threads.saturating_sub(s.workers).min(s.todo.len());
+        s.workers += more;
+        drop(s);
+        for _ in 0..more {
+            let inner = self.inner.clone();
+            let spawned = std::thread::Builder::new().name("rustpg-loading".into()).spawn(move || {
+                loop {
+                    let mut s = inner.lock();
+                    let next = if s.stop { None } else { s.todo.pop_front() };
+                    let Some(k) = next else {
+                        s.workers -= 1;
+                        return;
+                    };
+                    s.busy.insert(k.clone());
+                    drop(s);
+                    let r = Self::make(&inner.work, &k);
+                    let mut s = inner.lock();
+                    s.busy.remove(&k);
+                    s.made += 1;
+                    if !s.stop {
+                        s.done.insert(k, r);
                     }
-                });
-                if spawned.is_err() {
-                    // (No thread: what waits is made when asked for.)
-                    self.inner.lock().workers -= 1;
+                    drop(s);
+                    inner.changed.notify_all();
                 }
+            });
+            if spawned.is_err() {
+                // (No thread: what waits is made when asked for.)
+                self.inner.lock().workers -= 1;
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        let _ = threads;
     }
 }
 
@@ -233,24 +238,17 @@ impl<K, V> Drop for Loader<K, V> {
 /// Threads for loading at once (what a map needs before its first frame): the cores less one
 /// for the rest of the system, at most eight.
 pub fn threads_now() -> usize {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        std::thread::available_parallelism().map_or(1, |n| n.get()).saturating_sub(1).clamp(1, 8)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        1
-    }
+    std::thread::available_parallelism().map_or(1, |n| n.get()).saturating_sub(1).clamp(1, 8)
 }
 
 /// Threads loading beside the frame while the game plays: two, leaving the cores to the frame.
 pub const THREADS_BESIDE: usize = 2;
 
-/// `f` of every item of `items` on up to `threads` scoped threads (natively; in sequence on the
-/// web or with one thread), the results in the items' order.
+/// `f` of every item of `items` on up to `threads` scoped threads (in sequence with one thread),
+/// the results in the items' order.
 pub fn run_side_by_side<T: Sync, R: Send>(items: &[T], threads: usize, f: &(dyn Fn(&T) -> R + Sync)) -> Vec<R> {
     let threads = threads.min(items.len());
-    if threads <= 1 || cfg!(target_arch = "wasm32") {
+    if threads <= 1 {
         return items.iter().map(f).collect();
     }
     let next = std::sync::atomic::AtomicUsize::new(0);

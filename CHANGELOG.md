@@ -81,9 +81,9 @@ own, both are released as 0.40.0.
   painted for the depth: the game measures the distance from the bank when a map is entered and while its
   ground or scenery changes (the editor's map view too); a deck over water counts as water.
 - **Water reflections** (Options › Graphics): what stands at the water (houses, trees, piles, people) mirrored
-  in it, broken by the ripples. On with a graphics card, off on a software renderer and in the web game; drawn
+  in it, broken by the ripples. On with a graphics card, off on a software renderer; drawn
   only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
-  switches it, `RUSTPG_3D_REFLECTIONS=0` (the web game's `?3d_reflections=0`) too.
+  switches it, `RUSTPG_3D_REFLECTIONS=0` too.
 - **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
   (lighter and a little bluer, so that it reads as water by day and at dusk), the mine's pool *Cave water*, the village's stream and pond the starter library's
   *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
@@ -99,7 +99,7 @@ own, both are released as 0.40.0.
 - **Light inside:** no sun; a dim fill of 16 % where nothing lights (the corners dark); daylight through the
   windows by the hour (a prop's new *Lets in light*, `PropDef.window`): the room's fill, a band of sky light and a
   patch of sunlight shaped like the window that moves with the hour, warm at dusk, dimmed by rain, nothing but a
-  hint of moon at night; lamps and fires as anywhere. With *Shadows* on (not in the web game) the nearest one or
+  hint of moon at night; lamps and fires as anywhere. With *Shadows* on the nearest one or
   two lamps or sunlit windows cast shadows (in halves of the sun's shadow map, which is free inside: two extra
   shadow views at most, each a quarter of the sun's map). No rain falls inside; it is heard, softer.
 - **Doors as 3D models** that turn to fit a wall running either way (*Door*, *Front Door*: a frame filling the
@@ -114,6 +114,24 @@ own, both are released as 0.40.0.
   windows as the house shows outside, a lamp where a room had too little light, its floor running to its walls,
   a front door to leave by, lit *Indoors*; the chapel one building with a door between its two rooms. The starter
   library's room structures (`room_*`) the same; the windows let in light.
+- **Rooms, doors and levels in the example:** its houses divided into rooms by thin walls with doors between them
+  (bedrooms, a kitchen and a store behind the shop of the bakery, the apothecary, the smithy and the tavern, back
+  rooms in Finn's cottage and Tilda's shop), each lit by its own windows or candles, the people's days walked
+  through them (stops and a few candles and chairs moved so every stop can be reached); floors after their owners
+  (carpet in the elder's bedroom, stone in the old stone house, planks in Finn's cottage, flagstones in the
+  farmhouse). New maps: the Copper Kettle's **cellar** (a stair behind the bar; kegs, barrels, a store room locked
+  with Greta's keys) and the farmhouse's, lamp-lit, without windows; a third floor of the wizard's tower
+  (*Aurelian's Study*); the *Grey Heron*'s cabin below deck, down a hatch on its deck at Brindle Cove. The towers'
+  floors are lit *Indoors* now (by their candles).
+- **The Build tool builds rooms and levels:** *Walls* can put a door into the middle of the wall just dragged
+  (*Door in the middle*); *Room* with all four sides a door into its south wall and windows on its outer walls;
+  the new **Level** mode makes the level above or below as a map of its own (as big as the rooms, the same wall and
+  floor) joined by a stair and a pair of portals. Commands `map.walls … door DOOR`, `map.room … all door DOOR window
+  WINDOW`, `map.level X Y up|down [NAME]`; script words `mapbuild walls door=…`, `mapbuild room … door=… window=…`,
+  `mapbuild level up|down [NAME]`.
+- **The interiors check** (Problems, on maps lit *Indoors*): a room with no way out, a door that leads nowhere, a map
+  with nothing that gives light, a window on an inner wall (*Take it away*), a stair or portal to another indoor map
+  with no way back (*Add the way back*).
 - **Editor:** a map lit *Indoors* has no *Darkness* field in its settings (it isn't used there; its value stays
   in the file for when the map is lit another way again).
 - `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);
@@ -124,6 +142,14 @@ own, both are released as 0.40.0.
   and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
   *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
   copies keep their pictures).
+- **Light in the taverns' middle:** *Candles on a table* and *Three candles on a table* (new in the starter
+  library): the figure kit's candles at a table's height, their flames glowing, each with a candle's flickering
+  light (4.5 tiles). The example's tavern has them on its four tables and the harbour tavern on its three; the
+  walk between the tables was the darkest part of both rooms (at 20:00 its mean brightness in a screenshot went
+  from about 15 to 39 of 255 in the tavern, 22 to 67 in the harbour tavern). The smithy's middle (13 to 30) has a
+  candle stand between the grindstone and the tool rack and two more wall torches on its north wall, by the anvil
+  and beside the window. The tavern's upper floor, the chapel and the houses were looked at and left as they were.
+  Built by `scripts/art/props/table_candles.py`. Library content.
 
 ### A port town
 - **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled
@@ -331,8 +357,35 @@ own, both are released as 0.40.0.
   ogre's texture had the same black between its islands and is mended the same way; the troll's was already
   filled. The cow's light patches are painted in its texture and stay. Library content (the example the same).
 
+### The first frame
+- **No hitch after loading or a map change:** what only the first frame of a game or of a map used to make is made
+  before it. The 3D scene's pipelines are made on two threads from the game's first moment (a cold driver cache
+  took 300 to 600 ms for the terrain's alone),
+  the ground's atlas of the first map's materials beside the loading of the pictures and models, the ground in view,
+  its water and the models of the props round the view while the map is entered, and the game's first frame is drawn
+  once behind the loading and thrown away. A map change does the same during its fade-out: the next map's atlas, its
+  models (loaded first of everything, then posed and their textures made on a thread, sent to the card a few
+  milliseconds a frame) and its water; the screen stays black up to a second longer when that isn't done when the
+  fade is (a debug build reads the village in about 0.3 s; nothing else runs in that black: no key opens a window,
+  no time passes). Measured in a debug build with a cold driver cache, three
+  runs each: the first frame on the village took 1,042 to 1,104 ms and takes 6, on the forest 1,002 to 1,068 and 3
+  to 5, in the tavern 674 to 690 and 3 to 4; the start to the first frame 2.9 to 3.7 s and 2.3 s on the village;
+  the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to
+  the tavern 96 to 105 and 3 to 6, into the village again 324 to 345 and 46 to 47. `[perf]` says `load step=draw_ahead`, `map step=arrival_ready` (or
+  `arrival_unready`) and `map step=prepare`.
+- `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
+  editor config.
+
+### Desktop only
+- **The web game is gone** (the user's decision of 2026-12-10): R(ust)PG makes games for Linux, Windows and macOS.
+  The browser held the engine back (WebGL2's limits on the 3D scene, no threads, sounds decoded one by one before the
+  title, a slow software path) and few games were played there. Gone with it: the Publishing page's *Web* export
+  (`publish web`), the web runner (`rustpg-game.wasm` and its page), `cargo xtask-web`, the `export_web` example,
+  the game's loading screen and `?autoplay=` / `localStorage` of the browser, and CI's web checks. Games for
+  itch.io are uploaded as the desktop downloads. The workspace has 20 crates fewer in `Cargo.lock`.
+
 ### In three dimensions
-- **The world is drawn in three dimensions:** the game, the web game and the editor's map view draw
+- **The world is drawn in three dimensions:** the game and the editor's map view draw
   the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the
   characters' figures skinned live, props drawn as pictures upright where they stand, the ground
   with what lies on it as one surface. The editor's pictures of figures (thumbnails, the Library
@@ -366,7 +419,7 @@ own, both are released as 0.40.0.
   fallen bat no longer fades.
 - **Parts that glow:** a model's glTF emissive colour (`emissiveTexture` times `emissiveFactor`, an
   `emissiveFactor` alone, `KHR_materials_emissive_strength`) is added after the scene's light, in
-  the game, the web game and the editor's views and pictures: a lamp's glass, flames or a crystal
+  the game and the editor's views and pictures: a lamp's glass, flames or a crystal
   keep their colour at night and in shade (no halo, no light of its own; a map's darkness still
   dims them a little). Import keeps the emissive texture; `model_info` says whether a model glows.
   Models without one draw as before.
@@ -377,7 +430,7 @@ own, both are released as 0.40.0.
   0.6) from what their textures already painted glowing (`scripts/art/props/mark_glow.py`, which
   `painted.py` now runs on its own lamps and fires); the states that are out or off don't glow.
 - **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
-  renderers and in the web game, where they cost much).
+  renderers, where they cost much).
 - **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
 - **Squashed shapes keep their light:** a figure whose bones are scaled unevenly (the blob
   template's Die squashing an ooze into a puddle) turns its normals as its surface turns (the
@@ -432,9 +485,9 @@ own, both are released as 0.40.0.
   2026-12-01); controllers, consoles and the Steam Deck are not supported. Every piece of gamepad
   code is gone: the gamepad's buttons, sticks and their bindings, the button pictures in hints
   (hints name the keys), the controller column and the *Button style* option of *Options*, the
-  photo mode's controller line, the web game's Gamepad API, and the `gilrs` dependency with the
+  photo mode's controller line, and the `gilrs` dependency with the
   `libudev` it linked on Linux (the packages, CI and building from source no longer need it). A tap
-  on a touch screen still counts as a click (the web game in a browser); nothing more is made for
+  on a touch screen still counts as a click; nothing more is made for
   touch.
 - **Speech bubbles go with the hidden interface:** with the interface hidden by H a character's
   speech bubble stayed on screen; it is hidden now and back when H shows the interface again. A
@@ -568,7 +621,7 @@ own, both are released as 0.40.0.
   nothing); and a **shore fade**: near its border with other ground a material turns toward a
   colour, fading out over a width in tiles (*Strength* at the border), smoothly along the painted
   shoreline, strongest at the border and falling off quickly (a narrow brook keeps a deep middle),
-  in the game, the web game and the editor's map view while painting. A material that **lies over
+  in the game and the editor's map view while painting. A material that **lies over
   its neighbours** (a deck, a pier, a bridge) is no border for them: the water along a pier stays
   deep. The starter library's and the example's grass, meadow and sand have slightly drier or
   warmer patches and the detail picture (dirt the detail picture), their water lighter and greener
@@ -880,8 +933,7 @@ own, both are released as 0.40.0.
 - **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no
   longer says "2D". The technical name is `rustpg` (it was `rustpg2d`): the crates (`rustpg-engine`,
   `rustpg-gfx`, `rustpg-editor-core`, `rustpg-editor`, `rustpg-game`, `rustpg-packaging`), the
-  binaries, the runner files (`rustpg-game-linux`, `-macos`, `.exe`, the web game's `rustpg-game.wasm`
-  and `.js`), the packages (AppImage, Flatpak, Windows zip, macOS app, the starter library's pack
+  binaries, the runner files (`rustpg-game-linux`, `-macos`, `.exe`), the packages (AppImage, Flatpak, Windows zip, macOS app, the starter library's pack
   `rustpg-starter-library-X.Y.Z.rpgpack`), the Flatpak id (`io.github.Shadowrom2020.rustpg`), the macOS
   and Flatpak id of exported games (`org.rustpg.<game>`), the log prefixes, the test homes, the agent
   server's resources (`rustpg://docs/…`), and the texts: the README, the manual, the built-in language
@@ -894,18 +946,13 @@ own, both are released as 0.40.0.
   starter library, working copies of project files) into the new one and says so in its log
   (`[paths] …`); the old folder is left untouched, so an older version still works; a failed copy is
   said and the program goes on with an empty folder. The folders of the name before (`rust2d`) are never
-  looked at. The web game reads its old `localStorage` keys (`rustpg2d:…`) once when a new one
-  (`rustpg:…`) is missing and keeps what it read under the new key.
-- **Files:** a project file is written as `.rpgproject`, a pack as `.rpgpack`, a working copy's record as
+  looked at.- **Files:** a project file is written as `.rpgproject`, a pack as `.rpgpack`, a working copy's record as
   `.rpgwork`; files named `.r2dproject` and `.r2dpack` (and the 0.35 `.r2dlib` / `.r2dplugin`) are
   still opened as before, working copies' old records are read, an old installed starter pack is found.
   No format changed: the magic bytes inside the files, the maps and the saves are as they were.
   The starter library's pack id stays `rustpg2d.starter` (it is stored in libraries).
 
 ### Development
-- **The web game ends on the autoplay's `quit`:** it finishes its saves, prints `[autoplay] quit` to the
-  browser's console, stops its loop and closes its window where the browser lets a page do that;
-  `package-smoke.sh`'s web check waits for that line.
 - **`mcp_build` holds out on a busy machine:** it waits for the editor's port three minutes (and says
   at once when the editor ended), connects again while the server doesn't answer, asks the tools that
   change nothing again when the editor was too busy, plays a play-test from the start again when it
@@ -932,7 +979,7 @@ own, both are released as 0.40.0.
   updated through the starter pack (your changes kept); items on the ground timed in a release
   build.
 - **Checks by hand** (`Documentation/dev/hand-tests.md`): what scripts can't reach, a line a check
-  with what to look for (Windows and macOS, sound by ear, the web game and tall windows on a real
+  with what to look for (Windows and macOS, sound by ear, tall windows on a real
   graphics card, torn-off windows, the ten tasks).
 - **The script's `packs` line says an update as the page does:** `update=new:N/updated:N/changed:N/dropped:N
   take=N delete=N` beside the install counts; `mcp_smoke`'s `library_send` check reads how many
@@ -949,6 +996,9 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
+- **No export for the browser:** games can no longer be exported as a web game (the Publishing page's *Web*, `publish
+  web`, `cargo xtask-web` and the `export_web` example are gone); creators use the desktop exports instead (the Linux
+  folder, AppImage and Flatpak, the Windows zip, the macOS app), on itch.io as downloads.
 - **Renamed:** the environment variables `RUSTPG2D_*` are `RUSTPG_*` (`RUSTPG_AUTOPLAY`,
   `RUSTPG_STUDIO_SCRIPT`, `RUSTPG_LIBRARY`, `RUSTPG_EDITOR_CONFIG`, `RUSTPG_SETTINGS_DIR`, `RUSTPG_MUTE`…:
   the old names are not read any more), the binaries and packages are `rustpg-editor`, `rustpg-game`…
@@ -965,7 +1015,7 @@ own, both are released as 0.40.0.
 - **The library's `dwarf_merchant` is gone** (character and model): a project that took it keeps
   its own copy; taking a dwarf trader from the library now means `dwarf`, whose name, description
   and shop are the trader's (it was a plain villager).
-- **The old drawing is gone**, and with it `RUSTPG2D_3D=0` and the web game's `?3d=0`,
+- **The old drawing is gone**, and with it `RUSTPG2D_3D=0`,
   the developer variables `RUSTPG2D_MODEL_DEBUG`, `RUSTPG2D_3D_SUN` and `RUSTPG2D_3D_LAMPS`, the
   pictures of poses at the view's density in an atlas of pages (`status` `pose_px=` is gone,
   `models=` counts live poses and pictures: `live/pictures/drawn r/total/dropped d`; `RUSTPG2D_PERF`

@@ -8,8 +8,11 @@
 # (Every script starts with `wait 0.1`: the first frame after loading has the loading as its time,
 # which a `wait` would count.) Each scenario runs RUNS times (default 3) on a scratch copy of PROJECT (its saves left out), with
 # RUSTPG_VSYNC=0 RUSTPG_MUTE=1 and scratch settings; OUT.md gets the medians (and each run's
-# value), the ten slowest models, the systems' milliseconds a frame, and the logs go beside it
-# (OUT.md.d/). The renderer and the build:
+# value), the ten slowest models, the systems' milliseconds a frame, and the logs go beside it.
+# Every run has a scratch home of its own, made afresh (HOME, XDG_CACHE_HOME: the
+# graphics driver's shader cache starts cold, as at a player's first start), a scratch library and
+# editor config (RUSTPG_LIBRARY, RUSTPG_EDITOR_CONFIG): nothing of the user's is read or written
+# (the logs: OUT.md.d/). The renderer and the build:
 #   BIN=target/release      the binaries (default target/debug)
 #   RENDERER=gpu            the machine's default adapter (a window on the display)
 #   RENDERER=igpu           the integrated GPU (Mesa's Intel driver) in a container, presenting to a
@@ -51,20 +54,21 @@ mkdir -p "$WORK/proj" "$WORK/settings" "$LOGS"
 # game NAME SCRIPT ARGS... : one run, its whole output in $LOGS/NAME.log.
 game() {
   local name=$1 script=$2; shift 2
-  local envs=(RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR="$WORK/settings" "RUSTPG_AUTOPLAY=$script")
-  rm -rf "$WORK/proj/saves" "$WORK/settings"; mkdir -p "$WORK/settings"
+  local envs=(RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR="$WORK/settings" HOME="$WORK/home" XDG_CACHE_HOME="$WORK/home/.cache"
+    RUSTPG_LIBRARY="$WORK/lib" RUSTPG_EDITOR_CONFIG="$WORK/cfg" RUSTPG_FOLDER_PROJECTS=1 RUSTPG_REPO=0 "RUSTPG_AUTOPLAY=$script")
+  rm -rf "$WORK/proj/saves" "$WORK/settings" "$WORK/home"; mkdir -p "$WORK/settings" "$WORK/home" "$WORK/lib" "$WORK/cfg"
   case $RENDERER in
     gpu) env "${envs[@]}" timeout 600 "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
     igpu|lavapipe)
       local de=()
       for e in "${envs[@]}"; do de+=(-e "$e"); done
       if [ "$RENDERER" = igpu ]; then
-        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG_GFX_INFO=1 -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json \
+        timeout 900 docker run --rm --user "$(id -u):$(id -g)" "${de[@]}" -e RUSTPG_GFX_INFO=1 -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.json \
           --device /dev/dri --group-add "$(getent group render | cut -d: -f3)" --group-add "$(getent group video | cut -d: -f3)" \
           -v "$BIN:$BIN:ro" -v "$WORK:$WORK" -v "$ROOT/scripts/perf:/perf:ro" "$PERF_IMAGE" \
           /perf/in-weston.sh "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
       else
-        timeout 900 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${de[@]}" -e RUSTPG_ALLOW_SOFTWARE=1 -e RUSTPG_GFX_INFO=1 \
+        timeout 900 docker run --rm --user "$(id -u):$(id -g)" "${de[@]}" -e RUSTPG_ALLOW_SOFTWARE=1 -e RUSTPG_GFX_INFO=1 \
           -e VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json -v "$BIN:$BIN:ro" -v "$WORK:$WORK" "$PERF_IMAGE" \
           xvfb-run -a -s "-screen 0 1280x720x24" "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1
       fi ;;

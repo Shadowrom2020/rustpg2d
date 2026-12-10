@@ -454,11 +454,8 @@ pub fn offered(root: &Path, config: &crate::project::ProjectConfig) -> Vec<(Stri
 }
 
 /// The player's system language (two-letter code): `LANGUAGE` / `LC_ALL` / `LC_MESSAGES` /
-/// `LANG` natively, the browser's language on the web.
+/// `LANG`.
 pub fn system_language() -> Option<String> {
-    #[cfg(target_arch = "wasm32")]
-    let raw = Some(crate::sys::web::browser_language());
-    #[cfg(not(target_arch = "wasm32"))]
     let raw = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|s| !s.is_empty() && s != "C" && s != "POSIX"));
     let code: String = raw?.chars().take_while(|c| c.is_ascii_alphabetic()).collect::<String>().to_lowercase();
     (code.len() >= 2).then_some(code)

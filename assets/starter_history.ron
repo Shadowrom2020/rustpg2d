@@ -58471,6 +58471,26 @@
                 ],
             },
         ),
+        "model:table_candles_3d": (
+            defs: [
+                15793587180250240998,
+            ],
+            files: {
+                "models/table_candles_3d.glb": [
+                    578621504557698056,
+                ],
+            },
+        ),
+        "model:table_candles_three_3d": (
+            defs: [
+                10669307012430691134,
+            ],
+            files: {
+                "models/table_candles_three_3d.glb": [
+                    13755509581707196918,
+                ],
+            },
+        ),
         "model:tarrasque": (
             defs: [
                 1075688801741813517,
@@ -64397,6 +64417,26 @@
             lang: {
                 "de": [
                     8864672201256630931,
+                ],
+            },
+        ),
+        "prop:table_candles": (
+            defs: [
+                13014444105537629974,
+            ],
+            lang: {
+                "de": [
+                    15326273307361370931,
+                ],
+            },
+        ),
+        "prop:table_candles_three": (
+            defs: [
+                174433941490123441,
+            ],
+            lang: {
+                "de": [
+                    6863538121111172993,
                 ],
             },
         ),
@@ -74319,6 +74359,26 @@
                 "sprites/prop_pictures/swamp_stump.png": [
                     3742970698873894544,
                     4127503131644801923,
+                ],
+            },
+        ),
+        "sheet:table_candles_picture": (
+            defs: [
+                17234304948748013834,
+            ],
+            files: {
+                "sprites/prop_pictures/table_candles.png": [
+                    6446216697857177311,
+                ],
+            },
+        ),
+        "sheet:table_candles_three_picture": (
+            defs: [
+                557820540686211810,
+            ],
+            files: {
+                "sprites/prop_pictures/table_candles_three.png": [
+                    10858711819734678899,
                 ],
             },
         ),

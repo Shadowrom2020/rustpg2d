@@ -18,7 +18,6 @@ pub mod batch;
 pub mod camera;
 pub mod color;
 pub mod conf;
-pub mod file;
 pub mod gpu;
 pub mod input;
 pub mod logging;
@@ -31,8 +30,6 @@ pub mod shapes;
 pub mod text;
 pub mod texture;
 pub mod time;
-#[cfg(target_arch = "wasm32")]
-pub mod web;
 pub mod window;
 
 mod rect;
@@ -75,6 +72,9 @@ impl std::error::Error for Error {}
 
 /// Everything the drawing, input and time functions work on. One per thread that draws.
 pub(crate) struct Context {
+    /// The 3D scene's shaders and their pipelines ([`scene::prepare`]); dropped first (fields drop
+    /// in this order), so the threads making pipelines stop before the rest goes.
+    pub shaders: scene::Shaders,
     pub gpu: gpu::Gpu,
     pub gl: batch::Batch,
     /// What "the screen" is right now.
@@ -170,7 +170,6 @@ pub fn init(device: wgpu::Device, queue: wgpu::Queue, width: u32, height: u32, c
 }
 
 /// Sets up drawing on this thread without a window: pictures are drawn off screen (tests, tools).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn init_headless(width: u32, height: u32) -> Result<(), Error> {
     if ready() {
         return Ok(());
@@ -187,6 +186,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
     gl.screen_size = screen.logical_size();
     let fonts = text::FontsStorage::new(&gpu);
     let ctx = Context {
+        shaders: Default::default(),
         gpu,
         gl,
         screen,
@@ -281,7 +281,7 @@ pub fn device() -> (Arc<wgpu::Device>, Arc<wgpu::Queue>) {
     (ctx.gpu.device.clone(), ctx.gpu.queue.clone())
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     /// A thread that drew gives its graphics device back as it ends (a test's thread: the tests of a
     /// binary each kept theirs until the binary ended, and the last one's was still there when the

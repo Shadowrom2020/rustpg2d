@@ -123,6 +123,7 @@ const UNCHANGED: &[(&str, &str)] = &[
 const NOT_RUN: &[(&str, &str)] = &[
     ("file.close_project", "closes the project: what is left to undo goes with it"),
     ("map.new", "writes the new map's file at once, as the New map window does (map.delete_map deletes one)"),
+    ("map.level", "writes the new level's map file at once, as map.new does (build.rs tests add_level)"),
     ("map.hide", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.show", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.lock", "the editor's view: kept in editor/meta.ron at once, no step of the history"),

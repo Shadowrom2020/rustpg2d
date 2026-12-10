@@ -128,6 +128,11 @@ pub enum QuickFix {
     PluginOff(String),
     /// The same: the asset library's version of the plugin, which this engine runs.
     PluginFromLibrary(String),
+    /// *The window is on a wall between two rooms*: it is taken away (map, tile).
+    TakeWindow(String, (i32, i32)),
+    /// *The stair leads to the level …, but nothing there leads back*: a portal back beside the
+    /// spawn it arrives at, to a spawn beside this one (map, the portal's uid).
+    WayBack(String, u32),
 }
 
 impl QuickFix {
@@ -137,6 +142,8 @@ impl QuickFix {
             QuickFix::SpawnPoint => "Add a spawn point".into(),
             QuickFix::PluginOff(_) => "Switch it off".into(),
             QuickFix::PluginFromLibrary(_) => "Take the library's version".into(),
+            QuickFix::TakeWindow(..) => "Take it away".into(),
+            QuickFix::WayBack(..) => "Add the way back".into(),
         }
     }
 
@@ -146,6 +153,8 @@ impl QuickFix {
             QuickFix::SpawnPoint => "Puts the spawn point the game starts at on the start map's free tile nearest its middle (one step: move it later with the Zones tool)".into(),
             QuickFix::PluginOff(id) => format!("The game leaves {id} out anyway; switched off it says nothing more. Its files and values stay: switch it on again once this editor runs it"),
             QuickFix::PluginFromLibrary(id) => format!("The asset library has a version of {id} this engine runs: it replaces the project's (the old folder is kept under editor/backup)"),
+            QuickFix::TakeWindow(map, (x, y)) => format!("Takes the window at tile {x}, {y} of {map} away (one step; Undo brings it back)"),
+            QuickFix::WayBack(map, _) => format!("On the level it leads to, a portal back to {map} beside the spawn it arrives at, and a spawn for it beside this one (one step each map)"),
         }
     }
 }
@@ -166,6 +175,18 @@ impl Problem {
     /// The fixes of one step this problem offers (the texts of the export's pre-flight,
     /// `release::check`); `library` = the asset library's plugins with their script API.
     pub fn quick_fixes(&self, library: &[(String, String)]) -> Vec<QuickFix> {
+        if self.text.starts_with(crate::interiorcheck::INNER_WINDOW) {
+            // (Its place: "map NAME: LABEL at X,Y".)
+            let at = self.place.rsplit(" at ").next().and_then(|xy| xy.split_once(',')).and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)));
+            if let (Target::Map(map), Some(at)) = (&self.target, at) {
+                return vec![QuickFix::TakeWindow(map.clone(), at)];
+            }
+        }
+        if self.text.starts_with(crate::interiorcheck::NO_WAY_BACK) {
+            if let Target::Zone(map, uid) = &self.target {
+                return vec![QuickFix::WayBack(map.clone(), *uid)];
+            }
+        }
         if self.text.starts_with("The start map has no spawn point") {
             return vec![QuickFix::SpawnPoint];
         }
@@ -402,6 +423,8 @@ impl Workspace {
                 format!("{id} is switched off")
             }
             QuickFix::PluginFromLibrary(id) => self.add_plugin_from_library(id)?,
+            QuickFix::TakeWindow(map, at) => self.take_inner_window(map, *at)?,
+            QuickFix::WayBack(map, uid) => self.add_way_back(map, *uid)?,
         };
         self.refresh_problems();
         Ok(said)
@@ -646,6 +669,7 @@ impl Workspace {
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
         self.schedule_problems(&mut out);
+        self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
         self.script_problems(&mut out);
@@ -1066,6 +1090,20 @@ impl Workspace {
             for m in self.maps.iter().filter(|m| !reached.contains(*m)) {
                 out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {m}"), text: format!("can't be reached: no portal, transition, map edge, world map, trigger or script leads here from the start map {start}"), target: Target::Map(m.clone()) });
             }
+        }
+    }
+
+    /// The indoor maps' rooms, doors, light, windows and stairs (`interiorcheck`).
+    fn interior_problems(&self, out: &mut Vec<Problem>) {
+        use crate::interiorcheck::IssueKind;
+        let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
+        for i in crate::interiorcheck::check(&self.project.db, &maps) {
+            let target = match i.kind {
+                IssueKind::DoorToNowhere(uid) => Target::Entity(i.map.clone(), uid),
+                IssueKind::NoWayBack(uid) => Target::Zone(i.map.clone(), uid),
+                _ => Target::Map(i.map.clone()),
+            };
+            out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {}: {}", i.map, i.who), text: i.text, target });
         }
     }
 

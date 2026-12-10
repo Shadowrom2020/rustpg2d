@@ -172,11 +172,16 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   walls, *Fence section*) stand on the edges, north-to-south runs are the same wall turned a
   quarter (corners meet by themselves); thick walls (a town's stone wall, a hedge) fill the tiles
   the mouse passes. Pieces that stand there already are kept. **Right-click** a piece to take it
-  away. The whole drag is one step.
+  away. The whole drag is one step. *Door in the middle* (since 0.41; *None* by default) puts that
+  door into the middle piece of the wall just dragged: a wall between two rooms with its door, in
+  one drag.
 - **Room**: drag the floor. It is painted with the chosen *Floor* material and gets its back walls
   (north and west), open to the viewer like the example's interiors, or with *Walls on all four
   sides* all four, a doorway left in the middle of the south wall. *With a roof* puts a roof over
-  it (the *Roof* mode's kind and look). **Round** (since 0.40) paints the floor in the **ellipse**
+  it (the *Roof* mode's kind and look). With all four sides (since 0.41) *Door in the south wall*
+  puts a door there instead of the doorway (*None* closes the wall), and *Windows on the outer
+  walls* puts that window on its north and west walls where they face outside (one every three
+  pieces), so a room of a house is drawn in one drag: four walls, its floor, its door, its windows. **Round** (since 0.40) paints the floor in the **ellipse**
   inside the dragged rectangle (a circle when it is square) and stands a **round room** on it: a
   ring of the chosen wall's look, 16 px thick and as high as the wall's block, with a doorway
   to the south and no roof (the two switches *Walls on all four sides* and *With a roof* are left
@@ -231,18 +236,31 @@ by clicking. Its left panel picks the mode, the wall and the rest:
   hero can walk out through it. The ground further out stays solid: free the tiles where an exit
   portal stands with the Collision tool (*force walkable*), as the example's *Wizard's tower* does.
 
+- **Level** (since 0.41): click a room's floor where a stair is to go, *Up* or *Down*: a new map
+  is made as the level above or below (named in *The new level's map name*, else after this map with
+  `_upper` or `_cellar`), as big as this one, its room as big as all of this map's rooms together in
+  the same wall and floor (windows on its outer walls going up, the chosen *Window*; none below
+  ground), lit *Indoors* like this one. A stair joins the two (*Stairs up* here, *Stairs down* there,
+  or the other way round; taken from the asset library when the project lacks them), each with a
+  portal on it to a spawn beside the other's (`to_NAME` / `from_NAME`), so the hero goes up and down
+  with the usual short fade. Going up takes two tiles of floor north of the click (the stair's
+  flight). This map's part is one step of the history; the new map is written at once (as *New map*
+  is); `map.delete_map` takes it away again.
+
 Each wall, floor, house, roof and door is one step of the history, the building props it made or
 changed included. To keep what you built as a piece to place again, select it (a box with the Select
 tool, or **Alt+drag** a region) and use **Save as structure** in the Inspector. Editor scripts:
-`maptool build`, then `mapbuild walls [WALL] | room [WALL|-] [FLOOR|-] [all] [roof] [round] | house
+`maptool build`, then `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR] [window=WINDOW] | level up|down [NAME] | house
 [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap
 [PROP] | make | clear`, then `mapdrag X1 Y1 X2 Y2` or `mapclick X Y [right]` (tiles). The commands
 `map.house X Y W H LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`
-build the round ones without the pointer.
+build the round ones without the pointer; `map.walls WALL X Y X Y… door DOOR`, `map.room X Y W H
+WALL FLOOR all door DOOR window WINDOW` and `map.level X Y up|down [NAME] [window W] [wall W] [floor F]`
+the rest.
 
 ![The Build tool's Room mode with its Round switch: a round room and a round house under a cone roof, dragged on a new map](../images/editor-round-build.webp)
 
-The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door leads through a portal to a round room on the ground floor and, up its stairs, to a second one (the maps `wizard_tower` and `wizard_tower_upper`; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
+The example's *Wizard's tower* (since 0.40) is one: a round house at the southern edge of Emberbrook with a cone roof, whose door leads through a portal to a round room on the ground floor and, up its stairs, to a second one and, since 0.41, up another stair to a third, *Aurelian's Study* (the maps `wizard_tower`, `wizard_tower_upper` and `wizard_tower_top`, lit *Indoors* by their candles; the props *Wizard's tower* and *Wizard's tower, ground floor* / *upper floor* are in the starter library too).
 
 ![The wizard's tower in Emberbrook by day](../images/game-wizard-tower.webp)
 
@@ -296,7 +314,12 @@ one a quarter, so the same wares look different on another tile. They do nothing
 them up, the pointer doesn't frame them, they don't block walking, and E or a click across the
 counter still reaches the keeper; leave the tile in front of the keeper free all the same. The
 *on a stall* ones (*Wares: trout on a stall*, *Wares: a loaf and a pie on a stall*) sit at a
-market stall's height: place them with **Shift** (off the grid) on the stall's front edge. Scenery
+market stall's height: place them with **Shift** (off the grid) on the stall's front edge.
+**Candles on a table** and **Three candles on a table** (0.41, starter library) are the same kind of
+scenery at a table's height (the *Tavern table*'s top): candles in brass dishes whose flames glow, and
+a candle's flickering light (4.5 tiles) that lights the table and the room round it. Place them
+with **Shift** on a table's top, beside what lies there (the example's tavern and harbour tavern
+have them on every table). Scenery
 whose 3D model is raised off the ground (wares, things on a table) **stands on** the counter or
 the 3D prop under the middle of its hitbox and follows it: when the hero stands behind a counter
 and it is cut down to a stub, its wares lie on the stub; when a stall turns see-through over the
@@ -435,10 +458,24 @@ sun stands on its outside a **patch of sunlight** shaped like the window (its mu
 falls through it onto the floor (and a little up the far wall), moving with the hour (in the
 morning from the east, in the afternoon from the west) and warm at dusk; rain dims it, at night
 the windows give nothing but a hint of moon. Lamps, candles and fires light it as on any map.
-With *Shadows* on (Options › Graphics, not in the web game) the nearest one or two lamps or sunlit
+With *Shadows* on (Options › Graphics) the nearest one or two lamps or sunlit
 windows to the hero cast shadows of what stands in their light (a lamp's from just over its top,
 so the lamp itself casts none). No rain or snow falls inside; the map's own *Weather* is the
 weather outside its windows (rain dims the daylight and is heard, softer).
+
+**Rooms, doors and levels in the example** (since 0.41): Emberbrook's houses are divided by thin
+walls into rooms with *Door*s between them (a bedroom off the main room in the elder's, the old
+stone house, the farmhouse, the mill and Oswin's cottage, a back room in Finn's cottage and
+Tilda's shop, Bram's kitchen and bedroom behind the bakery's shop, Wren's bedroom behind the
+apothecary's, the smithy's bedroom and store either side of the forge, the Copper Kettle's kitchen
+behind the bar), each lit by its own windows or candles, and the people's days lead through those
+doors. A level is a map of its own, joined by a stair with a portal on each side: the Copper
+Kettle's **cellar** (a stair behind the bar; kegs, barrels and a store room locked with Greta's
+keys) and the farmhouse's (sacks and barrels by candlelight) have no windows, only lamps; the
+wizard's tower has a third floor (*Aurelian's Study*, up a stair from the second); and the *Grey
+Heron* at Brindle Cove has a hatch on its deck down to a low cabin below deck. The Build tool's
+*Level* mode makes such a level in one click, the interiors check in Problems finds a room
+without a way out, a window on an inner wall or a stair without a way back.
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
 the player's equipped light. Each light has a radius in tiles, a colour, a strength and optionally a

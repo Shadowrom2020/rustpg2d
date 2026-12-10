@@ -150,7 +150,7 @@ impl PublishPage {
         }
     }
 
-    /// The script's `publish WHAT VALUE`: `name`, `out`, or a switch `linux|windows|macos|web|zip|pack|appimage|flatpak on|off`.
+    /// The script's `publish WHAT VALUE`: `name`, `out`, or a switch `linux|windows|macos|zip|pack|appimage|flatpak on|off`.
     pub fn set(&mut self, ws: &Workspace, what: &str, value: &str) -> Result<(), String> {
         self.fill(ws);
         let on = value == "on";
@@ -160,12 +160,11 @@ impl PublishPage {
             "linux" => self.opts.linux = on,
             "windows" => self.opts.windows = on,
             "macos" => self.opts.macos = on,
-            "web" => self.opts.web = on,
             "zip" => self.opts.zip = on,
             "pack" => self.opts.pack = on,
             "appimage" => self.opts.appimage = on,
             "flatpak" => self.opts.flatpak = on,
-            other => return Err(format!("publish {other}: name, out, linux, windows, macos, web, zip, pack, appimage, flatpak")),
+            other => return Err(format!("publish {other}: name, out, linux, windows, macos, zip, pack, appimage, flatpak")),
         }
         Ok(())
     }
@@ -275,7 +274,6 @@ impl PublishPage {
             ui.checkbox(&mut self.opts.linux, "Linux").on_hover_text("A folder with the game for Linux (x86_64): players run the program in it");
             ui.checkbox(&mut self.opts.windows, "Windows").on_hover_text("A folder with NAME.exe for Windows 10 / 11 (64-bit): players double-click it. Not signed, so Windows asks once (More info, Run anyway)");
             ui.checkbox(&mut self.opts.macos, "macOS").on_hover_text("An application NAME.app for macOS 11 or newer (Apple Silicon and Intel): players drag it to Applications and open it. Not signed by Apple, so macOS refuses the first start until the player allows it (System Settings, Privacy & Security, Open Anyway)");
-            ui.checkbox(&mut self.opts.web, "Web (browser, itch.io)").on_hover_text("The game compiled to WebAssembly with an index.html: it runs in current browsers from any web server, or uploaded to itch.io as an HTML game (the zip). Saves stay in the player's browser");
         });
         row(ui, "", &mut |ui, _| {
             ui.checkbox(&mut self.opts.zip, "Also a .zip of each, to share");
@@ -490,13 +488,12 @@ mod ui_tests {
         let writes = |h: &Harness<'static, State>| h.state().page.preflight.writes.len();
         assert_eq!(writes(&h), 1);
         // Another platform ticked: one more thing written, and its runner asked for.
-        h.get_by_label("Web (browser, itch.io)").click();
+        let other = if Platform::host() == Platform::Linux { Platform::Windows } else { Platform::Linux };
+        h.query_all_by_label(other.label()).next().unwrap().click();
         h.run();
-        assert!(h.state().page.opts.web);
+        assert!(h.state().page.opts.platforms().contains(&other));
         assert_eq!(writes(&h), 2);
-        assert!(h.state().page.preflight.writes[1].starts_with("Web: "));
-        // (A test's program has no web runner beside it: the pre-flight says how it is made.)
-        assert!(h.state().page.preflight.stops.iter().any(|s| s.contains("cargo xtask-web")), "{:?}", h.state().page.preflight.stops);
+        assert!(h.state().page.preflight.writes.iter().any(|w| w.starts_with(&format!("{}: ", other.label()))), "{:?}", h.state().page.preflight.writes);
         // The app id follows the game's name until it is typed by hand.
         h.state_mut().page.name = "Knight Tales".into();
         h.run();
@@ -510,7 +507,7 @@ mod ui_tests {
     /// What was written shows as done even when a later step failed; only the failure is one.
     #[test]
     fn an_exports_result_says_line_by_line_what_was_done_and_what_failed() {
-        let failed: Result<String, String> = Err(format!("Web: the web runner was built from another engine\n{}\nLinux export: /out/game (706 files, 680.7 MB)\nArchive: /out/game-linux.zip", editor_core::exportjob::WRITTEN_BEFORE));
+        let failed: Result<String, String> = Err(format!("Windows: the Windows runner was built from another engine\n{}\nLinux export: /out/game (706 files, 680.7 MB)\nArchive: /out/game-linux.zip", editor_core::exportjob::WRITTEN_BEFORE));
         let said: Vec<Said> = result_lines(&failed).into_iter().map(|(s, _)| s).collect();
         assert_eq!(said, [Said::Failed, Said::Plain, Said::Done, Said::Done]);
         let cancelled: Result<String, String> = Err("Linux export: /out/game (1 file, 0.1 MB)\nCancelled: Windows not written.".into());

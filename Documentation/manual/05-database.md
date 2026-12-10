@@ -556,7 +556,7 @@ game* ends it.
 - **Menu**: left, centre or right, on a panel or floating over the background.
 - **Entries**: a list (empty = the built-in ones); move them up and down, remove them, and
   *+ Add* adds *New game*, *Continue*, *Load game*, *Options*, *Achievements* (shown only when the
-  game has achievements), *Credits* and *Exit* (left out of web games) to the title screen;
+  game has achievements), *Credits* and *Exit* to the title screen;
   *Resume*, *Photo mode*, *Save game*, *Load game*, *Options*, *Achievements*, *Credits*, *Save and
   quit* and *Quit* to the pause menu. A **custom entry** has a label (translated like dialogs), a
   line under it, and the script function it runs. In the pause menu, the menu closes and the

@@ -570,8 +570,6 @@
         "{} h": "{} Std.",
         "Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave": "Pfeile oder Klick: Ort wählen   {key:next_tab} oder Klick: wie reisen   {key:confirm}: reisen   {key:cancel}: verlassen",
         "Arrows / WASD or drag: scroll   Wheel, {key:zoom_in} / {key:zoom_out}: zoom   {key:map_center}: center on you   {key:map} / {key:cancel}: close": "Pfeile/WASD oder Ziehen: bewegen   Rad, {key:zoom_in}/{key:zoom_out}: Zoom   {key:map_center}: zu dir   {key:map}/{key:cancel}: zu",
-        "Loading...": "Lädt...",
-        "Loading sounds...": "Lade Klänge...",
         "Acrobatics": "Akrobatik",
         "Animal Handling": "Mit Tieren umgehen",
         "Arcana": "Arkane Kunde",

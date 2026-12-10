@@ -26,7 +26,7 @@ pub struct ScheduleIssue {
 
 /// A map's tiles for walking as route planning counts them when nothing moves: the collision layer
 /// and the painted ground, solid decorations, solid placed props (not doors: characters open them).
-fn walkable(map: &Map, db: &Database) -> Vec<bool> {
+pub(crate) fn walkable(map: &Map, db: &Database) -> Vec<bool> {
     let ts = rustpg_engine::project::TILE_SIZE as f32;
     let mut solid = rustpg_engine::ground::TileGrids::of(map, &db.materials).solid;
     rustpg_engine::decor::mark_solid_tiles(map, db, &mut solid);

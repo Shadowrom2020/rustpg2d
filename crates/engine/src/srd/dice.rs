@@ -19,11 +19,6 @@ fn initial_seed() -> u64 {
     if std::env::var_os("RUSTPG_AUTOPLAY").is_some() {
         return mix(1);
     }
-    // The web game's automated runs come in the page's address (`?autoplay=…`), not the environment.
-    #[cfg(target_arch = "wasm32")]
-    if crate::sys::web::query().starts_with("autoplay=") {
-        return mix(1);
-    }
     // Seconds alone repeat for games started in the same second: mix in an address (ASLR).
     let here = Box::new(0u8);
     mix(crate::sys::unix_now() ^ ((&*here as *const u8 as u64) << 16))

@@ -348,8 +348,6 @@ impl Game {
                             None => continue,
                         },
                         E::Credits => (Row::CreditsMenu, "Credits".into(), String::new()),
-                        // (A web page isn't closed by the game: the tab is.)
-                        E::Exit if cfg!(target_arch = "wasm32") => continue,
                         E::Exit => (Row::Exit, "Exit".into(), String::new()),
                         E::Resume => (Row::Resume, "Resume".into(), String::new()),
                         E::Photo => (Row::Photo, "Photo mode".into(), "Move the camera freely and take pictures".into()),

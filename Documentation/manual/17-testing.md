@@ -138,6 +138,7 @@ sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the s
 shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
 smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG_3D_AA=ss`)
 water=reflections|plain|- (water on screen in the last frame: drawn with what stands mirrored in it (Options › Graphics › Water reflections, `RUSTPG_3D_REFLECTIONS=0`), plain (the sky's colour only), or none on screen)
+water_field=PX|coarse:PX|making|- (the map's water field, made beside the game: world pixels a texel of the one drawn (8: a texel a ground cell), its coarse field drawn while the detailed one is made on a large map, `making` before either arrived, `-` without water; `+mending` while a newer one is made) *(0.41)*
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"

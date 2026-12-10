@@ -60,4 +60,5 @@ mod traps;
 mod travel;
 mod units;
 mod vehicles;
+mod water_field;
 mod world_paths;

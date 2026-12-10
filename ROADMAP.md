@@ -1406,10 +1406,25 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   and the editor's eframe device alike; an adapter that lacks it is refused with what it lacks), and
   the figures' bones are a storage buffer instead of a float texture (simpler; pictures and frame times
   the same). Kept, with the reasons in `Documentation/architecture.md` §8 *Known gaps*: the water's
-  field at 1,024 texels a side (a finer one on the Wilds shows foam on its banks but takes 1.4 s to
-  8 s to make on the main thread: it needs to be made on a thread and only where there is water), the
+  field at 1,024 texels a side (lifted since by *The water's field on large maps*, below), the
   eight extras (all used, no map needs more), the ground without texture arrays (no seam to mend).
   **Breaking:** a driver without storage buffers in the vertex stage is refused.
+
+- [x] The water's field on large maps — `feature/water-field`
+
+  **Decided (the user, 2026-12-10).** The water field job: detail where there is water on any map size,
+  made off the main thread and ready with the map, mended locally when decorations change, smaller maps
+  unchanged; no format change, no new dependency; Rust approved.
+
+  **Done (2026-12-10).** The field is kept by blocks of 16 x 16 texels (only those with water and a ring
+  round them, each on a page with a texel of its neighbours; a table says where each page lies), a texel
+  a cell on every map (the Wilds 34 MB, at most 48, else coarser), made on a thread (a coarse field first
+  on maps over 512 cells a side), started by the arrival and waited for with the rest; a decoration's
+  change mends the blocks within reach of it. Measured: entering the Wilds had a 225 to 285 ms frame and
+  has none over 20 ms from the water; the arrival there is about half a second longer (the field takes
+  0.8 to 1.2 s). Tests: the field by blocks equals the whole map's texel by texel, mending equals making
+  anew, the play test `water_field`. Left: painting the ground still makes the whole field again (on the
+  thread).
 
 ## 0.42.0 — Learning
 

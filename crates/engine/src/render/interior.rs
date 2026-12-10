@@ -67,11 +67,41 @@ pub fn window_of(p: &PropDef, facing: Facing, feet: Vec2, span: Option<(f32, f32
     Some(Window { at: r.center() + inward * (r.w.min(r.h) / 2.0), along, inward, width: r.w.max(r.h) * 0.8, sill, top, strength: p.window, room })
 }
 
-/// The windows of `map` (its scenery's and its placed props'), their openings from their models
-/// (`models`, those loaded), looking into `rooms` (the editor's map view; the game keeps where they
-/// stand when it enters a map).
-pub fn map_windows(map: &crate::map::Map, db: &crate::defs::Database, models: &super::model::Models, rooms: &Rooms) -> Vec<Window> {
+/// How much light a round room's window lets in ([`crate::defs::BuildingShape::room_wall`]: its
+/// openings with a sill; a window prop says it in [`PropDef::window`]).
+pub const ROUND_WINDOW: f32 = 1.0;
+
+/// The windows of `map`'s round rooms (their openings with a sill, on the ring's inner face),
+/// looking into `rooms`.
+pub fn ring_windows(map: &crate::map::Map, db: &crate::defs::Database, rooms: &Rooms) -> Vec<Window> {
     let mut out = Vec::new();
+    let mut look = |p: &PropDef, facing: Facing, feet: Vec2, flip: bool| {
+        let Some(shape) = p.building.as_ref().filter(|b| b.is_room()) else { return };
+        let facing = if p.turns() { facing } else { Facing::Down };
+        for (at, inward, width, sill, top) in (crate::building::Placed { shape, hitbox: p.hitbox, feet, facing }).room_windows(flip) {
+            // (The tiles along the curve's inner face are partly wall: a step or two further in.)
+            let room = [8.0, 24.0, 40.0].into_iter().find_map(|d| rooms.at(at + inward * d));
+            out.push(Window { at, along: inward.perp(), inward, width, sill, top, strength: ROUND_WINDOW, room });
+        }
+    };
+    for d in &map.decor {
+        if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
+            look(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip);
+        }
+    }
+    for e in map.entities.iter().filter(|e| e.kind == crate::entity::EntityKind::Prop) {
+        if let Some(p) = db.prop(&e.def) {
+            look(p, e.facing, vec2(e.x, e.y), false);
+        }
+    }
+    out
+}
+
+/// The windows of `map` (its scenery's and its placed props', and its round rooms'), their
+/// openings from their models (`models`, those loaded), looking into `rooms` (the editor's map
+/// view; the game keeps where they stand when it enters a map).
+pub fn map_windows(map: &crate::map::Map, db: &crate::defs::Database, models: &super::model::Models, rooms: &Rooms) -> Vec<Window> {
+    let mut out = ring_windows(map, db, rooms);
     for d in &map.decor {
         let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).filter(|p| p.window > 0.0) else { continue };
         let facing = if p.turns() { d.facing() } else { Facing::Down };
@@ -412,6 +442,38 @@ mod tests {
         let noon = fill_of(&ws, Some(1), 12.0, 0.0);
         let night = fill_of(&ws, Some(1), 23.0, 0.0);
         assert!(noon.r > 0.25 && (night.r - super::super::lighting::INDOOR_FILL.x).abs() < 1e-6, "{noon:?} {night:?}");
+    }
+
+    #[test]
+    fn a_round_rooms_windows_light_its_room() {
+        // The wizard's tower's ground floor: a round room 12 tiles across on a 14 x 14 map, its
+        // doorway to the south, a window to the north and one to the west.
+        use crate::defs::{BuildingShape, Opening};
+        let shape = BuildingShape {
+            round: true,
+            room_wall: 16.0,
+            height: 48.0,
+            openings: vec![Opening { size: [64.0, 40.0], ..Default::default() }, Opening { size: [24.0, 24.0], sill: 20.0, angle: 180.0, ..Default::default() }, Opening { size: [24.0, 24.0], sill: 20.0, angle: 270.0, ..Default::default() }],
+            ..Default::default()
+        };
+        let p = PropDef { id: "round_room".into(), hitbox: [384.0, 384.0], building: Some(shape), ..Default::default() };
+        let mut db = crate::defs::Database { props: vec![p], ..Default::default() };
+        db.reindex();
+        let mut map = crate::map::Map::new("tower", 14, 14);
+        map.decor_defs.push("round_room".into());
+        map.decor.push(crate::decor::Decor { def: 0, x: 7 * 32, y: 13 * 32, flip: false, state: 0, layer: crate::decor::DecorLayer::Sorted });
+        let rooms = Rooms::of(&map, &db);
+        assert_eq!(rooms.count, 1, "the inside of the ring is a room");
+        let ws = ring_windows(&map, &db, &rooms);
+        assert_eq!(ws.len(), 2, "the doorway is no window: {ws:?}");
+        let (north, west) = (&ws[0], &ws[1]);
+        assert!(north.inward.distance(vec2(0.0, 1.0)) < 1e-3 && north.at.y < 2.0 * T, "{north:?}");
+        assert!(west.inward.distance(vec2(1.0, 0.0)) < 1e-3 && west.at.x < 2.0 * T, "{west:?}");
+        assert!(ws.iter().all(|w| w.room == Some(1) && (w.sill, w.top, w.width) == (20.0, 44.0, 24.0)), "{ws:?}");
+        // By day the room is lit through them; in the evening the low sun in the west comes in by
+        // the west window.
+        assert!(!fills(&ws, &rooms, 12.0, 0.0).is_empty());
+        assert!(patches(&ws, &rooms, 18.5, 0.0).iter().any(|p| p.direct && p.window == 1 && rooms.at(p.center()) == Some(1)));
     }
 
     #[test]

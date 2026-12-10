@@ -1485,6 +1485,13 @@ as the sun's): a lamp by a perspective camera looking straight down from just ov
 sunlit window by an orthographic one along the sun over its patch. Cost: at most two extra shadow
 views, each a quarter of the sun's map's texels, redrawn only when what they see moves (the
 redraw hash includes their matrices); none with shadows off (no shadow map then). Levels stay maps of their own; the change fades 0.25 s out and 0.25 s in (`FADE_TIME`).
+A round room (`BuildingShape::room_wall`) bounds the fill by its ring (`Rooms::rings`, `Rooms::from_parts`: a
+tile whose middle is in the wall is wall, a step through it is stopped; its doorways count closed, so the inside
+is one room; the interiors check takes a doorway as a way out), and its openings with a sill are windows of
+strength 1 (`interior::ring_windows`, `Placed::room_windows`; the game keeps them on entering, `Loaded.ring_windows`).
+A click's route goes through closed doors that aren't locked or a way out (`Game::hero_doors`), each opened as the
+hero comes to it (`hero_open_door`); a route to a thing ends where the hero isn't walled off from it
+(`walled_off_from`).
 The way out of a building is a door in its wall: `ZoneKind::Portal.by_door` isn't taken by walking
 onto it; `Game::use_door` on a door touching it leaves (`door_way_out`), and schedules keep using
 the zone's middle tile (`exit_to`).
@@ -2620,6 +2627,12 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
   flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
   glows only if its glTF says so.
+- Interiors (0.41) left open: an inner wall is low even where it hides nothing of the hero's room (a back
+  room reads as a low box; a variant with such walls whole waits for the maintainer's choice), no curtains or
+  doorways without a door, the wayside not reworked, the strip of tiles south of a thin wall lost to the wall's
+  hitbox, a door the hero opened on a click's route stays open. A prop is found under the pointer by its
+  rectangle cut by its footprint's near edges (`mouse::upright_holds`), not by its picture's pixels: what a
+  wide crown or a slanting stair leaves empty above its footprint still marks it.
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there

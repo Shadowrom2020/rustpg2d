@@ -73,6 +73,22 @@ own, both are released as 0.40.0.
   in the file for when the map is lit another way again).
 - `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);
   `light=Indoors`.
+- **Round rooms take daylight:** a round room's ring of wall closes a room (its doorways counted closed), and its
+  windows let in the day like a window prop (the wizard's tower's floors were lit by their candles alone: they had
+  no room, so their windows lit nothing). The interiors check counts a round room's doorway as a way out.
+- **Through doors on a click:** a click's route goes through closed doors that aren't locked, opening each as the
+  hero reaches it (it stopped in front of the wall: in the crier's cottage a right-click on Oswin in his bed walked
+  to the tile beyond the bedroom's wall and gave up). A route to someone or something ends on its side of a wall.
+- **Clicks beside tall things land on the floor:** a prop is found under the pointer where its picture stands over
+  its footprint, not anywhere in the rectangle round its picture (the floor beside the *Grey Heron* cabin's stair
+  marked the stair).
+- **The chapel's sacristy:** its east wing divided, the sacristy behind a new door beside the altar (the vestments
+  chest, a shelf, candles), Brother Ansel's room south of it with his bed, table and chair (his night stop moved
+  with the bed).
+- **Floor plans in the starter library:** thirteen furnished insides as structures (*Floor plans*: cottage, town
+  house, farmhouse, shop, apothecary, smithy, bakery, tavern, inn floor, chapel, tower room, warehouse,
+  manor), taken from the example's interiors (people, names, locks and chests' contents left out); the warehouse
+  and the manor built new. Library content.
 - **Water:** `water=` and the reflections' pass only when water is in the picture (it was when water was near
   but off screen).
 - **Breaking:** interiors look different: a map lit *Indoors* draws its near walls low and is lit by its windows

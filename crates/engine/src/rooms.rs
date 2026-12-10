@@ -8,6 +8,10 @@
 //! every other part it finds is a room, numbered from 1. A room is closed: one gap in its walls
 //! (a doorway to the map's edge without a door) and it is outside.
 //!
+//! A round room (a building with [`crate::defs::BuildingShape::room_wall`]) is a room too: its ring
+//! of wall bounds the fill as wall pieces do, its doorways counted as closed (the room inside the
+//! ring is one, whatever leads out of it).
+//!
 //! What the rooms are for: on a map lit *Indoors* every wall piece with a room behind it (north of
 //! it or west of it, where the view looks from the south-east) is a near wall, drawn low
 //! ([`Rooms::near`]); a window knows which side of its wall is inside ([`Rooms::inward`]); the
@@ -57,6 +61,12 @@ pub struct Rooms {
     pub key: u64,
 }
 
+/// A round room's ring of wall with its doorways closed: what bounds the fill.
+fn closed_ring(mut ring: crate::grid::Ring) -> crate::grid::Ring {
+    ring.doors.clear();
+    ring
+}
+
 impl Rooms {
     /// The footprints of `map`'s wall pieces ([`is_wall`]): its scenery and its placed props.
     pub fn walls(map: &Map, db: &Database) -> Vec<Rect> {
@@ -74,33 +84,61 @@ impl Rooms {
         out
     }
 
-    /// What `map`'s rooms are found from (its size and its walls): when it changes, they are found
-    /// again.
-    pub fn key(map: &Map, db: &Database) -> u64 {
-        Self::key_of(map.width, map.height, &Self::walls(map, db))
+    /// The round rooms' rings of wall of `map` (its scenery's and its placed props'), their
+    /// doorways as they are ([`crate::building::Placed::ring`]).
+    pub fn rings(map: &Map, db: &Database) -> Vec<crate::grid::Ring> {
+        let mut out = Vec::new();
+        let mut look = |p: &PropDef, facing: Facing, feet: Vec2, flip: bool| {
+            if let Some(shape) = p.building.as_ref().filter(|b| b.is_room()) {
+                let facing = if p.turns() { facing } else { Facing::Down };
+                out.extend(crate::building::Placed { shape, hitbox: p.hitbox, feet, facing }.ring(flip));
+            }
+        };
+        for d in &map.decor {
+            if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
+                look(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip);
+            }
+        }
+        for e in map.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
+            if let Some(p) = db.prop(&e.def) {
+                look(p, e.facing, vec2(e.x, e.y), false);
+            }
+        }
+        out
     }
 
-    fn key_of(width: u32, height: u32, walls: &[Rect]) -> u64 {
+    /// What `map`'s rooms are found from (its size, its walls and its round rooms): when it
+    /// changes, they are found again.
+    pub fn key(map: &Map, db: &Database) -> u64 {
+        Self::key_of(map.width, map.height, &Self::walls(map, db), &Self::rings(map, db))
+    }
+
+    fn key_of(width: u32, height: u32, walls: &[Rect], rings: &[crate::grid::Ring]) -> u64 {
         let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ ((width as u64) << 32 | height as u64);
-        for r in walls {
-            for v in [r.x, r.y, r.w, r.h] {
-                h = (h ^ v.to_bits() as u64).wrapping_mul(0x0000_0100_0000_01b3);
-            }
+        let values = walls.iter().flat_map(|r| [r.x, r.y, r.w, r.h]).chain(rings.iter().flat_map(|g| [g.outer.x, g.outer.y, g.outer.w, g.outer.h, g.thick]));
+        for v in values {
+            h = (h ^ v.to_bits() as u64).wrapping_mul(0x0000_0100_0000_01b3);
         }
         h
     }
 
-    /// The rooms of `map` ([`Rooms::from_walls`] with its walls).
+    /// The rooms of `map` ([`Rooms::from_parts`] with its walls and its round rooms).
     pub fn of(map: &Map, db: &Database) -> Rooms {
-        Self::from_walls(map.width, map.height, crate::project::TILE_SIZE as f32, &Self::walls(map, db))
+        Self::from_parts(map.width, map.height, crate::project::TILE_SIZE as f32, &Self::walls(map, db), &Self::rings(map, db))
     }
 
     /// The rooms of a map `width` x `height` tiles of `ts` pixels bounded by `walls` (footprints,
     /// world pixels): the flood fill of the module's notes.
     pub fn from_walls(width: u32, height: u32, ts: f32, walls: &[Rect]) -> Rooms {
+        Self::from_parts(width, height, ts, walls, &[])
+    }
+
+    /// [`Rooms::from_walls`] with round rooms' rings of wall (`rings`) bounding the fill too, their
+    /// doorways closed.
+    pub fn from_parts(width: u32, height: u32, ts: f32, walls: &[Rect], rings: &[crate::grid::Ring]) -> Rooms {
         let (w, h) = (width as usize, height as usize);
         let n = w * h;
-        let key = Self::key_of(width, height, walls);
+        let key = Self::key_of(width, height, walls, rings);
         if n == 0 {
             return Rooms { width, height, ts, ids: Vec::new(), count: 0, key };
         }
@@ -148,6 +186,27 @@ impl Rooms {
                     }
                     if y + 1 == h && within(cx, r.x, r.right()) && across(cy, h as f32 * ts + ts, r.y, r.bottom()) {
                         out[k][3] = true;
+                    }
+                }
+            }
+        }
+        // A ring: a tile whose middle is in its wall is wall, a step between two tiles' middles
+        // through it is stopped.
+        for ring in rings.iter().cloned().map(closed_ring) {
+            let r = ring.outer;
+            let (xs, ys) = (range(r.x, r.right(), w), range(r.y, r.bottom(), h));
+            for y in ys.clone() {
+                for x in xs.clone() {
+                    let k = y * w + x;
+                    let c = vec2(mid(x), mid(y));
+                    if ring.holds(c) {
+                        solid[k] = true;
+                    }
+                    if x + 1 < w && ring.crossed(c, vec2(mid(x + 1), c.y)) {
+                        east[k] = true;
+                    }
+                    if y + 1 < h && ring.crossed(c, vec2(c.x, mid(y + 1))) {
+                        south[k] = true;
                     }
                 }
             }
@@ -380,5 +439,22 @@ mod tests {
         edge.extend(column(3.0, 0, 3));
         edge.extend(row(0, 3, 3.0));
         assert_eq!(Rooms::from_walls(3, 3, T, &edge).count, 1);
+    }
+
+    #[test]
+    fn a_round_room_is_a_room_whatever_its_doorway() {
+        // A ring 12 tiles across, 16 px thick, on a 14 x 14 map, its doorway to the south as the
+        // wizard's tower's: the inside is one room, the corners outside it none.
+        let ring = crate::grid::Ring { outer: Rect::new(T, T, 12.0 * T, 12.0 * T), thick: 16.0, doors: vec![(vec2(7.0 * T, 13.0 * T), vec2(0.0, 1.0), 64.0)] };
+        let rooms = Rooms::from_parts(14, 14, T, &[], std::slice::from_ref(&ring));
+        assert_eq!(rooms.count, 1, "{rooms:?}");
+        for (x, y) in [(7, 7), (3, 7), (10, 7), (7, 2), (7, 11)] {
+            assert_eq!(rooms.tile(x, y), Some(1), "({x},{y}) is inside");
+        }
+        for (x, y) in [(0, 0), (1, 1), (12, 12), (13, 7), (7, 13)] {
+            assert_eq!(rooms.tile(x, y), None, "({x},{y}) is outside");
+        }
+        // The key follows the ring.
+        assert_ne!(rooms.key, Rooms::from_walls(14, 14, T, &[]).key);
     }
 }

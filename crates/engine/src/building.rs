@@ -1422,6 +1422,28 @@ impl Placed<'_> {
         Some(crate::grid::Ring { outer, thick: s.room_wall.min(size.min_element() / 2.0 - 1.0).max(1.0), doors })
     }
 
+    /// A round room's windows on the map (its openings with a sill; mirrored when `flip`): the
+    /// middle of each one's foot on the wall's inner face, the way into the room there (a unit
+    /// step), its width, its sill's and its top's height (world pixels). Empty for anything else.
+    pub fn room_windows(&self, flip: bool) -> Vec<(Vec2, Vec2, f32, f32, f32)> {
+        let s = self.shape;
+        if !s.is_room() {
+            return Vec::new();
+        }
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        let t = s.room_wall.clamp(1.0, hw.min(hd) - 1.0);
+        s.openings
+            .iter()
+            .filter(|o| o.sill > 0.0)
+            .map(|o| {
+                let (p, _) = on_ring(hw - t, hd - t, o.angle.to_radians());
+                let at = self.to_map_flipped(vec2(p.x, p.z), flip);
+                let inward = (self.middle() - at).normalize_or_zero();
+                (at, inward, o.size[0].max(1.0), o.sill, o.sill + o.size[1].max(1.0))
+            })
+            .collect()
+    }
+
     /// A round room's sectors on the map ([`room_sectors`]; mirrored when `flip`): the ground
     /// each covers (a rectangle round its piece of wall), in the order of the model's parts.
     pub fn sectors(&self, flip: bool) -> Vec<gfx::math::Rect> {

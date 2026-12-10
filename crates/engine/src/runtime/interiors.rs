@@ -42,7 +42,8 @@ impl Game {
         out
     }
 
-    /// The map's windows with their openings (their models' sills and tops, once loaded).
+    /// The map's windows with their openings (their models' sills and tops, once loaded), and its
+    /// round rooms'.
     pub(super) fn windows(&self) -> Vec<interior::Window> {
         let db = &self.project.db;
         self.loaded
@@ -53,6 +54,7 @@ impl Game {
                 let span = self.assets.models.span(&p.model_at(0));
                 interior::window_of(p, *facing, *feet, span, &self.loaded.rooms)
             })
+            .chain(self.loaded.ring_windows.iter().cloned())
             .collect()
     }
 

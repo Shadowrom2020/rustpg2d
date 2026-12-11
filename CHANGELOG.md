@@ -937,6 +937,14 @@ own, both are released as 0.40.0.
 - **The wilds' sign** reads as a sign in the world, in German too.
 
 ### Example
+- **The people again after the new figures (content only):** every character's day was followed again with the rebuilt
+  figures (125 stops, a picture each: hammer on the anvil, hoe in the soil, hands at the dough, broom on the floor, sitters,
+  sleepers). What was wrong: the dock workers' carrying stops played the carry clip with nothing in their arms, and Wat stood in
+  the lane beside the crates so that Nell, walking to her 11:00 stop, stuck behind him for the hour; the starter library's stools
+  stood 6 px above the kit's seat height with spots at their front edge, so a sitter was beside or in front of the stool.
+  The harbour carries a crate for Wat, Brannoc and Nell (a *Carry prop* action on its map's triggers; Nell from 11:00 to
+  17:00, sweeping before), Wat works at the stack from its east side, and the stools are 12 px high with their spots
+  centred on the seat like the chairs'. The model check lists *knead* among the animations a figure can have.
 - **The tavern's candles in sight:** the candles on the table by the flower pot stood behind a mug; they stand at the
   table's front corner now (content only).
 - **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.

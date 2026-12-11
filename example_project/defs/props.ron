@@ -2436,7 +2436,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (0.0, -4.0),
             facing: Down,
             sleep_until: 7.0,
             cover: (
@@ -2463,7 +2463,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, -6.0),
+            offset: (0.0, -4.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -2490,7 +2490,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (-0.4, -4.0),
             facing: Left,
             sleep_until: 7.0,
             cover: (
@@ -2517,7 +2517,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (0.4, -4.0),
             facing: Right,
             sleep_until: 7.0,
             cover: (

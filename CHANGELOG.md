@@ -1166,6 +1166,13 @@ own, both are released as 0.40.0.
   [OUT.glb]` adds `Carry`, `Walk_carry`, `Rest_spear` and `Walk_spear` to a figure's own clip
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
+### Fixes
+- **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn
+  with nothing on from the equipment, so the body's plain clothes (the blue tunic) showed instead of their plate, cloak,
+  robe or helmet, and the same went for characters on their schedule's chairs, benches and beds (Wren's robe in the
+  tavern). A figure on furniture now wears the same pieces as standing (`Gear::on_furniture`); seated it keeps a
+  sword at the hip and a backpack, nothing in its hands; in bed only what it wears.
+
 ### Breaking
 - **Graphics cards:** the game and the editor need a driver that offers wgpu's downlevel limits with storage
   buffers in the vertex stage (any Vulkan, Metal or DirectX 12 driver; an OpenGL-only driver that lacks them is

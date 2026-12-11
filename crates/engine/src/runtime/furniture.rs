@@ -326,14 +326,15 @@ impl Game {
     pub(super) fn draw_seated_player(&self, tint: Color) -> bool {
         let Some(seat) = &self.seat else { return false };
         let Some(a) = self.player_appearance() else { return false };
-        self.draw_on_furniture(&a, (seat.pose, seat.pos, seat.facing), (&seat.cover, seat.prop_feet), tint);
+        self.draw_on_furniture(&a, &self.player_gear(), (seat.pose, seat.pos, seat.facing), (&seat.cover, seat.prop_feet), tint);
         true
     }
 
     /// Draws a character using furniture: `pose` with the feet at `pos` facing `facing`, then
-    /// what the furniture draws over its user (`cover` at the prop's feet).
-    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, seat: (Pose, Vec2, Facing), cover: (&SpriteRef, Vec2), tint: Color) {
-        self.assets.draw_on_furniture(&self.project.db, a, seat, cover, get_time() as f32, tint);
+    /// what the furniture draws over its user (`cover` at the prop's feet). `gear`: what it has
+    /// on as it stands (it wears the same pieces sitting or lying).
+    pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, gear: &super::paperdoll::Gear, seat: (Pose, Vec2, Facing), cover: (&SpriteRef, Vec2), tint: Color) {
+        self.assets.draw_on_furniture(&self.project.db, a, gear, seat, cover, get_time() as f32, tint);
     }
 
     /// Whether a character (or the player) is using prop `uid`.

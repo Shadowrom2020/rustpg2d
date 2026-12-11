@@ -27,6 +27,10 @@ own, both are released as 0.40.0.
   whole only as a run at least two and a half tiles long; what is left standing of a wall whose other pieces went
   low (they would hide the hero's room or someone in it), a lone corner pillar or a short piece, goes low with
   them (the dock tavern's piece between the store and Hask's room, the inn plan's piece by the corridor).
+- **Stall keepers in sight:** Jorun (09:00 at the bread stall), Beth (09:00) and Ida (12:00, the vegetable stall)
+  stood behind their stalls' counters, where the awning hid all but their heads from the camera; they now keep
+  their stalls from the stalls' east ends, seen whole, and Beth and Ida stand still there instead of wandering
+  back behind them (example content: their schedules and placed *Static* behaviour).
 - *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
   a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
   empty), so entering the village played it, as on a new game.

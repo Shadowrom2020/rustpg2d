@@ -1310,6 +1310,10 @@ impl Game {
             watch.step("load", "ground_atlas", "");
         }
         game.enter_map(map, arrival);
+        // (Its water field, made on a thread since the map was entered, waited for behind the
+        // loading.)
+        let name = game.loaded.map.name.clone();
+        game.ground_draw.water_finish(&name);
         // (At the start the let-go is done at once: nothing is loaded yet that it could let go of,
         // while in the first update it would let go of the models that arrived beside the frame.)
         if std::mem::take(&mut game.let_go_due) {

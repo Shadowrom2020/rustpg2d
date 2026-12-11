@@ -1604,7 +1604,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let plane = |y: f32| Mat4::from_translation(vec3(region.x, y, region.y)) * Mat4::from_scale(vec3(region.w, 1.0, region.h));
         let mut extras: Vec<Texture2D> = Vec::new();
         // The map's water field (`render::water`) and the chunks' instances (the glow is drawn on them).
-        let mut water: Option<(Texture2D, f32, Vec2, std::rc::Rc<super::water::Field>)> = None;
+        let mut water: Option<std::rc::Rc<super::water::Field>> = None;
         let mut chunk_draws: Vec<(Texture2D, u32)> = Vec::new();
         // (The flats on the screen when no chunk takes them.)
         let mut flats_on_screen = flats.clone();
@@ -1620,7 +1620,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             let n = instances.len() as u32;
             groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(st.nothing.clone()), instances: n - 1..n, kind: Kind::Terrain, casts: false, part: None });
             let (ripples, foam) = super::water::textures();
-            let field = water.as_ref().map_or_else(|| st.nothing.clone(), |w| w.0.clone());
+            let field = water.as_ref().map_or_else(|| st.nothing.clone(), |w| w.texture.clone());
             extras = vec![g.atlas.clone(), g.info.clone(), g.noise.clone(), flats.as_ref().map_or_else(|| st.nothing.clone(), |f| f.texture.clone()), field, st.nothing.clone(), ripples, foam];
             stats.chunks = g.chunks.len();
             flats_on_screen = None;
@@ -1826,7 +1826,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         // The water: seen this frame, mirrored with the player's reflections; the lamps' streaks
         // on it glow after the light map.
-        let water_seen = water.as_ref().is_some_and(|w| w.3.shown([vec2(0.0, 0.0), vec2(v.screen.x, 0.0), v.screen, vec2(0.0, v.screen.y)].map(|s| v.to_world(s))));
+        let water_seen = water.as_ref().is_some_and(|w| w.shown([vec2(0.0, 0.0), vec2(v.screen.x, 0.0), v.screen, vec2(0.0, v.screen.y)].map(|s| v.to_world(s))));
         stats.water = water_seen;
         let mirrored = water_seen && opts.reflections;
         if water_seen && !near.is_empty() {
@@ -1834,7 +1834,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
                 groups.push(Group { mesh: st.ground_quad.clone(), texture: Some(texture.clone()), instances: *k..*k + 1, kind: Kind::Glow, casts: false, part: None });
             }
         }
-        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_ref().map(|w| (w.1, w.2)));
+        let water_rows = |pass| super::water::globals(pass, sky.hour, sky.outdoor, sky.rain, water.as_deref());
         let mut globals = Globals {
             view_proj: vp.to_cols_array(),
             light: light.to_cols_array(),
@@ -2008,7 +2008,7 @@ fn caster_view(c: &super::interior::Caster, near: &[Lamp], shown: &[usize], size
     }
 }
 
-/// A bone into the bones' texels: its matrix's first three rows.
+/// A bone into the frame's bones: its matrix's first three rows.
 fn push_bone(out: &mut Vec<[f32; 4]>, m: &Mat4) {
     let c = m.to_cols_array_2d();
     for r in 0..3 {
@@ -2062,7 +2062,7 @@ pub fn drawn_figure(anchor: Vec2) -> Option<((Vec3, Vec3), bool)> {
     })
 }
 
-/// What [`figures`] gives the frame: the bones' texels, the hit flashes' groups (drawn last) and
+/// What [`figures`] gives the frame: the bones' rows, the hit flashes' groups (drawn last) and
 /// each figure's box (its corners, its number in the depth order) for the flat things' depth.
 struct Figures {
     bones: Vec<[f32; 4]>,
@@ -2438,7 +2438,7 @@ struct Globals {
     casters: array<vec4<f32>, 12>,
 };
 @group(0) @binding(0) var<uniform> g: Globals;
-@group(0) @binding(1) var Bones: texture_2d<f32>;
+@group(0) @binding(1) var<storage, read> Bones: array<vec4<f32>>;
 @group(1) @binding(0) var Texture: texture_2d<f32>;
 @group(1) @binding(1) var TextureSampler: sampler;
 // What of the texture glows (a model's emissive texture; black without one): added after the light.
@@ -2545,13 +2545,11 @@ struct SkinIn {
     @location(12) weights: vec4<f32>,
 };
 
-// Bone `i` of the frame: three texels, a 3 x 4 matrix's rows.
+// Bone `i` of the frame: three rows of a 3 x 4 matrix.
 fn bone(i: u32) -> mat4x4<f32> {
-    let w = textureDimensions(Bones).x;
-    let k = i * 3u;
-    let a = textureLoad(Bones, vec2<u32>(k % w, k / w), 0);
-    let b = textureLoad(Bones, vec2<u32>((k + 1u) % w, (k + 1u) / w), 0);
-    let c = textureLoad(Bones, vec2<u32>((k + 2u) % w, (k + 2u) / w), 0);
+    let a = Bones[i * 3u];
+    let b = Bones[i * 3u + 1u];
+    let c = Bones[i * 3u + 2u];
     return mat4x4<f32>(vec4<f32>(a.x, b.x, c.x, 0.0), vec4<f32>(a.y, b.y, c.y, 0.0), vec4<f32>(a.z, b.z, c.z, 0.0), vec4<f32>(a.w, b.w, c.w, 1.0));
 }
 

@@ -136,13 +136,13 @@ impl Game {
             }
             return;
         };
-        // Its water field, once its atlas is on the card (a step of its own: 10 to 20 ms).
+        // Its water field, once its atlas is on the card: made on a thread of its own (the arrival is
+        // ready once something of it can be drawn: a large map's coarse field, the detailed one coming
+        // after the map shows).
         let atlas_coming = prep.atlas.is_some();
         if !prep.water && !atlas_coming {
             prep.water = true;
-            if self.ground_draw.prepare_water(map, &self.project.db, self.assets.generation) {
-                return;
-            }
+            self.ground_draw.prepare_water(map, &self.project.db, self.assets.generation);
         }
         let Some(needs) = &prep.needs else {
             // Its models first of everything loading beside the frame.
@@ -207,8 +207,9 @@ impl Game {
                 break;
             }
         }
-        // (Done once the water is too: its atlas may still be on its way.)
-        if prep.stills && prep.made.is_empty() && prep.making.is_none() && prep.textures.is_empty() && prep.texturing.is_none() && prep.water {
+        // (Done once the water can be drawn too: its atlas may still be on its way, its field being made
+        // on its thread; a large map's detailed field may come after.)
+        if prep.stills && prep.made.is_empty() && prep.making.is_none() && prep.textures.is_empty() && prep.texturing.is_none() && prep.water && self.ground_draw.water_drawable(&prep.map) {
             prep.done = true;
         }
     }

@@ -23,7 +23,8 @@ R(ust)PG draws with the graphics card's own interface, and so do the games you e
 | **Linux** | A driver with Vulkan: Mesa 20 or newer for AMD and Intel graphics, NVIDIA's own driver |
 
 Without one the editor and the game say so instead of starting: a computer that has only a
-software renderer gets that message too. In a virtual machine, turn on 3D acceleration. To build
+software renderer gets that message too, and a driver that lacks something they need (storage
+buffers, which every Vulkan, Metal and DirectX 12 driver has) is named with what it lacks. In a virtual machine, turn on 3D acceleration. To build
 R(ust)PG yourself instead, see *Building from source* in the [README](../../README.md).
 
 ### The starter asset library

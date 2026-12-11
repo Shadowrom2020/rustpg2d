@@ -192,6 +192,11 @@ impl Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
+            let i = rs.adapter.get_info();
+            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); the editor's window", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+            eprintln!("[gfx] {}", gfx::gpu::limits_said(&rs.device));
+        }
         rustpg_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
         let mut watch = rustpg_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
@@ -1126,6 +1131,20 @@ fn window(args: &[String]) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("R(ust)PG Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
+        // The device the engine draws with (`gfx::init`): asked for as the game asks for its own
+        // (`gfx::gpu::device_descriptor`), refused with the game's words when the adapter lacks it.
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+            wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(eframe::egui_wgpu::WgpuSetupCreateNew {
+                device_descriptor: std::sync::Arc::new(|adapter| {
+                    if let Some(why) = gfx::gpu::lacks(adapter) {
+                        eprintln!("[editor] {why}");
+                    }
+                    gfx::gpu::device_descriptor(adapter)
+                }),
+                ..eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle()
+            }),
+            ..Default::default()
+        },
         // An X11 window where there is an X server, as the game's (`gfx::window`): a Wayland
         // compositor hands no frames to a covered window, and scripted runs would stand still.
         event_loop_builder: Some(Box::new(|builder| {

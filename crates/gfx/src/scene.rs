@@ -7,9 +7,8 @@
 //! the scene. Lit windows' panes are drawn after the scene into a picture of marks of their own
 //! ([`Kind::Pane`]), tested against the scene's depth. Skinned meshes ([`SceneMesh::new_skinned`],
 //! figures) are deformed in the vertex shader by bones the frame gives ([`SceneFrame::bones`]):
-//! an `Rgba32Float` texture, three texels (a 3 x 4 matrix's rows) a bone, read with `textureLoad`
-//! (WebGL2 has no storage buffers and binds at most 16 KiB of uniforms; one texture holds every
-//! figure's bones in one binding, so figures of one model are still drawn as instances). A pass
+//! a storage buffer, three `vec4`s (a 3 x 4 matrix's rows) a bone (one buffer holds every figure's
+//! bones in one binding, so figures of one model are still drawn as instances). A pass
 //! keeps pictures of a few sizes ([`Scene::draw`]): figures drawn into the interface have theirs.
 //! A draw's texture brings its emissive texture along ([`Texture2D::set_emissive`]): the main
 //! pass binds both (group 1), black for a texture without one, so the shader adds nothing there.
@@ -20,7 +19,7 @@
 //!
 //! ```wgsl
 //! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 1024 bytes
-//! @group(0) @binding(1) var Bones: texture_2d<f32>;       // the frame's bones, BONES_WIDE texels a row
+//! @group(0) @binding(1) var<storage, read> Bones: array<vec4<f32>>;  // the frame's bones, three a bone
 //! @group(1) @binding(0) var Texture: texture_2d<f32>;     // the draw's texture (white without one)
 //! @group(1) @binding(1) var TextureSampler: sampler;
 //! @group(1) @binding(2) var Emissive: texture_2d<f32>;    // the main pass only: what of it glows
@@ -69,9 +68,6 @@ pub struct SkinnedVertex {
     pub joints: [u16; 4],
     pub weights: [f32; 4],
 }
-
-/// Texels a row of the bones' texture (three a bone).
-pub const BONES_WIDE: u32 = 1024;
 
 impl SceneMesh {
     fn upload(label: &str, vertices: &[u8], indices: &[u32], skinned: bool) -> SceneMesh {
@@ -225,8 +221,9 @@ pub enum Kind {
 
 /// How many textures a frame binds for its draws ([`SceneFrame::extras`], group 3): the ground's
 /// (its materials' atlas and table, the noise, what lies on it) and the water's (its field, the
-/// mirrored picture, the ripples, the foam). WebGL 2 samples 16 textures in a fragment shader: the
-/// draw's texture and its emissive one, the shadow map and these.
+/// mirrored picture, the ripples, the foam): all eight are used, by every map alike (no map has more
+/// to bind). The device samples 16 textures in a fragment shader: the draw's texture and its emissive
+/// one, the shadow map and these; raising it is a matter of a new texture to bind, not of a map.
 pub const EXTRAS: usize = 8;
 
 /// How edges are smoothed.
@@ -266,7 +263,7 @@ pub struct SceneDraw<'a> {
 /// What a frame draws: a picture of `width` x `height` screen pixels (times the smoothing's
 /// factor), the shadow map's side (0: none) and whether it is drawn again (`shadow_redraw`: else
 /// the last frame's map is used, when there is one of that size), the shader's globals, every instance, the bones of
-/// its skinned meshes (three texels a bone: a 3 x 4 matrix's rows), the draws in order (solids
+/// its skinned meshes (three rows a bone: a 3 x 4 matrix), the draws in order (solids
 /// first, the ground, the cards and what was captured from back to front, then what is
 /// see-through; the panes go to the marks, in their order).
 pub struct SceneFrame<'a> {
@@ -340,8 +337,8 @@ pub struct Scene {
     shader: Arc<Shader>,
     globals: wgpu::Buffer,
     globals_bind: wgpu::BindGroup,
-    /// The bones' texture (`Rgba32Float`, [`BONES_WIDE`] wide) and its rows.
-    bones: (wgpu::Texture, u32),
+    /// The bones' storage buffer (grown to the next power of two of bytes when a frame's don't fit).
+    bones: wgpu::Buffer,
     instances: Option<wgpu::Buffer>,
     targets: Option<Targets>,
     /// Pictures of other sizes drawn before (the oldest first).
@@ -350,7 +347,7 @@ pub struct Scene {
     /// A 1 x 1 shadow map that says "lit", bound when there is none.
     no_shadow: Shadow,
     /// The globals of the shadow map's views ([`ShadowView`]), each with its bind group (made
-    /// again when the bones' texture is).
+    /// again when the bones' buffer is).
     views: Vec<(wgpu::Buffer, wgpu::BindGroup)>,
     comparison: wgpu::Sampler,
     /// One black texel: the emissive texture of a texture without one (adds nothing).
@@ -364,7 +361,7 @@ impl Scene {
         let shader = shader(wgsl)?;
         let gpu = &get_context().gpu;
         let globals = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene globals"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        let bones = Self::bones_texture(gpu, 1);
+        let bones = Self::bones_buffer(gpu, 4096);
         let globals_bind = Self::globals_bind(gpu, &shader.globals_layout, &globals, &bones);
         // (Bilinear: four depth comparisons blended, a soft edge a texel wide.)
         let comparison = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
@@ -388,55 +385,35 @@ impl Scene {
         gpu.queue.submit([enc.finish()]);
         let no_glow = Texture2D::create(gpu, 1, 1, false, FilterMode::Nearest);
         no_glow.write(gpu, 0, 0, 1, 1, &[0, 0, 0, 255]);
-        Ok(Scene { shader, globals, globals_bind, bones: (bones, 1), instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, views: Vec::new(), comparison, no_glow })
+        Ok(Scene { shader, globals, globals_bind, bones, instances: None, targets: None, kept: Vec::new(), shadow: None, no_shadow, views: Vec::new(), comparison, no_glow })
     }
 
-    /// A bones' texture of `rows` rows of [`BONES_WIDE`] texels.
-    fn bones_texture(gpu: &Gpu, rows: u32) -> wgpu::Texture {
-        gpu.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("scene bones"),
-            size: wgpu::Extent3d { width: BONES_WIDE, height: rows, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba32Float,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        })
+    /// A bones' storage buffer of `size` bytes.
+    fn bones_buffer(gpu: &Gpu, size: u64) -> wgpu::Buffer {
+        gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene bones"), size, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false })
     }
 
-    fn globals_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, bones: &wgpu::Texture) -> wgpu::BindGroup {
-        let view = bones.create_view(&wgpu::TextureViewDescriptor::default());
+    fn globals_bind(gpu: &Gpu, layout: &wgpu::BindGroupLayout, globals: &wgpu::Buffer, bones: &wgpu::Buffer) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("scene globals"),
             layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::TextureView(&view) }],
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: globals.as_entire_binding() }, wgpu::BindGroupEntry { binding: 1, resource: bones.as_entire_binding() }],
         })
     }
 
-    /// Sends a frame's bones (grown to the next power of two of rows when they don't fit).
-    fn send_bones(&mut self, gpu: &Gpu, texels: &[[f32; 4]]) {
-        if texels.is_empty() {
+    /// Sends a frame's bones (the buffer grown to the next power of two of bytes when they don't fit).
+    fn send_bones(&mut self, gpu: &Gpu, rows: &[[f32; 4]]) {
+        let bytes: &[u8] = bytemuck::cast_slice(rows);
+        if bytes.is_empty() {
             return;
         }
-        let rows = (texels.len() as u32).div_ceil(BONES_WIDE);
-        if rows > self.bones.1 {
-            let rows = rows.next_power_of_two();
-            let texture = Self::bones_texture(gpu, rows);
-            self.globals_bind = Self::globals_bind(gpu, &self.shader.globals_layout, &self.globals, &texture);
-            self.bones = (texture, rows);
-            // (The views' bind groups hold the old texture.)
+        if bytes.len() as u64 > self.bones.size() {
+            self.bones = Self::bones_buffer(gpu, (bytes.len() as u64).next_power_of_two());
+            self.globals_bind = Self::globals_bind(gpu, &self.shader.globals_layout, &self.globals, &self.bones);
+            // (The views' bind groups hold the old buffer.)
             self.views.clear();
         }
-        // (Whole rows: the last one filled up.)
-        let mut bytes: Vec<u8> = bytemuck::cast_slice(texels).to_vec();
-        bytes.resize((rows * BONES_WIDE * 16) as usize, 0);
-        gpu.queue.write_texture(
-            wgpu::TexelCopyTextureInfo { texture: &self.bones.0, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-            &bytes,
-            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(BONES_WIDE * 16), rows_per_image: Some(rows) },
-            wgpu::Extent3d { width: BONES_WIDE, height: rows, depth_or_array_layers: 1 },
-        );
+        gpu.queue.write_buffer(&self.bones, 0, bytes);
     }
 
     fn shadow_map(gpu: &Gpu, layout: &wgpu::BindGroupLayout, sampler: &wgpu::Sampler, size: u32) -> Shadow {
@@ -538,7 +515,7 @@ impl Scene {
                 px * 4 + if s.samples() > 1 { px * 4 * s.samples() as u64 } else { 0 } + px * 4 * s.samples() as u64 + marks
             })
             .sum();
-        t + self.shadow.as_ref().map_or(0, |s| s.size as u64 * s.size as u64 * 4) + self.bones.1 as u64 * BONES_WIDE as u64 * 16
+        t + self.shadow.as_ref().map_or(0, |s| s.size as u64 * s.size as u64 * 4) + self.bones.size()
     }
 
     /// Draws `frame` and gives its pictures (and whether the shadow map was drawn). Everything drawn
@@ -613,7 +590,7 @@ impl Scene {
             for (k, view) in frame.shadow_views.iter().enumerate() {
                 if self.views.len() <= k {
                     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("scene shadow view"), size: GLOBALS, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-                    let bind = Self::globals_bind(gpu, &self.shader.globals_layout, &buffer, &self.bones.0);
+                    let bind = Self::globals_bind(gpu, &self.shader.globals_layout, &buffer, &self.bones);
                     self.views.push((buffer, bind));
                 }
                 let mut block = [0u8; GLOBALS as usize];
@@ -769,8 +746,7 @@ impl Shader {
             label: Some("scene globals"),
             entries: &[
                 wgpu::BindGroupLayoutEntry { binding: 0, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: None }, count: None },
-                // (Read with `textureLoad` only: 32-bit floats need no filtering.)
-                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::VERTEX, ty: wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: false }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false }, count: None },
+                wgpu::BindGroupLayoutEntry { binding: 1, visibility: wgpu::ShaderStages::VERTEX, ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None }, count: None },
             ],
         });
         let shadow_layout = gpu.device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {

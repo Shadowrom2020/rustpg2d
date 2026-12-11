@@ -153,6 +153,17 @@ own, both are released as 0.40.0.
   in it, broken by the ripples. On with a graphics card, off on a software renderer; drawn
   only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
   switches it, `RUSTPG_3D_REFLECTIONS=0` too.
+- **Water as fine on the large maps as on the small ones, without a hitch:** the measure of the water (how far
+  from the bank, which way it runs) is a texel a ground cell on every map now, the Wilds' 1,024 tiles too (before:
+  a texel a tile there, so its banks had no foam and showed dark steps), and is made on a thread beside the
+  frames, only where there is water (in blocks; the Wilds' 34 MB, at most 48). A map change makes it during the
+  fade-out with the rest; entering the Wilds no longer stops the game for a quarter of a second (the worst frame
+  went from 225 to 285 ms to none over 20 ms from the water; release and debug builds, three runs each). On a
+  large map the arrival waits only for a coarse field (a few hundredths of a second) and shows the map with it,
+  as water of one depth without foam; the detailed one takes its place when it is done (0.6 to 0.8 s on the
+  Wilds), its shallows and foam fading in over 0.6 s. A decoration placed,
+  moved or removed in the editor mends only the blocks round it, on the thread. Smaller maps look as before.
+  `status` says `water_field=PX|coarse:PX|making|-`.
 - **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
   (lighter and a little bluer, so that it reads as water by day and at dusk), the mine's pool *Cave water*, the village's stream and pond the starter library's
   *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
@@ -505,6 +516,12 @@ own, both are released as 0.40.0.
   (`publish web`), the web runner (`rustpg-game.wasm` and its page), `cargo xtask-web`, the `export_web` example,
   the game's loading screen and `?autoplay=` / `localStorage` of the browser, and CI's web checks. Games for
   itch.io are uploaded as the desktop downloads. The workspace has 20 crates fewer in `Cargo.lock`.
+- **The browser's limits lifted where it pays:** the game and the editor ask the graphics card for what every
+  Vulkan, Metal and DirectX 12 driver offers instead of WebGL 2's least (storage buffers among it), and the
+  figures' bones reach the card in a storage buffer instead of a texture. Nothing looks different and frame times
+  stayed the same; a card that lacks something is refused with a sentence that names it, and `RUSTPG_GFX_INFO=1`
+  prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) is as fine as
+  the small maps' (*Water*, above).
 
 ### In three dimensions
 - **The world is drawn in three dimensions:** the game and the editor's map view draw
@@ -1138,6 +1155,9 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Breaking
+- **Graphics cards:** the game and the editor need a driver that offers wgpu's downlevel limits with storage
+  buffers in the vertex stage (any Vulkan, Metal or DirectX 12 driver; an OpenGL-only driver that lacks them is
+  refused with what it lacks). WebGL 2's least was enough before.
 - **No export for the browser:** games can no longer be exported as a web game (the Publishing page's *Web*, `publish
   web`, `cargo xtask-web` and the `export_web` example are gone); creators use the desktop exports instead (the Linux
   folder, AppImage and Flatpak, the Windows zip, the macOS app), on itch.io as downloads.

@@ -240,6 +240,7 @@ mod app {
         if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = adapter.get_info();
             eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); present modes {:?}; formats {:?}", i.name, i.backend, i.device_type, i.driver, i.driver_info, caps.present_modes, caps.formats);
+            eprintln!("[gfx] {}", gpu::limits_said(&device));
         }
         let format = caps.formats.iter().copied().find(|f| !f.is_srgb()).or(caps.formats.first().copied()).ok_or_else(|| Error::Gpu("the window can't be drawn to".into()))?;
         let view_format = format.remove_srgb_suffix();

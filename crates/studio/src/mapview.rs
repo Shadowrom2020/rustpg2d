@@ -3199,6 +3199,8 @@ impl MapView {
         let ts = ws.ts();
         let opts = ViewOpts { grid: spec.grid.unwrap_or(false), collision: spec.collision.unwrap_or(false), zones: spec.zones.unwrap_or(false), ..ViewOpts::default() };
         let mut view = MapView { opts, plain_grid: true, ..Default::default() };
+        // (A picture doesn't show a water field still being made.)
+        view.ground.wait_for_water();
         // The picture's size for the tiles at the zoom asked for (room above for what stands
         // on the northern tiles), at most 2048 pixels a side.
         let (rw, rh) = (w as f32 * ts, h as f32 * ts);

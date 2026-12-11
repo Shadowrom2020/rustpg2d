@@ -1366,6 +1366,20 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   built in). Remaining: curtains and doorways, the wayside, the fill strip south of a room, more than one floor
   plan of most kinds, a cellar plan (the example's cellars are closed by the map's edge, not by a wall).
 
+  **Status (2026-12-11, `feature/interiors-3`).** Built: doorways and curtains (a door prop whose first state is
+  `open` is a doorway, E passes it by; a door prop not solid when shut with an `open` state is a curtain, pushed
+  open by whoever walks into it and falling shut behind them: `runtime/doors.rs`; the starter library's *Doorway*
+  and *Curtain*); the Drowned Anchor (the dock tavern) divided: a store room behind a curtain, Hask's room behind a
+  door, his day walked through both (the *Wayside* is the road's battle map, no house: the dock tavern was the
+  undivided interior left and was taken instead); a thin wall along the map's foot or solid ground leaves the
+  floor before it walkable (the fill strip south of a room: `decor::on_closed_edge`); the example's cellars closed
+  by a wall to the south; someone in bed or seated reached from any tile beside the furniture (Oswin's *Can't get
+  there* from beside the bed's head, reproduced by a test, the cause was the route's goal: only tiles beside the
+  sleeper's feet); a round room's far wall evenly lit by day (the tower in an empty project); a second floor plan
+  of each kind and two cellar plans (fifteen new, 28 in all). Back rooms' inner walls whole while the hero is
+  elsewhere were already built on `feature/walls-hud-trees` (`a7adb102`). Left: a thin inner wall still takes the
+  whole tile row it stands in from route planning (planning goes by tiles).
+
   **Example.** All interiors, as above.
 
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the

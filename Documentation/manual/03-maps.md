@@ -504,9 +504,16 @@ house (`plan_town_house`), a farmhouse (`plan_farmhouse`), a shop with the keepe
 (`plan_shop`, `plan_apothecary`), workshops (`plan_smithy`, `plan_bakery`), a tavern and its inn
 floor (`plan_tavern`, `plan_inn_rooms`), a chapel with its sacristy
 (`plan_chapel`), a tower room (`plan_tower`), a warehouse with its office (`plan_warehouse`) and a
-manor (`plan_manor`: hall, study, kitchen, parlour and two bedrooms). Each is divided into rooms with
+manor (`plan_manor`: hall, study, kitchen, parlour and two bedrooms). A second plan of each kind
+(`plan_cottage_b` with a bed behind a curtain, `plan_town_house_b`, `plan_farmhouse_b`, `plan_shop_b`,
+`plan_apothecary_b`, `plan_smithy_b`, `plan_bakery_b`, `plan_tavern_b` with its kitchen through a
+doorway, `plan_inn_rooms_b` with a corridor and four guest rooms, `plan_chapel_b`, `plan_tower_b` the
+tower's upper floor, `plan_warehouse_b`, `plan_manor_b`) and two cellars without windows
+(`plan_cellar`, `plan_cellar_b`, with a stair up) came in a later part of 0.41. Each is divided into rooms with
 doors, windowed and lit, without people, names, locks or anything in its chests; the map they go on
-is lit *Indoors*, and a portal *left by its door* in front of the front door makes it the way out.
+is lit *Indoors*, and a portal *left by its door* in front of the front door makes it the way out (a
+cellar's or an upper floor's way out is its stair). The south wall runs along the plan's last row: stamped
+against the map's foot or solid ground, the floor before it stays walkable.
 
 Light comes from props (per state, so a lamp can be lit or off; as scenery too), characters, items (a lantern in the hand, a torch on the ground), any placed entity, and
 the player's equipped light. Each light has a radius in tiles, a colour, a strength and optionally a

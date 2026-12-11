@@ -44,7 +44,14 @@ import meshfigures as MF  # noqa: E402
 
 STYLE = "plate_armor"
 TRIS = 6300              # the armour collapsed to this many triangles (the kit's plate had 6,100 to 6,900; outfits 4.5 to 7.5 thousand)
-GLOVE_OFF = .004         # a gauntlet over the fist
+GLOVE_OFF = .004         # a gauntlet over the fist (model units at a 1.75 body)
+GLOVE_BACK = .003        # and over the back of the hand and the knuckles, more
+GLOVE_GRID = .0035       # the gauntlets' solid is shaped on a grid this fine (model units at a 1.75 body)
+GLOVE_TRIS = 1800        # and collapsed to about this many triangles a hand
+WORK = tempfile.gettempdir()  # where the gauntlets' collapses are kept (`--work`)
+GLOVE_DIM = .9           # and a little darker still: a plain patch reads lighter than the cuirass's figured steel
+STEEL_PATCH = .02        # the gauntlets' picture: a patch of the vambrace's plain steel this far round its middle (texture units)
+ONE_STEEL = (.72, 1.1)   # how much darker or lighter a group of plates is made to match the cuirass's steel
 CUFF_UP = .035           # the gauntlet's cuff reaches this far up the forearm past the body's cuff line (parts of the height)
 CUFF_FLARE = .006        # and stands off it by this much more at its top (model units at a 1.75 body)
 GAP = .004               # what the armour keeps over the body after the push
@@ -54,6 +61,14 @@ PUSH_ROUNDS = 4
 PUSH_TOTAL = .025         # the most a push moves a point in all
 TOE_ROOM = .012          # the sabaton beyond the toes and the heel (parts of the height)
 HANG = .3                # below the chest's fullest the breastplate falls back at most this much per unit down
+KEEL = .35               # a woman's breastplate: across its front it falls back from its middle line at most this much per unit
+                         # out (one plate with a ridge down the middle, not two cups)
+KEEL_TOP = .5             # and above the bust it rises toward the collar no steeper than falling back this much per unit up
+WAIST = .12              # and below the bust it is drawn in toward the waist by up to this share of its width
+SMALL = 1.3              # bodies shorter than this (model units: the halflings, the gnomes) wear their plate thinner
+SMALL_OFF = .6           # their plate stands off the body this share of what it would (a stand-scaled human plate looked bulky)
+SMALL_FEET = .85         # and their sabatons are this much narrower and lower round the foot
+GORGET_BACK = .08       # the gorget's rim stands this much higher still at the back of the neck (parts of the height)
 NECK_BAND = .035         # the neck above the collar line the gorget holds (parts of the height)
 COLLAR_RISE = .012       # the gorget's rim at least this far above the collar line (parts of the height)
 NECK_GAP = .006          # and drawn in to this far over the neck (model units at a 1.75 body) where it is raised
@@ -165,6 +180,22 @@ def write_plain(path, P, T, UV, png):
     return mb.write_glb(path, j, b.data)
 
 
+def collapse(src, dec, tris, free=False):
+    """Blender (`meshyarmour_bl.py`) collapses the mesh file `src` to `tris` triangles into `dec`; a collapse of the same file with the
+    same count, kept beside it, is taken again (Blender is the slow step)."""
+    import hashlib
+    key = hashlib.sha256(open(src, "rb").read() + f"{tris}{free}".encode() + open(f"{HERE}/meshyarmour_bl.py", "rb").read()).hexdigest()
+    if os.path.exists(dec) and os.path.exists(dec + ".key") and open(dec + ".key").read() == key:
+        return
+    bl = os.environ.get("BLENDER", "blender")
+    r = subprocess.run([bl, "-b", "--factory-startup", "--disable-autoexec", "-P", f"{HERE}/meshyarmour_bl.py", "--", src, dec, str(tris)] + (["free"] if free else []),
+                       capture_output=True, text=True)
+    if r.returncode or not os.path.exists(dec):
+        raise SystemExit(f"Blender failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
+    print("  " + next((ln for ln in r.stdout.splitlines() if ln.startswith("DECIMATED")), "decimated"), flush=True)
+    open(dec + ".key", "w").write(key)
+
+
 # ---------------------------------------------------------------- the armour prepared
 
 def read_meshy(path):
@@ -231,17 +262,7 @@ def prepare(path, human, work, tris=TRIS):
     cut = f"{work}/armour_cut.glb"
     write_plain(cut, Q[used], idx[T2], UV[used], bio.getvalue())
     dec = f"{work}/armour_dec.glb"
-    # (a collapse of the same cut with the same count, kept in the work folder, is taken again: Blender is the slow step)
-    import hashlib
-    key = hashlib.sha256(open(cut, "rb").read() + str(tris).encode() + open(f"{HERE}/meshyarmour_bl.py", "rb").read()).hexdigest()
-    if not (os.path.exists(dec) and os.path.exists(dec + ".key") and open(dec + ".key").read() == key):
-        bl = os.environ.get("BLENDER", "blender")
-        r = subprocess.run([bl, "-b", "--factory-startup", "--disable-autoexec", "-P", f"{HERE}/meshyarmour_bl.py", "--", cut, dec, str(tris)],
-                           capture_output=True, text=True)
-        if r.returncode or not os.path.exists(dec):
-            raise SystemExit(f"Blender failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
-        print("  " + next((ln for ln in r.stdout.splitlines() if ln.startswith("DECIMATED")), "decimated"), flush=True)
-        open(dec + ".key", "w").write(key)
+    collapse(cut, dec, tris)
     g = mb.Glb(dec)
     pr = g.j["meshes"][0]["primitives"][0]
     Pd = g.acc(pr["attributes"]["POSITION"])
@@ -547,6 +568,8 @@ def wrap(src, rad_s, rad_t):
     lab = src.bone_of(src.Wsurf)
     out = P.copy()
     k = rad_t.body.height() / rad_s.body.height()
+    if rad_t.body.height() < SMALL:
+        k *= SMALL_OFF
     for bone in np.unique(lab):
         m = lab == bone
         if bone not in rad_s.grid or bone not in rad_t.grid:
@@ -601,6 +624,74 @@ def lengthen_feet(P, lab, body, inside):
             new[back] = ta[back] * need / ta.min()
         out[foot] += np.outer(new - ta, fwd)
     return out
+
+
+def small_feet(P, lab, body, inside, E, tie):
+    """A small body's sabatons (`SMALL`) drawn in round its feet by `SMALL_FEET`, across, up and along (they stood out like boots a size
+    too big); the greave above eased along over `SEAL_RINGS` rings."""
+    if body.height() >= SMALL:
+        return P
+    D = np.zeros_like(P)
+    fixed = np.zeros(len(P), bool)
+    for s in ("Left", "Right"):
+        foot = np.isin(lab, [s + "Foot", s + "ToeBase"])
+        bf = inside & np.isin(bone_names(body)[full_weights(body).argmax(1)], [s + "Foot", s + "ToeBase"])
+        if foot.sum() < 10 or bf.sum() < 10:
+            continue
+        c = body.P[bf].mean(0)
+        c[1] = body.P[bf, 1].min()
+        D[foot] = (P[foot] - c) * (SMALL_FEET - 1)
+        fixed |= foot
+    free = grow(fixed, E, SEAL_RINGS) & ~fixed
+    for _ in range(4 * SEAL_RINGS):
+        D = np.where(free[:, None], smooth(D, E, 1), D)
+    return tie(P + D)
+
+
+def keel(P, T, lab, body, E, tie):
+    """A woman's breastplate as one plate (`KEEL`): across the bust its front falls back from the middle line no faster than `KEEL` per
+    unit out, so the cleavage is bridged by a ridge down the middle; below the bust it is drawn in toward the waist (`WAIST`). Modest, and
+    plate: a moulded bust read as a cast of the body."""
+    H = body.height()
+    torso = np.isin(lab, ["Spine", "Spine01", "Spine02", "Hips"])
+    y_lo, y_hi = body.joint("Spine02")[1], body.joint("LeftArm")[1]
+    half = abs(body.joint("LeftArm")[0])
+    N = mb.unit(tie(mb.vertex_normals(P, T)))
+    front = torso & (P[:, 2] > body.joint("Spine01")[2]) & (N[:, 2] > .2) & (np.abs(P[:, 0]) < .8 * half)
+    m = front & (P[:, 1] > y_lo) & (P[:, 1] < y_hi)
+    if m.sum() < 20:
+        return P
+    out = P.copy()
+    idx = np.where(m)[0]
+    row = np.round(P[idx, 1] / (.01 * H)).astype(int)
+    for r in np.unique(row):
+        sel = idx[row == r]
+        # (the ridge at each height: the fullest point's z less KEEL per unit out from it, raised under it where the plate is lower)
+        ridge = (P[sel, 2] + KEEL * np.abs(P[sel, 0])).max()
+        out[sel, 2] = np.maximum(P[sel, 2], ridge - KEEL * np.abs(P[sel, 0]))
+    # (above the bust the plate runs down from the collar to its fullest in one slope, `KEEL_TOP`: no hollow over the bust, the shape of a
+    # breastplate and not of what is under it)
+    yb = P[idx][np.argmax(P[idx, 2]), 1]
+    up = idx[P[idx, 1] > yb]
+    col = np.round(P[up, 0] / (.012 * H)).astype(int)
+    for c in np.unique(col):
+        sel = up[col == c]
+        lowest = idx[np.abs(P[idx, 0] / (.012 * H) - c) < .5]
+        if not len(lowest):
+            continue
+        k = lowest[np.argmax(out[lowest, 2])]
+        out[sel, 2] = np.maximum(out[sel, 2], out[k, 2] - KEEL_TOP * (P[sel, 1] - P[k, 1]))
+    # (the waist: from the bust's lowest fullness down to the hips' joint the sides come in)
+    yh = body.joint("Hips")[1]
+    w = torso & (P[:, 1] < yb) & (P[:, 1] > yh)
+    t = np.clip((yb - P[w, 1]) / max(yb - yh, 1e-6), 0, 1)
+    f = WAIST * np.sin(np.pi * t)
+    cx, cz = 0.0, body.joint("Spine01")[2]
+    out[w, 0] = cx + (out[w, 0] - cx) * (1 - f)
+    out[w, 2] = cz + (out[w, 2] - cz) * (1 - .5 * f)
+    D = out - P
+    moved = grow(np.abs(D).sum(1) > 1e-6, E, 2)
+    return P + tie(smooth(D, E, 3, mask=moved))
 
 
 def hang(P, T, lab, body, E, tie):
@@ -712,8 +803,9 @@ def seal_collar(P, src, body):
     rim = rim & (np.hypot(P[:, 0] - nx, P[:, 2] - nz) < 2.2 * np.nanmax(G))
     Q = P[rim]
     line = Q[:, 1] - body.collar(Q)
-    dy = np.maximum(line + COLLAR_RISE * H - Q[:, 1], 0)
     a = ang(Q)
+    # (higher at the back, where a short or thick neck showed above it: angle 0 is the front)
+    dy = np.maximum(line + (COLLAR_RISE + GORGET_BACK * np.clip(-np.cos(a), 0, 1) ** 3) * H - Q[:, 1], 0)
     r = np.hypot(Q[:, 0] - nx, Q[:, 2] - nz)
     rn = G[((a + np.pi) / (2 * np.pi) * NA).astype(int) % NA] + NECK_GAP * s
     dr = np.where(dy > 0, np.minimum(rn - r, 0), 0)
@@ -756,7 +848,7 @@ def ground(P, lab, E, tie):
     return out
 
 
-STEPS = ("straighten", "feet", "collar", "hang", "push", "unfold", "ground")
+STEPS = ("straighten", "feet", "collar", "hang", "keel", "push", "unfold", "ground")
 
 
 def fit(src, rad_h, body, steps=STEPS):
@@ -774,11 +866,14 @@ def fit(src, rad_h, body, steps=STEPS):
         P = straighten(src, P, plates)
     if "feet" in steps:
         P = smooth_feet(P, src.label, src.E, src.tie)
+        P = small_feet(P, src.label, body, hid, src.E, src.tie)
         P = lengthen_feet(P, src.label, body, hid)
     if "collar" in steps:
         P = seal_collar(P, src, body)
     if "hang" in steps:
         P = hang(P, src.T, src.label, body, src.E, src.tie)
+    if "keel" in steps and B.BODIES[body.bid]["female"]:
+        P = keel(P, src.T, src.label, body, src.E, src.tie)
     # (only what comes well through counts on the hidden body, which the outfit stands for and which is never drawn: a push of every
     # point puffed the whole harness up; the neck's foot, which is drawn, is held with room to spare)
     slack = np.where(neck[inside], -GAP * H / 1.75, SLACK * H / 1.75)
@@ -800,83 +895,304 @@ def fit(src, rad_h, body, steps=STEPS):
     return P, W, facts
 
 
-def icosphere(level):
-    """A unit sphere of triangles (an icosahedron split `level` times): (points, triangles)."""
-    t = (1 + 5 ** .5) / 2
-    V = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
-    F_ = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2),
-          (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
-    V = [np.array(v, float) / np.linalg.norm(v) for v in V]
-    for _ in range(level):
-        mid, F2 = {}, []
-
-        def m(i, j):
-            k = (min(i, j), max(i, j))
-            if k not in mid:
-                v = V[i] + V[j]
-                V.append(v / np.linalg.norm(v))
-                mid[k] = len(V) - 1
-            return mid[k]
-        for a_, b_, c_ in F_:
-            ab, bc, ca = m(a_, b_), m(b_, c_), m(c_, a_)
-            F2 += [(a_, ab, ca), (b_, bc, ab), (c_, ca, bc), (ab, bc, ca)]
-        F_ = F2
-    return np.array(V), np.array(F_)
+def hand_frame(body, s):
+    """The hand's frame at the wrist: (wrist, along the hand, back of the hand, across)."""
+    w, e = body.joint(f"{s}Hand"), body.joint(f"{s}ForeArm")
+    u = mb.unit(w - e)
+    # (the back of the hand: away from the body's side, square to the forearm)
+    out = np.array([1.0 if s == "Left" else -1.0, 0, 0])
+    back = mb.unit(out - u * (out @ u))
+    return w, u, back, np.cross(u, back)
 
 
-def gauntlet(pts, level=2):
-    """A closed shell round the fist and the wrist (`pts`: the hand's points past the cuff line and a little above it): their convex hull
-    (the half-spaces of 642 directions; each point of a sphere round their middle moved to where its ray leaves them), `GLOVE_OFF` out. It
-    covers the fist wherever its fingers curl (a shell grown from the skin left their fronts bare) and reads as a steel gauntlet at the
-    game's size. (points, triangles)."""
-    c = pts.mean(0)
-    D, Tq = icosphere(level)
-    Dh, _ = icosphere(3)
-    h = (pts - c) @ Dh.T
-    h = h.max(0) + GLOVE_OFF
-    cos = D @ Dh.T
-    rho = np.where(cos > 1e-6, h[None] / np.maximum(cos, 1e-6), np.inf).min(1)
-    return c + D * rho[:, None], Tq
+def surface_samples(P, T, step):
+    """Points on the triangles (`P`, `T`) no further than `step` apart."""
+    A, B, C = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
+    L = np.maximum(np.maximum(np.linalg.norm(B - A, axis=1), np.linalg.norm(C - B, axis=1)), np.linalg.norm(A - C, axis=1))
+    ks = np.clip(np.ceil(L / step), 1, 24).astype(int)
+    out = []
+    for k in np.unique(ks):
+        m = ks == k
+        bc = np.array([(i / k, j / k) for i in range(k + 1) for j in range(k + 1 - i)])
+        out.append((A[m, None] * (1 - bc[:, :1] - bc[:, 1:]) + B[m, None] * bc[:, :1] + C[m, None] * bc[:, 1:]).reshape(-1, 3))
+    return np.vstack(out)
 
 
-def glove(body, palette):
-    """The gauntlets (`gauntlet`, one a hand) over the body's fists and a stretch of the wrist above the cuff line, weighted as the nearest
-    hand's points: (P, N, T, full weights, UV) in the steel's swatch."""
-    import garments
+def solid_shell(P, T, off, h, keep):
+    """The surface `off` out from a closed-but-for-one-opening skin (`P`, `T`) as a solid sees it: everything within `off` of the skin and
+    all it encloses, on a grid of step `h` (surface nets). A curled finger over the palm closes the gap between them, a thin folded thumb
+    keeps its thickness (an offset along normals sank into both). `keep(points)` > 0 where the solid may be (the opening's side is cut
+    off flat). (points, triangles), wound outward."""
+    S = surface_samples(P, T, h / 3)
+    lo = P.min(0) - off - 2 * h
+    dims = np.ceil((P.max(0) + off + 2 * h - lo) / h).astype(int) + 1
+    R = int(np.ceil((off + h) / h))
+    rng = np.arange(-R, R + 1)
+    offs = np.stack(np.meshgrid(rng, rng, rng, indexing="ij"), -1).reshape(-1, 3)
+    offs = offs[np.linalg.norm(offs, axis=1) <= R + .9]
+    dist = np.full(dims.prod(), np.inf)
+    base = np.round((S - lo) / h).astype(int)
+    for i0 in range(0, len(offs), 16):
+        o = offs[i0:i0 + 16]
+        idx = (base[:, None, :] + o[None]).reshape(-1, 3)
+        ok = ((idx >= 0) & (idx < dims)).all(1)
+        idx = idx[ok]
+        d = np.linalg.norm(lo + idx * h - np.repeat(S, len(o), 0)[ok], axis=1)
+        np.minimum.at(dist, np.ravel_multi_index(idx.T, dims), d)
+    dist = dist.reshape(dims)
+    nodes = lo + np.stack(np.meshgrid(*[np.arange(n) for n in dims], indexing="ij"), -1) * h
+    allowed = (keep(nodes.reshape(-1, 3)) > 0).reshape(dims)
+    band = dist <= off
+    # (what the outside reaches without crossing the band or the opening's cut: the rest is enclosed, solid)
+    free = ~band & allowed
+    out = np.zeros(dims, bool)
+    out[0], out[-1], out[:, 0], out[:, -1], out[:, :, 0], out[:, :, -1] = True, True, True, True, True, True
+    out &= free
+    while True:
+        g = out.copy()
+        g[1:] |= out[:-1]; g[:-1] |= out[1:]; g[:, 1:] |= out[:, :-1]; g[:, :-1] |= out[:, 1:]; g[:, :, 1:] |= out[:, :, :-1]; g[:, :, :-1] |= out[:, :, 1:]
+        g &= free
+        if (g == out).all():
+            break
+        out = g
+    f = np.where(band, dist - off, np.where(out, np.minimum(dist - off, h), -h))
+    f = np.where(allowed, f, np.maximum(f, h * .5))
+    return surface_nets(f, lo, h)
+
+
+def surface_nets(f, lo, h):
+    """The surface f = 0 of a grid of values (negative inside): a point per crossed cell at the mean of its edges' crossings, a quad
+    per crossed grid edge. (points, triangles) wound outward."""
+    nx, ny, nz = f.shape
+    corners = np.array([(i, j, k) for i in (0, 1) for j in (0, 1) for k in (0, 1)])
+    edges_ = [(a, b) for a in range(8) for b in range(a + 1, 8) if np.abs(corners[a] - corners[b]).sum() == 1]
+    cs = [f[i:nx - 1 + i, j:ny - 1 + j, k:nz - 1 + k] for i, j, k in corners]
+    inside = np.stack([c < 0 for c in cs])
+    mixed = inside.any(0) & ~inside.all(0)
+    cell = np.argwhere(mixed)
+    vid = -np.ones(mixed.shape, int)
+    vid[mixed] = np.arange(len(cell))
+    acc, cnt = np.zeros((len(cell), 3)), np.zeros(len(cell))
+    for a, b in edges_:
+        fa, fb = cs[a][mixed], cs[b][mixed]
+        m = (fa < 0) != (fb < 0)
+        t = fa[m] / (fa[m] - fb[m])
+        acc[m] += corners[a] + t[:, None] * (corners[b] - corners[a])
+        cnt[m] += 1
+    V = lo + (cell + acc / cnt[:, None]) * h
+    Q = []
+    for ax in range(3):
+        o1, o2 = [d for d in range(3) if d != ax]
+        sl0 = [slice(None)] * 3
+        sl1 = [slice(None)] * 3
+        sl0[ax], sl1[ax] = slice(0, -1), slice(1, None)
+        a_, b_ = f[tuple(sl0)] < 0, f[tuple(sl1)] < 0
+        cr = np.argwhere(a_ != b_)
+        inner = a_[tuple(cr.T)]
+        ok = (cr[:, o1] > 0) & (cr[:, o2] > 0) & (cr[:, o1] < f.shape[o1] - 1) & (cr[:, o2] < f.shape[o2] - 1)
+        cr, inner = cr[ok], inner[ok]
+
+        def at(d1, d2):
+            c = cr.copy()
+            c[:, o1] -= d1
+            c[:, o2] -= d2
+            return vid[tuple(c.T)]
+        q = np.c_[at(1, 1), at(0, 1), at(0, 0), at(1, 0)]
+        # (wound so the quad faces from the inside node to the outside one)
+        good = (q >= 0).all(1)
+        q, inner = q[good], inner[good]
+        nq = np.cross(V[q[:, 2]] - V[q[:, 0]], V[q[:, 3]] - V[q[:, 1]])[:, ax]
+        flip = (nq > 0) != inner
+        q[flip] = q[flip][:, ::-1]
+        Q.append(q)
+    Q = np.vstack(Q)
+    T = np.r_[Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]
+    # (the grid's steps smoothed away without shrinking it: Taubin's two steps)
+    E = edges(T)
+    for _ in range(4):
+        V = V + .5 * (smooth(V, E, 1) - V)
+        V = V - .53 * (smooth(V, E, 1) - V)
+    return V, T
+
+
+def collapsed(P, T, tris, name):
+    """(P, T) collapsed to about `tris` triangles by Blender (`collapse`), in the work folder (`WORK`)."""
+    os.makedirs(f"{WORK}/gauntlets", exist_ok=True)
+    src, dec = f"{WORK}/gauntlets/{name}.glb", f"{WORK}/gauntlets/{name}_dec.glb"
+    from PIL import Image
+    bio = io.BytesIO()
+    Image.new("RGB", (4, 4), (128, 128, 128)).save(bio, "PNG")
+    write_plain(src, P, T, np.zeros((len(P), 2)), bio.getvalue())
+    collapse(src, dec, tris, free=True)
+    g = mb.Glb(dec)
+    pr = g.j["meshes"][0]["primitives"][0]
+    return g.acc(pr["attributes"]["POSITION"]).astype(float), g.acc(pr["indices"]).reshape(-1, 3)
+
+
+def cuff_ring(body, s, pts, H):
+    """The gauntlet's cuff: a flared band round the wrist from just over the hand up `CUFF_UP` of the arm, its rim rolled outward;
+    outside and inside (it is open at the top): (points, triangles)."""
+    w, u, back, side = hand_frame(body, s)
+    sc = H / 1.75
+    n, rows = 18, 5
+    t = body.cuff(pts)
+    P, T = [], []
+    ts = np.linspace(.006 * H, -CUFF_UP * H, rows)
+    for k, tk in enumerate(ts):
+        band = np.abs(t - tk) < .012 * H
+        q = pts[band] if band.sum() > 8 else pts[np.argsort(np.abs(t - tk))[:12]]
+        c = q.mean(0)
+        d = q - c
+        a = np.arctan2(d @ side, d @ back)
+        r = np.hypot(d @ side, d @ back)
+        f = k / (rows - 1)
+        for i in range(n):
+            ang = 2 * np.pi * i / n
+            near = np.abs(np.angle(np.exp(1j * (a - ang)))) < np.pi / n * 1.6
+            rr = (r[near].max() if near.any() else r.max()) + (GLOVE_OFF + CUFF_FLARE * f ** 1.5) * sc
+            P.append(c + rr * (np.cos(ang) * back + np.sin(ang) * side))
+    P = np.array(P)
+    for k in range(rows - 1):
+        for i in range(n):
+            a, b = k * n + i, k * n + (i + 1) % n
+            c_, d_ = a + n, b + n
+            T += [[a, c_, d_], [a, d_, b]]
+    T = np.array(T)
+    # (wound to face out from the arm's line)
+    C = P[T].mean(1)
+    nrm = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    rad = C - w - np.outer((C - w) @ u, u)
+    if (nrm * rad).sum() < 0:
+        T = T[:, ::-1]
+    # (the inside, a little in, wound the other way: seen into the open top it isn't missing)
+    cen = np.repeat(np.array([P[k * n:(k + 1) * n].mean(0) for k in range(rows)]), n, 0)
+    Pi = P + mb.unit(cen - P) * .0015 * sc
+    return np.r_[P, Pi], np.r_[T, T[:, ::-1] + len(P)]
+
+
+def gauntlet(body, s, H):
+    """One plate gauntlet: the body's own hand past the cuff line (the fist as the rig holds it: its fingers have no bones of their own)
+    as a shell `GLOVE_OFF` over it, the back of the hand a little further (`GLOVE_BACK`) so it reads as one plate; and its cuff
+    (`cuff_ring`). (points, triangles, the body's point each of the hand's points is over: -1 on the cuff)."""
+    sc = H / 1.75
+    C = body.P[body.T].mean(1)
+    z = body.tri_zone()
+    side_m = (C[:, 0] >= 0) == (s == "Left")
+    hand = np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & (body.cuff(C) > -.004 * H) & side_m
+    used = np.unique(body.T[hand])
+    idx = -np.ones(len(body.P), int)
+    idx[used] = np.arange(len(used))
+    P, T = body.P[used], idx[body.T[hand]]
+    w, u, back, side = hand_frame(body, s)
+    # (a solid round the fist: an offset along the skin's normals sank into a thin folded thumb and across a finger curled over the
+    # palm, and showed them)
+    cut = .004 * H
+    Qc, Tc = solid_shell(P, T, GLOVE_OFF * sc, GLOVE_GRID * sc, lambda X: body.cuff(X) + cut)
+    Qc, Tc = collapsed(Qc, Tc, GLOVE_TRIS, f"{body.bid}_{s}")
+    # (the back of the hand and the knuckles stand further out than the fingers' fronts)
+    dorsal = np.clip(mb.unit(Qc - w - np.outer((Qc - w) @ u, u)) @ back, 0, 1)
+    Qc = Qc + mb.unit(mb.vertex_normals(Qc, Tc)) * (GLOVE_BACK * sc * dorsal)[:, None]
+    # (each point moves as the skin it lies over)
+    over_c = np.array([np.argmin(np.linalg.norm(P - x, axis=1)) for x in Qc])
+    pts = body.P[np.isin(body.zone, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & ((body.P[:, 0] >= 0) == (s == "Left"))]
+    Pr, Tr = cuff_ring(body, s, pts, H)
+    # (the shell wound to face out: the side most of it faces from the hand's middle)
+    mid = Qc.mean(0)
+    nrm = np.cross(Qc[Tc[:, 1]] - Qc[Tc[:, 0]], Qc[Tc[:, 2]] - Qc[Tc[:, 0]])
+    if (nrm * (Qc[Tc].mean(1) - mid)).sum() < 0:
+        Tc = Tc[:, ::-1]
+    return np.r_[Qc, Pr], np.r_[Tc, Tr + len(Qc)], np.r_[used[over_c], -np.ones(len(Pr), int)]
+
+
+def steel_uv(Pg, body, s, P, UV, lab, soft, picture):
+    """Texture coordinates for a gauntlet's points on the vambrace's own steel (`s`'s forearm plate): by the angle round the arm and the
+    place along the hand, so the gauntlet has the plates' picture, not a plain swatch."""
+    m = (lab == s + "ForeArm") & ~soft
+    if m.sum() < 10:
+        m = np.isin(lab, [s + "ForeArm", s + "Arm"])
+    # (only its plain steel: the lighter half of its points, not the straps' and the mail's dark texels)
+    lum = sample(picture, UV[m]).mean(1)
+    m[np.where(m)[0][lum < np.median(lum)]] = False
+    # (a patch of plain steel round the vambrace's quietest light texel, the gauntlet's places laid out over it)
+    a = np.asarray(picture.convert("L"), float)
+    from PIL import Image, ImageFilter
+    var = np.asarray(Image.fromarray(np.clip(np.abs(a - np.asarray(Image.fromarray(a.astype(np.uint8)).filter(ImageFilter.BoxBlur(6)), float)) * 4, 0, 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(12)), float)
+    h, wd = a.shape
+    uv = UV[m]
+    px = np.c_[np.clip(uv[:, 0] % 1 * (wd - 1), 0, wd - 1), np.clip(uv[:, 1] % 1 * (h - 1), 0, h - 1)].astype(int)
+    centre = uv[np.argmin(var[px[:, 1], px[:, 0]])]
+    w, u, back, side = hand_frame(body, s)
+    e = body.joint(f"{s}ForeArm")
+
+    def coords(X, a0, a1):
+        d = X - a0
+        L = np.linalg.norm(a1 - a0)
+        t = d @ u / max(L, 1e-9)
+        return np.c_[np.arctan2(d @ side, d @ back), t]
+    cg = coords(Pg, w, w + u * .1)
+    t = (cg[:, 1] - cg[:, 1].min()) / max(np.ptp(cg[:, 1]), 1e-9)
+    return centre + np.c_[np.cos(cg[:, 0]), t * 2 - 1 + np.sin(cg[:, 0]) * .3] * STEEL_PATCH
+
+
+def glove(body, P, UV, lab, soft, picture):
+    """The gauntlets (`gauntlet`, one a hand) weighted as the skin under them (the cuff as the nearest hand's and forearm's points), on
+    the vambraces' steel: (P, N, T, full weights, UV)."""
     H = body.height()
-    z = body.zone
-    hand = np.isin(z, [mb.ZONES.index("fore"), mb.ZONES.index("hand")]) & (body.cuff(body.P) > -CUFF_UP * H)
-    Ps, Ts, Ws = [], [], []
+    Ps, Ts, Ws, UVs = [], [], [], []
     Wb = full_weights(body)
+    z = np.isin(body.zone, [mb.ZONES.index("fore"), mb.ZONES.index("hand")])
     for s in ("Left", "Right"):
-        m = hand & ((body.P[:, 0] >= 0) == (s == "Left"))
-        Pg, Tg = gauntlet(body.P[m])
+        Pg, Tg, over = gauntlet(body, s, H)
+        m = z & ((body.P[:, 0] >= 0) == (s == "Left"))
         k, _ = nearest(Pg, body.P[m])
-        W = Wb[m][k]
+        # (the hand's shell moves as the skin it lies over: the nearest point of a curled finger's front is often the palm's)
+        Wg = np.where((over >= 0)[:, None], Wb[np.maximum(over, 0)], Wb[m][k])
         Ts.append(Tg + sum(len(x) for x in Ps))
         Ps.append(Pg)
-        Ws.append(W)
-    Pg, Tg, Wg = np.vstack(Ps), np.vstack(Ts), np.vstack(Ws)
-    Ng = mb.vertex_normals(Pg, Tg)
-    shade = garments.baked_shade(Pg, Tg, body.P, H, Ng)
-    UV = np.array([palette.uv(palette.colours[0], v) for v in shade])
-    return Pg, Ng, Tg, Wg, UV
+        Ws.append(Wg)
+        UVs.append(steel_uv(Pg, body, s, P, UV, lab, soft, picture))
+    Pg, Tg, Wg, UVg = np.vstack(Ps), np.vstack(Ts), np.vstack(Ws), np.vstack(UVs)
+    return Pg, mb.vertex_normals(Pg, Tg), Tg, Wg, UVg
 
 
-def write(path, body, name, P, T, Wf, UV, jpg, palette):
-    """The outfit's file: the armour (its picture above the strip, the shade baked as a grey) and the gloves (the metal's swatch)."""
+def write(path, body, name, P, T, Wf, UV, jpg, src, picture):
+    """The outfit's file: the armour (its picture above the strip, the shade baked as a grey, `one_steel`) and the gauntlets on the
+    vambraces' steel, shaded alike."""
     import garments
     H = body.height()
-    Pg, Ng, Tg, Wg, UVg = glove(body, palette)
+    Pg, Ng, Tg, Wg, UVg = glove(body, P, UV, src.label, src.soft, picture)
     N = mb.unit(mb.vertex_normals(P, T))
     shade = garments.baked_shade(np.r_[P, Pg], np.r_[T, Tg + len(P)], body.P, H, np.r_[N, Ng])
     grey = SHADE[0] + (SHADE[1] - SHADE[0]) * shade
-    grey[len(P):] = 1.0
+    k, ref = one_steel(UV, src, picture)
+    grey[:len(P)] *= k
+    # (the gauntlets as dark as the cuirass too: their patch is the vambrace's lightest steel)
+    grey[len(P):] *= np.clip(ref / max(np.median(sample(picture, UVg).mean(1)), 1), *ONE_STEEL) * GLOVE_DIM
     Pa, Ta, Na, Wa = np.r_[P, Pg], np.r_[T, Tg + len(P)], np.r_[N, Ng], np.r_[Wf, Wg]
-    UVa = np.r_[MF.uv_into(UV), UVg]
+    UVa = MF.uv_into(np.r_[UV, UVg])
     J, W = top4(Wa)
-    n = mb.write_piece(path, body, name, Pa, Na, Ta, J, W, C=grey, UV=UVa, image=jpg, mime="image/jpeg")
+    n = mb.write_piece(path, body, name, Pa, Na, Ta, J, W, C=np.clip(grey, 0, 1), UV=UVa, image=jpg, mime="image/jpeg")
     return len(Ta), len(Pa), n
+
+
+def one_steel(UV, src, picture):
+    """A grey per point that makes every plate's steel as light as the cuirass's: Meshy painted the greaves and sabatons (and some
+    arm plates) lighter, and they read as another metal. Each group's middle lightness (its plates' points, not mail or leather)
+    against the cuirass's, within `ONE_STEEL`, smoothed across the seams between groups. (greys, the cuirass's middle lightness)"""
+    lum = sample(picture, UV).mean(1)
+    plate = ~src.soft
+    groups = {"torso": ("Spine", "Spine01", "Spine02", "neck", "Hips"), "legs": ("UpLeg", "Leg", "Poleyn"), "feet": ("Foot", "ToeBase"),
+              "arms": ("Arm", "ForeArm", "Couter", "Pauldron", "Hand")}
+    of = np.full(len(UV), "", dtype=object)
+    for g, ends in groups.items():
+        of[np.array([str(x).endswith(ends) for x in src.label])] = g
+    ref = np.median(lum[plate & (of == "torso")])
+    k = np.ones(len(UV))
+    for g in groups:
+        m = plate & (of == g)
+        if g != "torso" and m.sum() > 20:
+            k[of == g] = np.clip(ref / max(np.median(lum[m]), 1), *ONE_STEEL)
+    return src.tie(smooth(k[:, None], src.E, 3)[:, 0]), ref
 
 
 def piece_def(bid, style=STYLE):
@@ -934,6 +1250,8 @@ def main():
     os.makedirs(f"{out}/models", exist_ok=True)
     work = opt.get("--work") or tempfile.mkdtemp(prefix="meshyarmour-")
     os.makedirs(work, exist_ok=True)
+    global WORK
+    WORK = work
     human, _ = MF.prepare("human_m")
     human.bid = "human_m"
     print("the armour", flush=True)
@@ -950,7 +1268,7 @@ def main():
         body.bid = bid
         Pf, Wf, f = fit(src, rad_h, body)
         name = f"{B.BODIES[bid]['ids'][1]}_{style}"
-        nt, nv, n = write(f"{out}/models/{name}.glb", body, name, Pf, src.T, Wf, src.UV, jpg, palette)
+        nt, nv, n = write(f"{out}/models/{name}.glb", body, name, Pf, src.T, Wf, src.UV, jpg, src, pic)
         f.update(triangles=nt, vertices=nv, bytes=n)
         print(f"{bid}: models/{name}.glb {nt} triangles, {n // 1024} KB; body out >1 cm {f['out_1cm'] * 100:.1f} %, turned over {f['turned'] * 100:.2f} %", flush=True)
         state[bid] = dict(f, definition=piece_def(bid, style))

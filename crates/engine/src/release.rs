@@ -368,7 +368,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
         c.warnings.push(format!("The plugin key '{id}' ({key}) clashes with {}: give it another key on the Scripts & plugins page, or turn it off.", names.join(" and ")));
     }
     let db = &project.db;
-    let models = db.models.iter().flat_map(|d| std::iter::once(&d.file).chain(d.clip_paths()).map(move |f| (f, "3D model", &d.id)));
+    let models = db.models.iter().flat_map(|d| d.files().map(move |f| (f, "3D model", &d.id)));
     let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| (&m.file, "item's 3D model", &d.id)));
     // (A world map without a picture is plain parchment.)
     let world_pictures = db.world_maps.iter().filter(|d| !d.picture.is_empty()).map(|d| (&d.picture, "world map's picture", &d.id));

@@ -254,6 +254,12 @@ fn every_piece_of_hair_takes_the_hair_colour() {
             checked += 1;
             match hair_feature(m) {
                 None => wrong.push(format!("{} ({slot}): no hair colour feature", m.id)),
+                // (a masked feature tints its painted texels; shades may be empty then: `ColorFeature::mask`)
+                Some(f) if !f.mask.is_empty() => {
+                    if !dir.join(&f.mask).is_file() {
+                        wrong.push(format!("{} ({slot}): its hair mask {} is missing", m.id, f.mask));
+                    }
+                }
                 Some(f) if f.shades.is_empty() => wrong.push(format!("{} ({slot}): its hair feature has no shades", m.id)),
                 Some(f) => {
                     for s in f.shades.iter().filter(|s| !colours.contains(*s)) {

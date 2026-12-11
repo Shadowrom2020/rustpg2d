@@ -766,7 +766,7 @@ impl Workspace {
                     }
                 }
                 if let Some(m) = db.model(&id).filter(|_| k == RefKind::Model) {
-                    for f in std::iter::once(&m.file).chain(m.clip_paths()) {
+                    for f in m.files() {
                         if f.is_empty() || !self.project.root.join(f).is_file() {
                             out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: if f.is_empty() { "has no file".into() } else { format!("its file {f} is missing") }, target: target.clone() });
                         }

@@ -66,7 +66,7 @@ SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
            "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py",
-           "meshyarmour.py", "meshyarmour_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
+           "meshyarmour.py", "meshyarmour_bl.py", "meshyhair.py", "meshyhair_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -568,7 +568,12 @@ def mesh_defs(out, files, defs, mesh_at, models):
     numpy): their files into `out` and `files`, their definitions into `defs` at the places kept for them, the pieces after."""
     import garments
     import meshfigures
+    import meshyhair
     state = meshfigures.build_into(out, list(kit.MESH_BODIES.values()))
+    # (the Meshy pieces' hair masks, one a piece, shared by every head)
+    for f in sorted(os.listdir(f"{out}/models")):
+        if f.startswith("meshy_") and f in meshyhair.TAKEN:
+            files[f"models/{f}"] = dict(sha256=sha(f"{out}/models/{f}"), mesh=True, hair=True)
     for bid in state:
         p = meshfigures.B.BODIES[bid]["ids"][1]
         for f in sorted(os.listdir(f"{out}/models")):
@@ -577,6 +582,8 @@ def mesh_defs(out, files, defs, mesh_at, models):
                 facts = dict(sha256=sha(path), mesh=True)
                 if any(f == f"{p}_{st}.glb" for st in garments.FITTED):
                     facts["armour"] = True
+                if f in meshyhair.TAKEN:
+                    facts["hair"] = True
                 if f.endswith(".glb") and not f.endswith("_clips.glb"):
                     facts["vertices"], facts["triangles"] = glb_counts(path)
                 files[f"models/{f}"] = facts

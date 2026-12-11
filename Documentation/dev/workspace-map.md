@@ -434,7 +434,8 @@ crates/engine/src/      library: everything shared by game and editor
                         what a source offers (size and SHA-256 checked); starter_from_dir = the starter library's
                         folder as the pack `rustpg2d.starter` (`starter_file_name`: rustpg-starter-library-X.Y.Z.rpgpack)
   library.rs            asset library + .rpgpack bundles (open_library only opens or makes an empty one: nothing comes
-                        in by itself; OLD_STARTER_STAMP recognises a library filled before 0.36); refactor.rs = id renames / refs_of_*;
+                        in by itself; OLD_STARTER_STAMP recognises a library filled before 0.36; a model's files, its clips and its
+                        colour masks with it, are `ModelDef::files` / `files_mut` in defs.rs); refactor.rs = id renames / refs_of_*;
                         starter_update.rs = a pack's update asset by asset (StarterHistory, plan, apply, backup);
                         starter_pack.rs = 0.35's starter library file (.r2dlib), read only
   release.rs            standalone game export (Platform:
@@ -530,8 +531,12 @@ scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: heigh
                         bone scales; base/ = the meshes), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
                         meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground), garments.py
                         (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshyarmour.py
-                        (a Meshy-made armour fitted to every body: wrap, straighten, neck, feet, push out, gauntlets; FITTED in
-                        garments.py; meshyarmour_bl.py = its Blender decimation), meshsimplify.py
+                        (a Meshy-made armour fitted to every body: wrap, straighten, neck, feet, breastplate, push out, one steel, gauntlets as
+                        a solid round the fist; FITTED in
+                        garments.py; meshyarmour_bl.py = its Blender decimation), meshyhair.py (Meshy hair, beards and the
+                        helmet fitted to every head: register, scalp, back, ears, mouth, rig; the helmet rigid: placed and sized as a whole,
+                        nasal turned, holes with rims for horns and ears; meshyhair_bl.py = its Blender
+                        remesh and bakes), meshsimplify.py
                         (fewer triangles for the body before it is dressed), headpieces.py (hair,
                         beards, headwear fitted to the head), meshfigures.py (the driver; build.py --mesh, apply.py --mesh);
                         crates/engine/examples/figure_sheet.rs = contact sheets of looks with gear (Models::sheet_at)

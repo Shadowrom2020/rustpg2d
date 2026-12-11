@@ -146,8 +146,8 @@ own, both are released as 0.40.0.
   gauntlets over the hands. The kit's new step `scripts/art/kit/meshyarmour.py` does it for any such armour: the shell is
   wrapped round the body by bone, straightened, closed round the body's own neck, its feet lengthened and set on the ground,
   pushed out of the body where it goes in, cut to about 6,300 triangles (Blender's decimation, symmetric) and weighted to
-  the rig; tiefling horns and dragonborn snouts stay free (they are above the collar). Each file is about 6,900 triangles
-  and 700 KB, as the old plate's.
+  the rig; tiefling horns and dragonborn snouts stay free (they are above the collar). Each file is 6,939 triangles
+  (the old plate's 6,100 to 6,900) and about 700 KB (the old 300 to 530 KB: the painted texture).
 - Long hair, beards and the cloak are fitted round the new plate. The helmet is the kit's as before.
 - **Breaking:** the plate takes no clothing colour any more (it is painted steel), and its definitions lost their colour
   features; ids and files stay.

@@ -1505,7 +1505,7 @@ impl Workspace {
             .iter()
             .filter(|d| d.files().contains(&&rel))
             .map(|d| format!("material {}", d.id))
-            .chain(db.models.iter().filter(|d| d.file == rel || d.clip_paths().any(|f| *f == rel)).map(|d| format!("model {}", d.id)))
+            .chain(db.models.iter().filter(|d| d.files().any(|f| *f == rel)).map(|d| format!("model {}", d.id)))
             .chain(db.items.iter().filter(|d| d.model.as_ref().is_some_and(|m| m.file == rel)).map(|d| format!("item {}", d.id)))
             .chain(db.sheets.iter().filter(|d| d.image == rel).map(|d| format!("sheet {}", d.id)))
             .chain(db.sounds.iter().filter(|d| d.file == rel).map(|d| format!("sound {}", d.id)))

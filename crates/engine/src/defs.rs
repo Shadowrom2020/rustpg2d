@@ -645,6 +645,22 @@ impl ModelDef {
         self.clip_files.iter().chain(self.shared_clips.iter())
     }
 
+    /// The pictures its colour features' masks name (`ColorFeature::mask`; the empty ones left out).
+    pub fn mask_paths(&self) -> impl Iterator<Item = &String> {
+        self.features.iter().map(|f| &f.mask).filter(|m| !m.is_empty())
+    }
+
+    /// Every file of the project it reads: its model file, its clip files and its masks (what
+    /// travels with it to and from the library, what a check looks for).
+    pub fn files(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.file).chain(self.clip_paths()).chain(self.mask_paths())
+    }
+
+    /// The file names of [`ModelDef::files`], to change (a file renamed on its way into a project).
+    pub fn files_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        std::iter::once(&mut self.file).chain(self.clip_files.iter_mut()).chain(self.shared_clips.iter_mut()).chain(self.features.iter_mut().map(|f| &mut f.mask).filter(|m| !m.is_empty()))
+    }
+
     /// The clip of animation `anim`.
     pub fn clip_of(&self, anim: &str) -> Option<&ClipMap> {
         self.clips.iter().find(|c| c.anim == anim)

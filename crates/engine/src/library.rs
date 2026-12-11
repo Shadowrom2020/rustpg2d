@@ -935,11 +935,7 @@ impl Bundle {
         self.db.sheets.iter_mut().for_each(|d| fix(&mut d.image));
         self.db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
         self.db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
-        self.db.models.iter_mut().for_each(|d| {
-            fix(&mut d.file);
-            d.clip_files.iter_mut().for_each(&fix);
-            d.shared_clips.iter_mut().for_each(&fix);
-        });
+        self.db.models.iter_mut().for_each(|d| d.files_mut().for_each(&fix));
 
         // 2. Ids: an id that exists with different content is renamed (and the rename is
         // followed by the bundle's references). Repeat until stable, since a rename can make
@@ -1100,10 +1096,10 @@ fn files_of(db: &Database) -> BTreeSet<String> {
 }
 
 /// Every file the assets of `db` use: sheet images, material textures, sound files,
-/// model files and their clip files, items' 3D models, font files and their licences.
+/// model files with their clip files and colour masks, items' 3D models, font files and their licences.
 pub fn asset_files(db: &Database) -> Vec<String> {
     let images = db.sheets.iter().map(|d| d.image.clone()).chain(db.materials.iter().flat_map(|d| d.files().into_iter().cloned()));
-    let models = db.models.iter().flat_map(|d| std::iter::once(d.file.clone()).chain(d.clip_paths().cloned()));
+    let models = db.models.iter().flat_map(|d| d.files().cloned());
     let items = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| m.file.clone()));
     let fonts = db.fonts.iter().flat_map(|d| [d.file.clone(), d.license.clone()]).filter(|f| !f.is_empty());
     images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).collect()
@@ -1391,6 +1387,39 @@ mod tests {
         let mut d = Database::default();
         b.merge_into(&mut d, &dest).unwrap();
         assert!(dest.join("models/hero_clips.glb").exists() && d.model("hero_3d").is_some());
+        for p in [root, dest] {
+            let _ = std::fs::remove_dir_all(p);
+        }
+    }
+
+    /// A model's colour mask (`ColorFeature::mask`) travels as its other files do: into a bundle
+    /// and through a package, as a file it owns, renamed with it when the target has another file
+    /// of that name, and its file is checked for.
+    #[test]
+    fn models_bring_their_colour_masks() {
+        let (root, mut db) = source("masks");
+        std::fs::create_dir_all(root.join("models")).unwrap();
+        std::fs::write(root.join("models/hair.glb"), b"glb").unwrap();
+        std::fs::write(root.join("models/hair_mask.png"), b"mask").unwrap();
+        let hair = crate::defs::ColorFeature { name: "hair".into(), shades: vec![], colors: vec![], default: None, mask: "models/hair_mask.png".into() };
+        let plain = crate::defs::ColorFeature { name: "skin".into(), shades: vec![[1, 2, 3]], colors: vec![], default: None, mask: String::new() };
+        db.models.push(crate::defs::ModelDef { features: vec![plain, hair], ..crate::defs::ModelDef::new("hair", "models/hair.glb") });
+        let m = (RefKind::Model, "hair".to_string());
+        assert_eq!(crate::starter_update::own_files(&db, &m), ["models/hair.glb", "models/hair_mask.png"], "an empty mask is no file");
+        assert!(asset_files(&db).contains(&"models/hair_mask.png".to_string()));
+        let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&m)).unwrap();
+        assert_eq!(b.files.get("models/hair_mask.png").map(Vec::as_slice), Some(&b"mask"[..]));
+        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        // Into a project that has another picture by that name: the mask comes in renamed, and the model names it.
+        let dest = tmp("masks_dest");
+        std::fs::create_dir_all(dest.join("models")).unwrap();
+        std::fs::write(dest.join("models/hair_mask.png"), b"other").unwrap();
+        let mut d = Database::default();
+        b.merge_into(&mut d, &dest).unwrap();
+        let mask = &d.model("hair").unwrap().features[1].mask;
+        assert_ne!(mask, "models/hair_mask.png");
+        assert_eq!(std::fs::read(dest.join(mask)).unwrap(), b"mask");
+        assert_eq!(d.model("hair").unwrap().features[0].mask, "", "an empty mask stays empty");
         for p in [root, dest] {
             let _ = std::fs::remove_dir_all(p);
         }

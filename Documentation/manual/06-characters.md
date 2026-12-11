@@ -361,8 +361,11 @@ strapped to the forearm); an item without a 3D model isn't shown in the hand. Wo
 **Carrying props**: the *Carry prop* action and the scripts `carry(target, prop)` /
 `stop_carrying(target)` / `player_carrying()` let the player or a character carry a prop (a crate, a
 basket) in both hands. While carrying, the weapon and left-hand item aren't shown and the player
-can't attack (*Put down what you carry first.*). What the player carries is saved. The carried prop
-itself isn't drawn (since 0.36: it was a picture in the hands).
+can't attack (*Put down what you carry first.*). What the player and the characters carry is saved
+(a loaded game shows a porter with their crate without the event that gave it running again). A
+placed character can start out carrying: its *Carrying* field (Inspector, *Daily life*) names the
+prop, which it then holds from the first time the map is entered, like the example's dock workers
+Wat and Brannoc with their crates on the harbour.
 
 ## The character workshop
 

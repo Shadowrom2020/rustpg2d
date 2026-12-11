@@ -21,6 +21,7 @@ mod aim_escape;
 mod bad_data;
 mod barks;
 mod bestiary;
+mod carried;
 mod click_walk;
 mod console_place;
 mod corpses;

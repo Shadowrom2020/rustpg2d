@@ -14,6 +14,12 @@ own, both are released as 0.40.0.
   stayed, so the dock workers and the harbourmaster were blue on the harbour and green in the dock tavern. Both now
   tint the masked features alike: a character without colours of its own wears its body's default clothing colour
   everywhere (the villager's green, as its model says), the same at home and visiting.
+- **What a character carries is kept by a save:** the *Carry prop* action and `carry()` on a character keep the
+  prop in its saved state (`EntityState::carrying`), so a loaded game shows the harbour's dock workers with their
+  crates instead of empty arms until the next trigger. A placed character can start out carrying
+  (`EntityInstance::carrying`, the Inspector's *Carrying* under *Daily life*): Wat and Brannoc are placed with
+  their crates, and the harbour's *Map enter* trigger no longer hands them out (Nell's crate still comes and
+  goes with the hour).
 
 ### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's

@@ -13,6 +13,8 @@ own, both are released as 0.40.0.
   texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade
   (skin tones on painted bodies). Such a feature needs no exact shades; pieces take the body's colour through their own
   mask. The model check says what a mask covers and when one can't be read or doesn't fit the texture.
+  A model's masks travel with it as its file and clips do: *Send to library*, packs, the starter's update, the slim
+  export and the model check carry them (a clashing name comes in renamed).
 - **Builds by bone scaling** (`ModelDef.bone_scales`, *Build: bone scales*): bones named with a width and depth factor
   make the flesh round them wider or narrower about the joint; the joints stay, so every clip fits, and pieces worn on
   the body widen with it. A build is a model of its own on the same file.
@@ -149,6 +151,14 @@ own, both are released as 0.40.0.
   the rig; tiefling horns and dragonborn snouts stay free (they are above the collar). Each file is 6,939 triangles
   (the old plate's 6,100 to 6,900) and about 700 KB (the old 300 to 530 KB: the painted texture).
 - Long hair, beards and the cloak are fitted round the new plate. The helmet is the kit's as before.
+- **Second pass on the plate:** the gauntlets are real plate gauntlets: a flared cuff and a shell round the body's own fist,
+  fingers, thumb and knuckles (no longer a mitten-like hull; nothing of the hand shows through), 1,800 triangles a hand,
+  as dark as the cuirass. Greaves, sabatons and arm plates are made as light as the cuirass, so the suit is one steel. A
+  woman's breastplate is one plate with a ridge down the middle and a waist, not a cast of the bust. The gorget rises
+  higher at the back, so a dwarf's or half-orc's nape no longer shows above it. Halflings and gnomes wear thinner plate
+  and smaller sabatons. Each file is 10,475 triangles and about 800 KB (was 6,939 and 700 KB: the gauntlets).
+- The cloak is fitted round the tabard too, and settles on it: its back panel comes through the cloak less (seen on the
+  half-orcs; patches of it still show).
 - **Breaking:** the plate takes no clothing colour any more (it is painted steel), and its definitions lost their colour
   features; ids and files stay.
 
@@ -163,11 +173,18 @@ own, both are released as 0.40.0.
   lip line. Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate
   and the cloak). Beards stay on the face and off the throat. Halflings' and gnomes' long hair and beards are shorter for
   their short necks. A tiefling's hair is cut round its horns, and a half-orc's beard round its tusks. The dragonborn wear
-  the helmet as a cap above the brow. Hanging hair and braids sway (stiffness 0.8) on colliders measured for the piece.
+  an open helm above the brow. Hanging hair and braids sway (stiffness 0.8) on colliders measured for the piece.
 - Hair is one hue under a mask, so all of the creator's hair colours take it evenly; a beard's metal rings keep their own
   colour. Hair and beards are 3,500 to 8,100 triangles with a 512 texture and 175 to 365 KB (the kit's were 2,000 to
   7,800 triangles and 70 to 230 KB). The helmet is 4,000 triangles, 2,100 as the dragonborn's cap, and 175 to 275 KB
   (the kit's was 600 to 2,200 triangles and 20 to 60 KB).
+- **The helmet keeps its shape:** steel doesn't bend, so it is no longer warped onto each head like hair: it is placed,
+  turned and scaled (each axis within a few per cent) as a whole, as small as clears the head, the ears and a long beard.
+  The barbute's rounded skull, ridge, riveted brow band, cheek plates and nasal bar stay as made, its face open; the nasal
+  is turned up off a long nose. Horns and pointed ears that would make it a bucket come through clean holes with a
+  raised rim instead. The dragonborn wear an open helm made from it for the snouted head (dome, brow band and a neck
+  guard). Its steel is as light as the plate's, so helmet and plate read as one suit. 4,000 triangles, up to 6,350 with
+  the holes and rims (the tieflings').
 - **Breaking:** hair, beards and helmets look different. Their ids and files stay, the hair colour feature now has a
   mask (`models/meshy_<piece>_mask.png`), and the dragonborn's helmet covers only the crown.
 

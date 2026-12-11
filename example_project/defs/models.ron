@@ -54053,10 +54053,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -54069,6 +54066,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -54124,10 +54122,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -54140,6 +54135,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -54187,7 +54183,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -54195,23 +54191,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0855,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0689,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0595,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0331,
+                    radius: 0.0356,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0723,
+                    radius: 0.0631,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0744,
+                    radius: 0.0619,
                 ),
             ],
         )),
@@ -54466,10 +54472,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -54482,6 +54485,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -54537,10 +54541,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -54553,6 +54554,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -54600,7 +54602,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -54608,8 +54610,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0937,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.1089,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0776,
                 ),
                 (
                     bone: "neck",
@@ -54619,12 +54631,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0723,
+                    radius: 0.0659,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0744,
+                    radius: 0.0673,
                 ),
             ],
         )),
@@ -55893,10 +55905,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -55909,6 +55918,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -55950,10 +55960,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -55966,6 +55973,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -55999,7 +56007,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -56007,8 +56015,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0732,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0741,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0563,
                 ),
                 (
                     bone: "neck",
@@ -56018,12 +56036,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0605,
+                    radius: 0.0302,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0594,
+                    radius: 0.0297,
                 ),
             ],
         )),
@@ -56036,10 +56054,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -56052,6 +56067,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -56085,16 +56101,26 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0732,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0658,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0459,
                 ),
                 (
                     bone: "neck",
@@ -56104,12 +56130,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0605,
+                    radius: 0.0591,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0594,
+                    radius: 0.0548,
                 ),
             ],
         )),
@@ -57288,10 +57314,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -57304,6 +57327,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -57328,10 +57352,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -57344,6 +57365,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -57360,7 +57382,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -57368,23 +57390,33 @@
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.1066,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0566,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.1078,
+                    radius: 0.0539,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0754,
+                    radius: 0.0584,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.1002,
+                    radius: 0.0501,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0995,
+                    radius: 0.0498,
                 ),
             ],
         )),
@@ -57546,10 +57578,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -57562,6 +57591,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -57586,10 +57616,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -57602,6 +57629,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_dwarf_mask.png",
             ),
         ],
         part: Some((
@@ -57618,7 +57646,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -57626,8 +57654,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.1175,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.122,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.1022,
                 ),
                 (
                     bone: "neck",
@@ -57637,12 +57675,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.1002,
+                    radius: 0.0987,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0995,
+                    radius: 0.0902,
                 ),
             ],
         )),
@@ -58509,10 +58547,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -58525,6 +58560,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -58547,10 +58583,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -58563,6 +58596,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -58577,7 +58611,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -58585,8 +58619,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0712,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0858,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0639,
                 ),
                 (
                     bone: "neck",
@@ -58596,12 +58640,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0806,
+                    radius: 0.0403,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0866,
+                    radius: 0.0433,
                 ),
             ],
         )),
@@ -58614,10 +58658,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -58630,6 +58671,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -58644,31 +58686,41 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0508,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.033,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0712,
+                    radius: 0.0356,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0441,
+                    radius: 0.0426,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0806,
+                    radius: 0.0592,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0866,
+                    radius: 0.0548,
                 ),
             ],
         )),
@@ -58757,10 +58809,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -58773,6 +58822,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -58795,10 +58845,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -58811,6 +58858,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_dwarf_mask.png",
             ),
         ],
         part: Some((
@@ -58825,7 +58873,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -58833,8 +58881,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.1299,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.138,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.1209,
                 ),
                 (
                     bone: "neck",
@@ -59639,10 +59697,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -59655,6 +59710,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -59678,10 +59734,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -59694,6 +59747,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -59709,7 +59763,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -59717,23 +59771,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0673,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0619,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0524,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.026,
+                    radius: 0.0265,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0678,
+                    radius: 0.0472,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0635,
+                    radius: 0.0492,
                 ),
             ],
         )),
@@ -59892,10 +59956,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -59908,6 +59969,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -59931,10 +59993,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -59947,6 +60006,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -59962,7 +60022,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -59970,8 +60030,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.1057,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0926,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0826,
                 ),
                 (
                     bone: "neck",
@@ -60874,10 +60944,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -60890,6 +60957,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -60914,10 +60982,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -60930,6 +60995,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -60946,7 +61012,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -60954,8 +61020,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0605,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0564,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.049,
                 ),
                 (
                     bone: "neck",
@@ -60965,12 +61041,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0537,
+                    radius: 0.0268,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0538,
+                    radius: 0.0269,
                 ),
             ],
         )),
@@ -60983,10 +61059,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -60999,6 +61072,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -61015,16 +61089,26 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0326,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0319,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0605,
+                    radius: 0.0379,
                 ),
                 (
                     bone: "neck",
@@ -61034,12 +61118,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0537,
+                    radius: 0.0473,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0538,
+                    radius: 0.0426,
                 ),
             ],
         )),
@@ -61907,10 +61991,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -61923,6 +62004,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -61945,10 +62027,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -61961,6 +62040,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -61975,7 +62055,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -61983,23 +62063,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0973,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0847,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0618,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0382,
+                    radius: 0.0373,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0699,
+                    radius: 0.0606,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0692,
+                    radius: 0.0624,
                 ),
             ],
         )),
@@ -62155,10 +62245,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -62171,6 +62258,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -62193,10 +62281,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -62209,6 +62294,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -62223,7 +62309,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -62231,18 +62317,28 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.09,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0779,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0608,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0379,
+                    radius: 0.0387,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0699,
+                    radius: 0.0687,
                 ),
                 (
                     bone: "RightShoulder",
@@ -63104,10 +63200,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -63120,6 +63213,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -63142,10 +63236,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -63158,6 +63249,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -63172,7 +63264,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -63180,23 +63272,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0693,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0626,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0572,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0305,
+                    radius: 0.0311,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0567,
+                    radius: 0.0284,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0583,
+                    radius: 0.0291,
                 ),
             ],
         )),
@@ -63209,10 +63311,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -63225,6 +63324,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -63239,31 +63339,41 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0429,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0353,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0693,
+                    radius: 0.0484,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0305,
+                    radius: 0.0311,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0567,
+                    radius: 0.0553,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0583,
+                    radius: 0.0526,
                 ),
             ],
         )),
@@ -64141,10 +64251,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -64157,6 +64264,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -64181,10 +64289,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -64197,6 +64302,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -64213,7 +64319,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -64221,23 +64327,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0863,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0713,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.055,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0393,
+                    radius: 0.034,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0682,
+                    radius: 0.0613,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0684,
+                    radius: 0.0578,
                 ),
             ],
         )),
@@ -64399,10 +64515,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -64415,6 +64528,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -64439,10 +64553,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -64455,6 +64566,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -64471,7 +64583,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -64479,13 +64591,23 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.101,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.084,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.069,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.039,
+                    radius: 0.0397,
                 ),
                 (
                     bone: "LeftShoulder",
@@ -65388,10 +65510,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -65404,6 +65523,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -65428,10 +65548,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -65444,6 +65561,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -65460,7 +65578,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -65468,8 +65586,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0775,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0816,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0739,
                 ),
                 (
                     bone: "neck",
@@ -65479,12 +65607,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0642,
+                    radius: 0.0321,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0646,
+                    radius: 0.0323,
                 ),
             ],
         )),
@@ -65497,10 +65625,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -65513,6 +65638,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -65529,16 +65655,26 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0463,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0394,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0775,
+                    radius: 0.0568,
                 ),
                 (
                     bone: "neck",
@@ -65553,7 +65689,7 @@
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0646,
+                    radius: 0.0629,
                 ),
             ],
         )),
@@ -66421,10 +66557,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -66437,6 +66570,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -66459,10 +66593,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -66475,6 +66606,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -66489,7 +66621,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -66497,8 +66629,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0925,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0968,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0913,
                 ),
                 (
                     bone: "neck",
@@ -66669,10 +66811,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -66685,6 +66824,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -66707,10 +66847,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -66723,6 +66860,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -66737,7 +66875,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -66745,13 +66883,23 @@
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.092,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.1106,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
                     radius: 0.092,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0484,
+                    radius: 0.0493,
                 ),
                 (
                     bone: "LeftShoulder",
@@ -67618,10 +67766,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -67634,6 +67779,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -67656,10 +67802,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -67672,6 +67815,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -67686,7 +67830,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -67694,8 +67838,18 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0825,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0831,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0722,
                 ),
                 (
                     bone: "neck",
@@ -67705,12 +67859,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0593,
+                    radius: 0.0296,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0607,
+                    radius: 0.0303,
                 ),
             ],
         )),
@@ -67723,10 +67877,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -67739,6 +67890,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -67753,16 +67905,26 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0805,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.076,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0825,
+                    radius: 0.0697,
                 ),
                 (
                     bone: "neck",
@@ -68631,10 +68793,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -68647,6 +68806,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -68669,10 +68829,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -68685,6 +68842,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -68699,7 +68857,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -68707,23 +68865,33 @@
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0823,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0732,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.1227,
+                    radius: 0.0614,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0623,
+                    radius: 0.0503,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0865,
+                    radius: 0.0432,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0862,
+                    radius: 0.0431,
                 ),
             ],
         )),
@@ -68879,10 +69047,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -68895,6 +69060,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -68917,10 +69083,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -68933,6 +69096,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -68947,7 +69111,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -68955,23 +69119,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0927,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0888,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0796,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0591,
+                    radius: 0.0625,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0865,
+                    radius: 0.0824,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0862,
+                    radius: 0.0861,
                 ),
             ],
         )),
@@ -69828,10 +70002,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -69844,6 +70015,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -69866,10 +70038,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -69882,6 +70051,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -69896,7 +70066,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -69904,23 +70074,33 @@
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0749,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0664,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0785,
+                    radius: 0.0567,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0386,
+                    radius: 0.0387,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0707,
+                    radius: 0.0353,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0709,
+                    radius: 0.0355,
                 ),
             ],
         )),
@@ -69933,10 +70113,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -69949,6 +70126,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -69963,31 +70141,41 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0393,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.033,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.0785,
+                    radius: 0.0561,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0386,
+                    radius: 0.0387,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0707,
+                    radius: 0.0653,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0709,
+                    radius: 0.0643,
                 ),
             ],
         )),
@@ -70877,10 +71065,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -70893,6 +71078,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_short_mask.png",
             ),
         ],
         part: Some((
@@ -70918,10 +71104,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -70934,6 +71117,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_m_long_mask.png",
             ),
         ],
         part: Some((
@@ -70951,7 +71135,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -70959,23 +71143,33 @@
             colliders: [
                 (
                     bone: "Hips",
-                    to: "neck",
+                    to: "Spine01",
                     radius: 0.0931,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0791,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0691,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0392,
+                    radius: 0.0398,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0677,
+                    radius: 0.0629,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0668,
+                    radius: 0.0612,
                 ),
             ],
         )),
@@ -71140,10 +71334,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -71156,6 +71347,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_short_mask.png",
             ),
         ],
         part: Some((
@@ -71181,10 +71373,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -71197,6 +71386,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_beard_long_mask.png",
             ),
         ],
         part: Some((
@@ -71214,7 +71404,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.45,
+            stiffness: 0.8,
             damping: 0.92,
             gravity: 1.0,
             radius: 0.006,
@@ -71222,13 +71412,23 @@
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.126,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0806,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.1791,
+                    radius: 0.0896,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0392,
+                    radius: 0.0398,
                 ),
                 (
                     bone: "LeftShoulder",
@@ -72149,10 +72349,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -72165,6 +72362,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_short_mask.png",
             ),
         ],
         part: Some((
@@ -72190,10 +72388,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -72206,6 +72401,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_long_mask.png",
             ),
         ],
         part: Some((
@@ -72223,7 +72419,7 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.3,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
@@ -72231,23 +72427,33 @@
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0883,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0713,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.1697,
+                    radius: 0.0848,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0282,
+                    radius: 0.0288,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0645,
+                    radius: 0.0323,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0643,
+                    radius: 0.0321,
                 ),
             ],
         )),
@@ -72260,10 +72466,7 @@
         features: [
             (
                 name: "hair",
-                shades: [
-                    (90, 58, 34),
-                    (62, 39, 22),
-                ],
+                shades: [],
                 colors: [
                     (30, 22, 18),
                     (58, 36, 24),
@@ -72276,6 +72479,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
+                mask: "models/meshy_hair_f_braid_mask.png",
             ),
         ],
         part: Some((
@@ -72293,31 +72497,41 @@
             offer: true,
         )),
         sway: Some((
-            stiffness: 0.25,
+            stiffness: 0.8,
             damping: 0.9,
             gravity: 1.0,
             radius: 0.008,
-            across: 0.0,
+            across: 0.7,
             colliders: [
                 (
                     bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0848,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0713,
+                ),
+                (
+                    bone: "Spine",
                     to: "neck",
-                    radius: 0.1697,
+                    radius: 0.0848,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0282,
+                    radius: 0.0288,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0645,
+                    radius: 0.0469,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0643,
+                    radius: 0.0418,
                 ),
             ],
         )),
@@ -76266,5 +76480,646 @@
             ),
         ],
         grip: Some((0.0613, 0.0265)),
+    ),
+    (
+        id: "human_m_hair_shoulder_length",
+        name: "Shoulder length hair (human)",
+        file: "models/human_m_hair_shoulder_length.glb",
+        height: 41.0,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "animated_armor",
+                "assassin",
+                "baker",
+                "bandit",
+                "bandit_chief",
+                "berserker",
+                "blacksmith",
+                "deva",
+                "doppelganger",
+                "druid",
+                "elder",
+                "farmer",
+                "fisher",
+                "gladiator",
+                "guard",
+                "hero",
+                "hero_muscular",
+                "hero_slim",
+                "hero_sturdy",
+                "lycanthrope",
+                "merchant",
+                "merfolk",
+                "miller",
+                "mummy",
+                "mummy_lord",
+                "noble_m",
+                "nomad",
+                "outlaw",
+                "planetar",
+                "priest",
+                "solar",
+                "town_crier",
+                "tribal_warrior",
+                "vampire",
+                "villager",
+                "wight",
+                "wizard",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0855,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.1008,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0519,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0356,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0405,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0382,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "dwarf_m_hair_shoulder_length",
+        name: "Shoulder length hair (dwarf)",
+        file: "models/dwarf_m_hair_shoulder_length.glb",
+        height: 32.5,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "azer",
+                "duergar",
+                "dwarf",
+                "dwarf_muscular",
+                "dwarf_slim",
+                "dwarf_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.1078,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.1074,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0607,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0497,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0501,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0498,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "elf_m_hair_shoulder_length",
+        name: "Shoulder length hair (elf)",
+        file: "models/elf_m_hair_shoulder_length.glb",
+        height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "drow",
+                "elf",
+                "elf_muscular",
+                "elf_slim",
+                "elf_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0673,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0645,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0448,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0194,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0375,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0407,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "halfelf_m_hair_shoulder_length",
+        name: "Shoulder length hair (half-elf)",
+        file: "models/halfelf_m_hair_shoulder_length.glb",
+        height: 41.0,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "halfelf",
+                "halfelf_muscular",
+                "halfelf_slim",
+                "halfelf_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0973,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0728,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.05,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0387,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0445,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0436,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "halfling_m_hair_shoulder_length",
+        name: "Shoulder length hair (halfling)",
+        file: "models/halfling_m_hair_shoulder_length.glb",
+        height: 27.0,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "child_boy",
+                "deep_gnome",
+                "halfling",
+                "halfling_muscular",
+                "halfling_slim",
+                "halfling_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0863,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0761,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0549,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0397,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0439,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0436,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "gnome_m_hair_shoulder_length",
+        name: "Shoulder length hair (gnome)",
+        file: "models/gnome_m_hair_shoulder_length.glb",
+        height: 28.5,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "gnome",
+                "gnome_muscular",
+                "gnome_slim",
+                "gnome_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0925,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0931,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0766,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0493,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0463,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0446,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "half_orc_m_hair_shoulder_length",
+        name: "Shoulder length hair (half-orc)",
+        file: "models/half_orc_m_hair_shoulder_length.glb",
+        height: 44.5,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "half_orc",
+                "half_orc_muscular",
+                "half_orc_slim",
+                "half_orc_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.1227,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0664,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0614,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0503,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0432,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0431,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "tiefling_m_hair_shoulder_length",
+        name: "Shoulder length hair (tiefling)",
+        file: "models/tiefling_m_hair_shoulder_length.glb",
+        height: 40.0,
+        features: [
+            (
+                name: "hair",
+                shades: [],
+                colors: [
+                    (30, 22, 18),
+                    (58, 36, 24),
+                    (93, 58, 26),
+                    (138, 90, 46),
+                    (224, 192, 96),
+                    (211, 84, 0),
+                    (192, 57, 43),
+                    (222, 222, 222),
+                    (59, 59, 158),
+                    (46, 139, 87),
+                ],
+                mask: "models/meshy_hair_m_shoulder_mask.png",
+            ),
+        ],
+        part: Some((
+            slot: "hair",
+            style: "hair_shoulder_length",
+            fits: [
+                "bearded_devil",
+                "chain_devil",
+                "satyr",
+                "tiefling",
+                "tiefling_muscular",
+                "tiefling_slim",
+                "tiefling_sturdy",
+            ],
+            offer: true,
+        )),
+        sway: Some((
+            stiffness: 0.8,
+            damping: 0.9,
+            gravity: 1.0,
+            radius: 0.008,
+            across: 0.7,
+            colliders: [
+                (
+                    bone: "Hips",
+                    to: "Spine01",
+                    radius: 0.0931,
+                ),
+                (
+                    bone: "Spine01",
+                    to: "Spine",
+                    radius: 0.0789,
+                ),
+                (
+                    bone: "Spine",
+                    to: "neck",
+                    radius: 0.0559,
+                ),
+                (
+                    bone: "neck",
+                    to: "Head",
+                    radius: 0.0398,
+                ),
+                (
+                    bone: "LeftShoulder",
+                    to: "LeftArm",
+                    radius: 0.0481,
+                ),
+                (
+                    bone: "RightShoulder",
+                    to: "RightArm",
+                    radius: 0.0462,
+                ),
+            ],
+        )),
     ),
 ]

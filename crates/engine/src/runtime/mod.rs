@@ -3788,12 +3788,20 @@ impl Game {
         self.walled_off_from(self.player.pos, i)
     }
 
+    /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
+    pub(super) fn furniture_of(&self, i: usize) -> Option<usize> {
+        let uid = self.loaded.entities[i].npc_seat.as_ref()?.uid;
+        self.uid_index(uid)
+    }
+
     /// [`Self::walled_off`] for feet standing at `from` (a spot a route may end on).
     pub(super) fn walled_off_from(&self, from: Vec2, i: usize) -> bool {
-        let target = self.loaded.entities[i].body.rect();
+        // (Someone lying in a bed or seated: the nearest point of them or their furniture.)
+        let furniture = self.furniture_of(i);
+        let target = furniture.map_or(self.loaded.entities[i].body.rect(), |f| self.loaded.entities[i].body.rect().combine_with(self.loaded.entities[f].body.rect()));
         let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
         let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);
-        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
+        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && Some(j) != furniture && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
         if props {
             return true;
         }

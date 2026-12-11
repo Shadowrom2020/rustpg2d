@@ -325,7 +325,10 @@ impl Game {
         let r = self.player.rect();
         let reach = Rect::new(r.x - ts * 0.45, r.y - ts * 0.45, r.w + ts * 0.9, r.h + ts * 0.9);
         let e = &self.loaded.entities[i];
-        ((reach.overlaps(&e.body.rect()) || self.player.pos.distance(e.body.pos) <= ts * 1.5) && !self.walled_off(i)) || self.across_counter(i)
+        // (Someone lying in a bed or seated: beside the furniture is beside them.)
+        let furniture = self.furniture_of(i).map(|f| self.loaded.entities[f].body.rect());
+        let by_furniture = furniture.is_some_and(|f| reach.overlaps(&f) || self.player.pos.distance(self.player.pos.clamp(f.point(), f.point() + f.size())) <= ts);
+        ((reach.overlaps(&e.body.rect()) || self.player.pos.distance(e.body.pos) <= ts * 1.5 || by_furniture) && !self.walled_off(i)) || self.across_counter(i)
     }
 
     /// Whether a path for talking to character `i` ends in front of the stall they keep, across
@@ -388,12 +391,19 @@ impl Game {
                 // has the tile beyond the wall beside their feet.)
                 let ts = self.ts();
                 let reaches = |p: TilePos| !self.walled_off_from(vec2((p.0 as f32 + 0.5) * ts, (p.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0), i);
+                // Where it is: its tile, and someone lying in a bed or seated the furniture's
+                // tiles too (beside the bed's head is beside them as much as beside its foot).
+                let mut at = vec![t];
+                if let Some(f) = self.furniture_of(i) {
+                    at.extend(Occupancy::covered(self.loaded.entities[f].body.rect(), ts).filter(|q| *q != t));
+                }
+                let next_to = |p: TilePos, diagonal: bool| !at.contains(&p) && at.iter().any(|q| if diagonal { near(p, *q) } else { (p.0 - q.0).abs() + (p.1 - q.1).abs() == 1 });
                 // Prefer standing straight next to the target (facing it); diagonal as a fallback.
-                let beside = |p: TilePos| (p.0 - t.0).abs() + (p.1 - t.1).abs() == 1 && reaches(p);
+                let beside = |p: TilePos| next_to(p, false) && reaches(p);
                 let (path, tried_all) = match find_path_ex(start, t, beside, blocked, MAX_NODES) {
                     Search::Found(p) => (Some(p), true),
                     // Beside it is taken: diagonal then. Out of budget: another search won't help.
-                    Search::NoRoute => (find_path(start, t, |p| near(p, t) && p != t && reaches(p), blocked, MAX_NODES), true),
+                    Search::NoRoute => (find_path(start, t, |p| next_to(p, true) && reaches(p), blocked, MAX_NODES), true),
                     Search::OutOfBudget => (None, false),
                 };
                 // Characters behind a counter: stand in front of it (two tiles away, a solid

@@ -68,7 +68,7 @@ WAIST = .12              # and below the bust it is drawn in toward the waist by
 SMALL = 1.3              # bodies shorter than this (model units: the halflings, the gnomes) wear their plate thinner
 SMALL_OFF = .6           # their plate stands off the body this share of what it would (a stand-scaled human plate looked bulky)
 SMALL_FEET = .85         # and their sabatons are this much narrower and lower round the foot
-GORGET_BACK = .022       # the gorget's rim stands this much higher still at the back of the neck (parts of the height)
+GORGET_BACK = .08       # the gorget's rim stands this much higher still at the back of the neck (parts of the height)
 NECK_BAND = .035         # the neck above the collar line the gorget holds (parts of the height)
 COLLAR_RISE = .012       # the gorget's rim at least this far above the collar line (parts of the height)
 NECK_GAP = .006          # and drawn in to this far over the neck (model units at a 1.75 body) where it is raised
@@ -805,7 +805,7 @@ def seal_collar(P, src, body):
     line = Q[:, 1] - body.collar(Q)
     a = ang(Q)
     # (higher at the back, where a short or thick neck showed above it: angle 0 is the front)
-    dy = np.maximum(line + (COLLAR_RISE + GORGET_BACK * np.clip(-np.cos(a), 0, 1)) * H - Q[:, 1], 0)
+    dy = np.maximum(line + (COLLAR_RISE + GORGET_BACK * np.clip(-np.cos(a), 0, 1) ** 3) * H - Q[:, 1], 0)
     r = np.hypot(Q[:, 0] - nx, Q[:, 2] - nz)
     rn = G[((a + np.pi) / (2 * np.pi) * NA).astype(int) % NA] + NECK_GAP * s
     dr = np.where(dy > 0, np.minimum(rn - r, 0), 0)

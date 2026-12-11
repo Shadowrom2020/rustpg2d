@@ -1134,7 +1134,8 @@ NASAL_TURN = 25           # the most the nasal is turned out about its root (deg
 DRAGON_CROWN = .85       # the share of a dragonborn's crown its cap covers (its long skull goes on behind it)
 DRAGON_GUARD = .02        # and its neck guard: the helmet below the band this far behind a human's head's middle
 CAP_UP = .012             # a dragonborn's cap: the helmet above the brow, this far over a human's ears' height
-STEEL = 100               # the helmet's median steel in its texture (0..255): the plate armour's (`meshyarmour`), one suit
+STEEL = 130               # the helmet's median steel in its texture (0..255): at the plate texture's 100 it read a quarter darker
+                          # than the plate in the game's light (the plate has no baked occlusion of its own); one suit
 
 
 def similarity(X, Y):

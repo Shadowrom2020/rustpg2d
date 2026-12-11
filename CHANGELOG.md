@@ -23,6 +23,10 @@ own, both are released as 0.40.0.
 - **A curtain opens only for someone stepping into it:** it opened for any body overlapping its cloth, also one
   walking along beside it; now the feet must be in its opening (`runtime/doors.rs`, play test
   `curtains::a_curtain_stays_shut_for_someone_who_only_grazes_it`).
+- **No lone stubs of inner walls:** while the hero is in another room, an inner wall of two other rooms stands
+  whole only as a run at least two and a half tiles long; what is left standing of a wall whose other pieces went
+  low (they would hide the hero's room or someone in it), a lone corner pillar or a short piece, goes low with
+  them (the dock tavern's piece between the store and Hask's room, the inn plan's piece by the corridor).
 - *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
   a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
   empty), so entering the village played it, as on a new game.

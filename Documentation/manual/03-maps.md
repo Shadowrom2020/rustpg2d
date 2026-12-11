@@ -446,7 +446,9 @@ torches) isn't drawn. The far walls (north and west) stand whole. An **inner wal
 sides) of a room the hero isn't in stands whole too (since 0.41), with what hangs on it, so the
 rooms beside the hero's read as rooms; it goes down to its low course while the hero is in the room
 behind it, and stays low wherever it would cover the floor of the hero's room or something the
-pointer can use (someone, a chest, a lever). The change comes at once as the hero steps through a
+pointer can use (someone, a chest, a lever); what is left standing of it shorter than two and a half
+tiles (a corner pillar, the end of a wall the rest of which went low) goes low too, so no lone stub
+stands among low walls. The change comes at once as the hero steps through a
 door (no easing), and a wall that would hide the hero is cut down as outside.
 A door that is the way out (in a portal *left by its door*, [Objects and zones](04-objects-and-zones.md))
 stands whole in its low wall, to be seen and clicked; the starter library's *Door* and *Front

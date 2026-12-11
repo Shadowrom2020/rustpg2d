@@ -159,8 +159,15 @@ impl Occupancy {
     /// Marks a solid decoration's hitbox `r`: what a prop covers (`OCC_PROP`, `OCC_HIGH`
     /// unless `low`; of a `round` building the ellipse inside it), and `OCC_DECOR` round it for
     /// the collision's broad phase.
+    #[cfg(test)]
     pub fn add_decor(&mut self, r: Rect, round: bool, low: bool, ts: f32) {
         self.add_decor_tiles(r, crate::decor::covered_tiles(r, round, ts), low, ts);
+    }
+
+    /// [`Self::add_decor`] marking only `tiles` of those it covers as taken (OCC_PROP: the others
+    /// it lies on the edge of, [`crate::decor::on_closed_edge`]).
+    pub fn add_decor_on(&mut self, r: Rect, tiles: impl Iterator<Item = (i32, i32)>, low: bool, ts: f32) {
+        self.add_decor_tiles(r, tiles, low, ts);
     }
 
     /// [`Self::add_decor`] for a round room: the tiles its ring of wall covers

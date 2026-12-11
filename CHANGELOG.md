@@ -8,6 +8,138 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Figures from meshes (engine)
+- **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
+  texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade
+  (skin tones on painted bodies). Such a feature needs no exact shades; pieces take the body's colour through their own
+  mask. The model check says what a mask covers and when one can't be read or doesn't fit the texture.
+- **Builds by bone scaling** (`ModelDef.bone_scales`, *Build: bone scales*): bones named with a width and depth factor
+  make the flesh round them wider or narrower about the joint; the joints stay, so every clip fits, and pieces worn on
+  the body widen with it. A build is a model of its own on the same file.
+- **Where the hands hold** (`ModelDef.grip`): how far past the wrist and toward the palm a hand holds things, in parts of
+  the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
+- **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
+- **Size of held things** (`ModelDef.held_scale`, *Size of held things*): how big what a figure's hands hold (and a weapon
+  at its hip, a backpack) is drawn against the item's own length; 1 by default. The starter library's halflings and gnomes
+  hold theirs at 0.72, the dwarves at 0.85, so a halfling's sword is no longer a human's.
+- **Sleepers with a sleep clip lie in the bed:** a model's `sleep` clip lies with the head behind the figure; the game turns
+  the sleeper away from the bed's head and moves it along the bed so the head lies on the pillow, whatever its size (a
+  lying-down clip played as it was put sleepers on the floor beside the bed).
+- **Cloth that swings** (`ModelDef.sway`, *Cloth that swings*): a piece's bones named `Sway…` hang in chains from a
+  bone of the body and swing on their own in the game, figure by figure: they trail behind a walker, swing forward when it
+  stops, come round late when it turns, fall with gravity and stay out of the body's colliders (rods on named bones and the
+  ground). Stiffness, damping, gravity, the cloth's thickness, how chains side by side hold together and the colliders are
+  the model's numbers. Pictures of a pose show the cloth settled; nothing of it is saved.
+- **Gathering plays a stroke:** each gathering hit turns the hero to the prop and plays its model's `mine` clip for a pick's
+  tool kind (`pickaxe`, `pick`, a kind named for mining) or its `chop` clip for an axe's (`axe`, `hatchet`, one named for
+  chopping or felling), once from its start, with the tool in hand; walking off ends it. A model without the clip, another
+  kind or bare hands play nothing of their own. `status`: `gather=` shows `stroke:chop` / `stroke:mine` while it plays,
+  `anims=` `player:chop`.
+
+### Human figures from base meshes
+- **The human man and woman are new**: the user's own base meshes (painted, rigged, twenty clips of their own) replace the
+  kit's human bodies and heads in the starter library and the example: the playable humans in every build, and the 52
+  people of the cast on them (villagers, guards, the smith, farmers, priests, bandits, vampires, devas…). Every outfit, a
+  cloak, five hair styles, two beards and five kinds of headwear are made for these bodies and heads; skin tones tint the
+  painted skin through a mask; builds are bone scales of one body; hands close into fists round what they hold.
+- **The cloak and the long skirts swing:** the cloak hangs from the shoulders on five chains of four sway bones and
+  trails, swings and settles with the figure, kept out of the arms, legs and back (it passes through a chair's back); the
+  robe's and the dress's skirts hang from the hips on eight chains round the legs, one tube the legs walk inside, lying on
+  a sitter's lap and falling from the knees. The legs under them are painted in the dark cloth colour.
+- **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
+  belt, sleeves and trousers are roomy, hems flare, cuffs, collars and round necklines have an edge; armour has its own
+  forms (pauldrons, a cuirass line, faulds); folds and the shade under belts and in armpits are painted into the cloth.
+  Skirts and robes lie on the lap when sitting; aprons, the tabard (joined over the shoulders) and the cloak (with folds and
+  a shoulder cape) have thickness and curve round the body; long hair and the long beard have volume. An outfit is 4.5 to
+  7.5 thousand triangles (was 10 to 24 thousand).
+- **Third pass on their clothes:** a sitter in a dress or robe draws the knees together; the lap lies on the thighs and the
+  cloth falls from the knees (the skirts' weights are fitted to the sitting clips and the walk), and a long skirt walks as one
+  tube. Aprons' and the tabard's panels lie on the lap. Plate armour is hard plates over mail (breastplate, backplate,
+  gorget, pauldrons, plates and cops on arms and legs, each rigid, with sharp edges), no longer a padded suit with the body's
+  muscles. The cloak is fastened at the shoulders and falls free and straight to just above the ground, clear of
+  plate and pauldrons (no longer fitted to the back); its shoulder cape is open at the shoulders; the hood takes the cloak's
+  colour (a colour of its own, `cloak`, not the clothing's) and its cape lies over the cloak's.
+- Felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark found in the clip;
+  sitting plays the upright sit of the meshes' own set.
+- The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`); the
+  next race is a table entry and its two files (the kit's README says what they must hold).
+- **Breaking:** the kit's human files (`hero.glb`, `heroine.glb`, `kit_<outfit>_hero_<build>`, `kit_hair_<style>_hero`, the
+  beards and headwear round those heads: 110 files) are gone from the starter library and the example; a project's own
+  definition naming one of them must name the new pieces (`human_m_<outfit>`, `human_f_hair_<style>`…). The model ids
+  `hero`, `heroine`, their builds and the cast keep their ids, so characters, races and saves still find them.
+
+### Races from base meshes
+- **Dwarves, elves, half-elves, halflings and gnomes are new**, man and woman each, from the user's own base meshes, the way the
+  humans were made: the playable races in every build and the people of the cast on them (the dwarf trader, the elves, the
+  elven herbalist…). Every outfit the humans have (the dress for women), the
+  cloak and hood, five hair styles, two beards (dwarf women may wear one too) and five kinds of headwear are made for each
+  body and head, sized to the race's head; pointed ears stay clear of hair and headwear. Each race has the humans' animation
+  names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the rest.
+- The figure kit builds them (`scripts/art/kit/bodies.py` entries, the files' preparation in `meshprep.py`: welding, the
+  armature's scale, hand and toe ends, a lighter head, skin at the neckline, ears).
+- **Every race's cloak, robe and dress swing** as the humans' do, their chains and colliders made on each body. The cloak's
+  sides now fall behind the arms below the shoulders (an arm no longer shows through its front edge), and on the short races
+  (dwarves, halflings, gnomes) it ends above the ankles. A sway chain hanging from inside a collider (the cloak's edge by the
+  arm) keeps out of the part of it beyond its fastening instead of ignoring it.
+- **Long hair and the ponytail lie over the outfits' backs** on every race: built clear of the plate's backplate and
+  gorget, the mail's and the leather's collars and the robe's, they no longer cut through them.
+- **Mining aims at the rock face**: the hammer's swing is turned upright through the blow, so the pick lands in front at the
+  waist's height instead of in the ground (the clip `Aimed_Heavy_Hammer_Swing` of each body).
+- **Breaking:** the kit's files of these races (`dwarf.glb`, `elf.glb`, `gnome.glb`, `halfelf.glb`, `halfling.glb`, their
+  women, `kit_<outfit>_<race>_<build>`, the hair, beards and headwear round those heads) are gone from the starter library and
+  the example; a project's own definition naming one must name the new pieces (`dwarf_m_<outfit>`, `elf_f_hair_<style>`…).
+  The model ids (`dwarf`, `elf_f`, their builds, the cast) stay, so characters, races and saves still find them.
+
+### Fifth pass on the figures
+- **The cloak hangs from the shoulders:** its cloth lies on the shoulders, closed at the throat by a gold brooch and open
+  below it, and falls loosely and straight to just above the ground; from behind it is narrow at the neck, no longer a
+  barrel with a collar ring. The tunic no longer shows through it.
+- **The hood is one piece with the cloak:** it comes up out of the cloak's neckline round the head (the ears inside it), its
+  cowl lying on the cloak's shoulders in the same cloth, with no gap at the nape.
+- **Hair and beards are real bodies of hair:** thick locks over the head and a fringe; long hair a mass of locks falling from
+  the back of the head with uneven ends; the ponytail a tube of locks with a tie; a long beard a body of hair over the chest
+  (a dwarf's down to the belt), short beards thick round the jaw.
+- **Ears under helmets and hoods:** on elves, half-elves, halflings and gnomes the helmet is a dome round the whole head, so
+  the pointed ears are under it, as under the hood.
+- **Small folk hold smaller things** (halflings and gnomes 0.72, dwarves 0.85 of a human's sword, bow or lantern).
+- **Every body sleeps in the bed** with a `sleep` clip of its own (the lie-down's end, on the mattress), its head on the pillow.
+- **Miners stand at the rock:** the ore veins (copper, iron, silver, gem, coal) have a work spot in front of them, as the
+  anvil has.
+
+### Sixth pass on the figures
+- **Hair ends at the ears:** on every body the hairline runs down in front of the ear to where it joins the head, over its
+  root and on behind it to the nape; the ear itself stays free (found on each head's mesh), long hair falls behind it, and
+  pointed ears come out of the hair only from their root.
+- **Beards grow on the face:** a beard covers the cheeks, the jawline, the chin and the upper lip and hangs down and a
+  little forward from the jaw; the neck stays bare (nothing grows on it or moves with it). A long beard is wide at the jaw
+  and tapers to its end; the dwarf's is no longer a rope.
+- **Long beards, long hair and the ponytail hang and swing:** they hang on sway chains (a long beard on three chains from
+  the jaw, long hair on five from the back of the head, the ponytail on one) and fall with gravity, lie on the chest and the
+  back (kept out of the chest, neck, shoulders and back), swing a little when the head turns or the figure walks and settle
+  when it stops; stiffer than cloth, so they keep their shape. Short hair and short beards stay on the head.
+- **The cloak's nape is plain:** without the hood its neckline lies flat on the upper back, a clean edge without creases.
+
+### Seventh pass on the figures: half-orcs, tieflings, dragonborn
+- **Half-orcs, tieflings and dragonborn are new**, man and woman each, from the user's own base meshes, the way the other races
+  were made: the playable races in every build and the cast on them (the lizardfolk, sahuagin and merrow, the half-dragon
+  veteran on the dragonborn; the satyr, the bearded and chain devils, the succubus, the erinyes and the marilith on the
+  tieflings). Half-orc and dragonborn men stand 1.9 m, their women 1.8, tieflings 1.7. Every outfit, the cloak and hood, the
+  hair styles, beards and headwear are made for each, with these rules: a tiefling's **horns** come through hair, hoods and
+  helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any beard and its
+  helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the snout (no nose
+  guard) and its hood is open over the snout. The meshes have no tails, so the new tieflings and dragonborn have none.
+- **Skin colours by race:** half-orcs choose among greens, tieflings among reds (the skin mask now takes green and deep red
+  skin and scales); a dragonborn's colour comes from its ancestry as before.
+- **Beards stop at the jaw's angle:** no beard grows behind or below the jaw at the sides, so the side of the neck under the
+  ear is bare on every bearded body; a long beard is a finer mesh (thirty rings down it, forty-five round), cheek to cheek
+  at the jaw and narrowing gradually to a soft tip, on five chains of six bones each.
+- The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their figures, now named *Orc*.
+- **Breaking:** the half-orc race's bodies are new ids (`half_orc`, `half_orc_f` and their builds; `orc` and `orc_f` stay the
+  orcs'): a saved character made as a half-orc keeps the old orc figure until it is made again. The kit's tiefling and
+  dragonborn files (`tiefling.glb`, `dragonborn.glb`, their women, `kit_<outfit>_<race>_<build>`, the hair, beards, headwear
+  and tailed cloaks round those heads) are gone from the starter library and the example; the model ids (`tiefling`,
+  `dragonborn_f`, their builds, the cast) stay.
+
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
   from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the

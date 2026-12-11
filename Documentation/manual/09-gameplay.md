@@ -1058,7 +1058,11 @@ state's).
 
 A prop can be **gathered** (a prop's *Gathering*): with a tool kind (e.g. `pickaxe`, or bare
 hands) the player presses E or swings at it. After its number of hits (a progress bar shows it, chips
-fly) its loot table rolls and it switches to its *used up* state. **Regrows** turns the state back after some in-game hours, also while the
+fly) its loot table rolls and it switches to its *used up* state. The hero turns to the prop and each hit
+plays a stroke with the tool in hand: a pick's kind (`pickaxe`, `pick`, a kind named for mining) the
+figure's `mine` clip, an axe's kind (`axe`, `hatchet`, a kind named for chopping or felling) its `chop` clip;
+a model without that clip, another kind or bare hands play nothing of their own (a swing at it shows the
+weapon's swing). **Regrows** turns the state back after some in-game hours, also while the
 player is elsewhere, so a mined-out vein refills and a picked bush grows back.
 
 The example's old mine has copper, iron, silver, gem and coal veins that refill after three days, a

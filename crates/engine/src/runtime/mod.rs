@@ -823,6 +823,8 @@ pub struct Game {
     heal_pick: Option<healing::HealPick>,
     /// Chips flying off gathered props.
     chips: Vec<gather::Chip>,
+    /// The hero's gathering stroke playing now (`chop`, `mine`).
+    stroke: Option<gather::Stroke>,
     /// Seconds to the next check of regrowing props.
     regrow_timer: f32,
     /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
@@ -1181,6 +1183,7 @@ impl Game {
             moods: Default::default(),
             heal_pick: None,
             chips: Vec::new(),
+            stroke: None,
             regrow_timer: 0.0,
             round_clock: Default::default(),
             perf: std::cell::RefCell::new(Perf { log: crate::perf::on(), ..Perf::default() }),
@@ -4832,6 +4835,8 @@ impl Game {
                     if self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
                         continue;
                     }
+                    // (The hero's cloth swings on from frame to frame.)
+                    let _who = render::sway::owner(PLAYER_SWAY);
                     let anim = self.player_anim();
                     let mut tint = Self::effect_tint(&self.world.effects).unwrap_or(WHITE);
                     tint.a *= Self::effect_alpha(&self.world.effects);
@@ -4854,7 +4859,10 @@ impl Game {
                         });
                     }
                 }
-                Some(i) => self.draw_entity(i, t),
+                Some(i) => {
+                    let _who = render::sway::owner(self.loaded.entities[i].uid as u64);
+                    self.draw_entity(i, t)
+                }
             }
         }
 
@@ -5301,6 +5309,9 @@ impl Game {
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, GREEN);
     }
 }
+
+/// The hero's number among the owners of swaying cloth ([`render::sway::owner`]; entities go by their uid).
+const PLAYER_SWAY: u64 = u64::MAX;
 
 /// The map the title screen shows, when it is another map than the start map.
 pub(super) fn title_map(c: &crate::project::ProjectConfig) -> Option<String> {

@@ -1,4 +1,4 @@
-"""build.py [--out DIR] [--check] [--full] [--voxel] [ID...]: builds the kit's models (all, or the named ones).
+"""build.py [--out DIR] [--check] [--full] [--voxel] [--mesh] [ID...]: builds the kit's models (all, or the named ones).
 
 The models are built from voxels, then smoothed by Blender (`smooth.py`, the painted figures'
 shapes; `blender` on the PATH or $BLENDER; `--voxel` leaves them as voxels, for trying things).
@@ -34,7 +34,12 @@ The creatures (all but the centaur, the drider, the earth elemental, the worm, t
 voxels) are light meshes too
 (`beasts.py` over `lowbeast.py`, 0.41): sections swept along their bones, subdivided once, their shade baked by Blender
 (`lowbeast_ao.py`); kept the same way (`light_from`). Their definitions keep the sculpt's height; the rig is fitted to the new mesh,
-the colour feature is `beasts.py`'s (the sculpt's colours, and the slime's mouth)."""
+the colour feature is `beasts.py`'s (the sculpt's colours, and the slime's mouth).
+
+The human man and woman (`kit.MESH_BODIES`: `hero`, `heroine`, their builds and the cast on them) are made from supplied base meshes
+(`meshfigures.py` over `bodies.py`, 0.41; numpy only, seconds): their bodies, clip files, outfits, cloaks, hair, beards and headwear.
+`--mesh` builds only those into DIR and brings the manifest up to date (the files of models the kit no longer makes leave it, listed in
+DIR/gone.json), so they can be applied without building the rest (`apply.py --mesh`)."""
 import hashlib
 import json
 import os
@@ -59,7 +64,8 @@ import lightgear  # noqa: E402
 
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
-           "lowbeast.py", "lowbeast_ao.py", "beasts.py"]
+           "lowbeast.py", "lowbeast_ao.py", "beasts.py",
+           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -434,8 +440,13 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     beast_made = {}                 # (the light creatures, their shade baked together after the loop)
     # (what the Meshy files were the last time: the manifest's, also when everything is smoothed again)
     known = previous if previous is not None else (json.load(open(f"{HERE}/manifest.json"))["files"] if os.path.exists(f"{HERE}/manifest.json") else {})
+    mesh_at = []                    # (the figures on mesh bodies: their definitions wait for meshfigures.py, after the loop)
     for mid, make, d in models:
         if only and mid not in only:
+            continue
+        if "_mesh" in d:
+            mesh_at.append((len(defs), d["_mesh"]))
+            defs.append(None)
             continue
         base = d.pop("_file", mid)
         d = dict(d, file=f"models/{base}.glb")
@@ -530,11 +541,14 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         st = mesh.export(path)
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), light=True)
         defs.append(d)
+    if mesh_at or not only or any(o.startswith(MESH_PREFIXES) for o in only):
+        mesh_defs(out, files, defs, mesh_at, models)
     colours = light(out, files, lights, known, full)
     light_creatures(out, files, beast_made, known, full)
     for at, rel, d in later:
         feats = [kit.feature(name, shades, colours[rel], colors, default) for name, shades, colors, default in d.pop("_features")]
         defs[at] = dict(d, features=[f for f in feats if f])
+    defs = [d for d in defs if d is not None]
     if not voxel:
         smooth(out, files, models, previous, full)
     if not only:
@@ -542,6 +556,60 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
     json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
     return defs, files
+
+
+import bodies  # noqa: E402
+MESH_PREFIXES = tuple(f"{bodies.BODIES[b]['ids'][1]}_" for b in kit.MESH_BODIES.values())
+
+
+def mesh_defs(out, files, defs, mesh_at, models):
+    """The figures on mesh bodies (`meshfigures.py`: the bodies, their clips, outfits, cloaks, hair, beards and headwear, seconds in
+    numpy): their files into `out` and `files`, their definitions into `defs` at the places kept for them, the pieces after."""
+    import meshfigures
+    state = meshfigures.build_into(out, list(kit.MESH_BODIES.values()))
+    for bid in state:
+        p = meshfigures.B.BODIES[bid]["ids"][1]
+        for f in sorted(os.listdir(f"{out}/models")):
+            if f.startswith((p + ".", p + "_")):
+                path = f"{out}/models/{f}"
+                facts = dict(sha256=sha(path), mesh=True)
+                if f.endswith(".glb") and not f.endswith("_clips.glb"):
+                    facts["vertices"], facts["triangles"] = glb_counts(path)
+                files[f"models/{f}"] = facts
+    people = {}
+    for at, spec in mesh_at:
+        defs[at] = meshfigures.figure_def(state, **spec)
+        people[spec["fid"]] = spec["bid"]
+    # (the pieces fit every figure on their body, also those not built this time)
+    for _, _, d in models:
+        if "_mesh" in d:
+            people[d["_mesh"]["fid"]] = d["_mesh"]["bid"]
+    defs += meshfigures.piece_defs(state, people)
+
+
+def mesh_only(out):
+    """`--mesh`: only the figures on mesh bodies, into `out` (kit.json holds their definitions and their pieces'), and the manifest
+    brought up to date without building the rest again: the files of models the kit no longer makes leave it, the mesh bodies' files
+    come in. The rest of the manifest stays as the last full build wrote it."""
+    os.makedirs(f"{out}/models", exist_ok=True)
+    models, _ = kit.everything()
+    defs, files = [], {}
+    mesh_at = []
+    for mid, _, d in models:
+        if "_mesh" in d:
+            mesh_at.append((len(defs), d["_mesh"]))
+            defs.append(None)
+    mesh_defs(out, files, defs, mesh_at, models)
+    json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
+    made = {f"models/{d.get('_file', mid)}.glb" for mid, _, d in models if "_mesh" not in d} | {f"models/{g}.glb" for g in gear.GEAR} | {f"models/{w}.glb" for w in wares.WARES} | {kit.CLIP_FILE}
+    manifest = f"{HERE}/manifest.json"
+    old = json.load(open(manifest))
+    kept = {k: v for k, v in old["files"].items() if k in made and not v.get("mesh")}
+    gone = sorted(k for k in old["files"] if k not in kept and k not in files)
+    kept.update(files)
+    json.dump(dict(sources=source_hash(), source_files=SOURCES, files=kept), open(manifest, "w"), indent=1, sort_keys=True)
+    print(f"mesh bodies: {len(defs)} definitions, {len(files)} files into {out}; {len(gone)} files the kit no longer makes left the manifest")
+    return gone
 
 
 def main():
@@ -568,6 +636,10 @@ def main():
         return
     if not out:
         raise SystemExit(__doc__)
+    if "--mesh" in args:
+        gone = mesh_only(out)
+        json.dump(gone, open(f"{out}/gone.json", "w"), indent=1)
+        return
     previous = None if "--full" in args or not os.path.exists(manifest) else json.load(open(manifest))["files"]
     defs, files = build(out, only, voxel, previous, "--full" in args)
     if not only and not voxel:

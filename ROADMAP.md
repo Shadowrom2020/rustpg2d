@@ -1054,6 +1054,65 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   for the tail's motion and for cloth cut through; in the game at game size from behind,
   and in the creator's preview; the bestiary's fiend, imp and kobold.
 
+- [ ] Figures from base meshes: the humans first, the other races when their meshes come — `feature/figures-from-meshes`
+
+  **Decided (the user, 2026-12-09, after the pilot `target/meshy-figure/page.html`).** "1. go 2. unfortunately I cant add hand
+  bones 3. meshy forbids nudity 4. clips should be there now 5. remove the face choice for now 6. woman is there now — go now,
+  tell me when you need more models". Rust changes approved where needed, each small and generic. Later the same day: both
+  meshes come with one identical set of twenty clips (Meshy exports at most twenty: the set for every race); sweeping stays
+  the kit's clip, felling plays `Right_Hand_Sword_Slash`, mining `Heavy_Hammer_Swing` (each with its stroke mark),
+  `Axe_Breathe_and_Look_Around` stays the stance with a weapon drawn, sitting takes the better of `sit_straight` and the
+  kit's `Sit`. Nothing merges into `develop` until the pair is complete and the user has looked at it.
+
+  **Status (2026-12-09): the human pair built, not merged.** Engine: masked colour features, builds by bone scales, the grip
+  point, running (`f9db1258`). Kit: `bodies.py` (a table per body), `meshbody.py`, `meshclips.py`, `meshfigures.py`,
+  `garments.py`, `headpieces.py`; `build.py --mesh`, `apply.py --mesh`; the base meshes in `scripts/art/kit/base/`. The
+  starter library and the example: `hero`, `heroine`, their builds and the 52 people of the cast on them on the new bodies,
+  every outfit, a cloak, hair, beards and headwear for them; the kit's human files removed. There was no face choice to
+  remove (the creator offers hair and beard only). Pictures: `target/figures/page.html`.
+
+  **Second pass on the clothing (2026-12-10).** Garments draped over a smoothed body (standing off, gathered at the belt, rims
+  at cuffs, collars and necklines), armour with its own forms, shade baked into the cloth, skirts lying on the lap when
+  sitting, panels and the cloak with thickness, folds and curve, long hair and beard with volume; the body decimated before
+  it is dressed (`meshsimplify.py`): outfits 4.5–7.5 k triangles (were 10–24 k). Before and after on the page.
+
+  **Races and cloth that swings (2026-12-10).** Dwarves, elves, half-elves, halflings and gnomes from the user's meshes
+  (`feature/figure-races`, merged into this branch), the engine's sway chains (`ModelDef.sway`) on every race's cloak, robe
+  and dress, develop merged in. Mends: the cloak's sides tucked behind the arms (no arm through its front edge), its collar
+  on each body's own neck and shoulders, above the ankles on the short races; long hair and the ponytail over the widest
+  back (the plate's backplate); mining aimed at a rock face (`Aimed_Heavy_Hammer_Swing`); a sway collider round a chain's
+  fastening narrowed, not ignored. Half-elves measured: as tall as humans. Pictures: `target/figures/races.html`.
+
+  **Seventh pass (2026-12-10).** Half-orcs (new ids `half_orc`, `half_orc_f`: the orcs keep `orc` / `orc_f`), tieflings and
+  dragonborn from the user's meshes, applied to the example and the starter library; horns found on the mesh and cut round
+  (`meshprep.horn_mask`, `headpieces.room_for`), tusks kept free of beards, dragonborn without hair or beards and with an
+  open cap; green and deep-red skin masks; beards' root line at the jaw's angle, the long beard finer (5 x 6 chains). The
+  old kit's hair and beards fitted to the new heads as a pilot (pictures only, not applied: the maintainer chooses). Open:
+  tails (the meshes have none), the orcs on half-orc bodies (a proposal on the page). Pictures: `races.html#pass7-hair`,
+  `#pass7-races`.
+
+  **Fifth pass (2026-12-10), after the user's look:** "The cloak is strange, normally it would fall over the shoulder and be
+  locked somewhere on the front on the neck or upper chest. The hooded cloak: the hood isn't really connected to the cloak.
+  Long hair and beard look like they are just painted onto the base mesh". The cloak is a yoke lying on the shoulders,
+  closed by a brooch at the throat and open below, falling straight; the hood grows out of its neckline (its cowl on the
+  yoke); hair and beards are shells and masses with volume and locks, a long beard a body of hair; the helmet encloses
+  pointed ears (the hood did); `ModelDef.held_scale` (approved) draws what small folk hold smaller; every body has a `sleep`
+  clip (the lie-down's end on a mattress) and the engine turns and moves a sleeper so its head lies on the pillow
+  (approved); the ore veins have a work spot. Pictures: `target/figures/races.html#pass5`.
+
+  **Sixth pass (2026-12-10), after the user's look:** "many hair styles look odd because there is no hair behind the ears";
+  "Beards grow on the face and they hang down from the face, beards don't stick to the neck"; the cloak without the hood
+  has "strange creases near the back of the neck"; "mining and chopping should get an animation"; long beards "look somehow
+  wrong": beards as hair with a simple physics simulation, as the cloaks and skirts have. The hairline runs to the ear's root
+  and on behind the ear (the root found on the mesh); beards grow from the face above the jaw's line only and hang from it;
+  long beards, long hair and the ponytail hang on sway chains (no engine change: chains anchored on the head bone, colliders
+  on torso, neck and shoulders); the cloak's nape is draped flat; gathering plays the model's `mine` / `chop` clip by the
+  tool kind (approved engine change, `runtime/gather.rs`). Pictures: `target/figures/races.html#pass6`.
+
+  **What remains.** Half-orc, tiefling and dragonborn wait for the user's meshes. A seated figure's cloak still reaches the
+  floor behind the seat (a chair is no sway collider); the skirt's hem in a stride and the robe's lap as before. The `chop`
+  clip is the sword's slash (the body turns with it): a chop of its own, two-handed at the trunk, would read better.
+
 - [x] The harbour becomes a port town, with a ship to board — `feature/port-town`
 
   **Done (merged into `develop` on 2026-12-10).** The harbour is *Brindle Cove*, a walled port town

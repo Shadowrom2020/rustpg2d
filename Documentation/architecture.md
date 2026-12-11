@@ -1426,7 +1426,35 @@ downsized to `model::TEXTURE_MAX` (1024; 0.36 reduced them to 32 colours), and g
 mipmaps and their clear texels bled (`model_texture`); colour features pick exact shades of them
 (`recolor.rs`: each shade by its brightness relative to the feature's middle shade), so a model
 with features keeps a texture of few colours (the figure kit's); models without textures get a
-palette texel per material.
+palette texel per material. A feature with a **mask** (0.41, `ColorFeature::mask`) works on painted
+textures instead: the mask picture is read where the model loads (`feature_masks`, with the masked
+texels' mean colour), and `texture_for` tints the masked texels by chosen / mean per channel
+(`tint_masked`), blended by the mask. **Builds by bone scaling** (`ModelDef::bone_scales`) are kept
+as one matrix per scaled node (`Core::shape`, `shape_of`: a scale about the joint across the bone,
+in bind space, moved into the bone's own space) that `Core::skin_world` multiplies into the pose's
+world transforms for skinning only: the body's and its pieces' bones (live and CPU), never the
+joints that hands, grips, the back and the hips are read from. `ModelDef::grip` moves the hands'
+grip point (`hand_grip`) along the forearm and toward the palm (`HandBone::palm`).
+**Cloth that swings** (0.41, `ModelDef::sway`, `render/sway.rs`): a piece's bones named `Sway…` are
+chains hanging from a body bone (`sway::rig_of`, kept in `Core::rig`). A pose (`Models::posed`,
+`sway_pose`) carries each chain's points where the body alone would take them, the colliders (rods on
+named body bones, radius in parts of the height) and the chains settled at rest (`sway::settle`: 60 fixed
+steps), so every picture of a pose shows the cloth hanging. Live poses are shared between figures (their
+key has no owner), so the swing is per figure at draw time: `scene3d::figures` asks
+`sway::live_bones(owner, piece, …)` for each part with chains of a figure drawn under an owner
+(`sway::owner`, set by the runtime round the hero and each entity), which steps that figure's own
+points in the world's pixels at a fixed 1/120 s (at most 8 steps a frame; Verlet: carried whole with
+the fastening, feeling only a share of its speeding up and slowing down, damping, gravity, a pull back
+to the built shape without speed, lengths, links between neighbouring chains, collisions without speed)
+and turns the chain's bones onto them. A figure not drawn for 0.5 s, one whose fastening jumped half its
+height (teleport, map change, sitting down), a mirrored one, or time going back starts settled again; a
+turn carries the cloth round but for at most 0.9 rad of lag. Nothing is saved; the `[perf]` span is
+`sway` (about 0.15 ms a frame for some 45 cloaked figures in a debug build, 2026-12-10).
+The starter library's humans use all three (0.41): figures made from supplied base meshes by the kit
+(`scripts/art/kit/meshfigures.py`): a body file of head and hands with a painted texture and a strip of
+plain colours below its picture (so an outfit that shows skin and cloth is one textured primitive: the
+engine gives a model either a texture or a palette), the skin a masked feature, the clothing colour a
+masked feature over its swatch, outfits with the skin under them dropped, one clip file per body.
 **Buildings** (`building.rs`) are props with a `BuildingShape`: `building::build` makes a still
 `Model` (`Model::still`: one joint, no clips; units are tiles, x east, y up, z south, the origin in
 the footprint's middle) from the hitbox, walls, roof planes, door and window quads and chimney

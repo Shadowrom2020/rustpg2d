@@ -278,6 +278,9 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
+  render/sway.rs        cloth that swings (ModelDef::sway): rig_of (the Sway… bone chains of a piece), settle (a
+                        pose's chains at rest, for pictures), live_bones (a figure's own chains stepped at a fixed
+                        step in the world's pixels, by owner: sway::owner round the hero and each entity), Sim::step
   render/scene3d.rs     the world as a 3D scene, the one way the game and the editor's map view draw:
                         live_picture / parts_picture / live_stills draw live poses into pictures (thumbnails, workshops,
                         Models::sheet, bust_image, item icons) and Models::still (sketches);
@@ -523,4 +526,11 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
                         build, apply to the example (repository mode) and to the starter library (opened as a project),
                         then the starter_history example.
+scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: height, ids, cuts, fist, clips by animation, builds as
+                        bone scales; base/ = the meshes), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
+                        meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground), garments.py
+                        (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshsimplify.py
+                        (fewer triangles for the body before it is dressed), headpieces.py (hair,
+                        beards, headwear fitted to the head), meshfigures.py (the driver; build.py --mesh, apply.py --mesh);
+                        crates/engine/examples/figure_sheet.rs = contact sheets of looks with gear (Models::sheet_at)
 ```

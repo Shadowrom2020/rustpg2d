@@ -328,10 +328,11 @@ impl Workspace {
             if let Some(name) = &feature {
                 match d.features.iter_mut().find(|f| f.name == *name) {
                     Some(f) => f.shades.push(color),
-                    None => d.features.push(rustpg_engine::defs::ColorFeature { name: name.clone(), shades: vec![color], colors: Vec::new(), default: None }),
+                    None => d.features.push(rustpg_engine::defs::ColorFeature { name: name.clone(), shades: vec![color], colors: Vec::new(), default: None, mask: String::new() }),
                 }
             }
-            d.features.retain(|f| !f.shades.is_empty());
+            // (A masked feature needs no shades.)
+            d.features.retain(|f| !f.shades.is_empty() || !f.mask.is_empty());
         })?;
         Ok(said)
     }

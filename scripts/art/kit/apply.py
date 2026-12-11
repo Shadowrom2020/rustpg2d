@@ -22,6 +22,7 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
   as they are);
 - with `--no-build`, the kit was built already (`--build-only` builds it and stops: `kit_build` answers when the build is
   taken, at most `RUSTPG_KIT_TIMEOUT` seconds, an hour by default; a reply that breaks off says to run again with `--no-build`);
+- with `--mesh DIR`, only the figures on mesh bodies `build.py --mesh --out DIR` built are applied (`apply_mesh`);
 - with `--library`, the models are also sent to the editor's asset library."""
 import http.client
 import json
@@ -212,8 +213,82 @@ def prune(ed, root):
     print(f"removed {n} kit pieces the build no longer makes ({len(old) - n} still named, kept)")
 
 
+def set_races(ed):
+    """The playable races pointed at their bodies (`kit.RACE_BODIES`) with their builds (`kit.RACE_BUILDS`)."""
+    races = ed.call("list_defs", kind="races")
+    for race, (m, f) in kit.RACE_BODIES.items():
+        if re.search(rf"(?m)^\W*{race}\b", races):
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f], "size": 1.0}})
+    for race, (m, f) in kit.RACE_BUILDS.items():
+        if re.search(rf"(?m)^\W*{race}\b", races):
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.with_builds(m), "bodies_female": kit.with_builds(f)}})
+
+
+def apply_mesh(ed, root, built):
+    """`--mesh DIR`: the figures on mesh bodies `build.py --mesh --out DIR` built, without the rest of the kit: their files into the project,
+    their definitions (the bodies, builds and cast replace the kit's of the same ids), the kit's pieces' `fits` as the kit has them now,
+    and the files and definitions of what they replaced (DIR/gone.json) removed when nothing else names them."""
+    import shutil
+    defs = json.load(open(f"{built}/kit.json"))
+    for f in sorted(os.listdir(f"{built}/models")):
+        shutil.copyfile(f"{built}/models/{f}", f"{root}/models/{f}")
+    # (the pieces first: a figure's definition names them)
+    for d in sorted(defs, key=lambda d: "part" not in d):
+        ed.call("upsert_def", kind="models", **{"def": d})
+    print(f"{len(defs)} definitions of figures on mesh bodies and their pieces")
+    # (the kit's pieces whose fits changed: those that no longer fit the figures on mesh bodies)
+    n = 0
+    for mid, _, d in kit.everything()[0]:
+        if "part" not in d or "_mesh" in d:
+            continue
+        try:
+            have = json.loads(ed.call("get_def", kind="models", id=mid))
+        except (ValueError, SystemExit):
+            continue
+        want = d["part"].get("fits", [])
+        if have.get("part") and have["part"].get("fits", []) != want:
+            have["part"]["fits"] = want
+            ed.call("upsert_def", kind="models", **{"def": have})
+            n += 1
+    print(f"{n} kit pieces fit other figures now")
+    gone = [os.path.basename(f)[:-4] for f in json.load(open(f"{built}/gone.json"))]
+    texts = []
+    for d, _, fs in os.walk(root):
+        if os.sep + "saves" in d or d.endswith(os.sep + "models"):
+            continue
+        texts += [open(os.path.join(d, f), errors="replace").read() for f in fs if f.endswith((".ron", ".rhai", ".json"))]
+    removed = 0
+    for m in gone:
+        if os.path.exists(f"{root}/models/{m}.glb") and not any(d["id"] == m for d in defs):
+            if sum(t.count(f'"{m}"') for t in texts) > 1:
+                print(f"kept {m}: still named")
+                continue
+            try:
+                ed.call("delete_def", kind="models", id=m, force=True)
+            except SystemExit:
+                pass
+            os.remove(f"{root}/models/{m}.glb")
+            removed += 1
+        elif os.path.exists(f"{root}/models/{m}.glb"):
+            os.remove(f"{root}/models/{m}.glb")
+            removed += 1
+    print(f"removed {removed} files of models the mesh bodies replaced")
+    # (a race's bodies may be new ids: the half-orcs')
+    set_races(ed)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if "--mesh" in sys.argv:
+        built = sys.argv[sys.argv.index("--mesh") + 1]
+        args = [a for a in args if a != built]
+        ed = Editor(args[0])
+        root = re.search(r" at (.+?) \(engine build", ed.call("project_info")).group(1).strip()
+        apply_mesh(ed, root, built)
+        if "--library" in sys.argv:
+            defs = json.load(open(f"{built}/kit.json"))
+            print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
+        return
     if not args:
         raise SystemExit(__doc__)
     ed = Editor(args[0])
@@ -303,13 +378,7 @@ def main():
         print(f"removed {len(gone)} item model files no item uses")
     if root:
         prune(ed, root.group(1).strip())
-    races = ed.call("list_defs", kind="races")
-    for race, (m, f) in kit.RACE_BODIES.items():
-        if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f], "size": 1.0}})
-    for race, (m, f) in kit.RACE_BUILDS.items():
-        if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.with_builds(m), "bodies_female": kit.with_builds(f)}})
+    set_races(ed)
     if "--library" in sys.argv:
         print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
 

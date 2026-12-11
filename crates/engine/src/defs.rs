@@ -201,6 +201,14 @@ pub struct ColorFeature {
     /// without colours); None = the art's own shades. For art whose own colours don't suit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<[u8; 3]>,
+    /// A picture of the project laid out like the model's texture (`models/hero_skin.png`), for
+    /// painted textures whose colours aren't a few exact shades: its red channel says how much of
+    /// each texel belongs to the feature (white all of it, black none). The chosen colour then tints
+    /// those texels instead of replacing shades: each is made as much lighter or darker than the
+    /// chosen colour as it was than the masked part's average, so the painted light, shade and
+    /// detail stay (skin tones on a painted body). *Shades* may be empty then. Empty: no mask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mask: String,
 }
 
 impl ColorFeature {
@@ -401,6 +409,125 @@ pub struct ModelDef {
     /// A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
+    /// A build of the body by its bones: each listed bone's flesh made wider or narrower across
+    /// the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build
+    /// is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bone_scales: Vec<BoneScale>,
+    /// Where the hands hold things, in parts of the standing height: how far past the wrist along
+    /// the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the
+    /// palm). None: 0.041 along the forearm, on its line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grip: Option<[f32; 2]>,
+    /// How big what its hands hold is drawn, against the item's own length (items are sized for a
+    /// grown human): less for small folk (a halfling's or a gnome's sword 0.7 of a human's), 1 for
+    /// most. Weapons at the hip and a backpack follow it too.
+    #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
+    pub held_scale: f32,
+    /// Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones
+    /// named `Sway…` hang in chains from a bone of the body and are not posed by the clip but swing
+    /// each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body
+    /// by its colliders. These are its numbers. None: such bones stay where they were built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sway: Option<Sway>,
+}
+
+/// How a model's sway chains swing ([`ModelDef::sway`]). The chains are found in the model file by
+/// their bones' names: every bone whose name starts with `Sway` belongs to one; a chain hangs from
+/// the first such bone whose parent is a bone of the body (the fastening, which moves with the
+/// body) down through its children. Chains side by side are joined in the order of their names.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Sway {
+    /// How strongly the cloth keeps the shape it was built in, against the body's own turning
+    /// (0: it hangs limp from its fastening; 1: stiff as a board). A cloak about 0.1, a skirt 0.2.
+    #[serde(default = "sway_stiffness")]
+    pub stiffness: f32,
+    /// How much of its swing it loses each second (0: it swings on and on; 1: it stops at once).
+    #[serde(default = "sway_damping")]
+    pub damping: f32,
+    /// How strongly gravity pulls it (1: as hard as a falling stone; less: lighter, floating
+    /// cloth).
+    #[serde(default = "one_f32")]
+    pub gravity: f32,
+    /// How far it keeps off the body's colliders and the ground: its thickness, in parts of the
+    /// standing height (0.01 is about 2 cm on a person).
+    #[serde(default = "sway_radius")]
+    pub radius: f32,
+    /// How firmly chains side by side keep their distance (0: each swings on its own and the cloth
+    /// between them may stretch; 1: they stay as far apart as they were built).
+    #[serde(default = "sway_across")]
+    pub across: f32,
+    /// The chains go all round (a skirt): the last one is joined to the first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
+    /// What it can't go through: round shapes along bones of the body (the thighs, the shins, the
+    /// arms, the torso). The ground is always one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colliders: Vec<SwayCollider>,
+}
+
+impl Default for Sway {
+    fn default() -> Self {
+        Sway { stiffness: sway_stiffness(), damping: sway_damping(), gravity: 1.0, radius: sway_radius(), across: sway_across(), closed: false, colliders: Vec::new() }
+    }
+}
+
+fn sway_stiffness() -> f32 {
+    0.1
+}
+fn sway_damping() -> f32 {
+    0.9
+}
+fn sway_radius() -> f32 {
+    0.01
+}
+fn sway_across() -> f32 {
+    0.5
+}
+
+/// A collider of the body that swaying cloth keeps out of ([`Sway::colliders`]): a rounded rod
+/// along a bone, from its joint to the next.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SwayCollider {
+    /// The bone of the body it lies along (`LeftUpLeg`, `Spine01`; upper or lower case alike).
+    pub bone: String,
+    /// The bone where it ends (its joint); empty: the bone's first child (a thigh's ends at the
+    /// knee).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub to: String,
+    /// How thick it is round the bone's line, in parts of the standing height (a thigh about
+    /// 0.05).
+    #[serde(default = "collider_radius")]
+    pub radius: f32,
+}
+
+fn collider_radius() -> f32 {
+    0.05
+}
+
+/// How a build widens one bone ([`ModelDef::bone_scales`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct BoneScale {
+    /// The bone's name in the model's skeleton (`Spine01`, `LeftArm`; upper or lower case alike).
+    pub bone: String,
+    /// Times the width across the bone: sideways at rest (for a bone that runs sideways, an arm,
+    /// up and down). 1 = as built.
+    #[serde(default = "one_f32")]
+    pub width: f32,
+    /// Times the depth across the bone: front to back at rest. 1 = as built.
+    #[serde(default = "one_f32")]
+    pub depth: f32,
+}
+
+fn one_f32() -> f32 {
+    1.0
+}
+
+fn is_one_f32(v: &f32) -> bool {
+    *v == 1.0
 }
 
 /// What makes a model a piece ([`ModelDef::part`]): its bones are the body's (matched by name),
@@ -510,7 +637,7 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new() }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, held_scale: 1.0, sway: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.
@@ -3803,5 +3930,23 @@ mod crop_tests {
         assert!(!p.plot);
         let st: crate::state::EntityState = ron::from_str(r#"(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
         assert_eq!(st.planted.unwrap().bonus, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod held_scale_tests {
+    use super::*;
+
+    #[test]
+    fn held_scale_is_one_unless_said() {
+        // A model without the field holds things at their own size, and says nothing of it when written.
+        let m: ModelDef = ron::from_str(r#"(id: "hero", file: "models/hero.glb")"#).unwrap();
+        assert_eq!(m.held_scale, 1.0);
+        assert!(!ron::to_string(&m).unwrap().contains("held_scale"));
+        assert_eq!(ModelDef::new("hero", "models/hero.glb").held_scale, 1.0);
+        // A small body's hands hold smaller things.
+        let h: ModelDef = ron::from_str(r#"(id: "halfling", file: "models/halfling_m.glb", held_scale: 0.72)"#).unwrap();
+        assert_eq!(h.held_scale, 0.72);
+        assert!(ron::to_string(&h).unwrap().contains("held_scale:0.72"));
     }
 }

@@ -474,6 +474,12 @@ impl Model {
     /// is worn on, through `bind` ([`Model::bind_to`]).
     pub fn skin_on(&self, world: &[Mat4], bind: &[Option<usize>], out: &mut Vec<(Vec3, Vec3)>) {
         let mats: Vec<Mat4> = bind.iter().zip(&self.inverse_bind).map(|(b, ib)| b.and_then(|n| world.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
+        self.skin_mats(&mats, out);
+    }
+
+    /// The deformed mesh for one skinning matrix per joint (`mats`: a joint's world transform times
+    /// its inverse bind matrix).
+    pub fn skin_mats(&self, mats: &[Mat4], out: &mut Vec<(Vec3, Vec3)>) {
         out.clear();
         out.extend(self.vertices.iter().map(|v| {
             let mut m = Mat4::ZERO;

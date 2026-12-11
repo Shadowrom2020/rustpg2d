@@ -210,6 +210,8 @@ struct FigureReq {
     flash: bool,
     lay: Lay,
     seq: u32,
+    /// Who it is ([`super::sway::owner`]): its cloth swings on from frame to frame.
+    owner: Option<u64>,
 }
 
 impl Capture {
@@ -381,7 +383,7 @@ pub fn figure(live: &Rc<model::Live>, feet: Vec2, size: f32, flip: bool, tint: C
     let feet = to_screen(feet);
     with_capture(|c| {
         let seq = c.seq();
-        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq });
+        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq, owner: super::sway::current_owner() });
     });
 }
 
@@ -2091,6 +2093,9 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
     // By mesh, texture and how it is drawn (0 solid, 1 see-through, 2 the hit flash).
     let mut lists: Vec<FigureList> = Vec::new();
     let mut at: HashMap<(model::FigureMesh, usize, u8), usize> = HashMap::new();
+    // (Cloth that sways: each owner's chains stepped on to this frame; those not drawn for a while forgotten.)
+    let now = gfx::time::shader_time();
+    super::sway::forget_old(now);
     for f in &cap.figures {
         let l = &f.live;
         let mirror = if f.flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
@@ -2129,8 +2134,27 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         for p in &l.parts {
             let Some((mesh, triangles)) = st.figure_mesh(&assets.models, &p.mesh) else { continue };
             let base = (bones.len() / 3) as f32;
-            for b in &p.bones {
-                push_bone(&mut bones, b);
+            let swung = match (&p.sway, f.owner) {
+                (Some(sway), Some(owner)) => {
+                    let _t = crate::perf::span("sway");
+                    super::sway::live_bones(owner, mesh_key(&p.mesh), sway, m, lift, now)
+                }
+                _ => Vec::new(),
+            };
+            if swung.is_empty() {
+                for b in &p.bones {
+                    push_bone(&mut bones, b);
+                }
+            } else {
+                let mut own = p.bones.clone();
+                for (k, b) in swung {
+                    if let Some(x) = own.get_mut(k) {
+                        *x = b;
+                    }
+                }
+                for b in &own {
+                    push_bone(&mut bones, b);
+                }
             }
             stats.triangles += triangles;
             let inst = Instance { model: cols(m), tint: rgba(f.tint), extra: [l.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, cut, (class == 2) as u8 as f32, 0.0] };
@@ -2159,6 +2183,21 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         }
     }
     Figures { bones, flashes, boxes }
+}
+
+/// A number for a figure's mesh (which piece's chains are whose: [`super::sway::live_bones`]).
+fn mesh_key(m: &model::FigureMesh) -> u64 {
+    let mut h = Fnv::new();
+    let (k, id) = match m {
+        model::FigureMesh::Model(id) => (1, id),
+        model::FigureMesh::Rest(id) => (2, id),
+        model::FigureMesh::Item(id) => (3, id),
+    };
+    h.words(&[k]);
+    for b in id.bytes() {
+        h.words(&[b as u64]);
+    }
+    h.0
 }
 
 /// Draws live figure `live` through the scene's pass into a picture laid over `dest` (the
@@ -3373,7 +3412,7 @@ mod tests {
                 drawn.iter().sum::<f32>() / drawn.len() as f32
             };
             let upright = up(&live.parts);
-            let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones: p.bones.iter().map(|b| m * *b).collect() }).collect();
+            let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones: p.bones.iter().map(|b| m * *b).collect(), sway: None }).collect();
             let flat = up(&squashed);
             assert!(flat > 0.5 && flat > upright + 0.2, "the squashed figure's normals: {flat:.2} up on average (standing: {upright:.2})");
         });

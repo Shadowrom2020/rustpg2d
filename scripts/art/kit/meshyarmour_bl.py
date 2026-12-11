@@ -1,5 +1,6 @@
 """Blender (meshyarmour.py's step): a textured mesh welded and collapsed to a number of triangles, symmetric in X, its texture
-coordinates kept. `blender -b --factory-startup --disable-autoexec -P meshyarmour_bl.py -- IN.glb OUT.glb TRIS`.
+coordinates kept. `blender -b --factory-startup --disable-autoexec -P meshyarmour_bl.py -- IN.glb OUT.glb TRIS [free]` (`free`: not symmetric, for one
+gauntlet).
 
 Welding first matters: a Meshy file is split at every texture seam, and collapsing it unwelded tears thousands of cracks."""
 import sys
@@ -20,7 +21,7 @@ n0 = len(o.data.polygons)
 m = o.modifiers.new("d", "DECIMATE")
 m.decimate_type = "COLLAPSE"
 m.ratio = min(1.0, int(a[2]) / n0)
-m.use_symmetry = True
+m.use_symmetry = len(a) < 4 or a[3] != "free"
 m.symmetry_axis = "X"
 m.use_collapse_triangulate = True
 bpy.ops.object.modifier_apply(modifier="d")

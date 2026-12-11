@@ -2411,12 +2411,14 @@ def cloak_pieces(body, female):
     knee = b.joint("LeftLeg")[1]
     hem = knee + (b.joint("LeftFoot")[1] - knee) * .45
     cl, dark = F.rgb(F.CLOAK), tuple(int(c * .7) for c in F.rgb(F.CLOAK))
-    # (it hangs over the clothes, not the skin: the torsos of the roomy outfits and the plate, without their sleeves, are what it is fitted round)
+    # (it hangs over the clothes, not the skin: the torsos of the roomy outfits, the tabard and the plate, without their sleeves, are what it
+    # is fitted round)
     import meshfigures as MF
     sx = abs(b.joint("LeftArm")[0]) * 1.05
     arm_y = b.joint("LeftArm")[1] - .1 * H
     around, cape_around, dressed_all = [], [], []
-    for st in ("clothes", "leather_armor", "plate_armor"):
+    # (the tabard too: its panel hangs off the back, and came through the cloak behind a half-orc)
+    for st in ("clothes", "leather_armor", "plate_armor", "tabard"):
         Q = dressed_points(body, female, st)
         if st == "plate_armor":
             dressed_all.append(Q)

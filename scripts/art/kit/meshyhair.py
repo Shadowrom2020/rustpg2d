@@ -453,6 +453,12 @@ def texture(name, d):
         out = np.where(hair[..., None], np.array(DEFAULT)[None, None] / 255 * g[..., None], out)
         mask = hair
         facts["not_hair"] = round(float((ring & cov).sum() / max(cov.sum(), 1)), 4)
+    else:
+        # (the helmet's steel made as light as the plate armour's and as grey, its light and detail kept: Meshy's was nearly black)
+        lum = out @ np.array([.3, .59, .11])
+        k = STEEL / 255 / max(np.median(lum[cov]), 1e-3)
+        out = np.clip(lum[..., None] * k + (out - lum[..., None]) * .5 * k, 0, 1)
+        facts["steel_lifted"] = round(float(k), 3)
     img = grow(out, cov)
     img.resize((TEX, TEX), Image.LANCZOS).save(f"{d}/tex.jpg", quality=88)
     if mask is not None:
@@ -817,38 +823,6 @@ def ears_free(Q, T, o, gap):
     return Q
 
 
-def helmet_room(Q, o, gap, bands=24, pct=95):
-    """A helmet widened as a whole so it clears the head, the ears (and on bearded heads the face) by `gap`: round the head's upright
-    axis by a factor per height (the most its band needs, smoothed down the bands), then raised as far as the crown needs; its shape stays
-    a helmet's (pushing each point out alone crumpled its cheek plates)."""
-    H = o.H
-    S, SN = o.S, o.SN
-    k, d = nearest(Q, S)
-    sd = ((Q - S[k]) * SN[k]).sum(1)
-    need = np.clip(gap(Q) - sd, 0, None) * (d < .05 * H)
-    x, z = Q[:, 0], Q[:, 2] - o.cz
-    r = np.maximum(np.hypot(x, z), .02 * H)
-    horiz = np.abs(SN[k, 1]) < .7
-    f = 1 + need / r
-    y0, y1 = Q[:, 1].min(), Q[:, 1].max()
-    yb = np.clip(((Q[:, 1] - y0) / (y1 - y0) * bands).astype(int), 0, bands - 1)
-    fb = np.ones(bands)
-    for i in range(bands):
-        m = (yb == i) & horiz
-        if m.sum() > 5:
-            fb[i] = np.percentile(f[m], pct)
-    for _ in range(3):
-        fb[1:-1] = np.maximum(fb[1:-1], (fb[:-2] + 2 * fb[1:-1] + fb[2:]) / 4)
-    yc = y0 + (np.arange(bands) + .5) / bands * (y1 - y0)
-    fv = np.interp(Q[:, 1], yc, fb)
-    Q = np.c_[x * fv, Q[:, 1], o.cz + z * fv]
-    k, d = nearest(Q, o.S)
-    sd = ((Q - o.S[k]) * o.SN[k]).sum(1)
-    up = (o.SN[k, 1] > .7) & (d < .05 * H)
-    lift = np.percentile(np.clip(gap(Q) - sd, 0, None)[up], 95) if up.sum() > 5 else 0.0
-    return Q + np.c_[np.zeros(len(Q)), np.full(len(Q), lift), np.zeros(len(Q))]
-
-
 def mouth_align(Q, o):
     """A beard's moustache moved to this head's mouth: its top at the middle (just under the nose) to the head's nose base, and the
     beard's mouth (the gap between moustache and lower lip, if it has one) to the head's mouth; eased off toward the cheeks and the chin."""
@@ -951,6 +925,12 @@ def cut_room(P, T, UV, J, W, pts, room):
     f = np.full(len(P), np.inf)
     for s0 in range(0, len(P), 2048):
         f[s0:s0 + 2048] = np.sqrt(((P[s0:s0 + 2048, None, :] - pts[None]) ** 2).sum(-1).min(1)) - room
+    return cut_field(P, T, UV, J, W, f)
+
+
+def cut_field(P, T, UV, J, W, f):
+    """The piece cut where the field `f` (a value per point) is 0: triangles across the line split there (place and texture interpolated,
+    the nearer end's weights), what is below 0 goes."""
     P, UV, J, W = list(P), list(UV), list(J), list(W)
     cache, Tn = {}, []
 
@@ -1106,12 +1086,9 @@ HANG_MARGIN = .012        # hanging hair over the dressed back
 HANG_THICK = .008         # and its back at most this far behind it
 BEARD_MARGIN = .008       # a beard over the dressed chest
 THROAT = .016             # a beard off the throat
-HELMET_GAP = .012         # a helmet over the head and the ears
-BEARD_ROOM = .02          # and over a face that may wear a beard (heads offered beards)
 EAR_DROP = .073           # a human's ears below the crown (a dragonborn's head has none: its cranium is measured there)
 HORN_SKIN = .006          # the head's surface this near a horn's points is the horn's
 HORN_ROOT = .012          # a horn's root: its points this near the head's surface (the hair is cut round them)
-CAP_UP = .012             # a dragonborn's cap: the helmet above the brow, this far over its ears' height
 
 
 _HUMAN = []
@@ -1139,28 +1116,419 @@ def to_cranium(Q, a, b):
     return np.c_[Q[:, 0] * k, tb + (Q[:, 1] - ta) * k, zb + (Q[:, 2] - za) * k]
 
 
-def fit_piece(o, work, name):
-    """Piece `name` on head `o`: (P, N, T, UV, J, W, bones, facts)."""
-    s = SOURCES[name]
+# ---------------------------------------------------------------- the helmet: steel, fitted rigidly
+
+HELMET_GAP = .006         # the helmet's inside over the skull (parts of `Ours.H`)
+EAR_ROOM = .003           # over the ears it covers
+BEARD_GAP = .002          # over the beards fitted to this head (their cheeks)
+TUSK_GAP = .004           # over a half-orc's tusks
+HELMET_AXES = (.95, 1.05)  # its width and its depth each scaled within these of its height's scale: a helmet made for this head
+HELMET_RISE = (-.01, .04)  # how much higher or lower than the registration it may sit (parts of `Ours.H`)
+HELMET_BACK = (-.02, .01)  # and how much further back or forward
+MOVE_COST = 1.0           # a move of the helmet off the registration's place weighs as much as this times its share of `H` in size
+EARS_COVERED = 1.04       # the ears go under the helmet when that makes it at most this much larger; else they come through holes
+HOLE_ROOM = .003          # a hole's edge beyond what comes through it (horns, pointed ears)
+RIM_TUBE = .0032          # the raised rim round a hole: its tube's radius
+NASAL_GAP = .004          # the nasal over the nose
+NASAL_TURN = 25           # the most the nasal is turned out about its root (degrees); what it still can't clear is cut off
+DRAGON_CROWN = .85       # the share of a dragonborn's crown its cap covers (its long skull goes on behind it)
+DRAGON_GUARD = .02        # and its neck guard: the helmet below the band this far behind a human's head's middle
+CAP_UP = .012             # a dragonborn's cap: the helmet above the brow, this far over a human's ears' height
+STEEL = 100               # the helmet's median steel in its texture (0..255): the plate armour's (`meshyarmour`), one suit
+
+
+def similarity(X, Y):
+    """The similarity (s, R, t) that moves the points X best onto Y (Umeyama): Y ~ s R X + t."""
+    mx, my = X.mean(0), Y.mean(0)
+    Xc, Yc = X - mx, Y - my
+    U, S, Vt = np.linalg.svd(Yc.T @ Xc / len(X))
+    D = np.eye(3)
+    D[2, 2] = np.sign(np.linalg.det(U @ Vt))
+    R = U @ D @ Vt
+    s = (S * np.diag(D)).sum() / (Xc ** 2).sum(1).mean()
+    return s, R, my - s * R @ mx
+
+
+def register(m, o, rounds=30):
+    """The mannequin's head placed on head `o` by a similarity only (turned, moved, scaled alike every way): `Fit`'s from the marks, then
+    ICP on what carries a helmet, the cranium and the brow above the nose's base, without the ears. (s, R, t, median distance)."""
+    f = Fit(m, o)
+    src = m.S[f.keep_m]
+    src = src[thin(len(src), 5000)]
+    src = src[src[:, 1] > m.nose[1] - .01 * m.H]
+    tgt = o.S[f.keep_o]
+    tgt = tgt[tgt[:, 1] > o.nose[1] - .01 * o.H]
+    s, R, t = f.s0, np.eye(3), f.b - f.s0 * f.c
+    for _ in range(rounds):
+        k, d = nearest((src @ R.T) * s + t, tgt)
+        ok = d < np.median(d) * 2.5 + 1e-4
+        s, R, t = similarity(src[ok], tgt[k[ok]])
+    _, d = nearest((src @ R.T) * s + t, tgt)
+    return s, R, t, float(np.median(d))
+
+
+GRID = (72, 40)           # directions round a head's middle: azimuth, elevation
+
+
+def radial(X, c):
+    """Points `X` seen from `c`: (distance, azimuth bin, elevation bin) on `GRID`."""
+    d = X - c
+    r = np.linalg.norm(d, axis=1)
+    az = np.arctan2(d[:, 0], d[:, 2])
+    el = np.arcsin(np.clip(d[:, 1] / np.maximum(r, 1e-9), -1, 1))
+    ia = ((az + np.pi) / (2 * np.pi) * GRID[0]).astype(int) % GRID[0]
+    ie = np.clip(((el + np.pi / 2) / np.pi * GRID[1]).astype(int), 0, GRID[1] - 1)
+    return r, ia, ie
+
+
+def shell(Q, T, c):
+    """The helmet's inside and outside seen from `c`: its nearest and furthest radius in each direction it covers (inf, -inf elsewhere)."""
+    S, _ = samples(Q, T, 2)
+    r, ia, ie = radial(np.r_[S, Q], c)
+    lo, hi = np.full(GRID, np.inf), np.full(GRID, -np.inf)
+    np.minimum.at(lo, (ia, ie), r)
+    np.maximum.at(hi, (ia, ie), r)
+    return lo, hi
+
+
+def pitched(Q, c, deg):
+    """`Q` turned `deg` degrees about the x axis through `c` (positive: its front down)."""
+    a = np.radians(deg)
+    d = Q - c
+    return c + np.c_[d[:, 0], d[:, 1] * np.cos(a) - d[:, 2] * np.sin(a), d[:, 2] * np.cos(a) + d[:, 1] * np.sin(a)]
+
+
+def helmet_room(Q, T, c, pts, gaps, crown, H, axes=HELMET_AXES, rise=HELMET_RISE, back=HELMET_BACK, pitches=(0,), cover=.98):
+    """The helmet that clears what is under it: `Q` turned forward by one of `pitches`, scaled about `c` (its height by s, its width by
+    s x, its depth by s z, x and z within `axes`), raised within `rise` and moved back within `back`, so that 99.5 % of the points `pts`
+    it covers clear its inside by `gaps` (each point's) and it still covers `cover` of the head's `crown` (raised off the head, it
+    would cover less to clear). Of those the smallest, a move costing as much as `MOVE_COST` times its share of `H` in size (a helmet
+    sits where the registration put it unless it must not). Nothing is bent: the shape stays the helmet's. (points, facts)."""
+    k = thin(len(pts), 8000)
+    pts, gaps = pts[k], gaps[k]
+    crown = crown[thin(len(crown), 3000)]
+    best = None
+    for deg in pitches:
+        Qp = pitched(Q, c, deg)
+        lo, _ = shell(Qp, T, c)
+
+        def clear(s, ax, az, dy, dz):
+            sc = np.array([s * ax, s, s * az])
+            r, ia, ie = radial((pts - c - [0, dy, dz]) / sc + c, c)
+            lim = lo[ia, ie]
+            cov = np.isfinite(lim)
+            if cov.any() and np.percentile((r + gaps / s - lim)[cov], 99.5) > 0:
+                return False
+            r, ia, ie = radial((crown - c - [0, dy, dz]) / sc + c, c)
+            return (np.isfinite(lo[ia, ie]) & (r < lo[ia, ie])).mean() >= cover
+        for dy in np.arange(rise[0], rise[1] + 1e-9, .01) * H:
+            for dz in np.arange(back[0], back[1] + 1e-9, .01) * H:
+                for ax in np.linspace(*axes, 5):
+                    for az in np.linspace(*axes, 5):
+                        a, b = .7, 1.8
+                        if not clear(b, ax, az, dy, dz):
+                            continue
+                        for _ in range(10):
+                            mid = (a + b) / 2
+                            a, b = (a, mid) if clear(mid, ax, az, dy, dz) else (mid, b)
+                        cost = b * (ax * az) ** (1 / 3) + MOVE_COST * (abs(dy) + abs(dz) + abs(np.radians(deg)) * .05) / H * H
+                        if best is None or cost < best[0]:
+                            best = (cost, b, ax, az, dy, dz, deg)
+    if best is None:
+        return Q, dict(scale=None)
+    _, s, ax, az, dy, dz, deg = best
+    sc = np.array([s * ax, s, s * az])
+    return c + (pitched(Q, c, deg) - c) * sc + [0, dy, dz], dict(scale=round(float(s), 3), width=round(float(ax), 3), depth=round(float(az), 3),
+                                                                   rise=round(float(dy / H), 4), back=round(float(dz / H), 4), pitch=deg)
+
+
+def nose_of(o):
+    """The head's sample points that are the nose and the bridge above it: the nasal's to clear, not the helmet's as a whole."""
+    return (np.abs(o.S[:, 0]) < .03 * o.H) & (o.S[:, 2] > o.nose[2] - .045 * o.H) & (o.S[:, 1] < o.nose[1] + .05 * o.H)
+
+
+def nasal_clear(Q, T, UV, J, W, o):
+    """The nasal (the bar down the middle in front of the face) turned out about its root until it clears the nose by `NASAL_GAP`, at most
+    `NASAL_TURN` degrees, and cut off where it still doesn't: (Q, T, UV, J, W, facts). The bar turns as a whole; only its root bends."""
+    H = o.H
+    bar = (np.abs(Q[:, 0]) < .022 * H) & (Q[:, 2] > o.cz + .05 * H) & (Q[:, 1] < o.nose[1] + .045 * H) & (Q[:, 1] > o.nose[1] - .06 * H)
+    if bar.sum() < 6:
+        return Q, T, UV, J, W, dict(nasal_turn=None)
+    yh = Q[bar, 1].max()
+    zh = np.median(Q[bar & (Q[:, 1] > yh - .006 * H), 2])
+    nose = o.S[nose_of(o)]
+    w = np.clip((yh - Q[:, 1]) / (.008 * H), 0, 1) * bar
+
+    def turned(deg):
+        a = np.radians(deg) * w
+        dy, dz = Q[:, 1] - yh, Q[:, 2] - zh
+        out = Q.copy()
+        out[:, 1] = yh + dy * np.cos(a) + dz * np.sin(a)
+        out[:, 2] = zh + dz * np.cos(a) - dy * np.sin(a)
+        return out
+
+    def short(X):
+        """Per bar point: how far it is short of clearing the nose behind it (> 0: too near)."""
+        need = np.full(len(X), -np.inf)
+        for i in np.where(bar)[0]:
+            near = (np.abs(nose[:, 0] - X[i, 0]) < .012 * H) & (np.abs(nose[:, 1] - X[i, 1]) < .006 * H)
+            if near.any():
+                need[i] = nose[near, 2].max() + NASAL_GAP * H - X[i, 2]
+        return need
+    deg = 0
+    while deg < NASAL_TURN and short(turned(deg)).max() > 0:
+        deg += 1
+    Q = turned(deg)
+    need = short(Q)
+    cut = None
+    if need.max() > 0:
+        # (the bar below the highest point that still can't clear goes)
+        cut = Q[need > 0, 1].max() + .004 * H
+        f = np.where(bar & (w > 0), Q[:, 1] - cut, 1.0)
+        Q, T, UV, J, W = cut_field(Q, T, UV, J, W, f)
+    return Q, T, UV, J, W, dict(nasal_turn=deg, nasal_cut=None if cut is None else round(float((yh - cut) / H), 4))
+
+
+def centreline(pts, base, n=16):
+    """A thing's middle line from its root (its points nearest `base`, the head's surface) to its tip: (the slices' middles, their radii)."""
+    _, d = nearest(pts, base)
+    root = pts[d <= np.percentile(d, 10)].mean(0)
+    t = np.linalg.norm(pts - root, axis=1)
+    ed = np.linspace(0, t.max() + 1e-9, n + 1)
+    C, R = [], []
+    for i in range(n):
+        m = (t >= ed[i]) & (t < ed[i + 1])
+        if m.sum() >= 3:
+            C.append(pts[m].mean(0))
+            R.append(np.percentile(np.linalg.norm(pts[m] - C[-1], axis=1), 90))
+    return np.array(C), np.array(R)
+
+
+def crossing(Q, T, c, pts, base):
+    """Where a thing (a horn, a pointed ear: `pts`, rooted on `base`) comes out of the helmet: the stretch of its middle line within the steel
+    round where it crosses the steel's middle (a horn sweeping back close over the head runs in it a while), and its thickness there.
+    (stretch, radius) or None (it never comes out)."""
+    lo, hi = shell(Q, T, c)
+    C, R = centreline(pts, base)
+    if len(C) < 2:
+        return None
+    r, ia, ie = radial(C, c)
+    cov = np.isfinite(lo[ia, ie])
+    side = np.where(cov, r - (lo[ia, ie] + hi[ia, ie]) / 2, np.nan)
+    half = np.where(cov, (hi[ia, ie] - lo[ia, ie]) / 2, 0)
+    for i in range(len(C) - 1):
+        if cov[i] and cov[i + 1] and side[i] <= 0 < side[i + 1]:
+            f = -side[i] / (side[i + 1] - side[i])
+            X = C[i] + f * (C[i + 1] - C[i])
+            rr = R[i] + f * (R[i + 1] - R[i])
+            # (the stretch: from the crossing back and on while the line is within the steel's thickness and its own radius of it)
+            j0 = i
+            while j0 > 0 and cov[j0 - 1] and abs(side[j0 - 1]) < half[j0 - 1] + R[j0 - 1]:
+                j0 -= 1
+            j1 = i + 1
+            while j1 < len(C) - 1 and cov[j1 + 1] and abs(side[j1 + 1]) < half[j1 + 1] + R[j1 + 1]:
+                j1 += 1
+            line = np.r_[C[j0:i + 1], X[None], C[i + 1:j1 + 1]]
+            return line, rr
+    return None
+
+
+def to_line(X, L):
+    """Each point's distance to the polyline `L`."""
+    if len(L) == 1:
+        return np.linalg.norm(X - L[0], axis=1)
+    d = np.full(len(X), np.inf)
+    for a, b in zip(L[:-1], L[1:]):
+        ab = b - a
+        t = np.clip(((X - a) @ ab) / max(ab @ ab, 1e-12), 0, 1)
+        d = np.minimum(d, np.linalg.norm(X - (a + t[:, None] * ab), axis=1))
+    return d
+
+
+def rim_loops(Q, T, near):
+    """The open edges' loops among the points `near` (a hole's edge): lists of point indices in order (texture seams welded)."""
+    tw = mb.weld(Q, 1e-6)
+    Tw = tw[T]
+    e = np.sort(np.r_[Tw[:, [0, 1]], Tw[:, [1, 2]], Tw[:, [2, 0]]], 1)
+    u, n = np.unique(e, axis=0, return_counts=True)
+    adj = {}
+    for a, b in u[n == 1]:
+        if near[a] and near[b]:
+            adj.setdefault(a, []).append(b)
+            adj.setdefault(b, []).append(a)
+    loops, seen = [], set()
+    for s0 in adj:
+        if s0 in seen:
+            continue
+        loop, prev, cur = [s0], None, s0
+        seen.add(s0)
+        while True:
+            nxt = [v for v in adj[cur] if v != prev and v not in seen]
+            if not nxt:
+                break
+            prev, cur = cur, nxt[0]
+            loop.append(cur)
+            seen.add(cur)
+        if len(loop) >= 6:
+            loops.append(loop)
+    return loops
+
+
+def rim(Q, loop, c, r, m=6):
+    """A tube of radius `r` along a closed loop of points `Q[loop]`, standing a little out from the steel: (points, normals, triangles)."""
+    L = Q[loop]
+    n = len(L)
+    P, N = [], []
+    for i in range(n):
+        tng = mb.unit(L[(i + 1) % n] - L[i - 1])
+        out = mb.unit(L[i] - c)
+        out = mb.unit(out - tng * (out @ tng))
+        side = np.cross(tng, out)
+        for j in range(m):
+            a = 2 * np.pi * j / m
+            d = np.cos(a) * out + np.sin(a) * side
+            P.append(L[i] + out * r * .5 + d * r)
+            N.append(d)
+    Tt = []
+    for i in range(n):
+        for j in range(m):
+            a, b, c_, d = i * m + j, ((i + 1) % n) * m + j, ((i + 1) % n) * m + (j + 1) % m, i * m + (j + 1) % m
+            Tt += [[a, b, c_], [a, c_, d]]
+    Tt = np.array(Tt)
+    # (wound to face out of the tube)
+    A, B_, C_ = np.array(P)[Tt[:, 0]], np.array(P)[Tt[:, 1]], np.array(P)[Tt[:, 2]]
+    if (np.cross(B_ - A, C_ - A) * np.array(N)[Tt[:, 0]]).sum() < 0:
+        Tt = Tt[:, ::-1]
+    return np.array(P), np.array(N), Tt
+
+
+def holes(Q, T, UV, J, W, c, things, H):
+    """Clean holes where `things` ((points, the surface they grow from): a horn, a pointed ear) come out of the steel (`crossing`): cut
+    round the stretch of the thing in the steel by its thickness (round where it comes straight out, oval where it leaves at a slant),
+    each edged with a raised rim (a tube `RIM_TUBE` thick along the cut, in the steel's colour there). What of a thing is under the steel
+    before it stays hidden. (Q, T, UV, J, W, rims: [(points, normals, triangles, uv)], the holes' widths)."""
+    rims, facts = [], []
+    for pts, base in things:
+        x = crossing(Q, T, c, pts, base)
+        if x is None:
+            facts.append(None)
+            continue
+        line, rr = x
+        radius = rr + HOLE_ROOM * H
+        Q, T, UV, J, W = cut_field(Q, T, UV, J, W, to_line(Q, line) - radius)
+        near = to_line(Q, line) < radius * 1.02
+        for loop in rim_loops(Q, T, near):
+            P_, N_, T_ = rim(Q, loop, c, RIM_TUBE * H)
+            kk, _ = nearest(P_, Q)
+            rims.append((P_, N_, T_, UV[kk]))
+        facts.append(round(float(2 * radius / H), 4))
+    return Q, T, UV, J, W, rims, facts
+
+
+def beard_points(o, out):
+    """The beards fitted to head `o` (their files in `out`, else the starter library's): what the helmet's cheek plates go over."""
+    pts = []
+    for st in ("short", "long"):
+        if source_for(o.bid, "beard", st) is None or (o.female and not o.spec.get("beards")) or o.dragon:
+            continue
+        rel = f"models/{piece_name(o.bid, 'beard', st)}.glb"
+        path = f"{out}/{rel}" if out and os.path.exists(f"{out}/{rel}") else None
+        if path is None:
+            try:
+                path = source_of(rel)
+            except SystemExit:
+                continue
+        g = mb.Glb(path)
+        pts += [g.acc(pr["attributes"]["POSITION"]) for m in g.j["meshes"] for pr in m["primitives"]]
+    return np.vstack(pts) if pts else np.zeros((0, 3))
+
+
+def fit_helmet(o, work, name, out=None):
+    """The helmet on head `o`, as steel is: placed, turned and scaled (each axis within a few percent) to clear the skull, the ears it
+    covers and the beards; never bent. The nasal turned out about its root to clear the nose; horns, and pointed ears it would have to
+    grow too much to cover, come through round holes with a raised rim; a dragonborn wears its dome and brow band as a cap.
+    (P, N, T, UV, J, W, bones, chains, facts)."""
+    H = o.H
     m = Manq(work, name)
     low = np.load(f"{work}/src/{name}/b_low.npz")
     P, T, UV = low["P"] - m.shift, low["T"], low["UV"]
-    # (a dragonborn's head has no face to register on: its helmet is the human man's, carried over by the cranium, `to_cranium`)
-    f = Fit(m, o if not o.dragon else human())
-    f.icp()
-    if s["slot"] != "headwear":
-        # (a helmet is steel: the affine fit only, then widened as a whole, `helmet_room`)
-        f.nonrigid()
-    Q = f.apply(P)
+    on = o if not o.dragon else human()
+    s, R, t, err = register(m, on)
+    Q = (P @ R.T) * s + t
+    facts = dict(error=round(float(err / on.H * on.spec["stand"]), 4), registered=round(float(s), 4))
+    J0 = np.zeros((len(Q), 4), int)
+    W0 = np.zeros((len(Q), 4))
     if o.dragon:
-        # (a cap above the eyes: the cheek plates and the nose guard would close round the snout; cut where a human's ears begin)
-        hm = human()
-        keep = (Q[T, 1] > hm.top - (EAR_DROP - CAP_UP) * hm.H).all(1)
-        Q, T, UV = compact(Q, T[keep], UV)
+        # (an open helm: the dome, the brow band and the neck guard behind the ears; the cheek plates and the nasal would close round
+        # the snout)
+        hm = on
+        back = hm.cz - DRAGON_GUARD * hm.H
+        Q, T, UV, _, _ = cut_field(Q, T, UV, J0, W0, np.maximum(Q[:, 1] - (hm.top - (EAR_DROP - CAP_UP) * hm.H), back - Q[:, 2]))
+        Q, T, UV = compact(Q, T, UV)
         Q = to_cranium(Q, hm, o)
+    c = np.array([0, o.top - EAR_DROP * H, o.cz])
+    ear = o.S_ear
+    keep = ~nose_of(o) if not o.dragon else np.ones(len(o.S), bool)
+    pts = [o.S[keep & ~ear]]
+    gaps = [np.full(len(pts[0]), HELMET_GAP * H)]
+    beard = beard_points(o, out)
+    if len(beard):
+        pts.append(beard)
+        gaps.append(np.full(len(beard), BEARD_GAP * H))
+    if o.tusks is not None and len(o.tusks):
+        pts.append(o.tusks)
+        gaps.append(np.full(len(o.tusks), TUSK_GAP * H))
+    Pn, Gn = np.vstack(pts), np.concatenate(gaps)
+    # (the crown: the head above the ears' height, which a helmet covers; a dragonborn's cap may sit tilted on its sloping skull)
+    crown = o.S[(o.S[:, 1] > c[1] + .02 * H) & ~ear & keep]
+    pitches, cover = ((-12, -6, 0, 6, 12), DRAGON_CROWN) if o.dragon else ((0,), .98)
+    Qn, fn = helmet_room(Q, T, c, Pn, Gn, crown, H, pitches=pitches, cover=cover)
+    covered = False
+    if ear.any():
+        Qe, fe = helmet_room(Q, T, c, np.r_[Pn, o.S[ear]], np.r_[Gn, np.full(ear.sum(), EAR_ROOM * H)], crown, H, pitches=pitches, cover=cover)
+        size = lambda f: f["scale"] * (f["width"] * f["depth"]) ** (1 / 3)
+        if fe["scale"] is not None and fn["scale"] is not None and size(fe) <= EARS_COVERED * size(fn):
+            Qn, fn, covered = Qe, fe, True
+    Q = Qn
+    facts.update(fn, ears="covered" if covered or not ear.any() else "through")
+    J = np.zeros((len(Q), 4), int)
+    W = np.zeros((len(Q), 4))
+    if not o.dragon:
+        Q, T, UV, J, W, nf = nasal_clear(Q, T, UV, J, W, o)
+        facts.update(nf)
+    things = []
+    if o.horns is not None and len(o.horns):
+        things += [(o.horns[np.sign(o.horns[:, 0]) == sd], o.S) for sd in (1, -1)]
+    if ear.any() and not covered:
+        things += [(o.S[ear & (np.sign(o.S[:, 0]) == sd)], o.S[~ear]) for sd in (1, -1)]
+    Q, T, UV, J, W, rims, hf = holes(Q, T, UV, J, W, c, [x for x in things if len(x[0]) > 10], H)
+    facts["holes"] = hf
+    Q, T, UV = compact(Q, T, UV)
+    tw = mb.weld(Q, 1e-6)
+    N = mb.vertex_normals(Q, tw[T])[tw]
+    for Pr, Nr, Tr, UVr in rims:
+        T = np.r_[T, Tr + len(Q)]
+        Q, N, UV = np.r_[Q, Pr], np.r_[N, Nr], np.r_[UV, UVr]
+    J, W = __import__("garments").top4(head_rows(o.body, len(o.body.jnames), len(Q)))
+    facts.update(triangles=int(len(T)))
+    return Q, N, T, UV, J, W, [], [], facts
+
+
+def fit_piece(o, work, name, out=None):
+    """Piece `name` on head `o`: (P, N, T, UV, J, W, bones, chains, facts). The helmet is `fit_helmet`'s (`out`: where this head's beards
+    were fitted)."""
+    s = SOURCES[name]
+    if s["slot"] == "headwear":
+        return fit_helmet(o, work, name, out)
+    m = Manq(work, name)
+    low = np.load(f"{work}/src/{name}/b_low.npz")
+    P, T, UV = low["P"] - m.shift, low["T"], low["UV"]
+    f = Fit(m, o)
+    f.icp()
+    f.nonrigid()
+    Q = f.apply(P)
     H = o.H
     facts = dict(error=round(float(f.err / H * o.spec["stand"]), 4))
-    y_root = None
     if s["slot"] == "hair":
         y_root = (o.root[3] if o.root is not None else o.nose[1]) - .01 * H
         Q = cap_fit(Q, T, o, y_root, HAIR_GAP * H)
@@ -1170,7 +1538,7 @@ def fit_piece(o, work, name):
         Q = no_flap(Q, T, o, o.body.joint("neck")[1] + .02 * H, HANG_THICK * H)
         Q = ears_free(Q, T, o, EAR_GAP * H)
         Q = keep_out(Q, T, o, .003 * H, .03 * H, ears=False)
-    elif s["slot"] == "beard":
+    else:
         Q, moved = mouth_align(Q, o)
         facts.update(moved)
         y_root = o.chin[1] - .005 * H
@@ -1178,38 +1546,19 @@ def fit_piece(o, work, name):
         Q = beard_lay(Q, o, o.chin[1], BEARD_MARGIN * H)
         Q = off_neck(Q, T, o, THROAT * H)
         Q = keep_out(Q, T, o, .002 * H, .03 * H, ears=False)
-    else:
-        bearded = (not o.female or o.spec.get("beards")) and not o.dragon
-        face = (o.S[:, 1] < o.nose[1] + .01 * H) & (o.azimuth(o.S) < 100) if bearded else None
-
-        def gap(X):
-            if face is None:
-                return np.full(len(X), HELMET_GAP * H)
-            k, _ = nearest(X, o.S)
-            return np.where(face[k], BEARD_ROOM * H, HELMET_GAP * H)
-        # (a dragonborn's cap widened by one factor: per height, the frills behind its brow widened it into a hat; they come through)
-        Q = helmet_room(Q, o, gap, bands=1, pct=50) if o.dragon else helmet_room(Q, o, gap)
-        Q = keep_out(Q, T, o, lambda X: .6 * gap(X), .04 * H, rounds=2)
     tw = mb.weld(Q, 1e-6)
     N = mb.vertex_normals(Q, tw[T])[tw]
-    if s["slot"] != "headwear":
-        # (lit as a volume: each normal turned halfway toward the way out from the head's middle (below the neck: from the spine's line),
-        # never inward: the folds a warped shell gets would show as dark blotches)
-        nk = o.body.joint("neck")
-        cen = np.array([0, nk[1] + .1 * H, o.cz])
-        out = Q - cen
-        out[Q[:, 1] < cen[1], 1] *= .3
-        out = mb.unit(out)
-        N = np.where(((N * out).sum(1) < 0)[:, None], -N, N)
-        N = mb.unit(N + out)
-    if s["slot"] == "headwear":
-        J, W = __import__("garments").top4(head_rows(o.body, len(o.body.jnames), len(Q)))
-        bones, chains = [], []
-    else:
-        J, W, bones, chains = rig(Q, o, s["slot"], s, y_root)
-    # (hair is cut round the horns' roots and a beard round the tusks; a helmet is not cut: the horns sweep back close over the head, and
-    # a hole along them showed the scalp through the steel, so they come out of it where they leave it; a dragonborn's cap is above the
-    # snout)
+    # (lit as a volume: each normal turned halfway toward the way out from the head's middle (below the neck: from the spine's line),
+    # never inward: the folds a warped shell gets would show as dark blotches)
+    nk = o.body.joint("neck")
+    cen = np.array([0, nk[1] + .1 * H, o.cz])
+    out = Q - cen
+    out[Q[:, 1] < cen[1], 1] *= .3
+    out = mb.unit(out)
+    N = np.where(((N * out).sum(1) < 0)[:, None], -N, N)
+    N = mb.unit(N + out)
+    J, W, bones, chains = rig(Q, o, s["slot"], s, y_root)
+    # (hair is cut round the horns' roots and a beard round the tusks)
     import headpieces as HP
     room = []
     if o.horns is not None and len(o.horns) and s["slot"] == "hair":
@@ -1222,7 +1571,7 @@ def fit_piece(o, work, name):
         n0 = len(Q)
         Q, T, UV, J, W = cut_room(Q, T, UV, J, W, pts, r)
         N = np.r_[N, mb.vertex_normals(Q, T)[n0:]]
-    facts.update(chains=len(chains), sway_bones=len(bones), triangles=int(len(T)), y_root=None if y_root is None else float(y_root))
+    facts.update(chains=len(chains), sway_bones=len(bones), triangles=int(len(T)), y_root=float(y_root))
     return Q, N, T, UV, J, W, bones, chains, facts
 
 
@@ -1252,7 +1601,7 @@ def fit_all(work, out, wanted, pieces=None):
             if not name or (pieces and name not in pieces):
                 continue
             print(f"{bid} {slot} {style} <- {name}", flush=True)
-            Q, N, T, UV, J, W, bones, chains, facts = fit_piece(o, work, name)
+            Q, N, T, UV, J, W, bones, chains, facts = fit_piece(o, work, name, out)
             pid = piece_name(bid, slot, style)
             d = piece_def(bid, slot, style, name)
             if chains:

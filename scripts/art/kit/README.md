@@ -284,8 +284,8 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   Nothing roots on the neck or moves with it. Long beards, long hair and the ponytail hang on sway chains of their own (`hang_chains`,
   `hang_weights`: `BEARD_CHAINS` across a beard and down each, `HANG_CHAINS` across long hair, one along the ponytail, their root rows on the head bone) with
   `HEAD_SWAY`'s stiffness and colliders on the torso, neck and shoulders (`head_colliders`, measured on the body and its outfits), so
-  they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the helmet is a cap with a rim and a nose
-  guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The hood
+  they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the kit's own helmet (the mesh bodies wear Meshy's, fitted rigidly:
+  `meshyhair.py` below) is a cap with a rim and a nose guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The hood
   (`hood`) is one piece with the cloak: from the crown round the head (roomy, the ears inside it, the face open) down round the neck,
   its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
   What grows out of a head stays out (`room_for`): a body with horns (`horns`) has them found on the mesh (`meshprep.horn_mask`: the
@@ -317,18 +317,26 @@ Meshy plate replaced the kit's own; the kit's own bodies (orcs, giants, the cast
   triangle by triangle (a plate's rim folding under faces in, as it should).
 - **Carried to each body:** every point by its bone, its place along it and its angle round it, at the same height over that body's surface
   (`Radii`, `wrap`); then each plate made stiff again (`straighten`: the best affine copy of its shape on the man). A woman's cuirass stays
-  wrapped, so the breastplate is moulded to the bust.
-- **Mended on each body** (`fit`'s steps, `STEPS`): the sabatons smoothed into one shell (Meshy folded their lames into flaps) and stretched
-  along the foot past the toes and the heel (`TOE_ROOM`: the base feet are longer than the mannequin's); the gorget's rim raised above the
-  collar line and drawn in to the neck where it lay below it (`seal_collar`: the dwarves', half-orcs' and dragonborn's napes); the
-  breastplate hung from the chest (`hang`: below the chest's fullest it falls back no faster than `HANG`, so no fold under a bust shows the
-  plate's inside); the armour pushed out where the body comes well through (`push_out`, at most `PUSH_TOTAL` in all: the hidden body is
+  wrapped and is then shaped as a breastplate (`keel`, below).
+- **Mended on each body** (`fit`'s steps, `STEPS`): the sabatons smoothed into one shell (Meshy folded their lames into flaps), on a small
+  body (`SMALL`: the halflings and gnomes, whose plate also stands off them only `SMALL_OFF` of the scaled human's) drawn in round the foot
+  (`small_feet`, `SMALL_FEET`), and stretched along the foot past the toes and the heel (`TOE_ROOM`: the base feet are longer than the
+  mannequin's); the gorget's rim raised above the collar line and drawn in to the neck where it lay below it, higher still at the back
+  (`seal_collar`, `GORGET_BACK`: the dwarves' and half-orcs' napes showed above it); the breastplate hung from the chest (`hang`: below
+  the chest's fullest it falls back no faster than `HANG`, so no fold under a bust shows the plate's inside); a woman's made one plate
+  (`keel`: across the bust it falls back from a ridge down the middle no faster than `KEEL`, above it it runs down from the collar in one
+  slope, `KEEL_TOP`, and below it is drawn in toward the waist, `WAIST`); the armour pushed out where the body comes well through (`push_out`, at most `PUSH_TOTAL` in all: the hidden body is
   never drawn, a push of every point only puffed the harness up) and round the foot of the neck, which is drawn; folds the fit turned over
   smoothed away (`unfold`); the sabatons lifted onto the ground. Every step keeps the points the texture's seams split together.
 - **Weighted and written:** weights from the body's own nearest points, made rigid by the pieces (`rigid_weights`); the shade baked as a
-  grey (`COLOR_0`, `garments.baked_shade`); the gauntlets (`gauntlet`): the convex hull of each fist and its wrist, in the steel's swatch
-  (a shell grown from the skin left the curled fingers' fronts bare). The definition has no colour feature: the picture is photographed
-  steel and leather.
+  grey (`COLOR_0`, `garments.baked_shade`), and every group of plates (greaves, sabatons, arms) made as light as the cuirass
+  (`one_steel`, within `ONE_STEEL`: Meshy painted the legs lighter). The gauntlets (`gauntlet`): the body's own fist (its fingers have no
+  bones) taken as a solid, everything within `GLOVE_OFF` of it and all it encloses on a grid (`solid_shell`, `surface_nets`,
+  `GLOVE_GRID`: a shell grown along the skin's normals sank into the thin folded thumb and across the fingers curled over the palm, and
+  showed them; the convex hull before it was a mitten), collapsed by Blender to `GLOVE_TRIS` a hand (`collapsed`, kept in `--work`), the
+  back of the hand and the knuckles a little further out (`GLOVE_BACK`), and a flared cuff (`cuff_ring`); each point moves as the skin
+  it lies over, on a patch of the vambrace's plain steel (`steel_uv`), as dark as the cuirass (`GLOVE_DIM`). The definition has no
+  colour feature: the picture is photographed steel and leather.
 - **In the build:** the armour itself comes from outside and isn't in the repository, so `build.py` takes the fitted files as it takes the
   Meshy heads': from `$KIT_ARMOUR` (a `meshyarmour.py --out` folder), else from the starter library when the file has the manifest's
   bytes (`armour` in the manifest; `meshyarmour.source_of`). The cloak, long hair and beards are fitted round the fitted plate's points
@@ -374,11 +382,18 @@ bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only 
   turned back to the ear's root and the hair under the ear pressed to the scalp (`ears_free`: the ear stands out over the hair
   behind it). A beard's moustache and mouth registered on the head's own profile (`mouth_align`, `profile_marks`: the nose's base, the
   lip line and the mouth's gap measured on each head), shortened likewise, laid over the dressed chest (`beard_lay`) and kept off the
-  throat below the jaw (`off_neck`): it grows on the face only. The helmet is steel: the affine fit only, then widened as a whole
-  where the head comes through (`helmet_room`: `HELMET_GAP`, `BEARD_ROOM` over a face that may wear a beard). A dragonborn has no face
-  to register on: its helmet is the human man's, cut above the brow into a cap (`CAP_UP`) and carried over by the cranium
-  (`to_cranium`), widened by one factor. Hair is cut round the horns' roots (`HORN_ROOT`, `headpieces.HORN_ROOM`), a beard round the
-  tusks (`TUSK_ROOM`); the helmet isn't cut: the horns sweep back close over the head and come out of the steel where they leave it.
+  throat below the jaw (`off_neck`): it grows on the face only. Hair is cut round the horns' roots (`HORN_ROOT`,
+  `headpieces.HORN_ROOM`), a beard round the tusks (`TUSK_ROOM`).
+- **The helmet is steel and never warps** (`fit_helmet`): the mannequin's skull registered on the head's above the nose by a similarity
+  (`register`), then the one rigid placing that clears the head: a rise, a move back or forth and a scale per axis within `HELMET_AXES`
+  (a few per cent), the smallest that keeps 99.5 % of the head `HELMET_GAP` inside (the long beard's points, from the fitted beard,
+  `BEARD_GAP`; tusks `TUSK_GAP`) with the crown covered (`helmet_room`, `MOVE_COST`). The ears are covered when that costs at most
+  `EARS_COVERED` more size, else they come through; the nasal bar is turned up about its root (up to `NASAL_TURN`) to clear the nose, cut
+  off if that isn't enough (`nasal_clear`). What comes through (horns, pointed ears) gets a clean hole cut along its middle line where it
+  crosses the steel, its own thickness and `HOLE_ROOM` wide, edged with a raised rim (`holes`, `rim`, `RIM_TUBE`). A dragonborn's is the
+  human man's helmet cut to a dome, its brow band and a neck guard (`DRAGON_CROWN`, `DRAGON_GUARD`), carried over by the cranium
+  (`to_cranium`) and placed the same way, pitched with the skull. Its steel is lifted to the plate's lightness (`STEEL`) and half
+  desaturated when its texture is made (`texture`), so helmet and plate read as one suit. All on the head bone.
 - **Rigged** (`rig`): short pieces on the head bone; long hair on `chains` sway chains round the back (by azimuth), the braid and a
   braided beard on one chain a braid (`braids`, six bones), `BONES` bones down a lock, the root rows on the head and a share of the
   nearest skin mixed in down them; the definition's sway is `headpieces.HEAD_SWAY` with stiffness `STIFF` (0.8) and the piece's own

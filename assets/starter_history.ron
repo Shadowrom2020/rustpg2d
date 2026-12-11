@@ -22946,6 +22946,26 @@
                 ],
             },
         ),
+        "model:curtain_3d": (
+            defs: [
+                7756526587056524928,
+            ],
+            files: {
+                "models/curtain_3d.glb": [
+                    12058204492170703106,
+                ],
+            },
+        ),
+        "model:curtain_open_3d": (
+            defs: [
+                15315847793063070228,
+            ],
+            files: {
+                "models/curtain_open_3d.glb": [
+                    12118697267080506390,
+                ],
+            },
+        ),
         "model:darkmantle": (
             defs: [
                 3662602414001019147,
@@ -23229,6 +23249,16 @@
             files: {
                 "models/door_room_open_3d.glb": [
                     2804818707061785560,
+                ],
+            },
+        ),
+        "model:doorway_3d": (
+            defs: [
+                2129362268059112441,
+            ],
+            files: {
+                "models/doorway_3d.glb": [
+                    10694759652659365158,
                 ],
             },
         ),
@@ -64992,6 +65022,16 @@
                 ],
             },
         ),
+        "prop:curtain": (
+            defs: [
+                9212817171434751508,
+            ],
+            lang: {
+                "de": [
+                    18085015172662254194,
+                ],
+            },
+        ),
         "prop:dark_dungeon_wall": (
             defs: [
                 11862305746796336698,
@@ -65100,6 +65140,16 @@
             lang: {
                 "de": [
                     5202619097540449587,
+                ],
+            },
+        ),
+        "prop:doorway": (
+            defs: [
+                15901525676186374354,
+            ],
+            lang: {
+                "de": [
+                    15399951928931518065,
                 ],
             },
         ),
@@ -84679,9 +84729,30 @@
                 2956716249146320940,
             ],
         ),
+        "structure:plan_apothecary_b": (
+            defs: [
+                3282432374997402067,
+            ],
+        ),
         "structure:plan_bakery": (
             defs: [
                 14011517147099616291,
+            ],
+        ),
+        "structure:plan_bakery_b": (
+            defs: [
+                4289799250888803854,
+            ],
+        ),
+        "structure:plan_cellar": (
+            defs: [
+                17134220464087478505,
+            ],
+        ),
+        "structure:plan_cellar_b": (
+            defs: [
+                1295997218746929735,
+                13534663773293938458,
             ],
         ),
         "structure:plan_chapel": (
@@ -84689,9 +84760,19 @@
                 5234037886841127386,
             ],
         ),
+        "structure:plan_chapel_b": (
+            defs: [
+                10526915556185427133,
+            ],
+        ),
         "structure:plan_cottage": (
             defs: [
                 7492692009967985525,
+            ],
+        ),
+        "structure:plan_cottage_b": (
+            defs: [
+                12252588825684683563,
             ],
         ),
         "structure:plan_farmhouse": (
@@ -84699,9 +84780,19 @@
                 462691323880516281,
             ],
         ),
+        "structure:plan_farmhouse_b": (
+            defs: [
+                7892446960706648516,
+            ],
+        ),
         "structure:plan_inn_rooms": (
             defs: [
                 9141702071518872124,
+            ],
+        ),
+        "structure:plan_inn_rooms_b": (
+            defs: [
+                5291313138207394887,
             ],
         ),
         "structure:plan_manor": (
@@ -84709,9 +84800,19 @@
                 13755197910067676749,
             ],
         ),
+        "structure:plan_manor_b": (
+            defs: [
+                13964076550668328010,
+            ],
+        ),
         "structure:plan_shop": (
             defs: [
                 7707489260438040935,
+            ],
+        ),
+        "structure:plan_shop_b": (
+            defs: [
+                17186285057094650888,
             ],
         ),
         "structure:plan_smithy": (
@@ -84719,9 +84820,19 @@
                 7498097264858194953,
             ],
         ),
+        "structure:plan_smithy_b": (
+            defs: [
+                5912131499477134986,
+            ],
+        ),
         "structure:plan_tavern": (
             defs: [
                 16122890414868229927,
+            ],
+        ),
+        "structure:plan_tavern_b": (
+            defs: [
+                1739714835661334643,
             ],
         ),
         "structure:plan_tower": (
@@ -84729,14 +84840,30 @@
                 13578414945192640793,
             ],
         ),
+        "structure:plan_tower_b": (
+            defs: [
+                13224307179507900835,
+            ],
+        ),
         "structure:plan_town_house": (
             defs: [
                 11738010988012336448,
             ],
         ),
+        "structure:plan_town_house_b": (
+            defs: [
+                17579523434168099877,
+            ],
+        ),
         "structure:plan_warehouse": (
             defs: [
                 5149489407188638268,
+            ],
+        ),
+        "structure:plan_warehouse_b": (
+            defs: [
+                6485310532696437601,
+                16450888421396100812,
             ],
         ),
         "structure:plaza": (

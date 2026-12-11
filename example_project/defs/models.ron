@@ -54000,47 +54000,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0891,
+                    radius: 0.0918,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.059,
+                    radius: 0.0633,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0615,
+                    radius: 0.0647,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.047,
+                    radius: 0.0699,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0446,
+                    radius: 0.0617,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0725,
+                    radius: 0.073,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0728,
+                    radius: 0.0743,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0621,
+                    radius: 0.0684,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0602,
+                    radius: 0.0657,
                 ),
             ],
         )),
@@ -54197,12 +54197,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0689,
+                    radius: 0.0738,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0595,
+                    radius: 0.0594,
                 ),
                 (
                     bone: "neck",
@@ -54212,12 +54212,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0631,
+                    radius: 0.0632,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0619,
+                    radius: 0.0633,
                 ),
             ],
         )),
@@ -55852,47 +55852,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0695,
+                    radius: 0.0747,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0544,
+                    radius: 0.0592,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0551,
+                    radius: 0.0597,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0498,
+                    radius: 0.0607,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0441,
+                    radius: 0.0579,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0722,
+                    radius: 0.074,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0723,
+                    radius: 0.0742,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0582,
+                    radius: 0.0603,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0543,
+                    radius: 0.0565,
                 ),
             ],
         )),
@@ -56115,12 +56115,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0658,
+                    radius: 0.0657,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0459,
+                    radius: 0.0458,
                 ),
                 (
                     bone: "neck",
@@ -56135,7 +56135,7 @@
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0548,
+                    radius: 0.0549,
                 ),
             ],
         )),
@@ -57261,47 +57261,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.1051,
+                    radius: 0.1134,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0813,
+                    radius: 0.0854,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0804,
+                    radius: 0.0845,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0568,
+                    radius: 0.0785,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0558,
+                    radius: 0.0748,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0953,
+                    radius: 0.0982,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0951,
+                    radius: 0.0969,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.077,
+                    radius: 0.0798,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0735,
+                    radius: 0.0769,
                 ),
             ],
         )),
@@ -57660,7 +57660,7 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.122,
+                    radius: 0.1219,
                 ),
                 (
                     bone: "Spine",
@@ -57680,7 +57680,7 @@
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0902,
+                    radius: 0.0901,
                 ),
             ],
         )),
@@ -58494,47 +58494,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0952,
+                    radius: 0.1029,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0713,
+                    radius: 0.0776,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0728,
+                    radius: 0.0815,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0759,
+                    radius: 0.0829,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0763,
+                    radius: 0.0814,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0959,
+                    radius: 0.0983,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0972,
+                    radius: 0.0995,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0737,
+                    radius: 0.079,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0748,
+                    radius: 0.0791,
                 ),
             ],
         )),
@@ -58715,7 +58715,7 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0592,
+                    radius: 0.0591,
                 ),
                 (
                     bone: "RightShoulder",
@@ -58887,12 +58887,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.138,
+                    radius: 0.1371,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.1209,
+                    radius: 0.1197,
                 ),
                 (
                     bone: "neck",
@@ -59644,47 +59644,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0618,
+                    radius: 0.0702,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0536,
+                    radius: 0.0587,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0548,
+                    radius: 0.0612,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.041,
+                    radius: 0.0658,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0406,
+                    radius: 0.0691,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0694,
+                    radius: 0.0743,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0647,
+                    radius: 0.0725,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0585,
+                    radius: 0.0635,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.058,
+                    radius: 0.0623,
                 ),
             ],
         )),
@@ -59777,12 +59777,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0619,
+                    radius: 0.0627,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0524,
+                    radius: 0.0535,
                 ),
                 (
                     bone: "neck",
@@ -59792,12 +59792,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0472,
+                    radius: 0.0469,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0492,
+                    radius: 0.0506,
                 ),
             ],
         )),
@@ -60036,12 +60036,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0926,
+                    radius: 0.0925,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0826,
+                    radius: 0.0825,
                 ),
                 (
                     bone: "neck",
@@ -60891,47 +60891,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0587,
+                    radius: 0.0685,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0426,
+                    radius: 0.0508,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0456,
+                    radius: 0.0531,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0541,
+                    radius: 0.0583,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0497,
+                    radius: 0.0665,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0653,
+                    radius: 0.0691,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0668,
+                    radius: 0.0686,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0556,
+                    radius: 0.0582,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0523,
+                    radius: 0.0572,
                 ),
             ],
         )),
@@ -61026,12 +61026,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0564,
+                    radius: 0.0578,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.049,
+                    radius: 0.0498,
                 ),
                 (
                     bone: "neck",
@@ -61098,17 +61098,17 @@
                 (
                     bone: "Hips",
                     to: "Spine01",
-                    radius: 0.0326,
+                    radius: 0.0588,
                 ),
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0319,
+                    radius: 0.0414,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0379,
+                    radius: 0.0377,
                 ),
                 (
                     bone: "neck",
@@ -61118,12 +61118,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0473,
+                    radius: 0.0476,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0426,
+                    radius: 0.043,
                 ),
             ],
         )),
@@ -61938,47 +61938,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0809,
+                    radius: 0.0895,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0583,
+                    radius: 0.0634,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0601,
+                    radius: 0.0651,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0434,
+                    radius: 0.0625,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0444,
+                    radius: 0.066,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0733,
+                    radius: 0.077,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0729,
+                    radius: 0.0794,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0606,
+                    radius: 0.0668,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.062,
+                    radius: 0.0666,
                 ),
             ],
         )),
@@ -62069,22 +62069,22 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0847,
+                    radius: 0.083,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0618,
+                    radius: 0.0627,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0373,
+                    radius: 0.0374,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0606,
+                    radius: 0.0609,
                 ),
                 (
                     bone: "RightShoulder",
@@ -63147,47 +63147,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0617,
+                    radius: 0.0721,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.049,
+                    radius: 0.0559,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0494,
+                    radius: 0.0574,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0408,
+                    radius: 0.0582,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0394,
+                    radius: 0.0572,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0744,
+                    radius: 0.0765,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0723,
+                    radius: 0.0751,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0616,
+                    radius: 0.0659,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0606,
+                    radius: 0.0641,
                 ),
             ],
         )),
@@ -63278,7 +63278,7 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0626,
+                    radius: 0.0627,
                 ),
                 (
                     bone: "Spine",
@@ -63348,17 +63348,17 @@
                 (
                     bone: "Hips",
                     to: "Spine01",
-                    radius: 0.0429,
+                    radius: 0.0423,
                 ),
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0353,
+                    radius: 0.0347,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0484,
+                    radius: 0.0486,
                 ),
                 (
                     bone: "neck",
@@ -63368,12 +63368,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0553,
+                    radius: 0.0566,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0526,
+                    radius: 0.0539,
                 ),
             ],
         )),
@@ -64198,47 +64198,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0825,
+                    radius: 0.0907,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0596,
+                    radius: 0.0624,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0598,
+                    radius: 0.0617,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0486,
+                    radius: 0.0623,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0473,
+                    radius: 0.0585,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.075,
+                    radius: 0.0755,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0739,
+                    radius: 0.0757,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0711,
+                    radius: 0.0735,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0686,
+                    radius: 0.0726,
                 ),
             ],
         )),
@@ -64333,27 +64333,27 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0713,
+                    radius: 0.0715,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.055,
+                    radius: 0.0576,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.034,
+                    radius: 0.0351,
                 ),
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0613,
+                    radius: 0.0604,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0578,
+                    radius: 0.0573,
                 ),
             ],
         )),
@@ -64597,12 +64597,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.084,
+                    radius: 0.0838,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.069,
+                    radius: 0.0686,
                 ),
                 (
                     bone: "neck",
@@ -65457,47 +65457,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0785,
+                    radius: 0.0887,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0571,
+                    radius: 0.0643,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0604,
+                    radius: 0.0645,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0633,
+                    radius: 0.0735,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0525,
+                    radius: 0.0827,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0783,
+                    radius: 0.0784,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0824,
+                    radius: 0.0776,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0678,
+                    radius: 0.075,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.071,
+                    radius: 0.0763,
                 ),
             ],
         )),
@@ -65674,7 +65674,7 @@
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0568,
+                    radius: 0.0576,
                 ),
                 (
                     bone: "neck",
@@ -65689,7 +65689,7 @@
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0629,
+                    radius: 0.0635,
                 ),
             ],
         )),
@@ -66504,47 +66504,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0797,
+                    radius: 0.0915,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0578,
+                    radius: 0.0635,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0572,
+                    radius: 0.0637,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0469,
+                    radius: 0.0639,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0467,
+                    radius: 0.0724,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0786,
+                    radius: 0.0744,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0756,
+                    radius: 0.0717,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0674,
+                    radius: 0.0697,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0604,
+                    radius: 0.0681,
                 ),
             ],
         )),
@@ -66635,12 +66635,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0968,
+                    radius: 0.0967,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0913,
+                    radius: 0.0912,
                 ),
                 (
                     bone: "neck",
@@ -66889,7 +66889,7 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.1106,
+                    radius: 0.1055,
                 ),
                 (
                     bone: "Spine",
@@ -67713,47 +67713,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0792,
+                    radius: 0.0934,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0485,
+                    radius: 0.0559,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0528,
+                    radius: 0.0569,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0668,
+                    radius: 0.0749,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0637,
+                    radius: 0.0738,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0774,
+                    radius: 0.0758,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0773,
+                    radius: 0.0781,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.058,
+                    radius: 0.0626,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0567,
+                    radius: 0.0612,
                 ),
             ],
         )),
@@ -67844,12 +67844,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0831,
+                    radius: 0.0835,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0722,
+                    radius: 0.0718,
                 ),
                 (
                     bone: "neck",
@@ -67919,12 +67919,12 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.076,
+                    radius: 0.0762,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0697,
+                    radius: 0.0692,
                 ),
                 (
                     bone: "neck",
@@ -68740,47 +68740,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.1118,
+                    radius: 0.1073,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0742,
+                    radius: 0.0807,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0787,
+                    radius: 0.0822,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0633,
+                    radius: 0.0734,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0626,
+                    radius: 0.0713,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.083,
+                    radius: 0.0866,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.082,
+                    radius: 0.0858,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0748,
+                    radius: 0.0815,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0831,
+                    radius: 0.0881,
                 ),
             ],
         )),
@@ -69130,7 +69130,7 @@
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0796,
+                    radius: 0.0795,
                 ),
                 (
                     bone: "neck",
@@ -69140,12 +69140,12 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0824,
+                    radius: 0.0823,
                 ),
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0861,
+                    radius: 0.086,
                 ),
             ],
         )),
@@ -69949,47 +69949,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0831,
+                    radius: 0.0901,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0578,
+                    radius: 0.0619,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.059,
+                    radius: 0.064,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0445,
+                    radius: 0.0742,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0442,
+                    radius: 0.0702,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0835,
+                    radius: 0.0877,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0835,
+                    radius: 0.0864,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.068,
+                    radius: 0.0739,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0709,
+                    radius: 0.0763,
                 ),
             ],
         )),
@@ -71012,47 +71012,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0793,
+                    radius: 0.0863,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0575,
+                    radius: 0.0635,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0578,
+                    radius: 0.0645,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0477,
+                    radius: 0.0805,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0448,
+                    radius: 0.0745,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0702,
+                    radius: 0.0733,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0692,
+                    radius: 0.076,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0621,
+                    radius: 0.0675,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0615,
+                    radius: 0.066,
                 ),
             ],
         )),
@@ -71149,7 +71149,7 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0791,
+                    radius: 0.0788,
                 ),
                 (
                     bone: "Spine",
@@ -71169,7 +71169,7 @@
                 (
                     bone: "RightShoulder",
                     to: "RightArm",
-                    radius: 0.0612,
+                    radius: 0.0614,
                 ),
             ],
         )),
@@ -72296,47 +72296,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0626,
+                    radius: 0.0788,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0498,
+                    radius: 0.0552,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0516,
+                    radius: 0.0562,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0402,
+                    radius: 0.0598,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0392,
+                    radius: 0.0602,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0711,
+                    radius: 0.0752,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0724,
+                    radius: 0.0765,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0591,
+                    radius: 0.0631,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0564,
+                    radius: 0.062,
                 ),
             ],
         )),
@@ -72428,7 +72428,7 @@
                 (
                     bone: "Hips",
                     to: "Spine01",
-                    radius: 0.0883,
+                    radius: 0.088,
                 ),
                 (
                     bone: "Spine01",
@@ -73401,47 +73401,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.1014,
+                    radius: 0.1168,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0654,
+                    radius: 0.0725,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.07,
+                    radius: 0.0752,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0605,
+                    radius: 0.0776,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.058,
+                    radius: 0.0766,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0706,
+                    radius: 0.0748,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0711,
+                    radius: 0.0746,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0794,
+                    radius: 0.0825,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0738,
+                    radius: 0.078,
                 ),
             ],
         )),
@@ -74265,47 +74265,47 @@
                 (
                     bone: "Hips",
                     to: "neck",
-                    radius: 0.0695,
+                    radius: 0.0827,
                 ),
                 (
                     bone: "LeftArm",
                     to: "LeftForeArm",
-                    radius: 0.0564,
+                    radius: 0.0619,
                 ),
                 (
                     bone: "RightArm",
                     to: "RightForeArm",
-                    radius: 0.0569,
+                    radius: 0.0619,
                 ),
                 (
                     bone: "LeftForeArm",
                     to: "LeftHand",
-                    radius: 0.0424,
+                    radius: 0.0604,
                 ),
                 (
                     bone: "RightForeArm",
                     to: "RightHand",
-                    radius: 0.0398,
+                    radius: 0.0614,
                 ),
                 (
                     bone: "LeftUpLeg",
                     to: "LeftLeg",
-                    radius: 0.0778,
+                    radius: 0.0812,
                 ),
                 (
                     bone: "RightUpLeg",
                     to: "RightLeg",
-                    radius: 0.0759,
+                    radius: 0.0811,
                 ),
                 (
                     bone: "LeftLeg",
                     to: "LeftFoot",
-                    radius: 0.0701,
+                    radius: 0.0741,
                 ),
                 (
                     bone: "RightLeg",
                     to: "RightFoot",
-                    radius: 0.0647,
+                    radius: 0.0718,
                 ),
             ],
         )),
@@ -76569,7 +76569,7 @@
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0519,
+                    radius: 0.0512,
                 ),
                 (
                     bone: "neck",
@@ -76579,7 +76579,7 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0405,
+                    radius: 0.0398,
                 ),
                 (
                     bone: "RightShoulder",
@@ -76646,12 +76646,12 @@
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0607,
+                    radius: 0.0592,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0497,
+                    radius: 0.049,
                 ),
                 (
                     bone: "LeftShoulder",
@@ -76717,17 +76717,17 @@
                 (
                     bone: "Spine01",
                     to: "Spine",
-                    radius: 0.0645,
+                    radius: 0.0652,
                 ),
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0448,
+                    radius: 0.0455,
                 ),
                 (
                     bone: "neck",
                     to: "Head",
-                    radius: 0.0194,
+                    radius: 0.0195,
                 ),
                 (
                     bone: "LeftShoulder",
@@ -76884,7 +76884,7 @@
                 (
                     bone: "LeftShoulder",
                     to: "LeftArm",
-                    radius: 0.0439,
+                    radius: 0.044,
                 ),
                 (
                     bone: "RightShoulder",
@@ -76949,7 +76949,7 @@
                 (
                     bone: "Spine",
                     to: "neck",
-                    radius: 0.0766,
+                    radius: 0.0767,
                 ),
                 (
                     bone: "neck",

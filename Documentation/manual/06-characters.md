@@ -262,6 +262,9 @@ colours, under the flat colours that colour features change:
   dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
   since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
   neck), and each base-mesh body has its own (`tiefling_f_clothes`).
+  The plate armour of the base-mesh bodies is a Meshy-made suit of plate (cuirass, pauldrons,
+  tassets, greaves and sabatons in one piece, with plate gauntlets) fitted to each of the 18 bodies
+  by the kit's `meshyarmour.py`; it is steel as painted and takes no clothing colour.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
   a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
 - **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below

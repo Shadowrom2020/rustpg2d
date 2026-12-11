@@ -96,6 +96,7 @@ def prepare(bid):
     grip = body.close_hands(spec["hands"])
     body.sit_knees = dict(spec.get("sit_knees", {}))
     body.cloak_hem = spec.get("cloak_hem", .05)
+    body.bid = bid
     return body, grip
 
 

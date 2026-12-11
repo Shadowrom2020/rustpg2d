@@ -529,7 +529,9 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
 scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: height, ids, cuts, fist, clips by animation, builds as
                         bone scales; base/ = the meshes), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
                         meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground), garments.py
-                        (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshsimplify.py
+                        (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshyarmour.py
+                        (a Meshy-made armour fitted to every body: wrap, straighten, neck, feet, push out, gauntlets; FITTED in
+                        garments.py; meshyarmour_bl.py = its Blender decimation), meshsimplify.py
                         (fewer triangles for the body before it is dressed), headpieces.py (hair,
                         beards, headwear fitted to the head), meshfigures.py (the driver; build.py --mesh, apply.py --mesh);
                         crates/engine/examples/figure_sheet.rs = contact sheets of looks with gear (Models::sheet_at)

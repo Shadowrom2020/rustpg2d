@@ -65,7 +65,8 @@ import lightgear  # noqa: E402
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
-           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
+           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py",
+           "meshyarmour.py", "meshyarmour_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -565,6 +566,7 @@ MESH_PREFIXES = tuple(f"{bodies.BODIES[b]['ids'][1]}_" for b in kit.MESH_BODIES.
 def mesh_defs(out, files, defs, mesh_at, models):
     """The figures on mesh bodies (`meshfigures.py`: the bodies, their clips, outfits, cloaks, hair, beards and headwear, seconds in
     numpy): their files into `out` and `files`, their definitions into `defs` at the places kept for them, the pieces after."""
+    import garments
     import meshfigures
     state = meshfigures.build_into(out, list(kit.MESH_BODIES.values()))
     for bid in state:
@@ -573,6 +575,8 @@ def mesh_defs(out, files, defs, mesh_at, models):
             if f.startswith((p + ".", p + "_")):
                 path = f"{out}/models/{f}"
                 facts = dict(sha256=sha(path), mesh=True)
+                if any(f == f"{p}_{st}.glb" for st in garments.FITTED):
+                    facts["armour"] = True
                 if f.endswith(".glb") and not f.endswith("_clips.glb"):
                     facts["vertices"], facts["triangles"] = glb_counts(path)
                 files[f"models/{f}"] = facts

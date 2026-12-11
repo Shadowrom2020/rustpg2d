@@ -1867,6 +1867,14 @@ def build_all(bid, body, out, full, palette, styles=None):
     jpg = mb.image_bytes(full, "JPEG", quality=92, subsampling=0)
     defs = []
     for style in styles:
+        if style in FITTED:
+            # (fitted from a Meshy-made armour by meshyarmour.py: its file taken as it was fitted)
+            import meshyarmour
+            path = f"{out}/models/{p}_{style}.glb"
+            meshyarmour.take(bid, style, path)
+            print(f"  models/{p}_{style}.glb: fitted ({meshyarmour.__name__}.py), {os.path.getsize(path) // 1024} KB", flush=True)
+            defs.append(meshyarmour.piece_def(bid, style))
+            continue
         b, pieces, src = dress(body, female, style, MF.head_tris, glove_tris)
         P, T, J, W, C = merge(pieces)
         N = mb.vertex_normals(P, T)
@@ -2350,6 +2358,9 @@ def clasp_piece(b, at, out, H, colour, rim):
     return P, T, J, W, np.array(cols, dtype=object)
 
 
+# The outfit styles a mesh body wears as fitted from a Meshy-made armour (`meshyarmour.py`: wrapped onto every body, its file taken from
+# there), not dressed by `dress` (whose plates the kit's own bodies' plate is still made like).
+FITTED = ("plate_armor",)
 _CLOAK = {}
 _CLOAK_BONES = {}
 _YOKE = {}       # the cloak's yoke on each body (its grid, normals and weights): a hood's cowl lies on it
@@ -2358,8 +2369,11 @@ _DRESSED = {}
 
 def dressed_points(body, female, style, cloth=False):
     """The points of outfit `style` dressed on `body` (cached: the cloak and long hair are fitted round them); `cloth`: only the cloth's
-    (not the skin the outfit leaves bare)."""
+    (not the skin the outfit leaves bare). A fitted style's (`FITTED`): its file's points, all of them steel."""
     key = (id(body), female, style, cloth)
+    if key not in _DRESSED and style in FITTED:
+        import meshyarmour
+        _DRESSED[key] = meshyarmour.fitted_points(body.bid, style)
     if key not in _DRESSED:
         import meshfigures as MF
         _, dressed, _ = dress(body, female, style, MF.head_tris, glove_tris)

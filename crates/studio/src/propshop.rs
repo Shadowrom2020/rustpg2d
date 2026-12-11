@@ -1061,7 +1061,7 @@ impl PropStage {
             scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
             if let Some((pose, pos, facing, cover)) = &user {
                 let a = rustpg_engine::defs::Appearance::default();
-                waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
+                waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, &Default::default(), (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
             }
             if dark {
                 if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85, ..Default::default() }, 0.0) {

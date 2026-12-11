@@ -442,9 +442,11 @@ impl Assets {
     /// Draws a character using furniture as the game does: `pose` with the feet at `pos` facing
     /// `facing` (a model with a *sit* / *sleep* clip plays it; else the standing pose cut off at
     /// the knees, or laid down with the head towards `facing`), then what the furniture draws
-    /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips.
+    /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips. `gear`
+    /// is what the character has on and in hand as it stands: it shows what of it a figure on
+    /// furniture shows ([`model::Gear::on_furniture`]), so it wears the same pieces as standing.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
+    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, gear: &model::Gear, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
         use crate::defs::Pose;
         use crate::entity::Facing;
         use character::Anim;
@@ -452,7 +454,7 @@ impl Assets {
         let (fw, fh) = self.models.frame_size(&a.model).unwrap_or((32.0, 48.0));
         let size = db.body_size(&a.model) * a.scale();
         let k = self.tile_size / 32.0;
-        let gear = model::Gear::default();
+        let gear = gear.on_furniture(db, pose);
         let cell = |f: Facing, anim: Anim| {
             let (name, time, once) = self.models.clip_req(db, &a, &gear, anim, now);
             self.models.pose(db, &model::PoseReq { look: &a, gear: &gear, anim: &name, time, once, facing: f, turn: 0, bust: false })

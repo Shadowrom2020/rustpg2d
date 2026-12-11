@@ -89,6 +89,19 @@ impl Gear {
         }
     }
 
+    /// What a figure using furniture in `pose` shows of this gear: everything it wears (the same
+    /// pieces as standing) and its backpack; sitting, also a weapon that hangs at the hip out of
+    /// combat; nothing in its hands (no carried prop, no drawn, long or two-handed weapon, no
+    /// shield). Lying in a bed: only what it wears.
+    pub fn on_furniture(&self, db: &Database, pose: crate::defs::Pose) -> Gear {
+        let worn = Gear { worn: self.worn.clone(), ..Gear::default() };
+        if pose == crate::defs::Pose::Lie {
+            return worn;
+        }
+        let rest = Gear { ready: false, ..self.clone() };
+        Gear { weapon: sheathed(db, &rest, "sit").map(str::to_string), offhand: sheathed_offhand(db, &rest, "sit").map(str::to_string), back: self.back.clone(), ..worn }
+    }
+
     pub fn equipment(&self) -> crate::state::Equipment {
         use crate::inventory::ItemStack;
         let one = |i: &Option<String>| i.as_ref().map(|i| ItemStack::new(i, 1));
@@ -3665,6 +3678,37 @@ mod tests {
         assert_eq!(parts_of(&db, "dwarf", &borrowed, &none), ["plate_d"]);
         // A model without pieces and nothing worn: nothing to look up.
         assert!(parts_of(&db, "helmet", &plain, &none).is_empty());
+    }
+
+    #[test]
+    fn a_figure_on_furniture_wears_what_it_wears_standing() {
+        use crate::defs::{ItemDef, ItemModel, Pose, Weapon};
+        let mut db = Database::default();
+        db.models.push(ModelDef { parts: vec!["clothes_m".into(), "hair_short".into()], ..ModelDef::new("hero", "models/hero.glb") });
+        db.models.push(piece("clothes_m", "outfit", "clothes", &["hero"], &[]));
+        db.models.push(piece("plate_m", "outfit", "plate_armor", &["hero"], &[]));
+        db.models.push(piece("hair_short", "hair", "hair_short", &["hero"], &[]));
+        db.models.push(piece("hair_long", "hair", "hair_long", &["hero"], &[]));
+        db.models.push(piece("cloak_m", "cloak", "cloak", &["hero"], &[]));
+        db.items.push(ItemDef { wear: "plate_armor".into(), ..ItemDef::fresh("plate") });
+        db.items.push(ItemDef { wear: "cloak".into(), ..ItemDef::fresh("cloak") });
+        let armed = |id: &str, reach: f32| ItemDef { weapon: Some(Weapon { reach, ..Weapon::melee(1, 1.0) }), model: Some(ItemModel::new("models/w.glb")), ..ItemDef::fresh(id) };
+        db.items.push(armed("sword", 1.0));
+        db.items.push(armed("spear", 2.0));
+        db.reindex();
+        let mut look = Appearance { model: "hero".into(), ..Default::default() };
+        look.parts.insert("hair".into(), "hair_long".into());
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()] };
+        let shown = parts_of(&db, "hero", &look, &standing);
+        assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
+        // Sitting and lying: the same pieces as standing (not the body's plain clothes).
+        for pose in [Pose::Sit, Pose::Lie, Pose::Stand] {
+            assert_eq!(parts_of(&db, "hero", &look, &standing.on_furniture(&db, pose)), shown, "{pose:?}");
+        }
+        // Seated: the sword at the hip and the backpack; nothing in the hands. In bed: only what is worn.
+        let sit = standing.on_furniture(&db, Pose::Sit);
+        assert_eq!((sit.weapon.as_deref(), sit.offhand.as_deref(), sit.back.as_deref(), sit.carrying.as_str(), sit.ready), (Some("sword"), None, Some("pack"), "", false));
+        assert_eq!(standing.on_furniture(&db, Pose::Lie), Gear { worn: standing.worn.clone(), ..Gear::default() });
     }
 
     /// A masked colour feature tints only the masked texels, each channel by the chosen colour over

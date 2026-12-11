@@ -5251,7 +5251,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         match (&e.npc_seat, self.current_activity(i)) {
             (Some(s), _) => {
-                self.draw_on_furniture(&e.appearance, (s.pose, s.pos, s.facing), (&s.cover, s.prop_feet), tint);
+                self.draw_on_furniture(&e.appearance, &self.character_gear(&e.equipment, &e.carrying, None), (s.pose, s.pos, s.facing), (&s.cover, s.prop_feet), tint);
                 true
             }
             (None, Some((act, _))) => {

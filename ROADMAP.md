@@ -776,7 +776,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   on lavapipe and in the web game; the editor's map view; the manual's materials chapter and
   its pictures.
 
-- [ ] The world's people: what every character does, and how it looks — `feature/living-people`
+- [x] The world's people: what every character does, and how it looks — `feature/living-people`
 
   **Decided (the user, 2026-12-08).** "the smith brom isn't hitting the ambos correctly. We
   should look at the animations and behavior of all NPCs so the world behaves correctly".
@@ -838,6 +838,19 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   seats stood above the kit's seat height (chairs 24 world pixels high now, spots over the seats). Still open: the
   audit again after the new figures; the starter's stools and pews keep their old spots (unused in the example,
   not checked); a `knead` row in the model check's list of extra animations.
+  Audit again after the new figures done 2026-12-11 (`feature/living-people-2`; 125 stops of the example's scheduled and
+  placed characters, a picture of each, before and after, in `target/living-people-2/page.html`; 114 right as they were, 11
+  mended). Found and mended (content): the dock workers' carry stops had empty arms (the harbour map's triggers give Wat,
+  Brannoc and Nell a crate with *Carry prop*, Nell from 11:00 to 17:00), Wat stood in the lane so that Nell stuck behind him
+  for an hour (his stop moved to the stack's east side), and the starter's stools stood 6 px above the kit's seat height with
+  spots at their front edge (12 px high now, spots centred on the seat like the chairs'; the pew and the bench were right; six
+  stops in the dock tavern sit on stools); the model check lists `knead`. Everything else showed the hammer on the anvil's face,
+  the hoe in the soil, hands at the dough and the millstone, the broom on the floor, sitters on their seats and sleepers with
+  the head on the pillow. Leftovers, engine proposals (not built): a character *visiting* another map is built again from its
+  placement and wears other colours there (the dock workers' green and red in the dock tavern against the blue they wear at
+  home), so a visitor should keep its home look; a placed character can't start out carrying a prop (the crate is set by the
+  harbour's *Map enter* and *Hour* triggers, so a game loaded from a save inside the harbour shows empty arms until the
+  next trigger): a *Carries* field on a character's placement, or the carried prop kept in saves.
 
   **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
   `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,

@@ -8,6 +8,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Weak spots, third round
+- **A visitor looks as at home:** a figure's colours made ready on the loading thread (`Models::texture_jobs`) left
+  out the colour features painted through a mask, which a texture made when first drawn tints; whichever came first
+  stayed, so the dock workers and the harbourmaster were blue on the harbour and green in the dock tavern. Both now
+  tint the masked features alike: a character without colours of its own wears its body's default clothing colour
+  everywhere (the villager's green, as its model says), the same at home and visiting.
+
 ### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
   texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade

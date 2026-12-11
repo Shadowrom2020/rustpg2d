@@ -20,6 +20,12 @@ own, both are released as 0.40.0.
   (`EntityInstance::carrying`, the Inspector's *Carrying* under *Daily life*): Wat and Brannoc are placed with
   their crates, and the harbour's *Map enter* trigger no longer hands them out (Nell's crate still comes and
   goes with the hour).
+- **A curtain opens only for someone stepping into it:** it opened for any body overlapping its cloth, also one
+  walking along beside it; now the feet must be in its opening (`runtime/doors.rs`, play test
+  `curtains::a_curtain_stays_shut_for_someone_who_only_grazes_it`).
+- *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
+  a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
+  empty), so entering the village played it, as on a new game.
 
 ### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's

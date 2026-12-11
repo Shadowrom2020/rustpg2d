@@ -1785,7 +1785,12 @@ impl Game {
             if let (true, Some(ring)) = (look.solid, look.ring_at(d)) {
                 occupancy.add_ring(&ring, look.low, ts);
             } else if look.solid {
-                occupancy.add_decor(Rect::new(x, y, w, h), look.round, look.low, ts);
+                // (A thin piece along a tile's side with the map's edge or solid ground across
+                // doesn't take the tile from planning: `decor::on_closed_edge`.)
+                let r = Rect::new(x, y, w, h);
+                let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || solid[(cy as u32 * map.width + cx as u32) as usize];
+                let tiles = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| look.round || !crate::decor::on_closed_edge(r, tx, ty, ts, closed));
+                occupancy.add_decor_on(r, tiles, look.low, ts);
             }
             // Undergrowth and rubble (difficult in fights), bushes and tall grass (obscuring): the
             // tiles of its hitbox, at least the one at its feet.
@@ -3788,12 +3793,20 @@ impl Game {
         self.walled_off_from(self.player.pos, i)
     }
 
+    /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
+    pub(super) fn furniture_of(&self, i: usize) -> Option<usize> {
+        let uid = self.loaded.entities[i].npc_seat.as_ref()?.uid;
+        self.uid_index(uid)
+    }
+
     /// [`Self::walled_off`] for feet standing at `from` (a spot a route may end on).
     pub(super) fn walled_off_from(&self, from: Vec2, i: usize) -> bool {
-        let target = self.loaded.entities[i].body.rect();
+        // (Someone lying in a bed or seated: the nearest point of them or their furniture.)
+        let furniture = self.furniture_of(i);
+        let target = furniture.map_or(self.loaded.entities[i].body.rect(), |f| self.loaded.entities[i].body.rect().combine_with(self.loaded.entities[f].body.rect()));
         let to = vec2(from.x.clamp(target.x, target.x + target.w), from.y.clamp(target.y, target.y + target.h));
         let crosses = |r: Rect| crate::grid::segment_crosses(from, to, r);
-        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
+        let props = self.loaded.entities.iter().enumerate().any(|(j, e)| j != i && Some(j) != furniture && e.active && e.solid && e.kind == EntityKind::Prop && !e.low && crosses(e.body.rect()));
         if props {
             return true;
         }

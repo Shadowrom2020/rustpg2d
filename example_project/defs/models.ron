@@ -76267,4 +76267,25 @@
         ],
         grip: Some((0.0613, 0.0265)),
     ),
+    (
+        id: "doorway_3d",
+        name: "Doorway (3D)",
+        file: "models/doorway_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
+    (
+        id: "curtain_3d",
+        name: "Curtain (3D)",
+        file: "models/curtain_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
+    (
+        id: "curtain_open_3d",
+        name: "Curtain, open (3D)",
+        file: "models/curtain_open_3d.glb",
+        height: 48.0,
+        stand: 96.0,
+    ),
 ]

@@ -2,6 +2,11 @@
 //! lockpick opens it, and closing a door with its key locks it again. Characters walking their
 //! routes open unlocked doors (and locked ones they carry the key of) as they reach them and close
 //! them behind them.
+//!
+//! Two kinds of door have no leaf to work (0.41, *Interiors*): a doorway, whose first state is its
+//! "open" one (an opening in a wall: nothing to open or close, E passes it by), and a curtain,
+//! whose shut state blocks nothing (whoever walks into it pushes it open; it falls shut once they
+//! are through). Both bound rooms as doors do.
 
 use gfx::prelude::*;
 
@@ -31,6 +36,17 @@ impl Game {
         e.kind == EntityKind::Prop && self.project.db.prop(&e.def).is_some_and(|d| d.door)
     }
 
+    /// Whether door `i` is a doorway: its first state is its open one, so it is never shut.
+    fn always_open(&self, i: usize) -> bool {
+        self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| d.default_state == OPEN)
+    }
+
+    /// Whether door `i` is walked through shut (a curtain): its shut state blocks nothing, and it
+    /// has an open one.
+    fn walked_through(&self, i: usize) -> bool {
+        self.project.db.prop(&self.loaded.entities[i].def).is_some_and(|d| !d.solid && d.default_state != OPEN && d.state_index(OPEN).is_some_and(|s| s > 0))
+    }
+
     /// Whether door `i` stands open.
     fn door_open(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
@@ -56,6 +72,10 @@ impl Game {
             return false;
         }
         let (uid, at) = (e.uid, e.body.pos);
+        // A doorway: nothing to open or close (E is for what else is there).
+        if self.always_open(i) && self.door_way_out(i).is_none() {
+            return false;
+        }
         // A door to elsewhere (a portal left by its door stands in it): through it, once unlocked.
         if let Some((map, spawn)) = self.door_way_out(i).filter(|_| self.active_lock(i).is_none()) {
             self.fire(GameEvent::Interact, Source::Entity(uid));
@@ -165,8 +185,17 @@ impl Game {
         }
     }
 
-    /// Closes the doors characters opened once nobody stands in them any more.
+    /// Closes the doors characters opened once nobody stands in them any more; a curtain someone
+    /// walks into opens (and falls shut the same way once they are through).
     pub(super) fn update_npc_doors(&mut self, dt: f32) {
+        for i in 0..self.loaded.entities.len() {
+            let e = &self.loaded.entities[i];
+            if e.active && e.kind == EntityKind::Prop && self.is_door(i) && self.walked_through(i) && !self.door_open(i) && self.doorway_taken(i) {
+                let uid = e.uid;
+                self.set_prop_state(i, OPEN);
+                self.npc_doors.push(NpcDoor { uid, relock: false, clear: 0.0 });
+            }
+        }
         let mut k = 0;
         while k < self.npc_doors.len() {
             let uid = self.npc_doors[k].uid;

@@ -1,6 +1,8 @@
 """python3 scripts/art/props/doors.py OUT_DIR: the 3D models of the doors put into walls (the props *Door*
 and *Front Door*, each shut and open: `door_room_3d.glb`, `door_room_open_3d.glb`, `door_front_3d.glb`,
-`door_front_open_3d.glb`), built from voxels with the figure kit's mesh writer, the same bytes each run.
+`door_front_open_3d.glb`; since 0.41 the *Doorway*, the room door's frame alone, `doorway_3d.glb`, and the
+*Curtain*, drawn and gathered: `curtain_3d.glb`, `curtain_open_3d.glb`), built from voxels with the figure
+kit's mesh writer, the same bytes each run.
 
 A door is a frame with a leaf: the frame (two posts and a lintel, a threshold) fills the wall's whole
 thickness and height, so it closes the gap in a wall on both faces and on top; the leaf is a plank door
@@ -157,18 +159,66 @@ def door(look_name, opened):
     return v
 
 
+# The curtain's cloth: a deep red wool with its folds in two shades, on an iron rod under the lintel.
+CLOTH = ["#7a2a26", "#69231f", "#8c3430"]
+CLOTH_HEM = "#4e1a17"
+ROD = "#2c2c32"
+
+
+def doorway():
+    """The room door's frame alone: an opening in a wall with nothing in it."""
+    v = grid()
+    frame(v, LOOKS["room"])
+    return v
+
+
+def curtain(opened):
+    """The room door's frame with a curtain on a rod under the lintel: drawn across the opening (in
+    folds, a hand's width above the threshold), or gathered to both posts and tied back."""
+    look = LOOKS["room"]
+    v = grid()
+    frame(v, look)
+    top = TALL - look["lintel"]
+    # The rod across the opening, just under the lintel, in the middle of the wall's thickness.
+    v.box((-OPEN_W, OPEN_W), (top - 3, top - 1), (-1, 1), ROD)
+    if not opened:
+        for x in range(-OPEN_W, OPEN_W):
+            fold = (x + OPEN_W) // 4
+            # Folds stand out a voxel to either side in turn; the cloth hangs to 6 voxels above the floor.
+            z0 = -2 if fold % 2 == 0 else -1
+            col = CLOTH[fold % 3]
+            v.box((x, x + 1), (6, top - 3), (z0, z0 + 2), col)
+            v.box((x, x + 1), (6, 9), (z0, z0 + 2), CLOTH_HEM)
+    else:
+        for side in (-1, 1):
+            # A bunch of cloth against each post, tied back at two thirds of its height.
+            x0, x1 = (-OPEN_W, -OPEN_W + 9) if side < 0 else (OPEN_W - 9, OPEN_W)
+            for x in range(x0, x1):
+                fold = (x - x0) // 3
+                v.box((x, x + 1), (4, top - 3), (-3, 3), CLOTH[fold % 3])
+            v.box((x0, x1), (4, 7), (-3, 3), CLOTH_HEM)
+            v.box((x0, x1), (44, 47), (-4, 4), "#b08a3a")      # the tie-back cord
+    return v
+
+
+def export(v, out, name):
+    mesh = StaticMesh()
+    v.emit(mesh)
+    info = mesh.export(os.path.join(out, f"{name}.glb"))
+    lo, hi = info["lo"], info["hi"]
+    print(f"{name}: {info['vertices']} vertices, {len(info['colors'])} colours, x {lo[0] / 2:.1f}..{hi[0] / 2:.1f} px, "
+          f"z {lo[2] / 2:.1f}..{hi[2] / 2:.1f} px, {lo[1] / 2:.1f}..{hi[1] / 2:.1f} px above the floor")
+
+
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     for look in LOOKS:
         for opened in (False, True):
-            name = "door_" + look + ("_open" if opened else "") + "_3d"
-            mesh = StaticMesh()
-            door(look, opened).emit(mesh)
-            info = mesh.export(os.path.join(out, f"{name}.glb"))
-            lo, hi = info["lo"], info["hi"]
-            print(f"{name}: {info['vertices']} vertices, {len(info['colors'])} colours, x {lo[0] / 2:.1f}..{hi[0] / 2:.1f} px, "
-                  f"z {lo[2] / 2:.1f}..{hi[2] / 2:.1f} px, {lo[1] / 2:.1f}..{hi[1] / 2:.1f} px above the floor")
+            export(door(look, opened), out, "door_" + look + ("_open" if opened else "") + "_3d")
+    export(doorway(), out, "doorway_3d")
+    export(curtain(False), out, "curtain_3d")
+    export(curtain(True), out, "curtain_open_3d")
 
 
 main()

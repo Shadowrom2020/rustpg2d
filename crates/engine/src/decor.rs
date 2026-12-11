@@ -292,11 +292,33 @@ pub fn covered_tiles(r: gfx::prelude::Rect, round: bool, ts: f32) -> impl Iterat
     })
 }
 
+/// Whether hitbox `r` is a thin piece lying along one side of tile (`tx`, `ty`) (within the tile's
+/// outer quarter on that side and no further in) whose tile across that side `closed` says is shut
+/// anyway (off the map, solid ground). Such a piece doesn't take the tile from route planning: it is
+/// the edge it stands on (a room's south wall along the map's last row of tiles leaves the strip of
+/// floor before it walkable; walking stops at the piece's own hitbox). Inner walls, with a room
+/// across, still take the tile.
+pub fn on_closed_edge(r: gfx::prelude::Rect, tx: i32, ty: i32, ts: f32, closed: impl Fn(i32, i32) -> bool) -> bool {
+    const EPS: f32 = 0.5;
+    let (x0, y0) = (tx as f32 * ts, ty as f32 * ts);
+    let (x1, y1) = (x0 + ts, y0 + ts);
+    let q = ts / 4.0 + EPS;
+    let across_x = r.x > x0 - EPS && r.x + r.w < x1 + EPS;
+    let across_y = r.y > y0 - EPS && r.y + r.h < y1 + EPS;
+    // (Along the south side, the north, the east, the west.)
+    (r.y >= y1 - q && r.y + r.h <= y1 + EPS && closed(tx, ty + 1) && r.x + r.w > x0 && r.x < x1 && (across_x || r.w >= ts - EPS))
+        || (r.y + r.h <= y0 + q && r.y >= y0 - EPS && closed(tx, ty - 1) && r.x + r.w > x0 && r.x < x1 && (across_x || r.w >= ts - EPS))
+        || (r.x >= x1 - q && r.x + r.w <= x1 + EPS && closed(tx + 1, ty) && r.y + r.h > y0 && r.y < y1 && (across_y || r.h >= ts - EPS))
+        || (r.x + r.w <= x0 + q && r.x >= x0 - EPS && closed(tx - 1, ty) && r.y + r.h > y0 && r.y < y1 && (across_y || r.h >= ts - EPS))
+}
+
 /// Marks the tiles solid decorations of `map` cover in `solid` (one entry per tile): those whose
 /// inner square (2 px in) a hitbox overlaps, as route planning counts them.
 pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]) {
     let ts = crate::project::TILE_SIZE as f32;
     let looks: Vec<DecorLook> = map.decor_defs.iter().map(|id| DecorLook::of(db, id, 0)).collect();
+    // (What is shut before the decorations: across a piece on a tile's side, as the game asks.)
+    let before = solid.to_vec();
     for d in &map.decor {
         let Some(l) = looks.get(d.def as usize).filter(|l| l.solid) else { continue };
         if let Some(ring) = l.ring_at(d) {
@@ -308,15 +330,17 @@ pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]
             continue;
         }
         let (x, y, w, h) = l.rect_at(d);
+        let r = gfx::prelude::Rect::new(x, y, w, h);
         for ty in (y / ts).floor() as i32..=((y + h) / ts).floor() as i32 {
             for tx in (x / ts).floor() as i32..=((x + w) / ts).floor() as i32 {
                 let (ix, iy) = (tx as f32 * ts + 2.0, ty as f32 * ts + 2.0);
                 let overlaps = if l.round {
-                    crate::grid::ellipse_overlaps(gfx::prelude::Rect::new(x, y, w, h), gfx::prelude::Rect::new(ix, iy, ts - 4.0, ts - 4.0))
+                    crate::grid::ellipse_overlaps(r, gfx::prelude::Rect::new(ix, iy, ts - 4.0, ts - 4.0))
                 } else {
                     x < ix + ts - 4.0 && x + w > ix && y < iy + ts - 4.0 && y + h > iy
                 };
-                if overlaps && map.in_bounds(tx, ty) {
+                let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || before[(cy as u32 * map.width + cx as u32) as usize];
+                if overlaps && map.in_bounds(tx, ty) && (l.round || !on_closed_edge(r, tx, ty, ts, closed)) {
                     solid[(ty as u32 * map.width + tx as u32) as usize] = true;
                 }
             }
@@ -430,5 +454,39 @@ mod tests {
         wide.sort();
         assert_eq!(wide, [0, 1]);
         assert_eq!(ix.near(4990.0, 4990.0, 20.0, 20.0, 0.0).collect::<Vec<_>>(), [2]);
+    }
+
+    /// A thin wall piece along a tile's side takes the tile from planning only when the tile across
+    /// is open: a room's south wall on the map's last row (or with solid ground beyond) leaves the
+    /// floor before it free; an inner wall between two rooms keeps its tile; a piece in the middle
+    /// of a tile, or deeper than a quarter in, keeps it.
+    #[test]
+    fn a_wall_along_a_closed_edge_leaves_its_tile_to_walk() {
+        let ts = 32.0;
+        let off = |_: i32, y: i32| y >= 10;
+        // The south wall at the foot of row 9, the map's last.
+        let south = gfx::prelude::Rect::new(64.0, 312.0, 32.0, 8.0);
+        assert!(on_closed_edge(south, 2, 9, ts, off));
+        // An inner wall at the foot of row 5, a room across.
+        assert!(!on_closed_edge(gfx::prelude::Rect::new(64.0, 184.0, 32.0, 8.0), 2, 5, ts, off));
+        // The same along the north, east and west sides, each with what is across closed.
+        assert!(on_closed_edge(gfx::prelude::Rect::new(64.0, 64.0, 32.0, 8.0), 2, 2, ts, |_, y| y == 1));
+        assert!(on_closed_edge(gfx::prelude::Rect::new(88.0, 64.0, 8.0, 32.0), 2, 2, ts, |x, _| x == 3));
+        assert!(on_closed_edge(gfx::prelude::Rect::new(64.0, 64.0, 8.0, 32.0), 2, 2, ts, |x, _| x == 1));
+        // Deeper in or in the middle: the tile is taken.
+        assert!(!on_closed_edge(gfx::prelude::Rect::new(64.0, 300.0, 32.0, 12.0), 2, 9, ts, off));
+        assert!(!on_closed_edge(gfx::prelude::Rect::new(64.0, 300.0, 32.0, 8.0), 2, 9, ts, off));
+        // On a map: the strip before the south wall is free, the inner wall's row is not.
+        let mut map = crate::map::Map::new("room", 4, 10);
+        map.decor_defs.push("wall".into());
+        let mut db = Database { props: vec![crate::defs::PropDef { id: "wall".into(), solid: true, hitbox: [32.0, 8.0], block: 48.0, ..Default::default() }], ..Default::default() };
+        db.reindex();
+        for (x, y) in [(48, 320), (48, 192)] {
+            map.decor.push(Decor { def: 0, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+        }
+        let mut solid = vec![false; 40];
+        mark_solid_tiles(&map, &db, &mut solid);
+        assert!(!solid[9 * 4 + 1], "the strip before the south wall");
+        assert!(solid[5 * 4 + 1], "the row of the inner wall");
     }
 }

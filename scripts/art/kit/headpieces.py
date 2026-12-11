@@ -23,6 +23,7 @@ import meshbody as mb  # noqa: E402
 HAIR = F.rgb(F.HAIR)
 HAIR_DARK = (62, 39, 22)
 HAIR_STYLES = ("short", "long", "ponytail", "bun", "mohawk")
+MEN_ONLY = ("shoulder_length",)   # styles only men's heads have (the Meshy shoulder-length cut: `meshyhair.source_for`)
 BEARDS = ("short", "long")
 HEADWEAR = ("helmet", "hood", "straw_hat", "chef_hat", "wizard_hat")
 
@@ -1162,6 +1163,11 @@ def room_for(body, head, slot, P, T, J, W, C):
     return np.array(P), np.array(Tn, dtype=T.dtype).reshape(-1, 3), np.array(J), np.array(W), np.array(Cn, dtype=object) if isinstance(C, np.ndarray) and C.dtype == object else np.array(Cn)
 
 
+def styles_of(spec):
+    """The hair styles a body's head is offered."""
+    return HAIR_STYLES + (() if spec["female"] else MEN_ONLY)
+
+
 def build_all(bid, body, out):
     """Every hair style, beard (a man's) and headwear for body `bid` into out/models; returns their piece definitions."""
     import bodies as B
@@ -1169,7 +1175,7 @@ def build_all(bid, body, out):
     _, p = spec["ids"]
     female = spec["female"]
     # (a dragonborn has scales, no hair and no beard)
-    jobs = [] if spec.get("dragon") else [("hair", s, f"{p}_hair_{s}") for s in HAIR_STYLES]
+    jobs = [] if spec.get("dragon") else [("hair", s, f"{p}_hair_{s}") for s in styles_of(spec)]
     if (not female or spec.get("beards")) and not spec.get("dragon"):
         jobs += [("beard", s, f"{p}_beard_{s}") for s in BEARDS]
     jobs += [("headwear", s, f"{p}_{s}") for s in HEADWEAR]
@@ -1179,7 +1185,15 @@ def build_all(bid, body, out):
         body = body.copy() if spec.get("horns") else body
         meshprep.head_prep(body, spec)
     defs = []
+    import meshyhair
     for slot, style, name in jobs:
+        if meshyhair.source_for(bid, slot, style):
+            # (made of a Meshy-generated piece fitted by meshyhair.py: its file taken as it was fitted, its definition from the file)
+            path = f"{out}/models/{name}.glb"
+            meshyhair.take(bid, slot, style, path)
+            print(f"  models/{name}.glb: fitted ({meshyhair.__name__}.py), {os.path.getsize(path) // 1024} KB", flush=True)
+            defs.append(meshyhair.definition_of(path))
+            continue
         head = Head(body.copy())
         head.src, head.female, head.race = body, female, spec["race"]
         pieces = {"hair": lambda: hair(head, style, female), "beard": lambda: beard(head, style), "headwear": lambda: headwear(head, style)}[slot]()

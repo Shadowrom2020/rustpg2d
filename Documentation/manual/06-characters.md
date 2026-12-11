@@ -266,7 +266,14 @@ colours, under the flat colours that colour features change:
   tassets, greaves and sabatons in one piece, with plate gauntlets) fitted to each of the 18 bodies
   by the kit's `meshyarmour.py`; it is steel as painted and takes no clothing colour.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
-  a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
+  a wizard's hat, for each playable head and for the two sizes of the kit's own heads; the men of
+  the playable races have a sixth style, *Shoulder length* (`hair_shoulder_length`). On the
+  playable heads the short and long hair, the women's ponytail (a braid), the shoulder-length hair,
+  both beards (a dwarf's long beard braided, with rings) and the helmet (open-faced) are Meshy-made
+  pieces fitted to each head by the kit's `meshyhair.py`: the moustache sits under the nose of
+  that head, horns come through the hair and the helmet, the tusks stay clear of the beards, and a
+  dragonborn's helmet is the same helmet cut into a cap above the eyes.
+  The bun, the mohawk, a man's ponytail, the hood and the hats are the kit's own.
 - **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
   it, falling loosely and straight to just above the ground (the playable races' bodies; on the
   short races above the ankles); the hood is one piece with it, its cowl lying on the cloak's

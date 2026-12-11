@@ -531,7 +531,9 @@ scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: heigh
                         meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground), garments.py
                         (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshyarmour.py
                         (a Meshy-made armour fitted to every body: wrap, straighten, neck, feet, push out, gauntlets; FITTED in
-                        garments.py; meshyarmour_bl.py = its Blender decimation), meshsimplify.py
+                        garments.py; meshyarmour_bl.py = its Blender decimation), meshyhair.py (Meshy hair, beards and the
+                        helmet fitted to every head: register, scalp, back, ears, mouth, rig; meshyhair_bl.py = its Blender
+                        remesh and bakes), meshsimplify.py
                         (fewer triangles for the body before it is dressed), headpieces.py (hair,
                         beards, headwear fitted to the head), meshfigures.py (the driver; build.py --mesh, apply.py --mesh);
                         crates/engine/examples/figure_sheet.rs = contact sheets of looks with gear (Models::sheet_at)

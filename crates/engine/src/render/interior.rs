@@ -230,7 +230,11 @@ pub fn patches(windows: &[Window], rooms: &Rooms, hour: f32, rain: f32) -> Vec<P
     out
 }
 
-/// A room's fill of daylight: rectangles of the ground (its tiles, and two tiles beyond its far
+/// How many tiles beyond a room's far sides (north, west) its fill of daylight reaches: the ground
+/// the light map lights the far walls' faces by, up to their tops (a round tower's ring is thick).
+const BEYOND: i32 = 3;
+
+/// A room's fill of daylight: rectangles of the ground (its tiles, and [`BEYOND`] tiles beyond its far
 /// sides for the walls the light map lights by the ground behind them) and their colour with its
 /// strength in the alpha. By day as strong as its windows let in, warm at dusk, none at night.
 pub fn fills(windows: &[Window], rooms: &Rooms, hour: f32, rain: f32) -> Vec<(Rect, Color)> {
@@ -249,23 +253,23 @@ pub fn fills(windows: &[Window], rooms: &Rooms, hour: f32, rain: f32) -> Vec<(Re
         }
         let strength = room_fill(let_in) * day * (1.0 - 0.35 * rain.clamp(0.0, 1.0));
         let c = Color::new(color.x, color.y, color.z, strength);
+        // (Beyond: every tile up to [`BEYOND`] north and west of one of the room's that isn't the
+        // room's, once. A wall's face is lit by the ground seen behind it, up and to the north-west
+        // in the picture: along a round room's curve, tiles only north or only west of the room's
+        // left gaps, and its far wall stood in light and dark wedges, as if seen through.)
+        let mut beyond = std::collections::BTreeSet::new();
         for (y, x0, n) in rooms.runs(room) {
             out.push((Rect::new(x0 as f32 * ts, y as f32 * ts, n as f32 * ts, ts), c));
             for x in x0..x0 + n {
                 let (x, y) = (x as i32, y as i32);
-                let north = rooms.tile(x, y - 1) != Some(room);
-                let west = rooms.tile(x - 1, y) != Some(room);
-                if north {
-                    out.push((Rect::new(x as f32 * ts, (y - 2) as f32 * ts, ts, 2.0 * ts), c));
-                }
-                if west {
-                    out.push((Rect::new((x - 2) as f32 * ts, y as f32 * ts, 2.0 * ts, ts), c));
-                }
-                if north && west {
-                    out.push((Rect::new((x - 2) as f32 * ts, (y - 2) as f32 * ts, 2.0 * ts, 2.0 * ts), c));
+                for (dx, dy) in (0..=BEYOND).flat_map(|dx| (0..=BEYOND).map(move |dy| (dx, dy))).filter(|d| *d != (0, 0)) {
+                    if rooms.tile(x - dx, y - dy) != Some(room) {
+                        beyond.insert((y - dy, x - dx));
+                    }
                 }
             }
         }
+        out.extend(beyond.into_iter().map(|(y, x)| (Rect::new(x as f32 * ts, y as f32 * ts, ts, ts), c)));
     }
     out
 }
@@ -472,8 +476,21 @@ mod tests {
         assert!(ws.iter().all(|w| w.room == Some(1) && (w.sill, w.top, w.width) == (20.0, 44.0, 24.0)), "{ws:?}");
         // By day the room is lit through them; in the evening the low sun in the west comes in by
         // the west window.
-        assert!(!fills(&ws, &rooms, 12.0, 0.0).is_empty());
+        let lit = fills(&ws, &rooms, 12.0, 0.0);
+        assert!(!lit.is_empty());
         assert!(patches(&ws, &rooms, 18.5, 0.0).iter().any(|p| p.direct && p.window == 1 && rooms.at(p.center()) == Some(1)));
+        // Beyond the curve's far side (the ground the far wall is lit by) the fill has no gaps:
+        // every tile up to three north and west of one of the room's is lit, once.
+        let covered = |x: i32, y: i32| lit.iter().filter(|(r, _)| r.contains(vec2((x as f32 + 0.5) * T, (y as f32 + 0.5) * T))).count();
+        for y in 0..14 {
+            for x in 0..14 {
+                if rooms.tile(x, y) == Some(1) {
+                    for (dx, dy) in [(0, 1), (0, 3), (1, 0), (3, 0), (1, 1), (2, 3), (3, 3)] {
+                        assert_eq!(covered(x - dx, y - dy), 1, "{},{} beyond {x},{y}", x - dx, y - dy);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

@@ -1577,6 +1577,12 @@ strength 1 (`interior::ring_windows`, `Placed::room_windows`; the game keeps the
 A click's route goes through closed doors that aren't locked or a way out (`Game::hero_doors`), each opened as the
 hero comes to it (`hero_open_door`); a route to a thing ends where the hero isn't walled off from it
 (`walled_off_from`).
+A door prop without a leaf to work: its first state `open` makes a doorway (`Game::always_open`: E passes it by), a
+shut state that blocks nothing and an `open` state a curtain (`Game::walked_through`: `update_npc_doors` opens it
+when anyone's body overlaps it and closes it as a character's door, `CLOSE_AFTER` after it is clear). Someone on
+furniture (`Game::furniture_of`) is reached from any tile beside the furniture's footprint (`plan`, `in_reach`).
+The daylight fills of `render/interior.rs` reach `BEYOND` (3) tiles past a room's floor to the north and west, the
+ground the far walls take their light from.
 The way out of a building is a door in its wall: `ZoneKind::Portal.by_door` isn't taken by walking
 onto it; `Game::use_door` on a door touching it leaves (`door_way_out`), and schedules keep using
 the zone's middle tile (`exit_to`).
@@ -2726,10 +2732,10 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
   flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
   glows only if its glTF says so.
-- Interiors (0.41) left open: an inner wall is low even where it hides nothing of the hero's room (a back
-  room reads as a low box; a variant with such walls whole waits for the maintainer's choice), no curtains or
-  doorways without a door, the wayside not reworked, the strip of tiles south of a thin wall lost to the wall's
-  hitbox, a door the hero opened on a click's route stays open. A prop is found under the pointer by its
+- Interiors (0.41) left open: a thin inner wall takes the whole tile row (or column) it stands in from route
+  planning, which goes by tiles (a thin wall along the map's foot or along solid ground leaves its tile to walk:
+  `decor::on_closed_edge`, at map entry and in `mark_solid_tiles`); a door the hero opened on a click's route stays
+  open; a curtain is pushed open by whoever stands in it, also someone only passing its tile's edge. A prop is found under the pointer by its
   rectangle cut by its footprint's near edges (`mouse::upright_holds`), not by its picture's pixels: what a
   wide crown or a slanting stair leaves empty above its footprint still marks it.
 

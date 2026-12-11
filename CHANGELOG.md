@@ -298,6 +298,26 @@ own, both are released as 0.40.0.
   and the manor built new. Library content.
 - **Water:** `water=` and the reflections' pass only when water is in the picture (it was when water was near
   but off screen).
+- **Doorways and curtains:** a door prop whose first state is `open` is a doorway (an opening that bounds a room, E
+  passes it by); a door prop that blocks nothing when shut and has an `open` state is a curtain, pushed open by
+  whoever walks into it (the player too) and falling shut once they are through. The starter library's *Doorway*
+  and *Curtain* (models by `scripts/art/props/doors.py`). Engine and library content.
+- **The dock tavern divided:** the Drowned Anchor's store room behind a curtain at the bar's end, Hask's own room
+  behind a door with his bed and chest; Hask fetches from the store at 14:00, sleeps there from 23:30 and stands at
+  the bar's west end by day so the way to the curtain stays free.
+- **Cellars closed by walls:** the tavern's and the farmhouse's cellars ended at the map's edge; a stone wall closes
+  their south side.
+- **The floor before a wall on the map's edge is walkable:** a thin wall along the map's foot or along solid ground
+  no longer takes the floor tile before it from route planning (the last row of a house whose south wall runs along
+  the map's edge was out of reach of a click). Inner walls still take a tile row (planning goes by tiles).
+- **Someone in bed is reached from beside the bed:** a right-click on a sleeper or someone seated talks to them from
+  any tile beside the furniture (in the crier's cottage, from beside the bed's head, *Can't get there* before: the
+  route looked for a tile beside the sleeper's feet only).
+- **A round room's far wall evenly lit by day:** the fill of daylight reaches three tiles beyond a room's floor, so
+  the top of a round room's far wall (the wizard's tower in an empty project) is no longer half dark.
+- **More floor plans:** a second plan of each kind (`plan_*_b`: a cottage with a bed behind a curtain, a tavern
+  with its kitchen through a doorway, an inn floor with a corridor and four guest rooms, the tower's upper floor…)
+  and two windowless cellars (`plan_cellar`, `plan_cellar_b`). Library content.
 - **Breaking:** interiors look different: a map lit *Indoors* draws its near walls low and is lit by its windows
   and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
   *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
@@ -973,6 +993,14 @@ own, both are released as 0.40.0.
 - **The wilds' sign** reads as a sign in the world, in German too.
 
 ### Example
+- **The people again after the new figures (content only):** every character's day was followed again with the rebuilt
+  figures (125 stops, a picture each: hammer on the anvil, hoe in the soil, hands at the dough, broom on the floor, sitters,
+  sleepers). What was wrong: the dock workers' carrying stops played the carry clip with nothing in their arms, and Wat stood in
+  the lane beside the crates so that Nell, walking to her 11:00 stop, stuck behind him for the hour; the starter library's stools
+  stood 6 px above the kit's seat height with spots at their front edge, so a sitter was beside or in front of the stool.
+  The harbour carries a crate for Wat, Brannoc and Nell (a *Carry prop* action on its map's triggers; Nell from 11:00 to
+  17:00, sweeping before), Wat works at the stack from its east side, and the stools are 12 px high with their spots
+  centred on the seat like the chairs'. The model check lists *knead* among the animations a figure can have.
 - **The tavern's candles in sight:** the candles on the table by the flower pot stood behind a mug; they stand at the
   table's front corner now (content only).
 - **The people mended where the audit found them wrong (content only):** the tavern's sitters at the north chairs sit upright at the table (those four chairs half a tile from it); the elder and Tomas each have a bench (a new one on the square, the old one turned to face Up); Hal's evening stop is in the yard, not in the farm gate; Beth hoes facing the soil and Wren's morning farming is at the field's edge with a hoe; Jorun at the millstone and Bram at the dough table stand at their work (no hammer clip); Ansel reads with the 3D open book and sleeps at his bed's side of the chapel; the cow and a sheep stand clear of the fence and the trough; Finnick's chair is no longer hidden by a candle stand.

@@ -12,8 +12,8 @@ pub const BASE: [&str; 4] = ["walk", "idle", "attack", "hurt"];
 
 /// Animations a figure can have besides: falling when defeated, work, rest, weapon stances, sneaking,
 /// what it holds ([`rustpg_engine::model::HELD_ANIMS`]).
-pub const EXTRAS: [&str; 25] = [
-    "die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "read", "attack_1h", "attack_2h", "attack_thrust", "attack_bow", "attack_cast", "attack_unarmed", "idle_1h", "idle_2h", "block_shield",
+pub const EXTRAS: [&str; 26] = [
+    "die", "sit", "sleep", "fish", "farm", "craft", "chop", "mine", "sweep", "knead", "read", "attack_1h", "attack_2h", "attack_thrust", "attack_bow", "attack_cast", "attack_unarmed", "idle_1h", "idle_2h", "block_shield",
     "block_weapon", "sneak", "carry", "walk_carry", "rest_spear", "walk_spear",
 ];
 

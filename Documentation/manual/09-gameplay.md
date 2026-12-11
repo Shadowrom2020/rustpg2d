@@ -1355,6 +1355,14 @@ their inventory (a placed character's items), and it is locked again behind them
 action and `set_locked(target, locked)` lock a door (closing it) or unlock it (it stays closed);
 `is_locked(target)` asks. `status` prints `doors=` (name:open|closed[:locked]@x,y).
 
+**Doorways and curtains** (since 0.41): two doors without a leaf to work. A *doorway* is a door prop
+whose first state is its `open` one: an opening in a wall that bounds a room as a door does, with
+nothing to open or close (E passes it by for whatever else is in front). A *curtain* is a door prop
+that blocks nothing when shut (*Solid* off) and has an `open` state: whoever walks into it, the
+player or anyone on a route, pushes it open, and it falls shut once nobody stands in it any more.
+The starter library has both (`doorway`, `curtain`); the example's dock tavern keeps its store room
+behind a curtain at the end of the bar.
+
 The example's tavern: Greta hands over a **Room Key** with a paid room (the first guest room
 upstairs); stepping onto the landing after the night puts it back on its hook and locks the room.
 Greta and Dagny lock their own rooms behind them, and the second guest room needs Greta's key or a

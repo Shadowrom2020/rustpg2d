@@ -1,6 +1,7 @@
 """What the kit builds: the builds (proportions), the heads of the races, the pieces that fit
 them, and the figures of the library's cast, each with the model definition the library gets
 (`defs/models.ron`)."""
+import bodies
 import clips
 import creatures as C
 import figure as F
@@ -107,6 +108,14 @@ MESH_BODIES = {"hero": "human_m", "heroine": "human_f", "dwarf": "dwarf_m", "dwa
                "halfelf_f": "halfelf_f", "halfling": "halfling_m", "halfling_f": "halfling_f", "gnome": "gnome_m", "gnome_f": "gnome_f",
                "half_orc": "half_orc_m", "half_orc_f": "half_orc_f", "tiefling": "tiefling_m", "tiefling_f": "tiefling_f", "dragonborn": "dragonborn_m",
                "dragonborn_f": "dragonborn_f"}
+# Each mesh body's builds (`bodies.BUILDS`: strong, heavy) are figures of their own on the reshaped bodies (`hero_strong` on
+# `human_m_strong`), named for the creator's Body row; the present body is named the slim build ("Human (slim)").
+for _fid, _bid in list(MESH_BODIES.items()):
+    _name = HEADS[_fid]["name"]
+    for _build in bodies.BUILDS:
+        HEADS[f"{_fid}_{_build}"] = dict(HEADS[_fid], name=bodies.build_name(_name, _build))
+        MESH_BODIES[f"{_fid}_{_build}"] = f"{_bid}_{_build}"
+    HEADS[_fid] = dict(HEADS[_fid], name=bodies.build_name(_name, "slim"))
 # (a Meshy head whose race is now a mesh body is no longer built round: its pieces and outfits leave the kit)
 MESHY_HEADS = [h for h in MESHY_HEADS if h not in MESH_BODIES]
 # The tailed Meshy heads wear cloaks of their own, split for the tail (lowpoly.py `p_cloak`).
@@ -125,8 +134,9 @@ def meshy_pieces(head):
 
 def cast(name, base, outfit="clothes", hair=None, beard=None, headwear=None, cloak=False, scale=1.0, kind=None, **colors):
     """`cloak`: True, or the wings worn in its place (`wings_feather`, `wings_bat`); `scale`: how
-    much taller than the head's own figure (giants); `kind`: its build (`slim`, `sturdy`,
-    `muscular`; None = the family's average)."""
+    much taller than the head's own figure (giants); `kind`: its build (on a mesh body `strong` or
+    `heavy`: the reshaped build's body, `bodies.BUILDS`; `slim`: slighter by bone scales; on the
+    kit's own heads `slim`, `sturdy`, `muscular`; None = the present body)."""
     return dict(name=name, base=base, outfit=outfit, hair=hair, beard=beard, headwear=headwear, cloak=cloak, scale=scale, kind=kind, colors=colors)
 
 
@@ -136,8 +146,8 @@ CAST = {
     "villager_f": cast("Villager f", "heroine", "dress", "bun", hair_=BROWN, clothing=RED),
     "elder": cast("Elder", "hero", "robe", "short", "long", hair_=WHITE, clothing=PURPLE, kind="slim"),
     "elder_f": cast("Elder f", "heroine", "dress", "bun", hair_=WHITE, clothing=PURPLE),
-    "guard": cast("Guard", "hero", "tabard", "short", headwear="helmet", clothing=BLUE, kind="muscular"),
-    "guard_f": cast("Guard f", "heroine", "tabard", "ponytail", headwear="helmet", clothing=BLUE, kind="sturdy"),
+    "guard": cast("Guard", "hero", "tabard", "short", headwear="helmet", clothing=BLUE, kind="strong"),
+    "guard_f": cast("Guard f", "heroine", "tabard", "ponytail", headwear="helmet", clothing=BLUE, kind="strong"),
     "outlaw": cast("Outlaw", "hero", "leather_armor", "short", "short", "hood", True, hair_=BLACK, clothing="#4a5a44"),
     "bandit": cast("Bandit", "hero", "leather_armor", "mohawk", "short", hair_=DARK, clothing=EARTH),
     "bandit_f": cast("Bandit f", "heroine", "leather_armor", "ponytail", hair_=BLACK, clothing=EARTH),
@@ -146,13 +156,13 @@ CAST = {
     "merchant": cast("Merchant", "hero", "doublet", "short", "short", clothing=PURPLE),
     "merchant_f": cast("Merchant f", "heroine", "dress", "long", hair_=BLACK, clothing=YELLOW),
     "herbalist": cast("Herbalist", "heroine", "apron", "ponytail", hair_=BLOND, clothing=GREEN),
-    "baker": cast("Baker", "hero", "apron", "short", "short", "chef_hat", clothing=PALE, kind="sturdy"),
-    "innkeeper": cast("Innkeeper", "heroine", "apron", "bun", hair_=GINGER, clothing=ORANGE, kind="sturdy"),
+    "baker": cast("Baker", "hero", "apron", "short", "short", "chef_hat", clothing=PALE, kind="heavy"),
+    "innkeeper": cast("Innkeeper", "heroine", "apron", "bun", hair_=GINGER, clothing=ORANGE, kind="heavy"),
     "priest": cast("Priest", "hero", "robe", clothing=PALE, kind="slim"),
-    "miller": cast("Miller", "hero", "apron", "short", "short", hair_="#8a5a2e", clothing="#8a7a5c", kind="sturdy"),
+    "miller": cast("Miller", "hero", "apron", "short", "short", hair_="#8a5a2e", clothing="#8a7a5c", kind="heavy"),
     "fisher": cast("Fisher", "hero", "clothes", "short", headwear="straw_hat", hair_=BLACK, clothing=YELLOW),
     "town_crier": cast("Town crier", "hero", "doublet", "short", hair_=BLACK, clothing=RED),
-    "blacksmith": cast("Blacksmith", "hero", "smith_apron", None, "long", hair_=BROWN, clothing=GREY, kind="muscular"),
+    "blacksmith": cast("Blacksmith", "hero", "smith_apron", None, "long", hair_=BROWN, clothing=GREY, kind="strong"),
     "blacksmith_f": cast("Blacksmith f", "heroine", "smith_apron", "ponytail", hair_=DARK, clothing=GREY),
     "farmer": cast("Farmer", "hero", "clothes", "short", headwear="straw_hat", hair_=BLOND, clothing=EARTH),
     "farmer_f": cast("Farmer f", "heroine", "dress", "ponytail", headwear="straw_hat", hair_=BLOND, clothing=YELLOW),
@@ -264,9 +274,15 @@ MONSTER_CAST = {cid: model for model, ids in _MONSTER_CAST.items() for cid in id
 # Races whose figures are the kit's bodies under other ids than the race's own: (men, women).
 # Their bodies have the race's size already, so the race's own size factor goes back to 1.
 RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("gnome", "gnome_f"), "tiefling": ("tiefling", "tiefling_f")}
-# Each race's body per sex: (men, women) -> its definition's `bodies_male` / `bodies_female` (the orcs are the monsters' figures).
+# Each race's body per sex: (men, women) -> its definition's `bodies_male` / `bodies_female` (the orcs are the monsters' figures), each
+# with its builds after it (`race_bodies`).
 RACE_BODY = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
              "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("half_orc", "half_orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
+
+
+def race_bodies(fid):
+    """The bodies a race offers for figure `fid`: the present one, then its builds (`hero`, `hero_strong`, `hero_heavy`)."""
+    return [fid] + [f"{fid}_{b}" for b in bodies.BUILDS if f"{fid}_{b}" in MESH_BODIES]
 
 
 def kind_of(build):
@@ -506,7 +522,10 @@ def figures():
         h = HEADS[c["base"]]
         colors = {k.rstrip("_"): v for k, v in c["colors"].items()}
         out[fid] = dict(h, name=c["name"], base=c["base"], outfit=c["outfit"], hair=c["hair"], beard=c["beard"], headwear=c["headwear"], cloak=c["cloak"], scale=c["scale"], playable=False, colors=colors)
-        if c["kind"]:
+        if c["kind"] in bodies.BUILDS and c["base"] in MESH_BODIES:
+            # (on a mesh body a strong or heavy figure stands on that build's reshaped body)
+            out[fid]["mesh_build"] = c["kind"]
+        elif c["kind"]:
             out[fid]["build"] = f"{family(h['build'])}_{c['kind']}"
     return out
 
@@ -529,7 +548,8 @@ def everything():
         if f["base"] in MESH_BODIES:
             # (a figure on a mesh body: build.py makes its definition from meshfigures.py's pieces)
             kind = BUILDS[build].get("family") and build.split("_", 1)[1]
-            spec = dict(bid=MESH_BODIES[f["base"]], fid=fid, name=f["name"], kind=kind or None, outfit=f["outfit"], hair=f["hair"], beard=f["beard"],
+            bid = MESH_BODIES[f["base"]] + (f"_{f['mesh_build']}" if f.get("mesh_build") else "")
+            spec = dict(bid=bid, fid=fid, name=f["name"], kind=kind or None, outfit=f["outfit"], hair=f["hair"], beard=f["beard"],
                         headwear=f["headwear"], cloak=f["cloak"], colors=f["colors"], skin=f["skin"] if f["base"] == fid else None, playable=f["playable"],
                         scale=f.get("scale", 1.0) / size_class(fid))
             out.append((fid, None, dict(id=fid, _mesh=spec)))

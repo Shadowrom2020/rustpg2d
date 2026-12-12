@@ -16,10 +16,11 @@ from the joints they name.
 - `clips`: animation -> (where from, clip, frames a second[, the stroke mark[, grounded]]): `own` (its file: the twenty clips of `CLIP_SET`),
   `aim` (its own clip with the downward stroke aimed at a face in front, `meshclips.aim_at_face`: written as `Aimed_<clip>`),
   `kit` (`kit_clips.glb`); grounded False for one whose heights stay (a jump); a stroke mark `FAST` or `LOW` is found in the clip.
-- `builds`: the creator's builds as bone scales (`bone_scales` of the definitions: widths about the bones, joints stay)."""
+- the builds (`BUILDS`: strong, heavy): every body also comes reshaped (`reshape.py`), an entry of its own (`<bid>_<build>`, ids
+  `<figure>_<build>` and `<p>_<build>`) with `base` and `build` saying what it is made of."""
 
-# Bone scales of the builds (the kit's KIND_MODS read as widths: slim thinner everywhere, sturdy a deeper belly and broader frame,
-# muscular a wider chest and thicker arms and thighs). (bone, width, depth); left and right alike.
+# Bone scales of a slighter figure of the cast (`cast(kind="slim")`: the elder, the priest, the wizard): widths about the bones, the joints
+# where they were (`ModelDef.bone_scales`). (bone, width, depth); left and right alike. The broader cast stand on the reshaped builds.
 SPINE = ("Spine", "Spine01", "Spine02")
 ARMS = ("Arm", "ForeArm")
 LEGS = ("UpLeg", "Leg")
@@ -38,11 +39,34 @@ def build(spine=(1, 1, 1), hips=(1, 1), arms=(1, 1), legs=(1, 1), neck=1.0, shou
     return [b for b in out if (b["width"], b["depth"]) != (1, 1)]
 
 
-BUILDS = {
+BONE_BUILDS = {
     "slim": build(spine=((.86, .84), (.86, .84), (.84, .82)), hips=(.88, .86), arms=(.84, .84), legs=(.86, .86), neck=.92),
-    "sturdy": build(spine=((1.1, 1.14), (1.14, 1.24), (1.16, 1.3)), hips=(1.12, 1.16), arms=(1.1, 1.1), legs=(1.1, 1.1), neck=1.06),
-    "muscular": build(spine=((1.16, 1.12), (1.1, 1.06), (1.02, 1.0)), hips=(1.02, 1.0), arms=(1.2, 1.18), legs=(1.08, 1.08), neck=1.1, shoulders=1.08),
 }
+
+# The builds every body comes in besides its present one (the lightest, named slim; the dwarves' and half-orcs' present bodies are already
+# muscular and stay their lightest): reshaped from it (`reshape.py`, the same skeleton, weights and texture). The player picks one in the
+# creator (the races list all three per sex); a build is a look only. What a build shares with its body: the clip file (the joints are
+# where they were) but for `ARMS_OUT`, the texture and masks, and the head pieces that don't lie on the body (short hair, the bun, the
+# mohawk, the short beard, the helmet, the hats); what it has of its own: the body file (its neck), every outfit, the cloak, the plate, the
+# hood (its cape lies on the shoulders), the tail and the hair and beards that hang on sway chains over the back and chest (`BUILD_HEAD`).
+BUILDS = ("strong", "heavy")
+BUILD_HEAD = {("hair", "long"), ("hair", "shoulder_length"), ("hair", "ponytail"), ("beard", "long"), ("headwear", "hood")}
+# The clips a build plays with its arms held out from the body by this many degrees (the upper arm turned out about the chest's front, the
+# forearm with it): a heavy belly or a strong back would take the swinging forearms in (`meshclips.arms_out`). Written into the build's
+# own small clip file (`<p>_clips.glb`, those clips only, named `<clip>_<build>`), beside its body's.
+ARMS_OUT = {"strong": 4.0, "heavy": 9.0}
+ARMS_OUT_CLIPS = ("Idle_3", "Walking", "Running", "Sneaky_Walk", "Sneaky_Walk_inplace", "Hit_Reaction", "Axe_Breathe_and_Look_Around")
+# The plate fitted to a build (`meshyarmour.fit`): each plate widened about its bone (the cuirass about the torso's middle line: width,
+# depth) after it is carried over, so the build reads in armour too (a rigid shell carried by the surface alone hid it).
+BUILD_PLATE = {"strong": dict(torso=(1.06, 1.04), pauldrons=1.1, arms=1.08, legs=1.04),
+               "heavy": dict(torso=(1.08, 1.12), pauldrons=1.04, arms=1.06, legs=1.07)}
+
+
+def build_name(name, build):
+    """A body's name for the creator's Body row (its figure's `name`): `Human` -> `Human (strong)`, `Human (female)` -> `Human (female, strong)`;
+    the present body is `slim`."""
+    return f"{name[:-1]}, {build})" if name.endswith(")") else f"{name} ({build})"
+
 
 # The game's animations and the clips they play (the kit's names: kit.CLIPS and kit.build_clips). Every body's own file holds the same
 # twenty clips (CLIP_SET: what Meshy animates for a body, at most twenty), so nothing is carried from one body to another; the kit's
@@ -156,3 +180,11 @@ race("tiefling_m", "base/tiefling_male.glb", "Tiefling", False, 1.7, 40.0, ("tie
 race("tiefling_f", "base/tiefling_female.glb", "Tiefling (female)", True, 1.7, 40.0, ("tiefling_f", "tiefling_f"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP, tail="thin")
 race("dragonborn_m", "base/dragonborn_male.glb", "Dragonborn", False, 1.9, 44.5, ("dragonborn", "dragonborn_m"), **TALL, dragon=True, tones=[], skin=DEEP, tail="thick")
 race("dragonborn_f", "base/dragonborn_female.glb", "Dragonborn (female)", True, 1.8, 42.5, ("dragonborn_f", "dragonborn_f"), **TALL, dragon=True, tones=[], skin=DEEP, tail="thick")
+
+
+# Every body's builds (after the bodies: an entry each, made of its body by `reshape.py`; `name` names its pieces: "Clothes (human, strong)").
+for _bid in list(BODIES):
+    _spec = BODIES[_bid]
+    for _build in BUILDS:
+        _fid, _p = _spec["ids"]
+        BODIES[f"{_bid}_{_build}"] = dict(_spec, base=_bid, build=_build, ids=(f"{_fid}_{_build}", f"{_p}_{_build}"), name=f"{_spec['name']}, {_build}")

@@ -36,8 +36,9 @@ voxels) are light meshes too
 (`lowbeast_ao.py`); kept the same way (`light_from`). Their definitions keep the sculpt's height; the rig is fitted to the new mesh,
 the colour feature is `beasts.py`'s (the sculpt's colours, and the slime's mouth).
 
-The human man and woman (`kit.MESH_BODIES`: `hero`, `heroine`, their builds and the cast on them) are made from supplied base meshes
-(`meshfigures.py` over `bodies.py`, 0.41; numpy only, seconds): their bodies, clip files, outfits, cloaks, hair, beards and headwear.
+The playable races (`kit.MESH_BODIES`: `hero`, `heroine`…, their builds `hero_strong`, `hero_heavy`… and the cast on them) are made from
+supplied base meshes (`meshfigures.py` over `bodies.py` and `reshape.py`, 0.41; numpy only, minutes a body, `$KIT_MESH_JOBS` side by side):
+their bodies, clip files, outfits, cloaks, hair, beards and headwear.
 `--mesh` builds only those into DIR and brings the manifest up to date (the files of models the kit no longer makes leave it, listed in
 DIR/gone.json), so they can be applied without building the rest (`apply.py --mesh`)."""
 import hashlib
@@ -574,10 +575,12 @@ def mesh_defs(out, files, defs, mesh_at, models):
     for f in sorted(os.listdir(f"{out}/models")):
         if f.startswith("meshy_") and f in meshyhair.TAKEN:
             files[f"models/{f}"] = dict(sha256=sha(f"{out}/models/{f}"), mesh=True, hair=True)
+    prefixes = [meshfigures.B.BODIES[b]["ids"][1] for b in state]
     for bid in state:
         p = meshfigures.B.BODIES[bid]["ids"][1]
         for f in sorted(os.listdir(f"{out}/models")):
-            if f.startswith((p + ".", p + "_")):
+            # (a build's files start with its body's prefix too: `human_m_strong_clothes`; each file is its longest prefix's)
+            if f.startswith((p + ".", p + "_")) and max((q for q in prefixes if f.startswith((q + ".", q + "_"))), key=len) == p:
                 path = f"{out}/models/{f}"
                 facts = dict(sha256=sha(path), mesh=True)
                 if any(f == f"{p}_{st}.glb" for st in garments.FITTED):

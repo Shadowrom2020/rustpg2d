@@ -228,6 +228,31 @@ def knees_in(skel, frames, keep):
     return out
 
 
+def arms_out(skel, frames, deg):
+    """A clip with both upper arms turned out from the body by `deg` degrees about the chest's front (the chest's way forward in that
+    key), the forearms and hands with them: for a build whose belly or back would take the hanging and swinging forearms in."""
+    names = skel.names
+    chest = names.index("Spine")
+    rest = skel.world({})
+    front_rest = rest[chest][:3, :3].T @ np.array([0, 0, 1.0])
+    out = []
+    for pose in frames:
+        pose = {n: dict(d) for n, d in pose.items()}
+        Wd = skel.world(pose)
+        fwd = mb.unit(Wd[chest][:3, :3] @ front_rest)
+        for side, sign in (("Left", 1.0), ("Right", -1.0)):
+            arm = names.index(side + "Arm")
+            a = np.radians(deg) * sign
+            K = np.array([[0, -fwd[2], fwd[1]], [fwd[2], 0, -fwd[0]], [-fwd[1], fwd[0], 0]])
+            R = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+            new_up = R @ Wd[arm][:3, :3]
+            par = skel.parent.get(arm)
+            Pw = Wd[par][:3, :3] if par is not None else np.eye(3)
+            pose.setdefault(arm, {})["rotation"] = mat_quat(Pw.T @ new_up)
+        out.append(pose)
+    return out
+
+
 def lowest_per_frame(body, skel, frames, P=None, every=1):
     """The lowest point of `body`'s mesh (rest positions `P`, its weights) in each frame (skinned as the engine does)."""
     P = body.P if P is None else P

@@ -6,9 +6,13 @@
         playable: true,
         bodies_male: [
             "hero",
+            "hero_strong",
+            "hero_heavy",
         ],
         bodies_female: [
             "heroine",
+            "heroine_strong",
+            "heroine_heavy",
         ],
         faction: "humans",
         ability_bonuses: {
@@ -77,9 +81,13 @@
         playable: false,
         bodies_male: [
             "elf",
+            "elf_strong",
+            "elf_heavy",
         ],
         bodies_female: [
             "elf_f",
+            "elf_f_strong",
+            "elf_f_heavy",
         ],
         skills: [
             (
@@ -136,9 +144,13 @@
         playable: false,
         bodies_male: [
             "dwarf",
+            "dwarf_strong",
+            "dwarf_heavy",
         ],
         bodies_female: [
             "dwarf_f",
+            "dwarf_f_strong",
+            "dwarf_f_heavy",
         ],
         skills: [
             (
@@ -273,9 +285,13 @@
         playable: false,
         bodies_male: [
             "halfling",
+            "halfling_strong",
+            "halfling_heavy",
         ],
         bodies_female: [
             "halfling_f",
+            "halfling_f_strong",
+            "halfling_f_heavy",
         ],
         faction: "humans",
         ability_bonuses: {
@@ -324,9 +340,13 @@
         playable: true,
         bodies_male: [
             "dragonborn",
+            "dragonborn_strong",
+            "dragonborn_heavy",
         ],
         bodies_female: [
             "dragonborn_f",
+            "dragonborn_f_strong",
+            "dragonborn_f_heavy",
         ],
         faction: "humans",
         ability_bonuses: {
@@ -461,9 +481,13 @@
         playable: false,
         bodies_male: [
             "gnome",
+            "gnome_strong",
+            "gnome_heavy",
         ],
         bodies_female: [
             "gnome_f",
+            "gnome_f_strong",
+            "gnome_f_heavy",
         ],
         faction: "dwarves",
         ability_bonuses: {
@@ -504,9 +528,13 @@
         playable: true,
         bodies_male: [
             "halfelf",
+            "halfelf_strong",
+            "halfelf_heavy",
         ],
         bodies_female: [
             "halfelf_f",
+            "halfelf_f_strong",
+            "halfelf_f_heavy",
         ],
         faction: "elves",
         ability_bonuses: {
@@ -614,9 +642,13 @@
         playable: true,
         bodies_male: [
             "half_orc",
+            "half_orc_strong",
+            "half_orc_heavy",
         ],
         bodies_female: [
             "half_orc_f",
+            "half_orc_f_strong",
+            "half_orc_f_heavy",
         ],
         skills: [
             (
@@ -681,9 +713,13 @@
         playable: true,
         bodies_male: [
             "tiefling",
+            "tiefling_strong",
+            "tiefling_heavy",
         ],
         bodies_female: [
             "tiefling_f",
+            "tiefling_f_strong",
+            "tiefling_f_heavy",
         ],
         faction: "humans",
         ability_bonuses: {

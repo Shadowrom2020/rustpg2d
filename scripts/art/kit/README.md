@@ -174,10 +174,11 @@ clips already there keep theirs (a new clip only adds to the file).
 The kit's own heads (goblins, the brute, skeletons, giants, fiends, imps, kobolds, the orcs) are built on four families of proportions
 (`BUILDS` in `kit.py`: medium, dwarf, small, large); a family's *kinds* (`slim`, `sturdy`, `muscular`: `KIND_MODS`, widths only) are built
 only where a figure of the cast wears one, so every shared clip fits all of them and `kit_clips.glb` holds one `Sweep_`/`Die_` clip per
-family and sex (`family()`). The playable races have **no builds** since the old figures left (0.41): each race lists its one body per
-sex (`kit.RACE_BODY`, `apply.py` `set_races`); the builds of 0.40 (`hero_slim`, the outfits and cloaks of each build: `kit_cloak_medium_slim_m`)
-and the bone-scaled builds of the mesh bodies left with them, the orcs' builds (`orc_slim`, `kit_clothes_orc_slim`…) too. A figure of the
-cast on a mesh body may still be broader or slighter by bone scales (`cast(kind=...)`, `bodies.BUILDS`).
+family and sex (`family()`). The playable races' builds are the reshaped base meshes (*Builds of the base meshes* below): each race
+lists its body and the body's strong and heavy builds per sex (`kit.race_bodies`, `apply.py` `set_races`); the builds of 0.40 (`hero_slim`,
+the outfits and cloaks of each build: `kit_cloak_medium_slim_m`) and the first bone-scaled builds of the mesh bodies left with the old
+figures, the orcs' builds (`orc_slim`, `kit_clothes_orc_slim`…) too. A figure of the cast on a mesh body may still be slighter by bone
+scales (`cast(kind="slim")`, `bodies.BONE_BUILDS`), or stand on a build (`cast(kind="strong" | "heavy")`).
 
 - **Pieces:** every outfit style, and the cloak, is built for every build and sex a figure of the kit's own heads has; not the loincloth,
   the bones and the wings (the monsters' and skeletons' own: `ONLY_AVERAGE`; wings only for the average build, also for the mesh bodies of
@@ -304,11 +305,39 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   `skin` tints it as it tints the body; the spade is the horns' colour, untinted. It is the body's part and the cast's on those bodies
   (`figure_def`, `NO_TAIL`: not the satyr); the robe, the dress and the cloak hide it (`hide_under`): it goes under long clothes, and
   through the shorter ones and the plate where it meets them. 610 to 720 triangles, 35 to 45 KB.
-- **A broader or slighter figure of the cast** is bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular, a cast figure's
-  `kind`; the engine widens the bones' flesh and everything worn on them follows), not a separate mesh. The races offer no builds.
+- **A slighter figure of the cast** is bone scales on the same files (`bodies.BONE_BUILDS`: slim, a cast figure's `kind`; the engine
+  narrows the bones' flesh and everything worn on them follows), not a separate mesh. The strong and heavy builds are meshes of their own
+  (below).
 
 `build.py` builds them with the rest; `build.py --mesh --out DIR` builds only them and brings the manifest up to date, `apply.py PORT --mesh
 DIR` takes them into the project an editor has open (the example, then the starter library opened as a project, both in repository mode).
+
+### Builds of the base meshes (`reshape.py`)
+
+Every one of the 18 bodies comes in three builds: *slim* (the body itself), *strong* and *heavy* (`bodies.BUILDS`; each a body of its own
+in `bodies.BODIES`, `<body>_<build>`, ids `hero_strong` / `human_m_strong`, named by `bodies.build_name`: "Human (strong)", "Human
+(female, heavy)"; the bodies themselves are named "Human (slim)"…). A build is the body's prepared mesh reshaped by `reshape.py` on the
+same skeleton, so every clip fits it unchanged and the joints stay where they are:
+
+- **What changes** (`reshape.spec(female, build)`, numbers per sex and build): the chest and back deeper, the shoulders and the upper
+  arms broader, the arms and legs thicker (fading to the wrists and ankles, so hands and feet stay), and on *heavy* a round belly and
+  fuller hips and thighs. Moves are measured in the torso's own frame (`torso_frame`) and smoothed across the body, so no seam opens.
+  Heads, hands and feet are unchanged: the build shares its body's texture and skin mask and the outfits' cloth mask (`pictures`
+  and `garments.build_all` write none for it).
+  Dwarves and half-orcs, muscular already, get the same steps on top of their present body (no lean one).
+- **Arms out** (`bodies.ARMS_OUT`, degrees: strong 4, heavy 9): the build's own small clip file (`<p>_<build>_clips.glb`) holds the
+  standing, walking, running, sneaking and hit clips (`ARMS_OUT_CLIPS`) with the upper arms turned out about the chest's forward axis
+  (`meshclips.arms_out`), named `<clip>_<build>` (`Walking_heavy`), so the forearms pass the belly; the model's clip rows name them, and
+  its `clip_files` are the body's clips and then its own. Every other clip (swings, sitting, sleeping, the kit's) is the body's.
+- **What is fitted again per build:** the outfits, the cloak, the tail (`meshfigures.build_one`, as for a body), the Meshy plate
+  (`meshyarmour.widen` first: the cuirass widened about the torso's middle line to the build's chest and belly, the pauldrons about the
+  shoulder joint, the arm and leg plates about their bones, by `bodies.BUILD_PLATE`; then the usual fit), and the head pieces that reach
+  the shoulders or the chest (`bodies.BUILD_HEAD`: long and shoulder-length hair, the ponytail, the long beard, the hood:
+  `meshyhair.py` and `headpieces.py` fit them on the build). What sits on the head alone (short hair, short beards, buns, hats, the
+  helmet) is the body's piece: `piece_defs` adds the builds to its `fits`, so it is shared, not copied.
+- **Building:** `meshfigures.build_into` builds the bodies first and then their builds (a build takes its body's clip rows), in
+  `$KIT_MESH_JOBS` processes side by side (spawned; 1 by default, about 2 GB each). A build of the 36 needs its body built in the same run.
+  Each build adds about 6.4 MB to a project (body, outfits, plate, cloak, hood and long hair); the 36 229 MB (672 files).
 
 ### Armour made with Meshy (`meshyarmour.py`)
 

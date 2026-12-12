@@ -430,8 +430,8 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   the helmet is a dome round the whole head, so the ears are under it, as under the hood); a tiefling's **horns** come through
   hair, hoods and helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any
   beard and its helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the
-  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard. The meshes have no tails, so the new
-  tieflings and dragonborn have none. The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their
+  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard. The meshes have no tails; the
+  tieflings and dragonborn got theirs back as pieces of their own (*Tails* below). The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their
   figures, now named *Orc*.
 - **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
   belt, sleeves and trousers are roomy, hems flare, cuffs, collars and round necklines have an edge; folds and the shade under
@@ -464,8 +464,8 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   head turns or the figure walks and settle when it stops; stiffer than cloth, so they keep their shape. Short hair and short
   beards stay on the head. Long hair and the ponytail lie over the outfits' backs on every race, built clear of the plate's
   backplate and gorget, the mail's and the leather's collars and the robe's, and over the widest back. (The playable races'
-  hair, beards and helmet are now the Meshy-made pieces of *Hair, beards and the helmet made with Meshy* below; the bun,
-  mohawk, men's ponytail, the hood and the hats are still made this way.)
+  hair, beards, helmet and hood are now the Meshy-made pieces of *Hair, beards and the helmet made with Meshy* below; only
+  the hats are still made this way.)
 - **Small folk hold smaller things** (halflings and gnomes 0.72, dwarves 0.85 of a human's sword, bow or lantern).
 - **Every body sleeps in the bed** with a `sleep` clip of its own (the lie-down's end, on the mattress), its head on the
   pillow. **Miners stand at the rock:** the ore veins (copper, iron, silver, gem, coal) have a work spot in front of them, as
@@ -505,7 +505,7 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   `scripts/art/kit/meshyhair.py` to all 18 base-mesh heads. Short and long hair (a men's and a women's cut of each), the
   women's ponytail (a braid), the short beard, the long beard (the dwarves get a braided dwarf's beard, the others a full
   one) and the open-faced helmet. **New style *Shoulder length*** (`hair_shoulder_length`) for the men of every race but the
-  dragonborn. The bun, the mohawk, the men's ponytail, the hood and the hats are the kit's as before.
+  dragonborn. The bun, the mohawk, the men's ponytail and the hood followed (next section); the hats are the kit's as before.
 - Each head registers the piece on its own ears, chin, crown and nose; a moustache sits on the head's own nose base and lip
   line. Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate and the
   cloak). Beards stay on the face and off the throat. Halflings' and gnomes' long hair and beards are shorter for their short
@@ -524,6 +524,25 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 - **Breaking:** the plate takes no clothing colour any more (it is painted steel), and its definitions lost their colour
   features; ids and files stay. Hair, beards and helmets look different: their ids and files stay, the hair colour feature
   now has a mask (`models/meshy_<piece>_mask.png`).
+
+#### The bun, the mohawk, the men's ponytail and the hood made with Meshy; tails
+- **Four more Meshy pieces replace the kit's:** the **bun** (on men's and women's heads, as before), the **men's ponytail** (the
+  best of a sheet of four busts, on one sway chain), the **mohawk** (a broad crest from the brow to the crown, the sides bare) and
+  the **hood** (a wool hood with a short shoulder cape and a gold clasp at the throat; the dragonborn's too), fitted by
+  `meshyhair.py` to every head that has the style. The hood is cloth: its head laid on each head like hair (pointed ears under
+  it, the hair hidden, beards come out in front, horns through clean holes), its cape laid on the cloak's shoulders by the
+  cloak's own yoke, so with the *Wool Cloak* it lies over the cloak's collar and the nape is closed, and alone it lies on the
+  shoulders; it takes the clothing colour as before (a tint under a mask over the baked wool, the clasp stays gold). 6,000
+  triangles (the tieflings' 5,980 with the horn holes), 7,000 the ponytail, a 512 texture, 210 to 255 KB. Ids stay.
+- **Tails are back on tieflings and dragonborn** (`scripts/art/kit/tails.py`): a tiefling's long and thin with a dark spade, a
+  dragonborn's thick and tapering, sizes after the old kit's. Each is a piece of its own on the hips with a stiff six-bone sway
+  chain (it keeps its curve and swings as the hips turn, kept off the legs by colliders), not part of the body's file: the engine
+  sways pieces only, and a piece can be hidden. It takes the body's skin colour (or the dragonborn's scales) through a mask over
+  the body's own skin texels. The robe, the dress and the cloak hide it; it comes through shorter clothes and the plate where it
+  meets them. On the four bodies and on the cast standing on them (not the satyr). 610 and 720 triangles, 35 to 45 KB.
+- **Mended:** the dragonborn woman's helmet is measured as the man's (by the cranium's width; her longer neck made it large) and
+  raised to his brow line; the women's breastplate has a clearer line under the chest and a narrower waist (`meshyarmour.py`
+  `UNDER`, `WAIST`); a halfling's long beard ends on the chest.
 
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds

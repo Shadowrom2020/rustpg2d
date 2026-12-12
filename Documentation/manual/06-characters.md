@@ -264,7 +264,11 @@ colours, under the flat colours that colour features change:
   faces are painted in that step). Every playable head has its own hair
   styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
   playable races are all on base meshes now (above); these heads remain for the orcs and the
-  monsters of the kit, and the base meshes of tieflings and dragonborn have no tails.
+  monsters of the kit.
+- **Tails:** tieflings have a long, thin tail with a spade at its tip, dragonborn a thick one tapering
+  to a point, in the skin's or the scales' colour. A tail swings a little as the hips turn; robes,
+  dresses and cloaks hide it, and it comes through shorter clothes and the plate. The people of the
+  cast on these bodies have it too (not the satyr).
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
   dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
   since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
@@ -278,18 +282,21 @@ colours, under the flat colours that colour features change:
   a wizard's hat, for each playable head and for the two sizes of the kit's own heads; the men of
   the playable races have a sixth style, *Shoulder length* (`hair_shoulder_length`). On the
   playable heads the short and long hair, the women's ponytail (a braid), the shoulder-length hair,
-  both beards (a dwarf's long beard braided, with rings) and the helmet (open-faced) are Meshy-made
+  both beards (a dwarf's long beard braided, with rings), the bun, the mohawk, a man's ponytail, the
+  hood and the helmet (open-faced) are Meshy-made
   pieces fitted to each head by the kit's `meshyhair.py`: the moustache sits under the nose of
   that head, horns come through the hair and the helmet, the tusks stay clear of the beards. The
   helmet is steel: it is placed and sized as a whole on each head, never bent, so it keeps its
   shape (rounded skull, riveted brow band, cheek plates, nasal bar) and its steel matches the plate's;
   horns and pointed ears come through clean, rimmed holes, and a dragonborn's is an open helm made
   from it with a neck guard.
-  The bun, the mohawk, a man's ponytail, the hood and the hats are the kit's own.
+  The hood is wool with a short shoulder cape and a gold clasp: worn with a cloak, the cape lies over
+  the cloak's collar; alone, on the shoulders. It hides the hair, beards come out in front of it, a
+  tiefling's horns come through it, pointed ears are under it, and it takes the clothing colour. The
+  hats are the kit's own.
 - **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
   it, falling loosely and straight to just above the ground (the playable races' bodies; on the
-  short races above the ankles); the hood is one piece with it, its cowl lying on the cloak's
-  shoulders.
+  short races above the ankles); the hood's cape lies over its collar.
 - **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
   light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
   as rings; the same size and grip as before), built by

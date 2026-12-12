@@ -285,15 +285,25 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   `hang_weights`: `BEARD_CHAINS` across a beard and down each, `HANG_CHAINS` across long hair, one along the ponytail, their root rows on the head bone) with
   `HEAD_SWAY`'s stiffness and colliders on the torso, neck and shoulders (`head_colliders`, measured on the body and its outfits), so
   they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the kit's own helmet (the mesh bodies wear Meshy's, fitted rigidly:
-  `meshyhair.py` below) is a cap with a rim and a nose guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The hood
-  (`hood`) is one piece with the cloak: from the crown round the head (roomy, the ears inside it, the face open) down round the neck,
-  its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
+  `meshyhair.py` below) is a cap with a rim and a nose guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The kit's own hood
+  (`hood`; the mesh bodies wear Meshy's, `meshyhair.py` below) is one piece with the cloak: from the crown round the head (roomy, the
+  ears inside it, the face open) down round the neck, its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
   What grows out of a head stays out (`room_for`): a body with horns (`horns`) has them found on the mesh (`meshprep.horn_mask`: the
   head's surface thinner than `HORN_THIN` above the eyes, in pieces reaching the top of the head) and taken out of the head's zone, so
   the head is measured and its pieces fitted without them, then every hair style, hood and helmet is cut `HORN_ROOM` round them and
   the horns come through clean-edged holes; a beard is cut `TUSK_ROOM` round the tusks (`tusks`: ivory in the picture in front of the
   mouth, `meshprep.tusk_mask`). A dragonborn (`dragon`) gets no hair and no beards; its helmet is a cap above the eyes with no nose guard
   and the middle of its skull is taken above the eyes (the snout reaches far in front).
+- **Tails** (`tails.py`, a body with `tail` in `bodies.py`): the tieflings' long and thin with a spade (`thin`), the dragonborn's thick
+  and tapering to a point (`thick`), sizes after the old kit's. A piece of its own (slot `tail`, `<p>_tail`), not part of the body's
+  file: the engine sways pieces, never the body, and a piece can be hidden. It grows from the small of the back (`ROOT_DROP` below the
+  hips' joint, `ROOT_IN` of its radius inside the back) along a curve (`KINDS`' `path`) and is rings round it; the root on the hips'
+  bone, then a sway chain of `BONES` bones (stiff: it keeps its curve and swings a little with the hips), kept off the thighs, the shins
+  and the lower back by colliders made thinner where the built chain passes (`colliders`, `CLEAR`). Its texture is the body's own skin
+  texels (those its skin mask takes fully, so their mean is the body's) under a mask of its own (`<p>_tail_mask.png`): the feature
+  `skin` tints it as it tints the body; the spade is the horns' colour, untinted. It is the body's part and the cast's on those bodies
+  (`figure_def`, `NO_TAIL`: not the satyr); the robe, the dress and the cloak hide it (`hide_under`): it goes under long clothes, and
+  through the shorter ones and the plate where it meets them. 610 to 720 triangles, 35 to 45 KB.
 - **A broader or slighter figure of the cast** is bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular, a cast figure's
   `kind`; the engine widens the bones' flesh and everything worn on them follows), not a separate mesh. The races offer no builds.
 
@@ -356,11 +366,14 @@ bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only 
     python3 -I meshyhair.py fit --work DIR --out DIR [--pieces A,B] [BODY...]   # every piece onto every head (half a minute a piece)
 
 - **The pieces** (`SOURCES`; the name is the Meshy file's): `hair_m_short`, `hair_m_long`, `hair_m_shoulder`, `hair_f_short`,
-  `hair_f_long`, `hair_f_braid`, `beard_short`, `beard_long`, `beard_dwarf`, `helmet_open`. A sheet of several busts gives one (`box`: the
+  `hair_f_long`, `hair_f_braid`, `hair_f_bun`, `hair_m_ponytail`, `hair_mohawk`, `beard_short`, `beard_long`, `beard_dwarf`,
+  `helmet_open`, `hood`. A sheet of several busts gives one (`box`: the
   part of the sheet in the bust's measure, `turn`: a bust seen from behind is turned to face front). `source_for` says which piece makes
   which style: men's short, long and shoulder-length hair (`hair_shoulder_length`, a style only men's heads have: `headpieces.MEN_ONLY`),
   women's short and long hair and the ponytail (the braid), the short beard, the long beard (the dwarves' braided `beard_dwarf`, the
-  others' `beard_long`) and the helmet. The bun, the mohawk, a man's ponytail, the hood and the hats stay the kit's own.
+  others' `beard_long`), the bun (`hair_f_bun`, on men's and women's heads alike), the men's ponytail (`hair_m_ponytail`, the best of a
+  sheet of four busts, turned to face front), the mohawk (`hair_mohawk`), the helmet and the hood (`hood`, the dragonborn's too). The
+  hats stay the kit's own.
 - **Prepared once** (`prepare`): the bust's grey mannequin (light grey, untextured) split off and kept for the fit; the piece's own colour
   sampled into its vertices, the grey its cut edge took from the mannequin painted hair; both scaled so crown to neck is 0.5. Blender
   closes the hair's open shells into an envelope (`sdf:`: spheres on the points, closed and smoothed: a remesh tore Meshy's hair apart),
@@ -394,11 +407,26 @@ bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only 
   human man's helmet cut to a dome, its brow band and a neck guard (`DRAGON_CROWN`, `DRAGON_GUARD`), carried over by the cranium
   (`to_cranium`) and placed the same way, pitched with the skull. Its steel is lifted to the plate's lightness (`STEEL`) and half
   desaturated when its texture is made (`texture`), so helmet and plate read as one suit. All on the head bone.
+- **The hood is cloth** (`fit_hood`, a piece marked `cloth`): prepared like hair but its bust found by colour (`manq: chroma`: the wool
+  is as light as the grey mannequin, so the mannequin is the texels without hue, cleaned by a vote over the mesh), its clasp found on
+  the texture (`clasp_texels`: the highest cloth in front of the throat) and kept gold and out of the mask, the rest one hue at the
+  old hood's green (`tint`) under the mask: the feature `cloak` tints it as it tints the cloak. On a head: the bust's head registered
+  as hair is (`Fit`; a dragonborn's carried from the human man's by the cranium), then the short cape laid on the cloak's yoke by the
+  yoke's own grid (`garments._YOKE`, closed at the throat by columns round the neck's front): a point's azimuth round the neck's foot
+  picks the column, its distance from it the place down the column (the bust's hem onto the yoke's, `CAPE_REACH`), its inside
+  `CAPE_GAP` over the yoke and the cloth's thickness over that (`CAPE_THICK`), eased in from the head bone (`CAPE_EASE`). So with the
+  cloak the cape lies over the cloak's collar and closes the nape; without it, it lies on the shoulders where the cloak's collar would
+  be. Then kept `HOOD_GAP` off the skull and the ears (pointed ears under it), off a beard's cheeks and behind a beard's front
+  (`behind_beard`), the cloth's two faces moved together (`HOOD_THICK`: an inside pushed alone came through the outside), cut round
+  horns (`headpieces.HORN_ROOM`), its normals turned outward. Weights: the head bone above the jaw, the yoke's own below (it moves as
+  the cloak's top does). It hides the hair slot (beards come out).
 - **Rigged** (`rig`): short pieces on the head bone; long hair on `chains` sway chains round the back (by azimuth), the braid and a
   braided beard on one chain a braid (`braids`, six bones), `BONES` bones down a lock, the root rows on the head and a share of the
   nearest skin mixed in down them; the definition's sway is `headpieces.HEAD_SWAY` with stiffness `STIFF` (0.8) and the piece's own
   colliders (`fit_colliders`: the torso's rod split at the chest, each made thinner until the chains clear it, so the settled chains
-  rest where the piece was fitted). Written with the definition in the file (`asset.extras.rustpg_definition`), the numbers in
+  rest where the piece was fitted). A halfling's long beard ends above its chest's joint (`BEARD_END`). A dragonborn's helmet is
+  measured by its cranium's width as the man's is (`dragon_measure`), not by its head's height (the woman's longer neck made hers large and
+  low over the eyes). Written with the definition in the file (`asset.extras.rustpg_definition`), the numbers in
   `DIR/meshyhair.json`.
 - **In the build:** the pieces come from outside and aren't in the repository, so `headpieces.build_all` takes the fitted files
   (`meshyhair.take`) from `$KIT_HAIR` (a `fit --out` folder), else from the starter library when the file has the manifest's bytes (`hair`

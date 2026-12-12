@@ -535,8 +535,9 @@ scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: heigh
                         a solid round the fist; FITTED in
                         garments.py; meshyarmour_bl.py = its Blender decimation), meshyhair.py (Meshy hair, beards and the
                         helmet fitted to every head: register, scalp, back, ears, mouth, rig; the helmet rigid: placed and sized as a whole,
-                        nasal turned, holes with rims for horns and ears; meshyhair_bl.py = its Blender
-                        remesh and bakes), meshsimplify.py
+                        nasal turned, holes with rims for horns and ears; the hood as cloth: its cape laid on the cloak's yoke; meshyhair_bl.py = its Blender
+                        remesh and bakes), tails.py (the tieflings' and dragonborn's tails: a piece on the hips with a sway chain, the body's
+                        skin under a mask of its own), meshsimplify.py
                         (fewer triangles for the body before it is dressed), headpieces.py (hair,
                         beards, headwear fitted to the head), meshfigures.py (the driver; build.py --mesh, apply.py --mesh);
                         crates/engine/examples/figure_sheet.rs = contact sheets of looks with gear (Models::sheet_at)

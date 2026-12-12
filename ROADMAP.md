@@ -1147,12 +1147,14 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   and 23 placed people: hair, beards, skin, clothing colours, outfits by work); the dresses' dark hems, a sleeper's skirt and the
   tabard through a half-orc's cloak mended.
 
+  Done on `feature/meshy-pieces-2` (2026-12-12): the Meshy bun, mohawk, men's ponytail and hood fitted to every head; tails on
+  tieflings and dragonborn (`tails.py`, a piece with a sway chain); a clearer chest line and waist on the women's breastplate; the
+  halfling's long beard shorter.
+
   **Open.**
-  - A Meshy bun, mohawk, men's ponytail and hood are ordered and still to be fitted; until then these are the kit's.
-  - Tails: the base meshes of tieflings and dragonborn have none, so the new figures have none (the kit's tails of *Tails back on
-    tieflings and dragonborn* went with the kit's files).
   - A two-handed chop clip: felling reuses the sword's slash (the body turns with it); a chop of its own at the trunk would read better.
-  - The women's breastplate is still a smooth bulge, and the dragonborn woman's helm is large.
+  - The hood's cape is bulky and its wool streaky where the bust's longer cape was laid onto the cloak's yoke; the dragonborn woman's
+    helm, measured as the man's now, still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.

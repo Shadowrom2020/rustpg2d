@@ -61,10 +61,12 @@ PUSH_ROUNDS = 4
 PUSH_TOTAL = .025         # the most a push moves a point in all
 TOE_ROOM = .012          # the sabaton beyond the toes and the heel (parts of the height)
 HANG = .3                # below the chest's fullest the breastplate falls back at most this much per unit down
-KEEL = .35               # a woman's breastplate: across its front it falls back from its middle line at most this much per unit
+KEEL = .45               # a woman's breastplate: across its front it falls back from its middle line at most this much per unit
                          # out (one plate with a ridge down the middle, not two cups)
 KEEL_TOP = .5             # and above the bust it rises toward the collar no steeper than falling back this much per unit up
-WAIST = .12              # and below the bust it is drawn in toward the waist by up to this share of its width
+WAIST = .2               # and below the bust it is drawn in toward the waist by up to this share of its width
+UNDER = .2               # and its front steps back under the bust by up to this share of its depth (a clearer chest line)
+UNDER_SPAN = .12         # over this much below the fullest (parts of the height)
 SMALL = 1.3              # bodies shorter than this (model units: the halflings, the gnomes) wear their plate thinner
 SMALL_OFF = .6           # their plate stands off the body this share of what it would (a stand-scaled human plate looked bulky)
 SMALL_FEET = .85         # and their sabatons are this much narrower and lower round the foot
@@ -689,6 +691,10 @@ def keel(P, T, lab, body, E, tie):
     cx, cz = 0.0, body.joint("Spine01")[2]
     out[w, 0] = cx + (out[w, 0] - cx) * (1 - f)
     out[w, 2] = cz + (out[w, 2] - cz) * (1 - .5 * f)
+    # (the chest's line: under the bust the front steps back, most a little below the fullest, `UNDER`)
+    fr = w & (P[:, 2] > cz)
+    u = np.clip((yb - P[fr, 1]) / (UNDER_SPAN * H), 0, 1)
+    out[fr, 2] = cz + (out[fr, 2] - cz) * (1 - UNDER * np.sin(np.pi * u) ** 2)
     D = out - P
     moved = grow(np.abs(D).sum(1) > 1e-6, E, 2)
     return P + tie(smooth(D, E, 3, mask=moved))

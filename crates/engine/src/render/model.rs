@@ -73,6 +73,9 @@ pub struct Gear {
     /// Worn items whose [`crate::defs::ItemDef::wear`] may show on the figure: clothing, body
     /// armour, cloak, headgear, in that order (a later one takes a slot from an earlier one).
     pub worn: Vec<String>,
+    /// In bed ([`Gear::on_furniture`] with [`crate::defs::Pose::Lie`]): what goes over the clothes
+    /// is taken off; [`parts_of`] then shows only clothing.
+    pub lying: bool,
 }
 
 impl Gear {
@@ -86,17 +89,20 @@ impl Gear {
             back: eq.item(EquipSlot::Back).map(str::to_string),
             ready: false,
             worn: [EquipSlot::Clothing, EquipSlot::Body, EquipSlot::Feet, EquipSlot::Hands, EquipSlot::Cloak, EquipSlot::Head].into_iter().filter_map(|s| eq.item(s)).map(str::to_string).collect(),
+            lying: false,
         }
     }
 
     /// What a figure using furniture in `pose` shows of this gear: everything it wears (the same
     /// pieces as standing) and its backpack; sitting, also a weapon that hangs at the hip out of
     /// combat; nothing in its hands (no carried prop, no drawn, long or two-handed weapon, no
-    /// shield). Lying in a bed: only what it wears.
+    /// shield). Lying in a bed: only its clothes, no armour, headgear or cloak (the worn items of the
+    /// clothing slot; with none, the clothes of its look or its body: see [`parts_of`]).
     pub fn on_furniture(&self, db: &Database, pose: crate::defs::Pose) -> Gear {
         let worn = Gear { worn: self.worn.clone(), ..Gear::default() };
         if pose == crate::defs::Pose::Lie {
-            return worn;
+            let clothes = self.worn.iter().filter(|i| db.item(i).and_then(|d| d.equip_slot()) == Some(crate::defs::EquipSlot::Clothing)).cloned().collect();
+            return Gear { worn: clothes, lying: true, ..Gear::default() };
         }
         let rest = Gear { ready: false, ..self.clone() };
         Gear { weapon: sheathed(db, &rest, "sit").map(str::to_string), offhand: sheathed_offhand(db, &rest, "sit").map(str::to_string), back: self.back.clone(), ..worn }
@@ -573,6 +579,9 @@ fn tint_masked(rgba: &mut [u8], masks: &[FeatureMask], chosen: &[(&str, [u8; 3])
 /// ([`Appearance::parts`]) and then by what it wears ([`Gear::worn`] items with a
 /// [`crate::defs::ItemDef::wear`] style); pieces hidden by another ([`crate::defs::ModelPart::hides`]) are left out.
 /// A piece is named by its model id or by its style (the body's own piece of that style).
+/// In bed ([`Gear::lying`]) the look leaves out the pieces that items worn over the clothes
+/// show (a style some item of another slot than clothing wears: armour, a helmet, a hood, a
+/// cloak), so the body's own piece of that slot shows, or none.
 pub fn parts_of(db: &Database, body: &str, look: &Appearance, gear: &Gear) -> Vec<String> {
     let Some(def) = db.model(body) else { return Vec::new() };
     if def.parts.is_empty() && look.parts.is_empty() && gear.worn.is_empty() {
@@ -594,7 +603,15 @@ pub fn parts_of(db: &Database, body: &str, look: &Appearance, gear: &Gear) -> Ve
             slots.insert(m.part.as_ref().map_or("", |p| p.slot.as_str()), m);
         }
     }
+    // A piece of the look taken off in bed: its style is what an item worn over the clothes shows.
+    let over_clothes = |m: &ModelDef| {
+        let style = m.part.as_ref().map_or("", |p| p.style.as_str());
+        !style.is_empty() && db.items.iter().any(|i| i.wear == style && i.equip_slot().is_some_and(|s| s != crate::defs::EquipSlot::Clothing))
+    };
     for (slot, name) in &look.parts {
+        if gear.lying && piece(name).is_some_and(over_clothes) {
+            continue;
+        }
         if name.is_empty() || name == crate::defs::NO_PART {
             slots.remove(slot.as_str());
         } else if let Some(m) = piece(name) {
@@ -3693,34 +3710,51 @@ mod tests {
     }
 
     #[test]
-    fn a_figure_on_furniture_wears_what_it_wears_standing() {
-        use crate::defs::{ItemDef, ItemModel, Pose, Weapon};
+    fn a_figure_on_furniture_wears_what_it_wears_standing_and_in_bed_its_clothes() {
+        use crate::defs::{Armor, EquipSlot, ItemDef, ItemModel, Pose, Weapon};
         let mut db = Database::default();
         db.models.push(ModelDef { parts: vec!["clothes_m".into(), "hair_short".into()], ..ModelDef::new("hero", "models/hero.glb") });
         db.models.push(piece("clothes_m", "outfit", "clothes", &["hero"], &[]));
+        db.models.push(piece("robe_m", "outfit", "robe", &["hero"], &[]));
         db.models.push(piece("plate_m", "outfit", "plate_armor", &["hero"], &[]));
         db.models.push(piece("hair_short", "hair", "hair_short", &["hero"], &[]));
         db.models.push(piece("hair_long", "hair", "hair_long", &["hero"], &[]));
         db.models.push(piece("cloak_m", "cloak", "cloak", &["hero"], &[]));
-        db.items.push(ItemDef { wear: "plate_armor".into(), ..ItemDef::fresh("plate") });
-        db.items.push(ItemDef { wear: "cloak".into(), ..ItemDef::fresh("cloak") });
+        db.models.push(piece("helmet_m", "headwear", "helmet", &["hero"], &["hair"]));
+        let worn = |id: &str, wear: &str, slot: EquipSlot| ItemDef { wear: wear.into(), armor: Some(Armor::clothing(slot)), ..ItemDef::fresh(id) };
+        db.items.push(worn("plate", "plate_armor", EquipSlot::Body));
+        db.items.push(worn("cloak", "cloak", EquipSlot::Cloak));
+        db.items.push(worn("helm", "helmet", EquipSlot::Head));
+        db.items.push(worn("robe", "robe", EquipSlot::Clothing));
         let armed = |id: &str, reach: f32| ItemDef { weapon: Some(Weapon { reach, ..Weapon::melee(1, 1.0) }), model: Some(ItemModel::new("models/w.glb")), ..ItemDef::fresh(id) };
         db.items.push(armed("sword", 1.0));
         db.items.push(armed("spear", 2.0));
         db.reindex();
         let mut look = Appearance { model: "hero".into(), ..Default::default() };
         look.parts.insert("hair".into(), "hair_long".into());
-        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()] };
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false };
         let shown = parts_of(&db, "hero", &look, &standing);
         assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
-        // Sitting and lying: the same pieces as standing (not the body's plain clothes).
-        for pose in [Pose::Sit, Pose::Lie, Pose::Stand] {
+        // Sitting: the same pieces as standing (not the body's plain clothes).
+        for pose in [Pose::Sit, Pose::Stand] {
             assert_eq!(parts_of(&db, "hero", &look, &standing.on_furniture(&db, pose)), shown, "{pose:?}");
         }
-        // Seated: the sword at the hip and the backpack; nothing in the hands. In bed: only what is worn.
+        // Seated: the sword at the hip and the backpack; nothing in the hands.
         let sit = standing.on_furniture(&db, Pose::Sit);
         assert_eq!((sit.weapon.as_deref(), sit.offhand.as_deref(), sit.back.as_deref(), sit.carrying.as_str(), sit.ready), (Some("sword"), None, Some("pack"), "", false));
-        assert_eq!(standing.on_furniture(&db, Pose::Lie), Gear { worn: standing.worn.clone(), ..Gear::default() });
+        // In bed: no armour, cloak, helmet or weapon; the body's own clothes, the look's hair.
+        let bed = standing.on_furniture(&db, Pose::Lie);
+        assert_eq!(bed, Gear { lying: true, ..Gear::default() });
+        assert_eq!(parts_of(&db, "hero", &look, &bed), ["hair_long", "clothes_m"]);
+        // Clothes worn as an item stay on; armour chosen by the look comes off as worn armour does.
+        let robed = Gear { worn: vec!["robe".into(), "plate".into(), "helm".into()], ..Gear::default() };
+        assert_eq!(parts_of(&db, "hero", &look, &robed), ["helmet_m", "plate_m"]);
+        assert_eq!(parts_of(&db, "hero", &look, &robed.on_furniture(&db, Pose::Lie)), ["hair_long", "robe_m"]);
+        let mut guard = look.clone();
+        guard.parts.insert("outfit".into(), "plate_armor".into());
+        guard.parts.insert("headwear".into(), "helmet".into());
+        assert_eq!(parts_of(&db, "hero", &guard, &Gear::default()), ["helmet_m", "plate_m"]);
+        assert_eq!(parts_of(&db, "hero", &guard, &Gear::default().on_furniture(&db, Pose::Lie)), ["hair_long", "clothes_m"]);
     }
 
     /// A masked colour feature tints only the masked texels, each channel by the chosen colour over

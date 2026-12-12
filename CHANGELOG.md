@@ -35,6 +35,11 @@ own, both are released as 0.40.0.
   and hood pieces (*Wool Cloak*, 1 gp, slot Cloak; *Wool Hood*, 5 sp, slot Head; German *Wollumhang*,
   *Wollkapuze*), sold by the harbour's market trader and by the Outfitter, the creator's starter store. A hooded
   cloak as one item would need two pieces worn by one item (`ItemDef.wear` names one), so the hood is its own.
+- **Asleep in clothes, not in armour:** a figure lying in a bed shows only its clothes (`Gear::lying`): the worn
+  items of the clothing slot stay on, armour, helmet, hood, cloak and weapons come off, and a look's own pieces of
+  such styles (a guard's chosen plate) give way to the body's clothes; with no clothing item the look's or the
+  body's own clothes show (the kit has no nightshirt). Seated figures keep everything as before. `status`'s
+  `parts=` shows figures on furniture as they are drawn there.
 - *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
   a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
   empty), so entering the village played it, as on a new game.

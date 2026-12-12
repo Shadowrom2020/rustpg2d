@@ -243,7 +243,9 @@ colours, under the flat colours that colour features change:
   beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
   head, a long beard a body of hair over the chest (a dwarf's down to the belt). The helmet and the
   hood cover pointed ears. Every body lies in a bed with its own **sleep** clip, its head on the
-  pillow. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
+  pillow, in its clothes only: armour, helmet, hood, cloak and weapons come off in bed (worn items
+  of the clothing slot stay on; without one, the look's or the body's own clothes show; there is no
+  nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
   dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
   helmet; a half-orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
   has no hair or beard, a cap of a helmet above the eyes and a hood open over the snout. Half-orcs

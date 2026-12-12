@@ -301,6 +301,14 @@ in the middle of that piece, facing south on a north wall and turned to face eas
 (**R** picks the wall at a corner). It gives light a little in front of the wall, doesn't block the
 floor, its *out* state is burnt out, and like a window it goes down with a wall that is cut down in
 front of the hero (its light stays).
+**Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
+*Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
+*Three candles on a table*, a *Fireplace* or a *Brazier* puts it out (its *out* state: no light, no flame) and
+lights it again; at a *Kitchen Hearth*, a *Bread Oven* or the *Forge* E asks whether to use it, put the
+fire out or leave it, and lights an out fire again. A torch or a table's candles put down as scenery
+can't be put out: *Make interactive* in the Inspector turns it into a placed prop (the same prop on the
+same spot and facing), the example's houses and the library's floor plans have theirs placed that way, so every
+house can go dark ([Lamps inside](#lighting)).
 **Fences** work the same: *Fence section* runs east to west on a tile's bottom edge, and north to
 south it is the same section turned a quarter (**R**, or what the **Build** tool's *Walls* lay along
 a north-south edge). Every section carries a post at both ends, shared with its neighbour: runs end
@@ -545,7 +553,7 @@ building (the map its door leads to: a *Portal* or *Transition* zone in its fron
 the tile before it, the nearest building's when two stand close), its windows follow the lights
 in there as the hero left them: with every lamp, candle and hearth out (props with a light in
 their state; scenery that has a light, as a *Wall Torch* placed as scenery, can't be put out and
-keeps it lit) its windows stay dark at night, and they glow again once a light is lit and the hero
+keeps it lit: the example's and the floor plans' torches are placed props, which E puts out) its windows stay dark at night, and they glow again once a light is lit and the hero
 has seen it. This is kept in the save game. A building never entered, or whose door leads
 nowhere *Indoors*, glows by the hour as above. The *Window glow* prop (an invisible light placed by hand beside a
 window, which older projects use) is still in the library; on a building with lit windows it

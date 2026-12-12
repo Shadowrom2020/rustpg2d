@@ -1470,7 +1470,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   kept in saves; `status` `lit_windows=`); a house never entered glows by the hour. Run and pictured on a copy of the example at
   22:00 outside Mira's house (lit by its fireplace and a candle stand only): lit, put out inside, outside dark, after a save and a
   fresh load still dark, lit again and glowing, the neighbours glowing throughout; the other example houses keep a wall torch as
-  scenery, which can't be put out, so they keep glowing (content, not changed). The three click cases of the last status were
+  scenery, which can't be put out, so they keep glowing (content, not changed: *done afterwards* in `feature/lamps-to-put-out`, the
+  candles, torches and fires got *out* states and an *Interact* event, the example's and the floor plans' torches became placed props,
+  and `plan_apothecary_b`'s herb rack moved to the north wall so the strip is open). The three click cases of the last status were
   run again and are no faults: in `plan_apothecary_b` the pointer over the north-east room's floor from the east room is on that
   room's far wall standing whole, the click means the floor at its foot, a strip the herb rack and the alchemy table close off
   (the hero's box can't pass between them: the plan's furniture, content); in `plan_manor_b` the bedroom floor east of the bed is

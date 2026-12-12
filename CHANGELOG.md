@@ -15,8 +15,18 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   left every lamp, candle and hearth inside it out (the map its door leads to), and glow again when a light there is lit;
   a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the
   save game (`WorldState::lit_inside`); `status` says it as `lit_windows=GLOWING/ALL,out:MAP`. Scenery with a light
-  (the example's interiors' wall torches) can't be put out, so most of the example's houses keep glowing; Mira's
-  house, lit by its fireplace and a candle stand only, goes dark.
+  can't be put out, so the example's houses have their wall torches placed as props now (below) and every house
+  can go dark.
+- **Lights a player can put out and light again (starter library and example content):** the *Candle Stand*, *Wall Torch*,
+  *Candles on a table*, *Three candles on a table*, *Fireplace* and *Brazier* take E or a click (an *Interact* event
+  toggling their *lit* and *out* states); at the *Kitchen Hearth*, *Bread Oven* and *Forge* E asks to use the fire, put it
+  out or leave it, and lights an out fire again. The table candles got an *out* state with models without flames
+  (`table_candles_out_3d`, `table_candles_three_out_3d`, made by `scripts/art/props/table_candles.py`). Every wall torch (and the
+  chapel's table candles) of the example's interiors, and of the library's `plan_*` floor plans, is a placed prop now (the same
+  spot and facing, *Make interactive*), so every house the hero can enter can be put in the dark and its windows follow.
+  Lit, the rooms look as before. German texts added.
+- **`plan_apothecary_b`:** the workroom's herb rack stands against the north wall, so the strip of floor behind the
+  rack and the alchemy table is no longer closed off (the hero could neither get in nor out).
 - **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click
   as the tavern's upper stair does; before, clicking them did nothing. Greta no longer shuts the tavern's kitchen off from
   the cellar stair (the keg rack stands at the kitchen's east end), and the mill's bedroom door no longer opens onto its exit mat.

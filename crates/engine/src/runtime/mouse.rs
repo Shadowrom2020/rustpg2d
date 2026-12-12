@@ -489,7 +489,7 @@ impl Game {
                 }
                 let (gap, land) = super::movement::gap_along(first, d, 8, is_drop);
                 // (Nothing thin across the jump: each step of it from the edge to the landing.)
-                let over_wall = (0..=gap as i32).any(|k| cut((edge.0 + d.0 * k, edge.1 + d.1 * k), (edge.0 + d.0 * (k + 1), edge.1 + d.1 * (k + 1))));
+                let over_wall = (0..=gap).any(|k| cut((edge.0 + d.0 * k, edge.1 + d.1 * k), (edge.0 + d.0 * (k + 1), edge.1 + d.1 * (k + 1))));
                 if over_wall || gap as u32 * 5 > reach_ft || blocked(land.0, land.1) || !self.loaded.map.in_bounds(land.0, land.1) {
                     continue;
                 }

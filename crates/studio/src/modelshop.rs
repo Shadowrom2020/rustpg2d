@@ -1105,7 +1105,7 @@ mod ui_tests {
         h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "From").click();
         h.run();
         assert!(h.query_all_by_label("Rig template: four legs").next().is_some(), "a rig template has a skeleton of its own");
-        h.query_all_by_label("Human").next().unwrap().click();
+        h.query_all_by_label("Human (slim)").next().unwrap().click();
         h.run();
         let share = h.state().stage.share.clone().unwrap();
         assert_eq!(share.source, "hero");

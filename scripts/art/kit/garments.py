@@ -2411,14 +2411,16 @@ def cloak_pieces(body, female):
     knee = b.joint("LeftLeg")[1]
     hem = knee + (b.joint("LeftFoot")[1] - knee) * .45
     cl, dark = F.rgb(F.CLOAK), tuple(int(c * .7) for c in F.rgb(F.CLOAK))
-    # (it hangs over the clothes, not the skin: the torsos of the roomy outfits and the plate, without their sleeves, are what it is fitted round)
+    # (it hangs over the clothes, not the skin: the torsos of the roomy outfits, the tabard and the plate, without their sleeves, are what it
+    # is fitted round)
     import meshfigures as MF
     sx = abs(b.joint("LeftArm")[0]) * 1.05
     arm_y = b.joint("LeftArm")[1] - .1 * H
     around, cape_around, dressed_all = [], [], []
-    for st in ("clothes", "leather_armor", "plate_armor"):
+    # (the tabard too: its panel hangs off the back, and came through the cloak behind a half-orc)
+    for st in ("clothes", "leather_armor", "plate_armor", "tabard"):
         Q = dressed_points(body, female, st)
-        if st == "plate_armor":
+        if st in ("plate_armor", "tabard"):
             dressed_all.append(Q)
         # (nor the forearms and hands, which hang beside the hips)
         far = np.ones(len(Q), bool)
@@ -2438,7 +2440,7 @@ def cloak_pieces(body, female):
     sheet_, neckline, (at, out) = hanging_cloak(b, rows, np.r_[around, cape_around], cl, dark, collar=collar, cloth=cloth,
                                                 plate=dressed_points(body, female, "plate_armor", cloth=True))
     pieces = [sheet_]
-    # (its chains' bones; the colliders as thick as the widest outfit, the plate, round each rod)
+    # (its chains' bones; the colliders as thick as the widest outfit, the plate or the tabard's panels, round each rod)
     _CLOAK_BONES[key] = (_CLOAK_BONES.pop(id(b)), colliders(b, np.vstack([Q for Q in dressed_all]), CLOAK_RODS, pct=70, back=[("Hips", "neck")]))
     _YOKE[key] = _YOKE.pop(id(b))
     # (a thin rolled edge along the neckline, and the clasp that closes it at the throat)

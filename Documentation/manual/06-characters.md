@@ -241,14 +241,14 @@ colours, under the flat colours that colour features change:
   swinging arm passes in front of its edge, and on the short races it ends above the ankles. Long
   hair and the ponytail lie over the back of every outfit, the plate's backplate included. Hair and
   beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
-  head, a long beard a body of hair over the chest (a dwarf's down to the belt). The helmet and the
-  hood cover pointed ears. Every body lies in a bed with its own **sleep** clip, its head on the
+  head, a long beard a body of hair over the chest (a dwarf's down to the belt). The hood covers
+  pointed ears; the helmet covers them where it can stay its size, else they come through holes. Every body lies in a bed with its own **sleep** clip, its head on the
   pillow, in its clothes only: armour, helmet, hood, cloak and weapons come off in bed (worn items
   of the clothing slot stay on; without one, the look's or the body's own clothes show; there is no
   nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
   dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
   helmet; a half-orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
-  has no hair or beard, a cap of a helmet above the eyes and a hood open over the snout. Half-orcs
+  has no hair or beard, an open helm above the eyes and a hood open over the snout. Half-orcs
   choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it. A
   beard grows on the face only and stops at the jaw's angle, so the side of the neck stays bare.
 - **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
@@ -265,10 +265,22 @@ colours, under the flat colours that colour features change:
   since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
   neck), and each base-mesh body has its own (`tiefling_f_clothes`).
   The plate armour of the base-mesh bodies is a Meshy-made suit of plate (cuirass, pauldrons,
-  tassets, greaves and sabatons in one piece, with plate gauntlets) fitted to each of the 18 bodies
-  by the kit's `meshyarmour.py`; it is steel as painted and takes no clothing colour.
+  tassets, greaves and sabatons in one piece, with plate gauntlets round the fists) fitted to each of
+  the 18 bodies by the kit's `meshyarmour.py`; it is steel as painted, one steel throughout, and takes
+  no clothing colour. A woman's breastplate is one plate with a ridge and a waist; halflings and
+  gnomes wear it thinner.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
-  a wizard's hat, for each playable head and for the two sizes of the kit's own heads.
+  a wizard's hat, for each playable head and for the two sizes of the kit's own heads; the men of
+  the playable races have a sixth style, *Shoulder length* (`hair_shoulder_length`). On the
+  playable heads the short and long hair, the women's ponytail (a braid), the shoulder-length hair,
+  both beards (a dwarf's long beard braided, with rings) and the helmet (open-faced) are Meshy-made
+  pieces fitted to each head by the kit's `meshyhair.py`: the moustache sits under the nose of
+  that head, horns come through the hair and the helmet, the tusks stay clear of the beards. The
+  helmet is steel: it is placed and sized as a whole on each head, never bent, so it keeps its
+  shape (rounded skull, riveted brow band, cheek plates, nasal bar) and its steel matches the plate's;
+  horns and pointed ears come through clean, rimmed holes, and a dragonborn's is an open helm made
+  from it with a neck guard.
+  The bun, the mohawk, a man's ponytail, the hood and the hats are the kit's own.
 - **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
   it, falling loosely and straight to just above the ground (the playable races' bodies; on the
   short races above the ankles); the hood is one piece with it, its cowl lying on the cloak's

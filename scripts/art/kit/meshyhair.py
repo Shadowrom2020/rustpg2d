@@ -56,6 +56,12 @@ SOURCES = {
     "beard_long": dict(slot="beard", box=None, tris=6000, mode="octree:8", braids=2, rings=True),
     "beard_dwarf": dict(slot="beard", box=None, tris=7000, mode="octree:8", braids=3, rings=True),
     "helmet_open": dict(slot="headwear", box=None, tris=4000, mode="dec"),
+    "hair_f_bun": dict(slot="hair", box=None, tris=6000, mode="sdf:.008,.004,.01,2"),
+    "hair_m_ponytail": dict(slot="hair", box=(0, .9, -1, 0), turn=-40, tris=7000, mode="sdf:.006,.003,.008,2", braids=1),
+    "hair_mohawk": dict(slot="hair", box=None, tris=6000, mode="sdf:.006,.003,.008,2"),
+    # (the hood: cloth, its own cream wool as light as the bust's grey: the bust told apart by its colour's warmth, `manq`; collapsed as it
+    # is, `cloth`; its colour the cloak's, `tint`)
+    "hood": dict(slot="headwear", box=None, tris=6000, mode="sdf:.006,.003,.006,2", manq="chroma", cloth=True, tint=(61, 90, 58)),
 }
 TEX = 512                # the texture's side (the pilot's 1024 tripled a piece's file for little to see at the game's size)
 STIFF = .8               # hair's and beards' sway stiffness (the scripted hair's .3 let the chains tear holes into a closed shell)
@@ -65,16 +71,18 @@ BONES = 4                # sway bones down a lock of long hair (a braid: 6)
 
 def source_for(bid, slot, style):
     """The piece (a `SOURCES` name) the style is made of on body `bid`, or None (the style stays the kit's scripted one). Men wear the
-    men's cuts, women the women's; dwarves (men and women) the dwarf's braided beard as their long beard; dragonborn only the helmet."""
+    men's cuts, women the women's (the bun and the mohawk are everyone's); dwarves (men and women) the dwarf's braided beard as their long
+    beard; dragonborn only the helmet and the hood."""
     spec = B.BODIES[bid]
     f, race = spec["female"], spec["race"]
     if slot == "headwear":
-        return "helmet_open" if style == "helmet" else None
+        return {"helmet": "helmet_open", "hood": "hood"}.get(style)
     if spec.get("dragon"):
         return None
     if slot == "hair":
         return {"short": "hair_f_short" if f else "hair_m_short", "long": "hair_f_long" if f else "hair_m_long",
-                "ponytail": "hair_f_braid" if f else None, "shoulder_length": None if f else "hair_m_shoulder"}.get(style)
+                "ponytail": "hair_f_braid" if f else "hair_m_ponytail", "shoulder_length": None if f else "hair_m_shoulder",
+                "bun": "hair_f_bun", "mohawk": "hair_mohawk"}.get(style)
     if slot == "beard":
         return {"short": "beard_short", "long": "beard_dwarf" if race == "dwarf" else "beard_long"}.get(style)
     return None
@@ -258,11 +266,28 @@ def neck_y(P):
     return float(ys[int(np.argmin(w))])
 
 
+def chroma_bust(P, T, c, rounds=8):
+    """The bust's triangles of a piece as light as it (the hood's cream wool): the bust's grey is neutral (red and blue within 6), the
+    wool warm; each triangle then takes the vote of its neighbours over the welded mesh `rounds` times (specks of either in the other)."""
+    tw = mb.weld(P, 1e-6)
+    Tw = tw[T]
+    v = (np.abs(c[:, 0] - c[:, 2]) < 6).astype(float)
+    n = len(P)
+    cnt = np.bincount(Tw.ravel(), minlength=n).astype(float)
+    for _ in range(rounds):
+        s = np.bincount(Tw.ravel(), weights=np.repeat(v, 3), minlength=n) / np.maximum(cnt, 1)
+        v = (s[Tw].mean(1) > .5).astype(float)
+    return v > .5
+
+
 def bust(s, P, UV, T, img):
     """A Meshy file's bust as the piece `s` takes it: (its points, turned to face the front if it is seen from another side; the triangles
     in its `box`; those of the mannequin: light neutral grey (the helmet's steel is darker))."""
     c = at_uv(img, UV[T].mean(1)) * 255
-    manq = (np.abs(c[:, 0] - c[:, 2]) < 14) & (np.abs(c[:, 0] - c[:, 1]) < 14) & (c.mean(1) > 150)
+    if s.get("manq") == "chroma":
+        manq = chroma_bust(P, T, c)
+    else:
+        manq = (np.abs(c[:, 0] - c[:, 2]) < 14) & (np.abs(c[:, 0] - c[:, 1]) < 14) & (c.mean(1) > 150)
     C = P[T].mean(1)
     inbox = np.ones(len(T), bool)
     if s["box"]:
@@ -420,7 +445,7 @@ def texture(name, d):
     out = col * shade[..., None]
     facts = {}
     mask = None
-    if s["slot"] in ("hair", "beard"):
+    if s["slot"] in ("hair", "beard") or s.get("cloth"):
         # (what isn't hair, on a piece with `rings`: grey and light enough, in patches (a beard's metal rings); grey specks inside the
         # hair are hair, as is all of a piece without rings: the cut's edge takes a little of the mannequin's grey)
         sat = (col.max(2) - col.min(2)) / np.maximum(col.max(2), 1e-3)
@@ -450,7 +475,13 @@ def texture(name, d):
             lum = lum * np.where(cov, hp, 1) ** DETAIL_K
         lm = np.median(lum[hair])
         g = np.clip((np.maximum(lum, 1e-4) / lm) ** LIGHT_K, *LIGHT_RANGE)
-        out = np.where(hair[..., None], np.array(DEFAULT)[None, None] / 255 * g[..., None], out)
+        if s.get("cloth"):
+            # (the hood's clasp: its own bronze, out of the mask; the wool in the cloak's colour)
+            ring = clasp_texels(d, cov)
+            hair = cov & ~ring
+            out = np.where(ring[..., None], np.array(CLASP)[None, None] / 255 * np.clip(lum / max(np.median(lum[ring]), 1e-3), .6, 1.4)[..., None]
+                           if ring.any() else out, out)
+        out = np.where(hair[..., None], np.array(s.get("tint", DEFAULT))[None, None] / 255 * g[..., None], out)
         mask = hair
         facts["not_hair"] = round(float((ring & cov).sum() / max(cov.sum(), 1)), 4)
     else:
@@ -468,6 +499,30 @@ def texture(name, d):
         mk.resize((TEX, TEX), Image.LANCZOS).convert("L").save(f"{d}/mask.png", optimize=True)
     facts["texture_bytes"] = os.path.getsize(f"{d}/tex.jpg")
     return facts
+
+
+CLASP = (201, 160, 60)    # the hood's clasp: the cloak's brooch gold (`figure.TRIM`)
+CLASP_R = .022            # its radius round the frontmost point at the throat (the bust's crown to neck: 0.5)
+
+
+def clasp_texels(d, cov):
+    """The texels of the hood's clasp: the light piece's points within `CLASP_R` of where the cape's fronts meet, the highest cloth in front
+    of the throat near the middle (the face's opening above it is open)."""
+    low = np.load(f"{d}/b_low.npz")
+    P = low["P"]
+    band = (np.abs(P[:, 0]) < .03) & (P[:, 2] > .05) & (P[:, 1] < P[:, 1].max() - .3)
+    if band.sum() < 3:
+        return np.zeros_like(cov)
+    top = band & (P[:, 1] > P[band, 1].max() - .03)
+    c = P[top].mean(0)
+    c[2] = P[top, 2].max()
+    h, w = cov.shape
+    ty, tx = np.nonzero(cov)
+    k, _ = nearest(np.c_[(tx + .5) / w, (ty + .5) / h, np.zeros(len(tx))], np.c_[low["UV"], np.zeros(len(low["UV"]))])
+    near = np.linalg.norm(P[k] - c, axis=1) < CLASP_R
+    out = np.zeros_like(cov)
+    out[ty[near], tx[near]] = True
+    return out
 
 
 def grow(out, cov, rounds=40):
@@ -1085,6 +1140,7 @@ EAR_GAP = .004            # the hair under an ear
 HANG_MARGIN = .012        # hanging hair over the dressed back
 HANG_THICK = .008         # and its back at most this far behind it
 BEARD_MARGIN = .008       # a beard over the dressed chest
+BEARD_END = "Spine01"     # a halfling's beards end above this joint
 THROAT = .016             # a beard off the throat
 EAR_DROP = .073           # a human's ears below the crown (a dragonborn's head has none: its cranium is measured there)
 HORN_SKIN = .006          # the head's surface this near a horn's points is the horn's
@@ -1444,12 +1500,31 @@ def beard_points(o, out):
     return np.vstack(pts) if pts else np.zeros((0, 3))
 
 
+def dragon_measure():
+    """A dragonborn helmet's measure (`Ours.H`) per unit of cranium width: the dragonborn man's."""
+    if not hasattr(dragon_measure, "k"):
+        m = Ours("dragonborn_m")
+        dragon_measure.k = m.H / cranium_of(m)[0]
+    return dragon_measure.k
+
+
+def dragon_brow(work, name):
+    """How far below the crown the dragonborn man's helmet comes down in front, in cranium widths."""
+    if not hasattr(dragon_brow, "d"):
+        m = Ours("dragonborn_m")
+        Q = fit_helmet(m, work, name)[0]
+        dragon_brow.d = (m.top - Q[Q[:, 2] > m.cz, 1].min()) / cranium_of(m)[0]
+    return dragon_brow.d
+
+
 def fit_helmet(o, work, name, out=None):
     """The helmet on head `o`, as steel is: placed, turned and scaled (each axis within a few percent) to clear the skull, the ears it
     covers and the beards; never bent. The nasal turned out about its root to clear the nose; horns, and pointed ears it would have to
     grow too much to cover, come through round holes with a raised rim; a dragonborn wears its dome and brow band as a cap.
     (P, N, T, UV, J, W, bones, chains, facts)."""
-    H = o.H
+    # (a dragonborn's helmet is placed by its cranium's width, the man's measure for his head's size: the woman's longer neck made her
+    # head measure larger and her helmet came down over her eyes)
+    H = o.H if not o.dragon else cranium_of(o)[0] * dragon_measure()
     m = Manq(work, name)
     low = np.load(f"{work}/src/{name}/b_low.npz")
     P, T, UV = low["P"] - m.shift, low["T"], low["UV"]
@@ -1491,7 +1566,16 @@ def fit_helmet(o, work, name, out=None):
         if fe["scale"] is not None and fn["scale"] is not None and size(fe) <= EARS_COVERED * size(fn):
             Qn, fn, covered = Qe, fe, True
     Q = Qn
-    facts.update(fn, ears="covered" if covered or not ear.any() else "through")
+    if o.dragon:
+        # (its brow band no lower over the eyes than on the dragonborn man, in cranium widths below the crown: on the woman's head the
+        # cap that cleared her skull came down over her eyes)
+        wc = cranium_of(o)[0]
+        drop = (o.top - Q[Q[:, 2] > o.cz, 1].min()) / wc
+        if o.bid != "dragonborn_m":
+            dm = dragon_brow(work, name)
+            if drop > dm:
+                Q = Q + np.array([0, (drop - dm) * wc, 0])
+                facts["raised"] = round(float((drop - dm) * wc / H), 4)
     J = np.zeros((len(Q), 4), int)
     W = np.zeros((len(Q), 4))
     if not o.dragon:
@@ -1515,10 +1599,292 @@ def fit_helmet(o, work, name, out=None):
     return Q, N, T, UV, J, W, [], [], facts
 
 
+# ---------------------------------------------------------------- the hood: cloth over the head, its cape over the cloak's yoke
+
+HOOD_GAP = .007           # the hood's inside over the skull and the ears (parts of `Ours.H`)
+HOOD_BEARD = .004         # and over the beards' cheeks; the cape's front this far behind a beard's back
+HOOD_THICK = .03          # the hood's cloth is thinner than this (parts of `Ours.H`): its two faces move together
+CAPE_GAP = .006           # the cape over the cloak's yoke (it lies on the cloak; without one, a little higher on the shoulders)
+STAGES = None             # (a dict: `fit_hood` keeps its stages there, for pictures while tuning)
+CAPE_EASE = .6           # the cape eased in from the head bone down this much of the way to the neck's foot
+CAPE_THICK = .006         # the cape's thickness and folds over its inside, at most (parts of the body's height)
+CAPE_REACH = 1.0          # the cape's hem on the yoke: this much of the yoke's reach down from the neck
+RAD = (96, 48)            # directions round the neck's foot the cape is carried along: azimuth, elevation
+
+
+def depth_map(X, c, near=True):
+    """Points `X` seen from `c` on `RAD`: each direction's nearest (or furthest) radius, gaps filled from their neighbours and smoothed."""
+    d = X - c
+    r = np.linalg.norm(d, axis=1)
+    az = np.arctan2(d[:, 0], d[:, 2])
+    el = np.arcsin(np.clip(d[:, 1] / np.maximum(r, 1e-9), -1, 1))
+    ia = ((az + np.pi) / (2 * np.pi) * RAD[0]).astype(int) % RAD[0]
+    ie = np.clip(((el + np.pi / 2) / np.pi * RAD[1]).astype(int), 0, RAD[1] - 1)
+    D = np.full(RAD, np.inf if near else -np.inf)
+    (np.minimum if near else np.maximum).at(D, (ia, ie), r)
+    D[~np.isfinite(D)] = np.nan
+    for _ in range(40):
+        if not np.isnan(D).any():
+            break
+        P_ = np.pad(D, ((0, 0), (1, 1)), mode="edge")
+        nb = np.stack([np.roll(D, 1, 0), np.roll(D, -1, 0), P_[:, :-2], P_[:, 2:]])
+        fill = np.nanmean(nb, 0)
+        D = np.where(np.isnan(D), fill, D)
+    D = np.nan_to_num(D, nan=0.0)
+    for _ in range(2):
+        P_ = np.pad(D, ((0, 0), (1, 1)), mode="edge")
+        D = (2 * D + np.roll(D, 1, 0) + np.roll(D, -1, 0) + P_[:, :-2] + P_[:, 2:]) / 6
+    return D
+
+
+def depth_at(D, X, c):
+    """`depth_map`'s radius in the direction of each point of `X` from `c` (bilinear), and the points' own radii."""
+    d = X - c
+    r = np.linalg.norm(d, axis=1)
+    fa = (np.arctan2(d[:, 0], d[:, 2]) + np.pi) / (2 * np.pi) * RAD[0] - .5
+    fe = np.clip((np.arcsin(np.clip(d[:, 1] / np.maximum(r, 1e-9), -1, 1)) + np.pi / 2) / np.pi * RAD[1] - .5, 0, RAD[1] - 1.001)
+    a0, e0 = np.floor(fa).astype(int), np.floor(fe).astype(int)
+    ta, te = fa - a0, fe - e0
+    a0m, a1m = a0 % RAD[0], (a0 + 1) % RAD[0]
+    v = (D[a0m, e0] * (1 - ta) * (1 - te) + D[a1m, e0] * ta * (1 - te) + D[a0m, e0 + 1] * (1 - ta) * te + D[a1m, e0 + 1] * ta * te)
+    return v, r
+
+
+def fit_hood(o, work, name, out=None):
+    """The hood on head `o` (cloth, unlike the helmet: it may bend): the bust's head laid on this head (`Fit`; a dragonborn's carried from the
+    human man's by the cranium, as the helmet), the cape below the neck carried onto the cloak's yoke along the directions from the neck's
+    foot (its height over the bust's shoulders kept over the yoke, so with the cloak the cape lies over its collar and the nape is closed;
+    without it, it lies on the shoulders); then kept off the skull and the ears (pointed ears under it), off the beards' cheeks, its front
+    behind a beard; cut round horns. Weights: the head bone over the head, the yoke's own on the cape (it moves with the cloak), eased
+    between them down the neck. (P, N, T, UV, J, W, bones, chains, facts)."""
+    import garments as G
+    import headpieces as HP
+    H = o.H
+    m = Manq(work, name)
+    low = np.load(f"{work}/src/{name}/b_low.npz")
+    P, T, UV = low["P"] - m.shift, low["T"], low["UV"]
+    on = o if not o.dragon else human()
+    f = Fit(m, on)
+    f.icp()
+    f.nonrigid()
+    Q, Mq = f.apply(P), f.apply(m.P)
+    facts = dict(error=round(float(f.err / on.H * on.spec["stand"]), 4))
+    if o.dragon:
+        Q, Mq = to_cranium(Q, on, o), to_cranium(Mq, on, o)
+    if STAGES is not None:
+        STAGES.update(fit=Q.copy(), T=T, manq=Mq.copy())
+    body = o.body
+    Hs = body.height()
+    pieces, over = G.cloak_pieces(body, o.female)
+    Xy, Ny, Jy, Wy = G._YOKE[(id(body), o.female)]
+    c0 = body.joint("neck").copy()
+    y_head = body.joint("Head")[1]
+    # (what the cape lies on: the yoke (the cloak's top over the shoulders), densified, with its normals; below and in front of it the
+    # outfits the cloak is fitted round, their normals out from the spine's line)
+    def dense(G_):
+        out_ = [G_.reshape(-1, 3)]
+        for a in np.linspace(0, 1, 4)[1:-1]:
+            for b_ in np.linspace(0, 1, 4)[:-1]:
+                out_.append((G_[:-1, :-1] * (1 - a) * (1 - b_) + G_[1:, :-1] * a * (1 - b_) + G_[:-1, 1:] * (1 - a) * b_ + G_[1:, 1:] * a * b_).reshape(-1, 3))
+        return np.vstack(out_)
+    yp, yn = dense(Xy), mb.unit(dense(Ny))
+    around = over[:len(over) - len(pieces[0][0])]
+    around = around[(around[:, 1] > c0[1] - .3 * Hs) & (around[:, 1] < c0[1] + .03 * Hs)]
+    an = around - np.array([0, 0, c0[2]])
+    an[:, 1] = 0
+    an = mb.unit(an)
+    lay_p, lay_n = np.r_[yp, around], np.r_[yn, an]
+    inner = around
+    # (the cape below the neck kept as the bust has it, only lifted off what it lies on: each point at least `CAPE_GAP` out along the
+    # normal of the surface under it; eased in from the neck's top)
+    w = np.clip((y_head - Q[:, 1]) / max(CAPE_EASE * (y_head - c0[1]), 1e-6), 0, 1)
+    w = w * w * (3 - 2 * w)
+    tw, E = welded(Q, T)
+    # (laid on the yoke, by the yoke's own grid: a point's azimuth round the neck picks the column, its distance from the neck's foot the
+    # place down the column (the bust's hem at each azimuth onto `CAPE_REACH` of the yoke's); its inside `CAPE_GAP` over the yoke, the
+    # cloth's thickness over that as the bust has it)
+    cape = w > .05
+    D_q = depth_map(Q[cape], c0)
+    rin, rq = depth_at(D_q, Q, c0)
+    h = np.clip(rq - rin, 0, CAPE_THICK * Hs)
+    h = spread(h[:, None], tw, E, 3)[:, 0]
+    Xg, Ng = Xy, Ny
+    nr, ncol = Xg.shape[:2]
+    azc = np.unwrap(np.arctan2(Xg[0, :, 0] - c0[0], Xg[0, :, 2] - c0[2]))
+    if azc[-1] < azc[0]:
+        Xg, Ng, azc = Xg[:, ::-1], Ng[:, ::-1], azc[::-1]
+    # (the yoke is open at the throat (the cloak's clasp): closed for the hood by columns between its two ends, round the neck's front)
+    def cyl(X):
+        d = X - c0
+        return np.arctan2(d[..., 0], d[..., 2]), np.hypot(d[..., 0], d[..., 2]), d[..., 1]
+    gap = azc[0] + 2 * np.pi - azc[-1]
+    nb_ = max(int(round(gap / ((azc[-1] - azc[0]) / (ncol - 1)))) - 1, 1)
+    _, r0, y0 = cyl(Xg[:, -1])
+    _, r1, y1 = cyl(Xg[:, 0])
+    n0, n1 = Ng[:, -1], Ng[:, 0]
+    a0_ = np.arctan2(n0[:, 0], n0[:, 2]) - np.arctan2(Xg[:, -1, 0] - c0[0], Xg[:, -1, 2] - c0[2])
+    a1_ = np.arctan2(n1[:, 0], n1[:, 2]) - np.arctan2(Xg[:, 0, 0] - c0[0], Xg[:, 0, 2] - c0[2])
+    hn0, hn1 = np.hypot(n0[:, 0], n0[:, 2]), np.hypot(n1[:, 0], n1[:, 2])
+    bx, bn, ba = [], [], []
+    for t in (np.arange(nb_) + 1) / (nb_ + 1):
+        a = azc[-1] + gap * t
+        r, y = r0 * (1 - t) + r1 * t, y0 * (1 - t) + y1 * t
+        bx.append(c0 + np.c_[r * np.sin(a), y, r * np.cos(a)])
+        an = a + (a0_ * (1 - t) + a1_ * t)
+        hn = hn0 * (1 - t) + hn1 * t
+        bn.append(np.c_[hn * np.sin(an), n0[:, 1] * (1 - t) + n1[:, 1] * t, hn * np.cos(an)])
+        ba.append(a)
+    Xg = np.concatenate([Xg, np.stack(bx, 1), Xg[:, :1]], 1)
+    Ng = np.concatenate([Ng, np.stack(bn, 1), Ng[:, :1]], 1)
+    azc = np.r_[azc, ba, azc[0] + 2 * np.pi]
+    ncol = len(azc)
+    ctr = (azc[0] + azc[-1]) / 2
+    az = np.arctan2(Q[:, 0] - c0[0], Q[:, 2] - c0[2])
+    az = ctr + (az - ctr + np.pi) % (2 * np.pi) - np.pi
+    fc = np.interp(az, azc, np.arange(ncol))
+    c_0 = np.clip(np.floor(fc).astype(int), 0, ncol - 2)
+    tc = (fc - c_0)[:, None]
+    dist = np.linalg.norm(Xg - c0, axis=2)
+    dq = np.linalg.norm(Q - c0, axis=1)
+    # (the bust's hem at each column, onto the yoke's)
+    reach = np.full(ncol, np.nan)
+    ci = np.round(fc).astype(int)
+    for j in range(ncol):
+        sel = cape & (ci == j)
+        if sel.sum() > 5:
+            reach[j] = dq[sel].max()
+    okj = ~np.isnan(reach)
+    reach = np.interp(np.arange(ncol), np.arange(ncol)[okj], reach[okj])
+    k_ = dist[-1] * CAPE_REACH / reach
+    for _ in range(3):
+        k_ = np.r_[k_[0], (2 * k_[1:-1] + k_[:-2] + k_[2:]) / 4, k_[-1]]
+    kk = k_[c_0] * (1 - tc[:, 0]) + k_[c_0 + 1] * tc[:, 0]
+    prof = dist[:, c_0] * (1 - tc[:, 0]) + dist[:, c_0 + 1] * tc[:, 0]
+    dt = dq * kk
+    fr = np.zeros(len(Q))
+    for i in range(len(Q)):
+        pr = np.maximum.accumulate(prof[:, i])
+        if dt[i] <= pr[-1]:
+            fr[i] = np.interp(dt[i], pr, np.arange(nr))
+        else:
+            fr[i] = nr - 1 + (dt[i] - pr[-1]) / max(pr[-1] - pr[-2], 1e-6)
+    r_0 = np.clip(np.floor(fr).astype(int), 0, nr - 2)
+    tr = (fr - r_0)[:, None]
+
+    def at(G_):
+        g00, g01, g10, g11 = G_[r_0, c_0], G_[r_0, c_0 + 1], G_[r_0 + 1, c_0], G_[r_0 + 1, c_0 + 1]
+        return (g00 * (1 - tc) + g01 * tc) * (1 - tr) + (g10 * (1 - tc) + g11 * tc) * tr
+    # (below the yoke's hem the cape falls: carried on from the hem, mostly straight down)
+    ex = np.clip(fr - (nr - 1), 0, None)
+    fr = np.minimum(fr, nr - 1)
+    r_0 = np.clip(np.floor(fr).astype(int), 0, nr - 2)
+    tr = (fr - r_0)[:, None]
+    last = lambda G_: G_[nr - 1, c_0] * (1 - tc) + G_[nr - 1, c_0 + 1] * tc
+    prev = lambda G_: G_[nr - 2, c_0] * (1 - tc) + G_[nr - 2, c_0 + 1] * tc
+    sdir = last(Xg) - prev(Xg)
+    slen = np.linalg.norm(sdir, axis=1, keepdims=True)
+    fall = mb.unit(mb.unit(sdir) * .35 + np.array([0, -1, 0]))
+    base = at(Xg) + fall * (ex[:, None] * slen)
+    target = base + mb.unit(at(Ng)) * (CAPE_GAP * Hs + h)[:, None]
+    moved = np.linalg.norm(target - Q, axis=1) * w
+    Q = Q + (target - Q) * w[:, None]
+    if STAGES is not None:
+        STAGES.update(remap=Q.copy())
+    facts["cape_moved"] = round(float(np.percentile(moved, 95) / Hs), 4)
+    # kept off the head, the ears (under it) and the beards' cheeks; the cape's front behind a beard
+    Q0 = Q.copy()
+    Q = keep_out(Q, T, o, HOOD_GAP * H, .04 * H, rounds=4, ears=True)
+    beard = beard_points(o, out)
+    jaw_y = o.chin[1] if not o.dragon else o.nose[1] - .075 * H
+    if len(beard):
+        Q = behind_beard(Q, T, o, beard, jaw_y, inner)
+    # (the cloth's two faces moved together: each point as far as the furthest moved within the cloth's thickness, so the inside pushed
+    # off the head never comes through the outside)
+    D = Q - Q0
+    nb, dn = knn(Q0, Q0, 16)
+    mag = np.where(dn < HOOD_THICK * H, np.linalg.norm(D, axis=1)[nb], 0)
+    D = D[nb[np.arange(len(Q)), np.argmax(mag, 1)]]
+    tw_, E_ = welded(Q0, T)
+    Q = Q0 + spread(D, tw_, E_, 8)
+    # weights: the head bone above, the yoke's nearest weights on the cape, eased down the neck
+    nj = len(body.jnames)
+    hj = body.jnames.index("Head")
+    k, _ = nearest(Q, Xy.reshape(-1, 3))
+    Jn, Wn = Jy.reshape(-1, 4)[k], Wy.reshape(-1, 4)[k]
+    t = np.clip((jaw_y - Q[:, 1]) / max(jaw_y - Xy[0, :, 1].mean(), 1e-6), 0, 1)
+    t = t * t * (3 - 2 * t)
+    # (the yoke's own rows near the armpits lean on the cloak's sway bones: the hood has none, those shares go to the spine's top bone)
+    sj = body.jnames.index("Spine")
+    Jn = np.where(Jn < nj, Jn, sj)
+    rows = np.zeros((len(Q), nj))
+    for c4 in range(4):
+        np.add.at(rows, (np.arange(len(Q)), Jn[:, c4]), Wn[:, c4])
+    rows = rows / np.maximum(rows.sum(1, keepdims=True), 1e-9) * t[:, None]
+    rows[:, hj] += 1 - t
+    J, W = G.top4(rows)
+    # (cut round horns: they come through clean holes)
+    if o.horns is not None and len(o.horns):
+        Q, T, UV, J, W = cut_room(Q, T, UV, J, W, o.horns, HP.HORN_ROOM["headwear"] * H)
+        Q, T, UV, J, W = compact_all(Q, T, UV, J, W)
+    tw = mb.weld(Q, 1e-6)
+    N = mb.vertex_normals(Q, tw[T])[tw]
+    # (the cloth's faces turned outward, as hair's: where the cape's two faces lie close, a face turned in would show as a dark streak)
+    cen = np.array([0, c0[1] + .1 * H, o.cz])
+    out_ = Q - cen
+    out_[Q[:, 1] < cen[1], 1] *= .3
+    out_ = mb.unit(out_)
+    N = np.where(((N * out_).sum(1) < 0)[:, None], -N, N)
+    N = mb.unit(N * 2 + out_)
+    facts.update(triangles=int(len(T)))
+    return Q, N, T, UV, J, W, [], [], facts
+
+
+def compact_all(Q, T, *more):
+    used = np.unique(T)
+    idx = -np.ones(len(Q), int)
+    idx[used] = np.arange(len(used))
+    return (Q[used], idx[T]) + tuple(np.asarray(x)[used] for x in more)
+
+
+def behind_beard(Q, T, o, beard, jaw_y, body_pts, cell=.012):
+    """The hood with a beard: above the jaw its sides kept `HOOD_BEARD` off the beard's cheeks (moved out from the head's middle); below
+    the jaw its front, where the beard hangs in front of it, moved back behind the beard's back, though not into what is worn there."""
+    H = o.H
+    tw, E = welded(Q, T)
+    # (the cheeks: out from the head's axis)
+    up = Q[:, 1] >= jaw_y
+    k, d = nearest(Q, beard)
+    ax = np.c_[Q[:, 0], np.zeros(len(Q)), Q[:, 2] - o.cz]
+    ax /= np.maximum(np.linalg.norm(ax, axis=1, keepdims=True), 1e-9)
+    rb = np.hypot(beard[k, 0], beard[k, 2] - o.cz)
+    rq = np.hypot(Q[:, 0], Q[:, 2] - o.cz)
+    need = np.clip(rb + HOOD_BEARD * H - rq, 0, None) * up * (d < .02 * H)
+    mv = ax * need[:, None]
+    # (below the jaw: the beard's back seen from the front, on a grid of x and y)
+    lo = ~up & (Q[:, 2] > o.cz)
+    g = np.floor(beard[:, :2] / (cell * H)).astype(int)
+    back = {}
+    for key, z in zip(map(tuple, g), beard[:, 2]):
+        back[key] = min(back.get(key, 9.0), z)
+    gb = np.floor(body_pts[:, :2] / (cell * H)).astype(int)
+    front = {}
+    for key, z in zip(map(tuple, gb), body_pts[:, 2]):
+        front[key] = max(front.get(key, -9.0), z)
+    for i in np.where(lo)[0]:
+        key = tuple(np.floor(Q[i, :2] / (cell * H)).astype(int))
+        zb = min(back.get((key[0] + dx, key[1] + dy), 9.0) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+        if zb < 9 and Q[i, 2] > zb - HOOD_BEARD * H:
+            zf = max(front.get((key[0] + dx, key[1] + dy), -9.0) for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+            mv[i, 2] = max(zb - HOOD_BEARD * H, zf + .002 * H) - Q[i, 2]
+    return Q + spread(mv, tw, E, 2) * .5 + mv * .5
+
+
 def fit_piece(o, work, name, out=None):
     """Piece `name` on head `o`: (P, N, T, UV, J, W, bones, chains, facts). The helmet is `fit_helmet`'s (`out`: where this head's beards
-    were fitted)."""
+    were fitted), the hood `fit_hood`'s."""
     s = SOURCES[name]
+    if s.get("cloth"):
+        return fit_hood(o, work, name, out)
     if s["slot"] == "headwear":
         return fit_helmet(o, work, name, out)
     m = Manq(work, name)
@@ -1544,6 +1910,9 @@ def fit_piece(o, work, name, out=None):
         facts.update(moved)
         y_root = o.chin[1] - .005 * H
         Q = shorten(Q, y_root, neck_k(o))
+        # (a halfling's braids end on the chest, not over the belly)
+        if o.spec["race"] == "halfling" and Q[:, 1].min() < o.body.joint(BEARD_END)[1]:
+            Q = shorten(Q, y_root, (y_root - o.body.joint(BEARD_END)[1]) / (y_root - Q[:, 1].min()))
         Q = beard_lay(Q, o, o.chin[1], BEARD_MARGIN * H)
         Q = off_neck(Q, T, o, THROAT * H)
         Q = keep_out(Q, T, o, .002 * H, .03 * H, ears=False)
@@ -1638,6 +2007,10 @@ def piece_def(bid, slot, style, name):
              part=dict(slot=slot, style=style if slot == "headwear" else f"{slot}_{style}", **({} if slot == "headwear" else {"offer": True})))
     if slot in ("hair", "beard"):
         d["features"] = [dict(name="hair", shades=[], colors=[list(x) for x in G.HAIRS], mask=mask_rel(name))]
+    elif SOURCES[name].get("cloth"):
+        # (the hood: the cloak's colour, tinting the wool's baked light; its clasp keeps its gold)
+        d["features"] = [dict(name="cloak", shades=[], colors=G.cloak_feature()["colors"], mask=mask_rel(name))]
+        d["part"]["hides"] = ["hair"]
     else:
         d["features"] = []
         d["part"]["hides"] = ["hair"]
@@ -1680,7 +2053,7 @@ def take(bid, slot, style, path):
     name = source_for(bid, slot, style)
     rel = f"models/{os.path.basename(path)}"
     out = os.path.dirname(os.path.dirname(path))
-    todo = [rel] + ([mask_rel(name)] if SOURCES[name]["slot"] != "headwear" else [])
+    todo = [rel] + ([mask_rel(name)] if SOURCES[name]["slot"] != "headwear" or SOURCES[name].get("cloth") else [])
     for r in todo:
         src = source_of(r)
         if os.path.abspath(src) != os.path.abspath(f"{out}/{r}"):

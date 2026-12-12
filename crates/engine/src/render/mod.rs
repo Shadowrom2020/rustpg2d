@@ -444,7 +444,8 @@ impl Assets {
     /// the knees, or laid down with the head towards `facing`), then what the furniture draws
     /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips. `gear`
     /// is what the character has on and in hand as it stands: it shows what of it a figure on
-    /// furniture shows ([`model::Gear::on_furniture`]), so it wears the same pieces as standing.
+    /// furniture shows ([`model::Gear::on_furniture`]): seated the same pieces as standing, in bed
+    /// only its clothes.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, gear: &model::Gear, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
         use crate::defs::Pose;

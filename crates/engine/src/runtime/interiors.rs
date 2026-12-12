@@ -115,10 +115,13 @@ impl Game {
             rooms.runs(room).into_iter().flat_map(|(y, x0, n)| (x0..x0 + n).map(move |x| vec2((x as f32 + 0.5) * ts, (y as f32 + 0.5) * ts))).collect()
         });
         let seen: Vec<Vec2> = if here.is_some() { self.clickable_feet() } else { Vec::new() };
-        blocks
-            .iter()
-            .map(|(r, wall, height)| *wall && rooms.near(*r) && !here.is_some_and(|room| self.stands_whole(*r, *height, room, &floor, &seen)))
-            .collect()
+        let near: Vec<bool> = blocks.iter().map(|(r, wall, _)| *wall && rooms.near(*r)).collect();
+        let mut whole: Vec<bool> = blocks.iter().zip(&near).map(|((r, _, height), near)| *near && here.is_some_and(|room| self.stands_whole(*r, *height, room, &floor, &seen))).collect();
+        // A piece standing whole alone, its wall's other pieces low (they would hide the room's
+        // floor or someone in it), is a lone tall stub among them: low as well. Beside a low piece
+        // a wall stands whole only as a run at least two tiles and a half long.
+        lone_stubs_low(blocks, &near, &mut whole, self.ts());
+        near.iter().zip(&whole).map(|(near, whole)| *near && !whole).collect()
     }
 
     /// Whether the near wall on footprint `r` raised `height` stands whole while the hero is in
@@ -185,5 +188,71 @@ impl Game {
         }
         let light = self.indoor_light();
         format!("windows:{},patches:{},sun:{},casters:{}", self.windows().len(), light.patches.len(), light.patches.iter().filter(|p| p.direct).count(), render::scene3d::last_stats().casters)
+    }
+}
+
+/// The near walls standing whole (`standing`, of `blocks`) that are stubs among low ones: a run
+/// of touching standing pieces shorter than two tiles and a half whose run touches a near piece
+/// (`near`) that is low goes low with it. A short wall with nothing low beside it (between a door
+/// and a corner) stands.
+fn lone_stubs_low(blocks: &[(Rect, bool, f32)], near: &[bool], standing: &mut [bool], ts: f32) {
+    let whole: Vec<usize> = (0..blocks.len()).filter(|&i| standing[i]).collect();
+    let low: Vec<usize> = (0..blocks.len()).filter(|&i| near[i] && !standing[i]).collect();
+    let touch = |a: Rect, b: Rect| Rect::new(a.x - 2.0, a.y - 2.0, a.w + 4.0, a.h + 4.0).overlaps(&b);
+    let mut seen = vec![false; whole.len()];
+    for start in 0..whole.len() {
+        if seen[start] {
+            continue;
+        }
+        seen[start] = true;
+        let (mut run, mut todo) = (vec![start], vec![start]);
+        while let Some(k) = todo.pop() {
+            for m in 0..whole.len() {
+                if !seen[m] && touch(blocks[whole[k]].0, blocks[whole[m]].0) {
+                    seen[m] = true;
+                    run.push(m);
+                    todo.push(m);
+                }
+            }
+        }
+        let bounds = run.iter().map(|&k| blocks[whole[k]].0).reduce(|a, b| a.combine_with(b)).unwrap_or_default();
+        let among_low = run.iter().any(|&k| low.iter().any(|&l| touch(blocks[whole[k]].0, blocks[l].0)));
+        if among_low && bounds.w.max(bounds.h) < ts * 2.5 {
+            for k in run {
+                standing[whole[k]] = false;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod stub_tests {
+    use super::*;
+
+    /// A wall standing whole stays so as a run of pieces two tiles and a half long or more; a short
+    /// run beside a low piece of its wall (a piece alone, a corner pillar) goes low; a short run with
+    /// nothing low beside it stands, and a pillar at the end of a standing run stands with it.
+    #[test]
+    fn lone_stubs_go_low_with_their_wall() {
+        let ts = 32.0;
+        let piece = |x: f32, y: f32| (Rect::new(x, y, 32.0, 8.0), true, 48.0);
+        let pillar = |x: f32, y: f32| (Rect::new(x, y, 8.0, 8.0), true, 48.0);
+        // A run of three with a pillar at its east end; a piece beside a low one; a pillar beside a
+        // low piece; a short piece alone with nothing low beside it; the two low pieces.
+        let blocks = [piece(0.0, 0.0), piece(32.0, 0.0), piece(64.0, 0.0), pillar(96.0, 0.0), piece(300.0, 0.0), pillar(500.0, 300.0), piece(700.0, 0.0), piece(332.0, 0.0), piece(508.0, 300.0)];
+        let near = vec![true; blocks.len()];
+        let mut standing = vec![true, true, true, true, true, true, true, false, false];
+        lone_stubs_low(&blocks, &near, &mut standing, ts);
+        assert_eq!(standing, vec![true, true, true, true, false, false, true, false, false]);
+        // Two pieces left of a wall the rest of which went low: a stub too.
+        let mut standing = vec![true, true, false, false, false, false, false, false, false];
+        lone_stubs_low(&blocks, &near, &mut standing, ts);
+        assert_eq!(standing, vec![false; 9]);
+        // A low piece that isn't a near wall makes no stub.
+        let mut standing = vec![false, false, false, false, true, false, false, false, false];
+        let far = vec![true, true, true, true, true, true, true, false, false];
+        lone_stubs_low(&blocks, &far, &mut standing, ts);
+        assert!(standing[4]);
+
     }
 }

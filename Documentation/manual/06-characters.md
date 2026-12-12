@@ -243,7 +243,9 @@ colours, under the flat colours that colour features change:
   beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
   head, a long beard a body of hair over the chest (a dwarf's down to the belt). The hood covers
   pointed ears; the helmet covers them where it can stay its size, else they come through holes. Every body lies in a bed with its own **sleep** clip, its head on the
-  pillow. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
+  pillow, in its clothes only: armour, helmet, hood, cloak and weapons come off in bed (worn items
+  of the clothing slot stay on; without one, the look's or the body's own clothes show; there is no
+  nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
   dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
   helmet; a half-orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
   has no hair or beard, an open helm above the eyes and a hood open over the snout. Half-orcs
@@ -373,8 +375,11 @@ strapped to the forearm); an item without a 3D model isn't shown in the hand. Wo
 **Carrying props**: the *Carry prop* action and the scripts `carry(target, prop)` /
 `stop_carrying(target)` / `player_carrying()` let the player or a character carry a prop (a crate, a
 basket) in both hands. While carrying, the weapon and left-hand item aren't shown and the player
-can't attack (*Put down what you carry first.*). What the player carries is saved. The carried prop
-itself isn't drawn (since 0.36: it was a picture in the hands).
+can't attack (*Put down what you carry first.*). What the player and the characters carry is saved
+(a loaded game shows a porter with their crate without the event that gave it running again). A
+placed character can start out carrying: its *Carrying* field (Inspector, *Daily life*) names the
+prop, which it then holds from the first time the map is entered, like the example's dock workers
+Wat and Brannoc with their crates on the harbour.
 
 ## The character workshop
 
@@ -860,7 +865,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
-   and gear) and the class has **starting gold** (the class's *Starting gold*, e.g.
+   and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
    `5d4x10`; the hero gets the average, 125 gp for a fighter). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
    that equipment's price, whichever is more, so the kit always fits: a player who is happy with

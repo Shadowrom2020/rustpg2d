@@ -2640,7 +2640,8 @@ by its module, so that a new system adds one field of its own type instead of se
 ### Known gaps
 
 What is known not to work, or was never checked, as of 0.38.0 and `feature/three-dimensions` (each
-still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak spots* mended the
+still so in the code or the content on 2026-12-06; read again line by line against the code on 2026-12-11,
+`feature/weak-spots-3`: the bestiary's sketches, the water's still ripples and the grazed curtain left). Behaviour (0.36.2's *Weak spots* mended the
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
@@ -2657,24 +2658,23 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
   their definitions (their textures' levels made side by side at the start, `Levels`), not shared
   either.
-- The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
-  faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
-  in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
-  colour lines.
 - A project's own fonts carry no language: in a game offering two CJK languages (Japanese and
   Traditional Chinese, say) the first fallback that has a character draws it in both, so one of
-  them shows the other's forms of the shared characters (the built-in fonts pick by language).
+  them shows the other's forms of the shared characters (the built-in fonts pick by language). It
+  stays until a project asks for it: a font would need a language field of its own.
 - What the ten tasks (§5) left long: a house's inside (an interior map, its portals and
-  furniture) wasn't counted; a translation is typed text by text.
+  furniture) wasn't counted; a translation is typed text by text (the user's own pass over the ten
+  tasks is a hand test).
 - The world's painted art (0.37; placeholders aside; looked at again in 0.40's *The weak spots that
   remain*, the variants, ripples, water, glass, panels and the forest's gaps mended there): the
   floors laid along the cells (planks, tiles, the forge's flagstones) keep one picture, their `_b`
-  variants unused (blended in patches their boards and joints would show twice); the water's ripple
-  detail stands still while its frames play (a detail picture doesn't move: 0.41.0's *Water*); the
+  variants unused (blended in patches their boards and joints would show twice); the
   forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
-  gaps filled, not made denser; plank floors are busier than before.
+  gaps filled, not made denser; plank floors are busier than before. These wait for the user's look
+  at the sheets (ROADMAP, 0.40.0's *The weak spots that remain*, *The painted world*).
 - A dark tree faded to 35 % over grass
-  reads as gone rather than see-through (the forest's pines).
+  reads as gone rather than see-through (the forest's pines, models since 0.41; `COVER_ALPHA` in
+  `runtime/mod.rs`): one fade for everything that covers the hero, kept so the hero is always seen.
 - What the web game held back, looked at again on 2026-12-10 after it left (`feature/graphics-limits`;
   numbers and pictures measured on an RTX 4060 off screen at 1280 x 720 and checked on the Intel
   iGPU, the village square, the harbour, the Wilds' pond and a forest fight, three runs each, the
@@ -2713,14 +2713,16 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   `draw_grade` 0.6 to 0.8 ms). The first frame on the
   square takes 829 ms there (394 ms on the NVIDIA card). The figures' triangles
   are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
-  and their hair are what is left to lighten (ROADMAP, 0.40.0's *The weak spots that remain*).
+  and their hair were what was left to lighten. The figures have been made from the user's base meshes since
+  (0.41's *Figures from meshes*) and were not measured on a software renderer again (that needs the
+  container); a lighter mesh is a proposal waiting for the user (ROADMAP, 0.40.0's *The weak spots that remain*).
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
   from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
   The spruces (`spruce`, `spruce_young`: 64 triangles each, stumps 118) are models built by `trees.py`'s `spruce`: the painting on a crossed star of half-cards and a real trunk, colours brightened and warmed to the painting's. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
   half-cards, a trunk and boughs, eighteen clumps of leaves cut from the painted crown). The other trees
   (birches, willows, the apple, palm and dead trees, `oak_crown`)
-  and three plants stay pictures, lit by the sun as cards and not from its side: the herb bush (two
+  and three plants stay pictures (the user's choice of 2026-12-09: models for the pines, reeds and oaks), lit by the sun as cards and not from its side: the herb bush (two
   generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
   as well as a card); dune grass lies flat. A card standing edge-on to the view no longer draws as a sliver (0.41: faces seen nearly edge-on are dropped,
   *Faces seen edge-on*). The model trees, the snowy pines and the reeds sway in the wind (0.41, `PropDef::wind`: the
@@ -2735,7 +2737,8 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - Interiors (0.41) left open: a thin inner wall takes the whole tile row (or column) it stands in from route
   planning, which goes by tiles (a thin wall along the map's foot or along solid ground leaves its tile to walk:
   `decor::on_closed_edge`, at map entry and in `mark_solid_tiles`); a door the hero opened on a click's route stays
-  open; a curtain is pushed open by whoever stands in it, also someone only passing its tile's edge. A prop is found under the pointer by its
+  open, as one opened with E does (`Game::hero_open_door`: only the doors characters open close by themselves,
+  `update_npc_doors`; the player's are the player's to close). A curtain opens only for feet in its opening since 2026-12-11 (`Game::opening_entered`). A prop is found under the pointer by its
   rectangle cut by its footprint's near edges (`mouse::upright_holds`), not by its picture's pixels: what a
   wide crown or a slanting stair leaves empty above its footprint still marks it.
 

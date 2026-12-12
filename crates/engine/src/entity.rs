@@ -145,6 +145,10 @@ pub struct EntityInstance {
     /// words, a notice board's notice. Players read it (translated like dialog lines).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub text: String,
+    /// Characters: the prop it carries in both hands from the start (a crate, a sack; none = empty
+    /// hands), as the *Carry prop* action gives one. What it carries in play is kept in the save.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub carrying: String,
 }
 
 fn yes() -> bool {
@@ -370,6 +374,7 @@ impl EntityInstance {
             stats: None,
             behavior: None,
             text: String::new(),
+            carrying: String::new(),
         }
     }
 

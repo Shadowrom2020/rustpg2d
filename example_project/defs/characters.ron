@@ -811,6 +811,18 @@
                     unlimited: false,
                     price: 0,
                 ),
+                (
+                    item: "wool_cloak",
+                    count: 2,
+                    unlimited: false,
+                    price: 0,
+                ),
+                (
+                    item: "wool_hood",
+                    count: 2,
+                    unlimited: false,
+                    price: 0,
+                ),
             ],
             sell_rate: 50,
             open_on_talk: true,
@@ -4968,6 +4980,18 @@
                 ),
                 (
                     item: "blanket",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "wool_cloak",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "wool_hood",
                     count: 1,
                     unlimited: true,
                     price: 0,

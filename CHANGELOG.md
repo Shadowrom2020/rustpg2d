@@ -8,6 +8,43 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
 own, both are released as 0.40.0.
 
+### Weak spots, third round
+- **A visitor looks as at home:** a figure's colours made ready on the loading thread (`Models::texture_jobs`) left
+  out the colour features painted through a mask, which a texture made when first drawn tints; whichever came first
+  stayed, so the dock workers and the harbourmaster were blue on the harbour and green in the dock tavern. Both now
+  tint the masked features alike: a character without colours of its own wears its body's default clothing colour
+  everywhere (the villager's green, as its model says), the same at home and visiting.
+- **What a character carries is kept by a save:** the *Carry prop* action and `carry()` on a character keep the
+  prop in its saved state (`EntityState::carrying`), so a loaded game shows the harbour's dock workers with their
+  crates instead of empty arms until the next trigger. A placed character can start out carrying
+  (`EntityInstance::carrying`, the Inspector's *Carrying* under *Daily life*): Wat and Brannoc are placed with
+  their crates, and the harbour's *Map enter* trigger no longer hands them out (Nell's crate still comes and
+  goes with the hour).
+- **A curtain opens only for someone stepping into it:** it opened for any body overlapping its cloth, also one
+  walking along beside it; now the feet must be in its opening (`runtime/doors.rs`, play test
+  `curtains::a_curtain_stays_shut_for_someone_who_only_grazes_it`).
+- **No lone stubs of inner walls:** while the hero is in another room, an inner wall of two other rooms that
+  touches a piece gone low stands whole only as a run at least two and a half tiles long; what is left standing of
+  a wall whose other pieces went low (they would hide the hero's room or someone in it), a lone corner pillar or a
+  short piece, goes low with them (the dock tavern's piece between the store and Hask's room, the inn plan's piece
+  by the corridor), while a short wall with nothing low beside it stands (the house's bedroom wall beside its door).
+- **Stall keepers in sight:** Jorun (09:00 at the bread stall), Beth (09:00) and Ida (12:00, the vegetable stall)
+  stood behind their stalls' counters, where the awning hid all but their heads from the camera; they now keep
+  their stalls from the stalls' east ends, seen whole, and Beth and Ida stand still there instead of wandering
+  back behind them (example content: their schedules and placed *Static* behaviour).
+- **A wool cloak and a wool hood** (example and starter library): plain green-grey woollens worn as the kit's cloak
+  and hood pieces (*Wool Cloak*, 1 gp, slot Cloak; *Wool Hood*, 5 sp, slot Head; German *Wollumhang*,
+  *Wollkapuze*), sold by the harbour's market trader and by the Outfitter, the creator's starter store. A hooded
+  cloak as one item would need two pieces worn by one item (`ItemDef.wear` names one), so the hood is its own.
+- **Asleep in clothes, not in armour:** a figure lying in a bed shows only its clothes (`Gear::lying`): the worn
+  items of the clothing slot stay on, armour, helmet, hood, cloak and weapons come off, and a look's own pieces of
+  such styles (a guard's chosen plate) give way to the body's clothes; with no clothing item the look's or the
+  body's own clothes show (the kit has no nightshirt). Seated figures keep everything as before. `status`'s
+  `parts=` shows figures on furniture as they are drawn there.
+- *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
+  a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
+  empty), so entering the village played it, as on a new game.
+
 ### Figures from meshes (engine)
 - **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
   texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade

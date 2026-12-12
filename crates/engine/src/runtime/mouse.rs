@@ -757,7 +757,13 @@ impl Game {
                 for uid in self.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
                 }
-                if let Some(i) = self.front_used() {
+                // (Only what stands on the tile clicked: a right-click on open floor beside a pew
+                // walks there, it doesn't sit down on the pew the hero happens to face.)
+                let on_tile = |i: usize| {
+                    let r = self.loaded.entities[i].body.rect();
+                    r.x < (t.0 + 1) as f32 * ts - 0.01 && r.right() > t.0 as f32 * ts + 0.01 && r.y < (t.1 + 1) as f32 * ts - 0.01 && r.bottom() > t.1 as f32 * ts + 0.01
+                };
+                if let Some(i) = self.front_used().filter(|_| self.facing_entity_near().is_none_or(on_tile)) {
                     self.interact_entity(i);
                 }
                 None

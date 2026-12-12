@@ -5,8 +5,9 @@
 //! door's mat touches its corner. A right-click on a door two or more tiles off walks there and
 //! uses it. In the tavern's kitchen the way to the cellar stair past Greta is free. A door is found
 //! by the pointer where its mesh is drawn: with the stone house's bedroom door open, the floor seen
-//! through its doorway is floor and the bed beside it is the bed. With the hero on a front door's
-//! mat, a right-click on the floor beside it stays inside: only one on the mat itself leaves.
+//! through its doorway is floor and the bed beside it is the bed. With the hero before a front
+//! door, a right-click on the floor stays inside: only one on the door leaves. A right-click on
+//! open floor uses nothing in front: not the chapel's pew beside the tile.
 
 use std::path::Path;
 
@@ -190,19 +191,30 @@ fn doors_are_picked_where_they_are_drawn() {
     assert_eq!(field(g, "tile"), "(1,2)", "into the bedroom: {walk:?}");
     assert!(g.status().contains("room_door:open@3,4"), "the door stays open");
 
-    // The shop's front door: the hero on its mat, where the way in from the village puts them. A
-    // right-click on the floor beside the mat (a candle stand on it, so the hero stays put) stays
-    // in the shop; one on the mat itself, facing the door, leaves.
+    // The shop's front door: the hero on the tile before it, where the way in from the village
+    // puts them. A right-click on the floor beside it (a candle stand there) or on that tile itself
+    // stays in the shop (open floor: walked to, nothing else); one on the door's tile leaves by it.
     // (The feet where the spawn puts them: at the foot of its tile, `Zone::arrival_point`.)
     let mat = (6 * 32 + 16, 9 * 32 - 1);
     stand_px(&mut game, &root, "shop", mat, "Down");
     let g = game.as_mut().unwrap();
     rclick_walk(g, 7, 8);
     frames(g, 30);
-    assert_eq!(field(g, "map"), "shop", "a right-click beside the mat stays inside");
+    assert_eq!(field(g, "map"), "shop", "a right-click beside it stays inside");
     stand_px(&mut game, &root, "shop", mat, "Down");
     let g = game.as_mut().unwrap();
     rclick_walk(g, 6, 8);
-    assert!(until(g, 300, |g| field(g, "map") == "village"), "a right-click on the mat, facing the door, leaves by it: tile={}", field(g, "tile"));
+    frames(g, 30);
+    assert_eq!(field(g, "map"), "shop", "a right-click on the floor the hero stands on stays inside");
+    rclick_walk(g, 6, 9);
+    assert!(until(g, 300, |g| field(g, "map") == "village"), "a right-click on the door's tile leaves by it: tile={}", field(g, "tile"));
+
+    // The chapel: a right-click on the open floor beside a pew walks there; the hero, facing the
+    // pew on arriving, doesn't sit down on it.
+    stand(&mut game, &root, "chapel", 5, 8, "Right");
+    let g = game.as_mut().unwrap();
+    let walk = rclick_walk(g, 7, 8);
+    frames(g, 30);
+    assert_eq!(field(g, "tile"), "(7,8)", "on the floor, not seated on the pew: {walk:?}");
     inject_mouse(None);
 }

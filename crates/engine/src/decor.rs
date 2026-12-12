@@ -362,6 +362,9 @@ pub const EDGE_S: u8 = 1;
 pub const EDGE_E: u8 = 2;
 /// A thin wall stands in the tile (along one of its sides): fights still count the tile closed.
 pub const EDGE_THIN: u8 = 4;
+/// A thin wall stands in the tile along its north, south, west or east side (its own piece, not
+/// the neighbour's): what stands there keeps off that strip.
+pub const EDGE_IN: [u8; 4] = [8, 16, 32, 64];
 
 /// The edges thin solid decorations of `map` cut (0.41, *Interiors*): one entry a tile, row by row,
 /// [`EDGE_S`] and [`EDGE_E`] for its south and east edges (a north or west edge is its neighbour's
@@ -395,6 +398,15 @@ pub fn mark_thin_edges(r: gfx::prelude::Rect, w: u32, h: u32, edges: &mut [u8], 
             edges[(ty as u32 * w + tx as u32) as usize] |= EDGE_THIN;
         }
         for s in sides {
+            if inside(tx, ty) {
+                let k = match s {
+                    Side::North => 0,
+                    Side::South => 1,
+                    Side::West => 2,
+                    Side::East => 3,
+                };
+                edges[(ty as u32 * w + tx as u32) as usize] |= EDGE_IN[k];
+            }
             let (ex, ey, bit) = match s {
                 Side::South => (tx, ty, EDGE_S),
                 Side::North => (tx, ty - 1, EDGE_S),
@@ -581,13 +593,10 @@ mod tests {
         assert_eq!(ix.near(4990.0, 4990.0, 20.0, 20.0, 0.0).collect::<Vec<_>>(), [2]);
     }
 
-    /// A thin wall piece along a tile's side takes the tile from planning only when the tile across
-    /// is open: a room's south wall on the map's last row (or with solid ground beyond) leaves the
-    /// floor before it free; an inner wall between two rooms keeps its tile; a piece in the middle
-    /// of a tile, or deeper than a quarter in, keeps it.
     /// A thin wall between two rooms cuts the edge it stands on (0.41), not its tile: the step across
     /// it is cut, the steps along it and through the doorway beside it aren't, nor a diagonal past
-    /// its end; its tile is marked as one a thin wall stands in only with a room across.
+    /// its end; its tile is marked as one a thin wall stands in only with a room across; the side it
+    /// stands along is marked on its own tile, not on the one across.
     #[test]
     fn a_thin_wall_cuts_its_edge() {
         let ts = 32.0;
@@ -607,6 +616,8 @@ mod tests {
         assert!(step_cut(&edges, w, (3, 5), (2, 6)) && step_cut(&edges, w, (1, 6), (2, 5)), "not diagonally past its end");
         assert!(step_cut(&edges, w, (4, 3), (5, 3)) && step_cut(&edges, w, (5, 3), (4, 3)) && !step_cut(&edges, w, (4, 3), (4, 4)));
         assert!(edges[(5 * w + 2) as usize] & EDGE_THIN != 0 && edges[(3 * w + 4) as usize] & EDGE_THIN != 0);
+        assert!(edges[(5 * w + 2) as usize] & EDGE_IN[1] != 0 && edges[(3 * w + 4) as usize] & EDGE_IN[3] != 0, "its own side");
+        assert!(edges[(6 * w + 2) as usize] & EDGE_IN[0] == 0 && edges[(3 * w + 5) as usize] & EDGE_IN[2] == 0, "not the tile across");
         // With the tile across shut (a room's outer wall), the edge is cut but no tile is a thin wall's.
         let mut outer = vec![0u8; (w * h) as usize];
         mark_thin_edges(south, w, h, &mut outer, |_, y| y == 6, open);

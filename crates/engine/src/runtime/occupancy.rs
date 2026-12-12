@@ -108,11 +108,11 @@ impl Occupancy {
         crate::decor::step_cut(&self.edges, self.w, a, b)
     }
 
-    /// Which sides of tile `t` a thin wall cuts: north, south, west, east.
-    pub fn cut_sides(&self, t: TilePos) -> [bool; 4] {
-        let at = |x: i32, y: i32| if x < 0 || y < 0 || x as u32 >= self.w || y as u32 >= self.h { 0 } else { self.edges[(y as u32 * self.w + x as u32) as usize] };
-        use crate::decor::{EDGE_E, EDGE_S};
-        [at(t.0, t.1 - 1) & EDGE_S != 0, at(t.0, t.1) & EDGE_S != 0, at(t.0 - 1, t.1) & EDGE_E != 0, at(t.0, t.1) & EDGE_E != 0]
+    /// Along which sides of tile `t` a thin wall stands in the tile itself: north, south, west,
+    /// east (a piece in the neighbour's strip leaves this tile's floor whole).
+    pub fn own_sides(&self, t: TilePos) -> [bool; 4] {
+        let e = if t.0 < 0 || t.1 < 0 || t.0 as u32 >= self.w || t.1 as u32 >= self.h { 0 } else { self.edges[(t.1 as u32 * self.w + t.0 as u32) as usize] };
+        crate::decor::EDGE_IN.map(|bit| e & bit != 0)
     }
 
     /// Whether a thin wall stands in tile (x, y) along one of its sides, with a room across (fights

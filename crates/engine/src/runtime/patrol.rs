@@ -112,7 +112,7 @@ impl Game {
     /// wall, whose piece takes the outer quarter of the tile), so the body standing there clears
     /// them; `spot` itself where nothing thin stands.
     pub(super) fn clear_of_walls(&self, t: TilePos, spot: Vec2, hitbox: Vec2) -> Vec2 {
-        let [n, s, w, e] = self.loaded.occupancy.cut_sides(t);
+        let [n, s, w, e] = self.loaded.occupancy.own_sides(t);
         if !(n || s || w || e) {
             return spot;
         }

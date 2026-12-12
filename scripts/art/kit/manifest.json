@@ -281,7 +281,7 @@
   },
   "models/dragonborn_f_cloak.glb": {
    "mesh": true,
-   "sha256": "848c97e6b118a5f2b3b3532f279db48c3f9dc4a8076309e9a0a68bc2ba89099c",
+   "sha256": "52390e925d09d773882ee9a5abf38d090bc1414ffc8cf46dfe1107c786597755",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -297,13 +297,13 @@
   },
   "models/dragonborn_f_doublet.glb": {
    "mesh": true,
-   "sha256": "f698bd45c2fb698415e0bf4593a2eb8689ccbc5d5b448556b3f016c1fca35f37",
+   "sha256": "15c55253a2aa91d64de4cd03782bbcfd03e6cabe2a61b73c5ec8038a5e99151f",
    "triangles": 5376,
    "vertices": 3324
   },
   "models/dragonborn_f_dress.glb": {
    "mesh": true,
-   "sha256": "8409d77648ce465da946b524f54ce9f53ab48631fa7fa83220a0e20e92e0b471",
+   "sha256": "451851428a6f6e47260aefa53aebb1fcfb051e2de6b960dca897877c6fc19f5a",
    "triangles": 5197,
    "vertices": 3603
   },
@@ -316,7 +316,7 @@
   },
   "models/dragonborn_f_hood.glb": {
    "mesh": true,
-   "sha256": "f5d4686354952e55ac7036691797ac08a4db678c0640e577f5e20b3813e6612f",
+   "sha256": "681f8f44f51b55f3a3097f05035fb6042225c4a4280977bba17047eeef39c854",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -347,7 +347,7 @@
   },
   "models/dragonborn_f_robe.glb": {
    "mesh": true,
-   "sha256": "9c82568322ef1fc03bdb53790b37da5d5ddde293701533ee801f0c36a9596f83",
+   "sha256": "90595725910eccde4654eb20724a76abf0dc788c6b000f35acd1c28ecc83dd6d",
    "triangles": 5195,
    "vertices": 3138
   },
@@ -409,7 +409,7 @@
   },
   "models/dragonborn_m_cloak.glb": {
    "mesh": true,
-   "sha256": "f3a3506e3002976269625626b977ab7a5b12d98f685a50ece2bf1edc1eb9e754",
+   "sha256": "c314d7cab3e206588972ce8d27951c0ba90fddde7e999f3cd14fc497a84c6e33",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -425,7 +425,7 @@
   },
   "models/dragonborn_m_doublet.glb": {
    "mesh": true,
-   "sha256": "012dc73fb5f395b95640de9c67b790f9f7f1ae8a48a6b162b24540f6fcedaa63",
+   "sha256": "47f3bca736f6fca4d39c764ce4dcdeabf3e21da8aa5d5fc871f89632901f1261",
    "triangles": 5234,
    "vertices": 3236
   },
@@ -438,7 +438,7 @@
   },
   "models/dragonborn_m_hood.glb": {
    "mesh": true,
-   "sha256": "2741c701d991efae3a20691bcc1348bce677f587ec523bc7f899af6ca44d4d07",
+   "sha256": "a4a71017d883f8883e9a9e7eaadf4ab54256f19f11a67c561a390fea492e1cd3",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -469,7 +469,7 @@
   },
   "models/dragonborn_m_robe.glb": {
    "mesh": true,
-   "sha256": "a3b154d6f25c7a23f35fe6726cae64410659ecad5e372235455433b43c008ed5",
+   "sha256": "9a98164c97dace97ce3ea10d1fda82421d850ac31d73f4e2eb727152fa41913d",
    "triangles": 5023,
    "vertices": 3075
   },
@@ -563,7 +563,7 @@
   },
   "models/dwarf_f_cloak.glb": {
    "mesh": true,
-   "sha256": "baf1b8025111566e12d6546b3903538e98a82e3c4be90c0f9c94da20cd8a20d1",
+   "sha256": "9e6424a347ed30913d8efea359fcfe65a5e6c01b0bef9cc84f52c607bd9a9584",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -579,13 +579,13 @@
   },
   "models/dwarf_f_doublet.glb": {
    "mesh": true,
-   "sha256": "4590df78d3ed81b979918340df8298ebc4e463378feca585be7b253357481b4a",
+   "sha256": "d9b9d395cc94eff44c916a900dd80e8eadef7bacf897c299e8906f748c77f3ba",
    "triangles": 5376,
    "vertices": 3298
   },
   "models/dwarf_f_dress.glb": {
    "mesh": true,
-   "sha256": "7a6d36c1fff7473042952a9fffec5dd2505e7b25d6a5764186c67157ebfb475b",
+   "sha256": "8c314585c3d92973f49bacced148e1ca1f8c59e04f4f3275786331f20aaf1f28",
    "triangles": 5166,
    "vertices": 3664
   },
@@ -631,7 +631,7 @@
   },
   "models/dwarf_f_hood.glb": {
    "mesh": true,
-   "sha256": "7e7fab56584eedd4209331e021cc79ba7653127691fba9fa27ef8dd2f9b28a17",
+   "sha256": "40cbdbd3509634b72ccaaacaf8bb0526665810ef615427f3e88993e85a349076",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -662,7 +662,7 @@
   },
   "models/dwarf_f_robe.glb": {
    "mesh": true,
-   "sha256": "d2a966c7f11f42cadf7fa516b847de6a3ebdf3e584a301b051515e5ef061bf40",
+   "sha256": "43d368e6864b5eeb7716d31503d17f13f25d2ec80f017f637424d32000cef912",
    "triangles": 4914,
    "vertices": 2915
   },
@@ -738,7 +738,7 @@
   },
   "models/dwarf_m_cloak.glb": {
    "mesh": true,
-   "sha256": "d86653b99d207434bc7e6afe34a01bccfd1be8b9a7d276d3dd21352d702904fd",
+   "sha256": "7dbcbcb9e4b455ec4eff2ca3fe4c4b0639fddb1bd327f9a70f5a12a09d5201f3",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -754,7 +754,7 @@
   },
   "models/dwarf_m_doublet.glb": {
    "mesh": true,
-   "sha256": "08009060dc0b56351fad615f1e18b2e575f2d5092be7a8e4772a6b8376468c8c",
+   "sha256": "d31eb6c541ebcae9504dae98465934a3715773bc542346a60f14eda89005c3eb",
    "triangles": 5170,
    "vertices": 3186
   },
@@ -806,7 +806,7 @@
   },
   "models/dwarf_m_hood.glb": {
    "mesh": true,
-   "sha256": "bd7740c7b93779e42fb2dfd5103be68df09194e242e5901f3de25d7c698c2f10",
+   "sha256": "900d592c7b2e5e39a409a7291141f1527a7cf0c2ced4b01771efd0a3103d828d",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -837,7 +837,7 @@
   },
   "models/dwarf_m_robe.glb": {
    "mesh": true,
-   "sha256": "4d7c229cd098cc7cb8f676457189a35805aa24e5deb0a7d8076b15fb8c17dd8f",
+   "sha256": "af028ed5faf7ed72196fe7616e670a817a041c68fb7f3100d945e013dfe4953e",
    "triangles": 4871,
    "vertices": 2875
   },
@@ -917,7 +917,7 @@
   },
   "models/elf_f_cloak.glb": {
    "mesh": true,
-   "sha256": "6209beaf992fcf59b9f7eeb630f40f5c72869077932d46544ed03512e71d330f",
+   "sha256": "d6994ca091c2266f22377c160e96e53783b14004519443157c69ae06ab3f7df2",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -933,13 +933,13 @@
   },
   "models/elf_f_doublet.glb": {
    "mesh": true,
-   "sha256": "f9c7b31a44758d1f3d9485c913f8036537b634f5a5c42895f6e32f3ce35ae54e",
+   "sha256": "650c719d86475144262396cf4167690e293b57e66f4867c7ba4e57f86db3b5a1",
    "triangles": 5418,
    "vertices": 3321
   },
   "models/elf_f_dress.glb": {
    "mesh": true,
-   "sha256": "283e357b2fc26691804658ef8cfc3a94f6ae1f4c7ffc2eb867fc80b3a1be789b",
+   "sha256": "1f7736a6932bfc6bb34ebe66f54b09b74cd96c06c2790a2a259f80b785ed0257",
    "triangles": 5263,
    "vertices": 3794
   },
@@ -985,7 +985,7 @@
   },
   "models/elf_f_hood.glb": {
    "mesh": true,
-   "sha256": "465d56d1be4f1e8809096da1b0db3d7dd0746d1af09fcb2ebffe7b388680972d",
+   "sha256": "dc077b78d36e3e319690380dac3df690ca9b638521e2d23c6f01be5413251dd8",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1016,7 +1016,7 @@
   },
   "models/elf_f_robe.glb": {
    "mesh": true,
-   "sha256": "f5a3db45798843435fcad7e0b0fd49d757eb34b52146d8e5430862b3771c06a8",
+   "sha256": "13b4c32e3d993cdbe4e71a7f5bd135161280279a3852dd3302996f39f7519db0",
    "triangles": 5219,
    "vertices": 3224
   },
@@ -1092,7 +1092,7 @@
   },
   "models/elf_m_cloak.glb": {
    "mesh": true,
-   "sha256": "055ea7cc72d4eb5e783a18dc164a91cdd7a4af998a11d712a3563722d2b944d8",
+   "sha256": "b904e01843c4473b9835a8ee17bb3f63d71a065a84b80ecc83cb7cef992a704b",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1108,7 +1108,7 @@
   },
   "models/elf_m_doublet.glb": {
    "mesh": true,
-   "sha256": "2866b44b0fcdf30aaaa6946daf24e34d5990d1e6769769830caf9f2b4bef8cdc",
+   "sha256": "e27d9ec247cdc9d4e7d05374437d57dda614f2d23ea6a4712ff90c8b35d9d329",
    "triangles": 5180,
    "vertices": 3222
   },
@@ -1160,7 +1160,7 @@
   },
   "models/elf_m_hood.glb": {
    "mesh": true,
-   "sha256": "21e4f7162a348c48eb7a9ef4963fa0d4c258068780bf9d4dead60c21068241b8",
+   "sha256": "d2d253b3fae41f0ae35d614e4dc41e1c807b05f11abb73f8ab612359deac3703",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1191,7 +1191,7 @@
   },
   "models/elf_m_robe.glb": {
    "mesh": true,
-   "sha256": "75b7e65339114b3614375fd1727e26413162e84b54fc6d779754fb060c79f713",
+   "sha256": "f3dcc6a0a5837ee67fe23264986336b6b94ec5381d168656b2cc08698f62fc3d",
    "triangles": 5011,
    "vertices": 3004
   },
@@ -1330,7 +1330,7 @@
   },
   "models/gnome_f_cloak.glb": {
    "mesh": true,
-   "sha256": "1917eb38c34c7af28a7b8951102874f5ea1bcc53f06119fc1eb87794126f1281",
+   "sha256": "ec9551247be67e4808203a4f12a0ebf9e7f9ced655e4ecb3f183ae1a24b90a39",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1346,13 +1346,13 @@
   },
   "models/gnome_f_doublet.glb": {
    "mesh": true,
-   "sha256": "b3529dfd81240f1f6b01ae397b5b421cb4f551b7a7adc66567e483144390da73",
+   "sha256": "476d706518cbb3b9ba1b5deeb104a38613e9aa30ff16f8c09250b99dcbcdc1ac",
    "triangles": 5207,
    "vertices": 3116
   },
   "models/gnome_f_dress.glb": {
    "mesh": true,
-   "sha256": "e98ed6e68bba757db6f99ff44eec2c42c8e26c1f8bfcf361a0ebc17bd8307309",
+   "sha256": "99df07cf050674039c3651d36af4d099b103e4deba346758191800d46cde5eb2",
    "triangles": 5723,
    "vertices": 3978
   },
@@ -1398,7 +1398,7 @@
   },
   "models/gnome_f_hood.glb": {
    "mesh": true,
-   "sha256": "817a85ba4ae2b7c2dd58992db76c4e83d106da88637576ea8826dab4d65a30cf",
+   "sha256": "b84039a26adc3497f94f029b5be8f9550805a1a3b5650da3b117f9c7c482a2a2",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1429,7 +1429,7 @@
   },
   "models/gnome_f_robe.glb": {
    "mesh": true,
-   "sha256": "305d188ca010aafd01c4a435116da9e106d29ad6b55d8f9a1abdf3550a81d357",
+   "sha256": "a5453ee7881051f8784171d362c0172db2c4835590f78d6ba1e4d0bd3ba49718",
    "triangles": 5563,
    "vertices": 3406
   },
@@ -1505,7 +1505,7 @@
   },
   "models/gnome_m_cloak.glb": {
    "mesh": true,
-   "sha256": "d4485e5cf27f7332f113614eb9c720f40b83fd8bc698b1f5bb8542cb36de4d6c",
+   "sha256": "ce427d25959002b1fe43accb4096d4ac8c9799d93585599bb8ad97ea961c1aba",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1521,7 +1521,7 @@
   },
   "models/gnome_m_doublet.glb": {
    "mesh": true,
-   "sha256": "02eafd38ff5713e8e4bb2eb99bb1a2dd78244bb37daf1dcf89e90b0a242b6ae8",
+   "sha256": "0c36ef2058a476d79f3d81e9853abf920170aa9800cbabbaa0b20f267a3c044a",
    "triangles": 5088,
    "vertices": 3089
   },
@@ -1573,7 +1573,7 @@
   },
   "models/gnome_m_hood.glb": {
    "mesh": true,
-   "sha256": "b4d8fac44cbc3608f660ebaf8a2856d5d50b3855a87fd8166525cff72c09aa23",
+   "sha256": "32c38cd9e61301a246b2c9c5e055a3240065d4a40de6747885da9c75cae76802",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1604,7 +1604,7 @@
   },
   "models/gnome_m_robe.glb": {
    "mesh": true,
-   "sha256": "8119d730bdcb839255eb795705dafd1048ab940ffc310f5164e22ab945f54eb7",
+   "sha256": "7fa7f552bd5df71ddba88965ec5bdb08026e195653a107112329226b628f627f",
    "triangles": 4620,
    "vertices": 2723
   },
@@ -1700,7 +1700,7 @@
   },
   "models/half_orc_f_cloak.glb": {
    "mesh": true,
-   "sha256": "962fec677a61ed2275904dc323aebf6ed2eb3c3a59493699531d41d63614c57f",
+   "sha256": "1bf4269df28171807408aee24da4e29042d4f5f72b9d2d82d0dec52606427bf3",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1716,13 +1716,13 @@
   },
   "models/half_orc_f_doublet.glb": {
    "mesh": true,
-   "sha256": "36bcc79fdce684fcdb1cd52c7e43343f628ab66772d68e5ecea8450aae629c0d",
+   "sha256": "639b9368c0105adeac354b8fa8b4d38f67e9e54fe0823ba9acd8b7cf4aae7b87",
    "triangles": 5906,
    "vertices": 3710
   },
   "models/half_orc_f_dress.glb": {
    "mesh": true,
-   "sha256": "3d0289d77960c7bab3eaa3989ae7b9e7437ef55538e7526811993226f6141d06",
+   "sha256": "03f1f7e5143f12909c31fff40ce7f74d4558fa0d31369d121fe9d0a6f377ad95",
    "triangles": 5811,
    "vertices": 4204
   },
@@ -1768,7 +1768,7 @@
   },
   "models/half_orc_f_hood.glb": {
    "mesh": true,
-   "sha256": "55513b32b29be3a585707089cc9a9591264a302cca2bbf21165be067bc30d9a4",
+   "sha256": "5f5b1b883c62b1710cce628994072086ccbfc1c79c6dd8cb9335ab6bf9d80d9c",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1799,7 +1799,7 @@
   },
   "models/half_orc_f_robe.glb": {
    "mesh": true,
-   "sha256": "131693bdf3d9fae01d9960765052903604799b0a63e3b4572a1a63706096d9f4",
+   "sha256": "79599a5ae9920eff1544c3d29d31d6567164c326039990730c4143c3875517ab",
    "triangles": 5525,
    "vertices": 3485
   },
@@ -1875,7 +1875,7 @@
   },
   "models/half_orc_m_cloak.glb": {
    "mesh": true,
-   "sha256": "6c9ed3775856bb5ad83f77b7b5887a652139aa7972c9370c436fcbd5c8de1002",
+   "sha256": "b11cd96ab038e9de6e4ef6c931db6392f3d226249196a2f8206fbf36a678d6b5",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1891,7 +1891,7 @@
   },
   "models/half_orc_m_doublet.glb": {
    "mesh": true,
-   "sha256": "ae9cee17525d38afb74659ad9e993ca2c3a264ad34418fa2cf27412d8261d72f",
+   "sha256": "98c45a1e3ae59f18b6776e5ad6f5fdd6849dec6b382b1cd6637f48bf906de798",
    "triangles": 5914,
    "vertices": 3732
   },
@@ -1943,7 +1943,7 @@
   },
   "models/half_orc_m_hood.glb": {
    "mesh": true,
-   "sha256": "c4c8c93aeed26be8f7a2db595167db2089cfd98e7a0c5486ff30b5dede750494",
+   "sha256": "cd8f57726e8e6d4a11eb4cf3cf189871ed5b29ac6bfcf4825e03a836603eb8a1",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -1974,7 +1974,7 @@
   },
   "models/half_orc_m_robe.glb": {
    "mesh": true,
-   "sha256": "85419df91110f5376f1f793944d1c92e64a114f121f1dfe8ebd9d3ebefd6415d",
+   "sha256": "11e1c10bed4ce2676f2857cc9824660bec8070dd8dfc1f20c19fe9b37524a2dc",
    "triangles": 5637,
    "vertices": 3541
   },
@@ -2036,7 +2036,7 @@
   },
   "models/halfelf_f_cloak.glb": {
    "mesh": true,
-   "sha256": "49b2d4844b233116b202b2f7ed4de6ea370c572e66d873f45c1d1349bd2e08f4",
+   "sha256": "75dd555b90935de7e3ea66e5d4fa626f7b0a78faf19fb17a6aa2bb139d634147",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2052,13 +2052,13 @@
   },
   "models/halfelf_f_doublet.glb": {
    "mesh": true,
-   "sha256": "1b7199b7fb5d6b59efa97d0ec4ab305b7cb7eb3c76254845c90e5c2b651233c3",
+   "sha256": "f538b6aaa9bb7a9ef310dc3b06358ce009c2bf0a0f895aa0215fd11a05f49b90",
    "triangles": 5368,
    "vertices": 3301
   },
   "models/halfelf_f_dress.glb": {
    "mesh": true,
-   "sha256": "c71649d0dd2fad34a970185ec0fea91144c4d3a38c1146df36a2351e76f294a3",
+   "sha256": "d1eaad698751f5f607fbb6a2506f59bca743959ab17f32ce68ca6b48669825cd",
    "triangles": 5254,
    "vertices": 3782
   },
@@ -2104,7 +2104,7 @@
   },
   "models/halfelf_f_hood.glb": {
    "mesh": true,
-   "sha256": "abd8883f1ceec926064c67cf55459b3b28fec6d5027dff31ef6be756a4830b85",
+   "sha256": "b2ed13f643f72ce81871d05e5d03c101972a9a6e90599fff51523e989598a4ac",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2135,7 +2135,7 @@
   },
   "models/halfelf_f_robe.glb": {
    "mesh": true,
-   "sha256": "f8790cf5d447bb074a8c55e2c5afcbc90ec305623980373290718f9596f1508e",
+   "sha256": "db8a19596f9df9b288881bc1a28d93be8e7d7864421a9b4708f4c6c563f46530",
    "triangles": 5178,
    "vertices": 3170
   },
@@ -2211,7 +2211,7 @@
   },
   "models/halfelf_m_cloak.glb": {
    "mesh": true,
-   "sha256": "c44fb97d1741acedce39c007d20474fe7908f9044695027d679ca62bd2fd7245",
+   "sha256": "7004a78d873523ef86a3da7ba43337636fdfd4e51be461eee60702f59f7c80e7",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2227,7 +2227,7 @@
   },
   "models/halfelf_m_doublet.glb": {
    "mesh": true,
-   "sha256": "ac1646c9f8d020cada76c7357c886122d2d85652f8e44c9539e814307f0598fb",
+   "sha256": "cbe39850e2356bca164c34efa70887b024920e41fe5a9b83be2425224a0667e1",
    "triangles": 5211,
    "vertices": 3187
   },
@@ -2279,7 +2279,7 @@
   },
   "models/halfelf_m_hood.glb": {
    "mesh": true,
-   "sha256": "c4902a67c70ea36d211ea23ad29c52485438deac40829bbf1a325d5008e1f4a0",
+   "sha256": "abe828db276d8f51083d9dd6c9a68ec3a9372a8d47d98ea5118df805a6f84559",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2310,7 +2310,7 @@
   },
   "models/halfelf_m_robe.glb": {
    "mesh": true,
-   "sha256": "b3a9c05b390f43544c757a2a51e2e8ab4123a674898e9d03bf7c0dfa9c6fc307",
+   "sha256": "6e43a9c2e4b3d91ec492b87e16c25b02ba940ad4ad8da71eb22a5d183260e16a",
    "triangles": 4830,
    "vertices": 2919
   },
@@ -2372,7 +2372,7 @@
   },
   "models/halfling_f_cloak.glb": {
    "mesh": true,
-   "sha256": "16056280100883711a207d0bc97816b39bcc2455c2c82f48ecc3b1e1523328c7",
+   "sha256": "4c92952f3d2b97e5a9b70fd059c180b2e8cb96dddaa973ab8bfdfa5606bb61d0",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2388,13 +2388,13 @@
   },
   "models/halfling_f_doublet.glb": {
    "mesh": true,
-   "sha256": "160098259c10724b34d743d9c9f93c7f450d42d34fc95696c9ea203cbd7bae8e",
+   "sha256": "3994c0cb22adb562fa209147601ca62ab60ae6700fd8687c3fa8d5867096677f",
    "triangles": 5244,
    "vertices": 3204
   },
   "models/halfling_f_dress.glb": {
    "mesh": true,
-   "sha256": "0420b7fb896481198c8884d06de3ac941443a06890f204037af7ae8cb4b95d46",
+   "sha256": "2c0cb250081d62f9884e99876325c6051dc331fdaaa1156660089ec2f5b6f557",
    "triangles": 4967,
    "vertices": 3474
   },
@@ -2440,7 +2440,7 @@
   },
   "models/halfling_f_hood.glb": {
    "mesh": true,
-   "sha256": "eb0e4fd7927c6d197913ab4ab822d8ca0b22c9a42a48c5ed5689405b1bf4beea",
+   "sha256": "bf18fd6253ed59c2cc0077c3d4bca54908283db9f8f556fd64345b621cc55a30",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2471,7 +2471,7 @@
   },
   "models/halfling_f_robe.glb": {
    "mesh": true,
-   "sha256": "b3a27e6c801ec726d9434614753852b18203f98ade43fe8c26e35ef3a9124dcd",
+   "sha256": "9ca07b440ef57aec580f1fb1ae29d248863a5921f1f6b384ab95f7166b08773c",
    "triangles": 4883,
    "vertices": 2903
   },
@@ -2547,7 +2547,7 @@
   },
   "models/halfling_m_cloak.glb": {
    "mesh": true,
-   "sha256": "1c37a621610dea9a93cd23deb326c0113dbce951c7ccf1dc5f21e53562f3647b",
+   "sha256": "f016906636e394be6bd20c2525ea9cfddfee62950cba22a317396f2aebafe65c",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2563,7 +2563,7 @@
   },
   "models/halfling_m_doublet.glb": {
    "mesh": true,
-   "sha256": "5f871e5465ad487eb08e6bd395f4639cbf7b65e06523486015be1b02904dd9d4",
+   "sha256": "07241054bd62054ac7d48fcc05807ff2d8918d0e32df174f9c9aadbc1b9e0596",
    "triangles": 5023,
    "vertices": 3076
   },
@@ -2615,7 +2615,7 @@
   },
   "models/halfling_m_hood.glb": {
    "mesh": true,
-   "sha256": "5160ed313a4fa706d06ac75dd67297612f79ef81c973609f8e6cb904d359a562",
+   "sha256": "8fbecc9a455cef6662f4c6a9f3521cd72911dfcc6f17bfa615e2b2407b6a7fb8",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2646,7 +2646,7 @@
   },
   "models/halfling_m_robe.glb": {
    "mesh": true,
-   "sha256": "651280399e3ab15dab1b648e7742b9718d27b2a0462ae6d0e4387e809b148448",
+   "sha256": "15be7e08313d7762eeaf608a0dbf62f74eb8449ac310385bed04b73cab08d3a8",
    "triangles": 4840,
    "vertices": 2867
   },
@@ -2733,7 +2733,7 @@
   },
   "models/human_f_cloak.glb": {
    "mesh": true,
-   "sha256": "a130067995cbd422e0f0fa238a191704a0817cc70c406a72767b8037b4edde4c",
+   "sha256": "2a165c46dd27821b34c7c5471e52192d2b05a0f70e8c66fe26025724fe2d8f1a",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2749,13 +2749,13 @@
   },
   "models/human_f_doublet.glb": {
    "mesh": true,
-   "sha256": "911f56646ba9ad4b6cb300887d8617ccffe4fc7783737bb51ccf8a1e5f148d50",
+   "sha256": "caba4b9a6ad86d620744344eb4a31623090a89eb8341498b706e8e022ee7ae72",
    "triangles": 5457,
    "vertices": 3381
   },
   "models/human_f_dress.glb": {
    "mesh": true,
-   "sha256": "662aec69e1835a7a754fdb20e3ee7658cfbb6c548c3419c9032483d4044f58ef",
+   "sha256": "dd95f9d681ca53b248291d0ce5e1b731550da88eb9465ab78bf3725cb9a33344",
    "triangles": 5327,
    "vertices": 3694
   },
@@ -2801,7 +2801,7 @@
   },
   "models/human_f_hood.glb": {
    "mesh": true,
-   "sha256": "28cd0cffe52d777e66c9c5bf28ee3ce8ba62e4e8dfa008ddd90d4e7e4d8bf049",
+   "sha256": "fc53d6185ee6b4a619c536adfa1ab74e119d69843984c6f5c6ba53e24915f990",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -2832,7 +2832,7 @@
   },
   "models/human_f_robe.glb": {
    "mesh": true,
-   "sha256": "aa4be517becbe2a33b01faa661c483727dd103dbe06d803b0fa399577474c220",
+   "sha256": "740530afa168c179299a5be6a27379f58229045c2f96e1e645cd962166b3b813",
    "triangles": 5185,
    "vertices": 3134
   },
@@ -2908,7 +2908,7 @@
   },
   "models/human_m_cloak.glb": {
    "mesh": true,
-   "sha256": "cb1736bdb90531aa69d11783a67f3ffcf654d064968aeaf2b294a77dc04cd948",
+   "sha256": "03802742c976f172cb19dd0fb77a79e929a604ed862514c984d65596e17c41be",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -2924,7 +2924,7 @@
   },
   "models/human_m_doublet.glb": {
    "mesh": true,
-   "sha256": "ba355c719496851aa2e21203a4e7c33938197e3e7df810491c0c56a66633a03e",
+   "sha256": "fe41a46373e8289a6b4693cd37f6ff962c7bb8efecc7103fbe9fe0aaa795e18a",
    "triangles": 5917,
    "vertices": 3741
   },
@@ -2976,7 +2976,7 @@
   },
   "models/human_m_hood.glb": {
    "mesh": true,
-   "sha256": "3d8c0ae7dfcd8d801dae4d6bd9a6c940c53530cbe0d0bd04573ff52765ff3cff",
+   "sha256": "c1e2c26e87a7aca3880750df8f44686e86c210217b72aaa3f2c3492fc9464a3b",
    "triangles": 2412,
    "vertices": 1287
   },
@@ -3007,7 +3007,7 @@
   },
   "models/human_m_robe.glb": {
    "mesh": true,
-   "sha256": "22deabca02b29773ce0bec3edefafb24c9c32266aa355477dcf4d60a12c8fe58",
+   "sha256": "e0daa956c0c35ca1eb260750eddfc70e12930e78ef2959315eba259ba8da6c6b",
    "triangles": 5144,
    "vertices": 3128
   },
@@ -9613,7 +9613,7 @@
   },
   "models/tiefling_f_cloak.glb": {
    "mesh": true,
-   "sha256": "519247ca13dd725bcc3a1a49dca03b1c984314f4b8b0228c2d88f276b1f2eb85",
+   "sha256": "25ae2109ee9cbf825ced98d37d6715eb28e3d1ee5f53bee7614e7dff2e8b6d40",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -9629,13 +9629,13 @@
   },
   "models/tiefling_f_doublet.glb": {
    "mesh": true,
-   "sha256": "4c822b741ad9fda4e997005852fdfcf92783aa383fa8fba2e1bd3ca1d956c828",
+   "sha256": "dfb2f0a69588f3b97537d6073f752861189476c94c73761af6d87b774ee62c8f",
    "triangles": 5327,
    "vertices": 3260
   },
   "models/tiefling_f_dress.glb": {
    "mesh": true,
-   "sha256": "db36dc8e56b9603482e815f8b8771fcc107afeb2edd128343cee09e7cd982151",
+   "sha256": "0fec7bbe8b84b97d88fd3904e71d885375bc0fb0eee587ae1de80b56eb092b82",
    "triangles": 5230,
    "vertices": 3527
   },
@@ -9681,7 +9681,7 @@
   },
   "models/tiefling_f_hood.glb": {
    "mesh": true,
-   "sha256": "b87318cd1d7b75bf293c6193e97bd015a274568f775c4e6ed00253d331f80baf",
+   "sha256": "de0099a6aa92b22e2b510d5101bab4a2549ce3f7187e2d202bd76697d2df8f02",
    "triangles": 2368,
    "vertices": 1361
   },
@@ -9712,7 +9712,7 @@
   },
   "models/tiefling_f_robe.glb": {
    "mesh": true,
-   "sha256": "8211357c64c079a65ca0b25d0e2ae8c3057d7d38a958ecd92c81a2fd466f8d8a",
+   "sha256": "11c269d0fc7d8fe3c353290c9beb905827c60a864c3294232e407730c88b3bf7",
    "triangles": 5204,
    "vertices": 3122
   },
@@ -9788,7 +9788,7 @@
   },
   "models/tiefling_m_cloak.glb": {
    "mesh": true,
-   "sha256": "d91deb2fbbe5e3a68ef6bdd8338a28ebc0ec1cf9e16531aa983e50479b7a3f6f",
+   "sha256": "c1081faeb86fe51b4824d67637b9fb307756e861186dffaa9360be5d2868c2a8",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -9804,7 +9804,7 @@
   },
   "models/tiefling_m_doublet.glb": {
    "mesh": true,
-   "sha256": "9f5a5cfc6c73b5e9bafae872ceeae37763b88c76096609dfb8a972096f570cec",
+   "sha256": "ff8fcf5158fe96bd80cb51f49d572ae3412fcd04191b066667cd8650290f3a67",
    "triangles": 5062,
    "vertices": 3081
   },
@@ -9856,9 +9856,9 @@
   },
   "models/tiefling_m_hood.glb": {
    "mesh": true,
-   "sha256": "ef6d13c6c3bf1eb33a5e6ebb06e1ced76e3ebe947a5ffc4a7e555c4cfc7d9a59",
-   "triangles": 2360,
-   "vertices": 1366
+   "sha256": "b977657e682e7248b4ba1095d7fd0432b466033df9b05b96f316a015fc3f8132",
+   "triangles": 2358,
+   "vertices": 1365
   },
   "models/tiefling_m_leather_armor.glb": {
    "mesh": true,
@@ -9887,7 +9887,7 @@
   },
   "models/tiefling_m_robe.glb": {
    "mesh": true,
-   "sha256": "2479ef91dde8bcb8aac620e9f177fa2676e9c82e8fd8b6022b488a201df6d023",
+   "sha256": "293b2c095d1a41237f515d203d702e14c49f5d1efa0fee2c3dda55fa7dcbac74",
    "triangles": 4853,
    "vertices": 2876
   },
@@ -10179,5 +10179,5 @@
   "base/tiefling_female.glb",
   "base/tiefling_male.glb"
  ],
- "sources": "e2a2f2c2832f92b7f6980a60f9ffc813a8a4bf1b029b6e23fbf4620142c9cbbf"
+ "sources": "34f4aeb57466538fd6810aefdb8c0d526c86c131aa34d2a41a1f5a54edb56f39"
 }

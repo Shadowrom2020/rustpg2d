@@ -246,18 +246,20 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   shoulder's mean weights, the cuirass's rows to the torso's mean weights at their heights. The mail under a plate takes the plate's
   weights (`plate_mail_weights`), so it never comes through it. Every outfit is textured: the body's picture for the skin, the clothing colour a
   masked feature over its swatch, and shade baked into the cloth (occlusion from 40 directions on a voxel grid, read as a place along the
-  swatch's ramp: folds, armpits and the cloth under a belt are darker). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
+  swatch's ramp: folds, armpits and the cloth under a belt are darker; `CLOTH_DARK`, the hems and belts, lies on the same swatch at a
+  darker place, `dark_shade`, so it takes the clothing colour too: on a swatch of its own it kept its blue under a yellow dress). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
   and `SKIRT_COLUMNS` even columns: every `SKIRT_COLUMNS / SKIRT_CHAINS`-th column hangs on a chain of `SWAY_BONES` sway bones (`SwaySkirt<cc>_<j>`,
-  from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
+  from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`, stiffness 0.4: a limper skirt fell off a sleeper's legs over the bed's side; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
   hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak
   (`cloak_pieces`, `hanging_cloak`): a *yoke* of `CLOAK_YOKE` rows lies on the shoulders, from a neckline round the neck (just above the
   collars of the clothes and the leather, below the jaw) out to the shoulders' ring at the armpits' height; it is shrink-wrapped onto what
-  it covers (the clothes, the leather and the torso; the plate where it stands out from the neck) so the cloth lies on the shoulders, with
+  it covers (the clothes, the leather, the tabard's shoulder band and the torso; the plate where it stands out from the neck) so the cloth lies on the shoulders, with
   `lift` to spare. In front it is open: its two edges (`yoke_edge`) meet at the throat, where a brooch (`clasp_piece`, gold with a dark
   rim) closes it, and part below it in a V; a thin rolled edge (`rolled_edge`) runs along the neckline. Below the armpits it falls free
   and straight to just above the ground (`CLOAK_RINGS` rings, the hem at the body's `cloak_hem` of its height, above the ankles on the
   short races), its sides tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), a little wider toward
-  the hem, with a few vertical folds. The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
+  the hem, at least `.03` of the height clear of the widest outfit below the shoulders, with a few vertical folds that only stand out
+  from there (folds that dipped in let a tabard's back panel through). The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
   `hang_weights` at the armpits; the rings below hang on the sway chains. From behind it is narrow at the neck and widens over the
   shoulders. Its colour is the feature `cloak`, which the hood shares; the yoke's rows (`garments._YOKE`) are where the hood's cowl lies.
   Behind the neck the yoke is draped after every smoothing step (`yoke_drape`): the neckline's back raised to the rows below, each row

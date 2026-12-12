@@ -1288,6 +1288,13 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   such styles (a guard's chosen plate) give way to the body's clothes; with no clothing item the look's or the
   body's own clothes show (the kit has no nightshirt). Seated figures keep everything as before. `status`'s
   `parts=` shows figures on furniture as they are drawn there.
+- **Side rooms a click can reach (content):** a candle stand stood in the one-tile way into the sacristy of the chapel
+  plan (`plan_chapel_b`) and the back room's east nook of the shop plan (`plan_shop`), and in the apothecary plan's
+  doorway (`plan_apothecary_b`); they stand beside the way now. In the manor plan (`plan_manor_b`) the hearth's wide
+  hitbox shut the front of the east bedroom's door; it stands one tile further south. The example's shop is the same
+  nook, and Tilda stands in the one-tile way behind the counter: a counter piece without wares east of her is open
+  (a flap, the hero steps through to the nook; Tilda is still talked to and her shop opens across the counter), and
+  the candle stand beside the nook's way moved a tile.
 - *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
   a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
   empty), so entering the village played it, as on a new game.

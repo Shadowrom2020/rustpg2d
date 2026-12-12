@@ -2734,13 +2734,18 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
   flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
   glows only if its glTF says so.
-- Interiors (0.41) left open: a thin inner wall takes the whole tile row (or column) it stands in from route
-  planning, which goes by tiles (a thin wall along the map's foot or along solid ground leaves its tile to walk:
-  `decor::on_closed_edge`, at map entry and in `mark_solid_tiles`); a door the hero opened on a click's route stays
+- Interiors (0.41) left open: a thin wall cuts the edge it stands on, not its tile, for the walks that plan by A*
+  (the hero's clicks, characters' schedules, companions, routes: `decor::mark_thin_edges`, `Occupancy::step_cut`,
+  `path::find_path_cut`), but fights still close a thin wall's tile when a room lies across (`turns::terrain_closed`
+  with `Occupancy::thin`: a fight's moves go tile by tile without edges), a closed door still takes its tile, and the
+  editor's collision view, `get_map` and the schedule check still go by `mark_solid_tiles` (a thin wall's tile
+  shown blocked); a door the hero opened on a click's route stays
   open, as one opened with E does (`Game::hero_open_door`: only the doors characters open close by themselves,
   `update_npc_doors`; the player's are the player's to close). A curtain opens only for feet in its opening since 2026-12-11 (`Game::opening_entered`). A prop is found under the pointer by its
-  rectangle cut by its footprint's near edges (`mouse::upright_holds`), not by its picture's pixels: what a
-  wide crown or a slanting stair leaves empty above its footprint still marks it.
+  rectangle cut by its footprint's near edges (`mouse::upright_holds`) and, with its model loaded, by its box's
+  hull on the screen (`Assets::prop_pick_holds`; a door by its model's triangles), not by its picture's pixels: what a
+  wide crown leaves empty inside its box still marks it. Putting out a lamp inside doesn't darken the house's
+  windows outside (they glow by the hour and the building's *Windows lit at night*).
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there

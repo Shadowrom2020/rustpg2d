@@ -74,7 +74,9 @@ edges:
 
 Painted ground **collides** by its cells: water stops walking exactly at its drawn edge (shots fly
 over it: *Low*), a *Solid* material stops walking, shots and sight. Route planning (click-to-move,
-characters) counts a tile as blocked when half its cells are. Collision painted on the
+characters) counts a tile as blocked when half its cells are; a thin wall (a `*_thin` piece along a tile's side)
+blocks only the step across it, so the floor beside an inner wall is walked on and a room behind it is reached
+through its door (fights still count the wall's tile closed). Collision painted on the
 [Collision tool](#collision) wins over the ground (*walkable* frees a tile, *solid* blocks it).
 Footsteps play the material's sound.
 

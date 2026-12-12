@@ -1249,15 +1249,44 @@ pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(
         .collect()
 }
 
+/// Which of the buildings standing on `footprints` (world pixels) a way in at `zone` (a portal's
+/// or a transition's rectangle) leads into: the nearest one whose footprint, grown by half a tile
+/// `ts`, the zone touches (a house's door zone lies in its front wall's row or the tile before it).
+pub fn door_owner(footprints: &[gfx::math::Rect], zone: gfx::math::Rect, ts: f32) -> Option<usize> {
+    let middle = zone.center();
+    let away = |r: &gfx::math::Rect| vec2((r.x - middle.x).max(middle.x - (r.x + r.w)).max(0.0), (r.y - middle.y).max(middle.y - (r.y + r.h)).max(0.0)).length();
+    let m = ts / 2.0;
+    footprints
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| gfx::math::Rect::new(r.x - m, r.y - m, r.w + 2.0 * m, r.h + 2.0 * m).overlaps(&zone))
+        .min_by(|a, b| away(a.1).total_cmp(&away(b.1)))
+        .map(|(i, _)| i)
+}
+
+/// Whether a building's windows stay dark at night, from what is known of the insides its doors
+/// lead into (each: a light burned there when the hero last left, no light, or never seen): dark
+/// when one was left with every light out and none with a light; seen nowhere, it glows by the hour.
+pub fn windows_dark(inside: impl IntoIterator<Item = Option<bool>>) -> bool {
+    let (mut dark, mut lit) = (false, false);
+    for seen in inside.into_iter().flatten() {
+        (dark, lit) = (dark || !seen, lit || seen);
+    }
+    dark && !lit
+}
+
 /// The lit windows of the buildings standing on `map` as scenery ([`glows`]), a window's light
 /// left out where the ground it falls on is hidden behind a building as the view shows it (behind
 /// its own roof, for the windows of the far walls, or behind the house in front): it would light
-/// that roof instead. Only the scenery `keep` keeps.
-pub fn map_glows(map: &crate::map::Map, db: &Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<Glow> {
+/// that roof instead. Only the scenery `keep` keeps; the windows of decoration number `dark` says
+/// stay dark (the building still stands, hiding the light behind it).
+pub fn map_glows(map: &crate::map::Map, db: &Database, keep: impl Fn(&crate::decor::Decor) -> bool, dark: impl Fn(usize) -> bool) -> Vec<Glow> {
     let mut out: Vec<Glow> = map
         .decor
         .iter()
-        .filter(|d| keep(d))
+        .enumerate()
+        .filter(|&(i, d)| keep(d) && !dark(i))
+        .map(|(_, d)| d)
         .filter_map(|d| Some((d, db.prop(map.decor_defs.get(d.def as usize)?)?)))
         .filter(|(_, p)| p.building.is_some())
         .flat_map(|(d, p)| glows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip))
@@ -1786,14 +1815,14 @@ mod tests {
         let house = Decor { def: map.decor_slot("house"), x: 400, y: 600, flip: false, state: 0, layer: DecorLayer::Sorted };
         map.decor.push(house);
         // South, east, north, west: the far walls' windows would light the house's own roof.
-        let seen = |map: &crate::map::Map| map_glows(map, &db, |_| true).iter().map(|(l, p)| (l.is_some(), p.is_some())).collect::<Vec<_>>();
+        let seen = |map: &crate::map::Map| map_glows(map, &db, |_| true, |_| false).iter().map(|(l, p)| (l.is_some(), p.is_some())).collect::<Vec<_>>();
         assert_eq!(seen(&map), vec![(true, true), (true, true), (false, false), (false, false)]);
         // A second house just south of it hides the ground under its south window (its roof
         // would light up); the pane itself is still drawn, the house in front covers it as drawn.
         map.decor.push(Decor { y: 600 + 168, ..house });
         assert_eq!(seen(&map)[..2], [(false, true), (true, true)]);
         // Scenery left out (hidden in the editor's Outliner) neither glows nor hides.
-        let first = map_glows(&map, &db, |d| d.y == 600);
+        let first = map_glows(&map, &db, |d| d.y == 600, |_| false);
         assert_eq!(first.iter().map(|(l, _)| l.is_some()).collect::<Vec<_>>(), vec![true, true, false, false]);
     }
 
@@ -1994,6 +2023,35 @@ mod tests {
         assert_eq!(roof_of(&BuildingShape { roof: RoofKind::Cone, ..BuildingShape::default() }), RoofKind::Hip);
         assert_eq!(roof_of(&BuildingShape { round: true, roof: RoofKind::Shed, ..BuildingShape::default() }), RoofKind::Cone);
         assert_eq!(roof_of(&BuildingShape { round: true, roof: RoofKind::Flat, ..BuildingShape::default() }), RoofKind::Flat);
+    }
+
+    /// A door zone belongs to the house whose front wall it stands in or before, the nearer of two
+    /// close ones; a zone out in the open to none.
+    #[test]
+    fn a_door_zone_leads_into_the_house_it_stands_at() {
+        use gfx::math::Rect;
+        let ts = 32.0;
+        // Two houses side by side, a tile apart: 4 x 3 tiles each.
+        let houses = [Rect::new(0.0, 0.0, 128.0, 96.0), Rect::new(160.0, 0.0, 128.0, 96.0)];
+        // In the front wall's row of the first, before the second's door, in the gap (nearer the second).
+        assert_eq!(door_owner(&houses, Rect::new(32.0, 64.0, 32.0, 32.0), ts), Some(0));
+        assert_eq!(door_owner(&houses, Rect::new(192.0, 96.0, 32.0, 32.0), ts), Some(1));
+        assert_eq!(door_owner(&houses, Rect::new(140.0, 40.0, 16.0, 16.0), ts), Some(1));
+        // Two tiles out in front: nobody's door.
+        assert_eq!(door_owner(&houses, Rect::new(32.0, 160.0, 32.0, 32.0), ts), None);
+        assert_eq!(door_owner(&[], Rect::new(0.0, 0.0, 32.0, 32.0), ts), None);
+    }
+
+    /// The windows go dark only when an inside was left with every light out and none with a light;
+    /// never seen, or seen lit, they glow by the hour.
+    #[test]
+    fn windows_go_dark_only_when_the_lights_inside_were_left_out() {
+        assert!(!windows_dark([]));
+        assert!(!windows_dark([None]));
+        assert!(!windows_dark([Some(true)]));
+        assert!(windows_dark([Some(false)]));
+        assert!(windows_dark([Some(false), None]));
+        assert!(!windows_dark([Some(false), Some(true)]));
     }
 
     #[test]

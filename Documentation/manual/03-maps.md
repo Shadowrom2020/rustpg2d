@@ -540,7 +540,14 @@ on a far wall doesn't light its own roof). Nothing is
 placed for it: where each window is comes from its opening (wall, place, size, sill) and from how
 the building stands and is turned, so it moves with the window. A house nobody lives in stays
 dark: untick *Windows lit at night* in its *Building* section ([Definitions ›
-Props](05-database.md#props)). The *Window glow* prop (an invisible light placed by hand beside a
+Props](05-database.md#props)). **Lamps inside** (since 0.41): once the hero has been inside a
+building (the map its door leads to: a *Portal* or *Transition* zone in its front wall's row or
+the tile before it, the nearest building's when two stand close), its windows follow the lights
+in there as the hero left them: with every lamp, candle and hearth out (props with a light in
+their state; scenery that has a light, as a *Wall Torch* placed as scenery, can't be put out and
+keeps it lit) its windows stay dark at night, and they glow again once a light is lit and the hero
+has seen it. This is kept in the save game. A building never entered, or whose door leads
+nowhere *Indoors*, glows by the hour as above. The *Window glow* prop (an invisible light placed by hand beside a
 window, which older projects use) is still in the library; on a building with lit windows it
 would glow twice. An interior lit *Outdoor* is light by day and gets darker at night
 like the world outside (the example's houses until 0.41, now *Indoors*: a room is dark at

@@ -1440,6 +1440,20 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   behind a door in a west wall: a click on their floor toggles the door instead of walking); a right click on a door two tiles or more
   away does nothing. Not run: rain and a lamp put out and lit again (the study's list), a companion behind a near wall, lavapipe.
 
+  **Mended (2026-12-12, `feature/interiors-verify`; page `target/interiors-clicks/page.html` of that session).** A thin wall cuts the
+  edge it stands on, not its tile, for the hero's clicks, characters' days, companions and routes (fights keep the tile closed); doors
+  are picked on their model, props on their box's outline, a faded front door not at all; a right-click on open floor only walks (it
+  sat the hero on a chapel pew and took them out of a house from the tile before its door); a walk that loses its way says so; feet
+  keep off a tile's own thin walls only (the bakery plan's gap by the counter); the tavern's keg rack at the kitchen's east end. The
+  right click on a far door and *Level* on a divided room did not fail when run again (the latter's refusal was a click off the room).
+  The click walker again: the example's interiors 62 of 67 hops (5 left: targets drawn over by a whole inner wall or a door, the
+  shop's back room behind Tilda, a guest room without Dagny's key), the 28 floor plans 87 of 99 (77 before; left: candle stands in
+  the one-tile ways into side rooms of `plan_apothecary_b`, `plan_chapel_b`, `plan_manor_b` and `plan_shop`, the rest targets drawn
+  over). Run and pictured: a lamp put out and lit again inside at night, rain set on an interior (no rain inside, the light about the
+  same), the hero and a companion in the house's bedroom behind its low walls, Greta behind the kitchen's. **Left:** a lamp put out
+  inside doesn't darken the house's windows outside (not built: they glow by the hour); the floor plans' blocked ways (content);
+  lavapipe not run.
+
   **Example.** All interiors, as above.
 
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the

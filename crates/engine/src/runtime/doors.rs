@@ -60,6 +60,17 @@ impl Game {
         self.player.rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
     }
 
+    /// Whether the player or a character stands in the opening of door `i`: their feet on a tile
+    /// its footprint covers (a curtain opens for them; a body that only grazes its cloth from the
+    /// tile beside it, walking along the wall, doesn't open it).
+    fn opening_entered(&self, i: usize) -> bool {
+        let ts = self.ts();
+        let tiles: Vec<TilePos> = Occupancy::covered(self.loaded.entities[i].body.rect(), ts).collect();
+        let uid = self.loaded.entities[i].uid;
+        let inside = |feet: Vec2| tiles.contains(&crate::grid::feet_tile(feet, ts));
+        inside(self.player.pos) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && inside(e.body.pos))
+    }
+
     /// E at door `i`: opens it (unlocking it first: its key or a lockpick) or closes it (with its
     /// key: locks it). Returns false if `i` is no door.
     pub(super) fn use_door(&mut self, i: usize) -> bool {
@@ -186,11 +197,12 @@ impl Game {
     }
 
     /// Closes the doors characters opened once nobody stands in them any more; a curtain someone
-    /// walks into opens (and falls shut the same way once they are through).
+    /// walks into opens (their feet in its opening: [`Self::opening_entered`]) and falls shut the
+    /// same way once they are through.
     pub(super) fn update_npc_doors(&mut self, dt: f32) {
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
-            if e.active && e.kind == EntityKind::Prop && self.is_door(i) && self.walked_through(i) && !self.door_open(i) && self.doorway_taken(i) {
+            if e.active && e.kind == EntityKind::Prop && self.is_door(i) && self.walked_through(i) && !self.door_open(i) && self.opening_entered(i) {
                 let uid = e.uid;
                 self.set_prop_state(i, OPEN);
                 self.npc_doors.push(NpcDoor { uid, relock: false, clear: 0.0 });

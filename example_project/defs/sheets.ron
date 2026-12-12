@@ -3013,4 +3013,10 @@
         frame_h: 57,
         scale: 2,
     ),
+    (
+        id: "wool_icons",
+        image: "sprites/wool_icons.png",
+        frame_w: 32,
+        frame_h: 32,
+    ),
 ]

@@ -332,7 +332,7 @@ impl Game {
 
     /// Draws a character using furniture: `pose` with the feet at `pos` facing `facing`, then
     /// what the furniture draws over its user (`cover` at the prop's feet). `gear`: what it has
-    /// on as it stands (it wears the same pieces sitting or lying).
+    /// on as it stands (seated it wears the same pieces, in bed only its clothes).
     pub(super) fn draw_on_furniture(&self, a: &crate::defs::Appearance, gear: &super::paperdoll::Gear, seat: (Pose, Vec2, Facing), cover: (&SpriteRef, Vec2), tint: Color) {
         self.assets.draw_on_furniture(&self.project.db, a, gear, seat, cover, get_time() as f32, tint);
     }

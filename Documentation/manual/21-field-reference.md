@@ -501,6 +501,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Patrol** `patrol` | Daily life | a PatrolRoute or null | Characters: a route the NPC walks along (instead of its definition's behaviour). |
 | **Schedule** `schedule` | Daily life | a list of ScheduleStop | Characters: a daily routine of places to be at (instead of the patrol route; the definition's behaviour applies at each stop). |
 | **Activity** `activity` | Daily life | an Activity or null | Characters: what it does all day where it stands (fishing, reading...; only the look). |
+| **Carrying** `carrying` | Daily life | the id of a prop | Characters: the prop it carries in both hands from the start (a crate, a sack; none = empty hands), as the *Carry prop* action gives one. What it carries in play is kept in the save. |
 | **Loot** `loot` | Their own, instead of the definition's | a list of LootEntry or null | Characters: loot table used instead of the definition's (None = definition's). |
 | **Shop** `shop` | Their own, instead of the definition's | a ShopSpec or null | Overrides the character definition's merchant spec (stock, prices). |
 | **Light** `light` | Their own, instead of the definition's | a LightSpec or null | Light of this placed entity, instead of its definition's (props: of its current state). |

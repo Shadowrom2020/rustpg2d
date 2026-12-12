@@ -340,8 +340,8 @@ struct RtEntity {
     hp: i32,
     max_hp: i32,
     hostile: bool,
-    /// The prop it carries in both hands ("" = none; `Action::Carry`, saved with the entity's
-    /// state).
+    /// The prop it carries in both hands ("" = none; `Action::Carry` or as placed,
+    /// `EntityInstance::carrying`; saved with the entity's state).
     carrying: String,
     /// Its faction (index into `Game::factions`).
     faction: Option<u16>,
@@ -1625,6 +1625,7 @@ impl Game {
         rt.light = e.light.clone();
         rt.portrait = e.portrait.clone();
         rt.activity = e.activity.clone();
+        rt.carrying = st.and_then(|s| s.carrying.clone()).unwrap_or_else(|| e.carrying.clone());
         // (Working all day, it faces the way it is placed, whatever it faced when saved.)
         rt.act_facing = e.facing;
         // SRD hit points: the placed character's own stat block's (its definition's: `new_rt_entity`).
@@ -2879,6 +2880,7 @@ impl Game {
             planted: e.planted.clone(),
             faction: e.faction_set.clone(),
             hp: e.obj_hp,
+            carrying: (e.kind == EntityKind::Character).then(|| e.carrying.clone()),
         };
         let map = self.loaded.map.name.clone();
         let uid = e.uid;
@@ -5538,6 +5540,8 @@ impl ActionHost for Game {
                     self.world.player_carrying = prop.clone();
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.loaded.entities[i].carrying = prop.clone();
+                    // (Kept with the game: a loaded save shows it without the trigger running again.)
+                    self.persist(i);
                 }
                 Step::Continue
             }

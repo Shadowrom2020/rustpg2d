@@ -73,6 +73,9 @@ pub struct Gear {
     /// Worn items whose [`crate::defs::ItemDef::wear`] may show on the figure: clothing, body
     /// armour, cloak, headgear, in that order (a later one takes a slot from an earlier one).
     pub worn: Vec<String>,
+    /// In bed ([`Gear::on_furniture`] with [`crate::defs::Pose::Lie`]): what goes over the clothes
+    /// is taken off; [`parts_of`] then shows only clothing.
+    pub lying: bool,
 }
 
 impl Gear {
@@ -86,17 +89,20 @@ impl Gear {
             back: eq.item(EquipSlot::Back).map(str::to_string),
             ready: false,
             worn: [EquipSlot::Clothing, EquipSlot::Body, EquipSlot::Feet, EquipSlot::Hands, EquipSlot::Cloak, EquipSlot::Head].into_iter().filter_map(|s| eq.item(s)).map(str::to_string).collect(),
+            lying: false,
         }
     }
 
     /// What a figure using furniture in `pose` shows of this gear: everything it wears (the same
     /// pieces as standing) and its backpack; sitting, also a weapon that hangs at the hip out of
     /// combat; nothing in its hands (no carried prop, no drawn, long or two-handed weapon, no
-    /// shield). Lying in a bed: only what it wears.
+    /// shield). Lying in a bed: only its clothes, no armour, headgear or cloak (the worn items of the
+    /// clothing slot; with none, the clothes of its look or its body: see [`parts_of`]).
     pub fn on_furniture(&self, db: &Database, pose: crate::defs::Pose) -> Gear {
         let worn = Gear { worn: self.worn.clone(), ..Gear::default() };
         if pose == crate::defs::Pose::Lie {
-            return worn;
+            let clothes = self.worn.iter().filter(|i| db.item(i).and_then(|d| d.equip_slot()) == Some(crate::defs::EquipSlot::Clothing)).cloned().collect();
+            return Gear { worn: clothes, lying: true, ..Gear::default() };
         }
         let rest = Gear { ready: false, ..self.clone() };
         Gear { weapon: sheathed(db, &rest, "sit").map(str::to_string), offhand: sheathed_offhand(db, &rest, "sit").map(str::to_string), back: self.back.clone(), ..worn }
@@ -453,7 +459,8 @@ struct Core {
 #[derive(Clone)]
 struct FeatureMask {
     name: String,
-    mask: Vec<u8>,
+    /// (Shared with the texture jobs made on the loading thread: [`TextureJob`].)
+    mask: std::sync::Arc<[u8]>,
     mean: [f32; 3],
 }
 
@@ -526,7 +533,7 @@ fn feature_masks(def: &ModelDef, image: Option<&Image>, read: &dyn Fn(&str) -> s
             notes.push(format!("! colour feature {}: its mask {} is {}x{}, the texture {w}x{h}: not the same shape, the mask won't lie on it", f.name, f.mask, m.w, m.h));
         }
         let m = if (m.w, m.h) == (w, h) { m } else { m.resized(w, h) };
-        let mask: Vec<u8> = (0..(w * h) as usize).map(|i| m.px[i * 4]).collect();
+        let mask: std::sync::Arc<[u8]> = (0..(w * h) as usize).map(|i| m.px[i * 4]).collect();
         let (mut sum, mut wsum) = ([0f64; 3], 0f64);
         for (i, px) in img.bytes.as_chunks::<4>().0.iter().enumerate() {
             let k = mask[i] as f64 / 255.0;
@@ -572,6 +579,9 @@ fn tint_masked(rgba: &mut [u8], masks: &[FeatureMask], chosen: &[(&str, [u8; 3])
 /// ([`Appearance::parts`]) and then by what it wears ([`Gear::worn`] items with a
 /// [`crate::defs::ItemDef::wear`] style); pieces hidden by another ([`crate::defs::ModelPart::hides`]) are left out.
 /// A piece is named by its model id or by its style (the body's own piece of that style).
+/// In bed ([`Gear::lying`]) the look leaves out the pieces that items worn over the clothes
+/// show (a style some item of another slot than clothing wears: armour, a helmet, a hood, a
+/// cloak), so the body's own piece of that slot shows, or none.
 pub fn parts_of(db: &Database, body: &str, look: &Appearance, gear: &Gear) -> Vec<String> {
     let Some(def) = db.model(body) else { return Vec::new() };
     if def.parts.is_empty() && look.parts.is_empty() && gear.worn.is_empty() {
@@ -593,7 +603,15 @@ pub fn parts_of(db: &Database, body: &str, look: &Appearance, gear: &Gear) -> Ve
             slots.insert(m.part.as_ref().map_or("", |p| p.slot.as_str()), m);
         }
     }
+    // A piece of the look taken off in bed: its style is what an item worn over the clothes shows.
+    let over_clothes = |m: &ModelDef| {
+        let style = m.part.as_ref().map_or("", |p| p.style.as_str());
+        !style.is_empty() && db.items.iter().any(|i| i.wear == style && i.equip_slot().is_some_and(|s| s != crate::defs::EquipSlot::Clothing))
+    };
     for (slot, name) in &look.parts {
+        if gear.lying && piece(name).is_some_and(over_clothes) {
+            continue;
+        }
         if name.is_empty() || name == crate::defs::NO_PART {
             slots.remove(slot.as_str());
         } else if let Some(m) = piece(name) {
@@ -1569,7 +1587,7 @@ impl Models {
         if mesh.texture.borrow().is_some() {
             return None;
         }
-        Some(TextureJob { target: TextureTarget::Item(file.to_string()), image: mesh.image.clone(), glow: mesh.glow.clone(), features: Vec::new() })
+        Some(TextureJob { target: TextureTarget::Item(file.to_string()), image: mesh.image.clone(), glow: mesh.glow.clone(), features: Vec::new(), tints: Vec::new() })
     }
 
     /// Sends a texture [`TextureJob::make`] made to the card, where the first drawing of its figure
@@ -2743,6 +2761,8 @@ pub struct TextureJob {
     glow: Option<Image>,
     /// The colour features to recolour (each feature's shades and its colour).
     features: Vec<(Vec<[u8; 3]>, [u8; 3])>,
+    /// The masked colour features to tint, with their masks ([`tint_masked`]).
+    tints: Vec<(FeatureMask, [u8; 3])>,
 }
 
 /// A texture made ready ([`TextureJob::make`]) for [`Models::adopt_texture`].
@@ -2757,11 +2777,16 @@ impl TextureJob {
     /// The CPU work of [`texture_for`] (and of an item's first texture): the colours, the picture
     /// bled, its mipmaps.
     pub fn make(self) -> TextureMade {
-        let TextureJob { target, image, glow, features } = self;
+        let TextureJob { target, image, glow, features, tints } = self;
         let image = image.map(|mut img| {
             if !features.is_empty() {
                 let f: Vec<(&[[u8; 3]], [u8; 3])> = features.iter().map(|(s, c)| (s.as_slice(), *c)).collect();
                 super::recolor::recolor(&mut img.bytes, &f);
+            }
+            if !tints.is_empty() {
+                let masks: Vec<FeatureMask> = tints.iter().map(|(m, _)| m.clone()).collect();
+                let chosen: Vec<(&str, [u8; 3])> = tints.iter().map(|(m, c)| (m.name.as_str(), *c)).collect();
+                tint_masked(&mut img.bytes, &masks, &chosen);
             }
             img.bleed(4);
             img
@@ -2789,10 +2814,14 @@ fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
         return None;
     }
     let features: Vec<(Vec<[u8; 3]>, [u8; 3])> = feature_colors(&l.def, look, body).into_iter().map(|(s, c)| (s.to_vec(), c)).collect();
-    if features.is_empty() && l.levels.borrow().is_some() {
+    // (The masked features too, as `texture_for` tints them: a job without them made a figure's
+    // texture in the art's own colours, which the first one drawn later then kept, so the same
+    // look showed two ways: a visitor built after the map's jobs wore its body's colours.)
+    let tints: Vec<(FeatureMask, [u8; 3])> = if l.masks.is_empty() { Vec::new() } else { masked_colors(&l.def, look, body).into_iter().filter_map(|(n, c)| l.masks.iter().find(|m| m.name == n).map(|m| (m.clone(), c))).collect() };
+    if features.is_empty() && tints.is_empty() && l.levels.borrow().is_some() {
         return None;
     }
-    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.texture.clone(), glow: l.emissive.clone(), features })
+    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.texture.clone(), glow: l.emissive.clone(), features, tints })
 }
 
 /// The key of a look's texture in [`Loaded::textures`] (as [`texture_for`] keeps it, on no body).
@@ -3681,34 +3710,51 @@ mod tests {
     }
 
     #[test]
-    fn a_figure_on_furniture_wears_what_it_wears_standing() {
-        use crate::defs::{ItemDef, ItemModel, Pose, Weapon};
+    fn a_figure_on_furniture_wears_what_it_wears_standing_and_in_bed_its_clothes() {
+        use crate::defs::{Armor, EquipSlot, ItemDef, ItemModel, Pose, Weapon};
         let mut db = Database::default();
         db.models.push(ModelDef { parts: vec!["clothes_m".into(), "hair_short".into()], ..ModelDef::new("hero", "models/hero.glb") });
         db.models.push(piece("clothes_m", "outfit", "clothes", &["hero"], &[]));
+        db.models.push(piece("robe_m", "outfit", "robe", &["hero"], &[]));
         db.models.push(piece("plate_m", "outfit", "plate_armor", &["hero"], &[]));
         db.models.push(piece("hair_short", "hair", "hair_short", &["hero"], &[]));
         db.models.push(piece("hair_long", "hair", "hair_long", &["hero"], &[]));
         db.models.push(piece("cloak_m", "cloak", "cloak", &["hero"], &[]));
-        db.items.push(ItemDef { wear: "plate_armor".into(), ..ItemDef::fresh("plate") });
-        db.items.push(ItemDef { wear: "cloak".into(), ..ItemDef::fresh("cloak") });
+        db.models.push(piece("helmet_m", "headwear", "helmet", &["hero"], &["hair"]));
+        let worn = |id: &str, wear: &str, slot: EquipSlot| ItemDef { wear: wear.into(), armor: Some(Armor::clothing(slot)), ..ItemDef::fresh(id) };
+        db.items.push(worn("plate", "plate_armor", EquipSlot::Body));
+        db.items.push(worn("cloak", "cloak", EquipSlot::Cloak));
+        db.items.push(worn("helm", "helmet", EquipSlot::Head));
+        db.items.push(worn("robe", "robe", EquipSlot::Clothing));
         let armed = |id: &str, reach: f32| ItemDef { weapon: Some(Weapon { reach, ..Weapon::melee(1, 1.0) }), model: Some(ItemModel::new("models/w.glb")), ..ItemDef::fresh(id) };
         db.items.push(armed("sword", 1.0));
         db.items.push(armed("spear", 2.0));
         db.reindex();
         let mut look = Appearance { model: "hero".into(), ..Default::default() };
         look.parts.insert("hair".into(), "hair_long".into());
-        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()] };
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false };
         let shown = parts_of(&db, "hero", &look, &standing);
         assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
-        // Sitting and lying: the same pieces as standing (not the body's plain clothes).
-        for pose in [Pose::Sit, Pose::Lie, Pose::Stand] {
+        // Sitting: the same pieces as standing (not the body's plain clothes).
+        for pose in [Pose::Sit, Pose::Stand] {
             assert_eq!(parts_of(&db, "hero", &look, &standing.on_furniture(&db, pose)), shown, "{pose:?}");
         }
-        // Seated: the sword at the hip and the backpack; nothing in the hands. In bed: only what is worn.
+        // Seated: the sword at the hip and the backpack; nothing in the hands.
         let sit = standing.on_furniture(&db, Pose::Sit);
         assert_eq!((sit.weapon.as_deref(), sit.offhand.as_deref(), sit.back.as_deref(), sit.carrying.as_str(), sit.ready), (Some("sword"), None, Some("pack"), "", false));
-        assert_eq!(standing.on_furniture(&db, Pose::Lie), Gear { worn: standing.worn.clone(), ..Gear::default() });
+        // In bed: no armour, cloak, helmet or weapon; the body's own clothes, the look's hair.
+        let bed = standing.on_furniture(&db, Pose::Lie);
+        assert_eq!(bed, Gear { lying: true, ..Gear::default() });
+        assert_eq!(parts_of(&db, "hero", &look, &bed), ["hair_long", "clothes_m"]);
+        // Clothes worn as an item stay on; armour chosen by the look comes off as worn armour does.
+        let robed = Gear { worn: vec!["robe".into(), "plate".into(), "helm".into()], ..Gear::default() };
+        assert_eq!(parts_of(&db, "hero", &look, &robed), ["helmet_m", "plate_m"]);
+        assert_eq!(parts_of(&db, "hero", &look, &robed.on_furniture(&db, Pose::Lie)), ["hair_long", "robe_m"]);
+        let mut guard = look.clone();
+        guard.parts.insert("outfit".into(), "plate_armor".into());
+        guard.parts.insert("headwear".into(), "helmet".into());
+        assert_eq!(parts_of(&db, "hero", &guard, &Gear::default()), ["helmet_m", "plate_m"]);
+        assert_eq!(parts_of(&db, "hero", &guard, &Gear::default().on_furniture(&db, Pose::Lie)), ["hair_long", "clothes_m"]);
     }
 
     /// A masked colour feature tints only the masked texels, each channel by the chosen colour over
@@ -3718,12 +3764,12 @@ mod tests {
     fn a_masked_feature_tints_its_texels_and_keeps_their_shading() {
         // Two skin texels (mean 100 grey), one painted cloth texel left out by the mask.
         let mut px = vec![50, 50, 50, 255, 150, 150, 150, 255, 10, 200, 30, 255];
-        let masks = [FeatureMask { name: "skin".into(), mask: vec![255, 255, 0], mean: [100.0, 100.0, 100.0] }];
+        let masks = [FeatureMask { name: "skin".into(), mask: vec![255, 255, 0].into(), mean: [100.0, 100.0, 100.0] }];
         tint_masked(&mut px, &masks, &[("skin", [200, 100, 50])]);
         assert_eq!(px, vec![100, 50, 25, 255, 255, 150, 75, 255, 10, 200, 30, 255]);
         // Half masked: halfway between the painted and the tinted colour.
         let mut half = vec![100, 100, 100, 255];
-        tint_masked(&mut half, &[FeatureMask { name: "skin".into(), mask: vec![128], mean: [100.0, 100.0, 100.0] }], &[("skin", [200, 100, 0])]);
+        tint_masked(&mut half, &[FeatureMask { name: "skin".into(), mask: vec![128].into(), mean: [100.0, 100.0, 100.0] }], &[("skin", [200, 100, 0])]);
         assert_eq!(half, vec![150, 100, 50, 255]);
         // Through the mask, not as shades; a piece takes the body's default first.
         let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default, mask: "models/m_skin.png".into() };
@@ -3733,6 +3779,22 @@ mod tests {
         assert!(feature_colors(&piece, &look, Some(&body)).is_empty());
         assert_eq!(masked_colors(&piece, &look, Some(&body)), vec![("skin", [90, 58, 36])]);
         assert!(masked_colors(&piece, &look, None).is_empty());
+    }
+
+    /// A texture made ready on the loading thread is the one a first drawing makes: the masked
+    /// colour features tinted too (else a look showed the art's colours where its texture was made
+    /// ahead and its own where it was made when drawn: a visitor wore other clothes than at home).
+    #[test]
+    fn a_texture_job_tints_the_masked_features_as_a_drawing_does() {
+        let mut core = (*loaded().core).clone();
+        let skin = crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default: Some([200, 100, 50]), mask: "models/m_skin.png".into() };
+        core.def.features = vec![skin];
+        core.texture = Some(Image { bytes: vec![100, 100, 100, 255, 10, 200, 30, 255], width: 2, height: 1 });
+        core.masks = vec![FeatureMask { name: "skin".into(), mask: vec![255, 0].into(), mean: [100.0, 100.0, 100.0] }];
+        let l = Loaded::of(std::sync::Arc::new(core));
+        let job = texture_job(&l, &Appearance::default(), None).expect("a job for the masked feature's colour");
+        let made = job.make();
+        assert_eq!(made.image.unwrap().bytes, vec![200, 100, 50, 255, 10, 200, 30, 255]);
     }
 
     /// The masks are read with the model: its mean over the masked texels; a mask that can't be
@@ -3751,7 +3813,7 @@ mod tests {
         let def = ModelDef { features: vec![f("models/mask.png"), f("models/gone.png")], ..ModelDef::new("m", "models/m.glb") };
         let (masks, notes) = feature_masks(&def, Some(&img), &|p: &str| if p == "models/mask.png" { Ok(png.clone()) } else { Err(std::io::Error::other("no such file")) });
         assert_eq!(masks.len(), 1);
-        assert_eq!((masks[0].mask.clone(), masks[0].mean), (vec![255, 0], [200.0, 100.0, 50.0]));
+        assert_eq!((masks[0].mask.to_vec(), masks[0].mean), (vec![255, 0], [200.0, 100.0, 50.0]));
         assert!(notes.len() == 1 && notes[0].contains("models/gone.png"), "{notes:?}");
         let (_, notes) = feature_masks(&def, None, &|_| Ok(png.clone()));
         assert!(notes[0].contains("no texture"));

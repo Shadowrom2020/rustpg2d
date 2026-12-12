@@ -221,7 +221,7 @@ impl Game {
 
     /// `parts=` for `status`: the pieces the player's figure and those of the characters within 8
     /// tiles show, as `who:style+style` (hair, outfit, headwear…; a piece without a style by its
-    /// id). Figures without pieces are left out.
+    /// id), on furniture as they sit or lie. Figures without pieces are left out.
     pub(super) fn parts_status(&self) -> Vec<String> {
         let db = &self.project.db;
         let line = |who: &str, a: &Appearance, gear: &Gear| -> Option<String> {
@@ -230,12 +230,16 @@ impl Game {
             let names: Vec<String> = parts.iter().map(|id| db.model(id).and_then(|m| m.part.as_ref()).map(|p| p.style.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| id.clone())).collect();
             (!names.is_empty()).then(|| format!("{who}:{}", names.join("+")))
         };
-        let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &self.player_gear())).into_iter().collect();
+        let seated = |gear: Gear, pose: Option<crate::defs::Pose>| match pose {
+            Some(p) => gear.on_furniture(db, p),
+            None => gear,
+        };
+        let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &seated(self.player_gear(), self.seat.as_ref().map(|s| s.pose)))).into_iter().collect();
         let ts = self.ts();
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                out.extend(line(who, &e.appearance, &self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref())));
+                out.extend(line(who, &e.appearance, &seated(self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()), e.npc_seat.as_ref().map(|s| s.pose))));
             }
         }
         out

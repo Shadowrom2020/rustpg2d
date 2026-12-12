@@ -216,7 +216,7 @@ sounds=)
 numbers=[3 6! -2 miss …]
 anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)]
 held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat, `@hipL` = the left hand's second weapon sheathed at the other hip)
-parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece)
+parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece; on furniture as the figure shows there: in bed only its clothes)
 models=live/pictures/pictures drawn this frame r/pictures drawn in all/pictures let go of d
 rolls=[persuasion:16/12:ok, dex:thieves-tools:9/12:fail:nat1, 2d6:7 …]
 abilities=STR15,DEX14,…

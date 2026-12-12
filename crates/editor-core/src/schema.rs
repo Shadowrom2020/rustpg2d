@@ -741,23 +741,23 @@ pub fn entity_sections(kind: &str) -> Sections {
             ("Placed here", "text name facing active ~frame"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior"),
+            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Prop" => &[
             ("Placed here", "name facing active ~frame ~text"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             // (Its state: picked among the definition's states above the form.)
-            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior"),
+            ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Character" => &[
             ("Placed here", "name facing active faction"),
-            ("Daily life", "patrol schedule activity"),
+            ("Daily life", "patrol schedule activity carrying"),
             ("Their own, instead of the definition's", "behavior appearance equipment inventory portrait shop loot stats light"),
             ("Events", "triggers"),
             ("", "uid kind def x y count state frame container lock text"),
         ],
-        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text")],
+        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text carrying")],
     }
 }
 
@@ -1007,6 +1007,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("CutsceneDef.map", &[Map]),
         ("EdgeLink.target_map", &[Map]),
         ("EncounterEntry.character", &[Character]),
+        ("EntityInstance.carrying", &[Prop]),
         ("EntityInstance.def", &[Item, Prop, Character]),
         ("FeatureEffect.Act.anim", &[Animation]),
         ("FeatureEffect.AlwaysPrepared.spells", &[Spell]),

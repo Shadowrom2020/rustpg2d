@@ -339,6 +339,7 @@ impl Renamer<'_> {
         for s in &mut e.schedule {
             self.follow(RefKind::Map, &mut s.map);
         }
+        self.follow(RefKind::Prop, &mut e.carrying);
     }
 
     /// The diseases a stat block's attacks give (a diseased rat's bite): renamed with the disease,

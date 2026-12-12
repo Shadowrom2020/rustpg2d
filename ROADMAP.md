@@ -1458,6 +1458,21 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   inside doesn't darken the house's windows outside (not built: they glow by the hour); the floor plans' blocked ways (content);
   lavapipe not run.
 
+  **Finished (2026-12-12, `feature/interiors-finish`; page `target/interiors-finish/page.html` of that session).** A house's
+  windows outside follow its lights inside: once the hero has been in the map its door leads to (`building::door_owner`), a
+  house left with every lamp, candle and hearth out stays dark at night and glows again when one is lit (`WorldState::lit_inside`,
+  kept in saves; `status` `lit_windows=`); a house never entered glows by the hour. Run and pictured on a copy of the example at
+  22:00 outside Mira's house (lit by its fireplace and a candle stand only): lit, put out inside, outside dark, after a save and a
+  fresh load still dark, lit again and glowing, the neighbours glowing throughout; the other example houses keep a wall torch as
+  scenery, which can't be put out, so they keep glowing (content, not changed). The three click cases of the last status were
+  run again and are no faults: in `plan_apothecary_b` the pointer over the north-east room's floor from the east room is on that
+  room's far wall standing whole, the click means the floor at its foot, a strip the herb rack and the alchemy table close off
+  (the hero's box can't pass between them: the plan's furniture, content); in `plan_manor_b` the bedroom floor east of the bed is
+  behind the hall's west wall standing whole (the click walks to the hall floor at its foot) and the floor by the bed's head behind
+  the bedroom door's model (the door is used); the floor behind the manor's hearth is covered by the hearth's model on the screen.
+  **Left:** lavapipe and the frame times on it not run; the editor's collision view, `get_map` and the schedule check still show a
+  thin wall's whole tile blocked (architecture §8); the strip `plan_apothecary_b`'s furniture closes off (content).
+
   **Example.** All interiors, as above.
 
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the

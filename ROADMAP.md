@@ -199,8 +199,8 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 **No release of its own** (the user, 2026-12-08: "we could just commit everything into develop, skip the release for
 0.40.0 and start 0.41.0 right away"): 0.40.0's work stays on `develop`, 0.41.0 is built on top of it there, and
 0.41.0 is the release of 0.39.0, 0.40.0 and 0.41.0 together; the CHANGELOG's *Unreleased* carries all three until
-then. What is still open in the one unticked item below (*Body types*: the three builds on the base meshes, a class's
-suggested build, the workshop's presets) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
+then. What is still open in the one unticked item below (*Body types*: the three builds are built; a class's
+suggested build and the workshop's presets remain) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -349,12 +349,18 @@ suggested build, the workshop's presets) is done within 0.41.0, before its relea
   limbs); the creator walked through by autoplay for each build with its picture; a fight with
   mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
 
-  **Status (2026-12-12, not ticked: not built on the base meshes yet).** The first attempt (2026-12-07, on
-  `feature/better-figures`) built four builds of the kit's voxel bodies (slim, sturdy, muscular beside the average) with outfits per
-  build, the races listing them and the creator's *Body* row showing them as "Human (slim)" and translated; the example's smith
-  and guards muscular, the innkeeper, baker and miller sturdy, the elder, priest and wizard slim. Those bodies were replaced by the
-  base meshes (*Figures from base meshes*), whose builds are bone scales of one body for now; the three builds above are built on
-  them next. Open: all of the decisions above, a class's suggested build, the character workshop's presets.
+  **Status (2026-12-12, not ticked: built, the class's suggestion and the workshop's presets open).** Built on
+  `feature/body-types`: the kit reshapes each of the 18 base-mesh bodies into a strong and a heavy build (`reshape.py`; 36 bodies
+  `<body>_strong` / `_heavy`, figures `hero_strong`…), with their own outfits, cloak, tail, plate (widened per build before the fit)
+  and the long head pieces (long and shoulder-length hair, ponytail, long beard, hood); short hair, short beards and hats are shared
+  through their `fits`. The heavy and strong builds hold the arms out a little in their standing, walking, running, sneaking and hit
+  clips (a small clip file of their own). The races list the three builds per sex, so the creator's *Body* row is back with no
+  engine change ("Human (slim)", "Human (strong)", "Human (heavy)"; German *schlank*, *kräftig*, *füllig*); the cast: guards and
+  smith strong, innkeeper, baker and miller heavy. Measured: 229 MB more in the starter library (482 to 703 MB) and as much in
+  the example (420 to 640 MB), above the 190 MB estimate. Seen wrong: seated, the strong and heavy forearms sink into the thicker lap
+  and chest (the sit clip has no arms-out version). Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
+  builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 
 - [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 

@@ -55,11 +55,26 @@ made with *Generate art*, set as the character's *Model*; what the art's licence
 base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `halfelf_f`, `dwarf` /
 `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` /
 `tiefling_f`, `dragonborn` / `dragonborn_f`), listed in the race's *Bodies*; the character creator's
-*Body* row offers what the race lists (it stays away while the race lists one). The builds of 0.40 and the bone-scaled builds of 0.41 (`hero_slim`,
-`elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that
-names one of them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are
-the monsters' figures and have no builds either. A figure of the cast may still be built broader or
-slighter by its model's bone scales (below: the guard, the smith, the baker). The people of the example and the
+*Body* row offers what the race lists (it stays away while the race lists one).
+
+**Builds** (since 0.41): each of those bodies comes in three builds, *slim* (the body above), *strong*
+(broad shoulders, a deep chest, thick arms and legs) and *heavy* (a round chest and belly, thick limbs),
+as models of their own with the build's name after the body's id (`hero_strong`, `heroine_heavy`,
+`dwarf_f_strong`); the races list all three per sex, so the creator's *Body* row offers them by their
+models' names ("Human (slim)", "Human (strong)", "Human (heavy)", "Human (female, strong)"…,
+translated like any name). Dwarves and half-orcs are muscular already: their slim build is their
+present body, and their strong and heavy builds are broader still. A build is a look only: no ability,
+size or speed follows from it, and heights stay the race's. Every piece worn on a build is fitted to
+it: clothes, robes, cloaks, the plate armour, long hair, long beards and the hood have one per build
+(`hero_strong_plate_armor`), and what sits on the head alone (short hair, short beards, hats, helmets)
+is the body's own piece, which fits its builds too (its *Fits* lists them). The heavy build and,
+a little, the strong one hold the arms out from the body while standing, walking and running (clips of
+their own beside the body's, `Walking_heavy`…), so the forearms pass the belly. The starter library's
+cast has builds too: the guards and the smith strong, the innkeeper, baker and miller heavy. The builds
+of 0.40 and the old kit figures' builds (`hero_slim`, `elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that names one of
+them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are the
+monsters' figures and have no builds. A figure may still be built slighter by its model's bone scales
+(below: the elder, the priest, the wizard). The people of the example and the
 starter library dress the bodies as who they are, by their look's colours and pieces: the elder in purple with white
 hair, the priest in white, the fisher with a long white beard, the harbour watch in red, each outlaw different; a
 placed character may have a look of its own, as the example's families and children do.
@@ -70,7 +85,8 @@ round that bone is made that much wider (sideways at rest; for a bone that runs 
 up and down) and deeper (front to back), about the joint; the joints stay where they are, so every
 clip fits unchanged, and the pieces worn on it (outfits, cloaks) widen with it. A build is then a
 model of its own on the same file (slim: the spine and limbs at 0.9; sturdy: the lower spine
-deeper): the starter library's guard is broad this way, its elder slim. **Where the hands hold** (the same section, since
+deeper): the starter library's elder, priest and wizard are slighter this way (the strong and heavy
+builds above are reshaped bodies of their own, not bone scales). **Where the hands hold** (the same section, since
 0.41): two parts of the standing height, how far past the wrist along the forearm and how far toward
 the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
 closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
@@ -272,10 +288,12 @@ colours, under the flat colours that colour features change:
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
   dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
   since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
-  neck), and each base-mesh body has its own (`tiefling_f_clothes`).
+  neck), and each base-mesh body and each of its builds has its own (`tiefling_f_clothes`,
+  `tiefling_f_heavy_clothes`).
   The plate armour of the base-mesh bodies is a Meshy-made suit of plate (cuirass, pauldrons,
   tassets, greaves and sabatons in one piece, with plate gauntlets round the fists) fitted to each of
-  the 18 bodies by the kit's `meshyarmour.py`; it is steel as painted, one steel throughout, and takes
+  the 18 bodies and their 36 strong and heavy builds by the kit's `meshyarmour.py` (on a build the cuirass,
+  pauldrons, arm and leg plates are widened to its chest, belly and limbs before they are fitted); it is steel as painted, one steel throughout, and takes
   no clothing colour. A woman's breastplate is one plate with a ridge and a waist; halflings and
   gnomes wear it thinner.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and

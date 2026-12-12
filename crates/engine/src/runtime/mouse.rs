@@ -7,7 +7,7 @@ use gfx::prelude::*;
 use super::{input, Game, RtEntity, Source};
 use crate::entity::{EntityKind, Facing};
 use crate::events::GameEvent;
-use crate::path::{find_path, find_path_ex, Search, TilePos};
+use crate::path::{find_path_cut, find_path_cut_opt as find_path, Search, TilePos};
 
 /// Upper bound on A* expansions per plan (keeps clicks cheap on 1024x1024 maps).
 const MAX_NODES: usize = 40_000;
@@ -173,6 +173,16 @@ impl Game {
         }
         let v = self.view();
         let lift = vec2(0.0, self.entity_lift(e) * crate::render::iso::HEIGHT * v.upright_scale());
+        // (A model: on what its box covers on the screen, not the rectangle round it; a door's frame
+        // and its open leaf apart, the floor seen through the open doorway being floor.)
+        let def = self.project.db.prop(&e.def);
+        let (u, feet) = (v.upright_scale(), e.body.pos);
+        let q = feet + (s - (v.to_screen(feet) - lift)) / u;
+        if let Some(on) = def.and_then(|d| self.assets.prop_pick_holds(d, e.state, e.body.facing, feet, q)) {
+            if !on || def.is_some_and(|d| d.door) {
+                return on;
+            }
+        }
         let r = e.body.rect();
         let corners = [vec2(r.x, r.y), vec2(r.right(), r.y), vec2(r.right(), r.bottom()), vec2(r.x, r.bottom())].map(|c| v.to_screen(c) - lift);
         upright_holds(&corners, s)
@@ -288,7 +298,7 @@ impl Game {
     /// The entity drawn under the screen point over ground point `p` that `take` keeps: among
     /// those whose picture is there ([`Self::entity_screen_rect`]), the one drawn last (in the
     /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
-    /// its walls and roof are what is seen there.
+    /// its walls and roof are what is seen there; none faded see-through over someone.
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.seen_on_screen(p);
         let wall = self.building_under(p).map(|(print, _)| print);
@@ -299,7 +309,9 @@ impl Game {
             .enumerate()
             // (What stands far off isn't drawn here: its picture isn't worked out.)
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
-            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i))
+            // (Nor what is see-through now, faded over someone behind it (a front door over the
+            // hero standing in its doorway): the floor seen through it is what the pointer is on.)
+            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && !self.cover.borrow().contains_key(&(1, *i)))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
             .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
@@ -374,15 +386,17 @@ impl Game {
         let blocked = |x: i32, y: i32| {
             self.tile_solid(x, y) || ((occ.has(x, y, OCC_CHAR | super::occupancy::OCC_DROP) || (occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y)))) && !targets.contains(&(x, y)))
         };
-        let near = |a: TilePos, b: TilePos| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1;
+        // (Not across a thin wall: the edge it stands on is cut, `Occupancy::step_cut`.)
+        let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
+        let near = |a: TilePos, b: TilePos| (a.0 - b.0).abs() <= 1 && (a.1 - b.1).abs() <= 1 && !occ.step_cut(a, b);
         let start = self.player_tile();
         // No way round: over a pit or a ledge's edge with a running jump, if the hero can clear it.
         let over_gap = |t: TilePos, is_goal: &dyn Fn(TilePos) -> bool| self.plan_jump(start, t, is_goal, &blocked);
         let path = match goal {
-            Goal::Across(_, f) => find_path(start, f, |p| p == f, blocked, MAX_NODES),
+            Goal::Across(_, f) => find_path(start, f, |p| p == f, blocked, cut, MAX_NODES),
             Goal::Walk(t) | Goal::InteractTile(t) => {
                 let goal_ok = |p: TilePos| if blocked(t.0, t.1) { near(p, t) } else { p == t };
-                find_path(start, t, goal_ok, blocked, MAX_NODES).or_else(|| over_gap(t, &goal_ok))
+                find_path(start, t, goal_ok, blocked, cut, MAX_NODES).or_else(|| over_gap(t, &goal_ok))
             }
             Goal::Interact(uid) | Goal::Attack(uid) => {
                 let i = self.uid_index(uid)?;
@@ -397,13 +411,13 @@ impl Game {
                 if let Some(f) = self.furniture_of(i) {
                     at.extend(Occupancy::covered(self.loaded.entities[f].body.rect(), ts).filter(|q| *q != t));
                 }
-                let next_to = |p: TilePos, diagonal: bool| !at.contains(&p) && at.iter().any(|q| if diagonal { near(p, *q) } else { (p.0 - q.0).abs() + (p.1 - q.1).abs() == 1 });
+                let next_to = |p: TilePos, diagonal: bool| !at.contains(&p) && at.iter().any(|q| if diagonal { near(p, *q) } else { (p.0 - q.0).abs() + (p.1 - q.1).abs() == 1 && !occ.step_cut(p, *q) });
                 // Prefer standing straight next to the target (facing it); diagonal as a fallback.
                 let beside = |p: TilePos| next_to(p, false) && reaches(p);
-                let (path, tried_all) = match find_path_ex(start, t, beside, blocked, MAX_NODES) {
+                let (path, tried_all) = match find_path_cut(start, t, beside, blocked, cut, MAX_NODES) {
                     Search::Found(p) => (Some(p), true),
                     // Beside it is taken: diagonal then. Out of budget: another search won't help.
-                    Search::NoRoute => (find_path(start, t, |p| next_to(p, true) && reaches(p), blocked, MAX_NODES), true),
+                    Search::NoRoute => (find_path(start, t, |p| next_to(p, true) && reaches(p), blocked, cut, MAX_NODES), true),
                     Search::OutOfBudget => (None, false),
                 };
                 // Characters behind a counter: stand in front of it (two tiles away, a solid
@@ -416,7 +430,7 @@ impl Game {
                     ((dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0)) && self.counter_between(mid.0, mid.1)
                 };
                 let talk = tried_all && matches!(goal, Goal::Interact(_)) && self.loaded.entities[i].kind == EntityKind::Character;
-                let across = if talk { find_path(start, t, counter, blocked, MAX_NODES) } else { None };
+                let across = if talk { find_path(start, t, counter, blocked, cut, MAX_NODES) } else { None };
                 let keeper = talk && self.keeps_counter(i);
                 match (path, across) {
                     (_, Some(c)) if keeper => Some(c),
@@ -429,6 +443,16 @@ impl Game {
         path.map(VecDeque::from)
     }
 
+    /// [`Self::plan`] for a walk under way: when there is no way any more, the hero says so
+    /// ("Can't get there.") and the order ends.
+    fn plan_or_say(&mut self, goal: Goal) -> Option<VecDeque<TilePos>> {
+        let path = self.plan(goal);
+        if path.is_none() {
+            self.ui.toast("Can't get there.".into());
+        }
+        path
+    }
+
     /// A path over a pit or a ledge's edge (a *Drop* zone) when walking can't get there: to three
     /// tiles straight before the gap (the run-up: [`RUN_UP_TILES`]), on to its edge, the tile past
     /// it, then on to the goal. Only gaps the hero clears with a running jump (STR feet, three
@@ -436,6 +460,7 @@ impl Game {
     fn plan_jump(&self, start: TilePos, target: TilePos, is_goal: &dyn Fn(TilePos) -> bool, blocked: &dyn Fn(i32, i32) -> bool) -> Option<Vec<TilePos>> {
         use super::occupancy::OCC_DROP;
         let occ = &self.loaded.occupancy;
+        let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
         let is_drop = |t: TilePos| occ.has(t.0, t.1, OCC_DROP);
         let times = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Jump { times } = b { Some(*times) } else { None }).unwrap_or(1.0).max(1.0);
         let reach_ft = (super::movement::long_jump_ft(self.world.abilities.score(crate::srd::Ability::Str), true) as f32 * times) as u32;
@@ -448,7 +473,7 @@ impl Game {
             }
             for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let n = (t.0 + d.0, t.1 + d.1);
-                if !blocked(n.0, n.1) && !dist.contains_key(&n) {
+                if !blocked(n.0, n.1) && !cut(t, n) && !dist.contains_key(&n) {
                     dist.insert(n, dist[&t] + 1);
                     queue.push_back(n);
                 }
@@ -459,15 +484,17 @@ impl Game {
         for (&edge, &steps) in &dist {
             for d in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let first = (edge.0 + d.0, edge.1 + d.1);
-                if !is_drop(first) || self.tile_solid(first.0, first.1) {
+                if !is_drop(first) || self.tile_solid(first.0, first.1) || cut(edge, first) {
                     continue;
                 }
                 let (gap, land) = super::movement::gap_along(first, d, 8, is_drop);
-                if gap as u32 * 5 > reach_ft || blocked(land.0, land.1) || !self.loaded.map.in_bounds(land.0, land.1) {
+                // (Nothing thin across the jump: each step of it from the edge to the landing.)
+                let over_wall = (0..=gap).any(|k| cut((edge.0 + d.0 * k, edge.1 + d.1 * k), (edge.0 + d.0 * (k + 1), edge.1 + d.1 * (k + 1))));
+                if over_wall || gap as u32 * 5 > reach_ft || blocked(land.0, land.1) || !self.loaded.map.in_bounds(land.0, land.1) {
                     continue;
                 }
                 let run = (edge.0 - d.0 * RUN_UP_TILES, edge.1 - d.1 * RUN_UP_TILES);
-                if (1..=RUN_UP_TILES).any(|k| !dist.contains_key(&(edge.0 - d.0 * k, edge.1 - d.1 * k))) {
+                if (1..=RUN_UP_TILES).any(|k| !dist.contains_key(&(edge.0 - d.0 * k, edge.1 - d.1 * k)) || cut((edge.0 - d.0 * k, edge.1 - d.1 * k), (edge.0 - d.0 * (k - 1), edge.1 - d.1 * (k - 1)))) {
                     continue;
                 }
                 let guess = steps + gap as u32 + ((land.0 - target.0).abs().max((land.1 - target.1).abs())) as u32;
@@ -476,8 +503,8 @@ impl Game {
         }
         jumps.sort();
         for (_, run, edge, land) in jumps.into_iter().take(6) {
-            let Some(after) = find_path(land, target, is_goal, blocked, MAX_NODES) else { continue };
-            let mut path = find_path(start, run, |p| p == run, blocked, MAX_NODES)?;
+            let Some(after) = find_path(land, target, is_goal, blocked, cut, MAX_NODES) else { continue };
+            let mut path = find_path(start, run, |p| p == run, blocked, cut, MAX_NODES)?;
             let d = ((edge.0 - run.0).signum(), (edge.1 - run.1).signum());
             path.extend((1..=RUN_UP_TILES).map(|k| (run.0 + d.0 * k, run.1 + d.1 * k)));
             path.push(land);
@@ -671,7 +698,8 @@ impl Game {
         order.repath -= dt;
         if entity_goal && (order.repath <= 0.0 || order.path.is_empty()) {
             order.repath = REPATH_TIME;
-            order.path = self.plan(order.goal)?;
+            // (No way any more, someone stepped into it: said, not ended in silence.)
+            order.path = self.plan_or_say(order.goal)?;
         }
 
         // Stuck (e.g. an NPC walked into the way): plan again, give up if impossible. "Hardly
@@ -690,14 +718,15 @@ impl Game {
                 self.ui.toast("Can't get there.".into());
                 return None;
             }
-            order.path = self.plan(order.goal)?;
+            order.path = self.plan_or_say(order.goal)?;
         }
 
         // Follow the path. A waypoint is reached within a step's length (at a coarse frame step
         // the hero would else step past it and back for ever).
         let reach = (self.player.speed * self.speed_factor() * dt).max(1.5);
         while let Some(&next) = order.path.front() {
-            let wp = vec2((next.0 as f32 + 0.5) * ts, (next.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0);
+            // (Off the thin walls along its sides: `Game::clear_of_walls`.)
+            let wp = self.clear_of_walls(next, vec2((next.0 as f32 + 0.5) * ts, (next.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0), self.player.hitbox);
             let d = wp - self.player.pos;
             if d.length() < reach {
                 order.path.pop_front();
@@ -719,11 +748,22 @@ impl Game {
                 }
                 None
             }
-            Goal::InteractTile(_) => {
+            Goal::InteractTile(t) => {
+                // (Stopped beside the tile clicked, something standing on it: turned to it, so what
+                // is used is what was clicked, not what happens to be in front, the front door.)
+                if self.player_tile() != t {
+                    self.face_towards(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0));
+                }
                 for uid in self.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
                 }
-                if let Some(i) = self.front_used() {
+                // (Only what stands on the tile clicked: a right-click on open floor beside a pew
+                // walks there, it doesn't sit down on the pew the hero happens to face.)
+                let on_tile = |i: usize| {
+                    let r = self.loaded.entities[i].body.rect();
+                    r.x < (t.0 + 1) as f32 * ts - 0.01 && r.right() > t.0 as f32 * ts + 0.01 && r.y < (t.1 + 1) as f32 * ts - 0.01 && r.bottom() > t.1 as f32 * ts + 0.01
+                };
+                if let Some(i) = self.front_used().filter(|_| self.facing_entity_near().is_none_or(on_tile)) {
                     self.interact_entity(i);
                 }
                 None
@@ -898,6 +938,25 @@ pub(super) fn upright_holds(corners: &[Vec2; 4], s: Vec2) -> bool {
 mod tests {
     use super::*;
     use crate::project::Project;
+
+    #[test]
+    fn a_box_is_held_where_its_hull_is() {
+        // A thin slab seen slanting: its corners low left to high right (a door's leaf on the screen).
+        let slab = [vec2(0.0, 100.0), vec2(40.0, 80.0), vec2(4.0, 102.0), vec2(44.0, 82.0), vec2(0.0, 20.0), vec2(40.0, 0.0), vec2(4.0, 22.0), vec2(44.0, 2.0)];
+        for s in [vec2(20.0, 50.0), vec2(2.0, 60.0), vec2(42.0, 40.0)] {
+            assert!(crate::render::in_hull(&slab, s), "{s:?}");
+        }
+        // The corners of the rectangle round it are not on it (the floor beside and behind a door).
+        for s in [vec2(2.0, 5.0), vec2(42.0, 98.0), vec2(60.0, 50.0), vec2(20.0, 99.0)] {
+            assert!(!crate::render::in_hull(&slab, s), "{s:?}");
+        }
+        // Too few corners: nothing.
+        assert!(!crate::render::in_hull(&[vec2(0.0, 0.0), vec2(1.0, 1.0)], vec2(0.5, 0.5)));
+        // A triangle: inside, either way round; outside.
+        let t = [vec2(0.0, 0.0), vec2(10.0, 0.0), vec2(0.0, 10.0)];
+        assert!(crate::render::in_triangle(t, vec2(2.0, 2.0)) && crate::render::in_triangle([t[2], t[1], t[0]], vec2(2.0, 2.0)));
+        assert!(!crate::render::in_triangle(t, vec2(6.0, 6.0)));
+    }
 
     #[test]
     fn a_wall_face_is_the_floor_at_its_foot() {

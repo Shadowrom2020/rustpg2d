@@ -234,7 +234,8 @@ impl Game {
                 if let Some(b) = self.walker_body(who) {
                     b.facing = dir;
                 }
-                if !self.routes[k].through && self.route_blocked(next) {
+                // (Or a thin wall on the way: the edge between the two tiles, `Occupancy::step_cut`.)
+                if !self.routes[k].through && (self.route_blocked(next) || self.loaded.occupancy.step_cut(here, next)) {
                     if self.routes[k].skip_blocked {
                         self.next_step(k);
                     }

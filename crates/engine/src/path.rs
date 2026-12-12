@@ -87,6 +87,35 @@ pub fn find_path_ex(
     blocked: impl Fn(i32, i32) -> bool,
     max_nodes: usize,
 ) -> Search {
+    find_path_cut(start, target, is_goal, blocked, |_, _| false, max_nodes)
+}
+
+/// [`find_path`] with edges between tiles: `cut(a, b)` says a step from tile `a` to its
+/// neighbour `b` (eight ways) crosses something thin (a wall along their shared side, 0.41) and is
+/// not taken, though both tiles are free.
+pub fn find_path_cut_opt(
+    start: TilePos,
+    target: TilePos,
+    is_goal: impl Fn(TilePos) -> bool,
+    blocked: impl Fn(i32, i32) -> bool,
+    cut: impl Fn(TilePos, TilePos) -> bool,
+    max_nodes: usize,
+) -> Option<Vec<TilePos>> {
+    match find_path_cut(start, target, is_goal, blocked, cut, max_nodes) {
+        Search::Found(p) => Some(p),
+        Search::NoRoute | Search::OutOfBudget => None,
+    }
+}
+
+/// [`find_path_ex`] with edges between tiles ([`find_path_cut_opt`]).
+pub fn find_path_cut(
+    start: TilePos,
+    target: TilePos,
+    is_goal: impl Fn(TilePos) -> bool,
+    blocked: impl Fn(i32, i32) -> bool,
+    cut: impl Fn(TilePos, TilePos) -> bool,
+    max_nodes: usize,
+) -> Search {
     CALLS.with(|c| c.set(c.get() + 1));
     let _t = crate::perf::span("astar");
     if is_goal(start) {
@@ -122,7 +151,7 @@ pub fn find_path_ex(
         }
         for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
             let next = (cur.0 + dx, cur.1 + dy);
-            if blocked(next.0, next.1) {
+            if blocked(next.0, next.1) || cut(cur, next) {
                 continue;
             }
             let diagonal = dx != 0 && dy != 0;
@@ -189,6 +218,29 @@ mod tests {
         let path = find_path((0, 2), (2, 1), adj, grid(&rows), 1000).unwrap();
         assert!(adj(*path.last().unwrap()));
         assert!(find_path((1, 1), (2, 1), adj, grid(&rows), 1000).unwrap().is_empty());
+    }
+
+    /// A thin wall along the side between two free tiles (0.41): the way goes round its end, through
+    /// the gap left for a door, never across it or diagonally past its end.
+    #[test]
+    fn a_cut_edge_is_walked_round() {
+        let open = grid(&["....", "....", "...."]);
+        // A wall between rows 0 and 1, from x 0 to 2; x 3 is the doorway.
+        let cut = |a: TilePos, b: TilePos| {
+            let wall = |p: TilePos, q: TilePos| p.0 == q.0 && p.0 <= 2 && p.1.min(q.1) == 0 && p.1.max(q.1) == 1;
+            if a.0 == b.0 || a.1 == b.1 {
+                return wall(a, b);
+            }
+            let (h, v) = ((b.0, a.1), (a.0, b.1));
+            wall(a, h) || wall(h, b) || wall(a, v) || wall(v, b)
+        };
+        let path = find_path_cut_opt((0, 1), (0, 0), |p| p == (0, 0), &open, cut, 1000).unwrap();
+        assert_eq!(path, vec![(1, 1), (2, 1), (3, 1), (3, 0), (2, 0), (1, 0), (0, 0)]);
+        // Without the wall: one step.
+        assert_eq!(find_path((0, 1), (0, 0), |p| p == (0, 0), &open, 1000).unwrap(), vec![(0, 0)]);
+        // Closed all along: no way.
+        let shut = |a: TilePos, b: TilePos| a.1 != b.1;
+        assert_eq!(find_path_cut((0, 1), (0, 0), |p| p == (0, 0), &open, shut, 1000), Search::NoRoute);
     }
 
     #[test]

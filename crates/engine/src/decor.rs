@@ -299,17 +299,154 @@ pub fn covered_tiles(r: gfx::prelude::Rect, round: bool, ts: f32) -> impl Iterat
 /// floor before it walkable; walking stops at the piece's own hitbox). Inner walls, with a room
 /// across, still take the tile.
 pub fn on_closed_edge(r: gfx::prelude::Rect, tx: i32, ty: i32, ts: f32, closed: impl Fn(i32, i32) -> bool) -> bool {
+    thin_sides(r, tx, ty, ts).into_iter().any(|s| {
+        let (ax, ay) = s.across(tx, ty);
+        closed(ax, ay)
+    })
+}
+
+/// A side of a tile ([`thin_sides`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    South,
+    North,
+    East,
+    West,
+}
+
+impl Side {
+    /// The tile across this side of tile (`tx`, `ty`).
+    pub fn across(self, tx: i32, ty: i32) -> (i32, i32) {
+        match self {
+            Side::South => (tx, ty + 1),
+            Side::North => (tx, ty - 1),
+            Side::East => (tx + 1, ty),
+            Side::West => (tx - 1, ty),
+        }
+    }
+}
+
+/// The sides of tile (`tx`, `ty`) that hitbox `r` is a thin piece along: it lies within the tile's
+/// outer quarter on that side and no further in, and spans the tile along it (or lies inside it).
+/// Such a piece is the edge between the tile and the one across, not the tile (0.41: route
+/// planning cuts that edge, [`thin_wall_edges`]; with the tile across shut anyway it is nothing to
+/// plan round, [`on_closed_edge`]).
+pub fn thin_sides(r: gfx::prelude::Rect, tx: i32, ty: i32, ts: f32) -> Vec<Side> {
     const EPS: f32 = 0.5;
     let (x0, y0) = (tx as f32 * ts, ty as f32 * ts);
     let (x1, y1) = (x0 + ts, y0 + ts);
     let q = ts / 4.0 + EPS;
     let across_x = r.x > x0 - EPS && r.x + r.w < x1 + EPS;
     let across_y = r.y > y0 - EPS && r.y + r.h < y1 + EPS;
-    // (Along the south side, the north, the east, the west.)
-    (r.y >= y1 - q && r.y + r.h <= y1 + EPS && closed(tx, ty + 1) && r.x + r.w > x0 && r.x < x1 && (across_x || r.w >= ts - EPS))
-        || (r.y + r.h <= y0 + q && r.y >= y0 - EPS && closed(tx, ty - 1) && r.x + r.w > x0 && r.x < x1 && (across_x || r.w >= ts - EPS))
-        || (r.x >= x1 - q && r.x + r.w <= x1 + EPS && closed(tx + 1, ty) && r.y + r.h > y0 && r.y < y1 && (across_y || r.h >= ts - EPS))
-        || (r.x + r.w <= x0 + q && r.x >= x0 - EPS && closed(tx - 1, ty) && r.y + r.h > y0 && r.y < y1 && (across_y || r.h >= ts - EPS))
+    let along_x = r.x + r.w > x0 && r.x < x1 && (across_x || r.w >= ts - EPS);
+    let along_y = r.y + r.h > y0 && r.y < y1 && (across_y || r.h >= ts - EPS);
+    let mut out = Vec::new();
+    if r.y >= y1 - q && r.y + r.h <= y1 + EPS && along_x {
+        out.push(Side::South);
+    }
+    if r.y + r.h <= y0 + q && r.y >= y0 - EPS && along_x {
+        out.push(Side::North);
+    }
+    if r.x >= x1 - q && r.x + r.w <= x1 + EPS && along_y {
+        out.push(Side::East);
+    }
+    if r.x + r.w <= x0 + q && r.x >= x0 - EPS && along_y {
+        out.push(Side::West);
+    }
+    out
+}
+
+/// A cut edge to the south of a tile ([`thin_wall_edges`]): between (x, y) and (x, y + 1).
+pub const EDGE_S: u8 = 1;
+/// A cut edge to the east of a tile: between (x, y) and (x + 1, y).
+pub const EDGE_E: u8 = 2;
+/// A thin wall stands in the tile (along one of its sides): fights still count the tile closed.
+pub const EDGE_THIN: u8 = 4;
+/// A thin wall stands in the tile along its north, south, west or east side (its own piece, not
+/// the neighbour's): what stands there keeps off that strip.
+pub const EDGE_IN: [u8; 4] = [8, 16, 32, 64];
+
+/// The edges thin solid decorations of `map` cut (0.41, *Interiors*): one entry a tile, row by row,
+/// [`EDGE_S`] and [`EDGE_E`] for its south and east edges (a north or west edge is its neighbour's
+/// south or east), [`EDGE_THIN`] on the tiles such a piece stands in. A thin wall between two rooms
+/// leaves the floor on both its sides to walk; only the edge it stands on is shut. `solid` is what
+/// is shut before the decorations (the collision layer, the painted ground), as the game asks.
+pub fn thin_wall_edges(map: &crate::map::Map, db: &Database, solid: &[bool]) -> Vec<u8> {
+    let looks: Vec<DecorLook> = map.decor_defs.iter().map(|id| DecorLook::of(db, id, 0)).collect();
+    let mut edges = vec![0u8; (map.width * map.height) as usize];
+    let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || solid.get((cy as u32 * map.width + cx as u32) as usize).copied().unwrap_or(true);
+    for d in &map.decor {
+        let Some(l) = looks.get(d.def as usize).filter(|l| l.solid && !l.round && l.ring_at(d).is_none()) else { continue };
+        let (x, y, w, h) = l.rect_at(d);
+        mark_thin_edges(gfx::prelude::Rect::new(x, y, w, h), map.width, map.height, &mut edges, closed, |tx, ty| painted_walkable(map, tx, ty));
+    }
+    edges
+}
+
+/// Marks the edges a solid hitbox `r` is thin along in `edges` (a map `w` x `h` tiles, as
+/// [`thin_wall_edges`]), and [`EDGE_THIN`] on the tiles where what is across is open (`closed`
+/// says it isn't). Not in the tiles `skip` names (painted walkable: the piece stops nobody there).
+pub fn mark_thin_edges(r: gfx::prelude::Rect, w: u32, h: u32, edges: &mut [u8], closed: impl Fn(i32, i32) -> bool, skip: impl Fn(i32, i32) -> bool) {
+    let ts = crate::project::TILE_SIZE as f32;
+    let inside = |x: i32, y: i32| x >= 0 && y >= 0 && (x as u32) < w && (y as u32) < h;
+    for (tx, ty) in covered_tiles(r, false, ts).filter(|&(tx, ty)| !skip(tx, ty)) {
+        let sides = thin_sides(r, tx, ty, ts);
+        if inside(tx, ty) && sides.iter().any(|s| {
+            let (ax, ay) = s.across(tx, ty);
+            !closed(ax, ay)
+        }) {
+            edges[(ty as u32 * w + tx as u32) as usize] |= EDGE_THIN;
+        }
+        for s in sides {
+            if inside(tx, ty) {
+                let k = match s {
+                    Side::North => 0,
+                    Side::South => 1,
+                    Side::West => 2,
+                    Side::East => 3,
+                };
+                edges[(ty as u32 * w + tx as u32) as usize] |= EDGE_IN[k];
+            }
+            let (ex, ey, bit) = match s {
+                Side::South => (tx, ty, EDGE_S),
+                Side::North => (tx, ty - 1, EDGE_S),
+                Side::East => (tx, ty, EDGE_E),
+                Side::West => (tx - 1, ty, EDGE_E),
+            };
+            if inside(ex, ey) {
+                edges[(ey as u32 * w + ex as u32) as usize] |= bit;
+            }
+        }
+    }
+}
+
+/// Whether tile (x, y) of `map` is painted walkable in its collision layer.
+fn painted_walkable(map: &crate::map::Map, x: i32, y: i32) -> bool {
+    map.in_bounds(x, y) && map.collision_at(x as u32, y as u32) == crate::map::CollisionOverride::Walkable
+}
+
+/// Whether a step from tile `a` to neighbouring tile `b` (eight ways) crosses an edge `edges` (a
+/// map `w` tiles wide, as [`thin_wall_edges`]) cuts: a straight step its edge, a diagonal one any
+/// of the four edges meeting at the corner it passes (no squeezing past a wall's end).
+pub fn step_cut(edges: &[u8], w: u32, a: (i32, i32), b: (i32, i32)) -> bool {
+    let at = |x: i32, y: i32| if x < 0 || y < 0 || x as u32 >= w { 0 } else { edges.get((y as u32 * w + x as u32) as usize).copied().unwrap_or(0) };
+    // (The edge between two tiles side by side.)
+    let cut = |p: (i32, i32), q: (i32, i32)| {
+        if p.1 == q.1 {
+            at(p.0.min(q.0), p.1) & EDGE_E != 0
+        } else {
+            at(p.0, p.1.min(q.1)) & EDGE_S != 0
+        }
+    };
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    if edges.is_empty() || dx.abs() > 1 || dy.abs() > 1 || (dx == 0 && dy == 0) {
+        return false;
+    }
+    if dx == 0 || dy == 0 {
+        return cut(a, b);
+    }
+    let (h, v) = ((b.0, a.1), (a.0, b.1));
+    cut(a, h) || cut(h, b) || cut(a, v) || cut(v, b)
 }
 
 /// Marks the tiles solid decorations of `map` cover in `solid` (one entry per tile): those whose
@@ -456,10 +593,41 @@ mod tests {
         assert_eq!(ix.near(4990.0, 4990.0, 20.0, 20.0, 0.0).collect::<Vec<_>>(), [2]);
     }
 
-    /// A thin wall piece along a tile's side takes the tile from planning only when the tile across
-    /// is open: a room's south wall on the map's last row (or with solid ground beyond) leaves the
-    /// floor before it free; an inner wall between two rooms keeps its tile; a piece in the middle
-    /// of a tile, or deeper than a quarter in, keeps it.
+    /// A thin wall between two rooms cuts the edge it stands on (0.41), not its tile: the step across
+    /// it is cut, the steps along it and through the doorway beside it aren't, nor a diagonal past
+    /// its end; its tile is marked as one a thin wall stands in only with a room across; the side it
+    /// stands along is marked on its own tile, not on the one across.
+    #[test]
+    fn a_thin_wall_cuts_its_edge() {
+        let ts = 32.0;
+        // At the foot of row 5, tile 2 (y 184 to 192), and along tile 4's east side on row 3.
+        let south = gfx::prelude::Rect::new(64.0, 184.0, 32.0, 8.0);
+        let east = gfx::prelude::Rect::new(152.0, 96.0, 8.0, 32.0);
+        assert_eq!(thin_sides(south, 2, 5, ts), vec![Side::South]);
+        assert_eq!(thin_sides(east, 4, 3, ts), vec![Side::East]);
+        assert!(thin_sides(gfx::prelude::Rect::new(64.0, 172.0, 32.0, 8.0), 2, 5, ts).is_empty(), "in the middle of the tile");
+        let (w, h) = (8u32, 8u32);
+        let mut edges = vec![0u8; (w * h) as usize];
+        let open = |_: i32, _: i32| false;
+        mark_thin_edges(south, w, h, &mut edges, open, open);
+        mark_thin_edges(east, w, h, &mut edges, open, open);
+        assert!(step_cut(&edges, w, (2, 5), (2, 6)) && step_cut(&edges, w, (2, 6), (2, 5)), "across the wall, either way");
+        assert!(!step_cut(&edges, w, (2, 5), (3, 5)) && !step_cut(&edges, w, (3, 5), (3, 6)), "along it, and beside its end");
+        assert!(step_cut(&edges, w, (3, 5), (2, 6)) && step_cut(&edges, w, (1, 6), (2, 5)), "not diagonally past its end");
+        assert!(step_cut(&edges, w, (4, 3), (5, 3)) && step_cut(&edges, w, (5, 3), (4, 3)) && !step_cut(&edges, w, (4, 3), (4, 4)));
+        assert!(edges[(5 * w + 2) as usize] & EDGE_THIN != 0 && edges[(3 * w + 4) as usize] & EDGE_THIN != 0);
+        assert!(edges[(5 * w + 2) as usize] & EDGE_IN[1] != 0 && edges[(3 * w + 4) as usize] & EDGE_IN[3] != 0, "its own side");
+        assert!(edges[(6 * w + 2) as usize] & EDGE_IN[0] == 0 && edges[(3 * w + 5) as usize] & EDGE_IN[2] == 0, "not the tile across");
+        // With the tile across shut (a room's outer wall), the edge is cut but no tile is a thin wall's.
+        let mut outer = vec![0u8; (w * h) as usize];
+        mark_thin_edges(south, w, h, &mut outer, |_, y| y == 6, open);
+        assert!(outer[(5 * w + 2) as usize] & EDGE_THIN == 0 && step_cut(&outer, w, (2, 5), (2, 6)));
+        // Painted walkable: nothing cut there.
+        let mut walk = vec![0u8; (w * h) as usize];
+        mark_thin_edges(south, w, h, &mut walk, open, |x, y| (x, y) == (2, 5));
+        assert!(!step_cut(&walk, w, (2, 5), (2, 6)));
+    }
+
     #[test]
     fn a_wall_along_a_closed_edge_leaves_its_tile_to_walk() {
         let ts = 32.0;

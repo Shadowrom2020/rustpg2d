@@ -45,6 +45,7 @@ mod inner_walls;
 mod interior_clicks;
 mod intro;
 mod lit_panes;
+mod lit_windows;
 mod loading_sign;
 mod long_fight;
 mod map_key;

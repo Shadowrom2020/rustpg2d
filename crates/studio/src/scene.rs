@@ -652,7 +652,7 @@ impl Scene<'_> {
         use rustpg_engine::building::{glows, map_glows};
         // (The scenery's as the game finds them when the map is entered.)
         if !hide.scenery {
-            for (l, pane) in map_glows(map, self.db, |d| !hide.slots.contains(&d.def)) {
+            for (l, pane) in map_glows(map, self.db, |d| !hide.slots.contains(&d.def), |_| false) {
                 f(l, pane);
             }
         }

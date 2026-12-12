@@ -11,6 +11,12 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **A house's windows follow its lamps inside:** at night a building's windows stay dark outside once the hero has
+  left every lamp, candle and hearth inside it out (the map its door leads to), and glow again when a light there is lit;
+  a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the
+  save game (`WorldState::lit_inside`); `status` says it as `lit_windows=GLOWING/ALL,out:MAP`. Scenery with a light
+  (the example's interiors' wall torches) can't be put out, so most of the example's houses keep glowing; Mira's
+  house, lit by its fireplace and a candle stand only, goes dark.
 - **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click
   as the tavern's upper stair does; before, clicking them did nothing. Greta no longer shuts the tavern's kitchen off from
   the cellar stair (the keg rack stands at the kitchen's east end), and the mill's bedroom door no longer opens onto its exit mat.

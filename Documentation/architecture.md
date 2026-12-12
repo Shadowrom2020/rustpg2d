@@ -2744,8 +2744,18 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   `update_npc_doors`; the player's are the player's to close). A curtain opens only for feet in its opening since 2026-12-11 (`Game::opening_entered`). A prop is found under the pointer by its
   rectangle cut by its footprint's near edges (`mouse::upright_holds`) and, with its model loaded, by its box's
   hull on the screen (`Assets::prop_pick_holds`; a door by its model's triangles), not by its picture's pixels: what a
-  wide crown leaves empty inside its box still marks it. Putting out a lamp inside doesn't darken the house's
-  windows outside (they glow by the hour and the building's *Windows lit at night*).
+  wide crown leaves empty inside its box still marks it. A house's windows outside follow its lights inside only as
+  the hero last left them (`WorldState::lit_inside`, noted every frame on a map lit *Indoors*): a lamp put out or lit
+  by a script while the hero is elsewhere shows outside only after the next visit, scenery with a light (a wall torch
+  placed as scenery) can't be put out and keeps a house lit, a building is tied to the one map its door zone leads
+  to (`building::door_owner`: an upper floor's lamps don't count), and a lamp whose state follows the clock is taken
+  in the state it showed when the hero left. A click on the face of a wall standing whole means the floor at its
+  foot in front (`Game::floor_seen`), whatever room lies behind it: checked on 2026-12-12 for the stamped plans'
+  side rooms (`plan_apothecary_b` from its east room, `plan_manor_b`'s north-west bedroom from the hall and the
+  dining room), the clicks there named the floor before the wall, which was walked to or, in `plan_apothecary_b`,
+  is a strip behind the herb rack and the alchemy table that the hero (24 x 16 px) can't walk into, by clicks or keys
+  (the starter plan's furniture: content); a tall prop or a door drawn over the floor behind it (the manor's hearth, a bedroom door) is what a
+  click there picks.
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there

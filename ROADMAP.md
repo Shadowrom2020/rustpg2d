@@ -165,7 +165,8 @@ without losing the 2d isometric look"). All of it is on `master` (pull request #
 long-lived branch `feature/three-dimensions`, and *The weak spots*' #408 to #418).
 
 **No release of its own** (the user, 2026-12-06: "We won't release 0.39.0. We'll wait until 0.40.0 is
-finished."): it is released with 0.40.0; the CHANGELOG's *Unreleased* carries both until then.
+finished."; then 0.40.0 got none either, see below): it is released with 0.40.0 and 0.41.0 as 0.41.0; the CHANGELOG's
+*Unreleased* carries all three until then.
 
 - [x] A study: the village in 3D beside the village today — `feature/3d-study`
 - [x] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene`
@@ -183,8 +184,8 @@ world in three dimensions*; §8 *Measured baselines* and *Known gaps*). The item
 what was tried, the proposals for making the props' models, the pictures looked at) are in git
 history: `git show 5105ebea:ROADMAP.md`.
 
-What the user decided on the way and still holds: the web game and software adapters start
-without shadows and smoothing, the Options offer both; a view that turns is "Maybe later, not in
+What the user decided on the way and still holds: software adapters start
+without shadows and smoothing, the Options offer both (the web game that was named here left in 0.41.0); a view that turns is "Maybe later, not in
 0.39.0" (*Backlog*); every language but English shows metric units.
 
 ## 0.40.0 — Finer shapes
@@ -198,8 +199,8 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 **No release of its own** (the user, 2026-12-08: "we could just commit everything into develop, skip the release for
 0.40.0 and start 0.41.0 right away"): 0.40.0's work stays on `develop`, 0.41.0 is built on top of it there, and
 0.41.0 is the release of 0.39.0, 0.40.0 and 0.41.0 together; the CHANGELOG's *Unreleased* carries all three until
-then. What is still open in the two unticked items below (*Body types*: a class's suggested build, the workshop's
-presets; *The weak spots that remain*) is done within 0.41.0, before its release.
+then. What is still open in the one unticked item below (*Body types*: the three builds on the base meshes, a class's
+suggested build, the workshop's presets) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -314,24 +315,19 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   and a fighter or a paladin can look like one: broad shoulders, a deep chest, strong arms and
   legs. Creators give their villagers, guards and smiths a build the same way.
 
-  **Design.**
-  - **A look study first:** the human hero and heroine in three builds (the one of today, an
-    athletic one, a broad heavy one) in plain clothes and in plate, standing in the village and
-    in a fight beside each other, with a dwarf and an elf as the extremes; the user picks the
-    builds and their names before the kit is rebuilt. Proposed: *slender* (today's), *athletic*,
-    *broad*; a fourth (*stout*: a round belly, for innkeepers and merchants) if the study shows
-    it reads at 80 pixels.
-  - **Builds are the kit's, not a stretched model:** `scripts/art/kit` builds each race and sex
-    in each build (`figure.py`: widths of the shoulders, chest, waist, hips, limbs and neck by
-    build; height stays the race's), on the same skeleton with the shared clips fitted as today
-    (`shared_clips`). Decide after *In three dimensions* (0.39.0) whether a build may instead be
-    the same mesh with scaled bones once figures are skinned on the card: cheaper, and gear fits
-    by itself, but the kit's sculpted shapes are lost; the study shows both for one figure.
-  - **Gear fits every build:** outfits, armour, cloaks, belts and backpacks are built per build
-    (`gear.py`; a piece's `fits` already names its bodies), hair, beards and hats stay one per
-    head. The number of built pieces is counted before the rebuild (races x sexes x builds x
-    outfits) and the library's size said; the build runs with at most four Blender workers
-    (the machine's rule).
+  **Decided (the maintainer, 2026-12-11 and 12, after a pilot of the builds on the base meshes,
+  `target/body-builds/page.html`).**
+  - **No new meshes:** the kit reshapes the base meshes of *Figures from base meshes* (`scripts/art/kit`), on the same skeleton
+    with the shared clips as today. The look study of the first plan is done; its proposed names (*slender*, *athletic*,
+    *broad*, *stout*) are replaced by the three below.
+  - **Three builds:** *slim* (the present body), *strong* and *heavy*. Heights stay the race's.
+  - **The plate is scaled per build** (the Meshy-made suit of `meshyarmour.py`); outfits, cloaks, belts and backpacks are
+    built per build as before (`gear.py`; a piece's `fits` already names its bodies), hair, beards and hats stay one per head.
+  - **Dwarves and half-orcs keep their present, already muscular body as their lightest** and get no lean one.
+  - **Size:** about 190 MB more in the library is accepted; compressing the library's files is an idea for later (*Engine
+    optimization*).
+
+  **Design (what still holds).**
   - **The creator:** the look step offers the builds of the chosen race and sex by name (a
     race's `bodies` per sex hold several today already; a build needs a name the player reads,
     translated) and suggests one for the chosen class (a class may name its usual build; the
@@ -353,12 +349,12 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   limbs); the creator walked through by autoplay for each build with its picture; a fight with
   mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
 
-  **Status (2026-12-07, on `feature/better-figures`, not ticked).** Four builds of every playable body
-  (slim, sturdy, muscular beside the average), outfits per build, the races list them, the creator's *Body*
-  row shows them as "Human (slim)"; the example's smith and guards are muscular, the innkeeper, baker and miller
-  sturdy, the elder, priest and wizard slim. The *Body* row shows the names translated (2026-12-07); since
-  2026-12-08 every build wears the new heads (*Better heads*), half-elves and gnomes with bodies of their own.
-  Open: a class's suggested build, the character workshop's presets.
+  **Status (2026-12-12, not ticked: not built on the base meshes yet).** The first attempt (2026-12-07, on
+  `feature/better-figures`) built four builds of the kit's voxel bodies (slim, sturdy, muscular beside the average) with outfits per
+  build, the races listing them and the creator's *Body* row showing them as "Human (slim)" and translated; the example's smith
+  and guards muscular, the innkeeper, baker and miller sturdy, the elder, priest and wizard slim. Those bodies were replaced by the
+  base meshes (*Figures from base meshes*), whose builds are bone scales of one body for now; the three builds above are built on
+  them next. Open: all of the decisions above, a class's suggested build, the character workshop's presets.
 
 - [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
 
@@ -396,7 +392,7 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
 
   **Decided while building.**
   - **Touch:** a finger on a touch screen is the mouse's left button in gfx (`Input::touch`: a tap
-    is a click, the web game in a phone's or a tablet's browser can still be clicked through); that
+    is a click; the web game, where a phone's or a tablet's browser could click through it, left in 0.41.0); that
     stays. What had no reader goes: the list of fingers (`gfx::input::touches`, `Touch`) and the
     switch that turned the mouse's part off.
   - **`glyphs.rs` became `hints.rs`:** without the button pictures what is left are the hint
@@ -717,7 +713,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   banks and round what stands in the water, the waterline on what stands in it, two drifting ripple layers and a stream's
   flow along its own course, the sky of the hour with a glint, rain rings, the lamps' streaks after the light map, no sky
   in caves and under roofs) and variant B as *Options › Graphics › Water reflections* (on with a card, off on a software
-  renderer and in the web game; drawn only when water is on screen); variant C dropped. `MaterialDef.water` (`WaterLook`),
+  renderer; drawn only when water is on screen; the web game, once named here, left in 0.41.0); variant C dropped. `MaterialDef.water` (`WaterLook`),
   `render/water.rs` (the map's water field, the shader), `status` `water=`, autoplay `reflections on|off|auto`. Content:
   *Sea water*, *Brook water*, *Cave water* in the example and the starter library; the library's liquids drawn as water.
   The study's weak spots mended: dusk no longer black-brown, the brook green without the herringbone, the harbour's
@@ -754,7 +750,7 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     piers, bridges, buildings, lamps and lit windows at night, figures), broken up by the
     surface's movement and fading with depth of view. One cheap way is chosen in the study (a
     mirrored drawing of the scene's models into a smaller picture, or the screen's own picture
-    read mirrored); the web game and weak cards may get sky and glint only (a player's
+    read mirrored); weak cards may get sky and glint only (the web game, once named here, left in 0.41.0; a player's
     option under *Graphics*).
   - **Flow:** the stepped frames and the sliding texture leave. The surface is two or three
     layers of ripples (the unused ripple maps) moving across each other and bent by noise, so
@@ -865,6 +861,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   home), so a visitor should keep its home look; a placed character can't start out carrying a prop (the crate is set by the
   harbour's *Map enter* and *Hour* triggers, so a game loaded from a save inside the harbour shows empty arms until the
   next trigger): a *Carries* field on a character's placement, or the carried prop kept in saves.
+  Both leftovers were built on `feature/weak-spots-3` (2026-12-11): a character without colours of its own wears its
+  body's default colour everywhere, and a carried prop is kept by saves (`EntityState::carrying`) and may be placed
+  (`EntityInstance::carrying`). Nothing else of the lists above is recorded as open but the starter's pews and its unchecked stools' spots.
 
   **Touch points.** `runtime/activities.rs`, `schedule.rs`, `patrol.rs`, `furniture.rs`,
   `barks.rs`, `render/scene3d.rs` (held tools), the example's characters, schedules and maps,
@@ -1136,9 +1135,27 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   on torso, neck and shoulders); the cloak's nape is draped flat; gathering plays the model's `mine` / `chop` clip by the
   tool kind (approved engine change, `runtime/gather.rs`). Pictures: `target/figures/races.html#pass6`.
 
-  **What remains.** Half-orc, tiefling and dragonborn wait for the user's meshes. A seated figure's cloak still reaches the
-  floor behind the seat (a chair is no sway collider); the skirt's hem in a stride and the robe's lap as before. The `chop`
-  clip is the sword's slash (the body turns with it): a chop of its own, two-handed at the trunk, would read better.
+  **Status (2026-12-12): merged into `develop`; the item stays open for what is listed below.** All nine playable races,
+  man and woman each (18 bodies), are built from the maintainer's base meshes, with every build, outfit and the people of the
+  cast on them; the kit's old files of these races are gone from the starter library and the example. The plate armour is a
+  Meshy-made suit fitted to every body by `scripts/art/kit/meshyarmour.py` (`feature/meshy-armour`); hair, beards and the open
+  helmet are Meshy-made pieces fitted by `scripts/art/kit/meshyhair.py` (`feature/meshy-hair`): short, long, shoulder length,
+  bob and braid hair, short, long and dwarf beards, a rigid open helmet (the dragonborn's an open helm for the snouted head).
+  The sixth, seventh and later passes above are in the CHANGELOG (*Unreleased*, *Figures*).
+
+  **Open.**
+  - A Meshy bun, mohawk, men's ponytail and hood are ordered and still to be fitted; until then these are the kit's.
+  - The old kit figures leaving the example and the starter library, and the cast's own looks: in work on
+    `feature/old-figures-leave`.
+  - Tails: the base meshes of tieflings and dragonborn have none, so the new figures have none (the kit's tails of *Tails back on
+    tieflings and dragonborn* went with the kit's files).
+  - A two-handed chop clip: felling reuses the sword's slash (the body turns with it); a chop of its own at the trunk would read better.
+  - The women's breastplate is still a smooth bulge, and the dragonborn woman's helm is large.
+  - Hats (straw, chef, wizard) are still the kit's scripted pieces.
+  - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem in a stride
+    and the robe's lap as before.
+  - **Deferred by the maintainer (2026-12-12):** the look of the old creatures (goblins, troll, ogre, herb woman, tiger,
+    snake): "We'll do the creatures later. Let's concentrate on the playable races first". The orcs stay the Meshy models they are.
 
 - [x] The harbour becomes a port town, with a ship to board — `feature/port-town`
 
@@ -1225,11 +1242,12 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
 
 - [~] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`, `feature/interiors-2`
 
-  **Part 1 done (merged into `develop` on 2026-12-10, with `bugfix/interiors-mends`); part 2 built on `feature/interiors-2` (*Status* of 2026-12-10 below says what and what is still open).** Part 1:
-  four walls with the near ones low, *Indoors* light, doors as models, houses left by their door, the
-  example's interiors closed and lit (*Status* below). Part 2, still to build: what *Status* names as
-  remaining (rooms by use with inner doors, the houses' variety as library structures, stairs, the
-  tower and the ship's cabin, the Build tool's closed rooms, the checks).
+  **Parts 1 to 3 are merged into `develop`** (part 1 on 2026-12-10 with `bugfix/interiors-mends`, part 2 `feature/interiors-2`,
+  leftovers `feature/interiors-leftovers`, part 3 `feature/interiors-3` on 2026-12-11; the *Status* paragraphs below say what each
+  built). Built: four walls with the near ones low, *Indoors* light, doors as models, houses left by their door, rooms divided by
+  use with inner doors, doorways and curtains (the dock tavern divided), 28 floor plans in the starter library with two cellars,
+  cellars closed by walls, the round room's far wall, a sleeper or sitter reached from beside the furniture, wall stubs going low.
+  **Not ticked** because the *Verify* list at the end is not run in full (see the last *Status*).
 
   **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
   draw them complete with 4 walls (not obscuring the characters) and look into interior
@@ -1393,6 +1411,13 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   of each kind and two cellar plans (fifteen new, 28 in all). Back rooms' inner walls whole while the hero is
   elsewhere were already built on `feature/walls-hud-trees` (`a7adb102`). Left: a thin inner wall still takes the
   whole tile row it stands in from route planning (planning goes by tiles).
+
+  **Left (2026-12-12).** The design above is built but for one gap: a thin inner wall still takes the whole tile row it stands in
+  from route planning (planning goes by tiles). The *Verify* lines below are not recorded
+  as run line by line; the statuses name doors, curtains, locks, households' days and floor plans walked, but never these, which
+  are to be run (or struck by the maintainer) before the item is ticked: the study's rooms again at four hours of the day and in
+  rain, a lamp put out and lit again seen from inside and from outside, a windowless cellar, each floor plan stamped from the
+  library into an empty project, the frame times of the tavern against today's on the card and on lavapipe.
 
   **Example.** All interiors, as above.
 
@@ -1581,6 +1606,19 @@ short plan (CLAUDE.md, *Content first*).
   - *Small ones noted on the way:* `gfx/src/scene.rs` says its globals are at most 1,024 bytes
     while they are 2,048; a piece with sway chains whose `sway` definition is removed stands up
     off the head in the sit clip instead of staying rigid.
+  - *The first frame on the Wilds is slower since the water field's detail is built later:* 15 to 25 ms more, because its
+    thread now competes with the first frame (0.41.0's *The water's field on large maps*).
+  - *Tests and tools:* the play test `bad_data::spoiled_projects_start_and_play_without_panicking` is timing-dependent under a full
+    parallel test run; the game's `status` field `held=` lists nothing for the hero with a weapon equipped;
+    `scripts/art/kit/apply.py --mesh` fails when the editor was started with a relative project path unless it is run from the
+    repository's root; the `model_sheet` tool draws no colour features or sway on pieces (the `figure_sheet` tool does).
+
+  **Size on disk.**
+  - *Compression of the asset library and of models' textures:* the playable figures' pieces doubled in size with painted
+    textures, and *Body types* adds about 190 MB to the library (accepted by the maintainer, 2026-12-12); to be measured against
+    what a compressed texture costs on the card.
+  - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
+    texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
 
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,

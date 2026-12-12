@@ -1125,7 +1125,9 @@ impl Game {
     }
 
     pub(super) fn terrain_closed(&self, t: TilePos) -> bool {
-        !self.loaded.map.in_bounds(t.0, t.1) || self.tile_blocks_npc(t.0, t.1) || self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_PROP)
+        // (A thin wall's tile with a room across too: fights go tile by tile, without the edges route
+        // planning cuts, `Occupancy::thin`.)
+        !self.loaded.map.in_bounds(t.0, t.1) || self.tile_blocks_npc(t.0, t.1) || self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_PROP) || self.loaded.occupancy.thin(t.0, t.1)
     }
 
     /// Walking distances (steps) to `goals` over the terrain (creatures don't block), out to

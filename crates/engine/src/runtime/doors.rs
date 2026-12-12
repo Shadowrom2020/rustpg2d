@@ -122,11 +122,14 @@ impl Game {
     }
 
     /// Where door `i` leads when it is a way out: the portal left by its door
-    /// ([`crate::map::ZoneKind::Portal`] `by_door`) its footprint touches (its map and spawn).
+    /// ([`crate::map::ZoneKind::Portal`] `by_door`) its footprint touches in front of or behind it
+    /// (its map and spawn). A portal only at the end of its leaf, round the corner of the wall (the
+    /// mat of the front door beside a room's door), is not this door's.
     pub(super) fn door_way_out(&self, i: usize) -> Option<(String, String)> {
         let ts = self.ts();
         let r = self.loaded.entities[i].body.rect();
-        let r = Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0);
+        // (Grown across the door, its thin way, not along it.)
+        let r = if r.w < r.h { Rect::new(r.x - 2.0, r.y + 1.0, r.w + 4.0, r.h - 2.0) } else { Rect::new(r.x + 1.0, r.y - 2.0, r.w - 2.0, r.h + 4.0) };
         self.loaded.map.zones.iter().find_map(|z| match &z.kind {
             crate::map::ZoneKind::Portal { target_map, target_spawn, by_door: true } if z.pixel_rect(ts).overlaps(&r) => Some((target_map.clone(), target_spawn.clone())),
             _ => None,

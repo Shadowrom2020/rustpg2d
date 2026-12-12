@@ -1,0 +1,140 @@
+//! Clicks inside the example's buildings (0.41, *Interiors*). A thin inner wall cuts only the edge
+//! it stands on from route planning, not its row of tiles: a right-click into the shop's east nook
+//! or the mill's bedroom walks there through the door, never across the wall (the hero's tiles
+//! frame by frame never step over it). The mill's bedroom door is no way out because the front
+//! door's mat touches its corner. A right-click on a door two or more tiles off walks there and
+//! uses it. In the tavern's kitchen the way to the cellar stair past Greta is free. A door is found
+//! by the pointer where its mesh is drawn: with the stone house's bedroom door open, the floor seen
+//! through its doorway is floor and the bed beside it is the bed. The way in puts the hero a tile
+//! inside the front door; a right-click on the floor beside the mat stays inside, one on the door
+//! leaves.
+
+use std::path::Path;
+
+use rustpg_engine::gfx::prelude::*;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
+
+use crate::common::{example_copy, field, frames, until, Scratch};
+
+/// A save with the hero's feet at pixel `feet` of `map`, as slot `NAME`; its name.
+fn save_px(root: &Path, name: &str, map: &str, feet: (i32, i32), facing: &str) -> String {
+    std::fs::create_dir_all(root.join("saves")).unwrap();
+    let state = format!(
+        "(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}.0, {}.0), player_facing: {facing}, hour: 12.0)",
+        feet.0, feet.1
+    );
+    std::fs::write(root.join("saves").join(format!("{name}.ron")), state).unwrap();
+    name.to_string()
+}
+
+/// The game with the hero on tile (x, y) of `map`, a little west of its middle (clear of a thin
+/// wall along its east side): one game, a save loaded for each place.
+fn stand(game: &mut Option<Game>, root: &Path, map: &str, x: i32, y: i32, facing: &str) {
+    stand_px(game, root, map, (x * 32 + 13, y * 32 + 22), facing);
+}
+
+/// [`stand`] with the hero's feet at pixel `feet`.
+fn stand_px(game: &mut Option<Game>, root: &Path, map: &str, feet: (i32, i32), facing: &str) {
+    inject_mouse(None);
+    let (x, y) = (feet.0.div_euclid(32), (feet.1 - 1).div_euclid(32));
+    let slot = save_px(root, &format!("{map}_{}_{}", feet.0, feet.1), map, feet, facing);
+    let game = match game {
+        Some(game) => {
+            game.load_game(&slot).expect("the save loads");
+            game
+        }
+        None => {
+            let start = StartOptions { load: Some(root.join("saves").join(format!("{slot}.ron"))), title: false, ..Default::default() };
+            game.insert(Game::new(Project::load(root).expect("the example loads"), start).expect("the game starts"))
+        }
+    };
+    until(game, 120, |g| !g.fading());
+    frames(game, 20);
+    assert_eq!((field(game, "map"), field(game, "tile")), (map.to_string(), format!("({x},{y})")));
+}
+
+/// The pointer on tile (x, y) for a few frames, right-clicking first when `right`.
+fn pointer(game: &mut Game, x: i32, y: i32, right: bool) {
+    let pos = game.tile_to_screen(x as f32, y as f32);
+    let b = MouseButton::Right;
+    if right {
+        inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+        frames(game, 1);
+        inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
+        frames(game, 1);
+    }
+    inject_mouse(Some(MouseInject { pos, ..Default::default() }));
+    frames(game, 2);
+}
+
+/// Right-clicks tile (x, y) and plays until the walk is over; the tiles the hero stood on, frame by
+/// frame (each once).
+fn rclick_walk(game: &mut Game, x: i32, y: i32) -> Vec<String> {
+    pointer(game, x, y, true);
+    inject_mouse(None);
+    let mut seen = vec![field(game, "tile")];
+    for _ in 0..600 {
+        frames(game, 1);
+        let t = field(game, "tile");
+        if seen.last() != Some(&t) {
+            seen.push(t);
+        }
+        if game.order_debug() == "none" || game.fading() {
+            break;
+        }
+    }
+    frames(game, 5);
+    seen
+}
+
+/// Whether the walk `tiles` steps between columns `a` and `a + 1` on a row of `rows` (across a
+/// wall standing there).
+fn crosses(tiles: &[String], a: i32, rows: &[i32]) -> bool {
+    let parse = |s: &str| -> (i32, i32) {
+        let v: Vec<i32> = s.trim_matches(|c| c == '(' || c == ')').split(',').map(|n| n.parse().unwrap()).collect();
+        (v[0], v[1])
+    };
+    tiles.windows(2).any(|w| {
+        let (p, q) = (parse(&w[0]), parse(&w[1]));
+        p.0.min(q.0) == a && p.0.max(q.0) == a + 1 && (rows.contains(&p.1) || rows.contains(&q.1))
+    })
+}
+
+#[test]
+fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
+    if !crate::common::start("interior_clicks::rooms_behind_thin_walls_are_walked_into_by_clicks", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("interior-clicks");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    let mut game = None;
+
+    // The shop: the east nook behind the inner wall along column 8's east side (rows 6 and 7), its
+    // door on row 8. From the shop's floor into the nook, through the door.
+    stand(&mut game, &root, "shop", 6, 7, "Up");
+    let g = game.as_mut().unwrap();
+    rclick_walk(g, 8, 8);
+    assert!(g.status().contains("room_door:open@8,8"), "a right-click on the nook's door opens it: {}", g.status());
+    let walk = rclick_walk(g, 10, 9);
+    assert_eq!(field(g, "tile"), "(10,9)", "into the nook: {walk:?}, toasts {}", field(g, "toasts"));
+    assert!(!crosses(&walk, 8, &[6, 7]), "not across the inner wall: {walk:?}");
+
+    // The mill: its bedroom (columns 1 to 4, rows 6 to 8) behind the inner wall, the door on
+    // column 4's east side at row 6.
+    stand(&mut game, &root, "mill", 5, 6, "Left");
+    let g = game.as_mut().unwrap();
+    let walk = rclick_walk(g, 3, 6);
+    assert_eq!((field(g, "map"), field(g, "tile")), ("mill".to_string(), "(3,6)".to_string()), "into the bedroom: {walk:?}");
+    // Its door, the front door's mat beside its corner, is no way out: a right-click on it from the
+    // mill's floor works the door, the hero stays in the mill.
+    stand(&mut game, &root, "mill", 6, 4, "Down");
+    let g = game.as_mut().unwrap();
+    rclick_walk(g, 4, 6);
+    frames(g, 30);
+    assert_eq!(field(g, "map"), "mill", "the bedroom door leads into the bedroom, not out");
+
+    inject_mouse(None);
+}

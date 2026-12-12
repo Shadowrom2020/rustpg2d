@@ -55,11 +55,14 @@ made with *Generate art*, set as the character's *Model*; what the art's licence
 base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `halfelf_f`, `dwarf` /
 `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` /
 `tiefling_f`, `dragonborn` / `dragonborn_f`), listed in the race's *Bodies*; the character creator's
-*Body* row offers what the race lists. The builds of 0.40 and the bone-scaled builds of 0.41 (`hero_slim`,
+*Body* row offers what the race lists (it stays away while the race lists one). The builds of 0.40 and the bone-scaled builds of 0.41 (`hero_slim`,
 `elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that
 names one of them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are
 the monsters' figures and have no builds either. A figure of the cast may still be built broader or
-slighter by its model's bone scales (below: the guard, the smith, the baker).
+slighter by its model's bone scales (below: the guard, the smith, the baker). The people of the example and the
+starter library dress the bodies as who they are, by their look's colours and pieces: the elder in purple with white
+hair, the priest in white, the fisher with a long white beard, the harbour watch in red, each outlaw different; a
+placed character may have a look of its own, as the example's families and children do.
 
 **Builds by bone scaling** (since 0.41): a model's **Build: bone scales** (*Build and hands* in its
 form) lists bones of its skeleton by name, each with a **width** and a **depth** factor: the flesh

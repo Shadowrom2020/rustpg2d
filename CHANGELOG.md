@@ -191,7 +191,7 @@ own, both are released as 0.40.0.
 ### The old figures leave
 - **Every playable race has one body per sex**: the base-mesh bodies (`hero` / `heroine`, `elf` / `elf_f`, `halfelf` / `halfelf_f`,
   `dwarf` / `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` / `tiefling_f`,
-  `dragonborn` / `dragonborn_f`). The creator's *Body* row offers that one; new builds come later.
+  `dragonborn` / `dragonborn_f`). The creator shows no *Body* row while a race offers one body; new builds come later.
 - The starter library and the example lost what was left of the old figures: the bone-scaled builds of the playable bodies
   (`hero_slim`, `heroine_sturdy`, `dwarf_f_muscular`… 54 definitions), the orcs' builds (`orc_slim` … `orc_f_muscular`) with their
   outfits and cloaks (75), and the cloaks of builds nobody of the kit's own wore any more (`kit_cloak_medium_slim_m`,
@@ -201,6 +201,16 @@ own, both are released as 0.40.0.
   nobody wears).
 - **Breaking:** the removed ids are gone: a project, a race or a save game that names `hero_slim`, `orc_sturdy`,
   `kit_cloak_medium_slim_m` or another of them no longer finds that figure (choose the race's body again).
+- **The example's people look like themselves**: 24 characters of the example and the starter library (the elder, the baker, the
+  innkeeper, the priest, the miller, the fisher, the town crier, the smith, the farmers, the harbourmaster, the sea captain, the
+  sailors and dock workers, the outlaws' chief, the elves, the dwarf…) have hair styles and colours, beards, skin tones and clothing
+  colours of their own that fit their work, and 23 placed people of the village, the harbour, the forest and the wizard's tower too
+  (the families, the children, the harbour watch in red, each outlaw different, Aurelian in a robe and wizard's hat). Two nameless
+  harbour folk are an elf and a dwarf visitor.
+- Clothes mended: the dark hems and belts of the dresses, doublets and robes take the clothing colour (a yellow dress had blue
+  patches); a long skirt or robe stays on a sleeper's legs instead of falling over the bed's side (skirts are stiffer: `stiffness`
+  0.4); a cloak's folds no longer dip into what is worn under it and its yoke lies over a tabard's shoulder band (the tabard came
+  through a half-orc's cloak).
 
 ### Water
 - **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away

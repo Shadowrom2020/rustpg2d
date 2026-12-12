@@ -73,6 +73,11 @@
         shop: None,
         appearance: (
             model: "elder",
+            colors: {
+                "clothing": (74, 47, 95),
+                "hair": (222, 222, 222),
+                "skin": (232, 184, 138),
+            },
         ),
         equipment: (
             clothing: Some((
@@ -617,6 +622,12 @@
         ],
         appearance: (
             model: "bandit_chief",
+            colors: {
+                "cloak": (42, 42, 42),
+                "clothing": (90, 26, 26),
+                "hair": (30, 22, 18),
+                "skin": (181, 121, 76),
+            },
         ),
         equipment: (
             clothing: Some((
@@ -817,6 +828,14 @@
         )),
         appearance: (
             model: "merchant_f",
+            colors: {
+                "clothing": (200, 160, 48),
+                "hair": (93, 58, 26),
+                "skin": (242, 196, 155),
+            },
+            parts: {
+                "hair": "human_f_hair_bun",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -943,6 +962,11 @@
         )),
         appearance: (
             model: "baker",
+            colors: {
+                "clothing": (224, 216, 200),
+                "hair": (138, 90, 46),
+                "skin": (242, 196, 155),
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1081,6 +1105,14 @@
         )),
         appearance: (
             model: "innkeeper",
+            colors: {
+                "clothing": (47, 111, 63),
+                "hair": (184, 176, 168),
+                "skin": (246, 208, 176),
+            },
+            parts: {
+                "hair": "human_f_hair_bun",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1255,6 +1287,14 @@
         )),
         appearance: (
             model: "herbalist",
+            colors: {
+                "clothing": (90, 122, 74),
+                "hair": (192, 86, 42),
+                "skin": (246, 208, 176),
+            },
+            parts: {
+                "hair": "human_f_hair_ponytail",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1350,6 +1390,14 @@
         shop: None,
         appearance: (
             model: "priest",
+            colors: {
+                "clothing": (232, 224, 204),
+                "hair": (138, 133, 128),
+                "skin": (208, 144, 104),
+            },
+            parts: {
+                "hair": "human_m_hair_short",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1538,6 +1586,14 @@
         )),
         appearance: (
             model: "miller",
+            colors: {
+                "clothing": (200, 184, 144),
+                "hair": (93, 58, 26),
+                "skin": (232, 184, 138),
+            },
+            parts: {
+                "beard": "human_m_beard_long",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1668,6 +1724,14 @@
         )),
         appearance: (
             model: "fisher",
+            colors: {
+                "clothing": (74, 90, 106),
+                "hair": (222, 222, 222),
+                "skin": (208, 144, 104),
+            },
+            parts: {
+                "beard": "human_m_beard_long",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1763,6 +1827,16 @@
         shop: None,
         appearance: (
             model: "town_crier",
+            colors: {
+                "cloak": (200, 160, 48),
+                "clothing": (143, 47, 47),
+                "hair": (30, 22, 18),
+                "skin": (181, 121, 76),
+            },
+            parts: {
+                "beard": "human_m_beard_short",
+                "cloak": "human_m_cloak",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -1909,6 +1983,11 @@
         )),
         appearance: (
             model: "blacksmith",
+            colors: {
+                "clothing": (90, 96, 104),
+                "hair": (58, 36, 24),
+                "skin": (181, 121, 76),
+            },
         ),
         equipment: (
             clothing: Some((
@@ -2009,6 +2088,14 @@
         shop: None,
         appearance: (
             model: "farmer",
+            colors: {
+                "clothing": (111, 90, 58),
+                "hair": (224, 192, 96),
+                "skin": (208, 144, 104),
+            },
+            parts: {
+                "beard": "human_m_beard_short",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -2160,6 +2247,11 @@
         )),
         appearance: (
             model: "farmer_f",
+            colors: {
+                "clothing": (176, 90, 32),
+                "hair": (224, 192, 96),
+                "skin": (232, 184, 138),
+            },
         ),
         equipment: (
             clothing: Some((
@@ -2351,6 +2443,11 @@
         shop: None,
         appearance: (
             model: "guard_f",
+            colors: {
+                "clothing": (47, 79, 143),
+                "hair": (192, 86, 42),
+                "skin": (232, 184, 138),
+            },
         ),
         equipment: (
             clothing: Some((
@@ -3845,6 +3942,15 @@
         )),
         appearance: (
             model: "dwarf",
+            colors: {
+                "clothing": (111, 79, 47),
+                "hair": (192, 86, 42),
+                "skin": (232, 184, 138),
+            },
+            parts: {
+                "beard": "dwarf_m_beard_long",
+                "outfit": "dwarf_m_leather_armor",
+            },
         ),
         stats: Some((
             template: "commoner",
@@ -4402,6 +4508,11 @@
         )),
         appearance: (
             model: "elf_herbalist",
+            colors: {
+                "clothing": (70, 110, 60),
+                "hair": (138, 60, 30),
+                "skin": (246, 208, 176),
+            },
         ),
         stats: Some((
             template: "commoner",
@@ -4479,6 +4590,17 @@
         shop: None,
         appearance: (
             model: "elf",
+            colors: {
+                "cloak": (60, 80, 50),
+                "clothing": (47, 90, 50),
+                "hair": (230, 220, 192),
+                "skin": (242, 196, 155),
+            },
+            parts: {
+                "cloak": "elf_m_cloak",
+                "hair": "elf_m_hair_long",
+                "outfit": "elf_m_leather_armor",
+            },
         ),
         equipment: (
             head: None,
@@ -4653,6 +4775,16 @@
         ],
         appearance: (
             model: "outlaw",
+            colors: {
+                "cloak": (74, 74, 68),
+                "clothing": (90, 100, 110),
+                "hair": (93, 58, 26),
+                "skin": (242, 196, 155),
+            },
+            parts: {
+                "hair": "human_m_hair_short",
+                "headwear": "-",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -13422,7 +13554,16 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "villager",
+            model: "nomad",
+            colors: {
+                "cloak": (30, 20, 22),
+                "clothing": (60, 20, 30),
+                "hair": (30, 22, 18),
+                "skin": (208, 144, 104),
+            },
+            parts: {
+                "cloak": "human_m_cloak",
+            },
         ),
         stats: Some((
             template: "cult-fanatic",
@@ -38730,11 +38871,20 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "villager",
+            model: "merchant",
+            colors: {
+                "cloak": (58, 58, 68),
+                "clothing": (32, 48, 80),
+                "hair": (138, 133, 128),
+                "skin": (232, 184, 138),
+            },
+            parts: {
+                "cloak": "human_m_cloak",
+            },
         ),
         equipment: (
             clothing: Some((
-                item: "villager_clothes",
+                item: "crier_coat",
                 count: 1,
             )),
             head: None,
@@ -38792,7 +38942,17 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "villager_f",
+            model: "heroine",
+            colors: {
+                "cloak": (90, 26, 26),
+                "clothing": (36, 44, 70),
+                "hair": (30, 22, 18),
+                "skin": (181, 121, 76),
+            },
+            parts: {
+                "cloak": "human_f_cloak",
+                "hair": "human_f_hair_long",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -38917,6 +39077,14 @@
         shop: None,
         appearance: (
             model: "villager_f",
+            colors: {
+                "clothing": (111, 79, 47),
+                "hair": (58, 36, 24),
+                "skin": (141, 90, 59),
+            },
+            parts: {
+                "hair": "human_f_hair_ponytail",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -38978,7 +39146,16 @@
         triggers: [],
         shop: None,
         appearance: (
-            model: "fisher",
+            model: "villager",
+            colors: {
+                "clothing": (216, 208, 192),
+                "hair": (192, 86, 42),
+                "skin": (208, 144, 104),
+            },
+            parts: {
+                "beard": "human_m_beard_short",
+                "hair": "human_m_hair_shoulder_length",
+            },
         ),
         equipment: (
             clothing: Some((
@@ -39041,10 +39218,18 @@
         shop: None,
         appearance: (
             model: "innkeeper",
+            colors: {
+                "clothing": (106, 42, 42),
+                "hair": (30, 22, 18),
+                "skin": (181, 121, 76),
+            },
+            parts: {
+                "hair": "human_f_hair_ponytail",
+            },
         ),
         equipment: (
             clothing: Some((
-                item: "villager_clothes",
+                item: "innkeeper_dress",
                 count: 1,
             )),
             head: None,

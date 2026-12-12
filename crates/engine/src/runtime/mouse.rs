@@ -748,7 +748,12 @@ impl Game {
                 }
                 None
             }
-            Goal::InteractTile(_) => {
+            Goal::InteractTile(t) => {
+                // (Stopped beside the tile clicked, something standing on it: turned to it, so what
+                // is used is what was clicked, not what happens to be in front, the front door.)
+                if self.player_tile() != t {
+                    self.face_towards(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts + self.player.hitbox.y / 2.0));
+                }
                 for uid in self.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
                 }

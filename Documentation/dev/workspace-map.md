@@ -508,8 +508,8 @@ scripts/art/meshy_figures.py  a rigged Meshy figure and its bought clip files ->
 scripts/art/kit/        the figure kit: the starter library's voxel people built by script (README.md = style
                         guide, served as the agent resource rustpg://docs/figure-kit): kitlib.py (skeleton from
                         rig/human.glb, voxel blocks with merged faces, the .glb writer), figure.py (a build's body,
-                        outfits, hair, beards, headwear, cloak as separate meshes on the same bones), kit.py (builds,
-                        heads, pieces, the cast as definitions over the heads' files, items' shown styles), gear.py (item
+                        outfits, hair, beards, headwear, cloak as separate meshes on the same bones), kit.py (RACE_BODY = each
+                        race's one body per sex, heads, pieces, the cast as definitions over the heads' files, items' shown styles), gear.py (item
                         models: weapons, shields, tools, backpacks, each with its hold point, direction and front; and every
                         other item by family: FAMILY_GEAR = `item_<what>` files from parameterised builders (flask, scroll,
                         tome, fruit, coins, gem, ring_band, pendant, key, wand, sack, coil, folded, helm, boots, case, …) with
@@ -527,8 +527,8 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
                         build, apply to the example (repository mode) and to the starter library (opened as a project),
                         then the starter_history example.
-scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: height, ids, cuts, fist, clips by animation, builds as
-                        bone scales; base/ = the meshes), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
+scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: height, ids, cuts, fist, clips by animation, the cast's
+                        builds (guard broad, elder slim) as bone scales; base/ = the meshes), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
                         meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground), garments.py
                         (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshyarmour.py
                         (a Meshy-made armour fitted to every body: wrap, straighten, neck, feet, breastplate, push out, one steel, gauntlets as

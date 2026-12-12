@@ -91,10 +91,8 @@ HEADS = {
 }
 
 
-# The bodies the playable races use (their definitions' `bodies_male` / `bodies_female`: human, elf and half-elf, tiefling, dwarf, halfling and
-# gnome, half-orc, dragonborn): each also in the other builds, a figure `<body>_<kind>` on the same head file.
-PLAYABLE_BODIES = ["hero", "heroine", "elf", "elf_f", "halfelf", "halfelf_f", "tiefling", "tiefling_f", "dwarf", "dwarf_f", "halfling", "halfling_f", "gnome", "gnome_f",
-                   "orc", "orc_f", "half_orc", "half_orc_f", "dragonborn", "dragonborn_f"]
+# (Until 0.41 each playable body also came in the builds `<body>_slim`, `_sturdy`, `_muscular`; they left with the old figures, and a race
+# lists its one body per sex: `RACE_BODY`.)
 # The heads made from reference busts (`meshyhead.py`, 0.40): their head files and the hair, beards and headwear built round each of them
 # (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `meshy_pieces`) come from that step's folder, not from the
 # voxels (build.py `meshy_file`). The bodies, the outfits of every build but `MESHY_NOT_OUTFITS`, are light meshes modelled directly
@@ -266,10 +264,9 @@ MONSTER_CAST = {cid: model for model, ids in _MONSTER_CAST.items() for cid in id
 # Races whose figures are the kit's bodies under other ids than the race's own: (men, women).
 # Their bodies have the race's size already, so the race's own size factor goes back to 1.
 RACE_BODIES = {"halfling": ("halfling", "halfling_f"), "gnome": ("gnome", "gnome_f"), "tiefling": ("tiefling", "tiefling_f")}
-# The playable races' bodies with their builds: (men, women) -> `bodies_male` / `bodies_female` are [the average body, then `<body>_slim`, `_sturdy`,
-# `_muscular`]: the creator offers them beside race and sex (a build is a figure of its own on the average one's head file).
-RACE_BUILDS = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
-               "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("half_orc", "half_orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
+# Each race's body per sex: (men, women) -> its definition's `bodies_male` / `bodies_female` (the orcs are the monsters' figures).
+RACE_BODY = {"human": ("hero", "heroine"), "half-elf": ("halfelf", "halfelf_f"), "elf": ("elf", "elf_f"), "dwarf": ("dwarf", "dwarf_f"), "halfling": ("halfling", "halfling_f"),
+             "gnome": ("gnome", "gnome_f"), "orc": ("orc", "orc_f"), "half-orc": ("half_orc", "half_orc_f"), "tiefling": ("tiefling", "tiefling_f"), "dragonborn": ("dragonborn", "dragonborn_f")}
 
 
 def kind_of(build):
@@ -283,11 +280,6 @@ def outfit_id(style, base, build, female):
     if base in MESHY_HEADS and style in LIGHT_STYLES:
         return f"kit_{style}_{base}_{kind_of(build)}"
     return f"kit_{style}_{tag(build, female)}"
-
-
-def with_builds(body):
-    """A body and its builds' figures, the average one first."""
-    return [body] + [f"{body}_{k}" for k in KINDS]
 
 
 # Clothing whose look isn't told by its slot and name: item id -> the style it shows.
@@ -510,10 +502,6 @@ def figures():
     out = {}
     for fid, h in HEADS.items():
         out[fid] = dict(h, base=fid)
-    for fid in PLAYABLE_BODIES:
-        for kind in KINDS:
-            h = HEADS[fid]
-            out[f"{fid}_{kind}"] = dict(h, name=f"{h['name']} ({kind})", base=fid, build=f"{family(h['build'])}_{kind}")
     for fid, c in CAST.items():
         h = HEADS[c["base"]]
         colors = {k.rstrip("_"): v for k, v in c["colors"].items()}
@@ -596,8 +584,10 @@ def everything():
                 d["_light"] = (style, build, female)
                 out.append((d["id"], make, d))
             plain = [fid for fid in fits if people[fid]["base"] not in TAILED_CLOAKS and people[fid]["base"] not in MESH_BODIES]
-            d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=plain), _features=[], _light=("cloak", build, female))
-            out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))
+            # (a build nobody of the kit's own heads has: the mesh bodies wear cloaks of their own, garments.py)
+            if plain:
+                d = dict(id=f"kit_cloak_{t}", name=f"Cloak ({t.replace('_', ' ')})", part=dict(slot="cloak", style="cloak", fits=plain), _features=[], _light=("cloak", build, female))
+                out.append((d["id"], (lambda b=build, s=female: fig(b, s).cloak()), d))
             for kind, label in (("feather", "Feathered wings"), ("bat", "Bat wings")) if build not in VARIANTS else ():
                 d = dict(id=f"kit_wings_{kind}_{t}", name=f"{label} ({t.replace('_', ' ')})", part=dict(slot="cloak", style=f"wings_{kind}", fits=fits), _features=[("wings", [F.WING, F.WING_DARK], None, None)],
                          _light=(f"wings_{kind}", build, female))
@@ -607,6 +597,8 @@ def everything():
         h = HEADS[head]
         for build in [h["build"]] + [f"{family(h['build'])}_{k}" for k in KINDS]:
             fits = [fid for fid, f in people.items() if f["base"] == head and f["build"] == build]
+            if not fits:
+                continue                # (a build no figure of this head has: the orcs have no builds)
             for style in LIGHT_STYLES:
                 builds, sexes = OUTFIT_ONLY.get(style, (None, None))
                 if (builds and family(build) not in builds) or (sexes and h["female"] not in sexes) or (build in VARIANTS and style in ONLY_AVERAGE):

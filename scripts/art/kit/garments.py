@@ -1849,6 +1849,14 @@ def merge(pieces):
     return np.vstack(P), np.vstack(T), np.vstack(J), np.vstack(W), np.concatenate(C)
 
 
+def dark_shade(s):
+    """The place on the cloth's swatch (`meshfigures.SHADE` ramp) of CLOTH_DARK at shade `s`: as much darker as CLOTH_DARK is than CLOTH."""
+    import meshfigures as MF
+    k = sum(F.rgb(F.CLOTH_DARK)) / sum(F.rgb(F.CLOTH))
+    lo, hi = MF.SHADE
+    return float(np.clip((k * (lo + s * (hi - lo)) - lo) / (hi - lo), 0, 1))
+
+
 def build_all(bid, body, out, full, palette, styles=None):
     """Every outfit of the kit for body `bid` into out/models; returns their piece definitions."""
     import bodies as B
@@ -1920,6 +1928,10 @@ def build_all(bid, body, out, full, palette, styles=None):
                         W2.append(W[v])
                         if c == SKIN and srcfull[v] >= 0:
                             UV2.append(MF.uv_into(b.UV[srcfull[v] if flat is None else flat][None])[0])
+                        elif c == F.CLOTH_DARK:
+                            # (the cloth's dark parts, hems, belts, a doublet's hose, lie darker on the cloth's own swatch, so the chosen
+                            # clothing colour reaches them: on a swatch of their own they stayed the default blue under any colour)
+                            UV2.append(palette.uv(F.rgb(F.CLOTH), dark_shade(shade[v])))
                         else:
                             UV2.append(palette.uv(F.rgb(c if c != SKIN else F.CLOTH), shade[v]))
                     tri.append(cache[key])
@@ -2035,9 +2047,10 @@ CLOAK_COLS = 29
 CLOAK_RODS = [("Hips", "neck"), ("LeftArm", "LeftForeArm"), ("RightArm", "RightForeArm"), ("LeftForeArm", "LeftHand"), ("RightForeArm", "RightHand"),
               ("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
 SKIRT_RODS = [("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
-# How each swings (the engine's `Sway`): a cloak light and loose behind, a skirt a little stiffer, closed round
+# How each swings (the engine's `Sway`): a cloak light and loose behind, a skirt stiffer, closed round (a limp one fell off a sleeper's
+# legs and hung over the bed's side: gravity pulls it to the floor wherever the body lies)
 CLOAK_SWAY = dict(stiffness=.06, damping=.9, gravity=1.0, radius=.012, across=.6)
-SKIRT_SWAY = dict(stiffness=.12, damping=.9, gravity=1.0, radius=.01, across=.8, closed=True)
+SKIRT_SWAY = dict(stiffness=.4, damping=.9, gravity=1.0, radius=.01, across=.8, closed=True)
 
 
 def hang_weights(b, P, hem_y=None):
@@ -2261,11 +2274,12 @@ def hanging_cloak(b, rows, pts, colour, hem_colour, collar=None, cloth=None, pla
         dg = np.linspace(*(lambda e: (e, 360 - e))(float(cloak_edge(t))), cols)
         ease = min(1.0, t * 2.5)
         band = np.interp(dg, prev[0], prev[1])
-        clear = polar(h_clear, c, np.radians(90 - dg)) + .02 * H
+        clear = polar(h_clear, c, np.radians(90 - dg)) + .03 * H
         r = band + (np.maximum(clear, band) - band) * ease
-        # (a little wider toward the hem, most behind; a few vertical folds, deeper toward the hem)
+        # (a little wider toward the hem, most behind; a few vertical folds, deeper toward the hem, only outward from the clearance:
+        # folds dipping in reached what is worn under it, a tabard's back panel came through between them)
         back = np.clip(np.cos(np.radians(dg - 180)), 0, 1)
-        r = r * (1 + .02 * t + .05 * t * back) + .02 * H * t ** .7 * np.sin(2 * np.pi * 5 * (dg - dg[0]) / (dg[-1] - dg[0]))
+        r = r * (1 + .02 * t + .05 * t * back) + .01 * H * t ** .7 * (1 + np.sin(2 * np.pi * 5 * (dg - dg[0]) / (dg[-1] - dg[0])))
         D.append(dg)
         Y.append(np.full(cols, y))
         R.append(r)
@@ -2436,7 +2450,8 @@ def cloak_pieces(body, female):
     # (fastened at the shoulders and falling free from there, straight down to just above the ground: not fitted to the body below the
     # shoulders anywhere; clear of the widest outfit (the plate with its pauldrons) and of the seat, a little wider toward the hem)
     collar = np.vstack([dressed_points(body, female, st, cloth=True) for st in ("clothes", "leather_armor")])
-    cloth = np.vstack([dressed_points(body, female, st, cloth=True) for st in ("clothes", "leather_armor")] + [b.P[b.in_zones("chest", "upper")]])
+    # (the tabard's band over the shoulders too: the yoke lies on it, it came through the cloak's back behind a broad half-orc)
+    cloth = np.vstack([dressed_points(body, female, st, cloth=True) for st in ("clothes", "leather_armor", "tabard")] + [b.P[b.in_zones("chest", "upper")]])
     sheet_, neckline, (at, out) = hanging_cloak(b, rows, np.r_[around, cape_around], cl, dark, collar=collar, cloth=cloth,
                                                 plate=dressed_points(body, female, "plate_armor", cloth=True))
     pieces = [sheet_]

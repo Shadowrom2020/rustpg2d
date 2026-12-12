@@ -173,6 +173,16 @@ impl Game {
         }
         let v = self.view();
         let lift = vec2(0.0, self.entity_lift(e) * crate::render::iso::HEIGHT * v.upright_scale());
+        // (A model: on what its box covers on the screen, not the rectangle round it; a door's frame
+        // and its open leaf apart, the floor seen through the open doorway being floor.)
+        let def = self.project.db.prop(&e.def);
+        let (u, feet) = (v.upright_scale(), e.body.pos);
+        let q = feet + (s - (v.to_screen(feet) - lift)) / u;
+        if let Some(on) = def.and_then(|d| self.assets.prop_pick_holds(d, e.state, e.body.facing, feet, q)) {
+            if !on || def.is_some_and(|d| d.door) {
+                return on;
+            }
+        }
         let r = e.body.rect();
         let corners = [vec2(r.x, r.y), vec2(r.right(), r.y), vec2(r.right(), r.bottom()), vec2(r.x, r.bottom())].map(|c| v.to_screen(c) - lift);
         upright_holds(&corners, s)
@@ -288,7 +298,7 @@ impl Game {
     /// The entity drawn under the screen point over ground point `p` that `take` keeps: among
     /// those whose picture is there ([`Self::entity_screen_rect`]), the one drawn last (in the
     /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
-    /// its walls and roof are what is seen there.
+    /// its walls and roof are what is seen there; none faded see-through over someone.
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.seen_on_screen(p);
         let wall = self.building_under(p).map(|(print, _)| print);
@@ -299,7 +309,9 @@ impl Game {
             .enumerate()
             // (What stands far off isn't drawn here: its picture isn't worked out.)
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
-            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i))
+            // (Nor what is see-through now, faded over someone behind it (a front door over the
+            // hero standing in its doorway): the floor seen through it is what the pointer is on.)
+            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && !self.cover.borrow().contains_key(&(1, *i)))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
             .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
@@ -904,6 +916,25 @@ pub(super) fn upright_holds(corners: &[Vec2; 4], s: Vec2) -> bool {
 mod tests {
     use super::*;
     use crate::project::Project;
+
+    #[test]
+    fn a_box_is_held_where_its_hull_is() {
+        // A thin slab seen slanting: its corners low left to high right (a door's leaf on the screen).
+        let slab = [vec2(0.0, 100.0), vec2(40.0, 80.0), vec2(4.0, 102.0), vec2(44.0, 82.0), vec2(0.0, 20.0), vec2(40.0, 0.0), vec2(4.0, 22.0), vec2(44.0, 2.0)];
+        for s in [vec2(20.0, 50.0), vec2(2.0, 60.0), vec2(42.0, 40.0)] {
+            assert!(crate::render::in_hull(&slab, s), "{s:?}");
+        }
+        // The corners of the rectangle round it are not on it (the floor beside and behind a door).
+        for s in [vec2(2.0, 5.0), vec2(42.0, 98.0), vec2(60.0, 50.0), vec2(20.0, 99.0)] {
+            assert!(!crate::render::in_hull(&slab, s), "{s:?}");
+        }
+        // Too few corners: nothing.
+        assert!(!crate::render::in_hull(&[vec2(0.0, 0.0), vec2(1.0, 1.0)], vec2(0.5, 0.5)));
+        // A triangle: inside, either way round; outside.
+        let t = [vec2(0.0, 0.0), vec2(10.0, 0.0), vec2(0.0, 10.0)];
+        assert!(crate::render::in_triangle(t, vec2(2.0, 2.0)) && crate::render::in_triangle([t[2], t[1], t[0]], vec2(2.0, 2.0)));
+        assert!(!crate::render::in_triangle(t, vec2(6.0, 6.0)));
+    }
 
     #[test]
     fn a_wall_face_is_the_floor_at_its_foot() {

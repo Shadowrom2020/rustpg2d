@@ -121,6 +121,13 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     let walk = rclick_walk(g, 10, 9);
     assert_eq!(field(g, "tile"), "(10,9)", "into the nook: {walk:?}, toasts {}", field(g, "toasts"));
     assert!(!crosses(&walk, 8, &[6, 7]), "not across the inner wall: {walk:?}");
+    // The floor beside the inner wall is walked on, and from it the nook is reached only round the
+    // wall's end, through the doorway.
+    stand(&mut game, &root, "shop", 8, 7, "Right");
+    let g = game.as_mut().unwrap();
+    let walk = rclick_walk(g, 9, 7);
+    assert_eq!(field(g, "tile"), "(9,7)", "to the nook's floor behind the wall: {walk:?}");
+    assert!(!crosses(&walk, 8, &[6, 7]), "round the wall, not across it: {walk:?}");
 
     // The mill: its bedroom (columns 1 to 4, rows 6 to 8) behind the inner wall, the door on
     // column 4's east side at row 6.
@@ -136,5 +143,35 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     frames(g, 30);
     assert_eq!(field(g, "map"), "mill", "the bedroom door leads into the bedroom, not out");
 
+    inject_mouse(None);
+}
+
+#[test]
+fn doors_are_picked_where_they_are_drawn() {
+    if !crate::common::start("interior_clicks::doors_are_picked_where_they_are_drawn", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("interior-doors");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    let mut game = None;
+
+    // The stone house: the hero before the bedroom door (column 3's east side, row 4), which opens.
+    stand(&mut game, &root, "stone_house", 4, 4, "Left");
+    let g = game.as_mut().unwrap();
+    pointer(g, 3, 4, true);
+    frames(g, 30);
+    assert!(g.status().contains("room_door:open@3,4"), "the door opens: {}", g.status());
+    // Through the open doorway: the floor there, and the bed beside it, not the door.
+    pointer(g, 2, 4, false);
+    // (The open door's model arrives from a thread.)
+    until(g, 300, |g| field(g, "marked") == "tile@2,4");
+    assert_eq!(field(g, "marked"), "tile@2,4", "the floor seen through the open doorway");
+    pointer(g, 1, 3, false);
+    assert!(field(g, "marked").starts_with("stone_house_bed#"), "the bed beside the doorway: {}", field(g, "marked"));
+    // A right-click on the bedroom's floor walks in.
+    let walk = rclick_walk(g, 1, 2);
+    assert_eq!(field(g, "tile"), "(1,2)", "into the bedroom: {walk:?}");
+    assert!(g.status().contains("room_door:open@3,4"), "the door stays open");
     inject_mouse(None);
 }

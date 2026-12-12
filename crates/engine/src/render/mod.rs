@@ -787,6 +787,24 @@ impl Assets {
         self.prop_rect(p, state, facing, feet, ts)
     }
 
+    /// Whether the pointer finds prop `p` (state `state`, facing `facing`, standing at `feet`) at
+    /// `s`, given in the coordinates of [`Self::prop_drawn_rect`]: a door on its mesh's triangles as
+    /// drawn ([`scene3d::mesh_hit`]: the floor seen through its open doorway, or round its leaf, is
+    /// floor), anything else in the hull of its model's box ([`scene3d::pick_box`]). None for a prop
+    /// drawn as a picture, or a model not loaded.
+    pub fn prop_pick_holds(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, s: Vec2) -> Option<bool> {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) {
+            return None;
+        }
+        let origin = feet + vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+        let yaw = model::facing_yaw(facing);
+        if p.door {
+            return scene3d::mesh_hit(&self.models, self.generation, &model, origin, yaw, false, feet, |t| in_triangle(t, s));
+        }
+        scene3d::pick_box(&self.models, self.generation, &model, origin, yaw, false, feet).map(|c| in_hull(&c, s))
+    }
+
     /// How high a door's handle is, of the door's height (the example's doors: a latch at 0.43,
     /// a ring at 0.54).
     const DOOR_HANDLE: f32 = 0.45;
@@ -884,6 +902,41 @@ impl Assets {
 }
 
 /// A number no loaded set of art had yet ([`Assets::generation`]).
+/// Whether point `s` lies in the convex hull of `points` (a box's corners seen from the camera:
+/// what of the picture the box covers).
+pub fn in_hull(points: &[Vec2], s: Vec2) -> bool {
+    // (The hull by Andrew's monotone chain, then `s` on the inner side of each of its edges.)
+    let mut p: Vec<Vec2> = points.to_vec();
+    p.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    p.dedup_by(|a, b| a.distance_squared(*b) < 1e-6);
+    if p.len() < 3 {
+        return false;
+    }
+    let cross = |o: Vec2, a: Vec2, b: Vec2| (a - o).perp_dot(b - o);
+    let mut hull: Vec<Vec2> = Vec::new();
+    for pass in 0..2 {
+        let start = hull.len();
+        let iter: Box<dyn Iterator<Item = &Vec2>> = if pass == 0 { Box::new(p.iter()) } else { Box::new(p.iter().rev()) };
+        for &q in iter {
+            while hull.len() >= start + 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], q) <= 0.0 {
+                hull.pop();
+            }
+            hull.push(q);
+        }
+        hull.pop();
+    }
+    if hull.len() < 3 {
+        return false;
+    }
+    (0..hull.len()).all(|i| cross(hull[i], hull[(i + 1) % hull.len()], s) >= -1e-3)
+}
+
+/// Whether point `s` lies in triangle `t` (its corners either way round; on an edge counts).
+pub fn in_triangle(t: [Vec2; 3], s: Vec2) -> bool {
+    let d = [(t[1] - t[0]).perp_dot(s - t[0]), (t[2] - t[1]).perp_dot(s - t[1]), (t[0] - t[2]).perp_dot(s - t[2])];
+    (d.iter().all(|&x| x >= 0.0) || d.iter().all(|&x| x <= 0.0)) && (t[1] - t[0]).perp_dot(t[2] - t[0]).abs() > 1e-6
+}
+
 fn next_generation() -> u64 {
     static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed)

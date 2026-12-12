@@ -949,6 +949,31 @@ pub fn drawn_rect(models: &model::Models, generation: u64, id: &str, origin: Vec
     Some(Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))
 }
 
+/// The box the pointer finds model `id` by (standing at `origin`, turned `yaw`, mirrored when
+/// `flip`), as its eight corners in the coordinates of the upright camera at `feet` (as
+/// [`drawn_rect`]): what of the screen the model covers is within the convex hull of its corners,
+/// tighter than the rectangle round them. None when the model has no mesh.
+pub fn pick_box(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2) -> Option<[Vec2; 8]> {
+    let b = shape_of(models, generation, id)?.bounds;
+    let (right, up, _) = camera_axes();
+    let f = vec3(feet.x, 0.0, feet.y);
+    Some(b.corners(solid_matrix(origin, yaw, flip, &b)).map(|p| feet + vec2((p - f).dot(right), -(p - f).dot(up))))
+}
+
+/// Whether `hit` says yes to one of model `id`'s triangles as drawn (standing at `origin`, turned
+/// `yaw`, mirrored when `flip`), each given by its corners in the coordinates of the upright camera
+/// at `feet` (as [`drawn_rect`]): the pointer on what of the model is really drawn (an open door's
+/// leaf and frame, not the floor seen through its doorway). None when the model has no mesh.
+#[allow(clippy::too_many_arguments)]
+pub fn mesh_hit(models: &model::Models, generation: u64, id: &str, origin: Vec2, yaw: f32, flip: bool, feet: Vec2, hit: impl Fn([Vec2; 3]) -> bool) -> Option<bool> {
+    let shape = shape_of(models, generation, id)?;
+    let m = solid_matrix(origin, yaw, flip, &shape.bounds);
+    let (right, up, _) = camera_axes();
+    let f = vec3(feet.x, 0.0, feet.y);
+    let at: Vec<Vec2> = shape.positions.iter().map(|p| m.transform_point3(*p)).map(|p| feet + vec2((p - f).dot(right), -(p - f).dot(up))).collect();
+    Some(shape.triangles.iter().any(|t| hit(t.map(|i| at[i as usize]))))
+}
+
 /// Where a door's lock shows on its leaf (the padlock over a locked door): a point of model `id`
 /// standing at `origin` (turned `yaw`, mirrored when `flip`), in the coordinates of the upright
 /// camera at `feet` (as [`drawn_rect`]), at `up` (0..1) of the model's height. The leaf of an open

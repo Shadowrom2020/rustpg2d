@@ -23,10 +23,11 @@ own, both are released as 0.40.0.
 - **A curtain opens only for someone stepping into it:** it opened for any body overlapping its cloth, also one
   walking along beside it; now the feet must be in its opening (`runtime/doors.rs`, play test
   `curtains::a_curtain_stays_shut_for_someone_who_only_grazes_it`).
-- **No lone stubs of inner walls:** while the hero is in another room, an inner wall of two other rooms stands
-  whole only as a run at least two and a half tiles long; what is left standing of a wall whose other pieces went
-  low (they would hide the hero's room or someone in it), a lone corner pillar or a short piece, goes low with
-  them (the dock tavern's piece between the store and Hask's room, the inn plan's piece by the corridor).
+- **No lone stubs of inner walls:** while the hero is in another room, an inner wall of two other rooms that
+  touches a piece gone low stands whole only as a run at least two and a half tiles long; what is left standing of
+  a wall whose other pieces went low (they would hide the hero's room or someone in it), a lone corner pillar or a
+  short piece, goes low with them (the dock tavern's piece between the store and Hask's room, the inn plan's piece
+  by the corridor), while a short wall with nothing low beside it stands (the house's bedroom wall beside its door).
 - **Stall keepers in sight:** Jorun (09:00 at the bread stall), Beth (09:00) and Ida (12:00, the vegetable stall)
   stood behind their stalls' counters, where the awning hid all but their heads from the camera; they now keep
   their stalls from the stalls' east ends, seen whole, and Beth and Ida stand still there instead of wandering

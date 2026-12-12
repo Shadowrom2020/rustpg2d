@@ -153,6 +153,13 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     rclick_walk(g, 6, 8);
     assert!(g.status().contains("guest_room_2:open"), "the far door is walked to and opened: {}", g.status());
 
+    // The tavern's kitchen: the cellar stair in its west end, Greta at her place in the middle; the
+    // way past her is free (the keg rack stands at the east end), so a right-click on the stair
+    // from the kitchen's door goes down.
+    stand(&mut game, &root, "tavern", 7, 3, "Left");
+    let g = game.as_mut().unwrap();
+    rclick_walk(g, 1, 3);
+    assert!(until(g, 300, |g| field(g, "map") == "tavern_cellar"), "down the cellar stair past Greta: tile={} toasts {}", field(g, "tile"), field(g, "toasts"));
     inject_mouse(None);
 }
 

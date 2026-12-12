@@ -851,7 +851,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
-   and gear) and the class has **starting gold** (the class's *Starting gold*, e.g.
+   and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
    `5d4x10`; the hero gets the average, 125 gp for a fighter). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
    that equipment's price, whichever is more, so the kit always fits: a player who is happy with

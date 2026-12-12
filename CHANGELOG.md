@@ -31,6 +31,10 @@ own, both are released as 0.40.0.
   stood behind their stalls' counters, where the awning hid all but their heads from the camera; they now keep
   their stalls from the stalls' east ends, seen whole, and Beth and Ida stand still there instead of wandering
   back behind them (example content: their schedules and placed *Static* behaviour).
+- **A wool cloak and a wool hood** (example and starter library): plain green-grey woollens worn as the kit's cloak
+  and hood pieces (*Wool Cloak*, 1 gp, slot Cloak; *Wool Hood*, 5 sp, slot Head; German *Wollumhang*,
+  *Wollkapuze*), sold by the harbour's market trader and by the Outfitter, the creator's starter store. A hooded
+  cloak as one item would need two pieces worn by one item (`ItemDef.wear` names one), so the hood is its own.
 - *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
   a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
   empty), so entering the village played it, as on a new game.

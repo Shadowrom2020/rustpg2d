@@ -336,6 +336,9 @@ def build_one(out, bid, base=None):
     if tail:
         st["pieces"] = tails.hide_under(st["pieces"]) + [tail]
         st["parts"] = [tail["id"]]
+    # (the Meshy files this process took: build.py marks them in the manifest, and a spawned process has its own meshyhair.TAKEN)
+    import meshyhair
+    st["taken"] = sorted(meshyhair.TAKEN)
     return st
 
 
@@ -360,6 +363,9 @@ def build_into(out, wanted=None):
                 done = pool.starmap(build_one, [args(b) for b in group], chunksize=1)
         else:
             done = [build_one(*args(b)) for b in group]
+        for st in done:
+            import meshyhair
+            meshyhair.TAKEN.update(st.pop("taken", ()))
         state.update(zip(group, done))
     state = {b: state[b] for b in wanted}
     json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)

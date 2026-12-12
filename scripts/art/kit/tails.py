@@ -157,7 +157,9 @@ def build(bid, body, out, full):
     # the texture: skin texels of the body's own picture (the ones its skin mask takes fully), so the masked mean, which the tint divides
     # by, is the body's; below, the spade's colour (the horns', or the skin darkened)
     pic = np.asarray(full.convert("RGB"))
-    skin_m = np.asarray(Image.open(f"{out}/models/{p}_skin_mask.png").convert("L").resize((pic.shape[1], pic.shape[0])))
+    # (a build has its body's skin mask: it writes none of its own)
+    mp = B.BODIES[spec.get("base", bid)]["ids"][1]
+    skin_m = np.asarray(Image.open(f"{out}/models/{mp}_skin_mask.png").convert("L").resize((pic.shape[1], pic.shape[0])))
     take = pic[skin_m > 200]
     rng = np.random.default_rng(7)
     hs = int(TEX * SKIN_V)

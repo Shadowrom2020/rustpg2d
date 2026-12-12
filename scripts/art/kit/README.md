@@ -322,8 +322,8 @@ same skeleton, so every clip fits it unchanged and the joints stay where they ar
 - **What changes** (`reshape.spec(female, build)`, numbers per sex and build): the chest and back deeper, the shoulders and the upper
   arms broader, the arms and legs thicker (fading to the wrists and ankles, so hands and feet stay), and on *heavy* a round belly and
   fuller hips and thighs. Moves are measured in the torso's own frame (`torso_frame`) and smoothed across the body, so no seam opens.
-  Heads, hands and feet are unchanged: the build shares its body's texture and skin mask (`pictures` writes none; the outfits'
-  small cloth mask is written again, the same bytes).
+  Heads, hands and feet are unchanged: the build shares its body's texture and skin mask and the outfits' cloth mask (`pictures`
+  and `garments.build_all` write none for it).
   Dwarves and half-orcs, muscular already, get the same steps on top of their present body (no lean one).
 - **Arms out** (`bodies.ARMS_OUT`, degrees: strong 4, heavy 9): the build's own small clip file (`<p>_<build>_clips.glb`) holds the
   standing, walking, running, sneaking and hit clips (`ARMS_OUT_CLIPS`) with the upper arms turned out about the chest's forward axis
@@ -337,7 +337,7 @@ same skeleton, so every clip fits it unchanged and the joints stay where they ar
   helmet) is the body's piece: `piece_defs` adds the builds to its `fits`, so it is shared, not copied.
 - **Building:** `meshfigures.build_into` builds the bodies first and then their builds (a build takes its body's clip rows), in
   `$KIT_MESH_JOBS` processes side by side (spawned; 1 by default, about 2 GB each). A build of the 36 needs its body built in the same run.
-  Each build adds about 5 MB to a project (body, outfits, plate, cloak, hood and long hair); the 36 about 190 MB.
+  Each build adds about 6.4 MB to a project (body, outfits, plate, cloak, hood and long hair); the 36 229 MB (672 files).
 
 ### Armour made with Meshy (`meshyarmour.py`)
 

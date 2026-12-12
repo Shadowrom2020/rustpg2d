@@ -1863,6 +1863,8 @@ def build_all(bid, body, out, full, palette, styles=None):
     import meshfigures as MF
     spec = B.BODIES[bid]
     base, p = spec["ids"]
+    # (a build wears its body's masks: the same picture, the same strip)
+    bp = B.BODIES[spec.get("base", bid)]["ids"][1]
     female = spec["female"]
     styles = styles or [s for s in __import__("lowpoly").KIT_STYLES if female or s != "dress"]
     # the clothing mask: the CLOTH swatch of the strip
@@ -1871,7 +1873,8 @@ def build_all(bid, body, out, full, palette, styles=None):
     cm = Image.new("L", (MF.TEX, h), 0)
     k = palette.colours.index(tuple(F.rgb(F.CLOTH)))
     cm.paste(Image.new("L", (MF.STRIP, MF.STRIP), 255), (k * MF.STRIP, h - MF.STRIP))
-    cm.save(f"{out}/models/{p}_cloth_mask.png", optimize=True)
+    if bp == p:
+        cm.save(f"{out}/models/{p}_cloth_mask.png", optimize=True)
     jpg = mb.image_bytes(full, "JPEG", quality=92, subsampling=0)
     defs = []
     for style in styles:
@@ -1940,8 +1943,8 @@ def build_all(bid, body, out, full, palette, styles=None):
             sway = getattr(b, "sway", None)
             n = mb.write_piece(path, b, name, P2, Nor[src2], T2, np.array(J2), np.array(W2), UV=np.array(UV2), image=jpg, mime="image/jpeg",
                                bones=sway["bones"] if sway else ())
-            feats = [dict(name="skin", shades=[], colors=[list(x) for x in MF.SKIN_TONES], mask=f"models/{p}_skin_mask.png"),
-                     dict(name="clothing", shades=[], colors=[list(x) for x in CLOTHS], mask=f"models/{p}_cloth_mask.png")]
+            feats = [dict(name="skin", shades=[], colors=[list(x) for x in MF.SKIN_TONES], mask=f"models/{bp}_skin_mask.png"),
+                     dict(name="clothing", shades=[], colors=[list(x) for x in CLOTHS], mask=f"models/{bp}_cloth_mask.png")]
         else:
             cols = list(dict.fromkeys(C))
             n = mb.write_piece(path, b, name, P, N, T, J, W, colours=[F.rgb(c) for c in cols], prim_of=np.array([cols.index(c) for c in C]))

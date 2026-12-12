@@ -1179,3 +1179,37 @@ fn rooms_with_doors_windows_and_levels_are_built_on_an_interior() {
     assert!(!ws.problems.list.iter().any(|p| p.text.starts_with(interiorcheck::NO_WAY_BACK) && p.place.starts_with("map cottage")), "{:#?}", ws.problems.list.iter().filter(|p| p.place.starts_with("map cottage")).collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// *Level* on any room of a divided house (0.41, *Interiors*): a room split by an inner wall with a
+/// door, down its middle, across it, or with an inner wall that turns, takes a level on the floor of
+/// each of its parts.
+#[test]
+fn a_level_goes_on_any_room_of_a_divided_house() {
+    use gfx::prelude::Rect;
+    use rustpg_engine::map::LightMode;
+    use rustpg_engine::rooms::Rooms;
+    let walls: [&[(i32, i32)]; 3] = [&[(5, 2), (5, 8)], &[(1, 5), (9, 5)], &[(5, 2), (5, 5), (9, 5)]];
+    for (k, points) in walls.into_iter().enumerate() {
+        let dir = example_copy(&format!("divided-{k}"));
+        let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.create_map("cottage", 12, 10, Some("darkness")).unwrap();
+        ws.doc.as_mut().unwrap().map.lighting.mode = LightMode::Indoors;
+        let ts = ws.ts();
+        ws.build_room_with(Rect::new(ts, 2.0 * ts, 8.0 * ts, 6.0 * ts), "plaster_panel_thin", "wood_floor", true, None, "room_door", "window_plain").unwrap();
+        ws.history_frame(None);
+        ws.build_walls_with_door("plaster_panel_thin", points, "room_door").unwrap();
+        ws.history_frame(None);
+        let rooms = Rooms::of(&ws.doc.as_ref().unwrap().map, &ws.project.db);
+        assert_eq!(rooms.count, 2, "{points:?}: two rooms");
+        // A stair down in each part (the floor of either room), one after the other.
+        let parts = [(2, 6), (7, 3)];
+        assert_ne!(rooms.tile(parts[0].0, parts[0].1), rooms.tile(parts[1].0, parts[1].1), "{points:?}: one tile in each room");
+        for (n, at) in parts.into_iter().enumerate() {
+            let said = ws.add_level(at, false, &format!("cellar_{n}"), "");
+            assert!(said.as_ref().is_ok_and(|s| s.starts_with("Made the level")), "{points:?} at {at:?}: {said:?}");
+            ws.history_frame(None);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

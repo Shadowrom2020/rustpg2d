@@ -35,14 +35,14 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows; in a fight it takes back what you were aiming (a target or tile for an attack or spell) before it opens the menu |
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
-| Right click | Walk to the character, item or prop under the cursor and interact with it |
+| Right click | Walk to the character, item or prop under the cursor and interact with it; on open floor only walk there |
 
 A **yellow frame** under the pointer means "this does something": characters, items on the
 ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sign, a lever, a tree
 to chop, a farm plot, a trap you noticed, a market stall someone keeps, a fallen foe's corpse
 that still holds something). Scenery and furniture
 without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
-right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
+right-click there walks to that tile as on open ground (a right-click on open floor uses nothing the hero faces on arriving: not a pew or a door beside the tile). E in front of such a prop passes it by and
 talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
 sign standing before a house is found where its picture is, the house's door where the door is
 drawn (the frame then shows its doorway, and a right-click, or a left one, walks in), and nothing

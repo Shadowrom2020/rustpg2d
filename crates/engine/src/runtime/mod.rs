@@ -1786,12 +1786,19 @@ impl Game {
             if let (true, Some(ring)) = (look.solid, look.ring_at(d)) {
                 occupancy.add_ring(&ring, look.low, ts);
             } else if look.solid {
-                // (A thin piece along a tile's side with the map's edge or solid ground across
-                // doesn't take the tile from planning: `decor::on_closed_edge`.)
+                // (A thin piece along a tile's side doesn't take the tile from planning: it cuts the
+                // edge it stands on, `decor::thin_sides`. With a room across, its tile still stops
+                // sight and closes in fights, as before; with the map's edge or solid ground across,
+                // nothing: `decor::on_closed_edge`.)
                 let r = Rect::new(x, y, w, h);
                 let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || solid[(cy as u32 * map.width + cx as u32) as usize];
-                let tiles = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| look.round || !crate::decor::on_closed_edge(r, tx, ty, ts, closed));
-                occupancy.add_decor_on(r, tiles, look.low, ts);
+                let thin = |tx: i32, ty: i32| !look.round && !crate::decor::thin_sides(r, tx, ty, ts).is_empty();
+                let tiles = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| !thin(tx, ty));
+                let sight = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| thin(tx, ty) && !crate::decor::on_closed_edge(r, tx, ty, ts, closed));
+                occupancy.add_decor_on(r, tiles, sight, look.low, ts);
+                if !look.round {
+                    occupancy.cut_edges(r, closed, |tx, ty| map.in_bounds(tx, ty) && map.collision_at(tx as u32, ty as u32) == crate::map::CollisionOverride::Walkable);
+                }
             }
             // Undergrowth and rubble (difficult in fights), bushes and tall grass (obscuring): the
             // tiles of its hitbox, at least the one at its feet.

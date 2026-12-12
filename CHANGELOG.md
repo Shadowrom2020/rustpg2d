@@ -11,6 +11,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click
+  as the tavern's upper stair does; before, clicking them did nothing. Greta no longer shuts the tavern's kitchen off from
+  the cellar stair (the keg rack stands at the kitchen's east end), and the mill's bedroom door no longer opens onto its exit mat.
 - **The travel screen during a paid passage** no longer says `closed="The fare..."` in `status`: on the way it
   shows the journey's route and hours, its fare already paid.
 - **Model textures repeat where the model asks for it:** a glTF texture whose sampler says *repeat* (or
@@ -904,7 +907,7 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   their south side.
 - **The floor before a wall on the map's edge is walkable:** a thin wall along the map's foot or along solid ground
   no longer takes the floor tile before it from route planning (the last row of a house whose south wall runs along
-  the map's edge was out of reach of a click). Inner walls still take a tile row (planning goes by tiles).
+  the map's edge was out of reach of a click).
 - **Someone in bed is reached from beside the bed:** a right-click on a sleeper or someone seated talks to them from
   any tile beside the furniture (in the crier's cottage, from beside the bed's head, *Can't get there* before: the
   route looked for a tile beside the sleeper's feet only).
@@ -925,6 +928,18 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   candle stand between the grindstone and the tool rack and two more wall torches on its north wall, by the anvil
   and beside the window. The tavern's upper floor, the chapel and the houses were looked at and left as they were.
   Built by `scripts/art/props/table_candles.py`. Library content.
+- **Into a room behind a thin inner wall by a click:** a thin wall cuts only the edge it stands on, not its tile:
+  the floor beside an inner wall is walked on, and a right-click into the shop's east nook, the mill's bedroom or a
+  floor plan's side room walks there through its door (*Can't get there* before), never across the wall. Characters'
+  days, companions and routes walk the same way; fights still count a thin wall's tile closed. Engine.
+- **Doors found where they are drawn:** the pointer finds a door on its model, not on the rectangle round it: with a
+  door open, the floor seen through its doorway and the bed or the person beside it are what a click takes (it
+  worked the door before). Other props are found on the outline of their box; a front door faded over the hero is
+  not in the way. Engine.
+- **A right-click on open floor walks there, nothing more:** it used whatever the hero faced on arriving (beside a
+  pew in the chapel the hero sat down; on the tile before a front door, or on the floor beside it, the hero left the
+  house). Only what stands on the tile clicked is used now. A walk whose way is shut on the way says
+  *Can't get there* instead of stopping silently. Engine.
 
 #### A port town
 - **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled

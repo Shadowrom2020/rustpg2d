@@ -6,15 +6,9 @@
         playable: true,
         bodies_male: [
             "hero",
-            "hero_slim",
-            "hero_sturdy",
-            "hero_muscular",
         ],
         bodies_female: [
             "heroine",
-            "heroine_slim",
-            "heroine_sturdy",
-            "heroine_muscular",
         ],
         faction: "humans",
         ability_bonuses: {
@@ -83,15 +77,9 @@
         playable: false,
         bodies_male: [
             "elf",
-            "elf_slim",
-            "elf_sturdy",
-            "elf_muscular",
         ],
         bodies_female: [
             "elf_f",
-            "elf_f_slim",
-            "elf_f_sturdy",
-            "elf_f_muscular",
         ],
         skills: [
             (
@@ -148,15 +136,9 @@
         playable: false,
         bodies_male: [
             "dwarf",
-            "dwarf_slim",
-            "dwarf_sturdy",
-            "dwarf_muscular",
         ],
         bodies_female: [
             "dwarf_f",
-            "dwarf_f_slim",
-            "dwarf_f_sturdy",
-            "dwarf_f_muscular",
         ],
         skills: [
             (
@@ -238,15 +220,9 @@
         playable: false,
         bodies_male: [
             "orc",
-            "orc_slim",
-            "orc_sturdy",
-            "orc_muscular",
         ],
         bodies_female: [
             "orc_f",
-            "orc_f_slim",
-            "orc_f_sturdy",
-            "orc_f_muscular",
         ],
         faction: "orcs",
         ability_bonuses: {
@@ -297,15 +273,9 @@
         playable: false,
         bodies_male: [
             "halfling",
-            "halfling_slim",
-            "halfling_sturdy",
-            "halfling_muscular",
         ],
         bodies_female: [
             "halfling_f",
-            "halfling_f_slim",
-            "halfling_f_sturdy",
-            "halfling_f_muscular",
         ],
         faction: "humans",
         ability_bonuses: {
@@ -354,15 +324,9 @@
         playable: true,
         bodies_male: [
             "dragonborn",
-            "dragonborn_slim",
-            "dragonborn_sturdy",
-            "dragonborn_muscular",
         ],
         bodies_female: [
             "dragonborn_f",
-            "dragonborn_f_slim",
-            "dragonborn_f_sturdy",
-            "dragonborn_f_muscular",
         ],
         faction: "humans",
         ability_bonuses: {
@@ -497,15 +461,9 @@
         playable: false,
         bodies_male: [
             "gnome",
-            "gnome_slim",
-            "gnome_sturdy",
-            "gnome_muscular",
         ],
         bodies_female: [
             "gnome_f",
-            "gnome_f_slim",
-            "gnome_f_sturdy",
-            "gnome_f_muscular",
         ],
         faction: "dwarves",
         ability_bonuses: {
@@ -546,15 +504,9 @@
         playable: true,
         bodies_male: [
             "halfelf",
-            "halfelf_slim",
-            "halfelf_sturdy",
-            "halfelf_muscular",
         ],
         bodies_female: [
             "halfelf_f",
-            "halfelf_f_slim",
-            "halfelf_f_sturdy",
-            "halfelf_f_muscular",
         ],
         faction: "elves",
         ability_bonuses: {
@@ -662,15 +614,9 @@
         playable: true,
         bodies_male: [
             "half_orc",
-            "half_orc_slim",
-            "half_orc_sturdy",
-            "half_orc_muscular",
         ],
         bodies_female: [
             "half_orc_f",
-            "half_orc_f_slim",
-            "half_orc_f_sturdy",
-            "half_orc_f_muscular",
         ],
         skills: [
             (
@@ -735,15 +681,9 @@
         playable: true,
         bodies_male: [
             "tiefling",
-            "tiefling_slim",
-            "tiefling_sturdy",
-            "tiefling_muscular",
         ],
         bodies_female: [
             "tiefling_f",
-            "tiefling_f_slim",
-            "tiefling_f_sturdy",
-            "tiefling_f_muscular",
         ],
         faction: "humans",
         ability_bonuses: {

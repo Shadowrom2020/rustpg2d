@@ -364,7 +364,7 @@ def definitions(state):
         else:
             feats.append(dict(name="hair", shades=[]))
         feats.append(dict(name="clothing", shades=[]))
-        bodies = [base] + [f"{base}_{k}" for k in B.BUILDS]
+        bodies = [base]               # (the builds by bone scales left with the old figures; the cast may still have a build: `kind`)
         own_parts = st.get("parts", [])
         for k, bodyid in enumerate(bodies):
             kind = None if k == 0 else list(B.BUILDS)[k - 1]

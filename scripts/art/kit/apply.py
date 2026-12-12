@@ -7,8 +7,8 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
 - the project's armour, clothing, cloaks, helmets and hoods get the style they show when worn
   (`wear`), by the kit's table and, for items without a style, by their slot and name;
 - the library's monsters and animals get the kit's models (`MONSTERS` and `MONSTER_CAST` in kit.py);
-- the small races and the tiefling are pointed at their bodies, and what the kit retired is removed; the playable races get their bodies' builds
-  (`kit.RACE_BUILDS`: `bodies_male: [hero, hero_slim, hero_sturdy, hero_muscular]`);
+- the small races and the tiefling are pointed at their bodies, and what the kit retired is removed; the races get their one body per sex
+  (`kit.RACE_BODY`: `bodies_male: [hero]`, one body per sex);
 - the wares (`wares.py`: what sellers lay out on counters) get their props, scenery drawn from
   the wares' models;
 - every item of `items.py` the project has gets its model (the file, its size, how it is held:
@@ -214,14 +214,14 @@ def prune(ed, root):
 
 
 def set_races(ed):
-    """The playable races pointed at their bodies (`kit.RACE_BODIES`) with their builds (`kit.RACE_BUILDS`)."""
+    """The races pointed at their bodies (`kit.RACE_BODIES`, `kit.RACE_BODY`: one per sex)."""
     races = ed.call("list_defs", kind="races")
     for race, (m, f) in kit.RACE_BODIES.items():
         if re.search(rf"(?m)^\W*{race}\b", races):
             ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f], "size": 1.0}})
-    for race, (m, f) in kit.RACE_BUILDS.items():
+    for race, (m, f) in kit.RACE_BODY.items():
         if re.search(rf"(?m)^\W*{race}\b", races):
-            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.with_builds(m), "bodies_female": kit.with_builds(f)}})
+            ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": [m], "bodies_female": [f]}})
 
 
 def apply_mesh(ed, root, built):

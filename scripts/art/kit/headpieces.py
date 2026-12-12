@@ -1169,7 +1169,8 @@ def styles_of(spec):
 
 
 def build_all(bid, body, out):
-    """Every hair style, beard (a man's) and headwear for body `bid` into out/models; returns their piece definitions."""
+    """Every hair style, beard (a man's) and headwear for body `bid` into out/models (a build: those of `bodies.BUILD_HEAD`); returns their
+    piece definitions."""
     import bodies as B
     spec = B.BODIES[bid]
     _, p = spec["ids"]
@@ -1179,6 +1180,9 @@ def build_all(bid, body, out):
     if (not female or spec.get("beards")) and not spec.get("dragon"):
         jobs += [("beard", s, f"{p}_beard_{s}") for s in BEARDS]
     jobs += [("headwear", s, f"{p}_{s}") for s in HEADWEAR]
+    if spec.get("build"):
+        # (a build has only the pieces that lie on its body of its own; it wears its body's others)
+        jobs = [j for j in jobs if (j[0], j[1]) in B.BUILD_HEAD]
     if spec.get("prep"):
         import meshprep
         # (the horns leave the head's zone on a copy: the body's own file keeps them)

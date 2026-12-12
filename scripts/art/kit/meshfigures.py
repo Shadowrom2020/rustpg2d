@@ -8,7 +8,11 @@ Per body (`<p>` its pieces' prefix, `human_m`):
 - `<p>_clips.glb`: its clips (`meshclips.py`);
 - `<p>_<style>.glb`: an outfit (`garments.py`), the skin it leaves bare included;
 - `<p>_hair_<style>.glb`, `<p>_beard_<kind>.glb`, `<p>_<headwear>.glb` (`headpieces.py`).
-The definitions: the body under its kit id (`hero`) with its builds (`hero_slim`…: bone scales), its pieces."""
+The definitions: the body under its kit id (`hero`), its pieces.
+
+A build (`bodies.BUILDS`: `human_m_strong`…) is a body of its own, its base mesh reshaped (`reshape.py`) after the cut: its body file,
+outfits, cloak, plate, tail and the head pieces of `bodies.BUILD_HEAD`; it shares its body's clip file (beside a small one of its own with
+the arms held out: `bodies.ARMS_OUT`), texture masks and the other head pieces."""
 import json
 import os
 import sys
@@ -72,8 +76,10 @@ class Palette:
 
 
 def prepare(bid):
-    """The body of `bid` scaled, cut at the collar and the cuffs, its hands closed. Returns (body, grip)."""
+    """The body of `bid` scaled, cut at the collar and the cuffs, its hands closed (a build: its body's, then reshaped). Returns (body, grip)."""
     spec = B.BODIES[bid]
+    if spec.get("build"):
+        return reshaped(bid)
     body = mb.Body(f"{HERE}/{spec['source']}", spec["stand"], spec.get("prep"))
     H = body.height()
     drop, tilt, side, flat = spec["cuts"]["collar"]
@@ -100,6 +106,29 @@ def prepare(bid):
     return body, grip
 
 
+def reshaped(bid):
+    """A build's body: its base body as `prepare` makes it, reshaped by `reshape.py` (only positions and normals change)."""
+    import reshape
+    spec = B.BODIES[bid]
+    body, grip = prepare(spec["base"])
+    D = reshape.reshape(body, reshape.spec(spec["female"], spec["build"]))
+    # (the collar line is a field over positions: asked at a reshaped point, it is asked where that point was, so a raised trapezius doesn't
+    # cross it and leave a ragged edge between the body file's neck and an outfit's collar)
+    old, P1 = body.collar, body.P.copy()
+
+    def collar(Q, old=old, P1=P1, D=D):
+        Q = np.asarray(Q, float)
+        out = np.empty(len(Q))
+        for i in range(0, len(Q), 2048):
+            q = Q[i:i + 2048]
+            d2 = ((q[:, None, :] - P1[None]) ** 2).sum(-1)
+            out[i:i + 2048] = old(q - D[d2.argmin(1)])
+        return out
+    body.collar = collar
+    body.bid = bid
+    return body, grip
+
+
 def head_tris(body):
     """The triangles of the body's own file: above the collar, and the hands past the cuffs."""
     C = body.P[body.T].mean(1)
@@ -118,6 +147,13 @@ def pictures(bid, body, out, palette):
     img = mb.colour_picture(body, TEX)
     full = palette.paint(img)
     skin, share = mb.skin_mask(img, spec["skin"])
+    if spec.get("build"):
+        # (a build's texture is its body's: the masks are its body's files)
+        bp = B.BODIES[spec["base"]]["ids"][1]
+        files = {"skin": f"models/{bp}_skin_mask.png"}
+        if mb.hair_mask(img, spec) is not None:
+            files["hair"] = f"models/{bp}_hair_mask.png"
+        return full, files, share
     from PIL import Image
     h, _ = strip_layout()
     sm = Image.new("L", (TEX, h), 0)
@@ -165,9 +201,11 @@ def stroke_mark(body, skel, frames, how):
 
 def clips(bid, body, out):
     """The clip file: every animation's clip on this body's skeleton, feet on the ground, and the clips of its set no animation plays.
-    Returns (animation -> clip name, animation -> stroke mark found)."""
+    Returns (animation -> clip name, animation -> stroke mark found). A build's: only the clips of `bodies.ARMS_OUT_CLIPS`, with the arms
+    held out (`meshclips.arms_out`), named `<clip>_<build>`; the rest it plays from its body's file."""
     spec = B.BODIES[bid]
     p = spec["ids"][1]
+    build = spec.get("build")
     dst = mc.Skel.of_body(body)
     own = body.src.clips()
     kit_g = mb.Glb(f"{HERE}/../../../assets/starter_library/models/kit_clips.glb")
@@ -175,6 +213,8 @@ def clips(bid, body, out):
     kit_clips = kit_g.clips()
     made, done, marks = {}, {}, {}
     entries = list(spec["clips"].items()) + [(None, ("own", c, 8)) for c in B.UNMAPPED if c in own]
+    if build:
+        entries = [(a, e) for a, e in spec["clips"].items() if e[0] == "own" and e[1] in B.ARMS_OUT_CLIPS]
     for anim, entry in entries:
         where, clip = entry[0], entry[1]
         key = (where, clip)
@@ -207,6 +247,9 @@ def clips(bid, body, out):
                 import meshprep
                 fr = meshprep.on_seat(body, dst, fr, B.SEAT)
             name = f"Aimed_{clip}" if where == "aim" else clip
+            if build:
+                fr = mc.arms_out(dst, fr, B.ARMS_OUT[build])
+                name = f"{clip}_{build}"
             done[key] = name
             made[name] = (times, fr)
         if anim and len(entry) > 3 and entry[3] in (B.FAST, B.LOW):
@@ -214,12 +257,15 @@ def clips(bid, body, out):
             print(f"  {anim}: stroke at {marks[anim]}")
     n = mc.write(f"{out}/models/{p}_clips.glb", body, made)
     print(f"  models/{p}_clips.glb: {len(made)} clips, {n // 1024} KB")
-    return {anim: done[(e[0], e[1])] for anim, e in spec["clips"].items()}, marks
+    return {anim: done[(e[0], e[1])] for anim, e in spec["clips"].items() if (e[0], e[1]) in done}, marks
 
 
-def clip_maps(bid, found):
+def clip_maps(bid, found, base=None):
+    """The definition's clip rows; a build's (`base`: its body's rows) are its body's, those it made of its own in their place."""
     names, marks = found
     spec = B.BODIES[bid]
+    if base is not None:
+        return [dict(r, clip=names[r["anim"]]) if r["anim"] in names else r for r in base]
     out = []
     for anim, e in spec["clips"].items():
         d = dict(anim=anim, clip=names[anim], fps=float(e[2]))
@@ -266,27 +312,56 @@ def main():
         json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)
 
 
-def build_into(out, wanted=None):
-    """Every step for every body (or `wanted`) into `out` (build.py's folder): returns the state (meshfigures.json's)."""
+def build_one(out, bid, base=None):
+    """Every step for body `bid` into `out`: its state (meshfigures.json's entry). A build needs its body's state (`base`: the clip rows)."""
     import garments
     import headpieces
     import tails
-    os.makedirs(f"{out}/models", exist_ok=True)
     palette = Palette(garments.ALL_COLOURS)
-    state = {}
-    for bid in wanted or B.BODIES:
-        body, grip = prepare(bid)
-        st = state.setdefault(bid, {})
-        st["grip"] = grip
-        full, masks, _ = pictures(bid, body, out, palette)
-        st["masks"] = masks
-        write_body(bid, body, out, full)
+    spec = B.BODIES[bid]
+    body, grip = prepare(bid)
+    st = dict(grip=grip)
+    full, masks, _ = pictures(bid, body, out, palette)
+    st["masks"] = masks
+    write_body(bid, body, out, full)
+    p = spec["ids"][1]
+    if spec.get("build"):
+        st["clips"] = clip_maps(bid, clips(bid, body, out), base["clips"])
+        st["clip_files"] = base["clip_files"] + [f"models/{p}_clips.glb"]
+    else:
         st["clips"] = clip_maps(bid, clips(bid, body, out))
-        st["pieces"] = garments.build_all(bid, body, out, full, palette) + [garments.cloak(bid, body, out)] + headpieces.build_all(bid, body, out)
-        tail = tails.build(bid, body, out, full)
-        if tail:
-            st["pieces"] = tails.hide_under(st["pieces"]) + [tail]
-            st["parts"] = [tail["id"]]
+        st["clip_files"] = [f"models/{p}_clips.glb"]
+    st["pieces"] = garments.build_all(bid, body, out, full, palette) + [garments.cloak(bid, body, out)] + headpieces.build_all(bid, body, out)
+    tail = tails.build(bid, body, out, full)
+    if tail:
+        st["pieces"] = tails.hide_under(st["pieces"]) + [tail]
+        st["parts"] = [tail["id"]]
+    return st
+
+
+def build_into(out, wanted=None):
+    """Every step for every body (or `wanted`) into `out` (build.py's folder): returns the state (meshfigures.json's). The bodies first,
+    then their builds (each takes its body's clip rows); in `$KIT_MESH_JOBS` processes side by side (1 by default: numpy only, a few GB
+    each)."""
+    os.makedirs(f"{out}/models", exist_ok=True)
+    wanted = list(wanted or B.BODIES)
+    jobs = int(os.environ.get("KIT_MESH_JOBS", "1"))
+    state = {}
+    bases = [b for b in wanted if not B.BODIES[b].get("build")]
+    builds = [b for b in wanted if B.BODIES[b].get("build")]
+    missing = sorted({B.BODIES[b]["base"] for b in builds} - set(bases))
+    if missing:
+        raise SystemExit(f"a build needs its body built with it: {', '.join(missing)}")
+    for group, args in ((bases, lambda b: (out, b)), (builds, lambda b: (out, b, state[B.BODIES[b]["base"]]))):
+        if jobs > 1 and len(group) > 1:
+            import multiprocessing
+            # spawned, not forked: a fork after numpy's threads ran can leave a child waiting on a lock forever
+            with multiprocessing.get_context("spawn").Pool(jobs) as pool:
+                done = pool.starmap(build_one, [args(b) for b in group], chunksize=1)
+        else:
+            done = [build_one(*args(b)) for b in group]
+        state.update(zip(group, done))
+    state = {b: state[b] for b in wanted}
     json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)
     return state
 
@@ -308,11 +383,16 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
     base, p = spec["ids"]
     colors = colors or {}
     have = {d["id"] for d in st["pieces"]}
+    # (a build wears its body's head pieces where it has none of its own)
+    bp = B.BODIES[spec["base"]]["ids"][1] if spec.get("build") else p
+    have_base = {d["id"] for d in state[spec["base"]]["pieces"]} if spec.get("build") else have
 
     def piece(pid):
-        if pid not in have:
-            raise SystemExit(f"{fid}: no piece {pid} on {bid}")
-        return pid
+        if pid in have:
+            return pid
+        if spec.get("build") and pid.startswith(p + "_") and f"{bp}_{pid[len(p) + 1:]}" in have_base:
+            return f"{bp}_{pid[len(p) + 1:]}"
+        raise SystemExit(f"{fid}: no piece {pid} on {bid}")
     parts = [piece(f"{p}_{outfit}")] if outfit else []
     parts += [piece(f"{p}_hair_{hair}")] if hair else []
     parts += [piece(f"{p}_beard_{beard}")] if beard else []
@@ -329,7 +409,7 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
     for f in ("hair", "clothing", "wings"):
         if colors.get(f):
             feats.append(dict(name=f, shades=[], default=list(F.rgb(colors[f]))))
-    d = dict(id=fid, name=name, file=f"models/{p}.glb", clip_files=[f"models/{p}_clips.glb"], height=round(spec["height"] * scale * 2) / 2, clips=st["clips"],
+    d = dict(id=fid, name=name, file=f"models/{p}.glb", clip_files=st["clip_files"], height=round(spec["height"] * scale * 2) / 2, clips=st["clips"],
              features=feats, stand=spec["stand"], grip=st["grip"], parts=parts)
     if spec.get("held", 1) != 1:
         d["held_scale"] = spec["held"]
@@ -338,17 +418,28 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
     if spec["female"]:
         d["female"] = True
     if kind:
-        d["bone_scales"] = B.BUILDS[kind]
+        d["bone_scales"] = B.BONE_BUILDS[kind]
     return d
 
 
 def piece_defs(state, people):
-    """The pieces of every body, each fitting the figures on that body (`people`: figure id -> body)."""
+    """The pieces of every body, each fitting the figures on that body (`people`: figure id -> body); a body's pieces its builds have none
+    of their own of (the short hair, the hats…) fit the figures on its builds too."""
     out = []
     for bid, st in state.items():
-        fits = sorted(fid for fid, b in people.items() if b == bid)
+        spec = B.BODIES[bid]
+        p = spec["ids"][1]
+        fits = {fid for fid, b in people.items() if b == bid}
         for d in st["pieces"]:
-            out.append(dict(d, part=dict(d["part"], fits=fits)))
+            f = set(fits)
+            for build in B.BUILDS:
+                bb = f"{bid}_{build}"
+                if bb in B.BODIES and not spec.get("build"):
+                    bpre = B.BODIES[bb]["ids"][1]
+                    own = {x["id"][len(bpre) + 1:] for x in state.get(bb, {}).get("pieces", [])}
+                    if bb in state and d["id"][len(p) + 1:] not in own:
+                        f |= {fid for fid, b in people.items() if b == bb}
+            out.append(dict(d, part=dict(d["part"], fits=sorted(f))))
     return out
 
 
@@ -374,7 +465,7 @@ def definitions(state):
         bodies = [base]               # (the builds by bone scales left with the old figures; the cast may still have a build: `kind`)
         own_parts = st.get("parts", [])
         for k, bodyid in enumerate(bodies):
-            kind = None if k == 0 else list(B.BUILDS)[k - 1]
+            kind = None if k == 0 else list(B.BONE_BUILDS)[k - 1]
             d = dict(id=bodyid, name=spec["name"] + (f" ({kind})" if kind else ""), file=f"models/{p}.glb", clip_files=[f"models/{p}_clips.glb"], height=spec["height"],
                      clips=st.get("clips", []), features=[{kk: v for kk, v in f.items() if v not in (None, [])} | {"shades": f["shades"]} for f in feats],
                      playable=True, stand=spec["stand"], grip=st["grip"], parts=own_parts)
@@ -383,7 +474,7 @@ def definitions(state):
             if spec["female"]:
                 d["female"] = True
             if kind:
-                d["bone_scales"] = B.BUILDS[kind]
+                d["bone_scales"] = B.BONE_BUILDS[kind]
             defs.append(d)
         for piece in st.get("pieces", []):
             defs.append(dict(piece, part=dict(piece["part"], fits=bodies + piece["part"].get("fits_more", []))))

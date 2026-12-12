@@ -601,7 +601,18 @@ class Ours:
         self.P, self.T = compact(body.P, T)
         self.top = self.P[:, 1].max()
         self.cz = kh.cz
-        test, root = kh.ears()
+        if spec.get("build"):
+            # (a build's head is its body's: its ears are found there, where a thicker neck can't hide them in the skull's measure)
+            bb, _ = MF.prepare(spec["base"])
+            if spec.get("prep"):
+                import meshprep
+                bb = bb.copy() if spec.get("horns") else bb
+                meshprep.head_prep(bb, B.BODIES[spec["base"]])
+            bh = HP.Head(bb.copy())
+            bh.src, bh.female, bh.race = bb, spec["female"], spec["race"]
+            test, root = bh.ears()
+        else:
+            test, root = kh.ears()
         self.ear_test, self.root = test, root
         self.nose = self.P[np.argmax(np.where(self.P[:, 1] > self.top - .2 * self.H, self.P[:, 2], -9))]
         if not self.dragon:
@@ -1492,18 +1503,26 @@ def holes(Q, T, UV, J, W, c, things, H):
 
 
 def beard_points(o, out):
-    """The beards fitted to head `o` (their files in `out`, else the starter library's): what the helmet's cheek plates go over."""
+    """The beards fitted to head `o` (their files in `out`, else the starter library's; a build's own, else its body's): what the helmet's
+    cheek plates and the hood go over."""
     pts = []
     for st in ("short", "long"):
         if source_for(o.bid, "beard", st) is None or (o.female and not o.spec.get("beards")) or o.dragon:
             continue
-        rel = f"models/{piece_name(o.bid, 'beard', st)}.glb"
-        path = f"{out}/{rel}" if out and os.path.exists(f"{out}/{rel}") else None
+        # (a build wears its body's beards where it has none of its own: `bodies.BUILD_HEAD`)
+        ids = [o.bid] + ([o.spec["base"]] if o.spec.get("build") else [])
+        path = None
+        for b in ids:
+            rel = f"models/{piece_name(b, 'beard', st)}.glb"
+            path = f"{out}/{rel}" if out and os.path.exists(f"{out}/{rel}") else None
+            if path is None:
+                try:
+                    path = source_of(rel)
+                except SystemExit:
+                    continue
+            break
         if path is None:
-            try:
-                path = source_of(rel)
-            except SystemExit:
-                continue
+            continue
         g = mb.Glb(path)
         pts += [g.acc(pr["attributes"]["POSITION"]) for m in g.j["meshes"] for pr in m["primitives"]]
     return np.vstack(pts) if pts else np.zeros((0, 3))
@@ -2071,13 +2090,14 @@ def fit_all(work, out, wanted, pieces=None):
 
 
 def jobs(bid):
-    """The (slot, style) of every piece `headpieces.build_all` makes for body `bid`."""
+    """The (slot, style) of every piece `headpieces.build_all` makes for body `bid` (a build: those of `bodies.BUILD_HEAD`)."""
     import headpieces as HP
     spec = B.BODIES[bid]
     out = [] if spec.get("dragon") else [("hair", s) for s in HP.styles_of(spec)]
     if (not spec["female"] or spec.get("beards")) and not spec.get("dragon"):
         out += [("beard", s) for s in HP.BEARDS]
-    return out + [("headwear", s) for s in HP.HEADWEAR]
+    out += [("headwear", s) for s in HP.HEADWEAR]
+    return [j for j in out if j in B.BUILD_HEAD] if spec.get("build") else out
 
 
 def piece_def(bid, slot, style, name):

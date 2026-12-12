@@ -602,6 +602,41 @@ def straighten(src, Pw, pieces):
     return out
 
 
+def widen(src, P, body, k):
+    """The plate made for a build (`bodies.BUILD_PLATE`): the cuirass, gorget and faulds widened about the torso's middle line (`torso`:
+    width, depth), each pauldron about its shoulder joint, each limb's plates about its bone (fading to nothing at the wrist and the ankle,
+    where the gauntlets and sabatons go on as they are); the moves smoothed across the seams between pieces."""
+    import reshape
+    lab = src.label
+    out = P.copy()
+    ys, (cz, _, _) = reshape.torso_frame(body)
+    m = np.isin(lab, TORSO)
+    wx, dz = k["torso"]
+    c = np.interp(P[m, 1], ys, cz)
+    out[m, 0] = P[m, 0] * wx
+    out[m, 2] = c + (P[m, 2] - c) * dz
+    for s in ("Left", "Right"):
+        m = lab == s + "Pauldron"
+        j = body.joint(s + "Arm")
+        out[m] = j + (P[m] - j) * k["pauldrons"]
+        for bone, names, g, fade in ((s + "Arm", (s + "Arm",), k["arms"], False), (s + "ForeArm", (s + "ForeArm", s + "Couter"), k["arms"], True),
+                                     (s + "UpLeg", (s + "UpLeg",), k["legs"], False), (s + "Leg", (s + "Leg", s + "Poleyn"), k["legs"], True)):
+            m = np.isin(lab, names)
+            if not m.any():
+                continue
+            j0, u, _, _, L = frame(body, bone)
+            d = P[m] - j0
+            t = np.clip(d @ u / L, 0, 1)
+            al = np.outer(d @ u, u)
+            gg = 1 + (g - 1) * ((1 - t) if fade else np.ones_like(t))
+            out[m] = j0 + al + (d - al) * gg[:, None]
+    D = out - P
+    E = src.E
+    edge = np.zeros(len(P), bool)
+    edge[E[lab[E[:, 0]] != lab[E[:, 1]], 0]] = True
+    return P + src.tie(smooth(D, E, 6, mask=grow(edge, E, 2)))
+
+
 def lengthen_feet(P, lab, body, inside):
     """The sabatons stretched along each foot until they reach `TOE_ROOM` beyond the toes and the heel (the base feet are longer than
     the mannequin's: the toes came through)."""
@@ -870,6 +905,9 @@ def fit(src, rad_h, body, steps=STEPS):
         plates -= {"Spine", "Spine01", "Spine02", "neck"}
     if "straighten" in steps:
         P = straighten(src, P, plates)
+    build = B.BODIES[body.bid].get("build")
+    if build:
+        P = widen(src, P, body, B.BUILD_PLATE[build])
     if "feet" in steps:
         P = smooth_feet(P, src.label, src.E, src.tie)
         P = small_feet(P, src.label, body, hid, src.E, src.tie)

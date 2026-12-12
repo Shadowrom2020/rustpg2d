@@ -528,8 +528,9 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         build, apply to the example (repository mode) and to the starter library (opened as a project),
                         then the starter_history example.
 scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: height, ids, cuts, fist, clips by animation, the cast's
-                        builds (guard broad, elder slim) as bone scales; base/ = the meshes), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
-                        meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground), garments.py
+                        slighter figures (the elder) as bone scales, the strong and heavy builds: BUILDS, ARMS_OUT, BUILD_PLATE, BUILD_HEAD;
+                        base/ = the meshes), reshape.py (a body reshaped into its strong or heavy build on the same skeleton), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),
+                        meshclips.py (one clip file per skeleton, kit clips moved over by bone, feet on the ground; arms_out: a build's arms held out), garments.py
                         (the kit's outfit tables draped on the body, skirts and panels as sheets, baked shade, the cloak), meshyarmour.py
                         (a Meshy-made armour fitted to every body: wrap, straighten, neck, feet, breastplate, push out, one steel, gauntlets as
                         a solid round the fist; FITTED in

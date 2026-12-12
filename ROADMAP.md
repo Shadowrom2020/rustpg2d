@@ -530,7 +530,18 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
   gameplay chapter.
 
-- [~] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
+- [x] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
+
+  **State (2026-12-11, `feature/weak-spots-3`):** every group and added line is done but what needs the
+  user's hands, eyes or word, or another platform: *The painted world* waits for the user's look at its
+  sheets; *Speed where there is no graphics card*: the lighter figure meshes are a proposal for the user
+  to decide (the buildings' textures on the loading thread and the grade's own measuring are done); *Never
+  run*: DirectX 12 and a real Windows machine with a card, macOS (the test Mac), `mcp_build`'s job by a model
+  that knows nothing of the project; *the user's hand tests* (`Documentation/dev/hand-tests.md`); the
+  female and male base meshes were supplied and are used (*Figures from meshes*). The third round's
+  findings (a visitor's colours, a carried prop in saves, a grazed curtain, lone wall stubs, stall keepers,
+  a wool cloak and hood, sleepers in their clothes) are mended on `feature/weak-spots-3`; *Known gaps* read
+  again line by line.
 
   **Decided (the user, 2026-12-06).** "add the weak spots to 0.40.0 too. also add a fix for the
   speech bubble". What 0.39.0's item *The weak spots* left open, and what the 3D work found.
@@ -569,6 +580,7 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
     The sheets: `target/weak-spots-painted/page.html` (not tracked).
   - **The bestiary's ink sketches:** faces lined, tiny creatures larger in the frame, the striped
     textures without colour stripes (after *Better heads*, which changes the faces).
+    *Done* (`5d2ac764`, `render/sketch.rs`).
   - **The props the 3D work left:** trees, the herb bush, reeds and tumbleweed stay pictures
     (generated models came out sparser than the paintings): a pilot of hand-built or
     script-built models, or a decision that they stay; the lever's two states told apart; the
@@ -643,7 +655,9 @@ presets; *The weak spots that remain*) is done within 0.41.0, before its release
   - **Small ones noted on the way:** *Drop item* and *Orders (companions)* both on G; the
     Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; `mcp_build` fragile under load
     (the web runner not exiting on `quit` when headless left with the web game, 2026-12-10).
-    *Done:* the orders on B, *Drop item* stays on G; the Japanese rows with the full-width slash (05ac8c27),
+    *Done:* the orders on B, *Drop item* stays on G; the upright spear stands on the ground at rest
+    (`fea124d7`); `mcp_build` waits on conditions and asks again (`89822ddd`); the web runner left with the
+    web game (0.41.0); the Japanese rows with the full-width slash (05ac8c27),
     and on 2026-12-10 (`feature/weak-spots-paths`) the same four rows in Simplified Chinese, which had the
     same lopsided half-width slash; the row checked in all nine built-in languages.
   - **The user's hand tests** (`Documentation/dev/hand-tests.md`): what they tick leaves *Known

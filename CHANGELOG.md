@@ -11,6 +11,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click
+  as the tavern's upper stair does; before, clicking them did nothing. Greta no longer shuts the tavern's kitchen off from
+  the cellar stair (the keg rack stands at the west wall), and the mill's bedroom door no longer opens onto its exit mat.
 - **The travel screen during a paid passage** no longer says `closed="The fare..."` in `status`: on the way it
   shows the journey's route and hours, its fare already paid.
 - **Model textures repeat where the model asks for it:** a glTF texture whose sampler says *repeat* (or

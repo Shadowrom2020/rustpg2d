@@ -1419,6 +1419,24 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   rain, a lamp put out and lit again seen from inside and from outside, a windowless cellar, each floor plan stamped from the
   library into an empty project, the frame times of the tavern against today's on the card and on lavapipe.
 
+  **Verified (2026-12-12, `feature/interiors-verify`; page `target/interiors-verify/page.html` of that session).** Run on scratch copies
+  with the autoplay and the editor's script, pictures looked at: every kind of house of the example walked by rooms, doors and stairs
+  (the tavern with its upper floor and cellar, the farmhouse and its cellar, the wizard's tower to its top and back, the cabin's ladder,
+  the dock tavern) and seen at 8:00, 12:00 and 22:00 (windows' patches by day, none at night, the windowless cellars lit by lamps only);
+  a locked inner door (the cellar's store room: refused without Greta's keys, opened with them; Greta passes her locked bedroom door
+  in the inn with the key, the door staying closed and locked); the days of Hask, Bram, Oswin and Greta stop by stop (in bed at night,
+  doors closed behind them); all 28 floor plans stamped from the library into an empty project, each with a portal by its door, none
+  with a problem from the interiors check, each walked and pictured; frame times on the card (about 1 ms a frame in the dock tavern, the
+  tavern, the chapel and the village, off screen, vsync off: no figure was recorded for before); the editor's map view of three
+  interiors, the Build tool's *Room*, *Walls* and *Level* once each, the example's check clean. Mended as content: the cellar stairs of
+  the tavern and the farmhouse, and the way back up, had no *Interact* trigger (clicking a stair did nothing: they have one now),
+  Greta and the keg rack shut the tavern's kitchen off from the cellar stairs (the rack stands at the west wall), the mill's bedroom
+  door opened onto its exit mat (the exit zone is two tiles now). **Left, for the maintainer (engine):** a click's route into a room
+  behind a thin inner wall still fails (the known gap above: the shop's east nook, the mill's bedroom, the stamped plans' side rooms:
+  *Can't get there*, while `walk_to` and the keys get there); a door's pick shape covers the floor behind it (the small bedrooms
+  behind a door in a west wall: a click on their floor toggles the door instead of walking); a right click on a door two tiles or more
+  away does nothing. Not run: rain and a lamp put out and lit again (the study's list), a companion behind a near wall, lavapipe.
+
   **Example.** All interiors, as above.
 
   **Verify.** The study's rooms again as built, at four hours of the day and in rain; the

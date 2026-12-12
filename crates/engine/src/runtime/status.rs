@@ -82,6 +82,7 @@ impl Game {
         out.put("lights", self.lights().len());
         out.put("room", self.room_status());
         out.put("indoor", self.indoor_status());
+        out.put("lit_windows", self.lit_windows_status());
         out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness)));
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());

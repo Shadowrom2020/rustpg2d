@@ -1960,7 +1960,9 @@ pub struct BuildingShape {
     pub joins: Vec<Join>,
     /// Whether its windows light up from inside when it gets dark: the panes glow warm and a
     /// little light falls on the ground under each, worked out from the windows themselves (on
-    /// maps whose light isn't *Bright*). Off for a house nobody lives in.
+    /// maps whose light isn't *Bright*). Once the hero has been inside (the map its door leads to)
+    /// and left every lamp, candle and hearth there out, they stay dark until a light is lit
+    /// again. Off for a house nobody lives in.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub lit_windows: bool,
     /// Whether it is round: its walls stand on the circle (an ellipse when the hitbox isn't

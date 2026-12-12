@@ -1426,7 +1426,46 @@
             ),
         ],
         hitbox: (32.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((
@@ -1829,11 +1868,82 @@
         triggers: [
             (
                 on: Interact,
-                conditions: [],
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
                 actions: [
-                    OpenCrafting(
-                        station: "cooking",
-                        title: "Bread Oven",
+                    Choice(
+                        speaker: "",
+                        text: "Bread Oven",
+                        options: [
+                            "Cook",
+                            "Put out the fire",
+                            "Leave it",
+                        ],
+                        var: "fire_answer",
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 0,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            OpenCrafting(
+                                station: "cooking",
+                                title: "Bread Oven",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 1,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
                     ),
                 ],
                 once: false,
@@ -1924,11 +2034,82 @@
         triggers: [
             (
                 on: Interact,
-                conditions: [],
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
                 actions: [
-                    OpenCrafting(
-                        station: "cooking",
-                        title: "Kitchen Hearth",
+                    Choice(
+                        speaker: "",
+                        text: "Kitchen Hearth",
+                        options: [
+                            "Cook",
+                            "Put out the fire",
+                            "Leave it",
+                        ],
+                        var: "fire_answer",
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 0,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            OpenCrafting(
+                                station: "cooking",
+                                title: "Kitchen Hearth",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 1,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
                     ),
                 ],
                 once: false,
@@ -2019,6 +2200,44 @@
         hitbox: (40.0, 22.0),
         triggers: [
             (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+            (
                 on: UseItem(
                     item: "log",
                 ),
@@ -2105,11 +2324,82 @@
         triggers: [
             (
                 on: Interact,
-                conditions: [],
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
                 actions: [
-                    OpenCrafting(
-                        station: "smelter",
-                        title: "Forge",
+                    Choice(
+                        speaker: "",
+                        text: "Forge",
+                        options: [
+                            "Work at the forge",
+                            "Put out the fire",
+                            "Leave it",
+                        ],
+                        var: "fire_answer",
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 0,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            OpenCrafting(
+                                station: "smelter",
+                                title: "Forge",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 1,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
                     ),
                 ],
                 once: false,
@@ -2166,6 +2456,44 @@
         hitbox: (18.0, 8.0),
         triggers: [
             (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+            (
                 on: UseItem(
                     item: "coal",
                 ),
@@ -2215,7 +2543,46 @@
             ),
         ],
         hitbox: (12.0, 6.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((
@@ -11635,10 +12002,59 @@
             frame: 0,
         ),
         solid: false,
-        default_state: "default",
-        states: [],
+        default_state: "lit",
+        states: [
+            (
+                name: "out",
+                sprite: (
+                    sheet: "table_candles_picture",
+                    frame: 0,
+                ),
+                solid: false,
+                model: "table_candles_out_3d",
+            ),
+        ],
         hitbox: (32.0, 32.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((
@@ -11659,10 +12075,59 @@
             frame: 0,
         ),
         solid: false,
-        default_state: "default",
-        states: [],
+        default_state: "lit",
+        states: [
+            (
+                name: "out",
+                sprite: (
+                    sheet: "table_candles_three_picture",
+                    frame: 0,
+                ),
+                solid: false,
+                model: "table_candles_three_out_3d",
+            ),
+        ],
         hitbox: (32.0, 32.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((

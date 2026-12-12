@@ -443,6 +443,16 @@ impl Game {
         path.map(VecDeque::from)
     }
 
+    /// [`Self::plan`] for a walk under way: when there is no way any more, the hero says so
+    /// ("Can't get there.") and the order ends.
+    fn plan_or_say(&mut self, goal: Goal) -> Option<VecDeque<TilePos>> {
+        let path = self.plan(goal);
+        if path.is_none() {
+            self.ui.toast("Can't get there.".into());
+        }
+        path
+    }
+
     /// A path over a pit or a ledge's edge (a *Drop* zone) when walking can't get there: to three
     /// tiles straight before the gap (the run-up: [`RUN_UP_TILES`]), on to its edge, the tile past
     /// it, then on to the goal. Only gaps the hero clears with a running jump (STR feet, three
@@ -688,7 +698,8 @@ impl Game {
         order.repath -= dt;
         if entity_goal && (order.repath <= 0.0 || order.path.is_empty()) {
             order.repath = REPATH_TIME;
-            order.path = self.plan(order.goal)?;
+            // (No way any more, someone stepped into it: said, not ended in silence.)
+            order.path = self.plan_or_say(order.goal)?;
         }
 
         // Stuck (e.g. an NPC walked into the way): plan again, give up if impossible. "Hardly
@@ -707,7 +718,7 @@ impl Game {
                 self.ui.toast("Can't get there.".into());
                 return None;
             }
-            order.path = self.plan(order.goal)?;
+            order.path = self.plan_or_say(order.goal)?;
         }
 
         // Follow the path. A waypoint is reached within a step's length (at a coarse frame step

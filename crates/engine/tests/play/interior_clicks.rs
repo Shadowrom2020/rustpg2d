@@ -110,6 +110,7 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     let tmp = Scratch::new("interior-clicks");
     let root = tmp.join("proj");
     example_copy(&root);
+    std::fs::write(root.join("scripts/clicks_test.rhai"), "fn clicks_key() { give_item(\"greta_key\", 1); }\n").unwrap();
     let mut game = None;
 
     // The shop: the east nook behind the inner wall along column 8's east side (rows 6 and 7), its
@@ -142,6 +143,15 @@ fn rooms_behind_thin_walls_are_walked_into_by_clicks() {
     rclick_walk(g, 4, 6);
     frames(g, 30);
     assert_eq!(field(g, "map"), "mill", "the bedroom door leads into the bedroom, not out");
+
+    // The tavern's upper floor: a right-click on a guest room's door from the stair, seven tiles
+    // off, walks there and unlocks it with its key.
+    stand(&mut game, &root, "tavern_upper", 13, 11, "Up");
+    let g = game.as_mut().unwrap();
+    g.run_script("clicks_key");
+    frames(g, 5);
+    rclick_walk(g, 6, 8);
+    assert!(g.status().contains("guest_room_2:open"), "the far door is walked to and opened: {}", g.status());
 
     inject_mouse(None);
 }

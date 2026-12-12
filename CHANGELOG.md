@@ -443,7 +443,8 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   Clothes, robes, the cloak, the plate (widened to the build's chest, belly and limbs before it is fitted), long hair, the
   long beard and the hood are fitted to each build; short hair, short beards and hats are the body's and fit its builds.
   Heavy figures, and a little the strong ones, hold their arms out from the body standing, walking and running, so the
-  forearms pass the belly. The cast: the guards and the smith are strong, the innkeeper, the baker and the miller heavy.
+  forearms pass the belly; seated on a chair, a bench or a stool, each strong and heavy build has a sit of its own with the arms
+  turned out until its forearms and hands lie on its fuller lap instead of in it (2 to 26 degrees, solved per build). The cast: the guards and the smith are strong, the innkeeper, the baker and the miller heavy.
   About 229 MB more in the starter library and as much in the example (672 files each).
 - **Rules of each race's pieces:** pointed ears stay clear of hair and headwear (on elves, half-elves, halflings and gnomes
   the helmet is a dome round the whole head, so the ears are under it, as under the hood); a tiefling's **horns** come through

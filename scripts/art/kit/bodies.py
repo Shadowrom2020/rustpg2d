@@ -53,9 +53,13 @@ BUILDS = ("strong", "heavy")
 BUILD_HEAD = {("hair", "long"), ("hair", "shoulder_length"), ("hair", "ponytail"), ("beard", "long"), ("headwear", "hood")}
 # The clips a build plays with its arms held out from the body by this many degrees (the upper arm turned out about the chest's front, the
 # forearm with it): a heavy belly or a strong back would take the swinging forearms in (`meshclips.arms_out`). Written into the build's
-# own small clip file (`<p>_clips.glb`, those clips only, named `<clip>_<build>`), beside its body's.
+# own small clip file (`<p>_clips.glb`, those clips and its sit only, named `<clip>_<build>`), beside its body's.
 ARMS_OUT = {"strong": 4.0, "heavy": 9.0}
 ARMS_OUT_CLIPS = ("Idle_3", "Walking", "Running", "Sneaky_Walk", "Sneaky_Walk_inplace", "Hit_Reaction", "Axe_Breathe_and_Look_Around")
+# The sitting clips (the animation `sit`: chairs, benches, stools) a build plays with its arms turned out just so far that its forearms and
+# hands go no deeper into its fuller lap, belly and chest than its body's own do in the same sit (`meshclips.arms_clear`, solved per
+# build: a fixed angle that cleared a heavy man's belly spread a strong woman's arms wide). In the build's own clip file too, `<clip>_<build>`.
+ARMS_OUT_SIT = ("sit_straight",)
 # The plate fitted to a build (`meshyarmour.fit`): each plate widened about its bone (the cuirass about the torso's middle line: width,
 # depth) after it is carried over, so the build reads in armour too (a rigid shell carried by the surface alone hid it).
 BUILD_PLATE = {"strong": dict(torso=(1.06, 1.04), pauldrons=1.1, arms=1.08, legs=1.04),

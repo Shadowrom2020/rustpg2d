@@ -357,8 +357,9 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
   clips (a small clip file of their own). The races list the three builds per sex, so the creator's *Body* row is back with no
   engine change ("Human (slim)", "Human (strong)", "Human (heavy)"; German *schlank*, *kräftig*, *füllig*); the cast: guards and
   smith strong, innkeeper, baker and miller heavy. Measured: 229 MB more in the starter library (482 to 703 MB) and as much in
-  the example (420 to 640 MB), above the 190 MB estimate. Seen wrong: seated, the strong and heavy forearms sink into the thicker lap
-  and chest (the sit clip has no arms-out version). Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  the example (420 to 640 MB), above the 190 MB estimate. Seated, the strong and heavy forearms sank into the thicker lap
+  and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are
+  no deeper in the lap than its body's). Open: a class's suggested build (needs a `ClassDef` field and the creator's
   choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
   builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 

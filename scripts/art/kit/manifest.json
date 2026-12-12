@@ -327,7 +327,7 @@
   },
   "models/dragonborn_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "cb9724864855c033c9ebfef4a317e4841f182e88239d9c00219db083cde4b398"
+   "sha256": "621089a43531e7946b0c1c5865ae5f4eafe57f2dda60d6429038e977a0696f72"
   },
   "models/dragonborn_f_heavy_cloak.glb": {
    "mesh": true,
@@ -492,7 +492,7 @@
   },
   "models/dragonborn_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "1040735b548ba4ff604fe9731c4968de03e1257c683016425a05116fad75b1f8"
+   "sha256": "78b3f00850e39ebc70b9b727e0abf8e4819b63a06ea82b4fb84465c98a3f60e3"
   },
   "models/dragonborn_f_strong_cloak.glb": {
    "mesh": true,
@@ -669,7 +669,7 @@
   },
   "models/dragonborn_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "653949e1c8b045e84448b8b5ff3e6a14782af65d78bbbbd065d6149c0b0c2024"
+   "sha256": "28cad1b4b4820237592548427db6cc49b9bf3f419351fa3989ba31a006401448"
   },
   "models/dragonborn_m_heavy_cloak.glb": {
    "mesh": true,
@@ -828,7 +828,7 @@
   },
   "models/dragonborn_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "1918fe476aa4c904684206586d2ce44acfd37d4ad6da1114a4b29dc7d2491f98"
+   "sha256": "738bd3a376996df99ce69ac85832852a7ddc66bb89b268c0be03057bb18c658c"
   },
   "models/dragonborn_m_strong_cloak.glb": {
    "mesh": true,
@@ -1079,7 +1079,7 @@
   },
   "models/dwarf_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "6f0331a2d479833a338ad93eaff1a308c6af1c6dcf620c30c3066e6e88ca374a"
+   "sha256": "1f2e45e1453f2bc06c147f24646f6f39251594eb42fc05529cd6f5d63b96490a"
   },
   "models/dwarf_f_heavy_cloak.glb": {
    "mesh": true,
@@ -1257,7 +1257,7 @@
   },
   "models/dwarf_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "eb6f9cd07132ace3179bf24fb8d8181681680053dcdee02e2f2c3d7abf55dd36"
+   "sha256": "be705e2d7978e3ce67b1d4707f367205bd6e17910418239673927f1357d48a1b"
   },
   "models/dwarf_f_strong_cloak.glb": {
    "mesh": true,
@@ -1492,7 +1492,7 @@
   },
   "models/dwarf_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "1c769c6158c74b61606989c95c04be45f72fde56bf2b377dc93c0c0154696424"
+   "sha256": "44941f0dfa279453878558c2a0af44ddafebf41e0669c1021fbbc1aac4064d55"
   },
   "models/dwarf_m_heavy_cloak.glb": {
    "mesh": true,
@@ -1671,7 +1671,7 @@
   },
   "models/dwarf_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "4006b2de86a6d5072aaac8c3963f4f3a3e822907e3b973e049fbff5e1001b635"
+   "sha256": "7f70d5f3eff7a39967d899afe080656cd0a966cd768f1ac5379e4efca7dbe969"
   },
   "models/dwarf_m_strong_cloak.glb": {
    "mesh": true,
@@ -1903,7 +1903,7 @@
   },
   "models/elf_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "5abe0b4c6cbec6f8090e0e3c470a89b617e1841b9e3049ffdb80f5877b0e8a88"
+   "sha256": "9cfe122679117cda2a777560596874eda7ed1c47fa5f9609befd06c50267d4c9"
   },
   "models/elf_f_heavy_cloak.glb": {
    "mesh": true,
@@ -2074,7 +2074,7 @@
   },
   "models/elf_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "e5380fa25805f19234fb50fae77e6770ce10997c2095bdf794f82edc2f5c31ce"
+   "sha256": "d4321e65b301714639cfba31ff3a2e1fd4eb89fb5a3a678769e7a85f2d548659"
   },
   "models/elf_f_strong_cloak.glb": {
    "mesh": true,
@@ -2309,7 +2309,7 @@
   },
   "models/elf_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "742aa64003e0b8c4a4992292331971375b0a5e06eb7753500c22273b25f8d831"
+   "sha256": "50fe07e96bcaa8aae999672ec5c204dd3c428b99239cbab563790e370a322a0c"
   },
   "models/elf_m_heavy_cloak.glb": {
    "mesh": true,
@@ -2488,7 +2488,7 @@
   },
   "models/elf_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "d329ca494a3b89f5105e2b50f4b3d47a2673a859f090414c33a2ac7ab69a61cb"
+   "sha256": "fda6c5d9fb166130fe55ee7dc322758d7878e0dd757fff59dc9fb884fe22e622"
   },
   "models/elf_m_strong_cloak.glb": {
    "mesh": true,
@@ -2779,7 +2779,7 @@
   },
   "models/gnome_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "5b80c3d45206985b9829d8f648e236b956955da7d1e22fb1b23a86340ecfb40d"
+   "sha256": "f4f1c91e697583a57f11b6602d1f3c0969e951de942df1fbf5d828886cceab18"
   },
   "models/gnome_f_heavy_cloak.glb": {
    "mesh": true,
@@ -2950,7 +2950,7 @@
   },
   "models/gnome_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "9249496849b3bc13313c138fe5c82d263c6729fd5dd519a0ec4a380e32766dbb"
+   "sha256": "b1b2baf9a86b953cf4073f3ad1fc3077d3275afceb4a33ca9f7bcd1520e24cda"
   },
   "models/gnome_f_strong_cloak.glb": {
    "mesh": true,
@@ -3185,7 +3185,7 @@
   },
   "models/gnome_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "a4cfaf23b9efa2d8ed1fe98de5780df83056875bcad0c95e4fb36958960e6bf0"
+   "sha256": "e1e3b572b3b513a2e1650636b5e923b2ae4356ac3c7d08ba24ab4e18269fe9c1"
   },
   "models/gnome_m_heavy_cloak.glb": {
    "mesh": true,
@@ -3364,7 +3364,7 @@
   },
   "models/gnome_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "fc4a5c03b94b0fb22fa08deaf4e6b4d9aa3dbc7dcfa6289fe06e4a748a389157"
+   "sha256": "54e96fb23af6e6920bc491f7aa4929759e00b2eda7a4fab7d1ce67e2f9f0cc49"
   },
   "models/gnome_m_strong_cloak.glb": {
    "mesh": true,
@@ -3612,7 +3612,7 @@
   },
   "models/half_orc_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "a312d0b68a4dd17d289f0557d8f82e61431d2d842c4e10ac64741eab51819316"
+   "sha256": "95445abd34684b75e46ffe6aebc742846ad8178bcc3f3119b9f5f3ee7a32211c"
   },
   "models/half_orc_f_heavy_cloak.glb": {
    "mesh": true,
@@ -3783,7 +3783,7 @@
   },
   "models/half_orc_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "db6de7f29da54c6058e918a2caf06a7320f61c62f0383b3107a9b177510ba458"
+   "sha256": "f5f75e67839e13ccb2ca30123ac1c6142983e5b299ee628efa124c48b1997c21"
   },
   "models/half_orc_f_strong_cloak.glb": {
    "mesh": true,
@@ -4018,7 +4018,7 @@
   },
   "models/half_orc_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "d7331c72875cddcb695a0447dbb1aa36ba9a7e486edf3c1f9a912e34dd1d0787"
+   "sha256": "b5a860dd112e1998d1ad4ea4fbe64be7be0a6d2a6c9e8da94b2313ddf5e175d7"
   },
   "models/half_orc_m_heavy_cloak.glb": {
    "mesh": true,
@@ -4197,7 +4197,7 @@
   },
   "models/half_orc_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "f2fc1e42a7ffab8515637fe98068b2f7532afa924b45bd1876bc93b6fcebe7d9"
+   "sha256": "e9955fb2ea3005b55f35ec6ea5a73ce3e85cbb6d6b801c5335b32e404911e25d"
   },
   "models/half_orc_m_strong_cloak.glb": {
    "mesh": true,
@@ -4411,7 +4411,7 @@
   },
   "models/halfelf_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "fad995b05fc6474e72d3fd81f9f01bbd1607c1760bae9f2ae29e2ccea0b010bc"
+   "sha256": "2b117a8e02ec6ee71b93d09939860f8578b72760982e96806b556289ea8c164e"
   },
   "models/halfelf_f_heavy_cloak.glb": {
    "mesh": true,
@@ -4582,7 +4582,7 @@
   },
   "models/halfelf_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "036abb42dab5568dd371e9fb00068cf4516ecc16780e7008895ec13e476a04f1"
+   "sha256": "ab96f239f4224f4065b53c23eb7760af7e916522748fdc1ada6efaa909388771"
   },
   "models/halfelf_f_strong_cloak.glb": {
    "mesh": true,
@@ -4817,7 +4817,7 @@
   },
   "models/halfelf_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "c615bd74044531e3e951038119b502fc5857746a72c61dec6a517f72ee3e9636"
+   "sha256": "10964c396197354df9cc1321fbddc4d34b5e942386ce85cac03d4073af8c74b0"
   },
   "models/halfelf_m_heavy_cloak.glb": {
    "mesh": true,
@@ -4996,7 +4996,7 @@
   },
   "models/halfelf_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "d349bf95062e0934b493ba260274dab80ba2a399dff546618226ef8d8bcb280a"
+   "sha256": "3e26f6e946af73371db6e5e853e6ee957c020cde07308b9c8ad24ae7b17844d0"
   },
   "models/halfelf_m_strong_cloak.glb": {
    "mesh": true,
@@ -5210,7 +5210,7 @@
   },
   "models/halfling_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "604382f658d9309772f697b15e199284304d8989e580afc1810dde97528b2590"
+   "sha256": "cfef94f229057b4042adee0bf044b77e94bd7f233be5fa28c896ae332d654ed9"
   },
   "models/halfling_f_heavy_cloak.glb": {
    "mesh": true,
@@ -5381,7 +5381,7 @@
   },
   "models/halfling_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "8bb66e92b29381a0abe826157fb5009a30db9603cca7a22deca2ceff971ef8ce"
+   "sha256": "cf7a2ed36ba7bd07e6a929380a3c4284dcd3445430990d6ed70e235cdff13df8"
   },
   "models/halfling_f_strong_cloak.glb": {
    "mesh": true,
@@ -5616,7 +5616,7 @@
   },
   "models/halfling_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "ebaa6932428c7e7ae9a952a1c01cfd255468c0eaaf2ed7736205aaf81f08b3f7"
+   "sha256": "4ebde2f3cd117faba694848ef8bc40da68de980416fd52291093781d13f2b78f"
   },
   "models/halfling_m_heavy_cloak.glb": {
    "mesh": true,
@@ -5795,7 +5795,7 @@
   },
   "models/halfling_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "22ab1166c5a8c356aa2a24d7df86d95981accf76d9d47aa24bd8890e64ece782"
+   "sha256": "933dcc1a11f86724d6d6763dac2525a116f265661c8a2d71edfa7aed8cc79375"
   },
   "models/halfling_m_strong_cloak.glb": {
    "mesh": true,
@@ -6034,7 +6034,7 @@
   },
   "models/human_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "46aa5d11807d813aadf42f07b58b0991cc344c55c4d48b373b26ee187ea14423"
+   "sha256": "3c9787d2030703d6cabc8750b2071fc43b896903f9ddc0e3da6cddfd088905e5"
   },
   "models/human_f_heavy_cloak.glb": {
    "mesh": true,
@@ -6205,7 +6205,7 @@
   },
   "models/human_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "28a6b861d2c04926024c8cdcc7f95444bb69c3dbd128f826eec60f9898b33eb0"
+   "sha256": "601b97a0c82c67d8c0c0f49764582992d0808b73e36a9536a64530c7ba6f03f1"
   },
   "models/human_f_strong_cloak.glb": {
    "mesh": true,
@@ -6440,7 +6440,7 @@
   },
   "models/human_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "2dbfc4e42cb3f88f225f3da9ad42d5f3444981c6e05d91683deaf0f945251abd"
+   "sha256": "d0b57b8246997f4faeaf4160c48c1285e8fdb403274c01a5df924e187bf49f0f"
   },
   "models/human_m_heavy_cloak.glb": {
    "mesh": true,
@@ -6619,7 +6619,7 @@
   },
   "models/human_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "c755c2eed566a4ccd583ebd5033f83d8db7dca583d18283c5b79a1b1509939e3"
+   "sha256": "6fb34a6acc60faaff4030bc7d43eddc710e5bbd538503437a0c3bd509bcb2916"
   },
   "models/human_m_strong_cloak.glb": {
    "mesh": true,
@@ -13397,7 +13397,7 @@
   },
   "models/tiefling_f_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "a7bbbfa4b581ad85f6dc96e6551b7e90c85bbc5f8dd80345bde99da0129fb8fc"
+   "sha256": "7e40fede26a29d8fddf1353ca69796f9caed8fbfb9f01f7f2809ee22e3db2942"
   },
   "models/tiefling_f_heavy_cloak.glb": {
    "mesh": true,
@@ -13578,7 +13578,7 @@
   },
   "models/tiefling_f_strong_clips.glb": {
    "mesh": true,
-   "sha256": "4b8d49b156d2739d35ea328189441f4cf28594d22b70a406f3634014993454ad"
+   "sha256": "6b285ea5e631a55f1a7c8fef7311b574f63516a41f77a74339d73b063f0f0c85"
   },
   "models/tiefling_f_strong_cloak.glb": {
    "mesh": true,
@@ -13833,7 +13833,7 @@
   },
   "models/tiefling_m_heavy_clips.glb": {
    "mesh": true,
-   "sha256": "098ac319c32152839afbbcdfd35ecb2c7e89c53a8fbd3beaf8fa137e2c369c5b"
+   "sha256": "4f52d89d604e5f2afacb9dd236eab395a1f6bc4be4a14270e62a662dc5f45936"
   },
   "models/tiefling_m_heavy_cloak.glb": {
    "mesh": true,
@@ -14022,7 +14022,7 @@
   },
   "models/tiefling_m_strong_clips.glb": {
    "mesh": true,
-   "sha256": "59a5b2e97e843808a3c7243ab8a4c9db91b5ac97607d42423879bdc535077d5b"
+   "sha256": "4327f02899f15f01dba4b82ffa577f1b51bcb9d0f5e4ff4fa3766ebb23574324"
   },
   "models/tiefling_m_strong_cloak.glb": {
    "mesh": true,
@@ -14405,5 +14405,5 @@
   "base/tiefling_female.glb",
   "base/tiefling_male.glb"
  ],
- "sources": "0ba423a050d373c997a64a5947e3f76f651f155951e3f40869a63b7fa160fdbd"
+ "sources": "5e3de9ecf4b5ec911b5107d0b5d81333f1b20d08d10a074f16e4a106fb5a94f7"
 }

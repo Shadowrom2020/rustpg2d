@@ -199,10 +199,42 @@ def stroke_mark(body, skel, frames, how):
     return round(k / max(len(frames) - 1, 1), 3)
 
 
+def own_clip(bid, body, dst, own, where, clip, grounded=True, anim=None):
+    """A clip of the body's own file (`where` "own" or "aim") as the body plays it: (times, frames): a downward stroke aimed at a face in
+    front, a sitter's knees drawn together, the feet on the ground, a short body's chair sit raised onto the chairs' seat."""
+    spec = B.BODIES[bid]
+    frames = mc.own(own[clip], body.k)
+    if where == "aim":
+        # (a downward stroke aimed at a face in front: mining at a rock face, not into the ground)
+        frames = (frames[0], mc.aim_at_face(body, dst, frames[1]))
+    if clip in body.sit_knees:
+        # (a sitter's knees drawn together: B.BODIES' `sit_knees`)
+        frames = (frames[0], mc.knees_in(dst, frames[1], body.sit_knees[clip]))
+    times, fr = frames
+    if grounded:
+        fr, low = mc.ground(body, dst, fr)
+        print(f"  {anim or '-':15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm")
+    if clip in spec.get("seat", ()):
+        # (a short body's chair sit: on the chairs' seat, its feet hanging: meshprep.on_seat)
+        import meshprep
+        fr = meshprep.on_seat(body, dst, fr, B.SEAT)
+    return times, fr
+
+
+def sit_depth(base, clip):
+    """How deep the forearms and hands of body `base` go into its trunk and thighs in its own sitting clip `clip` (`meshclips.arm_depth`):
+    what its builds' sits are held to (`meshclips.arms_clear`)."""
+    body, _ = prepare(base)
+    dst = mc.Skel.of_body(body)
+    _, fr = own_clip(base, body, dst, body.src.clips(), "own", clip)
+    return mc.arm_depth(body, dst, fr[0])
+
+
 def clips(bid, body, out):
     """The clip file: every animation's clip on this body's skeleton, feet on the ground, and the clips of its set no animation plays.
     Returns (animation -> clip name, animation -> stroke mark found). A build's: only the clips of `bodies.ARMS_OUT_CLIPS`, with the arms
-    held out (`meshclips.arms_out`), named `<clip>_<build>`; the rest it plays from its body's file."""
+    held out (`meshclips.arms_out`), and its sit (`bodies.ARMS_OUT_SIT`), the arms turned out until the forearms are no deeper in the
+    fuller lap and belly than its body's are (`meshclips.arms_clear`), named `<clip>_<build>`; the rest it plays from its body's file."""
     spec = B.BODIES[bid]
     p = spec["ids"][1]
     build = spec.get("build")
@@ -214,7 +246,7 @@ def clips(bid, body, out):
     made, done, marks = {}, {}, {}
     entries = list(spec["clips"].items()) + [(None, ("own", c, 8)) for c in B.UNMAPPED if c in own]
     if build:
-        entries = [(a, e) for a, e in spec["clips"].items() if e[0] == "own" and e[1] in B.ARMS_OUT_CLIPS]
+        entries = [(a, e) for a, e in spec["clips"].items() if e[0] == "own" and e[1] in B.ARMS_OUT_CLIPS + B.ARMS_OUT_SIT]
     for anim, entry in entries:
         where, clip = entry[0], entry[1]
         key = (where, clip)
@@ -227,27 +259,21 @@ def clips(bid, body, out):
                 made["Sleep"] = frames
                 print(f"  {anim:15s} lie   {clip:30s} its last frame, lying on a mattress")
                 continue
-            if where in ("own", "aim"):
-                frames = mc.own(own[clip], body.k)
-                if where == "aim":
-                    # (a downward stroke aimed at a face in front: mining at a rock face, not into the ground)
-                    frames = (frames[0], mc.aim_at_face(body, dst, frames[1]))
-                if clip in body.sit_knees:
-                    # (a sitter's knees drawn together: B.BODIES' `sit_knees`)
-                    frames = (frames[0], mc.knees_in(dst, frames[1], body.sit_knees[clip]))
-            else:
-                frames = mc.retarget(kit_src, kit_clips[clip], dst)
-            times, fr = frames
             grounded = entry[4] if len(entry) > 4 else True
-            if grounded:
-                fr, low = mc.ground(body, dst, fr)
-                print(f"  {anim or '-':15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm")
-            if clip in spec.get("seat", ()):
-                # (a short body's chair sit: on the chairs' seat, its feet hanging: meshprep.on_seat)
-                import meshprep
-                fr = meshprep.on_seat(body, dst, fr, B.SEAT)
+            if where in ("own", "aim"):
+                times, fr = own_clip(bid, body, dst, own, where, clip, grounded, anim)
+            else:
+                times, fr = mc.retarget(kit_src, kit_clips[clip], dst)
+                if grounded:
+                    fr, low = mc.ground(body, dst, fr)
+                    print(f"  {anim or '-':15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm")
             name = f"Aimed_{clip}" if where == "aim" else clip
-            if build:
+            if build and clip in B.ARMS_OUT_SIT:
+                target = sit_depth(spec["base"], clip)
+                fr, deg = mc.arms_clear(body, dst, fr, target)
+                print(f"  {anim}: the arms out {deg:.1f} degrees (the forearms {target * 100:.2f} cm deep on average, as its body's)")
+                name = f"{clip}_{build}"
+            elif build:
                 fr = mc.arms_out(dst, fr, B.ARMS_OUT[build])
                 name = f"{clip}_{build}"
             done[key] = name

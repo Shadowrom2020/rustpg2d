@@ -2769,7 +2769,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -2978,7 +2978,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -4918,7 +4918,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -5128,7 +5128,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -5615,7 +5615,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -6254,7 +6254,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -89338,7 +89338,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -89542,7 +89542,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -89746,7 +89746,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -89951,7 +89951,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -90156,7 +90156,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -90362,7 +90362,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -90568,7 +90568,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -90774,7 +90774,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -90980,7 +90980,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -91185,7 +91185,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -91390,7 +91390,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -91596,7 +91596,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -91802,7 +91802,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -92006,7 +92006,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -92210,7 +92210,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -92415,7 +92415,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -92620,7 +92620,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -92825,7 +92825,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -93030,7 +93030,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -93241,7 +93241,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -93452,7 +93452,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -93657,7 +93657,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -93862,7 +93862,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -94068,7 +94068,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -94274,7 +94274,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -94476,7 +94476,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -94678,7 +94678,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -94881,7 +94881,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -95084,7 +95084,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -95288,7 +95288,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -95492,7 +95492,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -95697,7 +95697,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -95902,7 +95902,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -96098,7 +96098,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (
@@ -96294,7 +96294,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_strong",
                 fps: 8.0,
             ),
             (
@@ -96491,7 +96491,7 @@
             ),
             (
                 anim: "sit",
-                clip: "sit_straight",
+                clip: "sit_straight_heavy",
                 fps: 8.0,
             ),
             (

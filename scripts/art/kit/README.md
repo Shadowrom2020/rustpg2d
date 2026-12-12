@@ -328,7 +328,11 @@ same skeleton, so every clip fits it unchanged and the joints stay where they ar
 - **Arms out** (`bodies.ARMS_OUT`, degrees: strong 4, heavy 9): the build's own small clip file (`<p>_<build>_clips.glb`) holds the
   standing, walking, running, sneaking and hit clips (`ARMS_OUT_CLIPS`) with the upper arms turned out about the chest's forward axis
   (`meshclips.arms_out`), named `<clip>_<build>` (`Walking_heavy`), so the forearms pass the belly; the model's clip rows name them, and
-  its `clip_files` are the body's clips and then its own. Every other clip (swings, sitting, sleeping, the kit's) is the body's.
+  its `clip_files` are the body's clips and then its own. Its sit (`bodies.ARMS_OUT_SIT`: `sit_straight_<build>`, the animation `sit` on
+  chairs, benches and stools) is there too, its arms turned out the same way but by as much as that build needs (`meshclips.arms_clear`,
+  solved per build: 2 to 26 degrees, most 3 to 18; the short races' heavy builds the most): until its forearms and hands go no deeper into its fuller lap, belly and chest than the body's own do
+  in its sit (`meshclips.arm_depth`: the average depth of the forearms' and hands' points under the trunk's and thighs' surface). Every
+  other clip (swings, sleeping, the kit's) is the body's.
 - **What is fitted again per build:** the outfits, the cloak, the tail (`meshfigures.build_one`, as for a body), the Meshy plate
   (`meshyarmour.widen` first: the cuirass widened about the torso's middle line to the build's chest and belly, the pauldrons about the
   shoulder joint, the arm and leg plates about their bones, by `bodies.BUILD_PLATE`; then the usual fit), and the head pieces that reach

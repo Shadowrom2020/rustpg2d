@@ -253,6 +253,83 @@ def arms_out(skel, frames, deg):
     return out
 
 
+def skinned(body, skel, pose):
+    """`body`'s mesh skinned in `pose` as the engine does: (points, normals)."""
+    Wd = skel.world(pose)
+    mats = np.array([Wd[j] @ body.ibm[k] for k, j in enumerate(body.joints)])
+    Ph = np.c_[body.P, np.ones(len(body.P))]
+    q = np.zeros((len(body.P), 3))
+    n = np.zeros((len(body.P), 3))
+    for c in range(4):
+        M = mats[body.J[:, c]]
+        q += body.W[:, c:c + 1] * np.einsum("nij,nj->ni", M, Ph)[:, :3]
+        n += body.W[:, c:c + 1] * np.einsum("nij,nj->ni", M[:, :3, :3], body.N)
+    return q, mb.unit(n)
+
+
+def closest_on_triangles(p, A, B, C):
+    """The closest point of each triangle (corners A, B, C: (m, 3)) to each of the points `p` (n, 3): (n, m, 3)."""
+    ab, ac = B - A, C - A
+    ap, bp, cp = (p[:, None, :] - X[None] for X in (A, B, C))
+    d1, d2 = (ab[None] * ap).sum(-1), (ac[None] * ap).sum(-1)
+    d3, d4 = (ab[None] * bp).sum(-1), (ac[None] * bp).sum(-1)
+    d5, d6 = (ab[None] * cp).sum(-1), (ac[None] * cp).sum(-1)
+    va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
+    den = np.maximum(va + vb + vc, 1e-18)
+    res = A[None] + ab[None] * (vb / den)[..., None] + ac[None] * (vc / den)[..., None]
+    outside = (va < 0) | (vb < 0) | (vc < 0)
+    if outside.any():
+        def seg(P0, P1):
+            e = P1 - P0
+            t = np.clip(((p[:, None, :] - P0[None]) * e[None]).sum(-1) / np.maximum((e * e).sum(-1), 1e-18)[None], 0, 1)
+            return P0[None] + e[None] * t[..., None]
+        cands = np.stack([seg(A, B), seg(B, C), seg(C, A)])
+        best = np.take_along_axis(cands, (((cands - p[None, :, None, :]) ** 2).sum(-1)).argmin(0)[None, ..., None], 0)[0]
+        res = np.where(outside[..., None], best, res)
+    return res
+
+
+# The zones a sitter's forearms and hands are kept out of (`arm_depth`), and the share of the arm's points measured.
+ARM_ZONES, TRUNK_ZONES, ARM_EVERY = ("fore", "hand"), ("chest", "waist", "pelvis", "thigh"), 3
+
+
+def arm_depth(body, skel, pose):
+    """How deep the forearms and hands go into the trunk and thighs in `pose`, on average over their points (model units): each point's
+    depth under the nearest triangle of the trunk's surface (none further than 8 cm off it)."""
+    Z = mb.ZONES
+    arm = np.where(np.isin(body.zone, [Z.index(z) for z in ARM_ZONES]))[0][::ARM_EVERY]
+    T = body.T[np.isin(body.tri_zone(), [Z.index(z) for z in TRUNK_ZONES])]
+    q, _ = skinned(body, skel, pose)
+    A, B_, C = q[T[:, 0]], q[T[:, 1]], q[T[:, 2]]
+    FN = mb.unit(np.cross(B_ - A, C - A))
+    out = np.zeros(len(arm))
+    for i in range(0, len(arm), 64):
+        p = q[arm[i:i + 64]]
+        cl = closest_on_triangles(p, A, B_, C)
+        d2 = ((cl - p[:, None, :]) ** 2).sum(-1)
+        k = d2.argmin(1)
+        r = np.arange(len(p))
+        s = ((p - cl[r, k]) * FN[k]).sum(1)
+        out[i:i + 64] = np.maximum(-s, 0) * (np.sqrt(d2[r, k]) < .08 * body.height() / 1.75)
+    return float(out.mean())
+
+
+def arms_clear(body, skel, frames, target, most=30.0):
+    """A sitting clip of a build (`bodies.ARMS_OUT_SIT`) with the upper arms turned out (`arms_out`) just so far that the forearms and hands
+    go no deeper into its fuller trunk and thighs than its body's own do (`target`: `arm_depth` of the body's sit), at most `most` degrees.
+    Returns (frames, degrees)."""
+    if arm_depth(body, skel, frames[0]) <= target:
+        return frames, 0.0
+    lo, hi = 0.0, most
+    for _ in range(7):
+        mid = (lo + hi) / 2
+        if arm_depth(body, skel, arms_out(skel, frames[:1], mid)[0]) <= target:
+            hi = mid
+        else:
+            lo = mid
+    return arms_out(skel, frames, hi), hi
+
+
 def lowest_per_frame(body, skel, frames, P=None, every=1):
     """The lowest point of `body`'s mesh (rest positions `P`, its weights) in each frame (skinned as the engine does)."""
     P = body.P if P is None else P

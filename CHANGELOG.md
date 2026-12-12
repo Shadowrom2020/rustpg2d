@@ -5,715 +5,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ## Unreleased
 
-What 0.39.0 (*In three dimensions*) and 0.40.0 (*Finer shapes*) bring: 0.39.0 has no release of its
-own, both are released as 0.40.0.
+What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and
+0.40.0 have no release of their own, all three are released as 0.41.0.
 
-### Weak spots, third round
-- **A visitor looks as at home:** a figure's colours made ready on the loading thread (`Models::texture_jobs`) left
-  out the colour features painted through a mask, which a texture made when first drawn tints; whichever came first
-  stayed, so the dock workers and the harbourmaster were blue on the harbour and green in the dock tavern. Both now
-  tint the masked features alike: a character without colours of its own wears its body's default clothing colour
-  everywhere (the villager's green, as its model says), the same at home and visiting.
-- **What a character carries is kept by a save:** the *Carry prop* action and `carry()` on a character keep the
-  prop in its saved state (`EntityState::carrying`), so a loaded game shows the harbour's dock workers with their
-  crates instead of empty arms until the next trigger. A placed character can start out carrying
-  (`EntityInstance::carrying`, the Inspector's *Carrying* under *Daily life*): Wat and Brannoc are placed with
-  their crates, and the harbour's *Map enter* trigger no longer hands them out (Nell's crate still comes and
-  goes with the hour).
-- **A curtain opens only for someone stepping into it:** it opened for any body overlapping its cloth, also one
-  walking along beside it; now the feet must be in its opening (`runtime/doors.rs`, play test
-  `curtains::a_curtain_stays_shut_for_someone_who_only_grazes_it`).
-- **No lone stubs of inner walls:** while the hero is in another room, an inner wall of two other rooms that
-  touches a piece gone low stands whole only as a run at least two and a half tiles long; what is left standing of
-  a wall whose other pieces went low (they would hide the hero's room or someone in it), a lone corner pillar or a
-  short piece, goes low with them (the dock tavern's piece between the store and Hask's room, the inn plan's piece
-  by the corridor), while a short wall with nothing low beside it stands (the house's bedroom wall beside its door).
-- **Stall keepers in sight:** Jorun (09:00 at the bread stall), Beth (09:00) and Ida (12:00, the vegetable stall)
-  stood behind their stalls' counters, where the awning hid all but their heads from the camera; they now keep
-  their stalls from the stalls' east ends, seen whole, and Beth and Ida stand still there instead of wandering
-  back behind them (example content: their schedules and placed *Static* behaviour).
-- **A wool cloak and a wool hood** (example and starter library): plain green-grey woollens worn as the kit's cloak
-  and hood pieces (*Wool Cloak*, 1 gp, slot Cloak; *Wool Hood*, 5 sp, slot Head; German *Wollumhang*,
-  *Wollkapuze*), sold by the harbour's market trader and by the Outfitter, the creator's starter store. A hooded
-  cloak as one item would need two pieces worn by one item (`ItemDef.wear` names one), so the hood is its own.
-- **Asleep in clothes, not in armour:** a figure lying in a bed shows only its clothes (`Gear::lying`): the worn
-  items of the clothing slot stay on, armour, helmet, hood, cloak and weapons come off, and a look's own pieces of
-  such styles (a guard's chosen plate) give way to the body's clothes; with no clothing item the look's or the
-  body's own clothes show (the kit has no nightshirt). Seated figures keep everything as before. `status`'s
-  `parts=` shows figures on furniture as they are drawn there.
-- *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
-  a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
-  empty), so entering the village played it, as on a new game.
+### What players see
 
-### Figures from meshes (engine)
-- **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
-  texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade
-  (skin tones on painted bodies). Such a feature needs no exact shades; pieces take the body's colour through their own
-  mask. The model check says what a mask covers and when one can't be read or doesn't fit the texture.
-  A model's masks travel with it as its file and clips do: *Send to library*, packs, the starter's update, the slim
-  export and the model check carry them (a clashing name comes in renamed).
-- **Builds by bone scaling** (`ModelDef.bone_scales`, *Build: bone scales*): bones named with a width and depth factor
-  make the flesh round them wider or narrower about the joint; the joints stay, so every clip fits, and pieces worn on
-  the body widen with it. A build is a model of its own on the same file.
-- **Where the hands hold** (`ModelDef.grip`): how far past the wrist and toward the palm a hand holds things, in parts of
-  the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
-- **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
-- **Size of held things** (`ModelDef.held_scale`, *Size of held things*): how big what a figure's hands hold (and a weapon
-  at its hip, a backpack) is drawn against the item's own length; 1 by default. The starter library's halflings and gnomes
-  hold theirs at 0.72, the dwarves at 0.85, so a halfling's sword is no longer a human's.
-- **Sleepers with a sleep clip lie in the bed:** a model's `sleep` clip lies with the head behind the figure; the game turns
-  the sleeper away from the bed's head and moves it along the bed so the head lies on the pillow, whatever its size (a
-  lying-down clip played as it was put sleepers on the floor beside the bed).
-- **Cloth that swings** (`ModelDef.sway`, *Cloth that swings*): a piece's bones named `Sway…` hang in chains from a
-  bone of the body and swing on their own in the game, figure by figure: they trail behind a walker, swing forward when it
-  stops, come round late when it turns, fall with gravity and stay out of the body's colliders (rods on named bones and the
-  ground). Stiffness, damping, gravity, the cloth's thickness, how chains side by side hold together and the colliders are
-  the model's numbers. Pictures of a pose show the cloth settled; nothing of it is saved.
-- **Gathering plays a stroke:** each gathering hit turns the hero to the prop and plays its model's `mine` clip for a pick's
-  tool kind (`pickaxe`, `pick`, a kind named for mining) or its `chop` clip for an axe's (`axe`, `hatchet`, one named for
-  chopping or felling), once from its start, with the tool in hand; walking off ends it. A model without the clip, another
-  kind or bare hands play nothing of their own. `status`: `gather=` shows `stroke:chop` / `stroke:mine` while it plays,
-  `anims=` `player:chop`.
-
-### Human figures from base meshes
-- **The human man and woman are new**: the user's own base meshes (painted, rigged, twenty clips of their own) replace the
-  kit's human bodies and heads in the starter library and the example: the playable humans in every build, and the 52
-  people of the cast on them (villagers, guards, the smith, farmers, priests, bandits, vampires, devas…). Every outfit, a
-  cloak, five hair styles, two beards and five kinds of headwear are made for these bodies and heads; skin tones tint the
-  painted skin through a mask; builds are bone scales of one body; hands close into fists round what they hold.
-- **The cloak and the long skirts swing:** the cloak hangs from the shoulders on five chains of four sway bones and
-  trails, swings and settles with the figure, kept out of the arms, legs and back (it passes through a chair's back); the
-  robe's and the dress's skirts hang from the hips on eight chains round the legs, one tube the legs walk inside, lying on
-  a sitter's lap and falling from the knees. The legs under them are painted in the dark cloth colour.
-- **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
-  belt, sleeves and trousers are roomy, hems flare, cuffs, collars and round necklines have an edge; armour has its own
-  forms (pauldrons, a cuirass line, faulds); folds and the shade under belts and in armpits are painted into the cloth.
-  Skirts and robes lie on the lap when sitting; aprons, the tabard (joined over the shoulders) and the cloak (with folds and
-  a shoulder cape) have thickness and curve round the body; long hair and the long beard have volume. An outfit is 4.5 to
-  7.5 thousand triangles (was 10 to 24 thousand).
-- **Third pass on their clothes:** a sitter in a dress or robe draws the knees together; the lap lies on the thighs and the
-  cloth falls from the knees (the skirts' weights are fitted to the sitting clips and the walk), and a long skirt walks as one
-  tube. Aprons' and the tabard's panels lie on the lap. Plate armour is hard plates over mail (breastplate, backplate,
-  gorget, pauldrons, plates and cops on arms and legs, each rigid, with sharp edges), no longer a padded suit with the body's
-  muscles. The cloak is fastened at the shoulders and falls free and straight to just above the ground, clear of
-  plate and pauldrons (no longer fitted to the back); its shoulder cape is open at the shoulders; the hood takes the cloak's
-  colour (a colour of its own, `cloak`, not the clothing's) and its cape lies over the cloak's.
-- Felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark found in the clip;
-  sitting plays the upright sit of the meshes' own set.
-- The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`); the
-  next race is a table entry and its two files (the kit's README says what they must hold).
-- **Breaking:** the kit's human files (`hero.glb`, `heroine.glb`, `kit_<outfit>_hero_<build>`, `kit_hair_<style>_hero`, the
-  beards and headwear round those heads: 110 files) are gone from the starter library and the example; a project's own
-  definition naming one of them must name the new pieces (`human_m_<outfit>`, `human_f_hair_<style>`…). The model ids
-  `hero`, `heroine`, their builds and the cast keep their ids, so characters, races and saves still find them.
-
-### Races from base meshes
-- **Dwarves, elves, half-elves, halflings and gnomes are new**, man and woman each, from the user's own base meshes, the way the
-  humans were made: the playable races in every build and the people of the cast on them (the dwarf trader, the elves, the
-  elven herbalist…). Every outfit the humans have (the dress for women), the
-  cloak and hood, five hair styles, two beards (dwarf women may wear one too) and five kinds of headwear are made for each
-  body and head, sized to the race's head; pointed ears stay clear of hair and headwear. Each race has the humans' animation
-  names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the rest.
-- The figure kit builds them (`scripts/art/kit/bodies.py` entries, the files' preparation in `meshprep.py`: welding, the
-  armature's scale, hand and toe ends, a lighter head, skin at the neckline, ears).
-- **Every race's cloak, robe and dress swing** as the humans' do, their chains and colliders made on each body. The cloak's
-  sides now fall behind the arms below the shoulders (an arm no longer shows through its front edge), and on the short races
-  (dwarves, halflings, gnomes) it ends above the ankles. A sway chain hanging from inside a collider (the cloak's edge by the
-  arm) keeps out of the part of it beyond its fastening instead of ignoring it.
-- **Long hair and the ponytail lie over the outfits' backs** on every race: built clear of the plate's backplate and
-  gorget, the mail's and the leather's collars and the robe's, they no longer cut through them.
-- **Mining aims at the rock face**: the hammer's swing is turned upright through the blow, so the pick lands in front at the
-  waist's height instead of in the ground (the clip `Aimed_Heavy_Hammer_Swing` of each body).
-- **Breaking:** the kit's files of these races (`dwarf.glb`, `elf.glb`, `gnome.glb`, `halfelf.glb`, `halfling.glb`, their
-  women, `kit_<outfit>_<race>_<build>`, the hair, beards and headwear round those heads) are gone from the starter library and
-  the example; a project's own definition naming one must name the new pieces (`dwarf_m_<outfit>`, `elf_f_hair_<style>`…).
-  The model ids (`dwarf`, `elf_f`, their builds, the cast) stay, so characters, races and saves still find them.
-
-### Fifth pass on the figures
-- **The cloak hangs from the shoulders:** its cloth lies on the shoulders, closed at the throat by a gold brooch and open
-  below it, and falls loosely and straight to just above the ground; from behind it is narrow at the neck, no longer a
-  barrel with a collar ring. The tunic no longer shows through it.
-- **The hood is one piece with the cloak:** it comes up out of the cloak's neckline round the head (the ears inside it), its
-  cowl lying on the cloak's shoulders in the same cloth, with no gap at the nape.
-- **Hair and beards are real bodies of hair:** thick locks over the head and a fringe; long hair a mass of locks falling from
-  the back of the head with uneven ends; the ponytail a tube of locks with a tie; a long beard a body of hair over the chest
-  (a dwarf's down to the belt), short beards thick round the jaw.
-- **Ears under helmets and hoods:** on elves, half-elves, halflings and gnomes the helmet is a dome round the whole head, so
-  the pointed ears are under it, as under the hood.
-- **Small folk hold smaller things** (halflings and gnomes 0.72, dwarves 0.85 of a human's sword, bow or lantern).
-- **Every body sleeps in the bed** with a `sleep` clip of its own (the lie-down's end, on the mattress), its head on the pillow.
-- **Miners stand at the rock:** the ore veins (copper, iron, silver, gem, coal) have a work spot in front of them, as the
-  anvil has.
-
-### Sixth pass on the figures
-- **Hair ends at the ears:** on every body the hairline runs down in front of the ear to where it joins the head, over its
-  root and on behind it to the nape; the ear itself stays free (found on each head's mesh), long hair falls behind it, and
-  pointed ears come out of the hair only from their root.
-- **Beards grow on the face:** a beard covers the cheeks, the jawline, the chin and the upper lip and hangs down and a
-  little forward from the jaw; the neck stays bare (nothing grows on it or moves with it). A long beard is wide at the jaw
-  and tapers to its end; the dwarf's is no longer a rope.
-- **Long beards, long hair and the ponytail hang and swing:** they hang on sway chains (a long beard on three chains from
-  the jaw, long hair on five from the back of the head, the ponytail on one) and fall with gravity, lie on the chest and the
-  back (kept out of the chest, neck, shoulders and back), swing a little when the head turns or the figure walks and settle
-  when it stops; stiffer than cloth, so they keep their shape. Short hair and short beards stay on the head.
-- **The cloak's nape is plain:** without the hood its neckline lies flat on the upper back, a clean edge without creases.
-
-### Seventh pass on the figures: half-orcs, tieflings, dragonborn
-- **Half-orcs, tieflings and dragonborn are new**, man and woman each, from the user's own base meshes, the way the other races
-  were made: the playable races in every build and the cast on them (the lizardfolk, sahuagin and merrow, the half-dragon
-  veteran on the dragonborn; the satyr, the bearded and chain devils, the succubus, the erinyes and the marilith on the
-  tieflings). Half-orc and dragonborn men stand 1.9 m, their women 1.8, tieflings 1.7. Every outfit, the cloak and hood, the
-  hair styles, beards and headwear are made for each, with these rules: a tiefling's **horns** come through hair, hoods and
-  helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any beard and its
-  helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the snout (no nose
-  guard) and its hood is open over the snout. The meshes have no tails, so the new tieflings and dragonborn have none.
-- **Skin colours by race:** half-orcs choose among greens, tieflings among reds (the skin mask now takes green and deep red
-  skin and scales); a dragonborn's colour comes from its ancestry as before.
-- **Beards stop at the jaw's angle:** no beard grows behind or below the jaw at the sides, so the side of the neck under the
-  ear is bare on every bearded body; a long beard is a finer mesh (thirty rings down it, forty-five round), cheek to cheek
-  at the jaw and narrowing gradually to a soft tip, on five chains of six bones each.
-- The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their figures, now named *Orc*.
-- **Breaking:** the half-orc race's bodies are new ids (`half_orc`, `half_orc_f` and their builds; `orc` and `orc_f` stay the
-  orcs'): a saved character made as a half-orc keeps the old orc figure until it is made again. The kit's tiefling and
-  dragonborn files (`tiefling.glb`, `dragonborn.glb`, their women, `kit_<outfit>_<race>_<build>`, the hair, beards, headwear
-  and tailed cloaks round those heads) are gone from the starter library and the example; the model ids (`tiefling`,
-  `dragonborn_f`, their builds, the cast) stay.
-
-### Plate armour made with Meshy
-- **The plate armour of the playable races is new**: the user's Meshy-made suit of plate (cuirass, pauldrons, couters,
-  tassets, greaves and sabatons, painted steel and leather straps) fitted to each of the 18 base-mesh bodies, with plate
-  gauntlets over the hands. The kit's new step `scripts/art/kit/meshyarmour.py` does it for any such armour: the shell is
-  wrapped round the body by bone, straightened, closed round the body's own neck, its feet lengthened and set on the ground,
-  pushed out of the body where it goes in, cut to about 6,300 triangles (Blender's decimation, symmetric) and weighted to
-  the rig; tiefling horns and dragonborn snouts stay free (they are above the collar). Each file is 6,939 triangles
-  (the old plate's 6,100 to 6,900) and about 700 KB (the old 300 to 530 KB: the painted texture).
-- Long hair, beards and the cloak are fitted round the new plate. The helmet is the kit's as before.
-- **Second pass on the plate:** the gauntlets are real plate gauntlets: a flared cuff and a shell round the body's own fist,
-  fingers, thumb and knuckles (no longer a mitten-like hull; nothing of the hand shows through), 1,800 triangles a hand,
-  as dark as the cuirass. Greaves, sabatons and arm plates are made as light as the cuirass, so the suit is one steel. A
-  woman's breastplate is one plate with a ridge down the middle and a waist, not a cast of the bust. The gorget rises
-  higher at the back, so a dwarf's or half-orc's nape no longer shows above it. Halflings and gnomes wear thinner plate
-  and smaller sabatons. Each file is 10,475 triangles and about 800 KB (was 6,939 and 700 KB: the gauntlets).
-- The cloak is fitted round the tabard too, and settles on it: its back panel comes through the cloak less (seen on the
-  half-orcs; patches of it still show).
-- **Breaking:** the plate takes no clothing colour any more (it is painted steel), and its definitions lost their colour
-  features; ids and files stay.
-
-### Hair, beards and the helmet made with Meshy
-- **The hair, beards and helmet of the playable races are new**: pieces generated by Meshy, fitted by the kit's new step
-  `scripts/art/kit/meshyhair.py` to all 18 base-mesh heads. Short and long hair (a men's and a women's cut of each), the
-  women's ponytail (a braid), the short beard, the long beard (the dwarves get a braided dwarf's beard, the others a
-  full one) and the open-faced helmet. The bun, the mohawk, the men's ponytail, the hood and the hats are the kit's as
-  before.
-- **New style *Shoulder length*** (`hair_shoulder_length`) for the men of every race but the dragonborn.
-- Each head registers the piece on its own ears, chin, crown and nose; a moustache sits on the head's own nose base and
-  lip line. Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate
-  and the cloak). Beards stay on the face and off the throat. Halflings' and gnomes' long hair and beards are shorter for
-  their short necks. A tiefling's hair is cut round its horns, and a half-orc's beard round its tusks. The dragonborn wear
-  an open helm above the brow. Hanging hair and braids sway (stiffness 0.8) on colliders measured for the piece.
-- Hair is one hue under a mask, so all of the creator's hair colours take it evenly; a beard's metal rings keep their own
-  colour. Hair and beards are 3,500 to 8,100 triangles with a 512 texture and 175 to 365 KB (the kit's were 2,000 to
-  7,800 triangles and 70 to 230 KB). The helmet is 4,000 triangles, 2,100 as the dragonborn's cap, and 175 to 275 KB
-  (the kit's was 600 to 2,200 triangles and 20 to 60 KB).
-- **The helmet keeps its shape:** steel doesn't bend, so it is no longer warped onto each head like hair: it is placed,
-  turned and scaled (each axis within a few per cent) as a whole, as small as clears the head, the ears and a long beard.
-  The barbute's rounded skull, ridge, riveted brow band, cheek plates and nasal bar stay as made, its face open; the nasal
-  is turned up off a long nose. Horns and pointed ears that would make it a bucket come through clean holes with a
-  raised rim instead. The dragonborn wear an open helm made from it for the snouted head (dome, brow band and a neck
-  guard). Its steel is as light as the plate's, so helmet and plate read as one suit. 4,000 triangles, up to 6,350 with
-  the holes and rims (the tieflings').
-- **Breaking:** hair, beards and helmets look different. Their ids and files stay, the hair colour feature now has a
-  mask (`models/meshy_<piece>_mask.png`), and the dragonborn's helmet covers only the crown.
-
-### Water
-- **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
-  from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the
-  banks and round what stands in it (piles, bollards, the boat, rocks), what stands in it fading below the
-  waterline, two layers of ripples drifting with the wind, or running along a stream's own course and faster
-  in its middle (*Flow*), the sky's colour by the hour with a glint of the sun, rings where rain falls, and the
-  lamps' and fires' long streaks at night. Water in caves and under a roof has no sky and no glint. Nothing is
-  painted for the depth: the game measures the distance from the bank when a map is entered and while its
-  ground or scenery changes (the editor's map view too); a deck over water counts as water.
-- **Water reflections** (Options › Graphics): what stands at the water (houses, trees, piles, people) mirrored
-  in it, broken by the ripples. On with a graphics card, off on a software renderer; drawn
-  only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
-  switches it, `RUSTPG_3D_REFLECTIONS=0` too.
-- **Water as fine on the large maps as on the small ones, without a hitch:** the measure of the water (how far
-  from the bank, which way it runs) is a texel a ground cell on every map now, the Wilds' 1,024 tiles too (before:
-  a texel a tile there, so its banks had no foam and showed dark steps), and is made on a thread beside the
-  frames, only where there is water (in blocks; the Wilds' 34 MB, at most 48). A map change makes it during the
-  fade-out with the rest; entering the Wilds no longer stops the game for a quarter of a second (the worst frame
-  went from 225 to 285 ms to none over 20 ms from the water; release and debug builds, three runs each). On a
-  large map the arrival waits only for a coarse field (a few hundredths of a second) and shows the map with it,
-  as water of one depth without foam; the detailed one takes its place when it is done (0.6 to 0.8 s on the
-  Wilds), its shallows and foam fading in over 0.6 s. A decoration placed,
-  moved or removed in the editor mends only the blocks round it, on the thread. Smaller maps look as before.
-  `status` says `water_field=PX|coarse:PX|making|-`.
-- **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
-  (lighter and a little bluer, so that it reads as water by day and at dusk), the mine's pool *Cave water*, the village's stream and pond the starter library's
-  *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
-  too (lava is not). Library content.
-
-### Spruces as models
-- **No line down a tree's crown:** a thin card of a 3D model seen edge-on (two of the half-cards round a pine's,
-  a spruce's or an oak's axis on every tree) is no longer drawn as a faint line of squeezed texels; any model's
-  faces seen nearly edge-on are left out (a closed shape loses nothing: its faces behind fill in).
-- **Trees sway in the wind:** a prop's new field *Sways in the wind* (`wind`, world pixels its top moves; 0 = still)
-  moves a 3D model gently to and fro, more the higher a point, its foot still, neighbours out of step, the shadow
-  along; a stump's own model, and everything on a map lit *Indoors*, stays still. The example's and the starter
-  library's model oaks, pines and spruces (3, the young and small ones 2.5), the starter's snowy pines and reeds (2)
-  sway; the birches, willows and the herb bush (pictures) don't.
-- **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` as the painting itself on a crossed star of half-cards with a real trunk, brightened and warmed to the painting's own colours (64 triangles each, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
-
-### Interiors
-- **Four walls, low where they would hide the room** (the user's choice: walls always low, windows vanish, a 6 px
-  stub): a building's inside is a map lit **Indoors** (a new *Lighting* mode). Its walls make rooms (found when the
-  map is entered, again when its walls change); the near walls of a room (south, east, and inner walls with a room
-  behind them) are always drawn as a low course, what hangs on them isn't drawn, the far walls stand whole. The
-  editor's map view draws them the same; *Layers › Walls whole* stands them up to build them (`mapopt walls on`,
-  `walls=` in the map view's status).
-- **Inner walls stand whole while the hero is in another room:** an inner wall (a room on both sides) is low only
-  while the hero is in the room behind it, or where it would cover the floor of the hero's room or something the
-  pointer can use; the rooms beside the hero's read as rooms, with their windows and torches. It changes at once as
-  the hero steps through a door. A click on the face of a wall standing whole lands on the floor at its foot, not
-  in the room hidden behind it.
-- **Light inside:** no sun; a dim fill of 16 % where nothing lights (the corners dark); daylight through the
-  windows by the hour (a prop's new *Lets in light*, `PropDef.window`): the room's fill, a band of sky light and a
-  patch of sunlight shaped like the window that moves with the hour, warm at dusk, dimmed by rain, nothing but a
-  hint of moon at night; lamps and fires as anywhere. With *Shadows* on the nearest one or
-  two lamps or sunlit windows cast shadows (in halves of the sun's shadow map, which is free inside: two extra
-  shadow views at most, each a quarter of the sun's map). No rain falls inside; it is heard, softer.
-- **Doors as 3D models** that turn to fit a wall running either way (*Door*, *Front Door*: a frame filling the
-  wall's thickness and height, a leaf that swings open; `scripts/art/props/doors.py`), opened, closed and locked
-  as before; characters on their way open them. A locked door's padlock sits on its leaf at about the handle's
-  height, shut or open, whichever way the door is turned (it hung in the air beside the door).
-- **A house is left by its door:** a portal *left by its door* (`by_door`) doesn't move who walks onto it; using
-  the door standing in it (E in front, a right-click) does. The way-out door stands whole in its low wall.
-  Characters on their schedules still go out and in there.
-- **Content:** every interior of the example (tavern, its upper floor, smithy, shop, bakery, apothecary, chapel,
-  mill, farmhouse, house, stone house, Mira's home, Finn's and the crier's cottages) closed with four walls,
-  windows as the house shows outside, a lamp where a room had too little light, its floor running to its walls,
-  a front door to leave by, lit *Indoors*; the chapel one building with a door between its two rooms. The starter
-  library's room structures (`room_*`) the same; the windows let in light.
-- **Rooms, doors and levels in the example:** its houses divided into rooms by thin walls with doors between them
-  (bedrooms, a kitchen and a store behind the shop of the bakery, the apothecary, the smithy and the tavern, back
-  rooms in Finn's cottage and Tilda's shop), each lit by its own windows or candles, the people's days walked
-  through them (stops and a few candles and chairs moved so every stop can be reached); floors after their owners
-  (carpet in the elder's bedroom, stone in the old stone house, planks in Finn's cottage, flagstones in the
-  farmhouse). New maps: the Copper Kettle's **cellar** (a stair behind the bar; kegs, barrels, a store room locked
-  with Greta's keys) and the farmhouse's, lamp-lit, without windows; a third floor of the wizard's tower
-  (*Aurelian's Study*); the *Grey Heron*'s cabin below deck, down a hatch on its deck at Brindle Cove. The towers'
-  floors are lit *Indoors* now (by their candles).
-- **The Build tool builds rooms and levels:** *Walls* can put a door into the middle of the wall just dragged
-  (*Door in the middle*); *Room* with all four sides a door into its south wall and windows on its outer walls;
-  the new **Level** mode makes the level above or below as a map of its own (as big as the rooms, the same wall and
-  floor) joined by a stair and a pair of portals. Commands `map.walls … door DOOR`, `map.room … all door DOOR window
-  WINDOW`, `map.level X Y up|down [NAME]`; script words `mapbuild walls door=…`, `mapbuild room … door=… window=…`,
-  `mapbuild level up|down [NAME]`.
-- **The interiors check** (Problems, on maps lit *Indoors*): a room with no way out, a door that leads nowhere, a map
-  with nothing that gives light, a window on an inner wall (*Take it away*), a stair or portal to another indoor map
-  with no way back (*Add the way back*).
-- **Editor:** a map lit *Indoors* has no *Darkness* field in its settings (it isn't used there; its value stays
-  in the file for when the map is lit another way again).
-- `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);
-  `light=Indoors`.
-- **Round rooms take daylight:** a round room's ring of wall closes a room (its doorways counted closed), and its
-  windows let in the day like a window prop (the wizard's tower's floors were lit by their candles alone: they had
-  no room, so their windows lit nothing). The interiors check counts a round room's doorway as a way out.
-- **Through doors on a click:** a click's route goes through closed doors that aren't locked, opening each as the
-  hero reaches it (it stopped in front of the wall: in the crier's cottage a right-click on Oswin in his bed walked
-  to the tile beyond the bedroom's wall and gave up). A route to someone or something ends on its side of a wall.
-- **Clicks beside tall things land on the floor:** a prop is found under the pointer where its picture stands over
-  its footprint, not anywhere in the rectangle round its picture (the floor beside the *Grey Heron* cabin's stair
-  marked the stair).
-- **The chapel's sacristy:** its east wing divided, the sacristy behind a new door beside the altar (the vestments
-  chest, a shelf, candles), Brother Ansel's room south of it with his bed, table and chair (his night stop moved
-  with the bed).
-- **Floor plans in the starter library:** thirteen furnished insides as structures (*Floor plans*: cottage, town
-  house, farmhouse, shop, apothecary, smithy, bakery, tavern, inn floor, chapel, tower room, warehouse,
-  manor), taken from the example's interiors (people, names, locks and chests' contents left out); the warehouse
-  and the manor built new. Library content.
-- **Water:** `water=` and the reflections' pass only when water is in the picture (it was when water was near
-  but off screen).
-- **Doorways and curtains:** a door prop whose first state is `open` is a doorway (an opening that bounds a room, E
-  passes it by); a door prop that blocks nothing when shut and has an `open` state is a curtain, pushed open by
-  whoever walks into it (the player too) and falling shut once they are through. The starter library's *Doorway*
-  and *Curtain* (models by `scripts/art/props/doors.py`). Engine and library content.
-- **The dock tavern divided:** the Drowned Anchor's store room behind a curtain at the bar's end, Hask's own room
-  behind a door with his bed and chest; Hask fetches from the store at 14:00, sleeps there from 23:30 and stands at
-  the bar's west end by day so the way to the curtain stays free.
-- **Cellars closed by walls:** the tavern's and the farmhouse's cellars ended at the map's edge; a stone wall closes
-  their south side.
-- **The floor before a wall on the map's edge is walkable:** a thin wall along the map's foot or along solid ground
-  no longer takes the floor tile before it from route planning (the last row of a house whose south wall runs along
-  the map's edge was out of reach of a click). Inner walls still take a tile row (planning goes by tiles).
-- **Someone in bed is reached from beside the bed:** a right-click on a sleeper or someone seated talks to them from
-  any tile beside the furniture (in the crier's cottage, from beside the bed's head, *Can't get there* before: the
-  route looked for a tile beside the sleeper's feet only).
-- **A round room's far wall evenly lit by day:** the fill of daylight reaches three tiles beyond a room's floor, so
-  the top of a round room's far wall (the wizard's tower in an empty project) is no longer half dark.
-- **More floor plans:** a second plan of each kind (`plan_*_b`: a cottage with a bed behind a curtain, a tavern
-  with its kitchen through a doorway, an inn floor with a corridor and four guest rooms, the tower's upper floor…)
-  and two windowless cellars (`plan_cellar`, `plan_cellar_b`). Library content.
-- **Breaking:** interiors look different: a map lit *Indoors* draws its near walls low and is lit by its windows
-  and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
-  *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
-  copies keep their pictures).
-- **Light in the taverns' middle:** *Candles on a table* and *Three candles on a table* (new in the starter
-  library): the figure kit's candles at a table's height, their flames glowing, each with a candle's flickering
-  light (4.5 tiles). The example's tavern has them on its four tables and the harbour tavern on its three; the
-  walk between the tables was the darkest part of both rooms (at 20:00 its mean brightness in a screenshot went
-  from about 15 to 39 of 255 in the tavern, 22 to 67 in the harbour tavern). The smithy's middle (13 to 30) has a
-  candle stand between the grindstone and the tool rack and two more wall torches on its north wall, by the anvil
-  and beside the window. The tavern's upper floor, the chapel and the houses were looked at and left as they were.
-  Built by `scripts/art/props/table_candles.py`. Library content.
-
-### A port town
-- **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled
-  port town of 112 x 76 tiles after the study's plan A. City walls with towers and a wall walk (stairs lead up to it
-  from inside the town; the watch walks it), the **West Gate** where the coast road comes in and the barred
-  **Hill Gate** in the north wall; the **Long Quay** along the south with the ship *Grey Heron* moored beside it
-  (a gangplank up to its deck), two piers, a mole with a lighthouse; a canal with five bridges from the harbour basin
-  into the town, a market with a fountain and stalls, a temple, an inn, a guild hall, a villa quarter,
-  warehouses, a chandlery, a shipwright, the harbour office, fishers' shacks. Things that were on the old map keep
-  their uids (moved), the brook route still lands at the quay and the coast road at the West Gate.
-- **The Drowned Anchor**, a rough dock tavern by the quay, its taproom a map of its own (`dock_tavern`, lit
-  *Indoors*, four stone walls, a counter, a hearth, kegs and tables) with Hask behind the counter (ale for 3 cp,
-  the harbour's rumours).
-- **People with days of their own:** Captain Isolde Varr on her deck, dock workers carrying cargo by day and
-  drinking at the Drowned Anchor in the evening, a sailor scrubbing the deck, a fisher on the pier, the harbour master
-  with his ledger, a market trader, the watch on the wall walks, guards at both gates, townsfolk, a child, a cat.
-- **The passage sold by the captain** (`scripts/harbour.rhai`): she names the fare (`passage_fare`), refuses whoever
-  can't pay it, sets the sail and casts off (`travel_by`); the voyage fades out at the quay and in at Gull Isle.
-- **New library pieces** (made in Blender by `scripts/art/props/ship_kit.py` and `town_wall_kit.py`): *Ship's hull*,
-  *Ship's mast* (states *furled* / *set*), *Gangplank*, *Town wall* (both faces), *Wall tower*, *Gatehouse*, *Wall
-  stair*; the town's buildings as building props (six town houses, warehouse, harbour office, chandlery, dock tavern,
-  shipwright, temple, inn, guild hall, villa, fisher's shack, lighthouse); the characters *Sea captain*, *Dock
-  worker* (two), *Sailor*, *Tavern keeper*. Library content.
-- **Passage sold by a person** (engine): the script functions `travel_by(world, place, vehicle)` (a journey on a
-  named vehicle: its fare is paid, refused when the party can't pay), `passage_fare(world, place)` and
-  `passage_hours(world, place)` (-1 where no passage goes), the action *Open world map*'s new *By* (a vehicle);
-  a journey by ship or boat fades out on casting off and in on arriving (`status`: ` fade=cast_off|arrive`). Script
-  API 0.41.
-
-### The forest's ways out
-- **The wilds to the north-east, the mine in a mountain's foot** (the example's Whisperwood, *Example content*): a
-  track leaves the forest path just east of the bridge and runs north to a fork with a sign (*Old mine, north.
-  The Wilds, east.*); its east branch ends in the forest's own north-east corner, where the way to the Wilds is, its
-  north branch at the foot of a mountain on the north edge with the old mine's mouth set in it, timber, a
-  rail stub, an ore cart and a lantern on a board beside the mouth. The old rock slab with the two cave mouths is gone and grown over. In the
-  Wilds the party arrives on the western edge (the way back is a gap in the border wall) where the arrival camp
-  (signpost, sign, chest) now stands; the old camp in the middle keeps a signpost of its own (*The Wilds, the old
-  camp*, fast travel) and the spawn `camp`, the three rats of the *practice* fight wait away from the arrival.
-  The two fast-travel signposts' places in `main.rhai` follow. Saves: moved things keep their uids.
-- **The goblin camp moved south** (the example's Whisperwood): its archers no longer shoot at whoever walks the
-  forest path east of the bridge or the new track; the camp (the encounter zone `goblin_camp` and the goblin
-  poisoner) now lies eight tiles further south, in the wood between the brook and the wolves' hollow, found by
-  leaving the path southward. Same uids.
-- **New library pieces** (made in Blender by `scripts/art/props/mountain_foot.py`): *Mine mouth in rock*,
-  *Mountain foot (low / middle / high)*, *Rail stub*, *Ore cart*, the scatter set *Mountain foot bits*, and the
-  structure *Mine entrance in a mountain's foot* (the mouth, the foot, rails, cart and the *Wall lantern*; the
-  portal is yours to add). The rock is smooth and natural: jointed blocks with ledges, clefts and small
-  overhangs rising from a scree apron, painted with the *Boulder*'s own stone, moss on its ledges, its base
-  sinking into the forest floor; the mouth is a dark tunnel cut into it behind a crooked timber frame, the rails
-  running out of the dark; the cart is planked and banded with iron. The library's *Brook water* is the lighter, bluer one. Library content.
-
-### Better heads and body types
-- **Better heads:** the kit's people have new heads (a cranium and a jaw from tables, a nose, lips, a chin,
-  brows, cheeks and ears; eyes, brows and mouth drawn on the finished mesh; a dragon's head as one wedge,
-  tusks as lower canines). Hair, beards, hats and helmets were built again against them. Library content:
-  the starter library's and the example's 1,170 kit files were rebuilt (`scripts/art/kit`); the colour
-  features (skin, lips, hair) still find their colours.
-- **Body types:** every playable body (human, elf, tiefling, dwarf, halfling, half-orc, dragonborn, each
-  for both sexes) exists in three more builds, *slim*, *sturdy* and *muscular*, on the same skeleton and
-  height, with an outfit of every style, and the cloak, built for each. The races list them (`bodies_male`
-  / `bodies_female`: average first), so the character creator's *Body* row offers them by the models'
-  names ("Human (muscular)"); the builds carry the skin colours of their race. Library content.
-- **Builds for the cast:** `cast(..., kind=...)` in the kit gives a figure of the cast a build; the
-  example's smith and town guard are muscular, the female guard, the innkeeper, baker and miller sturdy,
-  the elder, priest and wizard slim.
-- **Heads from sculpted references:** the playable races' heads (human, elf, half-elf, dwarf, halfling,
-  gnome, half-orc, tiefling, dragonborn; men and women) are made from Meshy reference busts
-  (`scripts/art/kit/meshyhead.py`): real faces, jaws and necks on the kit's skeleton, in the kit's colours, so
-  skin and hair colours still apply. Each has its own hair styles, beards and headwear built round it
-  (`kit_hair_short_hero`, `kit_hood_tiefling_f`…), and the outfits were built again with their collars round
-  the new necks. Half-elves and gnomes have heads of their own now (the `halfelf` and `gnome` bodies in four
-  builds; they used the elf's and the halfling's). A tiefling's horns are dark brown, darker at the tips, in
-  colours no skin choice changes. Library content: the starter library grows from 396 MB to 454 MB (627 figure files).
-- **The creator's *Body* row is translated** (the body's name in the game's language; the bodies a race
-  offers are collected for translation).
-- **Known:** small flaws listed in ROADMAP.md (*Better heads*) are left for a later pass (the tails came back
-  with *Figures as light meshes* below).
-
-### Figures as light meshes
-- **Real shoulders, better hands, bodies from a reference:** the kit's bodies and every outfit are modelled
-  directly as low-poly meshes (`scripts/art/kit/lowpoly.py`) instead of sculpted voxels smoothed by Blender:
-  a shoulder with a rounded cap, collarbones and an armpit, arms that taper and swell by build, hands with a
-  thumb and four fingers whose fist closes round a held item (the grip line unchanged, so items sit where they
-  did), chest, bust, waist and hips at an anatomy reference's heights for women and men. A body or outfit has
-  about half the triangles it had (an outfit about 8,000 on average, at most 9,900, instead of 16,000). Library content.
-- **Outfits for each playable head:** the outfits are built for each playable race's head and build
-  (`kit_clothes_tiefling_f_medium`…), so collars fit each neck; the races' bodies wear their own.
-- **Tails are back** on tieflings and dragonborn, for both sexes and every build, under every outfit; their
-  cloaks have a slit the tail comes out of.
-- **Cloaks** lie over both shoulders with a collar and a clasp, as wide as the shoulders and a little wider
-  at the hem, to mid-calf (they were a strip down the back).
-- **Gear, hair and headwear as light meshes:** every item model, and the hair, beards and headwear of the
-  kit's own heads, are rounded meshes made from their voxels (round grips and shafts, bevelled blades,
-  guards, pommels and axe and hammer heads, rings as rings, the sickle's blade one curve), at the same size
-  and grip.
-- **Creatures as light meshes:** 51 of the 58 sculpted creature files (wolves, horses, spiders, birds, the
-  dragons, slimes, bears, lions and panthers, sharks, octopuses, elementals, the mimic…) are modelled directly like the
-  bodies (`scripts/art/kit/beasts.py`): bodies swept along their bones, heads with a snout, a lower jaw, ears,
-  horns, eyes and teeth, wings and fins as thin surfaces, paws, hooves and claws. Same skeletons, animations,
-  heights and colour features; 1,000 to 10,600 triangles each instead of 16,000 (280,000 instead of 811,000 for
-  all), 6.2 MB instead of 17.4 MB (the starter library 545 MB to 534 MB, the example 469 MB to 467 MB). A slime's
-  mouth and a drake's belly bands now take the colour feature (a black pudding's mouth is dark, a hydra's
-  bands follow its skin). The centaur, the drider, the earth elemental, the worm, the tiger, the snake and the cobra stay
-  sculpted (their light versions were no better). Library content.
-- **Still smoothed voxels:** the kit's own heads (goblins, the brute, skeletons, giant, fiend, imp, kobold)
-  and seven creatures (above).
-- **Sizes:** the starter library grows from 482 MB to 531 MB and the example from 415 MB to 456 MB (the
-  outfits of each playable head; the item models are larger as meshes, 22 MB instead of 7 MB).
-- **Applying the kit** (`scripts/art/kit/apply.py`) removes the kit's pieces the build no longer makes when
-  nothing names them (the build-named outfits the per-head ones replaced).
-
-### Two weak spots
-- **Pines and reeds are 3D models:** every pine (the big pine, the young pine and the small pine with all their
-  shapes, the snowy pine and the small snowy pine) and the reeds are models built from their paintings by
-  `scripts/art/props/trees.py`: the painting on four upright half-cards round the trunk (from the front the
-  painted outline), tiers of branches cut from it that give the crown depth seen from above, a trunk; a felled
-  pine's stump is a model too. They are lit by the sun from its side and cast their shadows from their shapes;
-  hitboxes, collision, felling, logs and regrowing are unchanged. A model stands on the middle of its hitbox, so
-  a placed pine shows half its hitbox's depth further back than its picture did. 104 to 216 triangles a tree;
-  the forest's scene went from 154,000 to 177,000 triangles at the same frame time. The birches, willows and the
-  other trees and the herb bush stay pictures. Library content (the example's pines the same). Mended since:
-  a thin stick of trunk no longer shows through the needles or above a crown's top (the trunk ends low in the
-  crown in a point). Known: a faint thin line can still show down the middle of a pine or an oak at game size
-  (cards standing edge-on to the view); it needs an engine-side fix (a proposal).
-- **Oaks are 3D models too:** the big oak, the young oak and every shape variant (slim, broad, tall, young,
-  lopsided of both) and the autumn oak, with their stumps, are built from their paintings by
-  `scripts/art/props/trees.py`: the painting on four upright half-cards (from the front the painted outline,
-  trunk and first boughs), a trunk and boughs, and the crown's mass as eighteen clumps of leaves (cards cut
-  from the painted crown, each as bright as the crown on the whole, set round its middle), 226 triangles a tree,
-  the stumps 78 to 118. Hitboxes, collision, felling (three or five axe strokes), logs, apples and regrowing are
-  unchanged; the dead oak, the birches and the willows stay pictures. The study's pale leaf patches and its
-  light-green stripe on the trunk are mended (patches picked from the crown's middling leaves and brought to its
-  brightness, the bark taken from bark colours only). Library content (the example's the same).
-- **The crossbows', spear's and lance's models rebuilt for their grips:** `crossbow`, `crossbow-hand`,
-  `crossbow-heavy`, `lance` and `spear` (the kit's gear script had new grips since the commit before; the files
-  had not been built again) are built from the script, so the hand closes on the grip. Library content (the
-  example's crossbow, heavy crossbow and spear the same).
-- **A long weapon stands on the ground at rest:** a spear, glaive, halberd, lance or pike held upright out of a
-  fight (`rest_spear`, `walk_spear`) no longer hangs with its butt at the knees: the items' *Grip* sits near
-  the middle of the shaft (the spear's 26 to 44.5 of 93, the glaive's and halberd's 29 to 46, the lance's 25
-  to 53, the pike's 36 to 49), so with the fist at the hip the butt rests on the ground. The kit's clips are
-  unchanged. Library content (the example's spear, glaive and halberd the same).
-- **The candle ledge lights at dusk and night:** its model had candles without flames (the painted flames lay at
-  the texture's edge, shown by no triangle); `scripts/art/props/candle_flames.py` puts a small flame mesh over
-  each candle, which glows in its colour, the wax glows faintly warm (`mark_glow.py`'s new `--wax`, kept in its
-  table) and the prop lights its surroundings like the candle stand (a flickering light of radius 2.5). Library
-  content.
-- **The bestiary's ink sketches** draw faces, small creatures larger and patterned hides as forms: the small
-  dark marks of a face (eyes, brows, a mouth, nostrils, darker than both sides of them) get their lines, also
-  near the outline, where a face of a few pixels used to come out blank; the steps of a striped or mottled
-  texture (the troll's, the ogre's, the cow's, a tiger's stripes) no longer draw lines, spots or patches of
-  hatching (a colour line or a mark counts only where the colours round it are smooth and such lines don't
-  crowd; dark colours shade by whole areas); a creature that five times its size leaves small (a bat, an imp,
-  a spider) fills at least about 60 % of the frame, a smaller one still a little less.
-- **A new project has day and night:** its first map, `start`, is made outdoors (*Lighting: Outdoor*) instead of
-  always bright, so the night falls there as in the example (the home screen's new game, `project new` /
-  `project empty`, the agents' `create_project`).
-- **`--lang` takes the engine's own languages:** `rustpg-game --lang ja` on a game that doesn't offer Japanese
-  (the example offers English and German) started in English; now any language built into the engine is
-  taken (the menus, windows and HUD in it, the content as written). An unknown code still falls back.
-- **A dragonborn's ancestry colours the scales only:** the ten *Draconic Ancestry* options named a colour for the
-  *clothing* feature too (a darker tone of the dragon's), so the pick recoloured the clothes and the creator
-  offered no clothes colour for a dragonborn; they name the *skin* only now (the engine's colour matching keeps
-  skin and cloth apart: a skin colour alone leaves the clothes as they are). Library content (the example the
-  same).
-- **Crossbows are held at the middle of the stock:** the light, hand and heavy crossbow were held at the
-  stock's very end (a fist round the butt, the prod hanging at the knee); their *Grip* now sits where a hand
-  holds them, the light one's 12 to 18, the hand crossbow's 6 to 10 and the heavy one's 12 to 22, so the
-  butt shows behind the fist and the prod ahead of it, standing, walking and in a fight. Library content
-  (the example's light and heavy crossbow the same). Rods and wands: only the fishing rod and the Rod of
-  Lordly Might can be held in play, and both sit right in the hand, so their grips stay.
-- **The kit's gear script in step:** `scripts/art/kit/gear.py` builds the crossbows with the grips above (18, 10,
-  22) and the spear, glaive, halberd, lance and pike with theirs (44.5, 46, 46, 53, 49), so a rebuild of the kit
-  keeps them (no rebuild yet: the models are as they were).
-- **More cows on the farm:** three cows graze on the meadow beside the farm's pen (the pen's own cow stays), where
-  the road passes the bridge; they wander as the cow's definition says. Example content.
-- **Hair colours reach the new heads' hair and beards again:** the Meshy heads' 80 hair pieces, 16 beards and 68
-  hats and hoods had no colour features (their Blender-made material names ended in `.001`, so the kit's
-  build found no shade to recolour), so the creator's hair colour and a character's default (the elder's white
-  hair and beard) never showed; they have the `hair` (and the hats' `clothing`) feature as the older pieces
-  do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
-  A test keeps it so (`every_piece_of_hair_takes_the_hair_colour`: every hair, beard and headwear piece that
-  shows the hair's colours has a `hair` feature whose shades are colours of its model).
-- **Fast forward in cut-scenes:** holding Space while a cut-scene plays runs the world eight steps a frame (each
-  an ordinary frame's step, so walks and the camera stay smooth), shows each dialog line whole and goes on after
-  a short moment by itself; a choice still waits for the player, and Space keeps its other meanings outside
-  cut-scenes. The lower black bar says *Hold Space: fast forward* (brighter while held; a line in every
-  built-in language). The example's intro is over in about four seconds with Space held. `status` prints
-  `fast=on|off` beside `cutscene=`. The black bars no longer flicker by a pixel once they are in (they
-  overshot and came back each frame).
-- **A cut-scene no longer waits for characters that never move:** a walk's wait counted the targets of every
-  character on the map, also of one switched off or indoors on its schedule, which never walks and so never
-  arrives: such a stale target held the scene for ever. Only characters that really walk count now (the same
-  rule the frame's movement uses). Play test `cutscene_wait`.
-- **The frame's time by system is honest about the grade:** with `RUSTPG_PERF=1` the world's drawing is sent to
-  the graphics card under a span of its own, `draw_submit`, before the colour grade, whose copy of the screen
-  sent it before and was charged for it (on a software renderer most of a frame: the house on lavapipe showed
-  `draw_grade` at 11.5 ms, now `draw_grade` 0.7 ms and `draw_submit` 11 to 15 ms). Without the report nothing
-  changes in a frame.
-- **The cow without its dark and blue specks:** 40 vertices of the cow's model (legs, belly, face) had a normal
-  of length zero, which the card lights as nothing: black or blue specks and a black triangle under the eye in
-  the game and the bestiary's sketch. They have the normal of the faces round them now. The texture's space
-  between its UV islands was opaque black, which the model's mipmaps blended into the islands' edges as dark
-  seams at a distance; it holds the islands' own colours now (dilated, the islands themselves unchanged). The
-  ogre's texture had the same black between its islands and is mended the same way; the troll's was already
-  filled. The cow's light patches are painted in its texture and stay. Library content (the example the same).
-
-### The first frame
-- **No hitch after loading or a map change:** what only the first frame of a game or of a map used to make is made
-  before it. The 3D scene's pipelines are made on two threads from the game's first moment (a cold driver cache
-  took 300 to 600 ms for the terrain's alone),
-  the ground's atlas of the first map's materials beside the loading of the pictures and models, the ground in view,
-  its water and the models of the props round the view while the map is entered, and the game's first frame is drawn
-  once behind the loading and thrown away. A map change does the same during its fade-out: the next map's atlas, its
-  models (loaded first of everything, then posed and their textures made on a thread, sent to the card a few
-  milliseconds a frame) and its water; the screen stays black up to a second longer when that isn't done when the
-  fade is (a debug build reads the village in about 0.3 s; nothing else runs in that black: no key opens a window,
-  no time passes). Measured in a debug build with a cold driver cache, three
-  runs each: the first frame on the village took 1,042 to 1,104 ms and takes 6, on the forest 1,002 to 1,068 and 3
-  to 5, in the tavern 674 to 690 and 3 to 4; the start to the first frame 2.9 to 3.7 s and 2.3 s on the village;
-  the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to
-  the tavern 96 to 105 and 3 to 6, into the village again 324 to 345 and 46 to 47. `[perf]` says `load step=draw_ahead`, `map step=arrival_ready` (or
-  `arrival_unready`) and `map step=prepare`.
-- **Smooth after a map change into the village or the forest:** the figures' recoloured textures (and those of
-  the tools in their hands) are made on a thread during the fade-out, the live poses keep to a few milliseconds a
-  frame while the screen is black, the models the left maps used are let go of a frame later and their memory
-  given back beside the frame. Measured in a debug build, three runs each: the worst frame of the first second on
-  the village after a map change took 29 to 75 ms and takes 9 to 12, on the forest 41 to 59 and 16 to 23; the
-  arrival is ready 0.31 to 0.41 s after the fade began instead of 0.46 to 0.77 (the fade is 0.25 s).
-- **A sign on a long map change:** when the screen stays black more than half a second after the fade-out, the
-  name of the map being entered (translated) and three dots lit in turn fade in over the black, and fade out with
-  it. The settings' *Look & feel* page turns it off or sets the time (*Sign on a long map change*). In the debug
-  runs above the black is shorter, so it showed in none of them. `status` says `loading_sign=`;
-  `RUSTPG_ARRIVAL_HOLD=SECONDS` holds every map change's black that long (scripted runs).
-- **The HUD goes with a map change's black:** the portrait, the clock and date, the action bar, the buttons and the
-  minimap fade out with the screen and come back with the next map's fade-in; the black (with its sign) shows
-  nothing else, and the minimap never the map being left. Fades a script makes over the screen, cut-scenes and
-  `hide_ui()` are as before.
-- `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
-  editor config.
-- **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or
-  an abort (8 of 30 debug runs that quit three seconds after starting on the forest, with a cold driver cache): the
-  graphics device was still alive when the process ended and the driver's own threads, still compiling the 3D
-  scene's shaders, ran into its exit. The game, the editor and its agent server without a window now give up every
-  texture and the device before they end, and wait for the card (`gfx::close`): 0 of those 30 runs crash now, nor
-  any of 300 quits each on the title screen, on a map and in the middle of a map change.
-
-### Desktop only
-- **The web game is gone** (the user's decision of 2026-12-10): R(ust)PG makes games for Linux, Windows and macOS.
-  The browser held the engine back (WebGL2's limits on the 3D scene, no threads, sounds decoded one by one before the
-  title, a slow software path) and few games were played there. Gone with it: the Publishing page's *Web* export
-  (`publish web`), the web runner (`rustpg-game.wasm` and its page), `cargo xtask-web`, the `export_web` example,
-  the game's loading screen and `?autoplay=` / `localStorage` of the browser, and CI's web checks. Games for
-  itch.io are uploaded as the desktop downloads. The workspace has 20 crates fewer in `Cargo.lock`.
-- **The browser's limits lifted where it pays:** the game and the editor ask the graphics card for what every
-  Vulkan, Metal and DirectX 12 driver offers instead of WebGL 2's least (storage buffers among it), and the
-  figures' bones reach the card in a storage buffer instead of a texture. Nothing looks different and frame times
-  stayed the same; a card that lacks something is refused with a sentence that names it, and `RUSTPG_GFX_INFO=1`
-  prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) is as fine as
-  the small maps' (*Water*, above).
-
-### In three dimensions
-- **The world is drawn in three dimensions:** the game and the editor's map view draw
-  the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the
-  characters' figures skinned live, props drawn as pictures upright where they stand, the ground
-  with what lies on it as one surface. The editor's pictures of figures (thumbnails, the Library
-  tab, the character, model and item workshops, `model_sheet`), the busts of exported credits and
-  the bestiary's sketches and the item icons rendered from models are drawn the same way. It is
-  the only way the engine draws.
-- **Props that cast no shadow** (*Shadow* off in the definition's *Shape*, `PropDef::shadow`: the example's doors in
-  their walls, the windows' glow, a torch, the wares on the stalls) cast none from the sun either
-  and get no soft patch where they stand; their meshes, blocks and pictures are left out of the
-  shadow map.
-- **The first frame on a map with buildings is quicker:** the buildings' textures (bled, with their
-  mipmap levels) are made side by side while the game loads instead of in the first frame that shows
-  them, which only uploads them: the first frame on the village square took 249 to 259 ms and takes
-  about 160 (release; on a busier machine 332 to 338 against 210 to 211; loading the buildings takes
-  about 35 to 50 ms longer, side by side).
-- **Props on the ground drawn from their models:** a prop with a 3D model placed in a map's *Flat*
-  layer (*On the ground*), or one that *lies flat on the ground*, is drawn from its model lying on
-  the ground under everyone: laid on its thinnest side (an upright door on its back), pressed flat
-  and lit as the ground; it casts no shadow. Before, the *Flat* layer showed pictures only and such
-  a prop showed nothing. Props drawn as pictures are drawn as before.
-- **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
-  everything (drawn again only when something moved or the sun stepped); by night the moon's faint
-  one, with the night's light as today; lamps light the faces turned to them; something faded over
-  the hero casts as faintly as it is drawn; a faint patch under what stands grounds it beside the
-  sun's shadow, at full strength without the sun's shadows. At noon the sun stands 50° high in the
-  south, its shadows beside things as dark as today's.
-- **See-through cover by what is drawn:** a prop or tree turns see-through only where its model or
-  its picture really is in front of the hero, a companion or a foe: a heap of sacks beside the
-  hero, a fence's rails beside him or a picture's clear margin no longer fade. A body falling or lying (a `die` clip, a corpse, someone in
-  a bed) is asked as its pose was drawn, not as tall as someone standing: a street lamp beside a
-  fallen bat no longer fades.
-- **Parts that glow:** a model's glTF emissive colour (`emissiveTexture` times `emissiveFactor`, an
-  `emissiveFactor` alone, `KHR_materials_emissive_strength`) is added after the scene's light, in
-  the game and the editor's views and pictures: a lamp's glass, flames or a crystal
-  keep their colour at night and in shade (no halo, no light of its own; a map's darkness still
-  dims them a little). Import keeps the emissive texture; `model_info` says whether a model glows.
-  Models without one draw as before.
-- **The lit props glow** (the example and the starter library): the lamps' glass, the flames of the
-  brazier, the candelabrum, the dungeon and wall torches, the campfire, the bread oven, the forge, the
-  hearth and the fireplace, the wall lantern's panes and the candle ledge's candles, the crystals, the
-  glowing mushrooms, the moonpetal's petals and the glowing shrine's stones, marked as emissive (factor
-  0.6) from what their textures already painted glowing (`scripts/art/props/mark_glow.py`, which
-  `painted.py` now runs on its own lamps and fires); the states that are out or off don't glow.
-- **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
-  renderers, where they cost much).
-- **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
-- **Squashed shapes keep their light:** a figure whose bones are scaled unevenly (the blob
-  template's Die squashing an ooze into a puddle) turns its normals as its surface turns (the
-  inverse transpose of the skin's matrix, in the figures' shader); it went nearly black.
-- **Nothing of a figure sinks under the ground:** a pose whose lowest point is below its feet
-  (the flyer template's Die ends there) is lifted onto the ground; the giant bat's corpse was
-  hidden under it, where its picture had been drawn over the ground.
-- **The picture props become 3D models** (the example and the starter library, each keeping its id,
-  hitbox, states, events and translations; nothing placed moved): barrels, pots, the keg, street
-  lamps, candelabra, braziers, the signpost and the shop signs, the lever, the ropes, tombstones and
-  grave crosses, the blue door and the dungeon torch, made from their old pictures by
-  `scripts/art/props/painted.py` (simple shapes painted with the picture as the view saw it, a few
-  hundred triangles each); each state that looked different has a model of its own (a lit and an
-  out brazier, a broken pot). Their icons are rendered from the models; the old pictures are gone.
-  The wooden, arched and dungeon doors and the cave entrance stay pictures: the maps lay them flat
-  on the floor where an exit is, and a flat decoration is drawn from a picture.
-- **Rocks and crystals are 3D models** (the example and the starter library): the boulder, the small
-  and the cave rock, both stalagmites and the purple and the blue crystal, generated from their
-  painted pictures (image to 3D) and fitted to them: as large in the world as the pictures were,
-  their icons rendered from the models.
-- **The farm, village, cave and mine props are 3D models** the same way: the haystack, the sacks,
-  the flour sacks, the treasure pile, the big cactus, the cat basket, the scarecrow, the toadstools
-  and the glowing mushrooms, the bread oven and the forge (lit and out), the beehive, the campfire
-  (out and lit), the mushroom patch (and picked) and the five ore veins (and mined out). The bones
-  stay a picture: the maps lay them flat.
-- **The herbs and bushes are 3D models** too: the berry bush, the feverleaf, the bitterroot and the
-  moonpetal, each picked one a model of its own (the bitterroot's dug hole). Trees and the herb
-  bush stay pictures (as models they came out sparser than their pictures).
-- **The starter library's snow, desert, swamp and ruin props are 3D models** the same way (library
-  only; its structures *Frozen pond*, *Snowy grove*, *Oasis*, *Desert ruin*, *Swamp pool*,
-  *Collapsed hall* and the *Shrine room* show them): the snowy rock, the ice block, the snowman, the
-  frozen bush, the small and the round cactus, the desert rock, the sandstone and the broken pillar,
-  the swamp stump and log, the bog mushrooms, the rubble, the skull pile, the wall lantern, the
-  candle ledge and the purple arched door. The tumbleweed and the reeds stay pictures (finer as
-  pictures), as do the animal skull, the dune grass, the snow drift and the lily pads (they lie flat).
-- **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
-  it turns figures and props; it stood still as its icon.
-
-### Game
+#### Game
 - **The travel screen during a paid passage** no longer says `closed="The fare..."` in `status`: on the way it
   shows the journey's route and hours, its fare already paid.
 - **Model textures repeat where the model asks for it:** a glTF texture whose sampler says *repeat* (or
@@ -920,93 +217,7 @@ own, both are released as 0.40.0.
 - **`--help`, `-h` and `--version`** print the usage or the version and end, for the game and the editor
   (the editor started a window with them; the game read `-h` alone).
 
-### Editor
-- **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
-  (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
-  *Always bright* ones.
-- **Pictures of big props show all of them:** the camera that takes a model's picture stands back as far as the
-  model reaches and sees as deep, and a model that never moves is framed whole. The ship's hull and mast, the
-  gatehouse, the town walls and their stairs, the stairs up and the bridge spans were cut by the camera's far
-  plane or the picture's frame; of the example's 240 prop pictures made again 218 are the same to the byte;
-  besides the big ones, a few small ones gain a transparent row at the bottom and the doors differ by 6 pixels.
-- **A model is mended when it is imported:** normals of zero length are made again from the faces around
-  them, and a texture's padding (the parts no triangle uses, transparent or a colour of its own that a
-  smaller picture blends in at the islands' edges) is filled with its islands' colours. *Check the model*
-  says what an import would mend (`model_check` too).
-- **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are
-  water, rock or something solid (paint them *Walkable* with the Collision tool).
-- **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
-  size the game measures) holds the whole model however wide and flat: a heap of treasure, a cold
-  campfire, a picked mushroom patch or a lit oven were cut off at the sides, in cells made for
-  figures (1.1 times as wide as tall). Render them again with *Render its pictures*
-  (`assets.render_prop`). Figures' contact sheets are as before. The example's and the starter
-  library's prop pictures are rendered again so: 18 came out wider or taller (the treasure, the
-  campfire, the mushroom patch, the boat, the broken cart, the soil plot, the trough, the tent…),
-  most others a few pixels smaller (their frames fit what the model draws).
-- **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
-  did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
-  `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.
-- **Pictures in the map Inspector's pickers:** a placed thing's pickers (a lock's key, a character's
-  own model…) show the asset library's assets with their pictures in *From library…*, as a
-  definition's form does, figures included (they listed names only).
-- **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
-  Console's `status` and other lines) are read with the game's screen, no longer the window's (it
-  said `interface=auto:0.50:32x32`).
-- **Script times in the Console:** `times [N]` in the developer console (F4, and the Play tab's
-  *Console*) lists the script calls timed since the count began and the `N` functions that took the
-  most time (calls, total, longest call); `times clear` counts again.
-- **A quest step done with an item in the quest designer:** under the steps, *Step N is done when
-  the player has* a number of an item and *Set* (the script's `quest has N ITEM [COUNT]`), one step
-  of the history; before, only the form's conditions did it.
-- **Scripts move a panel's divider by its name:** the editor script's `panel NAME SHARE` gives the
-  group holding a tab (`project`, `problems`, `overview`…) a share of its split, whatever the window's
-  size or the layout before; the manual's shot scripts use it instead of dragging a divider by its
-  pixels (`head.txt`, `nodes.txt`), and the map screen's picture shows its legend.
-- **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
-  map Inspector with a placed container's fields (its *Open state*) and a world map's route no
-  longer scroll sideways.
-- **Library assets bring their translations:** an asset taken from the library (the Library tab,
-  dragged onto a map, a pack, the agents' `library_add`, a project's update) adds its texts'
-  translations into the language files the project has, never over a translation the project has;
-  *Send to library* (`library_send`) and *Share…* carry them from every language file of the
-  project, and packs hold them in their manifest (an optional part: the pack format is the same, an
-  older editor skips it). The starter library's update compares them too and keeps a translation
-  you changed as your edit. A translated game made from library assets no longer lists their texts
-  as untranslated. A language added later (*Add* on the Languages page, *Update from the game*, the
-  agents' `translation_template`) fills the empty translations of the assets the project took from
-  the library with the library's.
-- **Classes are translated:** a class's name, description, subclass title, subclasses and features
-  are among the texts a language file collects (*Update from the game* adds them).
-- **The Build tool builds round:** the *Room* mode has a **Round** switch (a round room: the floor
-  painted in the ellipse inside the dragged rectangle, a ring of the wall's look on it, a doorway to
-  the south, no roof), the *House* mode a **Round** switch and a *Roof* of *Cone* (the default),
-  *Dome* or *Flat* (a tower: a door to the south, windows about every 80 px of the wall, no
-  chimneys, never a wing); the *Doors* mode puts a door or window into a round house or room by the
-  angle clicked (a room's door is a doorway, its windows go inside). Commands `map.house X Y W H
-  LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`, editor
-  script `mapbuild room WALL FLOOR round`, `mapbuild house LOOK N round [cone|dome|flat]` and
-  `prop add door|window [ANGLE]`. A prop's workshop drags the openings round the ring, has an apex
-  handle for a cone or dome roof and draws a round building's outline as its ellipse.
-- **A round room's doorway lets the hero through:** the Build tool's (and `map.room … round`'s) round
-  room floors the tiles at its doorway and the one in front of it, which the ellipse left bare (on a
-  map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
-  is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
-  a tile caught on its posts).
-- **Agents read every decoration of a big map:** `get_map` lists the decorations 200 a call
-  (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
-  more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
-  ground: false`) it reads a region or a whole map of any size.
-- **Agents rename and delete files:** `rename_file` renames or moves a file of the asset folders,
-  the definitions and settings that name it following, and `delete_file` deletes one (a copy kept in
-  `editor/backup/`); both refuse while a script names the file (and `delete_file` while anything
-  does) unless forced, and each is one step of *Undo*.
-- **`kit_build` waits for the whole build:** the figure kit's build runs beside the editor (the window
-  and other calls go on) with a limit of its own, an hour (`RUSTPG_KIT_TIMEOUT` seconds), and its
-  files are taken into the project when it ends; the editor's agents page shows the call going on.
-  It ran on the editor's main thread, so a build of more than a few figures froze the editor and the
-  agent got *did not answer within 120 s*.
-
-### People at work
+#### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's
   stroke lands: the clip row's *Hit* marks it (the share of the clip; without it the clip's start), and the
@@ -1029,7 +240,7 @@ own, both are released as 0.40.0.
   (30 before) and their and the benches' spots are over their seats. Library and example content.
 - **The wilds' sign** reads as a sign in the world, in German too.
 
-### Example
+#### Example
 - **The people again after the new figures (content only):** every character's day was followed again with the rebuilt
   figures (125 stops, a picture each: hammer on the anvil, hoe in the soil, hands at the dough, broom on the floor, sitters,
   sleepers). What was wrong: the dock workers' carrying stops played the carry clip with nothing in their arms, and Wat stood in
@@ -1144,7 +355,7 @@ own, both are released as 0.40.0.
 - **The forge's fire only glows:** its glow is marked by a stricter rule (`mark_glow.py`'s `MARKED`),
   so no orange specks on its stones light up; also in the starter library.
 
-### Starter library
+#### Starter library
 - **The smith's hammer has an icon in the new style:** rendered from its model onto the gear icons' sheet like the
   others (`scripts/art/kit/icons.py`), instead of the old pixel icon; the example the same.
 - **Beds:** the sleeper lies 8 px nearer the foot of the `bed` and `inn_bed`, so the head is on the pillow.
@@ -1201,7 +412,721 @@ own, both are released as 0.40.0.
   frozen bush stays as it is: its model reads better than its old picture.
 - **The candle ledge's flames glow, not its wax:** its glow is marked from the flames only.
 
-### The engine is renamed R(ust)PG
+### Figures
+
+#### The nine playable races from base meshes
+- **Humans, dwarves, elves, half-elves, halflings, gnomes, half-orcs, tieflings and dragonborn are new**, man and woman
+  each (18 bodies), from the user's own base meshes (painted, rigged, twenty clips of their own): they replace the kit's
+  bodies and heads in the starter library and the example, in every build, and the people of the cast stand on them (the
+  52 people of the cast on the humans: villagers, guards, the smith, farmers, priests, bandits, vampires and devas; the dwarf trader, the elves
+  and the elven herbalist; the lizardfolk, sahuagin and merrow and the half-dragon veteran on the dragonborn; the satyr, the
+  bearded and chain devils, the succubus, the erinyes and the marilith on the tieflings). Half-orc and dragonborn men stand
+  1.9 m, their women 1.8, tieflings 1.7; half-elves are as tall as humans. Every outfit (the dress for women), a cloak and
+  hood, hair styles, beards and headwear are made for each body and head, sized to the race's head. Each race has the humans'
+  animation names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the
+  rest. Skin tones tint the painted skin through a mask (greens for half-orcs, reds for tieflings, a dragonborn's colour from
+  its ancestry as before); builds are bone scales of one body; hands close into fists round what they hold.
+- **Rules of each race's pieces:** pointed ears stay clear of hair and headwear (on elves, half-elves, halflings and gnomes
+  the helmet is a dome round the whole head, so the ears are under it, as under the hood); a tiefling's **horns** come through
+  hair, hoods and helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any
+  beard and its helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the
+  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard. The meshes have no tails, so the new
+  tieflings and dragonborn have none. The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their
+  figures, now named *Orc*.
+- **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
+  belt, sleeves and trousers are roomy, hems flare, cuffs, collars and round necklines have an edge; folds and the shade under
+  belts and in armpits are painted into the cloth. Aprons, the tabard (joined over the shoulders) and the cloak have thickness
+  and curve round the body. An outfit is 4.5 to 7.5 thousand triangles (was 10 to 24 thousand). Armour has its own forms
+  (pauldrons, a cuirass line, faulds; the plate itself is the next section).
+- **The cloak and the long skirts swing:** the cloak is a yoke lying on the shoulders, closed at the throat by a gold brooch
+  and open below it, and falls loosely and straight to just above the ground (on the short races above the ankles), clear of
+  plate and pauldrons and with no tunic showing through; from behind it is narrow at the neck and its nape lies flat without
+  creases; its sides fall behind the arms (an arm no longer shows through its front edge); the hood is one piece with it,
+  coming up out of its neckline round the head (the ears inside it) with no gap at the nape, in the cloak's own colour (a
+  colour of its own, `cloak`, not the clothing's). The cloak hangs on five chains of four sway bones and trails, swings and
+  settles with the figure, kept out of the arms, legs and back; a sway chain hanging from inside a collider (the cloak's edge
+  by the arm) keeps out of the part of it beyond its fastening instead of ignoring it. The robe's and the dress's skirts hang
+  from the hips on eight chains round the legs, one tube the legs walk inside, lying on a sitter's lap, the knees drawn
+  together, and falling from the knees (the weights are fitted to the sitting clips and the walk); aprons' and the tabard's
+  panels lie on the lap too. The legs under skirts are painted in the dark cloth colour. The cloak is fitted round the
+  tabard too and settles on it (its back panel comes through the cloak less; patches of it still show on the half-orcs). Every
+  race's cloak, robe and dress swing, their chains and colliders made on each body.
+- **Hair and beards are real bodies of hair, and they hang and swing:** thick locks over the head and a fringe, long hair a
+  mass of locks with uneven ends, the ponytail a tube of locks with a tie, a long beard a body of hair over the chest (a
+  dwarf's down to the belt), short beards thick round the jaw. The hairline runs down in front of the ear to where it joins
+  the head, over its root and on behind it to the nape; the ear itself stays free (found on each head's mesh), long hair falls
+  behind it, and pointed ears come out of the hair only from their root. A beard covers the cheeks, the jawline, the chin and
+  the upper lip and hangs down and a little forward from the jaw, stopping at the jaw's angle: the neck, and the side of it
+  under the ear, stays bare. A long beard is wide at the jaw and tapers to a soft tip, a finer mesh (thirty rings down it,
+  forty-five round) on five chains of six bones each. Long beards, long hair and the ponytail hang on sway chains (a long
+  beard on three chains from the jaw in the first fitting, long hair on five from the back of the head, the ponytail on one),
+  fall with gravity, lie on the chest and the back (kept out of the chest, neck, shoulders and back), swing a little when the
+  head turns or the figure walks and settle when it stops; stiffer than cloth, so they keep their shape. Short hair and short
+  beards stay on the head. Long hair and the ponytail lie over the outfits' backs on every race, built clear of the plate's
+  backplate and gorget, the mail's and the leather's collars and the robe's, and over the widest back. (The playable races'
+  hair, beards and helmet are now the Meshy-made pieces of *Hair, beards and the helmet made with Meshy* below; the bun,
+  mohawk, men's ponytail, the hood and the hats are still made this way.)
+- **Small folk hold smaller things** (halflings and gnomes 0.72, dwarves 0.85 of a human's sword, bow or lantern).
+- **Every body sleeps in the bed** with a `sleep` clip of its own (the lie-down's end, on the mattress), its head on the
+  pillow. **Miners stand at the rock:** the ore veins (copper, iron, silver, gem, coal) have a work spot in front of them, as
+  the anvil has.
+- **Felling, mining, sitting:** felling a tree plays the sword's slash and mining the hammer's swing, each with the stroke mark
+  found in the clip; mining aims at the rock face (the hammer's swing is turned upright through the blow, so the pick lands in
+  front at the waist's height instead of in the ground: the clip `Aimed_Heavy_Hammer_Swing` of each body); sitting plays the
+  upright sit of the meshes' own set.
+- The figure kit builds them (`scripts/art/kit`: `meshfigures.py` over `bodies.py`, `garments.py`, `headpieces.py`, the files'
+  preparation in `meshprep.py`: welding, the armature's scale, hand and toe ends, a lighter head, skin at the neckline, ears);
+  the next race is a table entry and its two files (the kit's README says what they must hold).
+- **Breaking:** the kit's files of these races are gone from the starter library and the example: the human files
+  (`hero.glb`, `heroine.glb`, `kit_<outfit>_hero_<build>`, `kit_hair_<style>_hero`, the beards and headwear round those heads:
+  110 files), those of the dwarves, elves, gnomes, half-elves and halflings (`dwarf.glb`, `elf.glb`, `gnome.glb`, `halfelf.glb`,
+  `halfling.glb`, their women, `kit_<outfit>_<race>_<build>`, the hair, beards and headwear round those heads) and those of
+  the tieflings and dragonborn (`tiefling.glb`, `dragonborn.glb`, their women, the tailed cloaks among them); a project's own
+  definition naming one must name the new pieces (`human_m_<outfit>`, `human_f_hair_<style>`, `dwarf_m_<outfit>`,
+  `elf_f_hair_<style>`…). The model ids (`hero`, `heroine`, `dwarf`, `elf_f`, `tiefling`, `dragonborn_f`, their builds, the
+  cast) stay, so characters, races and saves still find them. The half-orc race's bodies are new ids (`half_orc`, `half_orc_f`
+  and their builds; `orc` and `orc_f` stay the orcs'): a saved character made as a half-orc keeps the old orc figure until
+  it is made again.
+
+#### Plate armour, hair, beards and the helmet made with Meshy
+- **The plate armour of the playable races is new**: the user's Meshy-made suit of plate (cuirass, pauldrons, couters,
+  tassets, greaves and sabatons, painted steel and leather straps) fitted to each of the 18 base-mesh bodies, with real plate
+  gauntlets over the hands (a flared cuff and a shell round the body's own fist, fingers, thumb and knuckles; nothing of the
+  hand shows through). The kit's new step `scripts/art/kit/meshyarmour.py` does it for any such armour: the shell is wrapped
+  round the body by bone, straightened, closed round the body's own neck, its feet lengthened and set on the ground, pushed
+  out of the body where it goes in, cut by Blender's decimation (symmetric) and weighted to the rig; tiefling horns and
+  dragonborn snouts stay free (they are above the collar). The plate is one steel: greaves, sabatons, arm plates and gauntlets
+  are as light as the cuirass; a woman's breastplate is one plate with a ridge down the middle and a waist, not a cast of the
+  bust; the gorget rises higher at the back, so a dwarf's or half-orc's nape no longer shows above it; halflings and gnomes wear
+  thinner plate and smaller sabatons. Each file is 10,475 triangles and about 800 KB (the first fitting without the gauntlets
+  was 6,939 and 700 KB; the kit's old plate 6,100 to 6,900 triangles and 300 to 530 KB: the painted texture). Long hair,
+  beards and the cloak are fitted round the new plate.
+- **The hair, beards and helmet of the playable races are new**: pieces generated by Meshy, fitted by the kit's new step
+  `scripts/art/kit/meshyhair.py` to all 18 base-mesh heads. Short and long hair (a men's and a women's cut of each), the
+  women's ponytail (a braid), the short beard, the long beard (the dwarves get a braided dwarf's beard, the others a full
+  one) and the open-faced helmet. **New style *Shoulder length*** (`hair_shoulder_length`) for the men of every race but the
+  dragonborn. The bun, the mohawk, the men's ponytail, the hood and the hats are the kit's as before.
+- Each head registers the piece on its own ears, chin, crown and nose; a moustache sits on the head's own nose base and lip
+  line. Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate and the
+  cloak). Beards stay on the face and off the throat. Halflings' and gnomes' long hair and beards are shorter for their short
+  necks. A tiefling's hair is cut round its horns, and a half-orc's beard round its tusks. Hanging hair and braids sway
+  (stiffness 0.8) on colliders measured for the piece. Hair is one hue under a mask, so all of the creator's hair colours take
+  it evenly; a beard's metal rings keep their own colour. Hair and beards are 3,500 to 8,100 triangles with a 512 texture and
+  175 to 365 KB (the kit's were 2,000 to 7,800 triangles and 70 to 230 KB).
+- **The helmet keeps its shape:** steel doesn't bend, so it is not warped onto each head like hair: it is placed, turned and
+  scaled (each axis within a few per cent) as a whole, as small as clears the head, the ears and a long beard. The barbute's
+  rounded skull, ridge, riveted brow band, cheek plates and nasal bar stay as made, its face open; the nasal is turned up off a
+  long nose. Horns and pointed ears that would make it a bucket come through clean holes with a raised rim instead. The
+  dragonborn wear an open helm made from it for the snouted head (dome, brow band and a neck guard, covering only the crown;
+  a cap above the brow, 2,100 triangles). Its steel is as light as the plate's, so helmet and plate read as one suit. 4,000
+  triangles, up to 6,350 with the holes and rims (the tieflings'), 175 to 275 KB (the kit's was 600 to 2,200 triangles and 20
+  to 60 KB).
+- **Breaking:** the plate takes no clothing colour any more (it is painted steel), and its definitions lost their colour
+  features; ids and files stay. Hair, beards and helmets look different: their ids and files stay, the hair colour feature
+  now has a mask (`models/meshy_<piece>_mask.png`).
+
+#### The kit's earlier figures: heads, builds and light meshes
+The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
+for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the bun, the mohawk, the item models).
+- **Heads:** the kit's people got new heads (a cranium and a jaw from tables, a nose, lips, a chin, brows, cheeks and ears;
+  eyes, brows and mouth drawn on the finished mesh; a dragon's head as one wedge, tusks as lower canines), and the hair,
+  beards, hats and helmets were built again against them. Then the playable races' heads (human, elf, half-elf, dwarf,
+  halfling, gnome, half-orc, tiefling, dragonborn; men and women) were made from Meshy reference busts
+  (`scripts/art/kit/meshyhead.py`): real faces, jaws and necks on the kit's skeleton, in the kit's colours, so skin and hair
+  colours still apply, each with its own hair styles, beards and headwear built round it (`kit_hair_short_hero`,
+  `kit_hood_tiefling_f`…) and the outfits built again with their collars round the new necks. Half-elves and gnomes had heads of
+  their own from then on (the `halfelf` and `gnome` bodies in four builds; they used the elf's and the halfling's). A tiefling's
+  horns are dark brown, darker at the tips, in colours no skin choice changes. Library content: the starter library's and the
+  example's 1,170 kit files were rebuilt (`scripts/art/kit`), the starter library grew from 396 MB to 454 MB (627 figure
+  files); the colour features (skin, lips, hair) still find their colours. Small flaws are listed in ROADMAP.md (*Better
+  heads*).
+- **Body types:** every playable body (human, elf, tiefling, dwarf, halfling, half-orc, dragonborn, each for both sexes) exists
+  in three more builds, *slim*, *sturdy* and *muscular*, on the same skeleton and height, with an outfit of every style, and
+  the cloak, built for each. The races list them (`bodies_male` / `bodies_female`: average first), so the character creator's
+  *Body* row offers them by the models' names ("Human (muscular)") and shows the names translated (the bodies a race offers are
+  collected for translation); the builds carry the skin colours of their race. `cast(..., kind=...)` in the kit gives a figure of
+  the cast a build; the example's smith and town guard are muscular, the female guard, the innkeeper, baker and miller sturdy,
+  the elder, priest and wizard slim. Library content.
+- **Real shoulders, better hands, bodies from a reference:** the kit's bodies and every outfit are modelled directly as
+  low-poly meshes (`scripts/art/kit/lowpoly.py`) instead of sculpted voxels smoothed by Blender: a shoulder with a rounded cap,
+  collarbones and an armpit, arms that taper and swell by build, hands with a thumb and four fingers whose fist closes round a
+  held item (the grip line unchanged, so items sit where they did), chest, bust, waist and hips at an anatomy reference's
+  heights for women and men. A body or outfit has about half the triangles it had (an outfit about 8,000 on average, at most
+  9,900, instead of 16,000). Outfits are built for each playable race's head and build (`kit_clothes_tiefling_f_medium`…), so
+  collars fit each neck. Library content.
+- **Tails are back** on the kit's tieflings and dragonborn, for both sexes and every build, under every outfit; their cloaks have
+  a slit the tail comes out of. **Cloaks** lie over both shoulders with a collar and a clasp, as wide as the shoulders and a
+  little wider at the hem, to mid-calf (they were a strip down the back). (The base-mesh tieflings and dragonborn have no
+  tails: see above.)
+- **Gear, hair and headwear as light meshes:** every item model, and the hair, beards and headwear of the kit's own heads, are
+  rounded meshes made from their voxels (round grips and shafts, bevelled blades, guards, pommels and axe and hammer heads,
+  rings as rings, the sickle's blade one curve), at the same size and grip.
+- **Creatures as light meshes:** 51 of the 58 sculpted creature files (wolves, horses, spiders, birds, the dragons, slimes,
+  bears, lions and panthers, sharks, octopuses, elementals, the mimic…) are modelled directly like the bodies
+  (`scripts/art/kit/beasts.py`): bodies swept along their bones, heads with a snout, a lower jaw, ears, horns, eyes and teeth,
+  wings and fins as thin surfaces, paws, hooves and claws. Same skeletons, animations, heights and colour features; 1,000 to
+  10,600 triangles each instead of 16,000 (280,000 instead of 811,000 for all), 6.2 MB instead of 17.4 MB (the starter library
+  545 MB to 534 MB, the example 469 MB to 467 MB). A slime's mouth and a drake's belly bands now take the colour feature (a black
+  pudding's mouth is dark, a hydra's bands follow its skin). The centaur, the drider, the earth elemental, the worm, the tiger,
+  the snake and the cobra stay sculpted (their light versions were no better). Library content.
+- **Still smoothed voxels:** the kit's own heads (goblins, the brute, skeletons, giant, fiend, imp, kobold) and seven creatures
+  (above).
+- **Sizes:** the starter library grew from 482 MB to 531 MB and the example from 415 MB to 456 MB (the outfits of each playable
+  head; the item models are larger as meshes, 22 MB instead of 7 MB).
+- **Applying the kit** (`scripts/art/kit/apply.py`) removes the kit's pieces the build no longer makes when nothing names them
+  (the build-named outfits the per-head ones replaced).
+
+### World and interiors
+
+#### In three dimensions
+- **The world is drawn in three dimensions:** the game and the editor's map view draw
+  the map as a 3D scene with a depth buffer: 3D props, buildings and blocks as their meshes, the
+  characters' figures skinned live, props drawn as pictures upright where they stand, the ground
+  with what lies on it as one surface. The editor's pictures of figures (thumbnails, the Library
+  tab, the character, model and item workshops, `model_sheet`), the busts of exported credits and
+  the bestiary's sketches and the item icons rendered from models are drawn the same way. It is
+  the only way the engine draws.
+- **Props that cast no shadow** (*Shadow* off in the definition's *Shape*, `PropDef::shadow`: the example's doors in
+  their walls, the windows' glow, a torch, the wares on the stalls) cast none from the sun either
+  and get no soft patch where they stand; their meshes, blocks and pictures are left out of the
+  shadow map.
+- **The first frame on a map with buildings is quicker:** the buildings' textures (bled, with their
+  mipmap levels) are made side by side while the game loads instead of in the first frame that shows
+  them, which only uploads them: the first frame on the village square took 249 to 259 ms and takes
+  about 160 (release; on a busier machine 332 to 338 against 210 to 211; loading the buildings takes
+  about 35 to 50 ms longer, side by side).
+- **Props on the ground drawn from their models:** a prop with a 3D model placed in a map's *Flat*
+  layer (*On the ground*), or one that *lies flat on the ground*, is drawn from its model lying on
+  the ground under everyone: laid on its thinnest side (an upright door on its back), pressed flat
+  and lit as the ground; it casts no shadow. Before, the *Flat* layer showed pictures only and such
+  a prop showed nothing. Props drawn as pictures are drawn as before.
+- **The sun, shadows and lights:** the sun goes round with the clock and its shadows fall on
+  everything (drawn again only when something moved or the sun stepped); by night the moon's faint
+  one, with the night's light as today; lamps light the faces turned to them; something faded over
+  the hero casts as faintly as it is drawn; a faint patch under what stands grounds it beside the
+  sun's shadow, at full strength without the sun's shadows. At noon the sun stands 50° high in the
+  south, its shadows beside things as dark as today's.
+- **See-through cover by what is drawn:** a prop or tree turns see-through only where its model or
+  its picture really is in front of the hero, a companion or a foe: a heap of sacks beside the
+  hero, a fence's rails beside him or a picture's clear margin no longer fade. A body falling or lying (a `die` clip, a corpse, someone in
+  a bed) is asked as its pose was drawn, not as tall as someone standing: a street lamp beside a
+  fallen bat no longer fades.
+- **Parts that glow:** a model's glTF emissive colour (`emissiveTexture` times `emissiveFactor`, an
+  `emissiveFactor` alone, `KHR_materials_emissive_strength`) is added after the scene's light, in
+  the game and the editor's views and pictures: a lamp's glass, flames or a crystal
+  keep their colour at night and in shade (no halo, no light of its own; a map's darkness still
+  dims them a little). Import keeps the emissive texture; `model_info` says whether a model glows.
+  Models without one draw as before.
+- **The lit props glow** (the example and the starter library): the lamps' glass, the flames of the
+  brazier, the candelabrum, the dungeon and wall torches, the campfire, the bread oven, the forge, the
+  hearth and the fireplace, the wall lantern's panes and the candle ledge's candles, the crystals, the
+  glowing mushrooms, the moonpetal's petals and the glowing shrine's stones, marked as emissive (factor
+  0.6) from what their textures already painted glowing (`scripts/art/props/mark_glow.py`, which
+  `painted.py` now runs on its own lamps and fires); the states that are out or off don't glow.
+- **Options › Graphics › Shadows and Smoothing** (on with a graphics card; off on software
+  renderers, where they cost much).
+- **Map settings › The sun stands still** and **Look & feel › Shadows' softness** (new fields).
+- **Squashed shapes keep their light:** a figure whose bones are scaled unevenly (the blob
+  template's Die squashing an ooze into a puddle) turns its normals as its surface turns (the
+  inverse transpose of the skin's matrix, in the figures' shader); it went nearly black.
+- **Nothing of a figure sinks under the ground:** a pose whose lowest point is below its feet
+  (the flyer template's Die ends there) is lifted onto the ground; the giant bat's corpse was
+  hidden under it, where its picture had been drawn over the ground.
+- **The picture props become 3D models** (the example and the starter library, each keeping its id,
+  hitbox, states, events and translations; nothing placed moved): barrels, pots, the keg, street
+  lamps, candelabra, braziers, the signpost and the shop signs, the lever, the ropes, tombstones and
+  grave crosses, the blue door and the dungeon torch, made from their old pictures by
+  `scripts/art/props/painted.py` (simple shapes painted with the picture as the view saw it, a few
+  hundred triangles each); each state that looked different has a model of its own (a lit and an
+  out brazier, a broken pot). Their icons are rendered from the models; the old pictures are gone.
+  The wooden, arched and dungeon doors and the cave entrance stay pictures: the maps lay them flat
+  on the floor where an exit is, and a flat decoration is drawn from a picture.
+- **Rocks and crystals are 3D models** (the example and the starter library): the boulder, the small
+  and the cave rock, both stalagmites and the purple and the blue crystal, generated from their
+  painted pictures (image to 3D) and fitted to them: as large in the world as the pictures were,
+  their icons rendered from the models.
+- **The farm, village, cave and mine props are 3D models** the same way: the haystack, the sacks,
+  the flour sacks, the treasure pile, the big cactus, the cat basket, the scarecrow, the toadstools
+  and the glowing mushrooms, the bread oven and the forge (lit and out), the beehive, the campfire
+  (out and lit), the mushroom patch (and picked) and the five ore veins (and mined out). The bones
+  stay a picture: the maps lay them flat.
+- **The herbs and bushes are 3D models** too: the berry bush, the feverleaf, the bitterroot and the
+  moonpetal, each picked one a model of its own (the bitterroot's dug hole). Trees and the herb
+  bush stay pictures (as models they came out sparser than their pictures).
+- **The starter library's snow, desert, swamp and ruin props are 3D models** the same way (library
+  only; its structures *Frozen pond*, *Snowy grove*, *Oasis*, *Desert ruin*, *Swamp pool*,
+  *Collapsed hall* and the *Shrine room* show them): the snowy rock, the ice block, the snowman, the
+  frozen bush, the small and the round cactus, the desert rock, the sandstone and the broken pillar,
+  the swamp stump and log, the bog mushrooms, the rubble, the skull pile, the wall lantern, the
+  candle ledge and the purple arched door. The tumbleweed and the reeds stay pictures (finer as
+  pictures), as do the animal skull, the dune grass, the snow drift and the lily pads (they lie flat).
+- **The Library tab turns an item's 3D model** in an asset's detail (as it lies on the ground), as
+  it turns figures and props; it stood still as its icon.
+
+#### Water
+- **Water drawn by its depth** (a material's new *Drawn as water*, `MaterialDef.water`): deep and dark away
+  from the bank, clear over its bed near it (the ground at the nearest bank, or a material named), foam at the
+  banks and round what stands in it (piles, bollards, the boat, rocks), what stands in it fading below the
+  waterline, two layers of ripples drifting with the wind, or running along a stream's own course and faster
+  in its middle (*Flow*), the sky's colour by the hour with a glint of the sun, rings where rain falls, and the
+  lamps' and fires' long streaks at night. Water in caves and under a roof has no sky and no glint. Nothing is
+  painted for the depth: the game measures the distance from the bank when a map is entered and while its
+  ground or scenery changes (the editor's map view too); a deck over water counts as water.
+- **Water reflections** (Options › Graphics): what stands at the water (houses, trees, piles, people) mirrored
+  in it, broken by the ripples. On with a graphics card, off on a software renderer; drawn
+  only when water is on screen. `status` says `water=reflections|plain|-`, autoplay `reflections on|off|auto`
+  switches it, `RUSTPG_3D_REFLECTIONS=0` too.
+- **Water as fine on the large maps as on the small ones, without a hitch:** the measure of the water (how far
+  from the bank, which way it runs) is a texel a ground cell on every map now, the Wilds' 1,024 tiles too (before:
+  a texel a tile there, so its banks had no foam and showed dark steps), and is made on a thread beside the
+  frames, only where there is water (in blocks; the Wilds' 34 MB, at most 48). A map change makes it during the
+  fade-out with the rest; entering the Wilds no longer stops the game for a quarter of a second (the worst frame
+  went from 225 to 285 ms to none over 20 ms from the water; release and debug builds, three runs each). On a
+  large map the arrival waits only for a coarse field (a few hundredths of a second) and shows the map with it,
+  as water of one depth without foam; the detailed one takes its place when it is done (0.6 to 0.8 s on the
+  Wilds), its shallows and foam fading in over 0.6 s. A decoration placed,
+  moved or removed in the editor mends only the blocks round it, on the thread. Smaller maps look as before.
+  `status` says `water_field=PX|coarse:PX|making|-`.
+- **Content:** the example's harbour and the gull isle have *Sea water*, the forest's brook *Brook water*
+  (lighter and a little bluer, so that it reads as water by day and at dusk), the mine's pool *Cave water*, the village's stream and pond the starter library's
+  *Water*; the starter library's swamp water, waterfall pool, canal, oasis and dungeon water are drawn as water
+  too (lava is not). Library content.
+
+#### Spruces as models
+- **No line down a tree's crown:** a thin card of a 3D model seen edge-on (two of the half-cards round a pine's,
+  a spruce's or an oak's axis on every tree) is no longer drawn as a faint line of squeezed texels; any model's
+  faces seen nearly edge-on are left out (a closed shape loses nothing: its faces behind fill in).
+- **Trees sway in the wind:** a prop's new field *Sways in the wind* (`wind`, world pixels its top moves; 0 = still)
+  moves a 3D model gently to and fro, more the higher a point, its foot still, neighbours out of step, the shadow
+  along; a stump's own model, and everything on a map lit *Indoors*, stays still. The example's and the starter
+  library's model oaks, pines and spruces (3, the young and small ones 2.5), the starter's snowy pines and reeds (2)
+  sway; the birches, willows and the herb bush (pictures) don't.
+- **Spruce** and **Young Spruce** (the example and the starter library) are 3D models built from their paintings by `scripts/art/props/trees.py` as the painting itself on a crossed star of half-cards with a real trunk, brightened and warmed to the painting's own colours (64 triangles each, stumps 118); felling, regrowing, hitboxes, loot and the forest scatter set are unchanged. The lever, ice block, frozen bush, small cactus and the forge, hearth and candle ledge glows were looked at again in the game by day and night: nothing more to mend.
+
+#### Two weak spots
+- **Pines and reeds are 3D models:** every pine (the big pine, the young pine and the small pine with all their
+  shapes, the snowy pine and the small snowy pine) and the reeds are models built from their paintings by
+  `scripts/art/props/trees.py`: the painting on four upright half-cards round the trunk (from the front the
+  painted outline), tiers of branches cut from it that give the crown depth seen from above, a trunk; a felled
+  pine's stump is a model too. They are lit by the sun from its side and cast their shadows from their shapes;
+  hitboxes, collision, felling, logs and regrowing are unchanged. A model stands on the middle of its hitbox, so
+  a placed pine shows half its hitbox's depth further back than its picture did. 104 to 216 triangles a tree;
+  the forest's scene went from 154,000 to 177,000 triangles at the same frame time. The birches, willows and the
+  other trees and the herb bush stay pictures. Library content (the example's pines the same). Mended since:
+  a thin stick of trunk no longer shows through the needles or above a crown's top (the trunk ends low in the
+  crown in a point). Known: a faint thin line can still show down the middle of a pine or an oak at game size
+  (cards standing edge-on to the view); it needs an engine-side fix (a proposal).
+- **Oaks are 3D models too:** the big oak, the young oak and every shape variant (slim, broad, tall, young,
+  lopsided of both) and the autumn oak, with their stumps, are built from their paintings by
+  `scripts/art/props/trees.py`: the painting on four upright half-cards (from the front the painted outline,
+  trunk and first boughs), a trunk and boughs, and the crown's mass as eighteen clumps of leaves (cards cut
+  from the painted crown, each as bright as the crown on the whole, set round its middle), 226 triangles a tree,
+  the stumps 78 to 118. Hitboxes, collision, felling (three or five axe strokes), logs, apples and regrowing are
+  unchanged; the dead oak, the birches and the willows stay pictures. The study's pale leaf patches and its
+  light-green stripe on the trunk are mended (patches picked from the crown's middling leaves and brought to its
+  brightness, the bark taken from bark colours only). Library content (the example's the same).
+- **The crossbows', spear's and lance's models rebuilt for their grips:** `crossbow`, `crossbow-hand`,
+  `crossbow-heavy`, `lance` and `spear` (the kit's gear script had new grips since the commit before; the files
+  had not been built again) are built from the script, so the hand closes on the grip. Library content (the
+  example's crossbow, heavy crossbow and spear the same).
+- **A long weapon stands on the ground at rest:** a spear, glaive, halberd, lance or pike held upright out of a
+  fight (`rest_spear`, `walk_spear`) no longer hangs with its butt at the knees: the items' *Grip* sits near
+  the middle of the shaft (the spear's 26 to 44.5 of 93, the glaive's and halberd's 29 to 46, the lance's 25
+  to 53, the pike's 36 to 49), so with the fist at the hip the butt rests on the ground. The kit's clips are
+  unchanged. Library content (the example's spear, glaive and halberd the same).
+- **The candle ledge lights at dusk and night:** its model had candles without flames (the painted flames lay at
+  the texture's edge, shown by no triangle); `scripts/art/props/candle_flames.py` puts a small flame mesh over
+  each candle, which glows in its colour, the wax glows faintly warm (`mark_glow.py`'s new `--wax`, kept in its
+  table) and the prop lights its surroundings like the candle stand (a flickering light of radius 2.5). Library
+  content.
+- **The bestiary's ink sketches** draw faces, small creatures larger and patterned hides as forms: the small
+  dark marks of a face (eyes, brows, a mouth, nostrils, darker than both sides of them) get their lines, also
+  near the outline, where a face of a few pixels used to come out blank; the steps of a striped or mottled
+  texture (the troll's, the ogre's, the cow's, a tiger's stripes) no longer draw lines, spots or patches of
+  hatching (a colour line or a mark counts only where the colours round it are smooth and such lines don't
+  crowd; dark colours shade by whole areas); a creature that five times its size leaves small (a bat, an imp,
+  a spider) fills at least about 60 % of the frame, a smaller one still a little less.
+- **A new project has day and night:** its first map, `start`, is made outdoors (*Lighting: Outdoor*) instead of
+  always bright, so the night falls there as in the example (the home screen's new game, `project new` /
+  `project empty`, the agents' `create_project`).
+- **`--lang` takes the engine's own languages:** `rustpg-game --lang ja` on a game that doesn't offer Japanese
+  (the example offers English and German) started in English; now any language built into the engine is
+  taken (the menus, windows and HUD in it, the content as written). An unknown code still falls back.
+- **A dragonborn's ancestry colours the scales only:** the ten *Draconic Ancestry* options named a colour for the
+  *clothing* feature too (a darker tone of the dragon's), so the pick recoloured the clothes and the creator
+  offered no clothes colour for a dragonborn; they name the *skin* only now (the engine's colour matching keeps
+  skin and cloth apart: a skin colour alone leaves the clothes as they are). Library content (the example the
+  same).
+- **Crossbows are held at the middle of the stock:** the light, hand and heavy crossbow were held at the
+  stock's very end (a fist round the butt, the prod hanging at the knee); their *Grip* now sits where a hand
+  holds them, the light one's 12 to 18, the hand crossbow's 6 to 10 and the heavy one's 12 to 22, so the
+  butt shows behind the fist and the prod ahead of it, standing, walking and in a fight. Library content
+  (the example's light and heavy crossbow the same). Rods and wands: only the fishing rod and the Rod of
+  Lordly Might can be held in play, and both sit right in the hand, so their grips stay.
+- **The kit's gear script in step:** `scripts/art/kit/gear.py` builds the crossbows with the grips above (18, 10,
+  22) and the spear, glaive, halberd, lance and pike with theirs (44.5, 46, 46, 53, 49), so a rebuild of the kit
+  keeps them (no rebuild yet: the models are as they were).
+- **More cows on the farm:** three cows graze on the meadow beside the farm's pen (the pen's own cow stays), where
+  the road passes the bridge; they wander as the cow's definition says. Example content.
+- **Hair colours reach the new heads' hair and beards again:** the Meshy heads' 80 hair pieces, 16 beards and 68
+  hats and hoods had no colour features (their Blender-made material names ended in `.001`, so the kit's
+  build found no shade to recolour), so the creator's hair colour and a character's default (the elder's white
+  hair and beard) never showed; they have the `hair` (and the hats' `clothing`) feature as the older pieces
+  do, in the example and the starter library, and `scripts/art/kit/build.py` strips the suffix. Library content.
+  A test keeps it so (`every_piece_of_hair_takes_the_hair_colour`: every hair, beard and headwear piece that
+  shows the hair's colours has a `hair` feature whose shades are colours of its model).
+- **Fast forward in cut-scenes:** holding Space while a cut-scene plays runs the world eight steps a frame (each
+  an ordinary frame's step, so walks and the camera stay smooth), shows each dialog line whole and goes on after
+  a short moment by itself; a choice still waits for the player, and Space keeps its other meanings outside
+  cut-scenes. The lower black bar says *Hold Space: fast forward* (brighter while held; a line in every
+  built-in language). The example's intro is over in about four seconds with Space held. `status` prints
+  `fast=on|off` beside `cutscene=`. The black bars no longer flicker by a pixel once they are in (they
+  overshot and came back each frame).
+- **A cut-scene no longer waits for characters that never move:** a walk's wait counted the targets of every
+  character on the map, also of one switched off or indoors on its schedule, which never walks and so never
+  arrives: such a stale target held the scene for ever. Only characters that really walk count now (the same
+  rule the frame's movement uses). Play test `cutscene_wait`.
+- **The frame's time by system is honest about the grade:** with `RUSTPG_PERF=1` the world's drawing is sent to
+  the graphics card under a span of its own, `draw_submit`, before the colour grade, whose copy of the screen
+  sent it before and was charged for it (on a software renderer most of a frame: the house on lavapipe showed
+  `draw_grade` at 11.5 ms, now `draw_grade` 0.7 ms and `draw_submit` 11 to 15 ms). Without the report nothing
+  changes in a frame.
+- **The cow without its dark and blue specks:** 40 vertices of the cow's model (legs, belly, face) had a normal
+  of length zero, which the card lights as nothing: black or blue specks and a black triangle under the eye in
+  the game and the bestiary's sketch. They have the normal of the faces round them now. The texture's space
+  between its UV islands was opaque black, which the model's mipmaps blended into the islands' edges as dark
+  seams at a distance; it holds the islands' own colours now (dilated, the islands themselves unchanged). The
+  ogre's texture had the same black between its islands and is mended the same way; the troll's was already
+  filled. The cow's light patches are painted in its texture and stay. Library content (the example the same).
+
+#### Interiors
+- **Four walls, low where they would hide the room** (the user's choice: walls always low, windows vanish, a 6 px
+  stub): a building's inside is a map lit **Indoors** (a new *Lighting* mode). Its walls make rooms (found when the
+  map is entered, again when its walls change); the near walls of a room (south, east, and inner walls with a room
+  behind them) are always drawn as a low course, what hangs on them isn't drawn, the far walls stand whole. The
+  editor's map view draws them the same; *Layers › Walls whole* stands them up to build them (`mapopt walls on`,
+  `walls=` in the map view's status).
+- **Inner walls stand whole while the hero is in another room:** an inner wall (a room on both sides) is low only
+  while the hero is in the room behind it, or where it would cover the floor of the hero's room or something the
+  pointer can use; the rooms beside the hero's read as rooms, with their windows and torches. It changes at once as
+  the hero steps through a door. A click on the face of a wall standing whole lands on the floor at its foot, not
+  in the room hidden behind it.
+- **Light inside:** no sun; a dim fill of 16 % where nothing lights (the corners dark); daylight through the
+  windows by the hour (a prop's new *Lets in light*, `PropDef.window`): the room's fill, a band of sky light and a
+  patch of sunlight shaped like the window that moves with the hour, warm at dusk, dimmed by rain, nothing but a
+  hint of moon at night; lamps and fires as anywhere. With *Shadows* on the nearest one or
+  two lamps or sunlit windows cast shadows (in halves of the sun's shadow map, which is free inside: two extra
+  shadow views at most, each a quarter of the sun's map). No rain falls inside; it is heard, softer.
+- **Doors as 3D models** that turn to fit a wall running either way (*Door*, *Front Door*: a frame filling the
+  wall's thickness and height, a leaf that swings open; `scripts/art/props/doors.py`), opened, closed and locked
+  as before; characters on their way open them. A locked door's padlock sits on its leaf at about the handle's
+  height, shut or open, whichever way the door is turned (it hung in the air beside the door).
+- **A house is left by its door:** a portal *left by its door* (`by_door`) doesn't move who walks onto it; using
+  the door standing in it (E in front, a right-click) does. The way-out door stands whole in its low wall.
+  Characters on their schedules still go out and in there.
+- **Content:** every interior of the example (tavern, its upper floor, smithy, shop, bakery, apothecary, chapel,
+  mill, farmhouse, house, stone house, Mira's home, Finn's and the crier's cottages) closed with four walls,
+  windows as the house shows outside, a lamp where a room had too little light, its floor running to its walls,
+  a front door to leave by, lit *Indoors*; the chapel one building with a door between its two rooms. The starter
+  library's room structures (`room_*`) the same; the windows let in light.
+- **Rooms, doors and levels in the example:** its houses divided into rooms by thin walls with doors between them
+  (bedrooms, a kitchen and a store behind the shop of the bakery, the apothecary, the smithy and the tavern, back
+  rooms in Finn's cottage and Tilda's shop), each lit by its own windows or candles, the people's days walked
+  through them (stops and a few candles and chairs moved so every stop can be reached); floors after their owners
+  (carpet in the elder's bedroom, stone in the old stone house, planks in Finn's cottage, flagstones in the
+  farmhouse). New maps: the Copper Kettle's **cellar** (a stair behind the bar; kegs, barrels, a store room locked
+  with Greta's keys) and the farmhouse's, lamp-lit, without windows; a third floor of the wizard's tower
+  (*Aurelian's Study*); the *Grey Heron*'s cabin below deck, down a hatch on its deck at Brindle Cove. The towers'
+  floors are lit *Indoors* now (by their candles).
+- **The Build tool builds rooms and levels:** *Walls* can put a door into the middle of the wall just dragged
+  (*Door in the middle*); *Room* with all four sides a door into its south wall and windows on its outer walls;
+  the new **Level** mode makes the level above or below as a map of its own (as big as the rooms, the same wall and
+  floor) joined by a stair and a pair of portals. Commands `map.walls … door DOOR`, `map.room … all door DOOR window
+  WINDOW`, `map.level X Y up|down [NAME]`; script words `mapbuild walls door=…`, `mapbuild room … door=… window=…`,
+  `mapbuild level up|down [NAME]`.
+- **The interiors check** (Problems, on maps lit *Indoors*): a room with no way out, a door that leads nowhere, a map
+  with nothing that gives light, a window on an inner wall (*Take it away*), a stair or portal to another indoor map
+  with no way back (*Add the way back*).
+- **Editor:** a map lit *Indoors* has no *Darkness* field in its settings (it isn't used there; its value stays
+  in the file for when the map is lit another way again).
+- `status`: `room=` (the hero's room) and `indoor=` (windows, daylight patches, the sun's, the shadow casters);
+  `light=Indoors`.
+- **Round rooms take daylight:** a round room's ring of wall closes a room (its doorways counted closed), and its
+  windows let in the day like a window prop (the wizard's tower's floors were lit by their candles alone: they had
+  no room, so their windows lit nothing). The interiors check counts a round room's doorway as a way out.
+- **Through doors on a click:** a click's route goes through closed doors that aren't locked, opening each as the
+  hero reaches it (it stopped in front of the wall: in the crier's cottage a right-click on Oswin in his bed walked
+  to the tile beyond the bedroom's wall and gave up). A route to someone or something ends on its side of a wall.
+- **Clicks beside tall things land on the floor:** a prop is found under the pointer where its picture stands over
+  its footprint, not anywhere in the rectangle round its picture (the floor beside the *Grey Heron* cabin's stair
+  marked the stair).
+- **The chapel's sacristy:** its east wing divided, the sacristy behind a new door beside the altar (the vestments
+  chest, a shelf, candles), Brother Ansel's room south of it with his bed, table and chair (his night stop moved
+  with the bed).
+- **Floor plans in the starter library:** thirteen furnished insides as structures (*Floor plans*: cottage, town
+  house, farmhouse, shop, apothecary, smithy, bakery, tavern, inn floor, chapel, tower room, warehouse,
+  manor), taken from the example's interiors (people, names, locks and chests' contents left out); the warehouse
+  and the manor built new. Library content.
+- **Water:** `water=` and the reflections' pass only when water is in the picture (it was when water was near
+  but off screen).
+- **Doorways and curtains:** a door prop whose first state is `open` is a doorway (an opening that bounds a room, E
+  passes it by); a door prop that blocks nothing when shut and has an `open` state is a curtain, pushed open by
+  whoever walks into it (the player too) and falling shut once they are through. The starter library's *Doorway*
+  and *Curtain* (models by `scripts/art/props/doors.py`). Engine and library content.
+- **The dock tavern divided:** the Drowned Anchor's store room behind a curtain at the bar's end, Hask's own room
+  behind a door with his bed and chest; Hask fetches from the store at 14:00, sleeps there from 23:30 and stands at
+  the bar's west end by day so the way to the curtain stays free.
+- **Cellars closed by walls:** the tavern's and the farmhouse's cellars ended at the map's edge; a stone wall closes
+  their south side.
+- **The floor before a wall on the map's edge is walkable:** a thin wall along the map's foot or along solid ground
+  no longer takes the floor tile before it from route planning (the last row of a house whose south wall runs along
+  the map's edge was out of reach of a click). Inner walls still take a tile row (planning goes by tiles).
+- **Someone in bed is reached from beside the bed:** a right-click on a sleeper or someone seated talks to them from
+  any tile beside the furniture (in the crier's cottage, from beside the bed's head, *Can't get there* before: the
+  route looked for a tile beside the sleeper's feet only).
+- **A round room's far wall evenly lit by day:** the fill of daylight reaches three tiles beyond a room's floor, so
+  the top of a round room's far wall (the wizard's tower in an empty project) is no longer half dark.
+- **More floor plans:** a second plan of each kind (`plan_*_b`: a cottage with a bed behind a curtain, a tavern
+  with its kitchen through a doorway, an inn floor with a corridor and four guest rooms, the tower's upper floor…)
+  and two windowless cellars (`plan_cellar`, `plan_cellar_b`). Library content.
+- **Breaking:** interiors look different: a map lit *Indoors* draws its near walls low and is lit by its windows
+  and lamps; the example's and the library's interiors are *Indoors* now. Maps left *Always bright*, *Outdoor* or
+  *Dark* look as before, and no file stops loading. The *Door* and *Front Door* are models now (a project's own
+  copies keep their pictures).
+- **Light in the taverns' middle:** *Candles on a table* and *Three candles on a table* (new in the starter
+  library): the figure kit's candles at a table's height, their flames glowing, each with a candle's flickering
+  light (4.5 tiles). The example's tavern has them on its four tables and the harbour tavern on its three; the
+  walk between the tables was the darkest part of both rooms (at 20:00 its mean brightness in a screenshot went
+  from about 15 to 39 of 255 in the tavern, 22 to 67 in the harbour tavern). The smithy's middle (13 to 30) has a
+  candle stand between the grindstone and the tool rack and two more wall torches on its north wall, by the anvil
+  and beside the window. The tavern's upper floor, the chapel and the houses were looked at and left as they were.
+  Built by `scripts/art/props/table_candles.py`. Library content.
+
+#### A port town
+- **Brindle Cove** (the example's harbour, the map *harbour*, rebuilt in place and renamed from Saltmere): a walled
+  port town of 112 x 76 tiles after the study's plan A. City walls with towers and a wall walk (stairs lead up to it
+  from inside the town; the watch walks it), the **West Gate** where the coast road comes in and the barred
+  **Hill Gate** in the north wall; the **Long Quay** along the south with the ship *Grey Heron* moored beside it
+  (a gangplank up to its deck), two piers, a mole with a lighthouse; a canal with five bridges from the harbour basin
+  into the town, a market with a fountain and stalls, a temple, an inn, a guild hall, a villa quarter,
+  warehouses, a chandlery, a shipwright, the harbour office, fishers' shacks. Things that were on the old map keep
+  their uids (moved), the brook route still lands at the quay and the coast road at the West Gate.
+- **The Drowned Anchor**, a rough dock tavern by the quay, its taproom a map of its own (`dock_tavern`, lit
+  *Indoors*, four stone walls, a counter, a hearth, kegs and tables) with Hask behind the counter (ale for 3 cp,
+  the harbour's rumours).
+- **People with days of their own:** Captain Isolde Varr on her deck, dock workers carrying cargo by day and
+  drinking at the Drowned Anchor in the evening, a sailor scrubbing the deck, a fisher on the pier, the harbour master
+  with his ledger, a market trader, the watch on the wall walks, guards at both gates, townsfolk, a child, a cat.
+- **The passage sold by the captain** (`scripts/harbour.rhai`): she names the fare (`passage_fare`), refuses whoever
+  can't pay it, sets the sail and casts off (`travel_by`); the voyage fades out at the quay and in at Gull Isle.
+- **New library pieces** (made in Blender by `scripts/art/props/ship_kit.py` and `town_wall_kit.py`): *Ship's hull*,
+  *Ship's mast* (states *furled* / *set*), *Gangplank*, *Town wall* (both faces), *Wall tower*, *Gatehouse*, *Wall
+  stair*; the town's buildings as building props (six town houses, warehouse, harbour office, chandlery, dock tavern,
+  shipwright, temple, inn, guild hall, villa, fisher's shack, lighthouse); the characters *Sea captain*, *Dock
+  worker* (two), *Sailor*, *Tavern keeper*. Library content.
+- **Passage sold by a person** (engine): the script functions `travel_by(world, place, vehicle)` (a journey on a
+  named vehicle: its fare is paid, refused when the party can't pay), `passage_fare(world, place)` and
+  `passage_hours(world, place)` (-1 where no passage goes), the action *Open world map*'s new *By* (a vehicle);
+  a journey by ship or boat fades out on casting off and in on arriving (`status`: ` fade=cast_off|arrive`). Script
+  API 0.41.
+
+#### The forest's ways out
+- **The wilds to the north-east, the mine in a mountain's foot** (the example's Whisperwood, *Example content*): a
+  track leaves the forest path just east of the bridge and runs north to a fork with a sign (*Old mine, north.
+  The Wilds, east.*); its east branch ends in the forest's own north-east corner, where the way to the Wilds is, its
+  north branch at the foot of a mountain on the north edge with the old mine's mouth set in it, timber, a
+  rail stub, an ore cart and a lantern on a board beside the mouth. The old rock slab with the two cave mouths is gone and grown over. In the
+  Wilds the party arrives on the western edge (the way back is a gap in the border wall) where the arrival camp
+  (signpost, sign, chest) now stands; the old camp in the middle keeps a signpost of its own (*The Wilds, the old
+  camp*, fast travel) and the spawn `camp`, the three rats of the *practice* fight wait away from the arrival.
+  The two fast-travel signposts' places in `main.rhai` follow. Saves: moved things keep their uids.
+- **The goblin camp moved south** (the example's Whisperwood): its archers no longer shoot at whoever walks the
+  forest path east of the bridge or the new track; the camp (the encounter zone `goblin_camp` and the goblin
+  poisoner) now lies eight tiles further south, in the wood between the brook and the wolves' hollow, found by
+  leaving the path southward. Same uids.
+- **New library pieces** (made in Blender by `scripts/art/props/mountain_foot.py`): *Mine mouth in rock*,
+  *Mountain foot (low / middle / high)*, *Rail stub*, *Ore cart*, the scatter set *Mountain foot bits*, and the
+  structure *Mine entrance in a mountain's foot* (the mouth, the foot, rails, cart and the *Wall lantern*; the
+  portal is yours to add). The rock is smooth and natural: jointed blocks with ledges, clefts and small
+  overhangs rising from a scree apron, painted with the *Boulder*'s own stone, moss on its ledges, its base
+  sinking into the forest floor; the mouth is a dark tunnel cut into it behind a crooked timber frame, the rails
+  running out of the dark; the cart is planked and banded with iron. The library's *Brook water* is the lighter, bluer one. Library content.
+
+### The editor
+
+#### Editor
+- **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
+  (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
+  *Always bright* ones.
+- **Pictures of big props show all of them:** the camera that takes a model's picture stands back as far as the
+  model reaches and sees as deep, and a model that never moves is framed whole. The ship's hull and mast, the
+  gatehouse, the town walls and their stairs, the stairs up and the bridge spans were cut by the camera's far
+  plane or the picture's frame; of the example's 240 prop pictures made again 218 are the same to the byte;
+  besides the big ones, a few small ones gain a transparent row at the bottom and the doors differ by 6 pixels.
+- **A model is mended when it is imported:** normals of zero length are made again from the faces around
+  them, and a texture's padding (the parts no triangle uses, transparent or a colour of its own that a
+  smaller picture blends in at the islands' edges) is filled with its islands' colours. *Check the model*
+  says what an import would mend (`model_check` too).
+- **Problems warns about a deck nobody can step on:** a prop walked on standing on tiles that are
+  water, rock or something solid (paint them *Walkable* with the Collision tool).
+- **Props' pictures keep their sides:** the picture rendered from a prop's 3D model (its icon, the
+  size the game measures) holds the whole model however wide and flat: a heap of treasure, a cold
+  campfire, a picked mushroom patch or a lit oven were cut off at the sides, in cells made for
+  figures (1.1 times as wide as tall). Render them again with *Render its pictures*
+  (`assets.render_prop`). Figures' contact sheets are as before. The example's and the starter
+  library's prop pictures are rendered again so: 18 came out wider or taller (the treasure, the
+  campfire, the mushroom patch, the boat, the broken cart, the soil plot, the trough, the tent…),
+  most others a few pixels smaller (their frames fit what the model draws).
+- **The Log tab:** *View › Log* opens beside Problems and History what every command of the session
+  did or said, newest first, refusals in red, with a filter and *Copy*; paths say the home folder as
+  `~` (the terminal's lines keep full paths, for bug reports). The script's `log`.
+- **Pictures in the map Inspector's pickers:** a placed thing's pickers (a lock's key, a character's
+  own model…) show the asset library's assets with their pictures in *From library…*, as a
+  definition's form does, figures included (they listed names only).
+- **The Play tab's `status` tells the game's own screen:** its `interface=` and `view=` (and the
+  Console's `status` and other lines) are read with the game's screen, no longer the window's (it
+  said `interface=auto:0.50:32x32`).
+- **Script times in the Console:** `times [N]` in the developer console (F4, and the Play tab's
+  *Console*) lists the script calls timed since the count began and the `N` functions that took the
+  most time (calls, total, longest call); `times clear` counts again.
+- **A quest step done with an item in the quest designer:** under the steps, *Step N is done when
+  the player has* a number of an item and *Set* (the script's `quest has N ITEM [COUNT]`), one step
+  of the history; before, only the form's conditions did it.
+- **Scripts move a panel's divider by its name:** the editor script's `panel NAME SHARE` gives the
+  group holding a tab (`project`, `problems`, `overview`…) a share of its split, whatever the window's
+  size or the layout before; the manual's shot scripts use it instead of dragging a divider by its
+  pixels (`head.txt`, `nodes.txt`), and the map screen's picture shows its legend.
+- **Narrow forms fit their panel:** a name's field leaves room for its *Pick from N* button, so the
+  map Inspector with a placed container's fields (its *Open state*) and a world map's route no
+  longer scroll sideways.
+- **Library assets bring their translations:** an asset taken from the library (the Library tab,
+  dragged onto a map, a pack, the agents' `library_add`, a project's update) adds its texts'
+  translations into the language files the project has, never over a translation the project has;
+  *Send to library* (`library_send`) and *Share…* carry them from every language file of the
+  project, and packs hold them in their manifest (an optional part: the pack format is the same, an
+  older editor skips it). The starter library's update compares them too and keeps a translation
+  you changed as your edit. A translated game made from library assets no longer lists their texts
+  as untranslated. A language added later (*Add* on the Languages page, *Update from the game*, the
+  agents' `translation_template`) fills the empty translations of the assets the project took from
+  the library with the library's.
+- **Classes are translated:** a class's name, description, subclass title, subclasses and features
+  are among the texts a language file collects (*Update from the game* adds them).
+- **The Build tool builds round:** the *Room* mode has a **Round** switch (a round room: the floor
+  painted in the ellipse inside the dragged rectangle, a ring of the wall's look on it, a doorway to
+  the south, no roof), the *House* mode a **Round** switch and a *Roof* of *Cone* (the default),
+  *Dome* or *Flat* (a tower: a door to the south, windows about every 80 px of the wall, no
+  chimneys, never a wing); the *Doors* mode puts a door or window into a round house or room by the
+  angle clicked (a room's door is a doorway, its windows go inside). Commands `map.house X Y W H
+  LOOK|- [STOREYS] round [cone|dome|flat]` and `map.room X Y W H WALL|- FLOOR|- round`, editor
+  script `mapbuild room WALL FLOOR round`, `mapbuild house LOOK N round [cone|dome|flat]` and
+  `prop add door|window [ANGLE]`. A prop's workshop drags the openings round the ring, has an apex
+  handle for a cone or dome roof and draws a round building's outline as its ellipse.
+- **A round room's doorway lets the hero through:** the Build tool's (and `map.room … round`'s) round
+  room floors the tiles at its doorway and the one in front of it, which the ellipse left bare (on a
+  map whose ground is *Darkness*, solid, nothing could leave through it), and its default doorway
+  is 48 px wide, 64 on an even width of the room (it was 40 and 56: a hero standing in the middle of
+  a tile caught on its posts).
+- **Agents read every decoration of a big map:** `get_map` lists the decorations 200 a call
+  (`decor_from` pages on, the reply says where the next page starts; it listed none in a region with
+  more than 60), `decor_kind` lists only those of a kind, and without grids (`collision: false,
+  ground: false`) it reads a region or a whole map of any size.
+- **Agents rename and delete files:** `rename_file` renames or moves a file of the asset folders,
+  the definitions and settings that name it following, and `delete_file` deletes one (a copy kept in
+  `editor/backup/`); both refuse while a script names the file (and `delete_file` while anything
+  does) unless forced, and each is one step of *Undo*.
+- **`kit_build` waits for the whole build:** the figure kit's build runs beside the editor (the window
+  and other calls go on) with a limit of its own, an hour (`RUSTPG_KIT_TIMEOUT` seconds), and its
+  files are taken into the project when it ends; the editor's agents page shows the call going on.
+  It ran on the editor's main thread, so a build of more than a few figures froze the editor and the
+  agent got *did not answer within 120 s*.
+
+### The engine and formats
+
+#### Figures from meshes (engine)
+- **Colour features with a mask** (`ColorFeature.mask`, the model form's *Mask picture*): a PNG laid out like the model's
+  texture says which texels belong to the feature; a chosen colour tints them, keeping the painted light and shade
+  (skin tones on painted bodies). Such a feature needs no exact shades; pieces take the body's colour through their own
+  mask. The model check says what a mask covers and when one can't be read or doesn't fit the texture.
+  A model's masks travel with it as its file and clips do: *Send to library*, packs, the starter's update, the slim
+  export and the model check carry them (a clashing name comes in renamed).
+- **Builds by bone scaling** (`ModelDef.bone_scales`, *Build: bone scales*): bones named with a width and depth factor
+  make the flesh round them wider or narrower about the joint; the joints stay, so every clip fits, and pieces worn on
+  the body widen with it. A build is a model of its own on the same file.
+- **Where the hands hold** (`ModelDef.grip`): how far past the wrist and toward the palm a hand holds things, in parts of
+  the figure's height (for closed fists, whose hole lies in front of the palm). Without it, as before.
+- **Running**: the player at the fast pace (Shift) plays its model's `run` clip when it has one, else the walk.
+- **Size of held things** (`ModelDef.held_scale`, *Size of held things*): how big what a figure's hands hold (and a weapon
+  at its hip, a backpack) is drawn against the item's own length; 1 by default. The starter library's halflings and gnomes
+  hold theirs at 0.72, the dwarves at 0.85, so a halfling's sword is no longer a human's.
+- **Sleepers with a sleep clip lie in the bed:** a model's `sleep` clip lies with the head behind the figure; the game turns
+  the sleeper away from the bed's head and moves it along the bed so the head lies on the pillow, whatever its size (a
+  lying-down clip played as it was put sleepers on the floor beside the bed).
+- **Cloth that swings** (`ModelDef.sway`, *Cloth that swings*): a piece's bones named `Sway…` hang in chains from a
+  bone of the body and swing on their own in the game, figure by figure: they trail behind a walker, swing forward when it
+  stops, come round late when it turns, fall with gravity and stay out of the body's colliders (rods on named bones and the
+  ground). Stiffness, damping, gravity, the cloth's thickness, how chains side by side hold together and the colliders are
+  the model's numbers. Pictures of a pose show the cloth settled; nothing of it is saved.
+- **Gathering plays a stroke:** each gathering hit turns the hero to the prop and plays its model's `mine` clip for a pick's
+  tool kind (`pickaxe`, `pick`, a kind named for mining) or its `chop` clip for an axe's (`axe`, `hatchet`, one named for
+  chopping or felling), once from its start, with the tool in hand; walking off ends it. A model without the clip, another
+  kind or bare hands play nothing of their own. `status`: `gather=` shows `stroke:chop` / `stroke:mine` while it plays,
+  `anims=` `player:chop`.
+
+#### The first frame
+- **No hitch after loading or a map change:** what only the first frame of a game or of a map used to make is made
+  before it. The 3D scene's pipelines are made on two threads from the game's first moment (a cold driver cache
+  took 300 to 600 ms for the terrain's alone),
+  the ground's atlas of the first map's materials beside the loading of the pictures and models, the ground in view,
+  its water and the models of the props round the view while the map is entered, and the game's first frame is drawn
+  once behind the loading and thrown away. A map change does the same during its fade-out: the next map's atlas, its
+  models (loaded first of everything, then posed and their textures made on a thread, sent to the card a few
+  milliseconds a frame) and its water; the screen stays black up to a second longer when that isn't done when the
+  fade is (a debug build reads the village in about 0.3 s; nothing else runs in that black: no key opens a window,
+  no time passes). Measured in a debug build with a cold driver cache, three
+  runs each: the first frame on the village took 1,042 to 1,104 ms and takes 6, on the forest 1,002 to 1,068 and 3
+  to 5, in the tavern 674 to 690 and 3 to 4; the start to the first frame 2.9 to 3.7 s and 2.3 s on the village;
+  the tavern to the village 534 to 586 ms and 31 to 35, the tavern to the forest 542 to 566 and 44 to 49, back to
+  the tavern 96 to 105 and 3 to 6, into the village again 324 to 345 and 46 to 47. `[perf]` says `load step=draw_ahead`, `map step=arrival_ready` (or
+  `arrival_unready`) and `map step=prepare`.
+- **Smooth after a map change into the village or the forest:** the figures' recoloured textures (and those of
+  the tools in their hands) are made on a thread during the fade-out, the live poses keep to a few milliseconds a
+  frame while the screen is black, the models the left maps used are let go of a frame later and their memory
+  given back beside the frame. Measured in a debug build, three runs each: the worst frame of the first second on
+  the village after a map change took 29 to 75 ms and takes 9 to 12, on the forest 41 to 59 and 16 to 23; the
+  arrival is ready 0.31 to 0.41 s after the fade began instead of 0.46 to 0.77 (the fade is 0.25 s).
+- **A sign on a long map change:** when the screen stays black more than half a second after the fade-out, the
+  name of the map being entered (translated) and three dots lit in turn fade in over the black, and fade out with
+  it. The settings' *Look & feel* page turns it off or sets the time (*Sign on a long map change*). In the debug
+  runs above the black is shorter, so it showed in none of them. `status` says `loading_sign=`;
+  `RUSTPG_ARRIVAL_HOLD=SECONDS` holds every map change's black that long (scripted runs).
+- **The HUD goes with a map change's black:** the portrait, the clock and date, the action bar, the buttons and the
+  minimap fade out with the screen and come back with the next map's fade-in; the black (with its sign) shows
+  nothing else, and the minimap never the map being left. Fades a script makes over the screen, cut-scenes and
+  `hide_ui()` are as before.
+- `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
+  editor config.
+- **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or
+  an abort (8 of 30 debug runs that quit three seconds after starting on the forest, with a cold driver cache): the
+  graphics device was still alive when the process ended and the driver's own threads, still compiling the 3D
+  scene's shaders, ran into its exit. The game, the editor and its agent server without a window now give up every
+  texture and the device before they end, and wait for the card (`gfx::close`): 0 of those 30 runs crash now, nor
+  any of 300 quits each on the title screen, on a map and in the middle of a map change.
+
+#### Desktop only
+- **The web game is gone** (the user's decision of 2026-12-10): R(ust)PG makes games for Linux, Windows and macOS.
+  The browser held the engine back (WebGL2's limits on the 3D scene, no threads, sounds decoded one by one before the
+  title, a slow software path) and few games were played there. Gone with it: the Publishing page's *Web* export
+  (`publish web`), the web runner (`rustpg-game.wasm` and its page), `cargo xtask-web`, the `export_web` example,
+  the game's loading screen and `?autoplay=` / `localStorage` of the browser, and CI's web checks. Games for
+  itch.io are uploaded as the desktop downloads. The workspace has 20 crates fewer in `Cargo.lock`.
+- **The browser's limits lifted where it pays:** the game and the editor ask the graphics card for what every
+  Vulkan, Metal and DirectX 12 driver offers instead of WebGL 2's least (storage buffers among it), and the
+  figures' bones reach the card in a storage buffer instead of a texture. Nothing looks different and frame times
+  stayed the same; a card that lacks something is refused with a sentence that names it, and `RUSTPG_GFX_INFO=1`
+  prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) is as fine as
+  the small maps' (*Water*, above).
+
+#### The engine is renamed R(ust)PG
 - **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no
   longer says "2D". The technical name is `rustpg` (it was `rustpg2d`): the crates (`rustpg-engine`,
   `rustpg-gfx`, `rustpg-editor-core`, `rustpg-editor`, `rustpg-game`, `rustpg-packaging`), the
@@ -1224,7 +1149,7 @@ own, both are released as 0.40.0.
   No format changed: the magic bytes inside the files, the maps and the saves are as they were.
   The starter library's pack id stays `rustpg2d.starter` (it is stored in libraries).
 
-### Development
+#### Development
 - **`mcp_build` holds out on a busy machine:** it waits for the editor's port three minutes (and says
   at once when the editor ended), connects again while the server doesn't answer, asks the tools that
   change nothing again when the editor was too busy, plays a play-test from the start again when it
@@ -1268,6 +1193,45 @@ own, both are released as 0.40.0.
   file, made on its own skeleton (a clip shared from the kit's rig turns its hands).
 
 ### Fixes
+
+#### Weak spots, third round
+- **A visitor looks as at home:** a figure's colours made ready on the loading thread (`Models::texture_jobs`) left
+  out the colour features painted through a mask, which a texture made when first drawn tints; whichever came first
+  stayed, so the dock workers and the harbourmaster were blue on the harbour and green in the dock tavern. Both now
+  tint the masked features alike: a character without colours of its own wears its body's default clothing colour
+  everywhere (the villager's green, as its model says), the same at home and visiting.
+- **What a character carries is kept by a save:** the *Carry prop* action and `carry()` on a character keep the
+  prop in its saved state (`EntityState::carrying`), so a loaded game shows the harbour's dock workers with their
+  crates instead of empty arms until the next trigger. A placed character can start out carrying
+  (`EntityInstance::carrying`, the Inspector's *Carrying* under *Daily life*): Wat and Brannoc are placed with
+  their crates, and the harbour's *Map enter* trigger no longer hands them out (Nell's crate still comes and
+  goes with the hour).
+- **A curtain opens only for someone stepping into it:** it opened for any body overlapping its cloth, also one
+  walking along beside it; now the feet must be in its opening (`runtime/doors.rs`, play test
+  `curtains::a_curtain_stays_shut_for_someone_who_only_grazes_it`).
+- **No lone stubs of inner walls:** while the hero is in another room, an inner wall of two other rooms that
+  touches a piece gone low stands whole only as a run at least two and a half tiles long; what is left standing of
+  a wall whose other pieces went low (they would hide the hero's room or someone in it), a lone corner pillar or a
+  short piece, goes low with them (the dock tavern's piece between the store and Hask's room, the inn plan's piece
+  by the corridor), while a short wall with nothing low beside it stands (the house's bedroom wall beside its door).
+- **Stall keepers in sight:** Jorun (09:00 at the bread stall), Beth (09:00) and Ida (12:00, the vegetable stall)
+  stood behind their stalls' counters, where the awning hid all but their heads from the camera; they now keep
+  their stalls from the stalls' east ends, seen whole, and Beth and Ida stand still there instead of wandering
+  back behind them (example content: their schedules and placed *Static* behaviour).
+- **A wool cloak and a wool hood** (example and starter library): plain green-grey woollens worn as the kit's cloak
+  and hood pieces (*Wool Cloak*, 1 gp, slot Cloak; *Wool Hood*, 5 sp, slot Head; German *Wollumhang*,
+  *Wollkapuze*), sold by the harbour's market trader and by the Outfitter, the creator's starter store. A hooded
+  cloak as one item would need two pieces worn by one item (`ItemDef.wear` names one), so the hood is its own.
+- **Asleep in clothes, not in armour:** a figure lying in a bed shows only its clothes (`Gear::lying`): the worn
+  items of the clothing slot stay on, armour, helmet, hood, cloak and weapons come off, and a look's own pieces of
+  such styles (a guard's chosen plate) give way to the body's clothes; with no clothing item the look's or the
+  body's own clothes show (the kit has no nightshirt). Seated figures keep everything as before. `status`'s
+  `parts=` shows figures on furniture as they are drawn there.
+- *Checked, not a fault:* a hero put back at the village's west edge (tile 1, 30) after `press f9` in the house and
+  a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
+  empty), so entering the village played it, as on a new game.
+
+#### Fixes
 - **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn
   with nothing on from the equipment, so the body's plain clothes (the blue tunic) showed instead of their plate, cloak,
   robe or helmet, and the same went for characters on their schedule's chairs, benches and beds (Wren's robe in the
@@ -1275,6 +1239,15 @@ own, both are released as 0.40.0.
   sword at the hip and a backpack, nothing in its hands; in bed only what it wears.
 
 ### Breaking
+- **Figures:** the kit's files of the nine playable races (the humans', dwarves', elves', gnomes', half-elves', halflings',
+  tieflings' and dragonborn's bodies, `kit_<outfit>_<race>_<build>`, their hair, beards, headwear and tailed cloaks) are gone from
+  the starter library and the example; a project's own definition naming one must name the new base-mesh pieces
+  (`human_m_<outfit>`, `dwarf_m_<outfit>`, `elf_f_hair_<style>`…); the model ids and the cast keep theirs. The half-orcs are
+  `half_orc` / `half_orc_f` (a saved half-orc keeps the old orc figure until made again). The plate takes no clothing colour
+  any more, and hair, beards and helmets look different, with a hair colour mask. Details under *The nine playable races from
+  base meshes* and *Plate armour, hair, beards and the helmet made with Meshy*.
+- **Interiors look different:** a map lit *Indoors* draws its near walls low and is lit by its windows and lamps; the *Door* and
+  *Front Door* are models now. Maps left *Always bright*, *Outdoor* or *Dark* look as before. Details under *Interiors*.
 - **Graphics cards:** the game and the editor need a driver that offers wgpu's downlevel limits with storage
   buffers in the vertex stage (any Vulkan, Metal or DirectX 12 driver; an OpenGL-only driver that lacks them is
   refused with what it lacks). WebGL 2's least was enough before.

@@ -1,7 +1,8 @@
 """Blender (meshyhair.py's step): a dense Meshy piece (vertex colours) made light and baked. `blender -b --factory-startup --disable-autoexec
 -P meshyhair_bl.py -- IN.glb OUTPREFIX TRIS MODE SIZE`. MODE: `sdf:R,V,C,K` (hair: an envelope of the dense piece's points, spheres of radius
 R on a grid of voxel V, closed by C, smoothed K times: Meshy's hair is open shells that a remesh tears apart), `octree:D` (a beard: a smooth
-remesh of octree depth D) or `dec` (a helmet: welded and collapsed, symmetric, its hard edges kept). Then collapsed to TRIS triangles,
+remesh of octree depth D), `dec` (a helmet: welded and collapsed, symmetric, its hard edges kept) or `cloth` (the hood: welded and
+collapsed as it is, not symmetric: its point falls to one side). Then collapsed to TRIS triangles,
 unwrapped on a smoothed copy (the piece's own folds would cut it into thousands of islands) and baked from the dense piece at SIZE: its
 colour, ambient occlusion and both pieces' object-space normals (`OUTPREFIX_col.png`, `_ao`, `_nhi`, `_nlo`); the light piece as
 `OUTPREFIX_low.npz` (glTF axes).
@@ -45,9 +46,9 @@ def light_from(path):
 given = mode.split(":")[-1] if mode.startswith(("bake:", "detail:")) else None
 if given:
     lo = light_from(given)
-    envelope = mode.split(":")[1] != "dec" if mode.startswith("bake:") else True
+    envelope = mode.split(":")[1] not in ("dec", "cloth") if mode.startswith("bake:") else True
 else:
-    envelope = mode != "dec"
+    envelope = mode not in ("dec", "cloth")
     lo = hi.copy()
     lo.data = hi.data.copy()
     lo.name = "lo"

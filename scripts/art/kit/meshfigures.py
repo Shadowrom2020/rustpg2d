@@ -270,6 +270,7 @@ def build_into(out, wanted=None):
     """Every step for every body (or `wanted`) into `out` (build.py's folder): returns the state (meshfigures.json's)."""
     import garments
     import headpieces
+    import tails
     os.makedirs(f"{out}/models", exist_ok=True)
     palette = Palette(garments.ALL_COLOURS)
     state = {}
@@ -282,6 +283,10 @@ def build_into(out, wanted=None):
         write_body(bid, body, out, full)
         st["clips"] = clip_maps(bid, clips(bid, body, out))
         st["pieces"] = garments.build_all(bid, body, out, full, palette) + [garments.cloak(bid, body, out)] + headpieces.build_all(bid, body, out)
+        tail = tails.build(bid, body, out, full)
+        if tail:
+            st["pieces"] = tails.hide_under(st["pieces"]) + [tail]
+            st["parts"] = [tail["id"]]
     json.dump(state, open(f"{out}/meshfigures.json", "w"), indent=1)
     return state
 
@@ -312,6 +317,8 @@ def figure_def(state, bid, fid, name, kind=None, outfit=None, hair=None, beard=N
     parts += [piece(f"{p}_hair_{hair}")] if hair else []
     parts += [piece(f"{p}_beard_{beard}")] if beard else []
     parts += [piece(f"{p}_{headwear}")] if headwear else []
+    if spec.get("tail") and fid not in __import__("tails").NO_TAIL:
+        parts.append(piece(f"{p}_tail"))
     if cloak is True:
         parts.append(piece(f"{p}_cloak"))
     elif cloak:

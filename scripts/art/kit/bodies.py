@@ -125,7 +125,7 @@ def race(bid, source, name, female, stand, height, ids, prep=PREP, clips=None, *
     BODIES[bid] = d
 
 
-# `ears`: pointed ears on the mesh (head pieces leave them out: `meshprep.ear_test`); `beards`: a woman offered beards (the dwarves).
+# `tail`: a tail of that kind (`tails.py`: thin with a spade, thick); `ears`: pointed ears on the mesh (head pieces leave them out: `meshprep.ear_test`); `beards`: a woman offered beards (the dwarves).
 # Heights as the kit's races stood beside the human (SRD: a dwarf 4 to 5 ft, a halfling about 3, a gnome 3 to 4, an elf a little under a
 # human, a half-elf a human's): `stand` in model units, `height` in world pixels (23.5 a unit, as the human's).
 race("dwarf_m", "base/dwarf_male.glb", "Dwarf", False, 1.376, 32.5, ("dwarf", "dwarf_m"), **dict(SHORT, wings="dwarf", held=.85))
@@ -152,7 +152,7 @@ DEEP = dict(dark=.08, sat=.08)
 REDS = ["#b0483e", "#8f3a4a", "#a0584e", "#7a3a5a", "#c06a4a"]
 race("half_orc_m", "base/half_orc_male.glb", "Half-orc", False, 1.9, 44.5, ("half_orc", "half_orc_m"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
 race("half_orc_f", "base/half_orc_female.glb", "Half-orc (female)", True, 1.8, 42.5, ("half_orc_f", "half_orc_f"), **WELDED, ears=True, tusks=True, tones=GREENS, skin=dict(green=True, sat=.06))
-race("tiefling_m", "base/tiefling_male.glb", "Tiefling", False, 1.7, 40.0, ("tiefling", "tiefling_m"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP)
-race("tiefling_f", "base/tiefling_female.glb", "Tiefling (female)", True, 1.7, 40.0, ("tiefling_f", "tiefling_f"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP)
-race("dragonborn_m", "base/dragonborn_male.glb", "Dragonborn", False, 1.9, 44.5, ("dragonborn", "dragonborn_m"), **TALL, dragon=True, tones=[], skin=DEEP)
-race("dragonborn_f", "base/dragonborn_female.glb", "Dragonborn (female)", True, 1.8, 42.5, ("dragonborn_f", "dragonborn_f"), **TALL, dragon=True, tones=[], skin=DEEP)
+race("tiefling_m", "base/tiefling_male.glb", "Tiefling", False, 1.7, 40.0, ("tiefling", "tiefling_m"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP, tail="thin")
+race("tiefling_f", "base/tiefling_female.glb", "Tiefling (female)", True, 1.7, 40.0, ("tiefling_f", "tiefling_f"), **TALL, ears=True, horns=True, tones=REDS, skin=DEEP, tail="thin")
+race("dragonborn_m", "base/dragonborn_male.glb", "Dragonborn", False, 1.9, 44.5, ("dragonborn", "dragonborn_m"), **TALL, dragon=True, tones=[], skin=DEEP, tail="thick")
+race("dragonborn_f", "base/dragonborn_female.glb", "Dragonborn (female)", True, 1.8, 42.5, ("dragonborn_f", "dragonborn_f"), **TALL, dragon=True, tones=[], skin=DEEP, tail="thick")

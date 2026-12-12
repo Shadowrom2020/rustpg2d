@@ -1900,10 +1900,10 @@
                             ),
                         ],
                         then: [
-                        OpenCrafting(
-                            station: "cooking",
-                            title: "Bread Oven",
-                        ),
+                            OpenCrafting(
+                                station: "cooking",
+                                title: "Bread Oven",
+                            ),
                         ],
                         otherwise: [],
                     ),
@@ -1919,10 +1919,10 @@
                             ),
                         ],
                         then: [
-                        SetState(
-                            target: "self",
-                            state: "out",
-                        ),
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
                         ],
                         otherwise: [],
                     ),
@@ -2066,10 +2066,10 @@
                             ),
                         ],
                         then: [
-                        OpenCrafting(
-                            station: "cooking",
-                            title: "Kitchen Hearth",
-                        ),
+                            OpenCrafting(
+                                station: "cooking",
+                                title: "Kitchen Hearth",
+                            ),
                         ],
                         otherwise: [],
                     ),
@@ -2085,10 +2085,10 @@
                             ),
                         ],
                         then: [
-                        SetState(
-                            target: "self",
-                            state: "out",
-                        ),
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
                         ],
                         otherwise: [],
                     ),
@@ -2356,10 +2356,10 @@
                             ),
                         ],
                         then: [
-                        OpenCrafting(
-                            station: "smelter",
-                            title: "Forge",
-                        ),
+                            OpenCrafting(
+                                station: "smelter",
+                                title: "Forge",
+                            ),
                         ],
                         otherwise: [],
                     ),
@@ -2375,10 +2375,10 @@
                             ),
                         ],
                         then: [
-                        SetState(
-                            target: "self",
-                            state: "out",
-                        ),
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
                         ],
                         otherwise: [],
                     ),

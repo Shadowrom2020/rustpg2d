@@ -282,21 +282,23 @@ colours, under the flat colours that colour features change:
   a wizard's hat, for each playable head and for the two sizes of the kit's own heads; the men of
   the playable races have a sixth style, *Shoulder length* (`hair_shoulder_length`). On the
   playable heads the short and long hair, the women's ponytail (a braid), the shoulder-length hair,
-  both beards (a dwarf's long beard braided, with rings), the bun, the mohawk, a man's ponytail, the
-  hood and the helmet (open-faced) are Meshy-made
+  both beards (a dwarf's long beard braided, with rings), the bun, the mohawk (a narrow crest from
+  the hairline to the nape), a man's ponytail, the hood (except the dragonborn's) and the helmet
+  (open-faced) are Meshy-made
   pieces fitted to each head by the kit's `meshyhair.py`: the moustache sits under the nose of
   that head, horns come through the hair and the helmet, the tusks stay clear of the beards. The
   helmet is steel: it is placed and sized as a whole on each head, never bent, so it keeps its
   shape (rounded skull, riveted brow band, cheek plates, nasal bar) and its steel matches the plate's;
   horns and pointed ears come through clean, rimmed holes, and a dragonborn's is an open helm made
   from it with a neck guard.
-  The hood is wool with a short shoulder cape and a gold clasp: worn with a cloak, the cape lies over
-  the cloak's collar; alone, on the shoulders. It hides the hair, beards come out in front of it, a
+  The hood is wool with a short shoulder cape and a gold clasp, its face opening wide enough to show
+  the face from the front: worn with a cloak, the cape goes under the cloak and the hood comes out of
+  the cloak's collar; alone, it lies on the shoulders. It hides the hair, beards come out below it, a
   tiefling's horns come through it, pointed ears are under it, and it takes the clothing colour. The
   hats are the kit's own.
 - **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
   it, falling loosely and straight to just above the ground (the playable races' bodies; on the
-  short races above the ankles); the hood's cape lies over its collar.
+  short races above the ankles); the hood's cape goes under its collar.
 - **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
   light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
   as rings; the same size and grip as before), built by

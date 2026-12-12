@@ -286,7 +286,7 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   `HEAD_SWAY`'s stiffness and colliders on the torso, neck and shoulders (`head_colliders`, measured on the body and its outfits), so
   they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the kit's own helmet (the mesh bodies wear Meshy's, fitted rigidly:
   `meshyhair.py` below) is a cap with a rim and a nose guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The kit's own hood
-  (`hood`; the mesh bodies wear Meshy's, `meshyhair.py` below) is one piece with the cloak: from the crown round the head (roomy, the
+  (`hood`; the mesh bodies but the dragonborn wear Meshy's, `meshyhair.py` below) is one piece with the cloak: from the crown round the head (roomy, the
   ears inside it, the face open) down round the neck, its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
   What grows out of a head stays out (`room_for`): a body with horns (`horns`) has them found on the mesh (`meshprep.horn_mask`: the
   head's surface thinner than `HORN_THIN` above the eyes, in pieces reaching the top of the head) and taken out of the head's zone, so
@@ -366,14 +366,14 @@ bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only 
     python3 -I meshyhair.py fit --work DIR --out DIR [--pieces A,B] [BODY...]   # every piece onto every head (half a minute a piece)
 
 - **The pieces** (`SOURCES`; the name is the Meshy file's): `hair_m_short`, `hair_m_long`, `hair_m_shoulder`, `hair_f_short`,
-  `hair_f_long`, `hair_f_braid`, `hair_f_bun`, `hair_m_ponytail`, `hair_mohawk`, `beard_short`, `beard_long`, `beard_dwarf`,
+  `hair_f_long`, `hair_f_braid`, `hair_f_bun`, `hair_m_ponytail`, `hair_mohawk2`, `beard_short`, `beard_long`, `beard_dwarf`,
   `helmet_open`, `hood`. A sheet of several busts gives one (`box`: the
   part of the sheet in the bust's measure, `turn`: a bust seen from behind is turned to face front). `source_for` says which piece makes
   which style: men's short, long and shoulder-length hair (`hair_shoulder_length`, a style only men's heads have: `headpieces.MEN_ONLY`),
   women's short and long hair and the ponytail (the braid), the short beard, the long beard (the dwarves' braided `beard_dwarf`, the
   others' `beard_long`), the bun (`hair_f_bun`, on men's and women's heads alike), the men's ponytail (`hair_m_ponytail`, the best of a
-  sheet of four busts, turned to face front), the mohawk (`hair_mohawk`), the helmet and the hood (`hood`, the dragonborn's too). The
-  hats stay the kit's own.
+  sheet of four busts, turned to face front), the mohawk (`hair_mohawk2`, a narrow crest: `crest`, below), the helmet and the hood (`hood`; a dragonborn keeps the
+  kit's hood: Meshy's folded at its nape between its long head and its broad shoulders). The hats stay the kit's own.
 - **Prepared once** (`prepare`): the bust's grey mannequin (light grey, untextured) split off and kept for the fit; the piece's own colour
   sampled into its vertices, the grey its cut edge took from the mannequin painted hair; both scaled so crown to neck is 0.5. Blender
   closes the hair's open shells into an envelope (`sdf:`: spheres on the points, closed and smoothed: a remesh tore Meshy's hair apart),
@@ -410,16 +410,26 @@ bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only 
 - **The hood is cloth** (`fit_hood`, a piece marked `cloth`): prepared like hair but its bust found by colour (`manq: chroma`: the wool
   is as light as the grey mannequin, so the mannequin is the texels without hue, cleaned by a vote over the mesh), its clasp found on
   the texture (`clasp_texels`: the highest cloth in front of the throat) and kept gold and out of the mask, the rest one hue at the
-  old hood's green (`tint`) under the mask: the feature `cloak` tints it as it tints the cloak. On a head: the bust's head registered
-  as hair is (`Fit`; a dragonborn's carried from the human man's by the cranium), then the short cape laid on the cloak's yoke by the
-  yoke's own grid (`garments._YOKE`, closed at the throat by columns round the neck's front): a point's azimuth round the neck's foot
-  picks the column, its distance from it the place down the column (the bust's hem onto the yoke's, `CAPE_REACH`), its inside
-  `CAPE_GAP` over the yoke and the cloth's thickness over that (`CAPE_THICK`), eased in from the head bone (`CAPE_EASE`). So with the
-  cloak the cape lies over the cloak's collar and closes the nape; without it, it lies on the shoulders where the cloak's collar would
-  be. Then kept `HOOD_GAP` off the skull and the ears (pointed ears under it), off a beard's cheeks and behind a beard's front
-  (`behind_beard`), the cloth's two faces moved together (`HOOD_THICK`: an inside pushed alone came through the outside), cut round
-  horns (`headpieces.HORN_ROOM`), its normals turned outward. Weights: the head bone above the jaw, the yoke's own below (it moves as
-  the cloak's top does). It hides the hair slot (beards come out).
+  old hood's green (`tint`) under the mask: the feature `cloak` tints it as it tints the cloak. Its texture has no strand shading and
+  a softer occlusion with a floor (`CLOTH_AO`, `CLOTH_AO_FLOOR`: the strand term drew black blotches in the cape's folds). On a head
+  it keeps Meshy's shape, its own cowl and its own short cape, placed near rigidly: the cowl by the bust's head registered on this
+  head (`Fit`'s registration as a turn and a scale per axis, each within `HOOD_AXES` of their mean: `near_rigid`), turned back
+  `HOOD_TILT`, raised `HOOD_RISE`, its front drawn back to `HOOD_DEPTH` of its depth and widened by `HOOD_WIDE` (the game looks down
+  on it in three-quarter views, where a deep cowl hid the eyes); the cape by the bust's shoulders registered on the clothes'
+  surface (`shoulder_fit`: a scale and a move per axis, the height held where the bust's neck meets the body's neck joint, so it
+  can't slide down a broad chest); the two eased together from halfway up the jaw to the ears (`HOOD_BLEND`) down to the neck. Then
+  only pushed: `HOOD_GAP` off the skull and the ears (no room for hair: the hood hides the hair slot; pointed ears are under it), off
+  a beard's cheeks and behind a beard's front (`behind_beard`), the cloth's two faces moved together (`HOOD_THICK`); the cape out of
+  the body and the clothes and leather (`CAPE_CLEARS`, `CAPE_GAP`) along the directions from the shoulders' middle, every point of
+  a direction as far (`bin_max`, so the faces move together), and drawn in under the cloak's inside (`CAPE_UNDER`), each point no
+  further than its own clearance over the clothes. Under, not over: a cape over the cloak stood off the shoulders as far as the cloak
+  does (3 to 8 cm) when worn alone; under it the cowl comes out of the cloak's collar and closes the nape. Cut round horns
+  (`headpieces.HORN_ROOM`), its normals turned outward. Weights: the head bone above the jaw, the cloak's yoke's own below. The
+  plate's gorget and pauldrons may show through the cape.
+- **A crest** (`crest`: the mohawk) is not mended as hair (the hanging hair's steps spread its back end into a flap): its back part
+  from `CREST_FROM` of its length on is carried along the head's middle line to the nape (`crest_to_nape`: its angle round the
+  head's middle stretched to end `CREST_END` past the hair's root line, each point keeping its height over the scalp and its
+  distance from the middle line), then kept off the scalp.
 - **Rigged** (`rig`): short pieces on the head bone; long hair on `chains` sway chains round the back (by azimuth), the braid and a
   braided beard on one chain a braid (`braids`, six bones), `BONES` bones down a lock, the root rows on the head and a share of the
   nearest skin mixed in down them; the definition's sway is `headpieces.HEAD_SWAY` with stiffness `STIFF` (0.8) and the piece's own

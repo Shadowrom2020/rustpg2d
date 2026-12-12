@@ -527,13 +527,16 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 
 #### The bun, the mohawk, the men's ponytail and the hood made with Meshy; tails
 - **Four more Meshy pieces replace the kit's:** the **bun** (on men's and women's heads, as before), the **men's ponytail** (the
-  best of a sheet of four busts, on one sway chain), the **mohawk** (a broad crest from the brow to the crown, the sides bare) and
-  the **hood** (a wool hood with a short shoulder cape and a gold clasp at the throat; the dragonborn's too), fitted by
-  `meshyhair.py` to every head that has the style. The hood is cloth: its head laid on each head like hair (pointed ears under
-  it, the hair hidden, beards come out in front, horns through clean holes), its cape laid on the cloak's shoulders by the
-  cloak's own yoke, so with the *Wool Cloak* it lies over the cloak's collar and the nape is closed, and alone it lies on the
-  shoulders; it takes the clothing colour as before (a tint under a mask over the baked wool, the clasp stays gold). 6,000
-  triangles (the tieflings' 5,980 with the horn holes), 7,000 the ponytail, a 512 texture, 210 to 255 KB. Ids stay.
+  best of a sheet of four busts, on one sway chain), the **mohawk** (a narrow upright crest along the middle of the head from the
+  hairline to the nape, the sides bare: Meshy's strip, carried on down the back of the head to the nape) and the **hood** (a wool
+  hood with a short shoulder cape and a gold clasp at the throat), fitted by `meshyhair.py` to every head that has the style. The
+  hood keeps Meshy's own shape, cowl and cape alike: placed whole on the head and the shoulders, its cowl a little shallower and
+  turned back so the face shows in the game's views, then only pushed out where it went into the head or the clothes; no room is
+  left for hair (the hood hides it), beards come out below, pointed ears are under it, horns come through clean holes. With the
+  *Wool Cloak* the cape goes under the cloak and the cowl comes out of the cloak's collar, closing the nape; alone it lies on the
+  shoulders. It takes the clothing colour as before (a tint under a mask over the baked wool, the clasp stays gold). The
+  dragonborn keep the kit's hood (Meshy's folded at their nape). 6,000 triangles the hood (the tieflings' about 5,990 with the
+  horn holes), 5,000 the mohawk, 7,000 the ponytail, a 512 texture, 190 to 255 KB. Ids stay.
 - **Tails are back on tieflings and dragonborn** (`scripts/art/kit/tails.py`): a tiefling's long and thin with a dark spade, a
   dragonborn's thick and tapering, sizes after the old kit's. Each is a piece of its own on the hips with a stiff six-bone sway
   chain (it keeps its curve and swings as the hips turn, kept off the legs by colliders), not part of the body's file: the engine
@@ -546,7 +549,7 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
-for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the bun, the mohawk, the item models).
+for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the dragonborn's hood, the item models).
 - **Heads:** the kit's people got new heads (a cranium and a jaw from tables, a nose, lips, a chin, brows, cheeks and ears;
   eyes, brows and mouth drawn on the finished mesh; a dragon's head as one wedge, tusks as lower canines), and the hair,
   beards, hats and helmets were built again against them. Then the playable races' heads (human, elf, half-elf, dwarf,

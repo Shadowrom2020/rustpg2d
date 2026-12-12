@@ -56838,7 +56838,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -58561,7 +58561,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -59818,7 +59818,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -60970,7 +60970,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -62046,7 +62046,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -63224,7 +63224,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -64191,7 +64191,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -65327,7 +65327,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -66314,7 +66314,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -67500,7 +67500,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -68467,7 +68467,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -69603,7 +69603,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -70558,7 +70558,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -71694,7 +71694,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -72703,7 +72703,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -73923,7 +73923,7 @@
                     (59, 59, 158),
                     (46, 139, 87),
                 ],
-                mask: "models/meshy_hair_mohawk_mask.png",
+                mask: "models/meshy_hair_mohawk2_mask.png",
             ),
         ],
         part: Some((
@@ -74747,7 +74747,10 @@
         features: [
             (
                 name: "cloak",
-                shades: [],
+                shades: [
+                    (61, 90, 58),
+                    (42, 62, 40),
+                ],
                 colors: [
                     (61, 90, 58),
                     (47, 79, 143),
@@ -74761,7 +74764,6 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
-                mask: "models/meshy_hood_mask.png",
             ),
         ],
         part: Some((
@@ -75560,7 +75562,10 @@
         features: [
             (
                 name: "cloak",
-                shades: [],
+                shades: [
+                    (61, 90, 58),
+                    (42, 62, 40),
+                ],
                 colors: [
                     (61, 90, 58),
                     (47, 79, 143),
@@ -75574,7 +75579,6 @@
                     (47, 127, 143),
                     (176, 90, 32),
                 ],
-                mask: "models/meshy_hood_mask.png",
             ),
         ],
         part: Some((

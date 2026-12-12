@@ -579,6 +579,30 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - **Applying the kit** (`scripts/art/kit/apply.py`) removes the kit's pieces the build no longer makes when nothing names them
   (the build-named outfits the per-head ones replaced).
 
+#### The old figures leave
+- **Every playable race has one body per sex**: the base-mesh bodies (`hero` / `heroine`, `elf` / `elf_f`, `halfelf` / `halfelf_f`,
+  `dwarf` / `dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` / `tiefling_f`,
+  `dragonborn` / `dragonborn_f`). The creator shows no *Body* row while a race offers one body; new builds come later.
+- The starter library and the example lost what was left of the old figures: the bone-scaled builds of the playable bodies
+  (`hero_slim`, `heroine_sturdy`, `dwarf_f_muscular`… 54 definitions), the orcs' builds (`orc_slim` … `orc_f_muscular`) with their
+  outfits and cloaks (75), and the cloaks of builds nobody of the kit's own wore any more (`kit_cloak_medium_slim_m`,
+  `kit_cloak_dwarf_m`… 20): 149 model definitions and 89 files (16 MB) each. The orcs, goblins, skeletons, giants, fiends, imps and
+  kobolds keep their figures and pieces; the cast's own broader or slighter figures (the guard, the smith, the elder) keep their bone
+  scales. The kit no longer makes them (`kit.py`: no builds for the playable bodies, `RACE_BODY`; no cloak or outfit for a build
+  nobody wears).
+- **Breaking:** the removed ids are gone: a project, a race or a save game that names `hero_slim`, `orc_sturdy`,
+  `kit_cloak_medium_slim_m` or another of them no longer finds that figure (choose the race's body again).
+- **The example's people look like themselves**: 24 characters of the example and the starter library (the elder, the baker, the
+  innkeeper, the priest, the miller, the fisher, the town crier, the smith, the farmers, the harbourmaster, the sea captain, the
+  sailors and dock workers, the outlaws' chief, the elves, the dwarf…) have hair styles and colours, beards, skin tones and clothing
+  colours of their own that fit their work, and 23 placed people of the village, the harbour, the forest and the wizard's tower too
+  (the families, the children, the harbour watch in red, each outlaw different, Aurelian in a robe and wizard's hat). Two nameless
+  harbour folk are an elf and a dwarf visitor.
+- Clothes mended: the dark hems and belts of the dresses, doublets and robes take the clothing colour (a yellow dress had blue
+  patches); a long skirt or robe stays on a sleeper's legs instead of falling over the bed's side (skirts are stiffer: `stiffness`
+  0.4); a cloak's folds no longer dip into what is worn under it and its yoke lies over a tabard's shoulder band (the tabard came
+  through a half-orc's cloak).
+
 ### World and interiors
 
 #### In three dimensions
@@ -1249,6 +1273,10 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   `half_orc` / `half_orc_f` (a saved half-orc keeps the old orc figure until made again). The plate takes no clothing colour
   any more, and hair, beards and helmets look different, with a hair colour mask. Details under *The nine playable races from
   base meshes* and *Plate armour, hair, beards and the helmet made with Meshy*.
+- **Figures, the old builds:** the bone-scaled builds of the playable bodies (`hero_slim`, `heroine_sturdy`…), the orcs' builds
+  (`orc_slim` … `orc_f_muscular`) with their outfits and cloaks, and the kit's cloaks nobody wore (`kit_cloak_medium_slim_m`…) are
+  gone: a project, a race or a save game that names one no longer finds that figure (choose the race's body again). Details
+  under *The old figures leave*.
 - **Interiors look different:** a map lit *Indoors* draws its near walls low and is lit by its windows and lamps; the *Door* and
   *Front Door* are models now. Maps left *Always bright*, *Outdoor* or *Dark* look as before. Details under *Interiors*.
 - **Graphics cards:** the game and the editor need a driver that offers wgpu's downlevel limits with storage

@@ -56,7 +56,7 @@ agent server serves it as `rustpg://docs/figure-kit`).
 | What | Where it comes from | Engine |
 |---|---|---|
 | The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Forge_`, `Hoe_`, `Sit_`, `Knead_<build>_<m\|f>`: the smith's blow, hoeing, sitting upright, kneading; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
-| A **build**: proportions and widths | `BUILDS` in `kit.py`: four families of proportions (medium, dwarf, small, large) and in each the average build (the family's own name) and `slim`, `sturdy`, `muscular` (`medium_slim`, `dwarf_muscular`…), each for men and women | bone lengths of the body and of its outfits; a build is a figure of its own (`hero_slim`) |
+| A **build**: proportions and widths | `BUILDS` in `kit.py`: four families of proportions (medium, dwarf, small, large) and in each the average build (the family's own name) and `slim`, `sturdy`, `muscular` (`medium_slim`, `dwarf_muscular`…), each for men and women: the kit's own heads (*Builds* below) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
 | A **piece**: an outfit, hair, a beard, headwear, a cloak | `Figure.outfit`, `hair`, `beard`, `headwear`, `cloak` | a 3D model with `part` (its slot, its style, the bodies it fits) |
@@ -70,15 +70,12 @@ body and its pieces in one pose and recolours them together.
   rising a few rows higher than the front (the trapezius), the front sinking into the neck above the collarbones (`NECK_*` in `figure.py`).
   A collar is paint (`collar` in an outfit), not a ridge.
 - **Outfits fit one build** (they follow its bone lengths and its widths: the outfit is the body below the neck), so there is one per build and sex, named `kit_<style>_<build>_<m|f>` (`kit_clothes_medium_muscular_f`; the average builds keep the names they always had).
-- **The playable races' heads come from reference busts** (0.40, `kit.MESHY_HEADS`: human, elf, half-elf, dwarf, halfling, gnome, half-orc,
-  tiefling and dragonborn, men and women): `meshyhead.py` turns a Meshy bust into a kit head file (head and neck on the kit's skeleton, in the
-  kit's colours; a tiefling's horns `HORN_DARK` / `HORN_TIP`, colours no feature recolours), builds the hair, beards and headwear round each
-  of them (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `kit.meshy_pieces`; dragons wear headwear only)
-  and the outfits with their collars round those necks. It needs the busts (not in the repository) and hours of Blender, so `build.py`
-  doesn't run it: it takes these files from `$KIT_MESHY` (a `meshyhead.py --out` folder) or, without it, from the starter library when the
-  file is the manifest's (`meshy`: true there). The outfits of every build are `lowpoly.py`'s; since 0.41 a tiefling's and a
-  dragonborn's body carries its tail again (`lowpoly.py`, the dragonborn's `DRAGON_TAIL` thick at the root), and their cloaks are
-  built for each tailed head with a slit the tail comes out of (`kit_cloak_<head>_<build>`, `kit.TAILED_CLOAKS`).
+- **The orcs' heads come from reference busts** (0.40, `kit.MESHY_HEADS`; until 0.41 every playable race's, which the mesh bodies replaced):
+  `meshyhead.py` turns a Meshy bust into a kit head file (head and neck on the kit's skeleton, in the kit's colours), builds the hair,
+  beards and headwear round each of them (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `kit.meshy_pieces`)
+  and the outfits with their collars round those necks (`kit_<style>_<head>_<kind>`, only the builds a figure has). It needs the busts (not
+  in the repository) and hours of Blender, so `build.py` doesn't run it: it takes these files from `$KIT_MESHY` (a `meshyhead.py --out`
+  folder) or, without it, from the starter library when the file is the manifest's (`meshy`: true there).
 - **Head pieces fit a head size** (the kit's own heads: goblins, trolls, skeletons, giants, fiends, imps). Heads are 22 voxels, the small build's 18, so hair, beards and
   headwear come in two sizes and fit every body with that head. They are named by the first
   grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to. Since 0.41 they are light meshes made from their
@@ -174,16 +171,17 @@ clips already there keep theirs (a new clip only adds to the file).
 
 ### Builds
 
-A race's body comes in four builds on one skeleton and height: *average* (the family's own: today's figures keep their names), *slim*, *sturdy* and
-*muscular*. They differ in widths only (`KIND_MODS` in `kit.py`: bulk, shoulders and hips, depth, chest, belly, how far the upper back stands out round the neck; a dwarf's and a large body's
-are softened, `STRENGTH`), so every shared clip fits all of them and `kit_clips.glb` holds one `Sweep_`/`Die_` clip per family and sex (`family()`).
+The kit's own heads (goblins, the brute, skeletons, giants, fiends, imps, kobolds, the orcs) are built on four families of proportions
+(`BUILDS` in `kit.py`: medium, dwarf, small, large); a family's *kinds* (`slim`, `sturdy`, `muscular`: `KIND_MODS`, widths only) are built
+only where a figure of the cast wears one, so every shared clip fits all of them and `kit_clips.glb` holds one `Sweep_`/`Die_` clip per
+family and sex (`family()`). The playable races have **no builds** since the old figures left (0.41): each race lists its one body per
+sex (`kit.RACE_BODY`, `apply.py` `set_races`); the builds of 0.40 (`hero_slim`, the outfits and cloaks of each build: `kit_cloak_medium_slim_m`)
+and the bone-scaled builds of the mesh bodies left with them, the orcs' builds (`orc_slim`, `kit_clothes_orc_slim`…) too. A figure of the
+cast on a mesh body may still be broader or slighter by bone scales (`cast(kind=...)`, `bodies.BUILDS`).
 
-- **Figures:** the playable bodies (`PLAYABLE_BODIES`: hero, heroine, elf, elf_f, tiefling, tiefling_f, dwarf, dwarf_f, halfling, halfling_f, orc, orc_f,
-  dragonborn, dragonborn_f) each also exist as `<body>_slim`, `<body>_sturdy` and `<body>_muscular`: a model definition on the same head file
-  (`models/hero.glb`, neck included), wearing `kit_<style>_<family>_<kind>_<m|f>` and the same hair, beards and hats (one per head size).
-  `apply.py` lists them in the races' `bodies_male` / `bodies_female`, the average body first (`kit.RACE_BUILDS`, `kit.with_builds`).
-- **Pieces:** every outfit style, and the cloak, is built for every build and sex; not the loincloth, the bones and the wings (the monsters' and
-  skeletons' own: `ONLY_AVERAGE`; wings only for the average build).
+- **Pieces:** every outfit style, and the cloak, is built for every build and sex a figure of the kit's own heads has; not the loincloth,
+  the bones and the wings (the monsters' and skeletons' own: `ONLY_AVERAGE`; wings only for the average build, also for the mesh bodies of
+  that family: `bodies.py` `wings`). A cloak no figure would wear is not built.
 - **A woman's bust** is part of the outfit (`Figure.bust`, a fifth larger than the first study's: `BUST`), so clothes and armour cover it by construction.
 
 ### Heads
@@ -248,18 +246,20 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   shoulder's mean weights, the cuirass's rows to the torso's mean weights at their heights. The mail under a plate takes the plate's
   weights (`plate_mail_weights`), so it never comes through it. Every outfit is textured: the body's picture for the skin, the clothing colour a
   masked feature over its swatch, and shade baked into the cloth (occlusion from 40 directions on a voxel grid, read as a place along the
-  swatch's ramp: folds, armpits and the cloth under a belt are darker). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
+  swatch's ramp: folds, armpits and the cloth under a belt are darker; `CLOTH_DARK`, the hems and belts, lies on the same swatch at a
+  darker place, `dark_shade`, so it takes the clothing colour too: on a swatch of its own it kept its blue under a yellow dress). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
   and `SKIRT_COLUMNS` even columns: every `SKIRT_COLUMNS / SKIRT_CHAINS`-th column hangs on a chain of `SWAY_BONES` sway bones (`SwaySkirt<cc>_<j>`,
-  from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
+  from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`, stiffness 0.4: a limper skirt fell off a sleeper's legs over the bed's side; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
   hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak
   (`cloak_pieces`, `hanging_cloak`): a *yoke* of `CLOAK_YOKE` rows lies on the shoulders, from a neckline round the neck (just above the
   collars of the clothes and the leather, below the jaw) out to the shoulders' ring at the armpits' height; it is shrink-wrapped onto what
-  it covers (the clothes, the leather and the torso; the plate where it stands out from the neck) so the cloth lies on the shoulders, with
+  it covers (the clothes, the leather, the tabard's shoulder band and the torso; the plate where it stands out from the neck) so the cloth lies on the shoulders, with
   `lift` to spare. In front it is open: its two edges (`yoke_edge`) meet at the throat, where a brooch (`clasp_piece`, gold with a dark
   rim) closes it, and part below it in a V; a thin rolled edge (`rolled_edge`) runs along the neckline. Below the armpits it falls free
   and straight to just above the ground (`CLOAK_RINGS` rings, the hem at the body's `cloak_hem` of its height, above the ankles on the
   short races), its sides tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), a little wider toward
-  the hem, with a few vertical folds. The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
+  the hem, at least `.03` of the height clear of the widest outfit below the shoulders, with a few vertical folds that only stand out
+  from there (folds that dipped in let a tabard's back panel through). The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
   `hang_weights` at the armpits; the rings below hang on the sway chains. From behind it is narrow at the neck and widens over the
   shoulders. Its colour is the feature `cloak`, which the hood shares; the yoke's rows (`garments._YOKE`) are where the hood's cowl lies.
   Behind the neck the yoke is draped after every smoothing step (`yoke_drape`): the neckline's back raised to the rows below, each row
@@ -294,8 +294,8 @@ entry per body in `bodies.py` holds every number a body needs, so the next race 
   the horns come through clean-edged holes; a beard is cut `TUSK_ROOM` round the tusks (`tusks`: ivory in the picture in front of the
   mouth, `meshprep.tusk_mask`). A dragonborn (`dragon`) gets no hair and no beards; its helmet is a cap above the eyes with no nose guard
   and the middle of its skull is taken above the eyes (the snout reaches far in front).
-- **Builds** are bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular; the engine widens the bones' flesh and everything
-  worn on them follows), not separate meshes.
+- **A broader or slighter figure of the cast** is bone scales on the same files (`bodies.BUILDS`: slim, sturdy, muscular, a cast figure's
+  `kind`; the engine widens the bones' flesh and everything worn on them follows), not a separate mesh. The races offer no builds.
 
 `build.py` builds them with the rest; `build.py --mesh --out DIR` builds only them and brings the manifest up to date, `apply.py PORT --mesh
 DIR` takes them into the project an editor has open (the example, then the starter library opened as a project, both in repository mode).

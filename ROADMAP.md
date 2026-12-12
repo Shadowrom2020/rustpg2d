@@ -1142,18 +1142,21 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   helmet are Meshy-made pieces fitted by `scripts/art/kit/meshyhair.py` (`feature/meshy-hair`): short, long, shoulder length,
   bob and braid hair, short, long and dwarf beards, a rigid open helmet (the dragonborn's an open helm for the snouted head).
   The sixth, seventh and later passes above are in the CHANGELOG (*Unreleased*, *Figures*).
+  Done on `feature/old-figures-leave` (2026-12-12): the old figures left (the playable bodies' bone-scaled builds, the orcs'
+  builds and the cloaks nobody wore: 149 model definitions and 89 files each), and the cast got its own looks (24 characters
+  and 23 placed people: hair, beards, skin, clothing colours, outfits by work); the dresses' dark hems, a sleeper's skirt and the
+  tabard through a half-orc's cloak mended.
 
   **Open.**
   - A Meshy bun, mohawk, men's ponytail and hood are ordered and still to be fitted; until then these are the kit's.
-  - The old kit figures leaving the example and the starter library, and the cast's own looks: in work on
-    `feature/old-figures-leave`.
   - Tails: the base meshes of tieflings and dragonborn have none, so the new figures have none (the kit's tails of *Tails back on
     tieflings and dragonborn* went with the kit's files).
   - A two-handed chop clip: felling reuses the sword's slash (the body turns with it); a chop of its own at the trunk would read better.
   - The women's breastplate is still a smooth bulge, and the dragonborn woman's helm is large.
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
-  - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem in a stride
-    and the robe's lap as before.
+  - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
+    lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
+  - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.
   - **Deferred by the maintainer (2026-12-12):** the look of the old creatures (goblins, troll, ogre, herb woman, tiger,
     snake): "We'll do the creatures later. Let's concentrate on the playable races first". The orcs stay the Meshy models they are.
 

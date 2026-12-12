@@ -51,12 +51,18 @@ replaces them with its own today: a figure imported (*New…* › *3D model* ›
 made with *Generate art*, set as the character's *Model*; what the art's licence must allow is in
 [The asset library › Placeholders](11-asset-library.md#placeholders).
 
-**Builds.** Every playable body of the kit comes in four builds on one skeleton and height: the
-family's average, *slim*, *sturdy* and *muscular* (library content, since 0.40). A race lists them
-in its *Bodies* (average first) and the character creator's *Body* row offers them by the models'
-names; the outfits and the cloak are built for each build, so worn armour and clothes fit every one.
-A character of a project gets a build by a model of that build (`blacksmith`, `guard`: the kit's
-`cast(kind=...)`). A build is a look only.
+**Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
+base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `halfelf_f`, `dwarf` /
+`dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` /
+`tiefling_f`, `dragonborn` / `dragonborn_f`), listed in the race's *Bodies*; the character creator's
+*Body* row offers what the race lists (it stays away while the race lists one). The builds of 0.40 and the bone-scaled builds of 0.41 (`hero_slim`,
+`elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that
+names one of them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are
+the monsters' figures and have no builds either. A figure of the cast may still be built broader or
+slighter by its model's bone scales (below: the guard, the smith, the baker). The people of the example and the
+starter library dress the bodies as who they are, by their look's colours and pieces: the elder in purple with white
+hair, the priest in white, the fisher with a long white beard, the harbour watch in red, each outlaw different; a
+placed character may have a look of its own, as the example's families and children do.
 
 **Builds by bone scaling** (since 0.41): a model's **Build: bone scales** (*Build and hands* in its
 form) lists bones of its skeleton by name, each with a **width** and a **depth** factor: the flesh
@@ -64,8 +70,7 @@ round that bone is made that much wider (sideways at rest; for a bone that runs 
 up and down) and deeper (front to back), about the joint; the joints stay where they are, so every
 clip fits unchanged, and the pieces worn on it (outfits, cloaks) widen with it. A build is then a
 model of its own on the same file (slim: the spine and limbs at 0.9; sturdy: the lower spine
-deeper). The human man and woman of the starter library have their builds this way; the kit's other
-races keep their builds as meshes of their own. **Where the hands hold** (the same section, since
+deeper): the starter library's guard is broad this way, its elder slim. **Where the hands hold** (the same section, since
 0.41): two parts of the standing height, how far past the wrist along the forearm and how far toward
 the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
 closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
@@ -230,8 +235,8 @@ colours, under the flat colours that colour features change:
   with a drink, lying down, fishing and a jump). The kit dresses them: every outfit, a cloak, the
   hair styles, beards and headwear are made for those bodies and heads; their skin takes every skin
   tone of the creator through a **masked** *Skin* feature (the painted skin keeps its shading; the
-  painted underwear shows only where nothing is worn, as with a loincloth); the builds (*slim*,
-  *sturdy*, *muscular*) are **bone scales** of the same body, so everything worn follows; the hands
+  painted underwear shows only where nothing is worn, as with a loincloth); a figure of the cast built
+  broader or slighter has **bone scales** of the same body, so everything worn follows; the hands
   close round what they hold (the definition's **Grip point**). Felling a tree plays the sword's
   slash, and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
   the waist's height, not into the ground), each with its stroke mark. Since then the **dwarves,
@@ -295,8 +300,8 @@ colours, under the flat colours that colour features change:
   ([Database › Items](05-database.md#items)).
 
 The 108 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together (since 0.40, with the builds and the pieces of
-every playable head, since 0.41 the outfits of each playable head) 1,140 files in 272 MB that share one file of
+a baker's hat, a short beard and pale clothing. Together (since 0.41 without the old figures of the playable races, their builds and pieces) 1,191 files in 308 MB in the example
+(the starter library 1,704 in 335 MB, with every creature and item model) that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
 prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.

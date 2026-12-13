@@ -101,7 +101,9 @@ class Glb:
         x = np.frombuffer(self.bin, dtype=dt, count=a["count"] * n, offset=off).reshape(a["count"], n)
         x = x.astype(float) if a["componentType"] == 5126 else x.astype(np.int64)
         if a.get("normalized"):
-            x = x / {5121: 255.0, 5123: 65535.0}[a["componentType"]]
+            # (signed ones too: `compact_models` stores a clip's rotations as normalized 16-bit numbers)
+            x = x / {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0}[a["componentType"]]
+            x = np.maximum(x, -1.0)
         return x
 
     def view_bytes(self, i):

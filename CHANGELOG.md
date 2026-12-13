@@ -599,6 +599,21 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   raised to his brow line; the women's breastplate has a clearer line under the chest and a narrower waist (`meshyarmour.py`
   `UNDER`, `WAIST`); a halfling's long beard ends on the chest.
 
+#### Plate by build, the chop from behind, the dwarves' hood
+- **The dwarves' and half-orcs' plate follows their build:** their sturdy, strong and heavy builds looked nearly alike in plate (the
+  suit was only widened per build). Now each build's plate is fitted on the sturdy body and moved as the body moved into the build
+  (`meshyarmour.follow`), then given the build's own forms (`shape_torso`, `bodies.BUILD_PLATE_FOLLOW`): the strong build's breastplate
+  deeper, its backplate broader and its pauldrons larger and further out; the heavy build's breastplate, backplate and faulds round over
+  the belly; the arm and leg plates as thick as the limbs under them. The other races' plates are as they were.
+- **Felling, both hands on the haft:** the left hand now holds the axe's haft below the right one, near its end; higher up the left
+  arm couldn't reach it through the swing, and seen from behind the hand hung beside the haft. The swing's arc bulges out less to the
+  right, and at the blow the right elbow is out to the side, so the edge comes in a little from the side, not only from above. The
+  stroke mark (the moment the wood is hit) is as it was; the blade's path is close to the old one (at the blow some 7 cm further
+  to the figure's left). Every body's clip file.
+- **The dwarves' hood:** no dark crease at the nape (the cowl's back folded into the cape on a short neck: the cowl is eased into the
+  cape from higher up); the cape stands over the plate's gorget and pauldrons (by at most 4 % of the height, so it lies no further off
+  the clothes without the plate) and lies deeper under the cloak, so its folds no longer show through the cloak's back.
+
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
 for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the dragonborn's hood, the item models).

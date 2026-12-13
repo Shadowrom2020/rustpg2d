@@ -638,6 +638,76 @@ def widen(src, P, body, k):
     return P + src.tie(smooth(D, E, 6, mask=grow(edge, E, 2)))
 
 
+def follow(src, P, base, body, k):
+    """The plate made for a build of the races in `bodies.PLATE_FOLLOWS` (`bodies.BUILD_PLATE_FOLLOW`): fitted and straightened on the build's
+    body (`base`, the sturdy one), then moved as the body under it moved when it was reshaped (`reshape.py`: the same points, so the move is
+    known at every point of the body), each plate point by the mean move of the body's nearest points (`FOLLOW_NEAR`, by inverse distance),
+    `gain` times, smoothed over the shell: the strong build's chest plate deeper and its pauldrons further out, the heavy build's breastplate
+    and faulds round over the belly and the hips, the leg and arm plates as thick as the limbs. A rigid shell carried by the build's surface
+    alone kept the sturdy plate's shape (`straighten` makes each plate an affine copy), so the three builds looked alike in plate. Then each
+    pauldron scaled about its shoulder joint (`pauldrons`)."""
+    hid, neck = hidden_points(base)
+    inside = hid | neck
+    Dbody = (body.P - base.P)[inside]
+    Q = base.P[inside]
+    near = np.empty((len(P), FOLLOW_NEAR), int)
+    dist = np.empty((len(P), FOLLOW_NEAR))
+    bb = (Q * Q).sum(1)
+    for s in range(0, len(P), 512):
+        a = P[s:s + 512]
+        D2 = np.maximum((a * a).sum(1)[:, None] - 2 * a @ Q.T + bb[None], 0)
+        idx = np.argpartition(D2, FOLLOW_NEAR, 1)[:, :FOLLOW_NEAR]
+        near[s:s + 512] = idx
+        dist[s:s + 512] = np.sqrt(np.take_along_axis(D2, idx, 1))
+    w = 1 / np.maximum(dist, 1e-4)
+    D = (Dbody[near] * w[:, :, None]).sum(1) / w.sum(1, keepdims=True)
+    D = src.tie(smooth(D, src.E, FOLLOW_SMOOTH)) * k.get("gain", 1.0)
+    out = shape_torso(P + D, src.label, body, k)
+    H = body.height()
+    for s in ("Left", "Right"):
+        m = src.label == s + "Pauldron"
+        j = body.joint(s + "Arm")
+        out[m] = j + (out[m] - j) * k.get("pauldrons", 1.0)
+        out[m, 0] += np.sign(j[0]) * k.get("pauldrons_out", 0.0) * H
+    D = out - P
+    lab = src.label
+    edge = np.zeros(len(P), bool)
+    edge[src.E[lab[src.E[:, 0]] != lab[src.E[:, 1]], 0]] = True
+    return P + src.tie(smooth(D, src.E, 4, mask=grow(edge, src.E, 2)))
+
+
+def shape_torso(P, lab, body, k):
+    """The cuirass and faulds given the build's own forms on top of the body's (`follow`; the numbers of `bodies.BUILD_PLATE_FOLLOW`, shares of
+    the torso's half depth and half width there, `torso_frame`): `chest` pushes the breastplate's front out round the chest's height (u about
+    .72 from the hips' joint to the neck's), `chest_back` the backplate there (a broad back) and `chest_wide` widens it there; `belly` pushes
+    the front out round the belly (u about .25, reaching less far down), `belly_back` the back there and `belly_wide` widens the waist and the
+    faulds below it. At game size a body's few centimetres under a plate
+    hardly showed."""
+    import reshape
+    ys, (cz, hw, hd) = reshape.torso_frame(body)
+    yh, yn = body.joint("Hips")[1], body.joint("neck")[1]
+    m = np.isin(lab, TORSO)
+    Q = P[m]
+    u = (Q[:, 1] - yh) / (yn - yh)
+    czv, hwv, hdv = np.interp(Q[:, 1], ys, cz), np.interp(Q[:, 1], ys, hw), np.interp(Q[:, 1], ys, hd)
+    front = np.clip((Q[:, 2] - czv) / hdv, 0, 1.2)
+    back = np.clip((czv - Q[:, 2]) / hdv, 0, 1.2)
+    side = np.clip(np.abs(Q[:, 0]) / hwv, 0, 1.2)
+    g = lambda c, s, below=None: np.where(u >= c, np.exp(-((u - c) / s) ** 2), np.exp(-((u - c) / (below or s)) ** 2))
+    chest, belly = g(.72, .14), g(.25, .2, .14)
+    dz = (k.get("chest", 0.0) * chest + k.get("belly", 0.0) * belly) * front * hdv
+    dz -= (k.get("chest_back", 0.0) * chest + k.get("belly_back", 0.0) * belly) * back * hdv
+    wx = 1 + k.get("chest_wide", 0.0) * g(.72, .16) + k.get("belly_wide", 0.0) * g(.2, .22, .3)
+    out = P.copy()
+    out[m, 2] = Q[:, 2] + dz
+    out[m, 0] = Q[:, 0] * (1 + (wx - 1) * np.clip(side, 0, 1))
+    return out
+
+
+FOLLOW_NEAR = 8          # a plate point follows the mean move of this many nearest body points (`follow`)
+FOLLOW_SMOOTH = 6        # and the moves are smoothed over the shell this many rounds
+
+
 def lengthen_feet(P, lab, body, inside):
     """The sabatons stretched along each foot until they reach `TOE_ROOM` beyond the toes and the heel (the base feet are longer than
     the mannequin's: the toes came through)."""
@@ -899,15 +969,22 @@ def fit(src, rad_h, body, steps=STEPS):
     H = body.height()
     hid, neck = hidden_points(body)
     inside = hid | neck
-    rad_t = Radii(body)
-    P = wrap(src, rad_h, rad_t)
+    spec = B.BODIES[body.bid]
+    build = spec.get("build")
+    follows = bool(build) and spec["race"] in B.PLATE_FOLLOWS
+    if follows:
+        # (fitted on the build's body, then moved as that body moved into the build: `follow`)
+        base, _ = MF.prepare(spec["base"])
+        base.bid = spec["base"]
     plates = set(np.unique(src.label))
-    if B.BODIES[body.bid]["female"]:
+    if spec["female"]:
         plates -= {"Spine", "Spine01", "Spine02", "neck"}
+    P = wrap(src, rad_h, Radii(base if follows else body))
     if "straighten" in steps:
         P = straighten(src, P, plates)
-    build = B.BODIES[body.bid].get("build")
-    if build:
+    if follows:
+        P = follow(src, P, base, body, B.BUILD_PLATE_FOLLOW[build])
+    elif build:
         P = widen(src, P, body, B.BUILD_PLATE[build])
     if "feet" in steps:
         P = smooth_feet(P, src.label, src.E, src.tie)

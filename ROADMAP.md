@@ -365,7 +365,9 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
   smith strong, innkeeper, baker and miller heavy. Measured: 229 MB more in the starter library (482 to 703 MB) and as much in
   the example (420 to 640 MB), above the 190 MB estimate. Seated, the strong and heavy forearms sank into the thicker lap
   and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are
-  no deeper in the lap than its body's). Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  no deeper in the lap than its body's). The dwarves' and half-orcs' three builds looked alike in plate: on `feature/figure-touches`
+  (2026-12-13) their builds' plate follows the body and takes the build's forms (strong: broad pauldrons, deep chest; heavy: round
+  over the belly; the men's builds read apart, the women's less), the other races' stays widened. Open: a class's suggested build (needs a `ClassDef` field and the creator's
   choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
   builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 
@@ -1166,19 +1168,27 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   halfling's long beard shorter.
 
   **Open.**
-  - ~~A two-handed chop clip~~: done on `feature/figure-follow-ups` (2026-12-13, `meshclips.chop`, every body). Left: the engine turns
-    the axe's blade with the forearm, so at the blow its edge faces down and forward, a chop from above into the trunk rather than
-    across it; mining keeps the hammer's swing.
-  - The hood: a small crease at the back of a short neck (the dwarves'), the dragonborn's hood still the kit's (Meshy's folded at
-    their nape), the plate's gorget and pauldrons may show through its cape; the dragonborn woman's helm, measured as the man's now,
+  - ~~A two-handed chop clip~~: done on `feature/figure-follow-ups` (2026-12-13, `meshclips.chop`, every body). Mended on
+    `feature/figure-touches` (2026-12-13): the left hand was up to 17 cm off the haft (the left arm, fully stretched, couldn't reach a
+    place higher up the haft than the right hand; seen from behind it hung beside it); it holds the haft below the right hand now, near
+    its end, within 0.1 to 3.2 cm of it on every body through the whole clip (the swing's arc bulges out to the right half as far). Left:
+    the engine turns the axe's blade with the forearm, so at the blow its edge faces mostly down (the right elbow out to the side turns
+    it some 25 degrees toward the trunk's side, not more without changing the blade's path); mining keeps the hammer's swing.
+  - The hood: the dragonborn's hood still the kit's (Meshy's folded at their nape); on the dwarves (2026-12-13, `meshyhair.HOOD_RACE`) the
+    crease at the nape is gone, the cape stands over the plate's back and most of its pauldrons, a small patch of the gorget still
+    shows under a beard; other races' capes may still show the plate's gorget and pauldrons; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
-  - The plate on dwarves and half-orcs (looked at 2026-12-13, nothing changed): the fit's "body out by more than 1 cm" (half-orc man
+  - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
     strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs
     and under the faulds; counting only points facing the plate it is 1.2 to 2.5 % on the half-orcs (humans 2.0), 1.9 to 3.3 % on
-    dwarf men and 3.0 to 4.4 % on dwarf women (the bust and belly under the breastplate). Wider plates made both numbers worse and
-    the dwarf men's builds still look alike in plate: what would set them apart is the plates' own shape (`straighten` keeps each
-    plate a rigid copy), not more widening.
+    dwarf men and 3.0 to 4.4 % on dwarf women (the bust and belly under the breastplate). Mended on `feature/figure-touches`
+    (2026-12-13): their strong and heavy builds' plate is fitted on the sturdy body and moved as the body moved into the build, then
+    given the build's forms (`meshyarmour.follow`, `shape_torso`): strong broader in the pauldrons and deeper in the chest, heavy round
+    over the belly; the men's three builds now read apart in plate, the women's less (their strong and heavy plates change modestly). Facing points out by more than 1 cm: dwarves 2.7 -> 2.3, 3.2 -> 2.9,
+    3.9 -> 3.6, 4.4 -> 4.0 %, half-orc man strong 2.6 -> 2.5 %; worse on the half-orc man heavy (1.7 -> 2.4 %) and woman strong
+    and heavy (2.2 -> 3.2, 1.3 -> 1.8 %: at the shoulders' tops and the thighs' tops, under the gorget and the faulds, not drawn).
+    Left: the other races' builds are widened as before.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
   - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.

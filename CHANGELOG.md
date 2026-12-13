@@ -480,7 +480,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   the helmet is a dome round the whole head, so the ears are under it, as under the hood); a tiefling's **horns** come through
   hair, hoods and helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any
   beard and its helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the
-  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard. The meshes have no tails; the
+  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard, elves (the high elf too) don't:
+  the creator offers them none (half-elf, halfling, human, half-orc, gnome and tiefling men and dwarves choose one or none;
+  dragonborn and the other women have none). The meshes have no tails; the
   tieflings and dragonborn got theirs back as pieces of their own (*Tails* below). The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their
   figures, now named *Orc*.
 - **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the
@@ -559,7 +561,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   one) and the open-faced helmet. **New style *Shoulder length*** (`hair_shoulder_length`) for the men of every race but the
   dragonborn. The bun, the mohawk, the men's ponytail and the hood followed (next section); the hats are the kit's as before.
 - Each head registers the piece on its own ears, chin, crown and nose; a moustache sits on the head's own nose base and lip
-  line. Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate and the
+  line, and the beard leaves the mouth free: the mouth is found on each head's painted face (the dark line between the lips),
+  the moustache ends just above it and the hair below the lower lip begins under it (before, the moustache hung over the mouth
+  on the human, gnome, tiefling, half-elf and the dwarf woman's short beard, and over its corners on most heads). Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate and the
   cloak). Beards stay on the face and off the throat. Halflings' and gnomes' long hair and beards are shorter for their short
   necks. A tiefling's hair is cut round its horns, and a half-orc's beard round its tusks. Hanging hair and braids sway
   (stiffness 0.8) on colliders measured for the piece. Hair is one hue under a mask, so all of the creator's hair colours take
@@ -604,7 +608,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   suit was only widened per build). Now each build's plate is fitted on the sturdy body and moved as the body moved into the build
   (`meshyarmour.follow`), then given the build's own forms (`shape_torso`, `bodies.BUILD_PLATE_FOLLOW`): the strong build's breastplate
   deeper, its backplate broader and its pauldrons larger and further out; the heavy build's breastplate, backplate and faulds round over
-  the belly; the arm and leg plates as thick as the limbs under them. The other races' plates are as they were.
+  the belly; the arm and leg plates as thick as the limbs under them. The dwarf women's strong and heavy plate take the men's forms
+  (their breastplate's line kept), and the half-orcs' builds have thicker arm and leg plates and a raised yoke
+  (`bodies.BUILD_PLATE_FOLLOW_BY`), so less of the body comes through the plate than before. The other races' plates are as they were.
 - **Felling, both hands on the haft:** the left hand now holds the axe's haft below the right one, near its end; higher up the left
   arm couldn't reach it through the swing, and seen from behind the hand hung beside the haft. The swing's arc bulges out less to the
   right, and at the blow the right elbow is out to the side, so the edge comes in a little from the side, not only from above. The

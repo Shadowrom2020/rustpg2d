@@ -1040,17 +1040,17 @@
   "models/dwarf_f_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "be0ab79797fe2d3c0e9757dcccfc529bcb5eed869b98f0d911384c2c3e51bfba",
-   "stored": "ab80ebf8a2fcf55587d9e440a2f3969c09f5b56f688d3eab2e06574e04642bae",
-   "triangles": 7000,
+   "sha256": "6fb530b3b9b334e1ca8bdbc20c1c4cecb6622c7c7ffd1c232d5c9370c33bea3b",
+   "stored": "d17cffc91f4e4395d5a9c1b09130ef5ae55b31ccea8cc7e886e5c1e020e0b907",
+   "triangles": 6928,
    "vertices": 7102
   },
   "models/dwarf_f_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "76562185ba8f410f9b16c7fc047c5424df5e1a6f665a28c831f64fd36c6a6f93",
-   "stored": "6b04197f89fa44372fa780c3654f67b4aa9e794bbbb19b04795489daeefa6891",
-   "triangles": 4000,
+   "sha256": "62b4b0e90e9972e3ccc7d6799a0fd072cf0291d76ec8e8ae9c7a7228e246395e",
+   "stored": "555c6ee4f68d48c0973dd0a906f12a4219188e1e4f0a1b4b139d696dfbe7adf6",
+   "triangles": 3916,
    "vertices": 3030
   },
   "models/dwarf_f_chain_mail.glb": {
@@ -1158,9 +1158,9 @@
   "models/dwarf_f_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "3499aab270047ceee1e2539d4e5fa42f1a034630ecfa663f535eaa94ef4317eb",
-   "stored": "a17912bdb803642dd28b5c528bf8221512d1507c442e408671d0a5321fba761e",
-   "triangles": 7000,
+   "sha256": "d510dc19b377751ab258b1302df4733a7275de1c92836d672edf763f72ca61b5",
+   "stored": "525edcb0f4e925399e69c942e95cff64e4022687b4a5e7008cde2a0c7e8da0cf",
+   "triangles": 6932,
    "vertices": 7102
   },
   "models/dwarf_f_heavy_chain_mail.glb": {
@@ -1177,7 +1177,7 @@
   },
   "models/dwarf_f_heavy_cloak.glb": {
    "mesh": true,
-   "sha256": "9820c2f74a39e0742fb34df8636445bfa1bb68deaed89a9ff160380c53526665",
+   "sha256": "2ace8bae910eaad714e69afa6a8b25f6f2a14f9d9e3e0619e8319d2023b5ce4e",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1205,24 +1205,24 @@
   "models/dwarf_f_heavy_hair_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "69970df5afaa6bcd6c0896a0b5409f1df325cfdd8250a0ccdc267f2ee44dbb68",
-   "stored": "ee3933ed4106b9049e1410090e6468b0b347d301e319d2bfac3863f7f6d4c1c2",
+   "sha256": "bd9a1867f42f0f7a40627391cb6d0c3a2841a8262cc0d4289b7b181c5e611156",
+   "stored": "942a8e68aa4f7f1e919c63417e08db50c2b8bae93fe8df1d55a51c96fdae9556",
    "triangles": 8000,
    "vertices": 4881
   },
   "models/dwarf_f_heavy_hair_ponytail.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "ec72dd3f3492dc7ed93613efeb81c5597dcbeee9432b490bffea2ff73f110946",
-   "stored": "380b96e348d9a8ccb9dea31cc2dc57dc885ded4839ff8c25a486c140e1d6bd94",
+   "sha256": "9bf399440e3ec1742b8a240c588a3c843ea21f807b7d9868fae6ecaa75f69bb8",
+   "stored": "2d84c1f5c587df99ea35fd368fd05230b32d02e40d107daa93910720859f6383",
    "triangles": 6000,
    "vertices": 3711
   },
   "models/dwarf_f_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "b6e1be8bce4e7b33276d369fc9c68890c8060f50794fb148e1b248802fd303b0",
-   "stored": "f6a4cec3190cbcf388899184701266ddc47cba51abf802f32fcf5393e7e90e7d",
+   "sha256": "cbd6924b71d48aa95733bbab4b4ebb8b3f4f3216cf9caedd0f7a54fc05eceb79",
+   "stored": "26c469de6f86e375aea63789b505286ed2a2b223a1f95560b97dccf33e2ec749",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -1243,8 +1243,8 @@
   "models/dwarf_f_heavy_plate_armor.glb": {
    "armour": true,
    "mesh": true,
-   "sha256": "ef7983caeb459fb555af8352ea290e134c7a0c4d748b703bfa1414e0346d7028",
-   "stored": "e0cfaaa817e51adaaf0eebcfe2a3a305dad65dbf95fed682fe7ed9bf836310f6",
+   "sha256": "6f09f656dc985a75286555ae09356ee50729558c98b2f44ed2827a7cd393c55c",
+   "stored": "0ccfe3d04d292666b500e9cb10f2a166fc6084ddebccd039a4da0189861b5bf5",
    "triangles": 10473,
    "vertices": 8592
   },
@@ -1279,16 +1279,16 @@
   "models/dwarf_f_helmet.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "c36b2863f9db0db8864bd76f1ebf131c40151b0aa09f013fbb9e44adabff1290",
-   "stored": "ca29dbed05f5ab670216cdbe9cb7711bdbe2646384c19d5e9327d30cf37c18a4",
+   "sha256": "0cfa2d4bf2e4de51a3bc0b93daa1b71fa23827280b93c0b529c4ba360f1742ef",
+   "stored": "69b4da19d80f1f0dc37a4631b298fde49a7e80828b479eaa887f57fe5b2e931d",
    "triangles": 4000,
    "vertices": 4544
   },
   "models/dwarf_f_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "88170a9f8185e21c4045316b8b3355b5a3dcd4a59548a2dfcc66e12f19216af8",
-   "stored": "92547a846a18f3b9cfd9517ab32df10a80e72d8a097d5576533cb45f903cafdf",
+   "sha256": "5acfba42cc7d08a89e203af574bfd8e6796eed0cf9b77d3ff051d544ea014eb6",
+   "stored": "2892299d8e5259f95849b02a77164ffbdac2971b7d0107c90444a418d2b820c0",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -1361,9 +1361,9 @@
   "models/dwarf_f_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "b4ad14b46b9f47cd5d22796894ea8806a99234bc50bc4fffe367f25439ce2a61",
-   "stored": "889e63928a749e9fa063f9026302cf3460de8013a08c201dca8275a8632f9f5b",
-   "triangles": 7000,
+   "sha256": "ebcb631441f5d11536836dbbb5876f5eb0fc433dc5a021876a1c11ace0c4844f",
+   "stored": "9e21713fb23114914ef9f410e0cef00e98e219ee4bc83b230983d7f01565156b",
+   "triangles": 6928,
    "vertices": 7102
   },
   "models/dwarf_f_strong_chain_mail.glb": {
@@ -1380,7 +1380,7 @@
   },
   "models/dwarf_f_strong_cloak.glb": {
    "mesh": true,
-   "sha256": "f22cf5199e342abdb3a55d23da49da3251ef361a9d4f6adfe1f1ea58a93de847",
+   "sha256": "d45ad08e57a302752eb726aea3889520175929eb0fe3a36e3917ab24c970622f",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -1408,24 +1408,24 @@
   "models/dwarf_f_strong_hair_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "f6abcf6c2aa662095f2de70e45795d960c3b341b68624e8fd891c1f16c261879",
-   "stored": "7f91b82f0f107e2a3381474d977b4b42cbb400ae99ce8d2df561309265f04c6e",
+   "sha256": "cd688224f58507aae7e2b6e581e627d3e3c9fe96c33d95057f4631e22a168a26",
+   "stored": "a3a22859e81ebddf2b8814a76c24a75e284b9362f41791b46b2ca1dddc17f491",
    "triangles": 8000,
    "vertices": 4881
   },
   "models/dwarf_f_strong_hair_ponytail.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "9b2cab41453d4adcd1fdc3ca2e6ae70b72c83d37163c9691e9156eae4a276026",
-   "stored": "4e70b11232eedfb69615d6f2b98abe0c32325dc8d65e3f17793b1c64bc22d363",
+   "sha256": "0765b8eeeba9658218786cdd4dff4e542f3f46a50bf1af6bbc3a035b0e29d38f",
+   "stored": "fe519baed54866bada4b12620389435a82f3f2b36ae39e3dda99ee65866db732",
    "triangles": 6000,
    "vertices": 3711
   },
   "models/dwarf_f_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "25963eabcd552b0aa22cc4f593fe6fe74c271ab8bec7a73a14b042c1cd84d8bc",
-   "stored": "3fcf6cb856e5cc214dd313ef2963a9ceeb866845458d2decd787dd46e0921f2a",
+   "sha256": "775fa5a9be4524c1d112d0dbc3707e6a328bb41dba86af0d53da5be8cacee856",
+   "stored": "997819d5edf1c88154a9dd57cfb41c09b59416e51496038db8774ea51951390f",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -1446,8 +1446,8 @@
   "models/dwarf_f_strong_plate_armor.glb": {
    "armour": true,
    "mesh": true,
-   "sha256": "7bd65cfeb3816eadd25afbffdfe1b7de1474571131c2d2833a443ab5fddcf8cb",
-   "stored": "8b3711bea5c03949c2d9922ce6b01225aa216045bb3e1cea466f5df61c538dcc",
+   "sha256": "557778dc81cf0adafea27f9648216ff816d432183f44564a7a0a4096c8058843",
+   "stored": "6dec2729dcd964a3eca50d2993e043c1fd275e3109f7d9cd20c331004f946c0a",
    "triangles": 10475,
    "vertices": 8596
   },
@@ -1509,17 +1509,17 @@
   "models/dwarf_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "dbeebf18b1ed279ed6f898ae51d34f991e2fdaea9795e3cb72646952dc860071",
-   "stored": "5a9edf26abd7b82d63b9468907b4894a7daf26559e2b224a2183b37816b7c4e7",
-   "triangles": 7000,
+   "sha256": "6bb5a3f5bc3b5af54d0fb7887ad8e4f6e23291739d2aceb5f1b8db23aea08f05",
+   "stored": "cb9eebdcf3e3a1e2f288b02fa28143600ac8c8822354d5a0434a3a404eb6c284",
+   "triangles": 6922,
    "vertices": 7102
   },
   "models/dwarf_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "2d23da7f540501912470d49abe1f933c89bf9c61a75ffdc3fdba58b92e313179",
-   "stored": "cb3a2eac4374854e2cad101418a076013c5fea3d981ee583ac819cd4320e4825",
-   "triangles": 4000,
+   "sha256": "711d2d6ff6a223ef69d865009fa67b0ff6d948bb02bc183f972a423722d8cd56",
+   "stored": "6a91c5e190fab2c3957e160cb54e37815b6842b86426044576e83f22dc820155",
+   "triangles": 3857,
    "vertices": 3030
   },
   "models/dwarf_m_chain_mail.glb": {
@@ -1629,9 +1629,9 @@
   "models/dwarf_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "cc34b14757722a5062f52d75cc408fcf2bb9793f4166a37ad3705ff897ac5fbe",
-   "stored": "c76e095bff7fad32d2ef7fb9ca2ffc875767f57acfa0c0e95b4d964d4b3af823",
-   "triangles": 7000,
+   "sha256": "5a9c98099389645c006fa147d81649374fda0694c1c2e122bb1cbec66c872010",
+   "stored": "928acd93920cce4bc5ac938188eb59ac27429fcd625345584dfee612f4f5cb57",
+   "triangles": 6920,
    "vertices": 7102
   },
   "models/dwarf_m_heavy_chain_mail.glb": {
@@ -1693,8 +1693,8 @@
   "models/dwarf_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "345f7d73e9db5d1715b120ef7ecc4e6a899f62d4c1abbcebcfa8634c77c13c05",
-   "stored": "696e234345793536863df714b51b349e3632a8597c980be108f0bc37403afca1",
+   "sha256": "80322d59f61fd0ace8b6b8351387eebf987dfe20eccedc7139bfaa761b849de1",
+   "stored": "7365b5b0999d9a258b6b47a435dcd8b2e4a3d45bde6dd82aed1fffcf66ded9fe",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -1751,16 +1751,16 @@
   "models/dwarf_m_helmet.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "e830a459561e5a63bc6f605e5f9951b92911b947483f82ef174e92c977345fa2",
-   "stored": "f4de297d0825275fa02fe41cfd8dd4a6ae11ec4ff1f3f9b27ada5ddff81ced7a",
+   "sha256": "07798f8adedaaa8254bf5cf2731b823c172549865200357155f09dacb1ffff56",
+   "stored": "3b6cb044808dc1f7f037040dc9740553d12317fc3ebef24d94a614a891c0e4e4",
    "triangles": 4000,
    "vertices": 4544
   },
   "models/dwarf_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "13888e48de63f68a4e36b7f55862949963b59e389805402d32062347ba55c74a",
-   "stored": "b28a9faf92d40fcce962ff8faf17a336f82ad6b3f4ad801f6e6ec9ab215f13a0",
+   "sha256": "fca72be50b8d0602556ebb0f911c753342b6ee6f8f3df720ca2c31cc02fa1983",
+   "stored": "446e50798bf37e0c7ed4d3706b9bf96425de00687760214a1ccbb31301972ef6",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -1834,9 +1834,9 @@
   "models/dwarf_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "8864f7e2267ebc36d159de1e5a58d32ac5d542008bfb7686f6cff3b866f868a4",
-   "stored": "9bc00bee5ed85e3d8b7b14a8eb24f926db1b40fe021ddeb5ca9e1944abac65b9",
-   "triangles": 7000,
+   "sha256": "258a0b34d0541dc7347d30dd68946c0d3ca0c364e7dac529ab6babd2fc0d04c3",
+   "stored": "bd5843d9d360214eca824a833451451a02a53db174dfe617917d3fe7e3cf7cef",
+   "triangles": 6922,
    "vertices": 7102
   },
   "models/dwarf_m_strong_chain_mail.glb": {
@@ -1898,8 +1898,8 @@
   "models/dwarf_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "95125b908f994fb7683b07c1baa30369cd316050c79f30ae61282a24041d4359",
-   "stored": "928b1ea4ab7140056a90cd1acf06fccef2909d8c71befea468d6e8f2dea1ba36",
+   "sha256": "473f741c16231ac8aa9f2ec8f41683722ddf5550ba18d92d0a5c2b15b7003ee1",
+   "stored": "8844c3f6af70b3cab9a846c6f174443c0780b2a184f9bc10a55fb5082eb53a1b",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -3421,17 +3421,17 @@
   "models/gnome_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "f9e82e5989a9702bcc9c96fd89a95c09033770c43f491513cb1fdf9bc0d04484",
-   "stored": "3b99a38536b12b878b54498edee1976271eecb2c37a5d4a9a277a079373a38ee",
-   "triangles": 6000,
+   "sha256": "1a211e35efe3e54650b96326a34bf54b38d88a808c42491afd8e3f853204f57b",
+   "stored": "b8edb5387f6c53345dfe6bc1020ea229534b802865f32336651218bbd3ec9508",
+   "triangles": 5919,
    "vertices": 4734
   },
   "models/gnome_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "16367910784967fb95327c2f2567973018fb0a260c3b3d694f7ce648f95763fd",
-   "stored": "fbd3004519c5f411de5f24e4cd5dd1ffc76d784e03cacb98b7d3dfa36aa62181",
-   "triangles": 4000,
+   "sha256": "b05eb1ccac59459ede4a95681593d31264ba10fae12280466238c2b404b6a727",
+   "stored": "3d9b11b3b86fa9e8630fd4e2c7a7dd4bf04d626b52d94cb26ead0565d9571758",
+   "triangles": 3914,
    "vertices": 3030
   },
   "models/gnome_m_chain_mail.glb": {
@@ -3541,9 +3541,9 @@
   "models/gnome_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "62613c430f849c0880e9bb3e9c7ea4ed84ebe579e909c87643b74c73f387eece",
-   "stored": "36471efc1483fde59ecb10f43f5152dc08bdb6e1642739e0d16a7ae8aa41c304",
-   "triangles": 6000,
+   "sha256": "0fb19ae0b897be29a2adbbddff575737a9cb982ca86bb01003d02521eec56ac7",
+   "stored": "ea9679619d227a8884e7b99b463bc3880e6cf7683e623efe7900b788c97c6497",
+   "triangles": 5916,
    "vertices": 4734
   },
   "models/gnome_m_heavy_chain_mail.glb": {
@@ -3605,8 +3605,8 @@
   "models/gnome_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "79753336ef3fabcd837a1b211146c175f80749cb90a89e712232684226ff7521",
-   "stored": "d06c6db510335a161fcafdf9b7532f629b979386e0bc99156bda7acb2e9d84cb",
+   "sha256": "804e10ee17c49ea2a73695c39378e616997de02d0f54d8ec457449fcbbc0474c",
+   "stored": "e98691cf5c38d24d1f8dd8b94a4dbf337fb6adeddccadde115f9df5abe6bb692",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -3671,8 +3671,8 @@
   "models/gnome_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "58840e875d7b3625ca459627a5009e3a0cdcf0101ac0bfe60186cd53f0960991",
-   "stored": "0bc072e98194aac43ff8bb06d4b911d17fd13065520cb6beff153cb8c1e26c0c",
+   "sha256": "491eef399d9fc99beef6201837128bee6eca2c4ec21524c8edf6802241826c19",
+   "stored": "ec8530aa28b6bdd4e70108c90c227a8774a31709ecbd40df62ac37b9a11f8825",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -3746,9 +3746,9 @@
   "models/gnome_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "ef9a7b50238d8d8dce359efe9cf795e7c5e094a8097cabc9ff12707a0669e494",
-   "stored": "cf2e8d9f57861e0747f378f28d3bb91d9b49ea94f17ff5e0477d8c42c8210d04",
-   "triangles": 6000,
+   "sha256": "0af276ea24cb422b95edf674d9078b4b1b348b115b1940d46bc9e0b673dc651b",
+   "stored": "489feb31127d7fdbf423aefeb1d52f8faeac327b8d8e5014153baaa616043924",
+   "triangles": 5919,
    "vertices": 4734
   },
   "models/gnome_m_strong_chain_mail.glb": {
@@ -3810,8 +3810,8 @@
   "models/gnome_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "2702acb8fb5de57cf2b339bb370b9f2f04df852217a5612396ef66127f33d146",
-   "stored": "59f7cbc4c68de34120a9f50f18a554980162d441169065a170c6276e874241ad",
+   "sha256": "d26841ee5511bc8dde6272add659dd929c11a7eb0c9258674f304f4e935e6230",
+   "stored": "ea6bb56b23f5d47badc2348cbc0920e01c5e58d509763782e698e0777421ca2e",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -4041,7 +4041,7 @@
   },
   "models/half_orc_f_heavy_cloak.glb": {
    "mesh": true,
-   "sha256": "d1bb0e2312ab5672e1e6d1cbaddded08e553d221249a5b2b80c78487398b75f9",
+   "sha256": "bf7ad8a532013f15106b6e8de5d11658d6f39930bd94e8586c91d0e49bde21cc",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -4069,24 +4069,24 @@
   "models/half_orc_f_heavy_hair_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "50e199333231c24bb0b978c413631b092de89658924617f78c9d0291a64f9f69",
-   "stored": "1d88be068a76701137e0e58476d9f68f8614076143260ffb3432b6846da7c72c",
+   "sha256": "091933bc28cfc3ea37ddf78a6fba9d996f3c653d3a6058a45913ef229b3ccb6b",
+   "stored": "352ed9a47586cb7835d51705a5c0fac424da5a3efd6b431f36029e42b3e21a08",
    "triangles": 8000,
    "vertices": 4881
   },
   "models/half_orc_f_heavy_hair_ponytail.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "336b339437dc503c66b2841c523ae51f0f9ffb4b59da840ce409d5b358f86681",
-   "stored": "530fcd17b07285254b72ed237e7a08b07cd2d0850a29242f2f1c7e76725cc05a",
+   "sha256": "49836087f205d61d62f4e56e5d7384c4677402180e63acc3be6e554c79d76fe6",
+   "stored": "a497639d4148921f11f32e722d87ffee17144fa4a5b6e0c94c393652ba61f725",
    "triangles": 6000,
    "vertices": 3711
   },
   "models/half_orc_f_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "a99c1f94ef470646e0489ec082ac50c1f420f1820af733d8abf8a20fa55390ee",
-   "stored": "88fb302659769ce26afd849628f45f47a3df4c80437551f2cc5488ca042e220d",
+   "sha256": "bf4d3253afd7eaa296e9e49e4ec1ceb8469a8ca7f6496e9f6752baa15b4197f4",
+   "stored": "bdc7b89462ecdb61853959dbb52e433888402c8ec356a243f0aeba576829920d",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -4107,8 +4107,8 @@
   "models/half_orc_f_heavy_plate_armor.glb": {
    "armour": true,
    "mesh": true,
-   "sha256": "9a0e026e0423b899ed3039bfa6c091a814b29e90742f1048bfc10db7f6208b6b",
-   "stored": "333ce6f5822787e53704d96dbb1d48df9f0aef64d687fb0862d0f732573d4df6",
+   "sha256": "ce9e528d8a110cd0b541719db1505b525f2313f541b7730711345e8a93ae38d8",
+   "stored": "e13bd904a8e2dd2f1f0634e3c31890d1feb9e8d809b23e0ffc0cd74f6138ecaf",
    "triangles": 10475,
    "vertices": 8608
   },
@@ -4236,7 +4236,7 @@
   },
   "models/half_orc_f_strong_cloak.glb": {
    "mesh": true,
-   "sha256": "92b57af4993d27f46e7e7be94d5c84cc0f6bac80ece58f6618e485134286bd56",
+   "sha256": "b9ae362dd2a7d2c78d031215554a825e081e7bc5a91f7df9b7dff96591ce219a",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -4264,24 +4264,24 @@
   "models/half_orc_f_strong_hair_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "46e2440388de114f77cd41d481878eebcbea97b216fdf22f57cb9ef079877cde",
-   "stored": "0670a5fe464522d029a03a3890fe951c0029a92b65ec17c016f76059f9051d3a",
+   "sha256": "defa137885764590bffcdd7385fb9975ac47dd2d65f17ea6bfa0b61f321ac4ec",
+   "stored": "3a60fa2284de792505d8df3448d918875e78325d57612787f09d935b944fa998",
    "triangles": 8000,
    "vertices": 4881
   },
   "models/half_orc_f_strong_hair_ponytail.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "b7574d742d567296a0b1322c7698378da49e7adc979215e7d643eb052bb1229e",
-   "stored": "b80801026e7ae522b4fff2e619018bd75819a577fa3e8b64e37b4fe52f124ffb",
+   "sha256": "066efc1554b078368da81d5cf1fe8490684bd1024485c8f8ce8f98624572c936",
+   "stored": "6c083223adad33f6b3850956fdae482beb6941d2ec3875cefefc4f684fcb8ce5",
    "triangles": 6000,
    "vertices": 3711
   },
   "models/half_orc_f_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "19e490711fbe7070360aa79c522dbd17628ac47bba98ba5a42af550ea81826ce",
-   "stored": "908a93ed8c8e6848750d30b713b645db2680f1dc05bff6ee8b668c64270c375f",
+   "sha256": "5ab0a0e9733c967ee06f6da7ec4075666941e309aa76cd955e50f22d33dfccf3",
+   "stored": "886b1762010b4804f8bc1ef6e67fb4860962d5465c8c0261c9c41269c9fd2167",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -4302,8 +4302,8 @@
   "models/half_orc_f_strong_plate_armor.glb": {
    "armour": true,
    "mesh": true,
-   "sha256": "bec521aa5f2a983409e3bf148c3dd55bfb4a4891a25bb4b14ef1e32b4183698b",
-   "stored": "983279333c0f7b7662b8ef291e22b45e13feeb0e14af6d87b8b574b6fd54af7d",
+   "sha256": "fffedf904997789ef6a35fb02c423d3a0d137b0e6ec9abf7793c4d1d2e442644",
+   "stored": "b581a887911fd6836cc16bdf2c10405370102a571098caa2e5a8c23fa23063a4",
    "triangles": 10475,
    "vertices": 8638
   },
@@ -4364,18 +4364,18 @@
   "models/half_orc_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "f52fc9e0fafe5f380dcc5fdd4c310cebd9951fc180d59e7ff1d499be0e2e1223",
-   "stored": "a13915d12cac41289301cd01eeadc8146bf28e50fccfb59836f775019b94712c",
-   "triangles": 5773,
-   "vertices": 4896
+   "sha256": "1527723c7d447001424d9659ff120935514a6672e2f9d0b21b6428fff9503d00",
+   "stored": "201a6f35263ba1f97776a4edf416b12a4bae13e1299672101977215ac4d580bf",
+   "triangles": 5797,
+   "vertices": 4879
   },
   "models/half_orc_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "2902e097e7ca8bb28d9d6f56a860cc947e7aa2864f7c4eefa910a8b96c6659b9",
-   "stored": "92587e206f34a5afd7fb70af13dd9b8e1fd80dc3d53cabdd68a27d34e7bc4e8e",
-   "triangles": 3493,
-   "vertices": 3252
+   "sha256": "45b7c9ec4ab6364b384d3543938bdac04f0abec67bc47f8241286c64c99c8549",
+   "stored": "f51ef13d6d78936f53b2eb81050e49fbe2a04c7a12538110ab4eb555a0e59125",
+   "triangles": 3525,
+   "vertices": 3205
   },
   "models/half_orc_m_chain_mail.glb": {
    "mesh": true,
@@ -4483,10 +4483,10 @@
   "models/half_orc_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "eab63ebc0b6df90d52752777e89dc37899bf196e1ed145f5fe028a2cef2e78b6",
-   "stored": "8139bf61cd8aa5edf72590ae51c700d44d023f0e5615b5f18977b9ab00415a6a",
-   "triangles": 5766,
-   "vertices": 4904
+   "sha256": "22b85cab89f2e2950f7a387b596706f5d7d629cffd8f94e7e5d66a5aa96ae1e1",
+   "stored": "9cf04abfd02041fd1605cd0e8bb651977dee4ef14f0857acd06fb7e87d4a843f",
+   "triangles": 5774,
+   "vertices": 4878
   },
   "models/half_orc_m_heavy_chain_mail.glb": {
    "mesh": true,
@@ -4502,7 +4502,7 @@
   },
   "models/half_orc_m_heavy_cloak.glb": {
    "mesh": true,
-   "sha256": "af03b08736419939560061c6ca12e7ad0cdd9a7122a1fe9c3e115a4ff8f82352",
+   "sha256": "c78404cc7aa7714f294d1e348c672b6c263f2067ae75add7a01d9e3766e97013",
    "triangles": 2432,
    "vertices": 1246
   },
@@ -4531,8 +4531,8 @@
   "models/half_orc_m_heavy_hair_ponytail.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "4c740b37dbe911c938311f76fc173322c0ccd2db724dcebf9eeef83d0e03e8c1",
-   "stored": "379477c4253ddb9d347c253fca3a3ce3e023b2ed678f5eae63440a45cd913393",
+   "sha256": "1085811e5bafbf4297d43ba32d3980dd82c749ff90851f389453c82aba81c5c6",
+   "stored": "5ac15cd6cbe099978316ff7018fc976ca23bfd069b0ddb8304288350c138fd56",
    "triangles": 7000,
    "vertices": 4302
   },
@@ -4547,8 +4547,8 @@
   "models/half_orc_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "f2f14d9526dcf495ce12e834ed746064e5cd22cd2517696c0fc16cf5445c7b08",
-   "stored": "45e28937e741f471751059202f2da837598b159512114f069b6277e7d37e2796",
+   "sha256": "6516e9920a41c9411ed851221009e9c58ce385ed705b9575404fa53bf135e200",
+   "stored": "8a73d230e8146d4429bafad6be00cbe144ea67e834e5c50a288cb98469f75989",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -4569,8 +4569,8 @@
   "models/half_orc_m_heavy_plate_armor.glb": {
    "armour": true,
    "mesh": true,
-   "sha256": "a990a00cfde635c558aedcadacee2558943672cf85b9cdf649129fbe2f0a8cf1",
-   "stored": "53b1cf04593b0147c309bd8095ec2ed6d29e375ffc1140895e61838b30a59a81",
+   "sha256": "94519ae5942905c44c4fd8c3bbee752d8d60d8dfe19b6255abae7039931152e2",
+   "stored": "7c48c772d2b8ccb044d4ab2d5ccef300f5ca765176bb417ad04bb198e64854bd",
    "triangles": 10475,
    "vertices": 8626
   },
@@ -4613,8 +4613,8 @@
   "models/half_orc_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "0df5779c7d7e4dd34b356e51617d9b0fcf29ad55575de3dc8feae8895fddfdc2",
-   "stored": "dc9d233813d98b909d6745e152241c896c853c2b591ac8f1ac444a1248d7bcdd",
+   "sha256": "ff892b828c332d87c0ce336554fba7b86f3ef8b278d13f92ef162cf01412ffb9",
+   "stored": "375b305653a9351a61657684e4592671eb6d49c87c5f8417274d4c31f12bdc66",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -4687,10 +4687,10 @@
   "models/half_orc_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "cc5986d3716457150a9cedae3a99d81a5bfd7ff3411a80caa18119bf45328912",
-   "stored": "84c9e39c5e97e6bc860a8a73375784ed36c04b2a01f8ac67a1d669f93c728c7d",
-   "triangles": 5790,
-   "vertices": 4918
+   "sha256": "cfd1bd6d1124505b338b8210f51e9bbfe3da6d110d5da94c1b7254ba1bbd140a",
+   "stored": "c43b7e85739a922273651fa800da2e297ef01611cb92e6f369fa4f8bf5b4c587",
+   "triangles": 5796,
+   "vertices": 4876
   },
   "models/half_orc_m_strong_chain_mail.glb": {
    "mesh": true,
@@ -4751,8 +4751,8 @@
   "models/half_orc_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "842aa3a9ca5b017db3937438b52debdf75efe617724265c424932e187f0808cd",
-   "stored": "6a4effda9dd5956aa5886a7f1266e4e6881de3005f331ab279bc6a3504c2a2a3",
+   "sha256": "43ebcaab30dfc87fca9e10100d24b7bcc0492ac82cc9b54599dd887f2c597589",
+   "stored": "53e8afa249c30a2162de9cfad1495905a58d1a5c42a08e61f7ceb7c6fdd90309",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -5271,17 +5271,17 @@
   "models/halfelf_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "cf029a29312ce77b7542da443e4ba1a9d8ae0847996d3d1138b182875a6a9f46",
-   "stored": "fd8680ad407d80ebe5e3b0672d8ba762a8b8a26e52129e935ed2db06a4b6682f",
-   "triangles": 6000,
+   "sha256": "529bc7f515ec1f63529cfd3827d57e985b9d94724e86f01ffa815c9abfa0d27e",
+   "stored": "7eb197ea2389d3a404adfb8655cc27353781de108937f5ecae95e1b6d62057a6",
+   "triangles": 5904,
    "vertices": 4734
   },
   "models/halfelf_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "3eb1a63d82e3846ab32cfbd2b3e1aecf590e10e23fa69b6431406bc0f5af7d5c",
-   "stored": "a07d6bbe24e277cc5409475ea379e675871450d9033ac004cd5d0a88ba58da7e",
-   "triangles": 4000,
+   "sha256": "89a778ec1e7026093f3a32c86ed55bcc92616bf7200ce5aae85627194b98703e",
+   "stored": "debe6c3f139f2a9d1af011167d05f5065ea9ad162417ac43db5603c0464f5e2b",
+   "triangles": 3830,
    "vertices": 3030
   },
   "models/halfelf_m_chain_mail.glb": {
@@ -5390,9 +5390,9 @@
   "models/halfelf_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "7f1e4ca54f9592e6f710c1d94eb589693cf6b91f23f5c62da2fc6a4b3a2a1b24",
-   "stored": "431efd0d700cd453fb111d2fa33fafe6799b4f41af71ec50081d48a889df4771",
-   "triangles": 6000,
+   "sha256": "0f8feee1b965ba985184a19b3a040062080ccbed6551ec53887999605601f3a7",
+   "stored": "52515ff81cc85dce458f9d43ad6f98b1662d3b19a362360a67a6ed0a20d41a20",
+   "triangles": 5903,
    "vertices": 4734
   },
   "models/halfelf_m_heavy_chain_mail.glb": {
@@ -5454,8 +5454,8 @@
   "models/halfelf_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "8f50463a629bedc635da438c9cbe15374b64d1bb4aa1aa11f0fc317a4828243f",
-   "stored": "914985301be71e3872c4723e67a879febeaa7836f38ce0c4913de39da44aff83",
+   "sha256": "827176028dc11df9f6f761c33d56433f554c097301d41828f88797f63fc5ca6c",
+   "stored": "20f58635db2bb0202cfbf8efcfd043823846a05abcaa8c97ed2d693fe6464378",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -5520,8 +5520,8 @@
   "models/halfelf_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "435994a91ca22f162e4536e76df265ccd78e0a311fc380f1b9977cfe960337c9",
-   "stored": "02ab6ced47adeb7134d722a16cb12eadc583308b4006876ca181253c2b47c029",
+   "sha256": "2d8d62b4ee73b97bfb88d539a80c22c967f4944ae0fb7a71eaf9c840627289cd",
+   "stored": "01c2465f487f85a69716a1c616f403296e314844a0c100fcbd3352cb863c0d83",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -5594,9 +5594,9 @@
   "models/halfelf_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "f3d119a138dccd300a94b73aba3624112d61d645305f9150b4f6f70ec00f263a",
-   "stored": "f4df828b60c423e3cd5c087013a9abb5172a00f2506d9b4b2899fa31da28d5c8",
-   "triangles": 6000,
+   "sha256": "914dcbe0c64fc185c6e4094a6001d96749749971dcb4163530d6dc4ed80df4aa",
+   "stored": "6dcccb5538fef4d07a86fb9d0360cc1d048b4ed969375ac58a3c455c7422ccb6",
+   "triangles": 5902,
    "vertices": 4734
   },
   "models/halfelf_m_strong_chain_mail.glb": {
@@ -5658,8 +5658,8 @@
   "models/halfelf_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "b425605da29bae0e2f2b5247d1d43fdd23056d3edcebd8be13d7e507a1aed4b8",
-   "stored": "2cb437a3a9680afa20f50b29d589bc2b3a9bb535dd332b2887edd75adfd4a4c9",
+   "sha256": "da5375309527f1649846dec79e18a218aa8e072f88f5ca0fa5f0f04294b7cb5a",
+   "stored": "03c3c83ad2a5f8e165d0eb8f5097406f47faacdc6a5aaf5a6f0ff61a3fd14f73",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -6178,17 +6178,17 @@
   "models/halfling_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "4c2ccdc55bde441cca0c1249fcd6847fe08fa24ff5567cd2b7564c5eaa036527",
-   "stored": "56ba35a7244e8b6898a5a9846e493d5da500f55123ba70fd0baab322bfb5335e",
-   "triangles": 6000,
+   "sha256": "349fde10e9667356ae4cf748fb8dd5f8f43670c2089a275e24fac23e38b0aedb",
+   "stored": "446c73fd04f60501280c1dc051e276db2597d182447df9411344362cf58b97a2",
+   "triangles": 5895,
    "vertices": 4734
   },
   "models/halfling_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "7d067f1fe66d59973139f065f48121efa675de464a3dfe565381adfff746954a",
-   "stored": "b14e3f028d36eeb9f81a3a1bd58365bf9ade11ea62cd463f91a83e9bed85aed9",
-   "triangles": 4000,
+   "sha256": "b23f81c9bd5bf4b97f7dfdfbea289491de2c2e040d690196c0bf9cec2f64a800",
+   "stored": "2d8104aa517201896005914a52944116daa1a114cedb986b77a77ad7fe3b4a5d",
+   "triangles": 3833,
    "vertices": 3030
   },
   "models/halfling_m_chain_mail.glb": {
@@ -6297,9 +6297,9 @@
   "models/halfling_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "e6cb7cccce86a6cae2128fbd31e06cf7f6615a2ff3a1a430b8505364db76db05",
-   "stored": "af0ba53ec08bcc18d9a14e1370f814139bbc646675f52e1d97010c0806640519",
-   "triangles": 6000,
+   "sha256": "0438068cd5ceb36120980fdf00eeff9c8a63dd2e528fd146db2851d391917515",
+   "stored": "0b69bb57335e69d9076ee2ff11f44158ca0bd4482ec360980f65f9d66fd2641b",
+   "triangles": 5896,
    "vertices": 4734
   },
   "models/halfling_m_heavy_chain_mail.glb": {
@@ -6361,8 +6361,8 @@
   "models/halfling_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "4bfa590f9b0624fa20710b643efbe3e927aff9357aaeb3a9f41089fc93c5c8fe",
-   "stored": "4a81d67236ac85519a1e0df8709449f742a9f02cf7fdd2576cc7a4a0c36e7abd",
+   "sha256": "58e4760b3ddb85a3ba21ea94168f13004f2d5a599848fb884c20c49f5aa474b1",
+   "stored": "8353e6c00003cbee86e569fb6618df21638d3f7974cc925648bd4683e276e0c8",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -6427,8 +6427,8 @@
   "models/halfling_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "a43bbd034459fb39d5855d6464f73dc982f3261f21a2992da755dae5f29a1420",
-   "stored": "f85ee3d0273359fe7ac6e5df465cfb5effb120dda5e382f3a8d9276341a68108",
+   "sha256": "8d0b551efb21a8a0bcc3b5217ed0de5948ab958e96cf54034ea953eda9a74e0d",
+   "stored": "a9cd943179334087e2f723f3fba9df6925d1df4c52e60afd9244f18a9a8d0e65",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -6501,9 +6501,9 @@
   "models/halfling_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "0c3735d1ef13cee5d8c87a2beb4c646e7ba41951d089974672ff2095a063e9a4",
-   "stored": "f807b10de678c893e3fa5ca4ca7a288ebe131aba6d329d88bcaba0bdc9c130d8",
-   "triangles": 6000,
+   "sha256": "33921d088e1a72e18da8128062bd8be7b935566986e1f8912a8f6a028fc77fbb",
+   "stored": "79e21d18aec6ea06ca96103a849313aa9e12b8733596f58126ad8be8d797135d",
+   "triangles": 5904,
    "vertices": 4734
   },
   "models/halfling_m_strong_chain_mail.glb": {
@@ -6565,8 +6565,8 @@
   "models/halfling_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "7fa76134a2b0b9aae251a0126d2e2f7bba2e86877032ce69497932fee473705f",
-   "stored": "732dc0aa187feb550ee2e6b711ebca7e16ffb9c698706dd0457ebabceec13d47",
+   "sha256": "3add3680415468b71d75c6833258c9c76e70abdccf4bf0d70e02647b58fe739a",
+   "stored": "25450fa964bd14a9a6e8ab0e3cd40bc52a6eb3832a05c2ce210e97ad282a479e",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -7114,17 +7114,17 @@
   "models/human_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "68bed55ca4a2d1ae90115c8041bde4861607a80faad5e71f153c1542c7939a52",
-   "stored": "dec43481de9ed67a7ff5ac2457f0bd4386c9b9dde3a17bd77e053e0c1eb44fb3",
-   "triangles": 6000,
+   "sha256": "103f1a08a6ac499a48ce8b45ecb73b667f3ed88f624996c09fb39368485eb6f6",
+   "stored": "c509486676a14512e298134373d3d8e1862add4f22f23767bc0f573cdfd6cdc0",
+   "triangles": 5908,
    "vertices": 4734
   },
   "models/human_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "33b676cd85810aaaaaa25035510314be2761168d06dd8d25f0fa6369860335d6",
-   "stored": "15af9ff4c6d2a105f89e8458bcf379e80b0d540170ecb2814144d5c6c730fb08",
-   "triangles": 4000,
+   "sha256": "5e9e245551b50e4982142f6d498805e1c4efae12721d1d785e735881eff582ef",
+   "stored": "71a197e88a05d780d1f9a37af38527a3652f24ef502103923386b6992382825e",
+   "triangles": 3871,
    "vertices": 3030
   },
   "models/human_m_chain_mail.glb": {
@@ -7234,9 +7234,9 @@
   "models/human_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "4c91e96115e93e9b3a3a8789a565d564d250e1e0a6ec55678bae55780adedfce",
-   "stored": "e224fe3b5928eed85a2568b30cf30bb12b9f8c5f0fd7df5b8e38e736d6220014",
-   "triangles": 6000,
+   "sha256": "36e4682a1d1ab1cc69ee41f1ff1ed73709793a1399bd63ea879c58b6f8acac2d",
+   "stored": "21e5f467a769012aa8c61f0df7fdc702fdb67e11157f40ad43f7b0778253de4d",
+   "triangles": 5910,
    "vertices": 4734
   },
   "models/human_m_heavy_chain_mail.glb": {
@@ -7298,8 +7298,8 @@
   "models/human_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "2affc1b366be99b4f586fad190740a30fd94f35fb559b648c2ee30e0fc2d67a8",
-   "stored": "fd7180b6b0ee86a265ce81ea4ddcc29a5e47241bf6d7b540e3d30f70cc80d760",
+   "sha256": "345adf26a3408432ee95765715bd5704f6aede900574ea5f1d9638c01c4544c3",
+   "stored": "f0834d3a1291142467e2b44a29e4df28c2b2a94f6d99460cf847a66619d10659",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -7364,8 +7364,8 @@
   "models/human_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "664acb7e277ef75a2e93924c9905cd41fb279d211f96441fcefa61e477e09251",
-   "stored": "af81921e835aa45849bc5f6168f0339a4466760879faec7d15e60fd77cfd3669",
+   "sha256": "21b8dcd7265f0046795737fae7bce2b7c12abfafffb53eb9c263e99652158e59",
+   "stored": "bb99482c2e8159c753a1e5959a3ec97429b147f2f7f65379e9730eb79c70726b",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -7439,9 +7439,9 @@
   "models/human_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "86ca05a53d83fa4ae535412f8f6fb90995c0e30b03b8b10594911ed3e26fe522",
-   "stored": "4e828ac32c71dcd36d9c5e1b4900fafdf8dc5259fe8aa20c21d5bbadfd4e7455",
-   "triangles": 6000,
+   "sha256": "283d4144e3e9afbd0018d6a83f6dd9cc4c6cd37c9e06aff2a8db9726abd73007",
+   "stored": "744e0a1be604132f7206394148f98a4ea7a970b2ecb4376cf10fbe321a67e8ab",
+   "triangles": 5906,
    "vertices": 4734
   },
   "models/human_m_strong_chain_mail.glb": {
@@ -7503,8 +7503,8 @@
   "models/human_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "bbfe0245776352b654d505a8e555a632c98006128d70eb9dbb7dab4399827c99",
-   "stored": "ab61fb0c438f33bdcff3136fde5104baf25dc179da244ce0ee7bd36c1206cdfa",
+   "sha256": "228e0ed03b7940290d7bf07b586a7dfade1568532e86720b3599b31bea88d996",
+   "stored": "62b7beb8b404aeda44924f77c971fd98a08d08a76b15c6d91a1f08f3b8698f2a",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -14620,17 +14620,17 @@
   "models/tiefling_m_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "506f3cf81913e387c573e6ff71d3f4e06d8e902e4e05a010b388137fd970348a",
-   "stored": "0860d845caceb1fa68c3ca0d951fc3dcb4b6923a42b14de0682798e2ae31140c",
-   "triangles": 6000,
+   "sha256": "d0a9d248d5a62450cde1fcfdbe9deff14d6b4d777c12283ab789b6bd25c55c99",
+   "stored": "cc71b529e9fd738f55316579a2980e0ffe3164529f9c2d2b220f22a9b1e57048",
+   "triangles": 5902,
    "vertices": 4734
   },
   "models/tiefling_m_beard_short.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "2daddf625df53bafccb6181fcf76eb0a32c8fbae4d17e79931e0f6f53911ba6a",
-   "stored": "06a87ff3a14f4bd222063b85b2c5194b99ccbc80277cc2afefb9c97ad6fc416d",
-   "triangles": 4000,
+   "sha256": "0542985911c3413e1814e09dbec78d5adbf3b410df073555d597aa5e95dda321",
+   "stored": "7e6bd9543352fabc64b3e48c1283d3d3e2c09530dcf269845495a10234281e11",
+   "triangles": 3870,
    "vertices": 3030
   },
   "models/tiefling_m_chain_mail.glb": {
@@ -14739,9 +14739,9 @@
   "models/tiefling_m_heavy_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "04c5692ab7b73464bd849e24271c0aeb399d93973bd7b8126e273c8d967d656c",
-   "stored": "a2635a77e32746df5fd605615fb87cc8e71f0cd53c2cca0e3d1282bf0ed9cc96",
-   "triangles": 6000,
+   "sha256": "e44f3d200078f8617730ef6229f6df9074b6f27ace5bb0cfdb8467d2d39f254f",
+   "stored": "8ecaf8ebaf0913a22b07b3269fafb45109ca11a50929669b65e3939f04c40c34",
+   "triangles": 5906,
    "vertices": 4734
   },
   "models/tiefling_m_heavy_chain_mail.glb": {
@@ -14803,8 +14803,8 @@
   "models/tiefling_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "01763831bc5dd1ac47e58521534e915d0d9d4093b11e3eb63307bf470f2962e0",
-   "stored": "e522816eda7c0da8061b87aab7fa031394def297a5945d628468475db7bbddd6",
+   "sha256": "f8cd545e63927a32ac3504198d0082e674cdbfc39800075ac70a403bb793873c",
+   "stored": "4758e2fe1e593c88616851be7cc9eff772bfb972f49b30d2427ad444ebc6fd32",
    "triangles": 6007,
    "vertices": 3781
   },
@@ -14879,8 +14879,8 @@
   "models/tiefling_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "77045018fdd9c36003c824d5f21142fda53a0d8c4ce211bec2818d35d6bc9196",
-   "stored": "f1133d8607ccc845fe1e037e06b29bfaa22c8053d62c98a256116037d0f88385",
+   "sha256": "fdc14ea640d9a1c493b7b8d98c791a78b23d395aad3f22291ecfa471fbb35d7b",
+   "stored": "0c3f6feef1617424283dc2eb5286d4009a0f16d075aa157609f192d93da3ee9c",
    "triangles": 5989,
    "vertices": 3786
   },
@@ -14953,9 +14953,9 @@
   "models/tiefling_m_strong_beard_long.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "4d76fb45d5a40fa8778aabba07342e94c64127084a15f72d84b60955d0c537fb",
-   "stored": "925417e45cfbee98409b7dcd8b065a9ea8d83a44dc3aa232432ba25cd1c6510a",
-   "triangles": 6000,
+   "sha256": "944ec4edc33746a7ecc6211aef60bd9659fa35fdab9627362c10dc0c0d876eb2",
+   "stored": "4a401c7098934c42c2d873b7885be4fce39ec55902956ff6ec9c369caedfe18b",
+   "triangles": 5903,
    "vertices": 4734
   },
   "models/tiefling_m_strong_chain_mail.glb": {
@@ -15017,8 +15017,8 @@
   "models/tiefling_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "2726f3871117e8348a8380922cf03ee7054d2c7eaca72550230a036f925dac6c",
-   "stored": "973438047f519d58259bba5336260157b3953d5359a4c59088a7ed06aaffa9e4",
+   "sha256": "c5216da0537dca816f2fc5728aac322fbf7b74b2ddb5ccb803225e72f636f849",
+   "stored": "e52d6638ffe7e6ea6150ce0ca102ab38a83483dc47540568f08e806bc7ce868b",
    "triangles": 6010,
    "vertices": 3799
   },
@@ -15365,5 +15365,5 @@
   "base/tiefling_female.glb",
   "base/tiefling_male.glb"
  ],
- "sources": "61ae4b5a0ec8aa6510860404f61d3e9f8997eda8ed8a614a02884701ddaf5aa4"
+ "sources": "2a817bf9ef9465eb65865aeabb4b17db78e89178c02a0d4d0dacf7ad18e0ea6a"
 }

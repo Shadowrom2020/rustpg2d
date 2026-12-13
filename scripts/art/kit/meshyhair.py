@@ -21,7 +21,9 @@ only makes each piece light and bakes it, once.
 - **On each head** (`Fit`): marks on the mannequin and on the head (the ear roots, `headpieces.Head.ears`; the nose's tip, the nose's base
   and the mouth on the middle line's profile, the chin, the crown), a similarity from them, an affine fitted by ICP on the surface both have,
   then a smoothed field that lays the mannequin's surface on the head's; the piece moves with it. A beard is then moved so its moustache
-  meets this head's nose base and mouth (`mouth_align`: the head's own marks, not only its shape).
+  meets this head's nose base and mouth (`mouth_align`: the head's own marks, not only its shape; the mouth as the head's texture paints
+  it, `painted_mouth`, the lips of most heads being painted on a flat lower face) and opened over the mouth (`mouth_open`: the moustache
+  above the upper lip, the chin's hair below the lower one).
 - **Hair** (`fit_hair`): its inner layer laid on the scalp, splayed locks drawn in, the hanging part pushed straight back behind the shoulders
   over the widest back an outfit has (`garments.widest_back`, the cloak's yoke too), the hair at the ear's height ending at the ear's root
   in front and squeezed onto the scalp under the ear (`ears_free`), kept off the skin; a short neck (halflings, gnomes) gets its hanging part
@@ -578,6 +580,66 @@ def profile_marks(P, H, nose):
     return dict(sub=np.array([0, ys[i_sub], z[i_sub]]), lip=np.array([0, ys[i_lip], zz[i_lip]]), mouth=np.array([0, ys[i_mouth], zz[i_lip]]), chin=chin)
 
 
+def face_column(body, T, x, y0, y1, step):
+    """Down the face's front from `y0` to `y1` at `x` (each `step`): the height, the frontmost skin's depth and the colour its texture paints
+    there (rows nothing covers left out); None when the body's file has no colour texture."""
+    import io
+    from PIL import Image
+    g = getattr(body, "src", None)
+    try:
+        tex = g.j["textures"][g.j["materials"][0]["pbrMetallicRoughness"]["baseColorTexture"]["index"]]["source"]
+        bv = g.j["bufferViews"][g.j["images"][tex]["bufferView"]]
+        o = bv.get("byteOffset", 0)
+        img = np.asarray(Image.open(io.BytesIO(bytes(g.bin[o:o + bv["byteLength"]]))).convert("RGB")).astype(float)
+    except (AttributeError, KeyError, IndexError, TypeError):
+        return None
+    if len(body.UV) != len(body.P):
+        return None
+    h, w, _ = img.shape
+    A, Bv, C = body.P[T[:, 0]], body.P[T[:, 1]], body.P[T[:, 2]]
+    lo, hi = np.minimum(np.minimum(A, Bv), C), np.maximum(np.maximum(A, Bv), C)
+    rows = []
+    for y in np.arange(y0, y1, -step):
+        r = np.nonzero((lo[:, 1] <= y) & (hi[:, 1] >= y) & (lo[:, 0] <= x) & (hi[:, 0] >= x))[0]
+        if not len(r):
+            continue
+        a, v0, v1 = A[r, :2], Bv[r, :2] - A[r, :2], C[r, :2] - A[r, :2]
+        v2 = np.array([x, y]) - a
+        den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+        den = np.where(np.abs(den) > 1e-12, den, np.nan)
+        u = (v2[:, 0] * v1[:, 1] - v1[:, 0] * v2[:, 1]) / den
+        v = (v0[:, 0] * v2[:, 1] - v2[:, 0] * v0[:, 1]) / den
+        inside = (u >= 0) & (v >= 0) & (u + v <= 1)
+        if not inside.any():
+            continue
+        r, u, v = r[inside], u[inside], v[inside]
+        zz = A[r, 2] * (1 - u - v) + Bv[r, 2] * u + C[r, 2] * v
+        k = int(np.argmax(zz))
+        t = T[r[k]]
+        uv = body.UV[t[0]] * (1 - u[k] - v[k]) + body.UV[t[1]] * u[k] + body.UV[t[2]] * v[k]
+        rows.append((y, zz[k], *img[int(np.clip((uv[1] % 1) * (h - 1), 0, h - 1)), int(np.clip((uv[0] % 1) * (w - 1), 0, w - 1))]))
+    return np.array(rows) if rows else None
+
+
+MOUTH_LIP = .005         # (parts of the height) the upper lip's front this far above the painted mouth's line
+
+
+def painted_mouth(o):
+    """The mouth's line as the head's texture paints it: the darkest line down the middle (three columns, smoothed) between the nose's
+    base and the chin. Most heads (Meshy's) have flat lower faces, their lips painted and in the normal map only, where the profile
+    found the nose's underside as the lips; None without a texture."""
+    H = o.H
+    y0, y1 = o.marks["sub"][1] - .004 * H, o.marks["chin"][1] + .012 * H
+    cols = [face_column(o.body, o.T_full, x * H, y0, y1, .0008 * H) for x in (-.004, 0, .004)]
+    if any(c is None or len(c) < 10 for c in cols):
+        return None
+    ys = cols[1][:, 0]
+    lum = np.mean([np.interp(-ys, -c[:, 0], c[:, 2:5].mean(1)) for c in cols], 0)
+    lum = np.convolve(np.r_[lum[:2], lum, lum[-2:]], np.ones(5) / 5, "valid")
+    i = int(np.argmin(lum))
+    return np.array([0, ys[i], cols[1][i, 1]])
+
+
 class Ours:
     """A mesh body's head (`bodies.py`), as `headpieces.build_all` prepares it: its surface (head and neck), ears, marks, the body."""
 
@@ -599,6 +661,7 @@ class Ours:
         self.H = kh.H
         z = body.tri_zone()
         T = body.T[z == mb.ZONES.index("head")]
+        self.T_full = T
         self.P, self.T = compact(body.P, T)
         self.top = self.P[:, 1].max()
         self.cz = kh.cz
@@ -619,6 +682,13 @@ class Ours:
         if not self.dragon:
             self.marks = profile_marks(self.P, self.H, self.nose)
             self.chin = self.marks["chin"]
+            # (the mouth as its texture paints it: most heads have flat lower faces, where the profile took the nose's underside for
+            # the lips, and the beards' moustaches came down over the painted mouth)
+            pm = painted_mouth(self)
+            if pm is not None:
+                self.marks["mouth"] = pm
+                self.marks["lip"] = np.array([0, pm[1] + MOUTH_LIP * self.H, pm[2]])
+                self.marks["sub"] = np.array([0, max(self.marks["sub"][1], pm[1] + 2 * MOUTH_LIP * self.H), self.marks["sub"][2]])
         self.S, self.SN = samples(self.P, self.T, 3)
         if getattr(body, "horns", None) is not None and len(body.horns):
             # (what of the horns stayed in the head's zone (`meshprep.horn_mask` takes the thin part) isn't head: the hair stood out round it)
@@ -897,6 +967,32 @@ def ears_free(Q, T, o, gap):
         mv = np.where(under[:, None], S[k] + SN[k] * gap - Q, 0)
         Q = Q + spread(mv, tw, E, 2) * .5 + mv * .5
     return Q
+
+
+MOUTH_HALF = .016        # (parts of the height) the mouth's half width the beard is opened over, eased off over MOUTH_EASE beyond
+MOUTH_EASE = .012
+MOUTH_UP = .005          # the moustache's lower edge at least this far above the mouth's line, the beard below at least MOUTH_DOWN below it
+MOUTH_DOWN = .006
+
+
+def mouth_open(Q, T, o):
+    """The beard opened over the mouth: in front of the mouth (its width, eased off toward the cheeks) what lies above the mouth's line
+    squeezed up toward the nose's base until its lower edge is `MOUTH_UP` above the line, what lies below squeezed down toward the chin
+    until it is `MOUTH_DOWN` below; the triangles across the line (a moustache grown into the chin's hair over the lips) left out. Returns
+    (Q, T, facts)."""
+    H, mk = o.H, o.marks
+    m, top, bot = mk["mouth"][1], mk["sub"][1], mk["chin"][1] - .01 * H
+    w = 1 - np.clip((np.abs(Q[:, 0]) - MOUTH_HALF * H) / (MOUTH_EASE * H), 0, 1)
+    w = w * (Q[:, 2] > o.cz) * (o.azimuth(Q) < 75) * (Q[:, 1] < top) * (Q[:, 1] > bot)
+    up, dn = Q[:, 1] >= m, Q[:, 1] < m
+    a, b = MOUTH_UP * H * w, MOUTH_DOWN * H * w
+    y = Q[:, 1]
+    y_up = top - (top - y) * (top - m - a) / max(top - m, 1e-6)
+    y_dn = bot + (y - bot) * (m - b - bot) / max(m - bot, 1e-6)
+    Q = Q.copy()
+    Q[:, 1] = np.where(up & (w > 0), y_up, np.where(dn & (w > 0), y_dn, y))
+    across = (up[T].any(1) & dn[T].any(1)) & (w[T] > 0).any(1)
+    return Q, T[~across], dict(mouth_cut=int(across.sum()))
 
 
 def mouth_align(Q, o):
@@ -2025,6 +2121,8 @@ def fit_piece(o, work, name, out=None):
     else:
         Q, moved = mouth_align(Q, o)
         facts.update(moved)
+        Q, T, opened = mouth_open(Q, T, o)
+        facts.update(opened)
         y_root = o.chin[1] - .005 * H
         Q = shorten(Q, y_root, neck_k(o))
         # (a halfling's braids end on the chest, not over the belly)

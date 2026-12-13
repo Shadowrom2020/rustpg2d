@@ -367,7 +367,10 @@ suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop'
   and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are
   no deeper in the lap than its body's). The dwarves' and half-orcs' three builds looked alike in plate: on `feature/figure-touches`
   (2026-12-13) their builds' plate follows the body and takes the build's forms (strong: broad pauldrons, deep chest; heavy: round
-  over the belly; the men's builds read apart, the women's less), the other races' stays widened. Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  over the belly; the men's builds read apart, the women's less), the other races' stays widened. On `feature/plate-touches`
+  (2026-12-13) the dwarf women's strong and heavy plate take the men's forms too (`bodies.BUILD_PLATE_FOLLOW_BY`: strong with the
+  men's broad pauldrons and deep chest, heavy rounder over the belly; their breastplate line kept), and the half-orcs' plate
+  thickens the arms and legs per build (`meshyarmour.thicken_limbs`, a raised yoke over the shoulders, the faulds back at the seat). Open: a class's suggested build (needs a `ClassDef` field and the creator's
   choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
   builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 
@@ -1176,8 +1179,22 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     it some 25 degrees toward the trunk's side, not more without changing the blade's path); mining keeps the hammer's swing.
   - The hood: the dragonborn's hood still the kit's (Meshy's folded at their nape); on the dwarves (2026-12-13, `meshyhair.HOOD_RACE`) the
     crease at the nape is gone, the cape stands over the plate's back and most of its pauldrons, a small patch of the gorget still
-    shows under a beard; other races' capes may still show the plate's gorget and pauldrons; the dragonborn woman's helm, measured as the man's now,
+    shows under a beard; other races' capes may still show the plate's gorget and pauldrons (a little more on the dwarf women's
+    broader strong and heavy plate since `feature/plate-touches`). The maintainer's choice (2026-12-13): over plate the hood shows
+    its head part and not its shoulder cape. The kit can make that piece, but the engine picks one piece per item and slot and
+    `ModelPart::hides` hides whole slots, so wearing it only over plate needs an engine addition (a piece shown instead of another
+    when a given style is worn in another slot); a mock is on `target/plate-touches/page.html`; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
+  - ~~Beards over the mouth~~: mended on `feature/plate-touches` (2026-12-13): the head marks took the nose's underside for the lips on
+    the Meshy heads with flat lower faces; the mouth is now read off each head's painted face (`meshyhair.painted_mouth`) and the beard
+    opened round it (`mouth_open`): on every head allowed a beard the moustache's lower edge sits within 5 mm of the upper lip in the middle (a dwarf
+    man strong's long beard 9 mm above it) and covers neither the mouth nor its corners (table and pictures on `target/plate-touches/page.html`); the cut edges are a little sharp
+    seen close.
+  - ~~Who may wear a beard~~ (the maintainer's rule, 2026-12-13): elves of every kind none, half-elf and halfling men may, dwarves of
+    both sexes may, human, half-orc, gnome and tiefling men may, dragonborn and the other women none. Only the elves broke it: on
+    `feature/plate-touches` their beard pieces are no longer offered (`bodies.BEARDLESS`, `meshfigures.piece_defs`); the four pieces
+    (`elf_m_beard_short`, `_long`, `elf_m_strong_beard_long`, `elf_m_heavy_beard_long`, 863 KB together) stay, the drow's figure is
+    an elf's. The monsters' kit beards (`kit_beard_*`, e.g. on `skeleton_f`, the goblins and the giants) are left as they were.
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
   - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
     strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs
@@ -1188,7 +1205,10 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     over the belly; the men's three builds now read apart in plate, the women's less (their strong and heavy plates change modestly). Facing points out by more than 1 cm: dwarves 2.7 -> 2.3, 3.2 -> 2.9,
     3.9 -> 3.6, 4.4 -> 4.0 %, half-orc man strong 2.6 -> 2.5 %; worse on the half-orc man heavy (1.7 -> 2.4 %) and woman strong
     and heavy (2.2 -> 3.2, 1.3 -> 1.8 %: at the shoulders' tops and the thighs' tops, under the gorget and the faulds, not drawn).
-    Left: the other races' builds are widened as before.
+    Mended on `feature/plate-touches` (2026-12-13): the half-orcs' builds' plate thicker in the arms and legs, a raised yoke, the
+    heavy woman's faulds back at the seat: half-orc man heavy 2.4 -> 1.70 %, woman strong 3.2 -> 1.9 %, woman heavy 1.8 -> 1.3 %
+    (the earlier 1.72, 2.17, 1.28 %); nothing comes through in walk, attack and sit. The dwarf women's strong and heavy plate take
+    the men's forms (pauldrons, chest, belly): 3.6 -> 3.1 % and 4.0 -> 4.0 %. Left: the other races' builds are widened as before.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
   - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.
@@ -1679,6 +1699,22 @@ short plan (CLAUDE.md, *Content first*).
     session on the stress project and on the Wilds (a frame's time by system: `[perf]` lines), not
     guessed here.
 
+  **Memory and speed in general** (the user, 2026-12-13: "For 0.42.0 we should also look into engine optimizations like memory
+  management and performance optimizations in general").
+  - *How much memory the game holds:* in the village the debug build holds about 2.5 to 2.6 GB when ready and peaks at 2.7 to
+    2.9 GB while loading (measured 2026-12-13 with `RUSTPG_PERF=1`, the example). To be taken apart first: what is held by
+    kind (decoded textures on the CPU beside their copies on the card, models' vertices and clips, maps not in view, sounds,
+    the editor's shared caches `render::shared`), in the release build, in the game and in the editor with its Play tab.
+  - *Ideas to weigh once that is known:* CPU copies of textures dropped after upload where nothing reads them again; models,
+    clips and sounds loaded when first needed and let go when a map is left (a budget with the least recently used going
+    first); pictures kept compressed on the card; allocations per frame found and removed (buffers reused: draw lists, paths,
+    the occupancy grid, strings of the HUD); the 8 GB card shared by two processes running out ("wgpu error: Out of Memory" in
+    parallel test runs) as a sign of what one game asks of the card.
+  - *Speed in general:* a profile of a play session on the example and on the stress project by system (`[perf]` lines, a
+    sampling profile), in the game and in the editor: update, path finding, schedules of people out of view, events and
+    scripts (Rhai calls per frame), the draw list's building and sorting, loading by step; the slowest three of each become
+    ideas here with their numbers.
+
   **Lighter drawing.**
   - *Lighter meshes for heads and hair* (the proposal of 0.40.0's *Speed where there is no
     graphics card*, not decided): on a software renderer the figures' triangles are most of a
@@ -1708,8 +1744,49 @@ short plan (CLAUDE.md, *Content first*).
   - *Compression of the asset library and of models' textures:* the playable figures' pieces doubled in size with painted
     textures, and *Body types* adds about 190 MB to the library (accepted by the maintainer, 2026-12-12); to be measured against
     what a compressed texture costs on the card.
+  - *An exported game stored compressed* (the user, 2026-12-13): the example exported for macOS is 539 MB (528 MB zipped: the zip
+    barely shrinks model files and pictures) after 0.41.0's shared textures and tightened clips took about 150 MB off the library
+    and the example. The exported files compressed on disk and read by the loader (lz4_flex is there), loading time measured
+    before and after; an engine change in the export and the loader, to be confirmed in a short plan.
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
+
+  - *The kit rebuilds every stored file again:* with the scripts of 2026-12-13 some of the base dwarf woman's pieces (`hair_long`,
+    `hair_short`, `beard_long`, the helmet) come out 0.02 to 4.9 cm off the library's on a few vertices (probably a hair work cache
+    copied from an earlier job); the library's files were kept. Find the cause, so a full `build.py --mesh` gives the stored bytes;
+    `lowpoly.py` and `creatures.py` checked for reading the compacted files (16-bit normalized accessors) as `meshbody.Glb.acc` now does.
+
+  **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
+  water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight
+  waves controlled by wind. And we need a more realistic ocean"). Not engine speed; a look study first, as 0.41.0's water had
+  (pictures and short films of each proposal on the example's brook, pond and coast, the user chooses), then engine additions
+  confirmed in a short plan.
+  - *Where it stands (0.41.0, `render/water.rs`, `WaterLook`):* a water material has a speed (`flow`) and no direction: the
+    field finds the course from the banks and guesses its way "toward its widest place" (a brook runs into its pond or the
+    sea), which is wrong for a river that crosses a map from edge to edge or leaves a lake. Water wider than a stream stays
+    still whatever `flow` says, and narrow water with `flow` above 0 always runs: a creator can't say "this pond is still"
+    except by a second material. Still water drifts with one wind fixed in the shader (`vec2(0.82, 0.57)`), the same on every
+    map and in every weather. The sea is the same still water with other colours: no swell, no waves coming in, no surf.
+  - *A river's direction, set by the creator:* to be proposed in the study, the simplest that reads well on the canvas first:
+    the way set per body of water (the editor's water tool: click a stream, choose *downstream this way* or *the other way*,
+    an arrow drawn along its course), or painted as a course (a line drawn along the river that the field follows, which also
+    lets a wide river run and a bend's outside run faster); stored in the map's `Meta`, not in the frozen ground part. Joined
+    streams keep one way through a confluence; a waterfall or a weir as a later idea.
+  - *Still water by choice:* a body of water marked *still* (a lake, a pond, a trough, a moat) whatever its material's `flow`
+    and however narrow it is; the same mark the other way lets wide water run where a creator wants it.
+  - *Slight waves driven by the wind:* still water's ripples follow the map's wind instead of the shader's fixed one: its
+    direction and strength from the weather (a calm day nearly a mirror, a storm choppy, rain rings as now), the same wind
+    that sways the trees (`PropDef::wind`) and drifts the rain, so they agree; a wind set on a map, by an action and from a
+    script, and indoors and in caves none.
+  - *A more realistic ocean:* the sea as a look of its own: a long swell that travels, wave lines that come in toward the
+    shore, break and run up the beach as surf and draw back leaving wet sand, foam that stays a while, deeper colour and
+    less of the bed far out, a horizon's haze where the sea meets a map's edge, rougher with the weather's wind; a ship or a
+    pier standing in it rocked or washed round as far as the study finds worth it. Measured on a card and on a software
+    renderer like every idea here (the water's shader is already the scene's dearest part where water fills the screen).
+  - *Touch points when it is planned:* `WaterLook` (the sea's fields, each with its doc comment and its `SECTIONS` line), the
+    field's direction (`render/water.rs` `build`, its tests of a stream's one way), the map's `Meta` and the editor's water
+    tool with its script words and `map.*` commands, the weather's wind, the manual's ground and weather chapters, the
+    example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
 
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
   - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck

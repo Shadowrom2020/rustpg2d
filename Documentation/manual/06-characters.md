@@ -180,6 +180,16 @@ imported in the model workshop.
   with a masked feature of the same name (a bare arm in a sleeveless outfit) take the body's colour
   the same way. The model check says what the mask covers, and a mask it can't read or that doesn't
   fit the texture.
+- **A shared texture** (since 0.41, the model form's *Shared texture*) is a picture of the project (PNG or
+  JPEG, kept under `models/textures/`) drawn on the model in place of the texture inside its file, so
+  models painted alike carry one picture instead of a copy each. You don't set it by hand: the command
+  **Store model files tightly** (command palette; agents: `compact_models`) finds the textures several
+  model files carry byte for byte, moves each into one such picture and points their models at it, and
+  stores the files' animations more tightly (keys that the keys round them give again are left out,
+  turns kept as 16-bit numbers). Nothing looks different; the starter library's and the example's
+  figures are stored this way (every outfit of a body in its three builds shares the body's painted
+  texture), which took about 150 MB off each. The shared picture travels with the model (*Send to
+  library*, packs, exports). The command rewrites the files at once: undo doesn't bring them back.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it

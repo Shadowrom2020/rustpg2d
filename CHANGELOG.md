@@ -1165,6 +1165,24 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   kind or bare hands play nothing of their own. `status`: `gather=` shows `stroke:chop` / `stroke:mine` while it plays,
   `anims=` `player:chop`.
 
+#### Smaller model files
+- **Model files stored tightly** (the maintainer's decision of 2026-12-13): the three builds of every playable body had made
+  the starter library and the example about 220 MB larger. The command *Store model files tightly*
+  (`assets.compact_models`, agent tool `compact_models`; the figure kit's `apply.py` runs it after every build) now
+  - leaves out the keys of a clip that the keys round them give again (within 5e-5 rad and 1e-5 of the rig's size; a joint
+    of the starter's figures moves by at most 1.4e-4 of the figure's height) and keeps rotations as 16-bit numbers
+    (`model::tighten`): a body's clip file keeps 44 % of its bytes;
+  - moves a texture that several model files carry byte for byte into one shared picture under `models/textures/` that
+    their models name (**`ModelDef.texture`**, the model form's *Shared texture*; it travels with the model like its
+    clip files and masks): every outfit of a body in its three builds carried the body's painted texture.
+  Nothing looks different (the figures' contact sheets and the village compared pixel by pixel: single silhouette
+  pixels of moving figures flip, the textures are the same bytes). The starter library went from 732 MB to 583 MB,
+  the example from 668 MB to 519 MB, the starter pack download from 543 MB to 422 MB. Importing a model
+  (`model::compact`) tightens its clips the same way and no longer turns a texture that is small enough into a PNG.
+- **Breaking:** model files with a shared texture carry no picture of their own: an engine before this one draws the
+  starter's and the example's outfits untextured, and other glTF programs find the picture only beside the file
+  (`models/textures/…`, named in the file's image `uri`).
+
 #### The first frame
 - **No hitch after loading or a map change:** what only the first frame of a game or of a map used to make is made
   before it. The 3D scene's pipelines are made on two threads from the game's first moment (a cold driver cache

@@ -139,7 +139,7 @@ fn no_window_glow_is_placed_by_hand() {
 }
 
 /// The figure kit's models in the starter library and the example are what its sources
-/// build: `scripts/art/kit/manifest.json` (written by `build.py`) names the sources' hash and
+/// build: `scripts/art/kit/manifest.json` (written by `build.py`, `stored` by `apply.py`) names the sources' hash and
 /// every output's. No Python here: the hashes say whether someone rebuilt and applied.
 #[test]
 fn the_figure_kit_is_built_and_applied() {
@@ -165,7 +165,10 @@ fn the_figure_kit_is_built_and_applied() {
                 continue;
             }
             let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (apply the kit: scripts/art/kit/apply.py)", path.display()));
-            assert_eq!(hex(&got), facts["sha256"].as_str().unwrap(), "{} isn't what the kit builds: run build.py and apply.py", path.display());
+            // (What apply.py's `compact_models` stored tightly is `stored`: the build's bytes with their clips thinned and
+            // their texture shared.)
+            let want = facts["stored"].as_str().or(facts["sha256"].as_str()).unwrap();
+            assert_eq!(hex(&got), want, "{} isn't what the kit builds: run build.py and apply.py", path.display());
         }
     }
 }

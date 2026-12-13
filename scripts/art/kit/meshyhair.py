@@ -41,6 +41,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bodies as B  # noqa: E402
+import kitlib  # noqa: E402
 import meshbody as mb  # noqa: E402
 
 # The pieces: their slot, the box (x0, x1, y0, y1) of the bust taken from a sheet of busts (None: the file's one bust), the light
@@ -2135,7 +2136,6 @@ def source_of(rel):
     """Where a fitted file (`models/...`, a piece or a mask) comes from: $KIT_HAIR (a `meshyhair.py fit --out` folder), else the starter
     library's when it has the bytes the kit's manifest names for it (the pieces themselves, from an outside service, aren't in the
     repository)."""
-    import hashlib
     store = os.environ.get("KIT_HAIR")
     if store:
         if not os.path.exists(f"{store}/{rel}"):
@@ -2144,8 +2144,8 @@ def source_of(rel):
     man = f"{HERE}/manifest.json"
     was = json.load(open(man))["files"].get(rel, {}) if os.path.exists(man) else {}
     c = os.path.normpath(f"{HERE}/../../../assets/starter_library/{rel}")
-    if was.get("hair") and os.path.exists(c) and hashlib.sha256(open(c, "rb").read()).hexdigest() == was.get("sha256"):
-        return c
+    if was.get("hair") and kitlib.stored_as(c, was):
+        return kitlib.embedded(c) if c.endswith(".glb") else c
     raise SystemExit(f"{rel} is fitted from a Meshy piece (meshyhair.py), and the starter library's file isn't the manifest's: set KIT_HAIR "
                      "to the folder meshyhair.py fit wrote")
 

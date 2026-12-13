@@ -2270,7 +2270,7 @@ impl Models {
             return true;
         }
         let masks = |d: &ModelDef| d.features.iter().map(|f| (f.name.clone(), f.mask.clone())).filter(|(_, m)| !m.is_empty()).collect::<Vec<_>>();
-        if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || masks(&l.def) != masks(def) {
+        if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || l.def.texture != def.texture || masks(&l.def) != masks(def) {
             return false;
         }
         if l.def.rig != def.rig {
@@ -2404,7 +2404,7 @@ static SHARED: super::shared::Cache<CoreKey, Core> = super::shared::Cache::new()
 /// the files' bytes: any thread.
 fn load_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<std::sync::Arc<Core>> {
     let template = def.rig.as_ref().and_then(|r| defs.iter().find(|d| d.id == r.template)).filter(|t| t.id != def.id);
-    let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).chain(d.features.iter().filter(|f| !f.mask.is_empty()).map(|f| f.mask.clone())).collect::<Vec<_>>();
+    let files = |d: &'_ ModelDef| d.files().cloned().collect::<Vec<_>>();
     let stamps: Option<Vec<_>> = files(def).iter().chain(template.map(files).unwrap_or_default().iter()).map(|f| stamp(f)).collect();
     let Some(stamps) = stamps else { return read_one(def, defs, read).map(std::sync::Arc::new) };
     let key = (def.clone(), template.cloned(), stamps);
@@ -2422,6 +2422,10 @@ fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
     let load = |def: &ModelDef| -> anyhow::Result<Model> {
         let bytes = read(&def.file).with_context(|| format!("reading {}", def.file))?;
         let mut model = Model::load(&bytes)?;
+        if !def.texture.is_empty() {
+            let pic = read(&def.texture).with_context(|| format!("reading {}", def.texture))?;
+            model.texture = Some(crate::model::texture_file(&pic).with_context(|| def.texture.clone())?);
+        }
         for f in &def.clip_files {
             model.add_clips(&read(f).with_context(|| format!("reading {f}"))?)?;
         }

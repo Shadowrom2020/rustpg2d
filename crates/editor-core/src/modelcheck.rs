@@ -90,7 +90,7 @@ impl Workspace {
         }
         // (Joints of the same rig template moved are fitted again from what is kept: no files read.)
         let template = |d: &ModelDef| d.rig.as_ref().map(|r| r.template.clone());
-        let files = (new.file != old.file, template(&new) != template(&old), new.clip_files != old.clip_files, new.shared_clips != old.shared_clips) != (false, false, false, false);
+        let files = (new.file != old.file, template(&new) != template(&old), new.clip_files != old.clip_files, new.shared_clips != old.shared_clips || new.texture != old.texture) != (false, false, false, false);
         let value = serde_json::to_value(&new).map_err(|e| e.to_string())?;
         self.set_def_value(RefKind::Model, id, value)?;
         let kept = self.assets.models.set_def(&new);

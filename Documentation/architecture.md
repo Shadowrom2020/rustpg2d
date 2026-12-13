@@ -1429,7 +1429,24 @@ with features keeps a texture of few colours (the figure kit's); models without 
 palette texel per material. A feature with a **mask** (0.41, `ColorFeature::mask`) works on painted
 textures instead: the mask picture is read where the model loads (`feature_masks`, with the masked
 texels' mean colour), and `texture_for` tints the masked texels by chosen / mean per channel
-(`tint_masked`), blended by the mask. **Builds by bone scaling** (`ModelDef::bone_scales`) are kept
+(`tint_masked`), blended by the mask. **Shared textures and tight files** (0.41): `ModelDef::texture` names a
+picture of the project (`models/textures/<digest>.jpg|png`) that `render::model::read_one` reads with `model::texture_file`
+(decoded and downsized exactly as a texture inside a file is) in place of the file's own; the file's image then has only a
+`uri` (for other programs; the engine reads the definition's picture) and no bytes. It is one of `ModelDef::files`, so it
+travels with the model (library, packs, the starter's update, the slim export, renames). `model::tighten` stores a file more
+tightly without changing what it shows: a linear or step track's keys that the kept keys round them give again, sampled as
+`model::sample` does, within `KEY_TURN` (5e-5 rad) or `KEY_MOVE` (1e-5 of the largest translation or scale in the file; translations were what moved joints most) of
+the track's own are left out (first and last always stay, so a clip's length is kept), rotations become glTF's normalized
+shorts (`read_clips` makes rotations read from integers unit again), all of it in one new buffer view (tracks with the same
+kept times share their time accessor): a joint of the starter's figures moves by at most 1.4e-4 of the figure's height (test
+`tightened_clips_pose_the_same`), a body's clip file keeps 44 % of its bytes; meshes, skins, textures and weights are copied byte for byte and what nothing reads
+goes. `model::compact` (imports) tightens the same way and no longer re-encodes a texture that is small enough. The command
+`assets.compact_models` (agent tool `compact_models`, run by the kit's `apply.py` after every build) tightens every model,
+clip and item file of a project and moves a texture that several model files carry byte for byte into one shared picture
+(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. On the
+kit's figures (2026-12-13) that took the starter library's model files from 572 MB to 415 MB plus 9 MB of shared pictures (the outfits of the three
+builds of a body each carried the body's painted 1024 px texture; the clip files' keys were sampled every frame).
+**Builds by bone scaling** (`ModelDef::bone_scales`) are kept
 as one matrix per scaled node (`Core::shape`, `shape_of`: a scale about the joint across the bone,
 in bind space, moved into the bone's own space) that `Core::skin_world` multiplies into the pose's
 world transforms for skinning only: the body's and its pieces' bones (live and CPU), never the

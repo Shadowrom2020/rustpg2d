@@ -28,6 +28,40 @@ def read_glb(path):
     return j, b[28 + jl:28 + jl + bl]
 
 
+def stored_as(path, facts):
+    """Whether the file at `path` is the one the kit's manifest names (`facts`, its entry): the build's bytes (`sha256`), or those
+    bytes as the editor's `compact_models` stored them in the project (`stored`: clips' keys thinned, a texture shared)."""
+    import hashlib
+    if not os.path.exists(path):
+        return False
+    got = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    return got == facts.get("sha256") or ("stored" in facts and got == facts["stored"])
+
+
+def embedded(path):
+    """`path` itself, or for a model file whose picture `compact_models` moved beside it (its image only a `uri`, the picture under
+    `models/textures/`) a copy with the picture inside again (in the temporary folder): what the kit reads and writes on. Its bytes are
+    not the build's, but `compact_models` stores them as the same bytes again when the kit is applied."""
+    import hashlib
+    import tempfile
+    j, data = read_glb(path)
+    images = j.get("images", [])
+    if len(images) != 1 or "uri" not in images[0] or "bufferView" in images[0]:
+        return path
+    uri = images[0]["uri"]
+    pic = open(os.path.join(os.path.dirname(path), uri), "rb").read()
+    data = bytes(data) + b"\0" * ((4 - len(data) % 4) % 4)
+    j.setdefault("bufferViews", []).append({"buffer": 0, "byteOffset": len(data), "byteLength": len(pic)})
+    images[0] = {"bufferView": len(j["bufferViews"]) - 1, "mimeType": "image/jpeg" if uri.lower().endswith((".jpg", ".jpeg")) else "image/png"}
+    data += pic
+    j["buffers"] = [{"byteLength": len(data) + (4 - len(data) % 4) % 4}]
+    folder = os.path.join(tempfile.gettempdir(), "rustpg-kit-embedded")
+    os.makedirs(folder, exist_ok=True)
+    out = os.path.join(folder, hashlib.sha256(open(path, "rb").read()).hexdigest() + "_" + os.path.basename(path))
+    write_glb(out, j, data)
+    return out
+
+
 def accessor(j, bin_, i):
     a = j["accessors"][i]
     bv = j["bufferViews"][a["bufferView"]]

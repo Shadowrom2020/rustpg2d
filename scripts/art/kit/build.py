@@ -5,7 +5,9 @@ shapes; `blender` on the PATH or $BLENDER; `--voxel` leaves them as voxels, for 
 Writes DIR/models/<id>.glb, DIR/models/kit_clips.glb, DIR/kit.json (the figures', pieces' and
 wares' model definitions) and DIR/gear.json (how each item model is held); the editor's `kit_build` tool
 takes all of it into a project. Building everything also writes manifest.json beside this script:
-the hash of the kit's sources and of every output, which the repository's test compares.
+the hash of the kit's sources and of every output, which the repository's test compares (apply.py adds `stored`: a file's
+bytes once the editor's `compact_models` stored it tightly, its clips' keys thinned and its texture shared; the build keeps it
+while it makes the same bytes).
 `--check` builds into a temporary folder, everything smoothed again, and fails when the outputs
 differ from the manifest. The same sources always give the same bytes.
 
@@ -127,8 +129,8 @@ def meshy_file(path, rel, previous):
         return
     was = previous.get(rel, {})
     for c in (f"{REPO}/{STARTER}/{rel}",):
-        if was.get("meshy") and os.path.exists(c) and sha(c) == was.get("sha256"):
-            shutil.copyfile(c, path)
+        if was.get("meshy") and kitlib.stored_as(c, was):
+            shutil.copyfile(kitlib.embedded(c), path)
             return
     raise SystemExit(f"{rel} comes from the Meshy heads (meshyhead.py), and the starter library's file isn't the manifest's: set KIT_MESHY to the folder meshyhead.py built")
 
@@ -601,6 +603,16 @@ def mesh_defs(out, files, defs, mesh_at, models):
     defs += meshfigures.piece_defs(state, people)
 
 
+def keep_stored(old, files):
+    """`stored` of the manifest's entries (the bytes the project holds once `compact_models` stored a file tightly: apply.py writes it)
+    kept where the build made the same bytes as before."""
+    for k, v in files.items():
+        was = old.get(k, {})
+        if "stored" in was and was.get("sha256") == v.get("sha256"):
+            v["stored"] = was["stored"]
+    return files
+
+
 def mesh_only(out):
     """`--mesh`: only the figures on mesh bodies, into `out` (kit.json holds their definitions and their pieces'), and the manifest
     brought up to date without building the rest again: the files of models the kit no longer makes leave it, the mesh bodies' files
@@ -620,7 +632,7 @@ def mesh_only(out):
     old = json.load(open(manifest))
     kept = {k: v for k, v in old["files"].items() if k in made and not v.get("mesh")}
     gone = sorted(k for k in old["files"] if k not in kept and k not in files)
-    kept.update(files)
+    kept.update(keep_stored(old["files"], files))
     json.dump(dict(sources=source_hash(), source_files=SOURCES, files=kept), open(manifest, "w"), indent=1, sort_keys=True)
     print(f"mesh bodies: {len(defs)} definitions, {len(files)} files into {out}; {len(gone)} files the kit no longer makes left the manifest")
     return gone
@@ -641,7 +653,7 @@ def main():
         old = json.load(open(manifest))
 
         def outputs(fs):
-            return {k: {a: b for a, b in v.items() if a != "smoothed_from"} for k, v in fs.items()}
+            return {k: {a: b for a, b in v.items() if a not in ("smoothed_from", "stored")} for k, v in fs.items()}
 
         if old["sources"] != source_hash() or outputs(old["files"]) != outputs(files):
             diff = sorted(k for k in set(files) | set(old["files"]) if outputs(files).get(k) != outputs(old["files"]).get(k))
@@ -657,6 +669,7 @@ def main():
     previous = None if "--full" in args or not os.path.exists(manifest) else json.load(open(manifest))["files"]
     defs, files = build(out, only, voxel, previous, "--full" in args)
     if not only and not voxel:
+        keep_stored(json.load(open(manifest))["files"] if os.path.exists(manifest) else {}, files)
         json.dump(dict(sources=source_hash(), source_files=SOURCES, files=files), open(manifest, "w"), indent=1, sort_keys=True)
     size = sum(os.path.getsize(f"{out}/{f}") for f in files)
     print(f"built {len(defs)} figure and piece definitions and {len(files)} files into {out}: {size // 1024} KB, largest {max(v.get('vertices', 0) for v in files.values())} vertices")

@@ -36,6 +36,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("model_sheet", Own("a picture of a 3D model (Models::sheet)")),
     ("model_check", Own("reads: Workspace::model_checked")),
     ("kit_build", Own("the figure kit's scripts (scripts/art/kit)")),
+    ("compact_models", Commands(&["assets.compact_models"])),
     ("fit_rig", Own("Workspace::fit_rig (the model workshop's rig templates)")),
     ("share_model_clips", Own("Workspace::share_clips (the model workshop's Share)")),
     ("edit_frames", Own("frame_ops.rs on a sheet's picture (the pixel editor's frame operations)")),

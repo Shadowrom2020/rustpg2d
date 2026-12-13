@@ -15,6 +15,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **File** `file` | Basics | a file of the project | The model file (models/hero.glb). |
+| **Shared texture** `texture` | Basics | a file of the project | A picture of the project (PNG or JPEG, models/textures/…) drawn on the model in place of the texture its file names: models painted alike (an outfit in each build of a body) share one picture instead of each file carrying a copy. Empty: the texture in the model's file. |
 | **Height** `height` | Basics | a number in px | Standing height in world pixels (a person: 40, two tiles is 64). Default: 40.0. |
 | **Stand** `stand` | Basics | a number | The standing figure's height in the model's own units when its file holds only a piece of the figure (a body whose clothes are pieces); 0 = the mesh's own height. |
 | **More animation files** `clip_files` | Animations | a list of texts | More .glb files whose clips the model plays (Meshy writes animations as separate files). |

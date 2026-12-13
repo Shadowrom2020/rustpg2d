@@ -325,7 +325,12 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
     built per build as before (`gear.py`; a piece's `fits` already names its bodies), hair, beards and hats stay one per head.
   - **Dwarves and half-orcs keep their present, already muscular body as their lightest** and get no lean one.
   - **Size:** about 190 MB more in the library is accepted; compressing the library's files is an idea for later (*Engine
-    optimization*).
+    optimization*). **Done 2026-12-13** (the maintainer: "Let's compress it now"; `feature/library-size`): clips' keys the
+    others give again left out and rotations as 16-bit numbers (`model::tighten`), each body's painted texture one shared
+    picture for its outfits in all three builds (`ModelDef.texture`, `models/textures/`), both by `compact_models`, which the
+    kit's `apply.py` runs after a build: the library 732 MB -> 583 MB, the example 668 MB -> 519 MB, nothing looks different.
+    Not done (measured, left): the builds' outfits share their triangles and UVs (about 16 MB, needs buffers in files of
+    their own) and lz4 on disk (a quarter of what is left; the downloads are deflated already).
 
   **Design (what still holds).**
   - **The creator:** the look step offers the builds of the chosen race and sex by name (a

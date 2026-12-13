@@ -23,7 +23,10 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
 - with `--no-build`, the kit was built already (`--build-only` builds it and stops: `kit_build` answers when the build is
   taken, at most `RUSTPG_KIT_TIMEOUT` seconds, an hour by default; a reply that breaks off says to run again with `--no-build`);
 - with `--mesh DIR`, only the figures on mesh bodies `build.py --mesh --out DIR` built are applied (`apply_mesh`);
+- at the end the project's model files are stored tightly (`compact_models`: clips' keys the others give again left out, textures several
+  files carry alike shared as one picture under models/textures);
 - with `--library`, the models are also sent to the editor's asset library."""
+import hashlib
 import http.client
 import json
 import os
@@ -285,6 +288,7 @@ def main():
         ed = Editor(args[0])
         root = re.search(r" at (.+?) \(engine build", ed.call("project_info")).group(1).strip()
         apply_mesh(ed, root, built)
+        compact(ed)
         if "--library" in sys.argv:
             defs = json.load(open(f"{built}/kit.json"))
             print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
@@ -379,8 +383,38 @@ def main():
     if root:
         prune(ed, root.group(1).strip())
     set_races(ed)
+    compact(ed)
     if "--library" in sys.argv:
         print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
+
+
+def compact(ed):
+    """The model files stored tightly (`compact_models`): the clips' keys the keys round them give again left out, rotations as 16-bit
+    numbers, and a texture several files carry alike (an outfit's painted body in every build) one picture under models/textures that
+    their definitions name (`texture`). The kit writes each file whole, with its picture inside; this runs after every build."""
+    print(ed.call("compact_models")[:240])
+    # (The manifest says what the build made and, as `stored`, what the project holds after that: the test compares the files
+    # with it. The starter library's and the example's files are the same bytes.)
+    info = ed.call("project_info")
+    root = re.search(r" at (.+?) \(engine build", info)
+    if not root:
+        return
+    root = root.group(1).strip()
+    path = f"{HERE}/manifest.json"
+    manifest = json.load(open(path))
+    n = 0
+    for rel, facts in manifest["files"].items():
+        f = f"{root}/{rel}"
+        if not os.path.exists(f):
+            continue
+        got = hashlib.sha256(open(f, "rb").read()).hexdigest()
+        if got != facts["sha256"]:
+            n += facts.get("stored") != got
+            facts["stored"] = got
+        else:
+            facts.pop("stored", None)
+    json.dump(manifest, open(path, "w"), indent=1, sort_keys=True)
+    print(f"{n} files stored tightly noted in manifest.json")
 
 
 if __name__ == "__main__":

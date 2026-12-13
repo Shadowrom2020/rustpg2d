@@ -381,6 +381,11 @@ pub struct ModelDef {
     /// bones when it loads (`Model::add_clips_retargeted`), so one file serves many models.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_clips: Vec<String>,
+    /// A picture of the project (PNG or JPEG, `models/textures/…`) drawn on the model in place of
+    /// the texture its file names: models painted alike (an outfit in each build of a body) share
+    /// one picture instead of each file carrying a copy. Empty: the texture in the model's file.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub texture: String,
     /// Standing height in world pixels (a person: 40, two tiles is 64).
     #[serde(default = "model_height")]
     pub height: f32,
@@ -637,7 +642,7 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, held_scale: 1.0, sway: None }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), texture: String::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, held_scale: 1.0, sway: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.
@@ -650,15 +655,19 @@ impl ModelDef {
         self.features.iter().map(|f| &f.mask).filter(|m| !m.is_empty())
     }
 
-    /// Every file of the project it reads: its model file, its clip files and its masks (what
-    /// travels with it to and from the library, what a check looks for).
+    /// Every file of the project it reads: its model file, its clip files, its texture and its
+    /// masks (what travels with it to and from the library, what a check looks for).
     pub fn files(&self) -> impl Iterator<Item = &String> {
-        std::iter::once(&self.file).chain(self.clip_paths()).chain(self.mask_paths())
+        std::iter::once(&self.file).chain(self.clip_paths()).chain(std::iter::once(&self.texture).filter(|t| !t.is_empty())).chain(self.mask_paths())
     }
 
     /// The file names of [`ModelDef::files`], to change (a file renamed on its way into a project).
     pub fn files_mut(&mut self) -> impl Iterator<Item = &mut String> {
-        std::iter::once(&mut self.file).chain(self.clip_files.iter_mut()).chain(self.shared_clips.iter_mut()).chain(self.features.iter_mut().map(|f| &mut f.mask).filter(|m| !m.is_empty()))
+        std::iter::once(&mut self.file)
+            .chain(self.clip_files.iter_mut())
+            .chain(self.shared_clips.iter_mut())
+            .chain(std::iter::once(&mut self.texture).filter(|t| !t.is_empty()))
+            .chain(self.features.iter_mut().map(|f| &mut f.mask).filter(|m| !m.is_empty()))
     }
 
     /// The clip of animation `anim`.

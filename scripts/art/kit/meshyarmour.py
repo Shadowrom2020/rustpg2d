@@ -39,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bodies as B  # noqa: E402
 import figure as F  # noqa: E402
+import kitlib  # noqa: E402
 import meshbody as mb  # noqa: E402
 import meshfigures as MF  # noqa: E402
 
@@ -1252,7 +1253,6 @@ def piece_def(bid, style=STYLE):
 def source_of(bid, style=STYLE):
     """Where the fitted file of `style` on body `bid` comes from: $KIT_ARMOUR (a `meshyarmour.py --out` folder), else the starter
     library's when it has the bytes the kit's manifest names for it (the armour itself, from an outside service, isn't in the repository)."""
-    import hashlib
     p = B.BODIES[bid]["ids"][1]
     rel = f"models/{p}_{style}.glb"
     store = os.environ.get("KIT_ARMOUR")
@@ -1263,8 +1263,8 @@ def source_of(bid, style=STYLE):
     man = f"{HERE}/manifest.json"
     was = json.load(open(man))["files"].get(rel, {}) if os.path.exists(man) else {}
     c = os.path.normpath(f"{HERE}/../../../assets/starter_library/{rel}")
-    if was.get("armour") and os.path.exists(c) and hashlib.sha256(open(c, "rb").read()).hexdigest() == was.get("sha256"):
-        return c
+    if was.get("armour") and kitlib.stored_as(c, was):
+        return kitlib.embedded(c)
     raise SystemExit(f"{rel} is fitted from a Meshy armour (meshyarmour.py), and the starter library's file isn't the manifest's: set KIT_ARMOUR "
                      "to the folder meshyarmour.py wrote")
 

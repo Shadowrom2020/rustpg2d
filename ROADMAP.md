@@ -355,7 +355,8 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
   and the long head pieces (long and shoulder-length hair, ponytail, long beard, hood); short hair, short beards and hats are shared
   through their `fits`. The heavy and strong builds hold the arms out a little in their standing, walking, running, sneaking and hit
   clips (a small clip file of their own). The races list the three builds per sex, so the creator's *Body* row is back with no
-  engine change ("Human (slim)", "Human (strong)", "Human (heavy)"; German *schlank*, *kräftig*, *füllig*); the cast: guards and
+  engine change (since 2026-12-13 the build alone: "Slim", "Strong", "Heavy", the dwarves' and half-orcs' lightest "Sturdy"; German
+  *Schlank*, *Kräftig*, *Füllig*, *Stämmig*; editor lists showing models by name show these same few names for many models); the cast: guards and
   smith strong, innkeeper, baker and miller heavy. Measured: 229 MB more in the starter library (482 to 703 MB) and as much in
   the example (420 to 640 MB), above the 190 MB estimate. Seated, the strong and heavy forearms sank into the thicker lap
   and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are

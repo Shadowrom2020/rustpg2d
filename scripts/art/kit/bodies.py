@@ -50,6 +50,8 @@ BONE_BUILDS = {
 # mohawk, the short beard, the helmet, the hats); what it has of its own: the body file (its neck), every outfit, the cloak, the plate, the
 # hood (its cape lies on the shoulders), the tail and the hair and beards that hang on sway chains over the back and chest (`BUILD_HEAD`).
 BUILDS = ("strong", "heavy")
+# The races whose present body is muscular already: their lightest build is named "Sturdy", not "Slim" (`build_name`).
+STURDY = ("dwarf", "half_orc")
 BUILD_HEAD = {("hair", "long"), ("hair", "shoulder_length"), ("hair", "ponytail"), ("beard", "long"), ("headwear", "hood")}
 # The clips a build plays with its arms held out from the body by this many degrees (the upper arm turned out about the chest's front, the
 # forearm with it): a heavy belly or a strong back would take the swinging forearms in (`meshclips.arms_out`). Written into the build's
@@ -66,10 +68,10 @@ BUILD_PLATE = {"strong": dict(torso=(1.06, 1.04), pauldrons=1.1, arms=1.08, legs
                "heavy": dict(torso=(1.08, 1.12), pauldrons=1.04, arms=1.06, legs=1.07)}
 
 
-def build_name(name, build):
-    """A body's name for the creator's Body row (its figure's `name`): `Human` -> `Human (strong)`, `Human (female)` -> `Human (female, strong)`;
-    the present body is `slim`."""
-    return f"{name[:-1]}, {build})" if name.endswith(")") else f"{name} ({build})"
+def build_name(bid, build):
+    """A body's name for the creator's Body row (its figure's `name`): the build alone, as the row stands under the race already ("Slim",
+    "Strong", "Heavy"); the lightest build of the races in `STURDY`, already muscular, is "Sturdy"."""
+    return "Sturdy" if build == "slim" and bid.rsplit("_", 1)[0] in STURDY else build.capitalize()
 
 
 # The game's animations and the clips they play (the kit's names: kit.CLIPS and kit.build_clips). Every body's own file holds the same

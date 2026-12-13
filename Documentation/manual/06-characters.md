@@ -61,9 +61,11 @@ base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `
 (broad shoulders, a deep chest, thick arms and legs) and *heavy* (a round chest and belly, thick limbs),
 as models of their own with the build's name after the body's id (`hero_strong`, `heroine_heavy`,
 `dwarf_f_strong`); the races list all three per sex, so the creator's *Body* row offers them by their
-models' names ("Human (slim)", "Human (strong)", "Human (heavy)", "Human (female, strong)"…,
-translated like any name). Dwarves and half-orcs are muscular already: their slim build is their
-present body, and their strong and heavy builds are broader still. A build is a look only: no ability,
+models' names, which say the build alone, as the row stands under the race already: "Slim", "Strong",
+"Heavy" (German *Schlank*, *Kräftig*, *Füllig*; translated like any name). Dwarves and half-orcs are
+muscular already: their lightest build is their present body, named "Sturdy" (*Stämmig*), and their
+strong and heavy builds are broader still. (Lists of the editor that show models by name, such as a
+character's *Model* or the clip workshop's *From*, therefore show the same few names for many models.) A build is a look only: no ability,
 size or speed follows from it, and heights stay the race's. Every piece worn on a build is fitted to
 it: clothes, robes, cloaks, the plate armour, long hair, long beards and the hood have one per build
 (`hero_strong_plate_armor`), and what sits on the head alone (short hair, short beards, hats, helmets)

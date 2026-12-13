@@ -315,8 +315,8 @@ DIR` takes them into the project an editor has open (the example, then the start
 ### Builds of the base meshes (`reshape.py`)
 
 Every one of the 18 bodies comes in three builds: *slim* (the body itself), *strong* and *heavy* (`bodies.BUILDS`; each a body of its own
-in `bodies.BODIES`, `<body>_<build>`, ids `hero_strong` / `human_m_strong`, named by `bodies.build_name`: "Human (strong)", "Human
-(female, heavy)"; the bodies themselves are named "Human (slim)"…). A build is the body's prepared mesh reshaped by `reshape.py` on the
+in `bodies.BODIES`, `<body>_<build>`, ids `hero_strong` / `human_m_strong`, named by `bodies.build_name` for the creator's Body row by the build
+alone: "Strong", "Heavy"; the bodies themselves "Slim", the dwarves' and half-orcs' "Sturdy" (`bodies.STURDY`)). A build is the body's prepared mesh reshaped by `reshape.py` on the
 same skeleton, so every clip fits it unchanged and the joints stay where they are:
 
 - **What changes** (`reshape.spec(female, build)`, numbers per sex and build): the chest and back deeper, the shoulders and the upper

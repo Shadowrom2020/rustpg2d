@@ -253,7 +253,7 @@
     ),
     (
         id: "hero",
-        name: "Human (slim)",
+        name: "Slim",
         file: "models/human_m.glb",
         clip_files: [
             "models/human_m_clips.glb",
@@ -456,7 +456,7 @@
     ),
     (
         id: "heroine",
-        name: "Human (female, slim)",
+        name: "Slim",
         file: "models/human_f.glb",
         clip_files: [
             "models/human_f_clips.glb",
@@ -660,7 +660,7 @@
     ),
     (
         id: "elf",
-        name: "Elf (slim)",
+        name: "Slim",
         file: "models/elf_m.glb",
         clip_files: [
             "models/elf_m_clips.glb",
@@ -864,7 +864,7 @@
     ),
     (
         id: "elf_f",
-        name: "Elf (female, slim)",
+        name: "Slim",
         file: "models/elf_f.glb",
         clip_files: [
             "models/elf_f_clips.glb",
@@ -1069,7 +1069,7 @@
     ),
     (
         id: "dwarf",
-        name: "Dwarf (slim)",
+        name: "Sturdy",
         file: "models/dwarf_m.glb",
         clip_files: [
             "models/dwarf_m_clips.glb",
@@ -1274,7 +1274,7 @@
     ),
     (
         id: "dwarf_f",
-        name: "Dwarf (female, slim)",
+        name: "Sturdy",
         file: "models/dwarf_f.glb",
         clip_files: [
             "models/dwarf_f_clips.glb",
@@ -8095,7 +8095,7 @@
     ),
     (
         id: "dragonborn",
-        name: "Dragonborn (slim)",
+        name: "Slim",
         file: "models/dragonborn_m.glb",
         clip_files: [
             "models/dragonborn_m_clips.glb",
@@ -8290,7 +8290,7 @@
     ),
     (
         id: "dragonborn_f",
-        name: "Dragonborn (female, slim)",
+        name: "Slim",
         file: "models/dragonborn_f.glb",
         clip_files: [
             "models/dragonborn_f_clips.glb",
@@ -10532,7 +10532,7 @@
     ),
     (
         id: "tiefling",
-        name: "Tiefling (slim)",
+        name: "Slim",
         file: "models/tiefling_m.glb",
         clip_files: [
             "models/tiefling_m_clips.glb",
@@ -10735,7 +10735,7 @@
     ),
     (
         id: "tiefling_f",
-        name: "Tiefling (female, slim)",
+        name: "Slim",
         file: "models/tiefling_f.glb",
         clip_files: [
             "models/tiefling_f_clips.glb",
@@ -10939,7 +10939,7 @@
     ),
     (
         id: "halfling",
-        name: "Halfling (slim)",
+        name: "Slim",
         file: "models/halfling_m.glb",
         clip_files: [
             "models/halfling_m_clips.glb",
@@ -11143,7 +11143,7 @@
     ),
     (
         id: "halfling_f",
-        name: "Halfling (female, slim)",
+        name: "Slim",
         file: "models/halfling_f.glb",
         clip_files: [
             "models/halfling_f_clips.glb",
@@ -33216,7 +33216,7 @@
     ),
     (
         id: "halfelf",
-        name: "Half-elf (slim)",
+        name: "Slim",
         file: "models/halfelf_m.glb",
         clip_files: [
             "models/halfelf_m_clips.glb",
@@ -33419,7 +33419,7 @@
     ),
     (
         id: "halfelf_f",
-        name: "Half-elf (female, slim)",
+        name: "Slim",
         file: "models/halfelf_f.glb",
         clip_files: [
             "models/halfelf_f_clips.glb",
@@ -33623,7 +33623,7 @@
     ),
     (
         id: "gnome",
-        name: "Gnome (slim)",
+        name: "Slim",
         file: "models/gnome_m.glb",
         clip_files: [
             "models/gnome_m_clips.glb",
@@ -33827,7 +33827,7 @@
     ),
     (
         id: "gnome_f",
-        name: "Gnome (female, slim)",
+        name: "Slim",
         file: "models/gnome_f.glb",
         clip_files: [
             "models/gnome_f_clips.glb",
@@ -56321,7 +56321,7 @@
     ),
     (
         id: "half_orc",
-        name: "Half-orc (slim)",
+        name: "Sturdy",
         file: "models/half_orc_m.glb",
         clip_files: [
             "models/half_orc_m_clips.glb",
@@ -56522,7 +56522,7 @@
     ),
     (
         id: "half_orc_f",
-        name: "Half-orc (female, slim)",
+        name: "Sturdy",
         file: "models/half_orc_f.glb",
         clip_files: [
             "models/half_orc_f_clips.glb",
@@ -89216,7 +89216,7 @@
     ),
     (
         id: "hero_strong",
-        name: "Human (strong)",
+        name: "Strong",
         file: "models/human_m_strong.glb",
         clip_files: [
             "models/human_m_clips.glb",
@@ -89420,7 +89420,7 @@
     ),
     (
         id: "hero_heavy",
-        name: "Human (heavy)",
+        name: "Heavy",
         file: "models/human_m_heavy.glb",
         clip_files: [
             "models/human_m_clips.glb",
@@ -89624,7 +89624,7 @@
     ),
     (
         id: "heroine_strong",
-        name: "Human (female, strong)",
+        name: "Strong",
         file: "models/human_f_strong.glb",
         clip_files: [
             "models/human_f_clips.glb",
@@ -89829,7 +89829,7 @@
     ),
     (
         id: "heroine_heavy",
-        name: "Human (female, heavy)",
+        name: "Heavy",
         file: "models/human_f_heavy.glb",
         clip_files: [
             "models/human_f_clips.glb",
@@ -90034,7 +90034,7 @@
     ),
     (
         id: "dwarf_strong",
-        name: "Dwarf (strong)",
+        name: "Strong",
         file: "models/dwarf_m_strong.glb",
         clip_files: [
             "models/dwarf_m_clips.glb",
@@ -90240,7 +90240,7 @@
     ),
     (
         id: "dwarf_heavy",
-        name: "Dwarf (heavy)",
+        name: "Heavy",
         file: "models/dwarf_m_heavy.glb",
         clip_files: [
             "models/dwarf_m_clips.glb",
@@ -90446,7 +90446,7 @@
     ),
     (
         id: "dwarf_f_strong",
-        name: "Dwarf (female, strong)",
+        name: "Strong",
         file: "models/dwarf_f_strong.glb",
         clip_files: [
             "models/dwarf_f_clips.glb",
@@ -90652,7 +90652,7 @@
     ),
     (
         id: "dwarf_f_heavy",
-        name: "Dwarf (female, heavy)",
+        name: "Heavy",
         file: "models/dwarf_f_heavy.glb",
         clip_files: [
             "models/dwarf_f_clips.glb",
@@ -90858,7 +90858,7 @@
     ),
     (
         id: "elf_strong",
-        name: "Elf (strong)",
+        name: "Strong",
         file: "models/elf_m_strong.glb",
         clip_files: [
             "models/elf_m_clips.glb",
@@ -91063,7 +91063,7 @@
     ),
     (
         id: "elf_heavy",
-        name: "Elf (heavy)",
+        name: "Heavy",
         file: "models/elf_m_heavy.glb",
         clip_files: [
             "models/elf_m_clips.glb",
@@ -91268,7 +91268,7 @@
     ),
     (
         id: "elf_f_strong",
-        name: "Elf (female, strong)",
+        name: "Strong",
         file: "models/elf_f_strong.glb",
         clip_files: [
             "models/elf_f_clips.glb",
@@ -91474,7 +91474,7 @@
     ),
     (
         id: "elf_f_heavy",
-        name: "Elf (female, heavy)",
+        name: "Heavy",
         file: "models/elf_f_heavy.glb",
         clip_files: [
             "models/elf_f_clips.glb",
@@ -91680,7 +91680,7 @@
     ),
     (
         id: "halfelf_strong",
-        name: "Half-elf (strong)",
+        name: "Strong",
         file: "models/halfelf_m_strong.glb",
         clip_files: [
             "models/halfelf_m_clips.glb",
@@ -91884,7 +91884,7 @@
     ),
     (
         id: "halfelf_heavy",
-        name: "Half-elf (heavy)",
+        name: "Heavy",
         file: "models/halfelf_m_heavy.glb",
         clip_files: [
             "models/halfelf_m_clips.glb",
@@ -92088,7 +92088,7 @@
     ),
     (
         id: "halfelf_f_strong",
-        name: "Half-elf (female, strong)",
+        name: "Strong",
         file: "models/halfelf_f_strong.glb",
         clip_files: [
             "models/halfelf_f_clips.glb",
@@ -92293,7 +92293,7 @@
     ),
     (
         id: "halfelf_f_heavy",
-        name: "Half-elf (female, heavy)",
+        name: "Heavy",
         file: "models/halfelf_f_heavy.glb",
         clip_files: [
             "models/halfelf_f_clips.glb",
@@ -92498,7 +92498,7 @@
     ),
     (
         id: "halfling_strong",
-        name: "Halfling (strong)",
+        name: "Strong",
         file: "models/halfling_m_strong.glb",
         clip_files: [
             "models/halfling_m_clips.glb",
@@ -92703,7 +92703,7 @@
     ),
     (
         id: "halfling_heavy",
-        name: "Halfling (heavy)",
+        name: "Heavy",
         file: "models/halfling_m_heavy.glb",
         clip_files: [
             "models/halfling_m_clips.glb",
@@ -92908,7 +92908,7 @@
     ),
     (
         id: "halfling_f_strong",
-        name: "Halfling (female, strong)",
+        name: "Strong",
         file: "models/halfling_f_strong.glb",
         clip_files: [
             "models/halfling_f_clips.glb",
@@ -93119,7 +93119,7 @@
     ),
     (
         id: "halfling_f_heavy",
-        name: "Halfling (female, heavy)",
+        name: "Heavy",
         file: "models/halfling_f_heavy.glb",
         clip_files: [
             "models/halfling_f_clips.glb",
@@ -93330,7 +93330,7 @@
     ),
     (
         id: "gnome_strong",
-        name: "Gnome (strong)",
+        name: "Strong",
         file: "models/gnome_m_strong.glb",
         clip_files: [
             "models/gnome_m_clips.glb",
@@ -93535,7 +93535,7 @@
     ),
     (
         id: "gnome_heavy",
-        name: "Gnome (heavy)",
+        name: "Heavy",
         file: "models/gnome_m_heavy.glb",
         clip_files: [
             "models/gnome_m_clips.glb",
@@ -93740,7 +93740,7 @@
     ),
     (
         id: "gnome_f_strong",
-        name: "Gnome (female, strong)",
+        name: "Strong",
         file: "models/gnome_f_strong.glb",
         clip_files: [
             "models/gnome_f_clips.glb",
@@ -93946,7 +93946,7 @@
     ),
     (
         id: "gnome_f_heavy",
-        name: "Gnome (female, heavy)",
+        name: "Heavy",
         file: "models/gnome_f_heavy.glb",
         clip_files: [
             "models/gnome_f_clips.glb",
@@ -94152,7 +94152,7 @@
     ),
     (
         id: "half_orc_strong",
-        name: "Half-orc (strong)",
+        name: "Strong",
         file: "models/half_orc_m_strong.glb",
         clip_files: [
             "models/half_orc_m_clips.glb",
@@ -94354,7 +94354,7 @@
     ),
     (
         id: "half_orc_heavy",
-        name: "Half-orc (heavy)",
+        name: "Heavy",
         file: "models/half_orc_m_heavy.glb",
         clip_files: [
             "models/half_orc_m_clips.glb",
@@ -94556,7 +94556,7 @@
     ),
     (
         id: "half_orc_f_strong",
-        name: "Half-orc (female, strong)",
+        name: "Strong",
         file: "models/half_orc_f_strong.glb",
         clip_files: [
             "models/half_orc_f_clips.glb",
@@ -94759,7 +94759,7 @@
     ),
     (
         id: "half_orc_f_heavy",
-        name: "Half-orc (female, heavy)",
+        name: "Heavy",
         file: "models/half_orc_f_heavy.glb",
         clip_files: [
             "models/half_orc_f_clips.glb",
@@ -94962,7 +94962,7 @@
     ),
     (
         id: "tiefling_strong",
-        name: "Tiefling (strong)",
+        name: "Strong",
         file: "models/tiefling_m_strong.glb",
         clip_files: [
             "models/tiefling_m_clips.glb",
@@ -95166,7 +95166,7 @@
     ),
     (
         id: "tiefling_heavy",
-        name: "Tiefling (heavy)",
+        name: "Heavy",
         file: "models/tiefling_m_heavy.glb",
         clip_files: [
             "models/tiefling_m_clips.glb",
@@ -95370,7 +95370,7 @@
     ),
     (
         id: "tiefling_f_strong",
-        name: "Tiefling (female, strong)",
+        name: "Strong",
         file: "models/tiefling_f_strong.glb",
         clip_files: [
             "models/tiefling_f_clips.glb",
@@ -95575,7 +95575,7 @@
     ),
     (
         id: "tiefling_f_heavy",
-        name: "Tiefling (female, heavy)",
+        name: "Heavy",
         file: "models/tiefling_f_heavy.glb",
         clip_files: [
             "models/tiefling_f_clips.glb",
@@ -95780,7 +95780,7 @@
     ),
     (
         id: "dragonborn_strong",
-        name: "Dragonborn (strong)",
+        name: "Strong",
         file: "models/dragonborn_m_strong.glb",
         clip_files: [
             "models/dragonborn_m_clips.glb",
@@ -95976,7 +95976,7 @@
     ),
     (
         id: "dragonborn_heavy",
-        name: "Dragonborn (heavy)",
+        name: "Heavy",
         file: "models/dragonborn_m_heavy.glb",
         clip_files: [
             "models/dragonborn_m_clips.glb",
@@ -96172,7 +96172,7 @@
     ),
     (
         id: "dragonborn_f_strong",
-        name: "Dragonborn (female, strong)",
+        name: "Strong",
         file: "models/dragonborn_f_strong.glb",
         clip_files: [
             "models/dragonborn_f_clips.glb",
@@ -96369,7 +96369,7 @@
     ),
     (
         id: "dragonborn_f_heavy",
-        name: "Dragonborn (female, heavy)",
+        name: "Heavy",
         file: "models/dragonborn_f_heavy.glb",
         clip_files: [
             "models/dragonborn_f_clips.glb",

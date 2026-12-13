@@ -438,8 +438,10 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 - **Three builds: slim, strong and heavy:** each of the 18 bodies comes as it is (*slim*), *strong* (broad shoulders, a
   deep chest, thick arms and legs) and *heavy* (a round chest and belly, fuller hips and thighs), reshaped on the same
   skeleton by the kit (`scripts/art/kit/reshape.py`), so every animation fits; heads and heights stay. The races list all
-  three per sex, so the character creator's **Body** row is back: "Human (slim)", "Human (strong)", "Human (heavy)" (German
-  *schlank*, *kräftig*, *füllig*). Dwarves and half-orcs keep their muscular body as their lightest. A build is a look only.
+  three per sex, so the character creator's **Body** row is back, naming the build alone under the race: "Slim", "Strong",
+  "Heavy" (German *Schlank*, *Kräftig*, *Füllig*); dwarves and half-orcs keep their muscular body as their lightest, "Sturdy"
+  (*Stämmig*). (Editor lists that show models by name, a character's *Model* or the clip workshop's *From*, show these few names
+  for many models.) A build is a look only.
   Clothes, robes, the cloak, the plate (widened to the build's chest, belly and limbs before it is fitted), long hair, the
   long beard and the hood are fitted to each build; short hair, short beards and hats are the body's and fit its builds.
   Heavy figures, and a little the strong ones, hold their arms out from the body standing, walking and running, so the

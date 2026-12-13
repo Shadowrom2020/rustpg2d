@@ -653,6 +653,14 @@ impl Workspace {
         text(msg)
     }
 
+    pub(crate) fn mcp_compact_models(&mut self) -> Result<Reply, String> {
+        self.mcp_need_project()?;
+        self.mcp_writable()?;
+        let msg = self.compact_models()?;
+        self.watch_resnapshot();
+        text(msg)
+    }
+
     pub(crate) fn mcp_sheet_colors(&mut self, p: SheetColorsParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let d = self.project.db.sheet(&p.sheet).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.sheet, suggestions(&p.sheet, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?.clone();

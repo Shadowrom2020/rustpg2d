@@ -645,6 +645,7 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellDef.parts", "What it does"),
     ("ModelDef.clip_files", "More animation files"),
     ("ModelDef.shared_clips", "Animations from other models"),
+    ("ModelDef.texture", "Shared texture"),
     ("ModelDef.female", "Offered as female"),
     ("ModelDef.playable", "Offered in the character creator"),
     ("ModelDef.bone_scales", "Build: bone scales"),
@@ -847,7 +848,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "ModelDef",
         &[
-            ("Basics", "id name file height stand"),
+            ("Basics", "id name file texture height stand"),
             ("Animations", "clips clip_files shared_clips rig"),
             ("Colours", "features"),
             ("Character creator", "playable female"),
@@ -1266,6 +1267,7 @@ pub const FILES: &[(&str, &str, &str, &[&str])] = &[
     ("FontDef.file", "fonts", "Fonts", &["ttf", "otf"]),
     ("FontDef.license", "fonts", "Texts", &["txt", "md"]),
     ("ModelDef.file", "models", "3D models", &["glb"]),
+    ("ModelDef.texture", "models/textures", "Pictures", &["png", "jpg", "jpeg"]),
     ("ColorFeature.mask", "models", "Pictures", &["png"]),
     ("ItemModel.file", "models", "3D models", &["glb"]),
     ("WorldMapDef.picture", "sprites", "Pictures", &["png"]),

@@ -1146,7 +1146,9 @@ fn read_clips(doc: &gltf::Document, blob: Option<&[u8]>, map: &dyn Fn(usize) -> 
             use gltf::animation::util::ReadOutputs;
             let (path, mut values): (Path, Vec<[f32; 4]>) = match r.read_outputs() {
                 Some(ReadOutputs::Translations(v)) => (Path::Translation, v.map(|p| [p[0], p[1], p[2], 0.0]).collect()),
-                Some(ReadOutputs::Rotations(v)) => (Path::Rotation, v.into_f32().collect()),
+                // (Rotations stored as integers come back a little off unit length: made unit again.)
+                Some(ReadOutputs::Rotations(gltf::animation::util::Rotations::F32(v))) => (Path::Rotation, v.collect()),
+                Some(ReadOutputs::Rotations(v)) => (Path::Rotation, v.into_f32().map(unit_quat).collect()),
                 Some(ReadOutputs::Scales(v)) => (Path::Scale, v.map(|p| [p[0], p[1], p[2], 0.0]).collect()),
                 _ => continue,
             };
@@ -1228,9 +1230,19 @@ fn read_image(img: &gltf::Image, blob: Option<&[u8]>, max: u16) -> Result<Image>
     let gltf::image::Source::View { view, mime_type } = img.source() else { bail!("textures in separate files aren't supported") };
     let data = blob.ok_or_else(|| anyhow!("no binary chunk"))?;
     let bytes = data.get(view.offset()..view.offset() + view.length()).ok_or_else(|| anyhow!("texture outside the file"))?;
-    let format = if mime_type.contains("jpeg") || mime_type.contains("jpg") { gfx::prelude::ImageFormat::Jpeg } else { gfx::prelude::ImageFormat::Png };
+    decode_texture(bytes, mime_type.contains("jpeg") || mime_type.contains("jpg"), max)
+}
+
+fn decode_texture(bytes: &[u8], jpeg: bool, max: u16) -> Result<Image> {
+    let format = if jpeg { gfx::prelude::ImageFormat::Jpeg } else { gfx::prelude::ImageFormat::Png };
     let im = Image::from_file_with_format(bytes, Some(format)).map_err(|e| anyhow!("texture: {e}"))?;
     Ok(downsize(&im, max))
+}
+
+/// A picture file (PNG or JPEG, told by its first bytes) as a model's texture, read as a texture
+/// inside a model file is: in full colour, downsized to [`TEXTURE_MAX`] ([`crate::defs::ModelDef::texture`]).
+pub fn texture_file(bytes: &[u8]) -> Result<Image> {
+    decode_texture(bytes, bytes.starts_with(&[0xFF, 0xD8, 0xFF]), TEXTURE_MAX)
 }
 
 /// The names of a `.glb`'s animation clips (also of a file with clips only).
@@ -1244,12 +1256,212 @@ pub fn clip_names(glb: &[u8]) -> Result<Vec<String>> {
 /// file used only for its clips) also without meshes, skins and materials. Data nothing uses any
 /// more leaves the binary chunk. Meshy writes 2048-pixel textures and repeats the mesh in every
 /// animation file: a figure's two files shrink from about 7 MB to well under 1 MB.
+/// Clips are tightened as by [`tighten`]; a texture already small enough keeps its bytes.
 pub fn compact(glb: &[u8], keep_mesh: bool) -> Result<Vec<u8>> {
-    use gltf::json::validation::USize64;
-    use gltf::json::Index;
+    rewrite(glb, keep_mesh, true)
+}
+
+/// A model file stored more tightly without changing what it shows: the keys of its clips that
+/// the keys round them give again within [`KEY_TURN`] / [`KEY_MOVE`] (as the engine interpolates
+/// them) are left out, rotations are kept as 16-bit numbers (glTF's normalized shorts), and data
+/// nothing reads leaves the file. Meshes, skins, textures and weights stay byte for byte as they
+/// were. A file with no clip to tighten (none, or all tightened before) comes back byte for byte.
+pub fn tighten(glb: &[u8]) -> Result<Vec<u8>> {
+    let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
+    if tight_samplers(&g.document, g.blob.as_deref()).is_empty() {
+        return Ok(glb.to_vec());
+    }
+    rewrite(glb, true, false)
+}
+
+/// How far (radians) a rotation [`tighten`] stores may be from the clip's own at any of its keys:
+/// five hundred-thousandths, a thousandth of an image pixel at the end of a drawn figure's limb.
+pub const KEY_TURN: f64 = 5e-5;
+/// How far a translation or scale [`tighten`] stores may be from the clip's own, in parts of the
+/// largest translation or scale in the file (the rig's size).
+pub const KEY_MOVE: f64 = 1e-5;
+/// Rotations are stored as glTF's normalized shorts (else as floats): together with the
+/// tolerances a joint of the starter's figures moves by at most 1.4e-4 of the figure's height
+/// (test `tightened_clips_pose_the_same`), and the clip files take 0.44 of their bytes.
+const SHORT_TURNS: bool = true;
+
+/// A sampler of the file tightened: (animation, sampler, times, values (x, y, z(, w)), rotation).
+type TightSampler = (usize, usize, Vec<f32>, Vec<[f32; 4]>, bool);
+
+/// The samplers of `doc` whose keys [`tighten`] stores anew: linear and step tracks of
+/// translation, rotation and scale (cubic splines and morph weights stay as they are), with only
+/// the keys they need; rotations quantized as they will be stored.
+fn tight_samplers(doc: &gltf::Document, blob: Option<&[u8]>) -> Vec<TightSampler> {
+    use gltf::animation::util::{ReadOutputs, Rotations};
+    use gltf::animation::Interpolation;
+    let buf = |b: gltf::Buffer| match b.source() {
+        gltf::buffer::Source::Bin => blob,
+        gltf::buffer::Source::Uri(_) => None,
+    };
+    // (The rig's size: the largest translation and scale, at rest or keyed.)
+    let mut size = doc.nodes().map(|n| {
+        let (t, _, s) = n.transform().decomposed();
+        t.iter().chain(s.iter()).fold(0f32, |m, v| m.max(v.abs()))
+    }).fold(0f32, f32::max);
+    let mut found = Vec::new();
+    for a in doc.animations() {
+        for (k, smp) in a.samplers().enumerate() {
+            let Some(ch) = a.channels().find(|c| c.sampler().index() == k) else { continue };
+            if smp.interpolation() == Interpolation::CubicSpline || smp.input().sparse().is_some() || smp.output().sparse().is_some() {
+                continue;
+            }
+            let r = ch.reader(buf);
+            let Some(times) = r.read_inputs().map(|i| i.collect::<Vec<f32>>()) else { continue };
+            let (rot, f32s, values): (bool, bool, Vec<[f32; 4]>) = match r.read_outputs() {
+                Some(ReadOutputs::Translations(v)) => (false, true, v.map(|p| [p[0], p[1], p[2], 0.0]).collect()),
+                Some(ReadOutputs::Scales(v)) => (false, true, v.map(|p| [p[0], p[1], p[2], 0.0]).collect()),
+                Some(ReadOutputs::Rotations(v)) => (true, matches!(v, Rotations::F32(_)), v.into_f32().collect()),
+                _ => continue,
+            };
+            if times.is_empty() || values.len() != times.len() {
+                continue;
+            }
+            if !rot {
+                size = size.max(values.iter().flat_map(|v| v[..3].iter()).fold(0f32, |m, x| m.max(x.abs())));
+            }
+            found.push((a.index(), k, times, values, rot, f32s, smp.interpolation() == Interpolation::Step));
+        }
+    }
+    let tol_move = KEY_MOVE * size.max(1e-6) as f64;
+    // A clip is tightened once: when one of its rotations is still stored as floats (afterwards
+    // they are shorts, so tightening a file again leaves it as it is instead of dropping keys
+    // against keys already dropped). All its tracks are written anew, in the new view.
+    let fresh: std::collections::HashSet<usize> = found.iter().filter(|f| f.4 && f.5).map(|f| f.0).collect();
+    let mut out = Vec::new();
+    for (anim, k, times, values, rot, _, step) in found {
+        if !fresh.contains(&anim) {
+            continue;
+        }
+        let stored: Vec<[f32; 4]> = if rot && SHORT_TURNS { values.iter().map(|q| unquantize(quantize(*q))).collect() } else { values.clone() };
+        let keep = needed_keys(&times, &values, &stored, rot, step, if rot { KEY_TURN } else { tol_move });
+        out.push((anim, k, keep.iter().map(|&i| times[i]).collect(), keep.iter().map(|&i| stored[i]).collect(), rot));
+    }
+    out
+}
+
+/// A unit quaternion as glTF's normalized shorts.
+fn quantize(q: [f32; 4]) -> [i16; 4] {
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt().max(1e-12);
+    q.map(|c| ((c / len).clamp(-1.0, 1.0) * 32767.0).round() as i16)
+}
+
+/// Normalized shorts read back as the reader does (`c / 32767`), made a unit quaternion again
+/// (as [`read_clips`] does with every rotation not stored as floats).
+fn unquantize(q: [i16; 4]) -> [f32; 4] {
+    unit_quat(q.map(|c| (c as f32 / 32767.0).max(-1.0)))
+}
+
+fn unit_quat(q: [f32; 4]) -> [f32; 4] {
+    let len = (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]).sqrt();
+    if len > 1e-12 { q.map(|c| c / len) } else { [0.0, 0.0, 0.0, 1.0] }
+}
+
+/// The keys of a track to keep (first and last always): each one dropped is given again by the
+/// kept keys round it, sampled as [`sample`] does, within `tol` of the track's own value
+/// (`values`) at that key; `stored` are the values as they will be stored.
+fn needed_keys(times: &[f32], values: &[[f32; 4]], stored: &[[f32; 4]], rot: bool, step: bool, tol: f64) -> Vec<usize> {
+    let n = times.len();
+    if n <= 2 {
+        return (0..n).collect();
+    }
+    let off = |got: [f32; 4], want: [f32; 4]| -> f64 {
+        if rot {
+            // (In doubles and from both sides: acos near 1 can't tell a ten-thousandth of a radian in floats.)
+            let unit = |q: [f32; 4]| {
+                let v = q.map(|c| c as f64);
+                let l = v.iter().map(|c| c * c).sum::<f64>().sqrt().max(1e-12);
+                v.map(|c| c / l)
+            };
+            let (p, q) = (unit(got), unit(want));
+            let s = if (0..4).map(|c| p[c] * q[c]).sum::<f64>() < 0.0 { -1.0 } else { 1.0 };
+            let len = |f: &dyn Fn(usize) -> f64| (0..4).map(|c| f(c) * f(c)).sum::<f64>().sqrt();
+            2.0 * len(&|c| p[c] - s * q[c]).atan2(len(&|c| p[c] + s * q[c]))
+        } else {
+            (0..3).map(|c| (got[c] as f64 - want[c] as f64).abs()).fold(0.0, f64::max)
+        }
+    };
+    let mut keep = vec![0];
+    let mut i = 0;
+    while i < n - 1 {
+        // The farthest key j whose segment from i gives every key between within tolerance.
+        let mut j = i + 1;
+        while j + 1 < n {
+            let cand = j + 1;
+            let tr = Track { node: 0, path: if rot { Path::Rotation } else { Path::Translation }, step, times: vec![times[i], times[cand]], values: vec![stored[i], stored[cand]] };
+            let fits = (i + 1..cand).all(|m| off(sample(&tr, times[m]), values[m]) <= tol);
+            if !fits {
+                break;
+            }
+            j = cand;
+        }
+        keep.push(j);
+        i = j;
+    }
+    keep
+}
+
+fn rewrite(glb: &[u8], keep_mesh: bool, shrink: bool) -> Result<Vec<u8>> {
+    let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
+    let mut blob: Vec<u8> = g.blob.clone().unwrap_or_default();
+    let tight = tight_samplers(&g.document, g.blob.as_deref());
+    let mut root = g.document.into_json();
+    if !tight.is_empty() {
+        put_samplers(&mut root, &mut blob, &tight, SHORT_TURNS);
+    }
+    finish(root, blob, keep_mesh, shrink)
+}
+
+/// The base-colour picture a model file carries inside, when [`texture_outside`] can take it out:
+/// the file's only picture, used by one texture, no material glowing with it. (bytes, JPEG).
+pub fn inner_texture(glb: &[u8]) -> Result<Option<(Vec<u8>, bool)>> {
+    let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
+    let doc = &g.document;
+    if doc.images().len() != 1 || doc.textures().len() != 1 || doc.materials().any(|m| m.emissive_texture().is_some()) {
+        return Ok(None);
+    }
+    let img = doc.images().next().unwrap();
+    let gltf::image::Source::View { view, mime_type } = img.source() else { return Ok(None) };
+    let data = g.blob.as_deref().ok_or_else(|| anyhow!("no binary chunk"))?;
+    let bytes = data.get(view.offset()..view.offset() + view.length()).ok_or_else(|| anyhow!("texture outside the file"))?;
+    Ok(Some((bytes.to_vec(), mime_type.contains("jpeg") || mime_type.contains("jpg"))))
+}
+
+/// The picture a model file names beside it instead of carrying it ([`texture_outside`]): its only
+/// image's `uri`, relative to the file's folder. None when it carries its picture or has none.
+pub fn outer_texture(glb: &[u8]) -> Result<Option<String>> {
+    let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
+    let mut images = g.document.images();
+    match (images.next().map(|i| i.source()), images.next()) {
+        (Some(gltf::image::Source::Uri { uri, .. }), None) => Ok(Some(uri.to_string())),
+        _ => Ok(None),
+    }
+}
+
+/// Model file `glb` without the picture inside it ([`inner_texture`]): the image names `uri`
+/// instead, a picture beside it which the model's [`crate::defs::ModelDef::texture`] names (the
+/// engine reads that, not the uri). Everything else stays as it was.
+pub fn texture_outside(glb: &[u8], uri: &str) -> Result<Vec<u8>> {
     let g = gltf::Gltf::from_slice(glb).context("not a glTF binary")?;
     let blob: Vec<u8> = g.blob.clone().unwrap_or_default();
     let mut root = g.document.into_json();
+    for im in &mut root.images {
+        im.buffer_view = None;
+        im.mime_type = None;
+        im.uri = Some(uri.to_string());
+    }
+    finish(root, blob, true, false)
+}
+
+/// The rest of [`rewrite`]: what nothing reads leaves the binary chunk (without `keep_mesh` the
+/// meshes too); with `shrink` large textures are downsized and float weights become bytes.
+fn finish(mut root: gltf::json::Root, blob: Vec<u8>, keep_mesh: bool, shrink: bool) -> Result<Vec<u8>> {
+    use gltf::json::validation::USize64;
+    use gltf::json::Index;
     if !keep_mesh {
         root.meshes.clear();
         root.skins.clear();
@@ -1349,16 +1561,19 @@ pub fn compact(glb: &[u8], keep_mesh: bool) -> Result<Vec<u8>> {
         };
         let bytes = view_bytes(&root.buffer_views[v.value()])?;
         let small = Image::from_file_with_format(&bytes, None).map_err(|e| anyhow!("texture: {e}")).map(|i| {
+            if !shrink || i.width.max(i.height) <= TEXTURE_MAX {
+                return Ok(None);
+            }
             let i = downsize(&i, TEXTURE_MAX);
-            crate::imageio::Rgba { w: i.width as u32, h: i.height as u32, px: i.bytes }.encode()
+            crate::imageio::Rgba { w: i.width as u32, h: i.height as u32, px: i.bytes }.encode().map(Some)
         });
-        let png = small.and_then(|r| r).unwrap_or(bytes);
-        image_view.push(Some(new_views.len()));
-        new_views.push((None, png));
+        let png = small.and_then(|r| r).ok().flatten();
+        image_view.push(Some((new_views.len(), png.is_some())));
+        new_views.push((None, png.unwrap_or(bytes)));
     }
     // Float skin weights become normalized bytes (the loader sums them to one again).
     let mut weight_views: Vec<(usize, usize)> = Vec::new(); // (accessor, new view)
-    let weights: Vec<usize> = root.meshes.iter().flat_map(|m| m.primitives.iter()).filter_map(|p| p.attributes.get(&Checked::Valid(gltf::json::mesh::Semantic::Weights(0))).map(|a| a.value())).collect();
+    let weights: Vec<usize> = if !shrink { Vec::new() } else { root.meshes.iter().flat_map(|m| m.primitives.iter()).filter_map(|p| p.attributes.get(&Checked::Valid(gltf::json::mesh::Semantic::Weights(0))).map(|a| a.value())).collect() };
     for a in weights {
         let acc = &root.accessors[a];
         let (Some(v), Checked::Valid(gltf::json::accessor::GenericComponentType(gltf::json::accessor::ComponentType::F32))) = (acc.buffer_view, &acc.component_type) else { continue };
@@ -1430,9 +1645,11 @@ pub fn compact(glb: &[u8], keep_mesh: bool) -> Result<Vec<u8>> {
         }
     }
     for (im, v) in root.images.iter_mut().zip(&image_view) {
-        if let Some(v) = v {
+        if let Some((v, png)) = v {
             im.buffer_view = Some(Index::new(*v as u32));
-            im.mime_type = Some(gltf::json::image::MimeType("image/png".into()));
+            if *png {
+                im.mime_type = Some(gltf::json::image::MimeType("image/png".into()));
+            }
             im.uri = None;
         }
     }
@@ -1647,6 +1864,82 @@ fn fill_padding(im: &Image, tris: &[[[f32; 2]; 3]]) -> Option<(Vec<u8>, usize)> 
 
 /// A glTF binary of `root` and its binary chunk `bin`: header, JSON chunk (padded with spaces),
 /// BIN chunk (padded with zeros).
+/// Stores the samplers [`tight_samplers`] made in one new buffer view at the end of `blob`: times
+/// as floats (tracks with the same times share them), translations and scales as floats,
+/// rotations as normalized shorts. The samplers' old accessors are left for the sweep of unused
+/// data.
+fn put_samplers(root: &mut gltf::json::Root, blob: &mut Vec<u8>, tight: &[TightSampler], short: bool) {
+    use gltf::json::accessor::{ComponentType, GenericComponentType, Type};
+    use gltf::json::validation::{Checked, USize64};
+    use gltf::json::Index;
+    while !blob.len().is_multiple_of(4) {
+        blob.push(0);
+    }
+    let start = blob.len();
+    let view = Index::new(root.buffer_views.len() as u32);
+    let mut data: Vec<u8> = Vec::new();
+    let mut times_at: std::collections::HashMap<Vec<u32>, u32> = std::collections::HashMap::new();
+    let accessor = |offset: usize, count: usize, ct: ComponentType, ty: Type, normalized: bool, min_max: Option<(f32, f32)>| gltf::json::Accessor {
+        buffer_view: Some(view),
+        byte_offset: Some(USize64(offset as u64)),
+        count: USize64(count as u64),
+        component_type: Checked::Valid(GenericComponentType(ct)),
+        extensions: None,
+        extras: Default::default(),
+        type_: Checked::Valid(ty),
+        min: min_max.map(|m| gltf::json::Value::Array(vec![gltf::json::Value::from(m.0)])),
+        max: min_max.map(|m| gltf::json::Value::Array(vec![gltf::json::Value::from(m.1)])),
+        name: None,
+        normalized,
+        sparse: None,
+    };
+    for (anim, k, times, values, rot) in tight {
+        let bits: Vec<u32> = times.iter().map(|t| t.to_bits()).collect();
+        let input = match times_at.get(&bits) {
+            Some(&a) => a,
+            None => {
+                let at = data.len();
+                times.iter().for_each(|t| data.extend_from_slice(&t.to_le_bytes()));
+                let lo = times.iter().copied().fold(f32::MAX, f32::min);
+                let hi = times.iter().copied().fold(f32::MIN, f32::max);
+                root.accessors.push(accessor(at, times.len(), ComponentType::F32, Type::Scalar, false, Some((lo, hi))));
+                let a = root.accessors.len() as u32 - 1;
+                times_at.insert(bits, a);
+                a
+            }
+        };
+        let at = data.len();
+        if *rot && !short {
+            for q in values {
+                q.iter().for_each(|c| data.extend_from_slice(&c.to_le_bytes()));
+            }
+            root.accessors.push(accessor(at, values.len(), ComponentType::F32, Type::Vec4, false, None));
+        } else if *rot {
+            for q in values {
+                quantize(*q).iter().for_each(|c| data.extend_from_slice(&c.to_le_bytes()));
+            }
+            root.accessors.push(accessor(at, values.len(), ComponentType::I16, Type::Vec4, true, None));
+        } else {
+            for v in values {
+                v[..3].iter().for_each(|c| data.extend_from_slice(&c.to_le_bytes()));
+            }
+            root.accessors.push(accessor(at, values.len(), ComponentType::F32, Type::Vec3, false, None));
+        }
+        let output = root.accessors.len() as u32 - 1;
+        let s = &mut root.animations[*anim].samplers[*k];
+        s.input = Index::new(input);
+        s.output = Index::new(output);
+        while !data.len().is_multiple_of(4) {
+            data.push(0);
+        }
+    }
+    blob.extend_from_slice(&data);
+    if root.buffers.is_empty() {
+        root.buffers.push(gltf::json::Buffer { byte_length: USize64(0), name: None, uri: None, extensions: None, extras: Default::default() });
+    }
+    root.buffer_views.push(gltf::json::buffer::View { buffer: Index::new(0), byte_length: USize64(data.len() as u64), byte_offset: Some(USize64(start as u64)), byte_stride: None, target: None, extensions: None, extras: Default::default(), name: None });
+}
+
 fn write_glb(root: &gltf::json::Root, mut bin: Vec<u8>) -> Result<Vec<u8>> {
     let mut json = root.to_vec().map_err(|e| anyhow!("writing the model: {e}"))?;
     while !json.len().is_multiple_of(4) {
@@ -1908,6 +2201,117 @@ mod tests {
         c.skin(&c.pose(c.clip("bend"), 0.5), &mut out);
         let s = std::f32::consts::FRAC_1_SQRT_2;
         assert!((out[2].0 - Vec3::new(-s, 1.0 + s, 0.0)).length() < 1e-3, "{:?}", out[2]);
+    }
+
+    /// A clip file with every track sampled anew at 30 keys a second, rotations as floats: what the
+    /// figure kit writes before `compact_models` (the starter's own files are tightened already).
+    fn densified(glb: &[u8]) -> Vec<u8> {
+        use gltf::animation::util::ReadOutputs;
+        let g = gltf::Gltf::from_slice(glb).unwrap();
+        let blob_in = g.blob.clone();
+        let mut dense: Vec<TightSampler> = Vec::new();
+        for a in g.document.animations() {
+            let mut end: f32 = 0.0;
+            let mut tracks = Vec::new();
+            for (k, smp) in a.samplers().enumerate() {
+                let ch = a.channels().find(|c| c.sampler().index() == k).unwrap();
+                let r = ch.reader(|b| match b.source() {
+                    gltf::buffer::Source::Bin => blob_in.as_deref(),
+                    _ => None,
+                });
+                let times: Vec<f32> = r.read_inputs().unwrap().collect();
+                let (path, values): (Path, Vec<[f32; 4]>) = match r.read_outputs().unwrap() {
+                    ReadOutputs::Translations(v) => (Path::Translation, v.map(|p| [p[0], p[1], p[2], 0.0]).collect()),
+                    ReadOutputs::Scales(v) => (Path::Scale, v.map(|p| [p[0], p[1], p[2], 0.0]).collect()),
+                    ReadOutputs::Rotations(v) => (Path::Rotation, v.into_f32().map(unit_quat).collect()),
+                    _ => continue,
+                };
+                end = end.max(*times.last().unwrap());
+                tracks.push((k, Track { node: 0, path, step: smp.interpolation() == gltf::animation::Interpolation::Step, times, values }));
+            }
+            let n = (end * 30.0).round() as usize + 1;
+            for (k, tr) in tracks {
+                let times: Vec<f32> = (0..n).map(|i| (i as f32 / 30.0).min(end)).collect();
+                let values = times.iter().map(|t| sample(&tr, *t)).collect();
+                dense.push((a.index(), k, times, values, tr.path == Path::Rotation));
+            }
+        }
+        let mut blob = g.blob.clone().unwrap_or_default();
+        let mut root = g.document.into_json();
+        put_samplers(&mut root, &mut blob, &dense, false);
+        finish(root, blob, true, false).unwrap()
+    }
+
+    #[test]
+    fn tightened_clips_pose_the_same() {
+        // A body of the starter library and its clips: every pose of every clip, sampled at 30
+        // frames a second, within a few hundred-thousandths of the figure's height of the file's own.
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_library/models/");
+        let body = std::fs::read(format!("{dir}human_m.glb")).unwrap();
+        let clips = densified(&std::fs::read(format!("{dir}human_m_clips.glb")).unwrap());
+        let tight = tighten(&clips).unwrap();
+        assert!(tight.len() * 2 < clips.len(), "{} * 2 < {}", tight.len(), clips.len());
+        assert_eq!(clip_names(&tight).unwrap(), clip_names(&clips).unwrap());
+        let (mut a, mut b) = (Model::load(&body).unwrap(), Model::load(&body).unwrap());
+        a.add_clips(&clips).unwrap();
+        b.add_clips(&tight).unwrap();
+        let (lo, hi) = a.bounds();
+        let height = (hi - lo).max_element();
+        let mut worst: f32 = 0.0;
+        for ca in &a.clips {
+            let cb = b.clip(&ca.name).unwrap();
+            assert!((ca.duration - cb.duration).abs() < 1e-6, "{}: the clip's length stays", ca.name);
+            let mut t = 0.0;
+            while t <= ca.duration {
+                for (ma, mb) in a.pose(Some(ca), t).iter().zip(b.pose(Some(cb), t).iter()) {
+                    worst = worst.max((ma.w_axis - mb.w_axis).truncate().length() / height);
+                }
+                t += 1.0 / 30.0;
+            }
+        }
+        eprintln!("[tighten] {} -> {} bytes, worst joint {worst} of the height", clips.len(), tight.len());
+        assert!(worst < 2e-4, "a joint moved by {worst} of the height");
+        // A file without clips, and one tightened before, stay byte for byte.
+        assert!(tighten(&body).unwrap() == body);
+        assert!(tighten(&tight).unwrap() == tight);
+    }
+
+    #[test]
+    fn extras_survive_rewriting() {
+        // (The figure kit keeps a piece's definition in its file's `asset.extras`.)
+        let g = gltf::Gltf::from_slice(&fixture()).unwrap();
+        let blob = g.blob.clone().unwrap_or_default();
+        let mut root = g.document.into_json();
+        root.asset.extras = Some(gltf::json::extras::RawValue::from_string(r#"{"rustpg_definition":{"id":"x"}}"#.into()).unwrap());
+        let glb = write_glb(&root, blob).unwrap();
+        for out in [compact(&glb, true).unwrap(), finish(gltf::Gltf::from_slice(&glb).unwrap().document.into_json(), gltf::Gltf::from_slice(&glb).unwrap().blob.unwrap(), true, false).unwrap()] {
+            let back = gltf::Gltf::from_slice(&out).unwrap().document.into_json();
+            assert_eq!(back.asset.extras.map(|e| e.get().to_string()).as_deref(), Some(r#"{"rustpg_definition":{"id":"x"}}"#));
+        }
+    }
+
+    #[test]
+    fn keys_the_others_give_again_are_left_out() {
+        let times: Vec<f32> = (0..50).map(|k| k as f32 / 10.0).collect();
+        // A straight move: its ends are enough.
+        let line: Vec<[f32; 4]> = times.iter().map(|t| [*t, 2.0 * t, 0.0, 0.0]).collect();
+        assert_eq!(needed_keys(&times, &line, &line, false, false, 1e-5), vec![0, 49]);
+        // A turn at an even pace about one axis: slerp gives it again.
+        let turn: Vec<[f32; 4]> = times.iter().map(|t| Quat::from_rotation_y(t * 0.5).to_array()).collect();
+        assert_eq!(needed_keys(&times, &turn, &turn, true, false, KEY_TURN), vec![0, 49]);
+        // A bend in the middle stays, held keys keep where they change.
+        let bend: Vec<[f32; 4]> = times.iter().map(|t| [t.min(2.5), 0.0, 0.0, 0.0]).collect();
+        assert_eq!(needed_keys(&times, &bend, &bend, false, false, 1e-5), vec![0, 25, 49]);
+        let held: Vec<[f32; 4]> = times.iter().map(|t| [if *t < 1.0 { 0.0 } else { 1.0 }, 0.0, 0.0, 0.0]).collect();
+        let kept = needed_keys(&times, &held, &held, false, true, 1e-5);
+        assert_eq!(kept, vec![0, 10, 49]);
+        // Quantized rotations read back as unit quaternions within a ten-thousandth of a radian.
+        for q in &turn {
+            let back = Quat::from_array(unquantize(quantize(*q)));
+            let off = (0..4).map(|c| (back.to_array()[c] - q[c]).abs()).fold(0.0, f32::max);
+            assert!(off < 1e-4, "{off}");
+            assert!((back.length() - 1.0).abs() < 1e-6);
+        }
     }
 
     /// A `.glb` of two plain-coloured triangles: the first with vertex colours (`COLOR_0`, bytes:

@@ -180,6 +180,16 @@ imported in the model workshop.
   with a masked feature of the same name (a bare arm in a sleeveless outfit) take the body's colour
   the same way. The model check says what the mask covers, and a mask it can't read or that doesn't
   fit the texture.
+- **A shared texture** (since 0.41, the model form's *Shared texture*) is a picture of the project (PNG or
+  JPEG, kept under `models/textures/`) drawn on the model in place of the texture inside its file, so
+  models painted alike carry one picture instead of a copy each. You don't set it by hand: the command
+  **Store model files tightly** (command palette; agents: `compact_models`) finds the textures several
+  model files carry byte for byte, moves each into one such picture and points their models at it, and
+  stores the files' animations more tightly (keys that the keys round them give again are left out,
+  turns kept as 16-bit numbers). Nothing looks different; the starter library's and the example's
+  figures are stored this way (every outfit of a body in its three builds shares the body's painted
+  texture), which took about 150 MB off each. The shared picture travels with the model (*Send to
+  library*, packs, exports). The command rewrites the files at once: undo doesn't bring them back.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it
@@ -862,6 +872,16 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
    feature's colours) and a race's choice that colours the model (the dragonborn's ancestry). An
    animated preview walks through all four directions; under it the race's ability increases, size,
    speed, darkvision and traits.
+
+   The **Body** row (the builds of the race's body of that sex, [named by the build](#how-characters-look):
+   *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and half-orcs) shows only
+   when the race offers more than one. The preview and the hero in the game wear the chosen
+   build, a look only: no ability, size or speed follows from it.
+
+![The creator's first step with the Body row: a human with the Strong build chosen](../images/game-creator-who.webp)
+
+![The same row for a hill dwarf: its lightest build is called Sturdy](../images/game-creator-who-dwarf.webp)
+
 2. **Class** (with classes in the project, *Characters › Classes*): the class (the example's default
    is the fighter), a row per **skill** it lets the hero choose (a fighter two of eight, a rogue
    four) and level 1's other **choices**: a fighter's fighting style, a cleric's domain, a

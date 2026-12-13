@@ -303,7 +303,8 @@ floor, its *out* state is burnt out, and like a window it goes down with a wall 
 front of the hero (its light stays).
 **Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
 *Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
-*Three candles on a table*, a *Fireplace* or a *Brazier* puts it out (its *out* state: no light, no flame) and
+*Three candles on a table*, a *Fireplace*, a *Brazier*, a *Wall lantern* (its panes go dark) or a *Candle ledge*
+(its candles lose their flames) puts it out (its *out* state: no light, no flame) and
 lights it again; at a *Kitchen Hearth*, a *Bread Oven* or the *Forge* E asks whether to use it, put the
 fire out or leave it, and lights an out fire again. A torch or a table's candles put down as scenery
 can't be put out: *Make interactive* in the Inspector turns it into a placed prop (the same prop on the
@@ -353,7 +354,10 @@ and from solid scenery, objects and characters (by their hitboxes). The **Collis
 overrides it per tile: the **left button** paints *force solid*, the **right button** *force
 walkable* (a gap in a wall of scenery, a bridge over painted water), **Shift** goes back to the
 ground's own rule. *Blocked tiles* in the map's bar shows it all over the map (red: blocked,
-yellow: low, green: opened by hand).
+yellow: low, green: opened by hand). A thin wall or fence along a tile's side shows as a thick orange
+line on that side (since 0.41): as in the game, its tile is walked and only the step across the line
+is blocked; the agents' `get_map` lists these edges and the schedule check walks round them the same
+way ([AI agents](13-ai-agents.md)).
 
 ### Low and high obstacles
 
@@ -554,7 +558,10 @@ the tile before it, the nearest building's when two stand close), its windows fo
 in there as the hero left them: with every lamp, candle and hearth out (props with a light in
 their state; scenery that has a light, as a *Wall Torch* placed as scenery, can't be put out and
 keeps it lit: the example's and the floor plans' torches are placed props, which E puts out) its windows stay dark at night, and they glow again once a light is lit and the hero
-has seen it. This is kept in the save game. A building never entered, or whose door leads
+has seen it. A house with more floors (an upper floor, a cellar: maps lit *Indoors* that the stairs of its door's map
+lead to, since 0.41) stays lit while a light burns on any floor the hero has been on. A lamp whose state follows the
+clock (a state with *Hours*) lights the windows outside at its hours, without the hero going in again; a floor the
+hero has never been on doesn't count. This is kept in the save game. A building never entered, or whose door leads
 nowhere *Indoors*, glows by the hour as above. The *Window glow* prop (an invisible light placed by hand beside a
 window, which older projects use) is still in the library; on a building with lit windows it
 would glow twice. An interior lit *Outdoor* is light by day and gets darker at night

@@ -8853,10 +8853,59 @@
             frame: 0,
         ),
         solid: true,
-        default_state: "default",
-        states: [],
+        default_state: "lit",
+        states: [
+            (
+                name: "out",
+                sprite: (
+                    sheet: "wall_lantern_picture",
+                    frame: 0,
+                ),
+                solid: true,
+                model: "wall_lantern_out_3d",
+            ),
+        ],
         hitbox: (32.0, 32.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((

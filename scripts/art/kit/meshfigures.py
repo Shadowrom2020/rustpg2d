@@ -231,6 +231,25 @@ def sit_depth(base, clip):
     return mc.arm_depth(body, dst, fr[0])
 
 
+def kit_clips_file():
+    """The kit's clip file as the build writes it (`kit_clips.glb`: the clips the scripted ones are moved from): the starter library's when
+    it holds the build's bytes; else (`compact_models` stored it tightly: keys left out, rotations as 16-bit numbers, so the clips moved
+    from it came out a little different) written again by `clips.write` into the temporary folder (the same sources give the same bytes)."""
+    import hashlib
+    import tempfile
+    rel = "models/kit_clips.glb"   # (kit.CLIP_FILE)
+    lib = f"{HERE}/../../../assets/starter_library/{rel}"
+    want = json.load(open(f"{HERE}/manifest.json"))["files"][rel]["sha256"]
+    if hashlib.sha256(open(lib, "rb").read()).hexdigest() == want:
+        return lib
+    path = os.path.join(tempfile.gettempdir(), "rustpg-kit-embedded", f"{want}_kit_clips.glb")
+    if not (os.path.exists(path) and hashlib.sha256(open(path, "rb").read()).hexdigest() == want):
+        import clips as kit_clips
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        kit_clips.write(path)
+    return path
+
+
 def clips(bid, body, out):
     """The clip file: every animation's clip on this body's skeleton, feet on the ground, and the clips of its set no animation plays.
     Returns (animation -> clip name, animation -> stroke mark found). A build's: only the clips of `bodies.ARMS_OUT_CLIPS`, with the arms
@@ -241,7 +260,7 @@ def clips(bid, body, out):
     build = spec.get("build")
     dst = mc.Skel.of_body(body)
     own = body.src.clips()
-    kit_g = mb.Glb(f"{HERE}/../../../assets/starter_library/models/kit_clips.glb")
+    kit_g = mb.Glb(kit_clips_file())
     kit_src = mc.Skel.of_file(kit_g)
     kit_clips = kit_g.clips()
     made, done, marks = {}, {}, {}

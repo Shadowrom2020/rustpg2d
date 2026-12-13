@@ -16,7 +16,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the
   save game (`WorldState::lit_inside`); `status` says it as `lit_windows=GLOWING/ALL,out:MAP`. Scenery with a light
   can't be put out, so the example's houses have their wall torches placed as props now (below) and every house
-  can go dark.
+  can go dark. A house's windows glow while a light burns on any of its floors the hero has seen (its upper floors
+  and cellar: the insides the stairs of its door's map lead to; `WorldState::inside_ways`), and lamps whose state
+  follows the clock light them outside at their hours at once (`WorldState::lit_hours`), not only as the hero left them.
 - **Lights a player can put out and light again (starter library and example content):** the *Candle Stand*, *Wall Torch*,
   *Candles on a table*, *Three candles on a table*, *Fireplace* and *Brazier* take E or a click (an *Interact* event
   toggling their *lit* and *out* states); at the *Kitchen Hearth*, *Bread Oven* and *Forge* E asks to use the fire, put it
@@ -25,6 +27,21 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   chapel's table candles) of the example's interiors, and of the library's `plan_*` floor plans, is a placed prop now (the same
   spot and facing, *Make interactive*), so every house the hero can enter can be put in the dark and its windows follow.
   Lit, the rooms look as before. German texts added.
+- **The wall lantern and the candle ledge can be put out too (starter library and example content):** like the other lamps
+  they have a *lit* and an *out* state and an *Interact* event, E or a click (right-click walks to the tile in front of
+  them first) puts them out and lights them again; out, the lantern's panes are dark and the ledge's candles have no flames,
+  and nothing glows or lights. Their out models (`wall_lantern_out_3d`, `candle_ledge_out_3d`) are made from the lit ones
+  by `scripts/art/props/lamps_out.py`. A house with one of them inside can go dark outside like the others. (No interior of
+  the example holds either of them: the only wall lantern of the example is the mine's scenery; the floor plans use the
+  ledge as scenery in dungeon structures.)
+- **Floor plans and interiors a walker can get through (content):** every floor tile of the starter library's 28 floor
+  plans (`plan_*`, cellars included) and of the example's 21 interior maps was checked with the game's own walking model (a
+  new test, `walkable_interiors`: collision, solid props, thin walls' cut edges, `path::reachable` from the doors, stairs and
+  spawns). 13 plans and 13 maps had corners, nooks or strips no walker could get to, mostly a candle stand, chair or barrel
+  in the one-tile way: they stand in the corner itself or a tile aside now (the same in the library and the example, uids
+  kept); in the bakery (and `plan_bakery`) a thin wall piece of the store room is gone and the dough table stands against
+  the south wall, in the tavern's upstairs and `plan_inn_rooms` a wall piece beside the bed is gone, the finn cottage's fish rack
+  is half a tile along, in `plan_apothecary_b` a wall piece is gone and the potion shelf a tile along.
 - **`plan_apothecary_b`:** the workroom's herb rack stands against the north wall, so the strip of floor behind the
   rack and the alchemy table is no longer closed off (the hero could neither get in nor out).
 - **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click
@@ -582,6 +599,21 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   raised to his brow line; the women's breastplate has a clearer line under the chest and a narrower waist (`meshyarmour.py`
   `UNDER`, `WAIST`); a halfling's long beard ends on the chest.
 
+#### Plate by build, the chop from behind, the dwarves' hood
+- **The dwarves' and half-orcs' plate follows their build:** their sturdy, strong and heavy builds looked nearly alike in plate (the
+  suit was only widened per build). Now each build's plate is fitted on the sturdy body and moved as the body moved into the build
+  (`meshyarmour.follow`), then given the build's own forms (`shape_torso`, `bodies.BUILD_PLATE_FOLLOW`): the strong build's breastplate
+  deeper, its backplate broader and its pauldrons larger and further out; the heavy build's breastplate, backplate and faulds round over
+  the belly; the arm and leg plates as thick as the limbs under them. The other races' plates are as they were.
+- **Felling, both hands on the haft:** the left hand now holds the axe's haft below the right one, near its end; higher up the left
+  arm couldn't reach it through the swing, and seen from behind the hand hung beside the haft. The swing's arc bulges out less to the
+  right, and at the blow the right elbow is out to the side, so the edge comes in a little from the side, not only from above. The
+  stroke mark (the moment the wood is hit) is as it was; the blade's path is close to the old one (at the blow some 7 cm further
+  to the figure's left). Every body's clip file.
+- **The dwarves' hood:** no dark crease at the nape (the cowl's back folded into the cape on a short neck: the cowl is eased into the
+  cape from higher up); the cape stands over the plate's gorget and pauldrons (by at most 4 % of the height, so it lies no further off
+  the clothes without the plate) and lies deeper under the cloak, so its folds no longer show through the cloak's back.
+
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds
 for what is still the kit's (the creatures, the heads of goblins and the like, the hats, the dragonborn's hood, the item models).
@@ -1048,6 +1080,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **Thin walls in the editor as in the game:** with *Blocked tiles* on, a thin wall or fence along a tile's side is a
+  thick orange line on that side, and its tile counts as walked; the agents' `get_map` no longer marks such a tile `#`
+  and lists the cut edges after the collision grid (`cut edges …: row 5: S 2-6; E 4`); the schedule check walks round
+  thin walls as the game does (the route search's own steps, `path::reachable`), so a stop beside an inner wall is
+  no longer "on a blocked tile" and one behind a wall without a door is still found. Free tiles the editor picks
+  (*Try it*'s spot, a new spawn, the stair's arrival) may now lie beside a thin wall. Engine and editor.
 - **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
   (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
   *Always bright* ones.
@@ -1164,6 +1202,24 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   chopping or felling), once from its start, with the tool in hand; walking off ends it. A model without the clip, another
   kind or bare hands play nothing of their own. `status`: `gather=` shows `stroke:chop` / `stroke:mine` while it plays,
   `anims=` `player:chop`.
+
+#### Smaller model files
+- **Model files stored tightly** (the maintainer's decision of 2026-12-13): the three builds of every playable body had made
+  the starter library and the example about 220 MB larger. The command *Store model files tightly*
+  (`assets.compact_models`, agent tool `compact_models`; the figure kit's `apply.py` runs it after every build) now
+  - leaves out the keys of a clip that the keys round them give again (within 5e-5 rad and 1e-5 of the rig's size; a joint
+    of the starter's figures moves by at most 1.4e-4 of the figure's height) and keeps rotations as 16-bit numbers
+    (`model::tighten`): a body's clip file keeps 44 % of its bytes;
+  - moves a texture that several model files carry byte for byte into one shared picture under `models/textures/` that
+    their models name (**`ModelDef.texture`**, the model form's *Shared texture*; it travels with the model like its
+    clip files and masks): every outfit of a body in its three builds carried the body's painted texture.
+  Nothing looks different (the figures' contact sheets and the village compared pixel by pixel: single silhouette
+  pixels of moving figures flip, the textures are the same bytes). The starter library went from 732 MB to 583 MB,
+  the example from 668 MB to 519 MB, the starter pack download from 543 MB to 422 MB. Importing a model
+  (`model::compact`) tightens its clips the same way and no longer turns a texture that is small enough into a PNG.
+- **Breaking:** model files with a shared texture carry no picture of their own: an engine before this one draws the
+  starter's and the example's outfits untextured, and other glTF programs find the picture only beside the file
+  (`models/textures/…`, named in the file's image `uri`).
 
 #### The first frame
 - **No hitch after loading or a map change:** what only the first frame of a game or of a map used to make is made

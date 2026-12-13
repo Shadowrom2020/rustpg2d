@@ -176,13 +176,15 @@ impl Workspace {
             out += &format!("map triggers (set_triggers owner {{\"map\":true}} replaces them all): {}\n", serde_json::to_string(&map.triggers).unwrap_or_default());
         }
         if p.collision.unwrap_or(true) {
-            // Painted collision, the painted ground (half a tile's cells) and solid decorations.
+            // Painted collision, the painted ground (half a tile's cells) and solid decorations; the
+            // edges thin walls cut (0.41: their tiles free, as the game walks them).
             let mut solid = map.compute_solid();
             let mut shot = vec![false; solid.len()];
             rustpg_engine::ground::MaterialTable::new(&map.materials, &self.project.db).apply_to_tiles(&map, &mut solid, &mut shot);
-            rustpg_engine::decor::mark_solid_tiles(&map, &self.project.db, &mut solid);
+            let edges = rustpg_engine::decor::walk_grids(&map, &self.project.db, &mut solid);
             let w = map.width as usize;
             out += &grid::render_collision(&map, &r, &|x, y| solid.get(y as usize * w + x as usize).copied().unwrap_or(false));
+            out += &grid::render_cut_edges(&r, &edges, map.width);
         }
         if p.ground.unwrap_or(true) {
             out += &render_ground(&map, &r);

@@ -930,6 +930,9 @@ plain(ed) {
     /// Every map: size, materials, decoration, entity and zone counts, spawn zones and transitions to other maps.
     #[tool(annotations(read_only_hint = true))]
     list_maps: ListMaps => ed.mcp_list_maps();
+    /// Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share (`texture`). Rewrites the files at once (undo doesn't bring them back) and saves; says what it saved.
+    #[tool]
+    compact_models: CompactModels => ed.mcp_compact_models();
     /// A picture (PNG) of the whole editor window as the person sees it.
     #[tool(annotations(read_only_hint = true))]
     screenshot_editor: ScreenshotEditor => Ok(Reply::Shot(ShotSpec { rect: None, zoom: None, grid: None, collision: None, zones: None, text: "The editor window.".into() }));

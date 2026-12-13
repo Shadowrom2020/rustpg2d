@@ -200,7 +200,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 0.40.0 and start 0.41.0 right away"): 0.40.0's work stays on `develop`, 0.41.0 is built on top of it there, and
 0.41.0 is the release of 0.39.0, 0.40.0 and 0.41.0 together; the CHANGELOG's *Unreleased* carries all three until
 then. What is still open in the one unticked item below (*Body types*: the three builds are built; a class's
-suggested build and the workshop's presets remain) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
+suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop's presets remain) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -325,7 +325,12 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
     built per build as before (`gear.py`; a piece's `fits` already names its bodies), hair, beards and hats stay one per head.
   - **Dwarves and half-orcs keep their present, already muscular body as their lightest** and get no lean one.
   - **Size:** about 190 MB more in the library is accepted; compressing the library's files is an idea for later (*Engine
-    optimization*).
+    optimization*). **Done 2026-12-13** (the maintainer: "Let's compress it now"; `feature/library-size`): clips' keys the
+    others give again left out and rotations as 16-bit numbers (`model::tighten`), each body's painted texture one shared
+    picture for its outfits in all three builds (`ModelDef.texture`, `models/textures/`), both by `compact_models`, which the
+    kit's `apply.py` runs after a build: the library 732 MB -> 583 MB, the example 668 MB -> 519 MB, nothing looks different.
+    Not done (measured, left): the builds' outfits share their triangles and UVs (about 16 MB, needs buffers in files of
+    their own) and lz4 on disk (a quarter of what is left; the downloads are deflated already).
 
   **Design (what still holds).**
   - **The creator:** the look step offers the builds of the chosen race and sex by name (a
@@ -360,7 +365,9 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
   smith strong, innkeeper, baker and miller heavy. Measured: 229 MB more in the starter library (482 to 703 MB) and as much in
   the example (420 to 640 MB), above the 190 MB estimate. Seated, the strong and heavy forearms sank into the thicker lap
   and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are
-  no deeper in the lap than its body's). Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  no deeper in the lap than its body's). The dwarves' and half-orcs' three builds looked alike in plate: on `feature/figure-touches`
+  (2026-12-13) their builds' plate follows the body and takes the build's forms (strong: broad pauldrons, deep chest; heavy: round
+  over the belly; the men's builds read apart, the women's less), the other races' stays widened. Open: a class's suggested build (needs a `ClassDef` field and the creator's
   choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
   builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 
@@ -1161,19 +1168,27 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   halfling's long beard shorter.
 
   **Open.**
-  - ~~A two-handed chop clip~~: done on `feature/figure-follow-ups` (2026-12-13, `meshclips.chop`, every body). Left: the engine turns
-    the axe's blade with the forearm, so at the blow its edge faces down and forward, a chop from above into the trunk rather than
-    across it; mining keeps the hammer's swing.
-  - The hood: a small crease at the back of a short neck (the dwarves'), the dragonborn's hood still the kit's (Meshy's folded at
-    their nape), the plate's gorget and pauldrons may show through its cape; the dragonborn woman's helm, measured as the man's now,
+  - ~~A two-handed chop clip~~: done on `feature/figure-follow-ups` (2026-12-13, `meshclips.chop`, every body). Mended on
+    `feature/figure-touches` (2026-12-13): the left hand was up to 17 cm off the haft (the left arm, fully stretched, couldn't reach a
+    place higher up the haft than the right hand; seen from behind it hung beside it); it holds the haft below the right hand now, near
+    its end, within 0.1 to 3.2 cm of it on every body through the whole clip (the swing's arc bulges out to the right half as far). Left:
+    the engine turns the axe's blade with the forearm, so at the blow its edge faces mostly down (the right elbow out to the side turns
+    it some 25 degrees toward the trunk's side, not more without changing the blade's path); mining keeps the hammer's swing.
+  - The hood: the dragonborn's hood still the kit's (Meshy's folded at their nape); on the dwarves (2026-12-13, `meshyhair.HOOD_RACE`) the
+    crease at the nape is gone, the cape stands over the plate's back and most of its pauldrons, a small patch of the gorget still
+    shows under a beard; other races' capes may still show the plate's gorget and pauldrons; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
-  - The plate on dwarves and half-orcs (looked at 2026-12-13, nothing changed): the fit's "body out by more than 1 cm" (half-orc man
+  - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
     strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs
     and under the faulds; counting only points facing the plate it is 1.2 to 2.5 % on the half-orcs (humans 2.0), 1.9 to 3.3 % on
-    dwarf men and 3.0 to 4.4 % on dwarf women (the bust and belly under the breastplate). Wider plates made both numbers worse and
-    the dwarf men's builds still look alike in plate: what would set them apart is the plates' own shape (`straighten` keeps each
-    plate a rigid copy), not more widening.
+    dwarf men and 3.0 to 4.4 % on dwarf women (the bust and belly under the breastplate). Mended on `feature/figure-touches`
+    (2026-12-13): their strong and heavy builds' plate is fitted on the sturdy body and moved as the body moved into the build, then
+    given the build's forms (`meshyarmour.follow`, `shape_torso`): strong broader in the pauldrons and deeper in the chest, heavy round
+    over the belly; the men's three builds now read apart in plate, the women's less (their strong and heavy plates change modestly). Facing points out by more than 1 cm: dwarves 2.7 -> 2.3, 3.2 -> 2.9,
+    3.9 -> 3.6, 4.4 -> 4.0 %, half-orc man strong 2.6 -> 2.5 %; worse on the half-orc man heavy (1.7 -> 2.4 %) and woman strong
+    and heavy (2.2 -> 3.2, 1.3 -> 1.8 %: at the shoulders' tops and the thighs' tops, under the gorget and the faulds, not drawn).
+    Left: the other races' builds are widened as before.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
   - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.
@@ -1271,6 +1286,10 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   use with inner doors, doorways and curtains (the dock tavern divided), 28 floor plans in the starter library with two cellars,
   cellars closed by walls, the round room's far wall, a sleeper or sitter reached from beside the furniture, wall stubs going low.
   **Not ticked** because the *Verify* list at the end is not run in full (see the last *Status*).
+  **2026-12-13:** what that left is done on `feature/finish-041`: the editor's collision view, `get_map` and the schedule check know a
+  thin wall as a cut edge; lamps on every seen floor and lamps lit by the clock count for the windows; the wall lantern and the
+  candle ledge can be put out; every floor plan and example interior is walked by a test (`walkable_interiors`); the editor's 206
+  tests and the 77 play tests pass on lavapipe. Ticked by the user after their look.
 
   **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
   draw them complete with 4 walls (not obscuring the characters) and look into interior
@@ -1691,6 +1710,16 @@ short plan (CLAUDE.md, *Content first*).
     what a compressed texture costs on the card.
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
+
+  **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
+  - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
+    map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
+    hatches, cargo, a cabin door, the sea round it), then built as content.
+  - *A room for Tilda to sleep in* (the user, 2026-12-13: "Tilda's shop doesn't have a room for tilda to sleep in. We should
+    change that in 0.42.0"): the example's `shop` gets a bedroom (its back room divided, or a floor above), her bed there and
+    her schedule's night spent in it; the starter library's shop floor plan the same where it lacks one.
+  - *A class suggests a build* (moved here from 0.40.0's *Body types* by the user, 2026-12-13): a fighter or a paladin starts the
+    creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
 
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,

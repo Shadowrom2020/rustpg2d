@@ -449,40 +449,46 @@ pub fn step_cut(edges: &[u8], w: u32, a: (i32, i32), b: (i32, i32)) -> bool {
     cut(a, h) || cut(h, b) || cut(a, v) || cut(v, b)
 }
 
-/// Marks the tiles solid decorations of `map` cover in `solid` (one entry per tile): those whose
-/// inner square (2 px in) a hitbox overlaps, as route planning counts them.
+/// Marks the tiles solid decorations of `map` take in `solid` (one entry per tile) as the game's
+/// route planning counts them when nothing moves: those whose inner square (2 px in) a hitbox
+/// overlaps ([`covered_tiles`]), a round room's ring of wall, but not a tile a thin piece lies along
+/// the side of ([`thin_sides`]): that piece cuts the edge it stands on, not the tile (0.41; the
+/// edges are [`thin_wall_edges`], asked with `solid` as it was before this call).
 pub fn mark_solid_tiles(map: &crate::map::Map, db: &Database, solid: &mut [bool]) {
     let ts = crate::project::TILE_SIZE as f32;
     let looks: Vec<DecorLook> = map.decor_defs.iter().map(|id| DecorLook::of(db, id, 0)).collect();
-    // (What is shut before the decorations: across a piece on a tile's side, as the game asks.)
-    let before = solid.to_vec();
     for d in &map.decor {
         let Some(l) = looks.get(d.def as usize).filter(|l| l.solid) else { continue };
-        if let Some(ring) = l.ring_at(d) {
-            for (tx, ty) in ring.covered_tiles(ts) {
-                if map.in_bounds(tx, ty) {
-                    solid[(ty as u32 * map.width + tx as u32) as usize] = true;
-                }
+        let tiles: Vec<(i32, i32)> = match l.ring_at(d) {
+            Some(ring) => ring.covered_tiles(ts),
+            None => {
+                let (x, y, w, h) = l.rect_at(d);
+                let r = gfx::prelude::Rect::new(x, y, w, h);
+                // (As the game marks them when a map is entered: `Game::enter_map_now`.)
+                covered_tiles(r, l.round, ts).filter(|&(tx, ty)| l.round || thin_sides(r, tx, ty, ts).is_empty()).collect()
             }
-            continue;
-        }
-        let (x, y, w, h) = l.rect_at(d);
-        let r = gfx::prelude::Rect::new(x, y, w, h);
-        for ty in (y / ts).floor() as i32..=((y + h) / ts).floor() as i32 {
-            for tx in (x / ts).floor() as i32..=((x + w) / ts).floor() as i32 {
-                let (ix, iy) = (tx as f32 * ts + 2.0, ty as f32 * ts + 2.0);
-                let overlaps = if l.round {
-                    crate::grid::ellipse_overlaps(r, gfx::prelude::Rect::new(ix, iy, ts - 4.0, ts - 4.0))
-                } else {
-                    x < ix + ts - 4.0 && x + w > ix && y < iy + ts - 4.0 && y + h > iy
-                };
-                let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || before[(cy as u32 * map.width + cx as u32) as usize];
-                if overlaps && map.in_bounds(tx, ty) && (l.round || !on_closed_edge(r, tx, ty, ts, closed)) {
-                    solid[(ty as u32 * map.width + tx as u32) as usize] = true;
-                }
-            }
+        };
+        for (tx, ty) in tiles.into_iter().filter(|&(tx, ty)| map.in_bounds(tx, ty)) {
+            solid[(ty as u32 * map.width + tx as u32) as usize] = true;
         }
     }
+}
+
+/// The tiles and edges of `map` for walking as the game plans routes when nothing moves (0.41):
+/// `solid` (what is shut before the decorations: the collision layer, the painted ground) gets the
+/// tiles solid decorations take ([`mark_solid_tiles`]), and the edges thin pieces cut come back
+/// ([`thin_wall_edges`], one entry a tile; ask a step with [`step_cut`]).
+pub fn walk_grids(map: &crate::map::Map, db: &Database, solid: &mut [bool]) -> Vec<u8> {
+    let edges = thin_wall_edges(map, db, solid);
+    mark_solid_tiles(map, db, solid);
+    edges
+}
+
+/// The cut edges of tile (`x`, `y`) as its sides (north, south, west, east), from `edges` (a map `w`
+/// x `h` tiles, as [`thin_wall_edges`]): a step from the tile across that side is cut.
+pub fn cut_sides(edges: &[u8], w: u32, h: u32, x: i32, y: i32) -> [bool; 4] {
+    let at = |x: i32, y: i32| if x < 0 || y < 0 || x as u32 >= w || y as u32 >= h { 0 } else { edges.get((y as u32 * w + x as u32) as usize).copied().unwrap_or(0) };
+    [at(x, y - 1) & EDGE_S != 0, at(x, y) & EDGE_S != 0, at(x - 1, y) & EDGE_E != 0, at(x, y) & EDGE_E != 0]
 }
 
 /// The decorations of a map by chunk (`map::CHUNK_SIZE` tiles), for drawing what is on screen
@@ -644,7 +650,8 @@ mod tests {
         // Deeper in or in the middle: the tile is taken.
         assert!(!on_closed_edge(gfx::prelude::Rect::new(64.0, 300.0, 32.0, 12.0), 2, 9, ts, off));
         assert!(!on_closed_edge(gfx::prelude::Rect::new(64.0, 300.0, 32.0, 8.0), 2, 9, ts, off));
-        // On a map: the strip before the south wall is free, the inner wall's row is not.
+        // On a map: the strip before the south wall is free, and the inner wall's row too (0.41: its
+        // edge is cut instead, `walk_grids`).
         let mut map = crate::map::Map::new("room", 4, 10);
         map.decor_defs.push("wall".into());
         let mut db = Database { props: vec![crate::defs::PropDef { id: "wall".into(), solid: true, hitbox: [32.0, 8.0], block: 48.0, ..Default::default() }], ..Default::default() };
@@ -653,8 +660,20 @@ mod tests {
             map.decor.push(Decor { def: 0, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
         }
         let mut solid = vec![false; 40];
-        mark_solid_tiles(&map, &db, &mut solid);
+        let edges = walk_grids(&map, &db, &mut solid);
         assert!(!solid[9 * 4 + 1], "the strip before the south wall");
-        assert!(solid[5 * 4 + 1], "the row of the inner wall");
+        assert!(!solid[5 * 4 + 1], "the row of the inner wall");
+        assert!(step_cut(&edges, 4, (1, 5), (1, 6)) && !step_cut(&edges, 4, (1, 5), (2, 5)), "the inner wall's edge is cut, along it isn't");
+        assert_eq!(cut_sides(&edges, 4, 10, 1, 5), [false, true, false, false], "the south side of the wall's tile");
+        assert_eq!(cut_sides(&edges, 4, 10, 1, 6), [true, false, false, false], "the north side of the tile below");
+        assert!(edges[5 * 4 + 1] & EDGE_THIN != 0 && edges[9 * 4 + 1] & EDGE_THIN == 0, "a room across the inner wall, none across the outer");
+        // A thick piece still takes its tile.
+        map.decor.push(Decor { def: 1, x: 80, y: 120, flip: false, state: 0, layer: DecorLayer::Sorted });
+        map.decor_defs.push("block".into());
+        db.props.push(crate::defs::PropDef { id: "block".into(), solid: true, hitbox: [28.0, 28.0], ..Default::default() });
+        db.reindex();
+        let mut solid = vec![false; 40];
+        walk_grids(&map, &db, &mut solid);
+        assert!(solid[3 * 4 + 2] && !solid[5 * 4 + 1]);
     }
 }

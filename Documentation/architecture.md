@@ -1429,7 +1429,24 @@ with features keeps a texture of few colours (the figure kit's); models without 
 palette texel per material. A feature with a **mask** (0.41, `ColorFeature::mask`) works on painted
 textures instead: the mask picture is read where the model loads (`feature_masks`, with the masked
 texels' mean colour), and `texture_for` tints the masked texels by chosen / mean per channel
-(`tint_masked`), blended by the mask. **Builds by bone scaling** (`ModelDef::bone_scales`) are kept
+(`tint_masked`), blended by the mask. **Shared textures and tight files** (0.41): `ModelDef::texture` names a
+picture of the project (`models/textures/<digest>.jpg|png`) that `render::model::read_one` reads with `model::texture_file`
+(decoded and downsized exactly as a texture inside a file is) in place of the file's own; the file's image then has only a
+`uri` (for other programs; the engine reads the definition's picture) and no bytes. It is one of `ModelDef::files`, so it
+travels with the model (library, packs, the starter's update, the slim export, renames). `model::tighten` stores a file more
+tightly without changing what it shows: a linear or step track's keys that the kept keys round them give again, sampled as
+`model::sample` does, within `KEY_TURN` (5e-5 rad) or `KEY_MOVE` (1e-5 of the largest translation or scale in the file; translations were what moved joints most) of
+the track's own are left out (first and last always stay, so a clip's length is kept), rotations become glTF's normalized
+shorts (`read_clips` makes rotations read from integers unit again), all of it in one new buffer view (tracks with the same
+kept times share their time accessor): a joint of the starter's figures moves by at most 1.4e-4 of the figure's height (test
+`tightened_clips_pose_the_same`), a body's clip file keeps 44 % of its bytes; meshes, skins, textures and weights are copied byte for byte and what nothing reads
+goes. `model::compact` (imports) tightens the same way and no longer re-encodes a texture that is small enough. The command
+`assets.compact_models` (agent tool `compact_models`, run by the kit's `apply.py` after every build) tightens every model,
+clip and item file of a project and moves a texture that several model files carry byte for byte into one shared picture
+(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. On the
+kit's figures (2026-12-13) that took the starter library's model files from 572 MB to 415 MB plus 9 MB of shared pictures (the outfits of the three
+builds of a body each carried the body's painted 1024 px texture; the clip files' keys were sampled every frame).
+**Builds by bone scaling** (`ModelDef::bone_scales`) are kept
 as one matrix per scaled node (`Core::shape`, `shape_of`: a scale about the joint across the bone,
 in bind space, moved into the bone's own space) that `Core::skin_world` multiplies into the pose's
 world transforms for skinning only: the body's and its pieces' bones (live and CPU), never the
@@ -2737,19 +2754,24 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - Interiors (0.41) left open: a thin wall cuts the edge it stands on, not its tile, for the walks that plan by A*
   (the hero's clicks, characters' schedules, companions, routes: `decor::mark_thin_edges`, `Occupancy::step_cut`,
   `path::find_path_cut`), but fights still close a thin wall's tile when a room lies across (`turns::terrain_closed`
-  with `Occupancy::thin`: a fight's moves go tile by tile without edges), a closed door still takes its tile, and the
-  editor's collision view, `get_map` and the schedule check still go by `mark_solid_tiles` (a thin wall's tile
-  shown blocked); a door the hero opened on a click's route stays
+  with `Occupancy::thin`: a fight's moves go tile by tile without edges) and a closed door still takes its tile (the
+  editor agrees with the game since 2026-12-13: `decor::mark_solid_tiles` leaves a thin wall's tile and
+  `decor::walk_grids` gives the edges, which the collision view draws as lines on the tiles' sides, `get_map` lists as
+  `cut edges` and the schedule check walks round with `path::reachable`, the A* search's own steps); a door the hero opened on a click's route stays
   open, as one opened with E does (`Game::hero_open_door`: only the doors characters open close by themselves,
   `update_npc_doors`; the player's are the player's to close). A curtain opens only for feet in its opening since 2026-12-11 (`Game::opening_entered`). A prop is found under the pointer by its
   rectangle cut by its footprint's near edges (`mouse::upright_holds`) and, with its model loaded, by its box's
   hull on the screen (`Assets::prop_pick_holds`; a door by its model's triangles), not by its picture's pixels: what a
-  wide crown leaves empty inside its box still marks it. A house's windows outside follow its lights inside only as
-  the hero last left them (`WorldState::lit_inside`, noted every frame on a map lit *Indoors*): a lamp put out or lit
-  by a script while the hero is elsewhere shows outside only after the next visit, scenery with a light (a wall torch
-  placed as scenery) can't be put out and keeps a house lit, a building is tied to the one map its door zone leads
-  to (`building::door_owner`: an upper floor's lamps don't count), and a lamp whose state follows the clock is taken
-  in the state it showed when the hero left. A click on the face of a wall standing whole means the floor at its
+  wide crown leaves empty inside its box still marks it. A house's windows outside follow its lights inside as the
+  hero last saw them (`WorldState::lit_inside`, noted every frame on a map lit *Indoors*), on every floor of it the
+  hero has been on (since 2026-12-13: the insides its door's map leads to and theirs in turn, `WorldState::inside_ways`
+  noted on entering, `Game::floors_of`), and lamps whose state follows the clock by their hours
+  (`WorldState::lit_hours`, followed outside once an in-game minute, `Game::windows_follow_the_hour`). Still not
+  covered: a floor the hero has never been on counts for nothing (its lamps aren't known without loading its map),
+  scenery with a light (a wall torch placed as scenery) can't be put out and keeps a house lit, and the lights of
+  characters and items inside don't count. No event or script changes a prop on a map that isn't loaded (`set_state`
+  and the prop actions find their target on the current map, where the note is taken every frame), so nothing put
+  out or lit elsewhere is missed. A click on the face of a wall standing whole means the floor at its
   foot in front (`Game::floor_seen`), whatever room lies behind it: checked on 2026-12-12 for the stamped plans'
   side rooms (`plan_apothecary_b` from its east room, `plan_manor_b`'s north-west bedroom from the hall and the
   dining room), the clicks there named the floor before the wall, which was walked to or, in `plan_apothecary_b`,

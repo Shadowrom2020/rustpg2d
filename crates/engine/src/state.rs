@@ -476,8 +476,21 @@ pub struct WorldState {
     /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
     /// state). A building whose door leads to one that was left dark keeps its windows dark at
     /// night; one not in here glows by the hour.
+    /// (Since the windows follow the clock too: a lamp whose state follows the clock counts in
+    /// [`WorldState::lit_hours`], not here.)
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub lit_inside: BTreeMap<String, bool>,
+    /// The insides of [`WorldState::lit_inside`] with lamps whose state follows the clock, by map
+    /// name: the hours ([from, to), as a prop state's) when one of them burns, so a house's windows
+    /// outside follow them through the night without the hero going in again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lit_hours: BTreeMap<String, Vec<[f32; 2]>>,
+    /// The maps the ways out of each inside of [`WorldState::lit_inside`] lead to (its portals and
+    /// transitions), by map name, as the hero last saw them: a building's floors (its upper floors,
+    /// its cellar) are the insides its door's map leads to, and its windows glow while a light burns
+    /// on any of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inside_ways: BTreeMap<String, BTreeSet<String>>,
     /// Characters following the player, in the order they joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<Companion>,

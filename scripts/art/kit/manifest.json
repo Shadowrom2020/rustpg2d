@@ -279,8 +279,8 @@
   },
   "models/dragonborn_f_clips.glb": {
    "mesh": true,
-   "sha256": "007bb70b91be2701413774c24d523ce919b80145e963b4a238fe2932d765291d",
-   "stored": "6842507da98b31af2bb66d9ad17835ab34eefbe966bfea87ca3d0a3fe646efe9"
+   "sha256": "ae4b977210cfc0aae1b63c3eb1e0aa3cfb3ccdcda1379cd5fa1c8871e776bbf0",
+   "stored": "ff8c6c3c607f1767a20359d8d6458a59f2efcb88b982c0211d2faf4dd3a1ebcd"
   },
   "models/dragonborn_f_cloak.glb": {
    "mesh": true,
@@ -667,8 +667,8 @@
   },
   "models/dragonborn_m_clips.glb": {
    "mesh": true,
-   "sha256": "283146cd766f96a106ccb86cae64158a97be144c0b14227f0273dd41e9a00c89",
-   "stored": "64ec65f282b5345c7d4acbf5fe19939c63cd7b46444e2fc24e46b7dac942b645"
+   "sha256": "ff9efef487fc70f5b6d73b7f26213cc364b0f96038129cad25934fc2cdbcbaf8",
+   "stored": "72eb10ca7c52f67d20cdef1ba41a9606c793eb84358e33376ac16c8c092b065e"
   },
   "models/dragonborn_m_cloak.glb": {
    "mesh": true,
@@ -1068,8 +1068,8 @@
   },
   "models/dwarf_f_clips.glb": {
    "mesh": true,
-   "sha256": "69ed8153764d13e3edcae0235311ce444d75c79995d48cb2ec71a5dda11f905d",
-   "stored": "0b2ad956b68e0542f365a547e080e9b888f093fc57d989f389c766e405cd20c0"
+   "sha256": "8eb3d8bd35e2964def573cea098b20e8eb9eed31a4c7c22476b3a3c7566eb9e7",
+   "stored": "b1afde0056e570cc7db692a7b2b2773eac5cee1ab4afd6cb5dd2788b680511f9"
   },
   "models/dwarf_f_cloak.glb": {
    "mesh": true,
@@ -1537,8 +1537,8 @@
   },
   "models/dwarf_m_clips.glb": {
    "mesh": true,
-   "sha256": "433f0b9da5f3d55f9531f9f7a1d81331e43c4fa6e7b8fcdf6266e8c14410778d",
-   "stored": "b30a4ea6b47505deb473bcf3b1425f623e55d7f2b24854183220dc649aff7605"
+   "sha256": "2721cb884ca5b8e68dc35124802776455eae3f2e32d9466db10cb13345bb9714",
+   "stored": "71ceba43cb7715608285a54e01a5d1c04fcb5ddfdfb472e2f4b5d76b1a889c43"
   },
   "models/dwarf_m_cloak.glb": {
    "mesh": true,
@@ -2012,8 +2012,8 @@
   },
   "models/elf_f_clips.glb": {
    "mesh": true,
-   "sha256": "ea59f94c643db3d4d65abef193d22e08a3a381f35ff0801d9c6bfafad1024542",
-   "stored": "bf7b3396fddfce57bd64fcd0468c178fffdd6ee0982c805a392d54e29f84b73f"
+   "sha256": "a76e7bc8287122bd8c852471bc846c8563b75064263a21eddbbd385dfa4bf483",
+   "stored": "72d5ca4e90bc22e4625684202022648401138ced301dbbcc0e4220cdb8128cbe"
   },
   "models/elf_f_cloak.glb": {
    "mesh": true,
@@ -2464,8 +2464,8 @@
   },
   "models/elf_m_clips.glb": {
    "mesh": true,
-   "sha256": "579dcf8b36c00c2fd4cb8b4be49532a1e0e062db5b74ce4a69d40de263390914",
-   "stored": "0f12c890b894e4b908e6647c564c4a7b20846e7c09ad3eb235ae074457ba475c"
+   "sha256": "f7455df4dbc85ea607e349eb60055151019a064fbf57210a953cbd0813bffca9",
+   "stored": "35e61b91ef54521927dc440b589ccb3344d8c6b36073381212f8eed99d3d57ca"
   },
   "models/elf_m_cloak.glb": {
    "mesh": true,
@@ -2996,8 +2996,8 @@
   },
   "models/gnome_f_clips.glb": {
    "mesh": true,
-   "sha256": "4fcc847e8fda583afd8d310f08fe203887b866ab520bbdc83b3618084a347864",
-   "stored": "77800d31e9685a4dea486961a5e106118f4ceeb1258ddac86c99cccae4bdb064"
+   "sha256": "8fd20db930a64e7d9cd4a038f680b8ffbcab8204f93268e2b21fb2bf4301d449",
+   "stored": "551ef0d398bd1bc5488c9ab8fd64d4f26b9489432fb9353c33312951986ad17e"
   },
   "models/gnome_f_cloak.glb": {
    "mesh": true,
@@ -3449,8 +3449,8 @@
   },
   "models/gnome_m_clips.glb": {
    "mesh": true,
-   "sha256": "67c55dc337630f18bd030eb849b14801df81287b2947cb0efb30c2aeabfd94e0",
-   "stored": "89abc6f12665ccafcc6991cacabf28433b7b5af4e5f503e36a1c0107c104a658"
+   "sha256": "55d2f68f4e5483a75e59a085e096cb93dfd46f8bcae10a1157fb0339fc8637f0",
+   "stored": "5bd4698288d9934ddc9124903a0346f40a2dc7b6ad221d716abbc006e6271856"
   },
   "models/gnome_m_cloak.glb": {
    "mesh": true,
@@ -3940,8 +3940,8 @@
   },
   "models/half_orc_f_clips.glb": {
    "mesh": true,
-   "sha256": "4d979d783452b22109f9a466b63785096588980e2e9dc3e9dac4097cae8fa3cf",
-   "stored": "fbbc51177a3a3790336bc8035e0802b71314ab4f1c42d8f6ba8b82e4c1ca28dc"
+   "sha256": "c69749848431d5dd55127853456305025d07fea2835a7c8b93785429fc5de88f",
+   "stored": "bfec7d404b53a379e3881270fa53f7ce092b4877466d7b33c4ada01b0fbae19d"
   },
   "models/half_orc_f_cloak.glb": {
    "mesh": true,
@@ -4392,8 +4392,8 @@
   },
   "models/half_orc_m_clips.glb": {
    "mesh": true,
-   "sha256": "a6e53b47cfebad42c3d91224451c2cd61293abdc562203da63379620725241d6",
-   "stored": "aab00c2d70440df0c1c5636eb104a3fd15ceec2f584e50f2e45eb9dc9bcf1798"
+   "sha256": "509dc935edddaec318201585d7ef0ce667562089f9dc5182c6fd665fc9161816",
+   "stored": "3f3f7f53e1d2cd203ccabfd72507bf42a486c8e2110509df02c6a66b18ae9312"
   },
   "models/half_orc_m_cloak.glb": {
    "mesh": true,
@@ -4847,8 +4847,8 @@
   },
   "models/halfelf_f_clips.glb": {
    "mesh": true,
-   "sha256": "31df4503a7245020ebcf9553afbec4d0ff942d004e7e87cd6891e104957119e2",
-   "stored": "3154e5efdbe65b3f4ccf341c2f00e23502ace323747b15928e13442cac1369dc"
+   "sha256": "bb29b984d8fc24f6fe90a79d88659a554a7c333bc1dcc7a59ddc8dae8903f1b1",
+   "stored": "e3d6977c5111cb109adadedd6a48f937ce6e2641d50b5f34ed5ad130279c58ee"
   },
   "models/halfelf_f_cloak.glb": {
    "mesh": true,
@@ -5299,8 +5299,8 @@
   },
   "models/halfelf_m_clips.glb": {
    "mesh": true,
-   "sha256": "54b3dd517a39e6dcc9d876c4a574d48662e7b5e214471891268bf3f127a0f18b",
-   "stored": "56481e0cefa3e1c2edd29cd18435677088f8860519824b4b6e544e5eef05bfd0"
+   "sha256": "27ebd7b880a428a605e58ab1802d192d53fd38e9ec6b54e4ad534d5c2fd2b49e",
+   "stored": "de69830a10ac9fb3a0b97725fc3ecfbca3994a92d02182cb923f3555df785243"
   },
   "models/halfelf_m_cloak.glb": {
    "mesh": true,
@@ -5754,8 +5754,8 @@
   },
   "models/halfling_f_clips.glb": {
    "mesh": true,
-   "sha256": "75100e5daf2edf76bead304e787417f75218c0404320cbfa924ab6e9317e170f",
-   "stored": "c559f3da678d89c3727eb9966bede07bdbc298e82f941c374fbe28db18f19592"
+   "sha256": "fd8ec919de9a4e45ece54a396f2c45e3545f57a03f7021b3d95e60ca492b6349",
+   "stored": "a108ccd4af7fadf75034d8564410c3cc76da12fe7124802146e0faf5f3cc9ee1"
   },
   "models/halfling_f_cloak.glb": {
    "mesh": true,
@@ -6206,8 +6206,8 @@
   },
   "models/halfling_m_clips.glb": {
    "mesh": true,
-   "sha256": "780701c2256409b0922d06f3159afe6fe1fb2413db888f29a2ba0a6639157afc",
-   "stored": "7afa080053869811faeb4d40f803fd7547babb5a58f06cd000c773dc482ef2db"
+   "sha256": "d52c6c7055abcaf4a7e000e708dd09477d32d8613133b8d8ea639fbf06fd7786",
+   "stored": "44df2f35ffb4da136c53f113fde31c7fb194f36dba1457a232e8b23d7f7ac919"
   },
   "models/halfling_m_cloak.glb": {
    "mesh": true,
@@ -6687,8 +6687,8 @@
   },
   "models/human_f_clips.glb": {
    "mesh": true,
-   "sha256": "b190533d665faae4aa956b1232b81c3d1f0c2ec14fe33bdd6642700652a29606",
-   "stored": "aed69952cc95994a536099c7ff67c0703a433aeaff19543d89fb00c039a9af59"
+   "sha256": "53558874e6a0f56d9a0dfe519d28ae91cc33a845ffd8f2d7ed01c857db157b00",
+   "stored": "dd45cbf29860bd151e68f922b5c19c2a76309783c6b55a63443ce45633bbbd71"
   },
   "models/human_f_cloak.glb": {
    "mesh": true,
@@ -7142,8 +7142,8 @@
   },
   "models/human_m_clips.glb": {
    "mesh": true,
-   "sha256": "a4a468732b965546085b8bb034b1516c3a96dc30a5dfd51294ba79c4903fbb95",
-   "stored": "45813ba8988bf31c112f989d5c838abb8b7a640d036ab6a21a133255909b732a"
+   "sha256": "135078e14c284b12e3a1c30841d3abb7ddec8fbb0a12d598eaa727efae85abd4",
+   "stored": "668cc9cee58eeaf68544406db27fd5e5821b0476bc627320befb954fa49a70ee"
   },
   "models/human_m_cloak.glb": {
    "mesh": true,
@@ -14164,8 +14164,8 @@
   },
   "models/tiefling_f_clips.glb": {
    "mesh": true,
-   "sha256": "5475a5af7d85e53bc41222a7cdc5b3721e973343594fad17ae4291b261d2d78f",
-   "stored": "5ade0a2f80958e6a5235932b99ea9789166bb3a8b57e16331b0824dcfc0ba96f"
+   "sha256": "bbb002cc31d177e34527d79c37688357103948782182b76dc320af9720ac30b2",
+   "stored": "9e750c6bf39b914701e779ff0a11ffd8f0d90cd44932722e02062242a7729fa9"
   },
   "models/tiefling_f_cloak.glb": {
    "mesh": true,
@@ -14648,8 +14648,8 @@
   },
   "models/tiefling_m_clips.glb": {
    "mesh": true,
-   "sha256": "8015443b8a534675fcba440d503b5b1b8de1121d28f2a1b457b05cb487b6b477",
-   "stored": "a87559e27415e26fd49974aa9d5a6885ba1692db3809b939bba1435b680c5053"
+   "sha256": "6dca067429be4638eae725eb05eca70e17a5d2783d236ba840e9ae7f54c5ca3e",
+   "stored": "50653775a249be629f1f205231520647c0717c7993582cec99e2fb977816060b"
   },
   "models/tiefling_m_cloak.glb": {
    "mesh": true,

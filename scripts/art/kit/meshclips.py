@@ -443,7 +443,9 @@ def bend_body(skel, pose, lean, hips=0.0, twist=0.0, bow=(0.0, 0.0)):
 # The two-handed chop at a trunk (the animation `chop`: felling with an axe), made on each body's own skeleton from the first key of its
 # idle: a loop of CHOP_PERIOD seconds that starts with the blade in the trunk (the stroke mark at 0: the chips fly), lifted over the right
 # shoulder until CHOP_TIMES[1], held, then brought down faster and faster. The right hand holds the axe where the engine puts an item's
-# grip (`held_at`), the left one higher up the haft (CHOP_HANDS of the axe's length), its thumb along it. Places are in parts of the
+# grip (`held_at`), the left one lower down the haft, near its end (CHOP_HANDS of the axe's length: higher up the haft the
+# left arm couldn't reach it in the swing and the hand hung beside the haft), its thumb along it; the right elbow out to the side at the
+# blow (CHOP_POLE), so the forearm, which the engine turns the blade with, brings the edge in from the side and not only from above. Places are in parts of the
 # standing height (the figure's left, up, forward), the haft's ways as directions: at the blow down and forward into the trunk, a little
 # across to the left; at the top up behind the right shoulder.
 CHOP_PERIOD = 1.4
@@ -454,12 +456,13 @@ CHOP_BLOW = (-0.06, 0.53, 0.26)
 CHOP_BLOW_WAY = (0.30, -0.05, 0.95)
 CHOP_TOP = (-0.22, 0.88, -0.06)
 CHOP_TOP_WAY = (-0.40, 0.72, -0.56)
-CHOP_HANDS = .14
+CHOP_HANDS = -.11          # the left hand on the haft this share of the axe's length from the right one (< 0: below it, near the haft's end)
 CHOP_TWIST = (8.0, -22.0)
 CHOP_LEAN = ((7.0, 6.0, 4.0), (-3.0, -3.0, -2.0))
 CHOP_HIPS = (14.0, 2.0)
 CHOP_BOW = (8.0, 4.0)
-CHOP_ARC = (0.16, 0.06)    # the grip's way from the top to the blow bulges out to the right and up by these (parts of the height)
+CHOP_POLE = ((-1.0, 0.3, -0.2), (-0.6, -1.0, -0.3))   # where the right elbow points, at the blow and at the top (a direction)
+CHOP_ARC = (0.08, 0.06)    # the grip's way from the top to the blow bulges out to the right and up by these (parts of the height)
 
 
 def chop_phase(t):
@@ -492,11 +495,11 @@ def chop(body, skel, idle, grip, held=1.0):
     for k in range(keys + 1):
         s = chop_phase((k % keys) / keys)
         pose = {n: dict(d) for n, d in idle.items()}
-        lerp = lambda ab: ab[0] + (ab[1] - ab[0]) * s  # noqa: E731
+        lerp = lambda ab: np.asarray(ab[0], float) + (np.asarray(ab[1], float) - np.asarray(ab[0], float)) * s  # noqa: E731
         bend_body(skel, pose, [a + (b - a) * s for a, b in zip(*CHOP_LEAN)], hips=lerp(CHOP_HIPS), twist=lerp(CHOP_TWIST), bow=CHOP_BOW)
         way = (np.sin((1 - s) * ang) * w0 + np.sin(s * ang) * w1) / np.sin(ang)
         g = g0 + (g1 - g0) * s + np.array([-CHOP_ARC[0], CHOP_ARC[1], 0.0]) * H * np.sin(np.pi * s)
-        grip_to(skel, pose, "Right", g, way, (-0.6, -1.0, -0.3), grip, H)
+        grip_to(skel, pose, "Right", g, way, lerp(CHOP_POLE), grip, H)
         Wd = skel.world(pose)
         gr, axis, front = held_at(skel, Wd, "Right", grip, H)
         grip_to(skel, pose, "Left", gr + axis * CHOP_HANDS * CHOP_AXE["size"] * px * held, axis, (0.7, -0.8, -0.3), grip, H)

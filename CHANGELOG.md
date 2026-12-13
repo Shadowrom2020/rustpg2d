@@ -34,6 +34,14 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   by `scripts/art/props/lamps_out.py`. A house with one of them inside can go dark outside like the others. (No interior of
   the example holds either of them: the only wall lantern of the example is the mine's scenery; the floor plans use the
   ledge as scenery in dungeon structures.)
+- **Floor plans and interiors a walker can get through (content):** every floor tile of the starter library's 28 floor
+  plans (`plan_*`, cellars included) and of the example's 21 interior maps was checked with the game's own walking model (a
+  new test, `walkable_interiors`: collision, solid props, thin walls' cut edges, `path::reachable` from the doors, stairs and
+  spawns). 13 plans and 13 maps had corners, nooks or strips no walker could get to, mostly a candle stand, chair or barrel
+  in the one-tile way: they stand in the corner itself or a tile aside now (the same in the library and the example, uids
+  kept); in the bakery (and `plan_bakery`) a thin wall piece of the store room is gone and the dough table stands against
+  the south wall, in the tavern's upstairs and `plan_inn_rooms` a wall piece beside the bed is gone, the finn cottage's fish rack
+  is half a tile along, in `plan_apothecary_b` a wall piece is gone and the potion shelf a tile along.
 - **`plan_apothecary_b`:** the workroom's herb rack stands against the north wall, so the strip of floor behind the
   rack and the alchemy table is no longer closed off (the hero could neither get in nor out).
 - **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click

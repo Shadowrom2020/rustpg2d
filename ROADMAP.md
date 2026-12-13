@@ -1679,6 +1679,22 @@ short plan (CLAUDE.md, *Content first*).
     session on the stress project and on the Wilds (a frame's time by system: `[perf]` lines), not
     guessed here.
 
+  **Memory and speed in general** (the user, 2026-12-13: "For 0.42.0 we should also look into engine optimizations like memory
+  management and performance optimizations in general").
+  - *How much memory the game holds:* in the village the debug build holds about 2.5 to 2.6 GB when ready and peaks at 2.7 to
+    2.9 GB while loading (measured 2026-12-13 with `RUSTPG_PERF=1`, the example). To be taken apart first: what is held by
+    kind (decoded textures on the CPU beside their copies on the card, models' vertices and clips, maps not in view, sounds,
+    the editor's shared caches `render::shared`), in the release build, in the game and in the editor with its Play tab.
+  - *Ideas to weigh once that is known:* CPU copies of textures dropped after upload where nothing reads them again; models,
+    clips and sounds loaded when first needed and let go when a map is left (a budget with the least recently used going
+    first); pictures kept compressed on the card; allocations per frame found and removed (buffers reused: draw lists, paths,
+    the occupancy grid, strings of the HUD); the 8 GB card shared by two processes running out ("wgpu error: Out of Memory" in
+    parallel test runs) as a sign of what one game asks of the card.
+  - *Speed in general:* a profile of a play session on the example and on the stress project by system (`[perf]` lines, a
+    sampling profile), in the game and in the editor: update, path finding, schedules of people out of view, events and
+    scripts (Rhai calls per frame), the draw list's building and sorting, loading by step; the slowest three of each become
+    ideas here with their numbers.
+
   **Lighter drawing.**
   - *Lighter meshes for heads and hair* (the proposal of 0.40.0's *Speed where there is no
     graphics card*, not decided): on a software renderer the figures' triangles are most of a

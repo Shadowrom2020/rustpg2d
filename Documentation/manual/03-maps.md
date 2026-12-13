@@ -303,7 +303,8 @@ floor, its *out* state is burnt out, and like a window it goes down with a wall 
 front of the hero (its light stays).
 **Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
 *Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
-*Three candles on a table*, a *Fireplace* or a *Brazier* puts it out (its *out* state: no light, no flame) and
+*Three candles on a table*, a *Fireplace*, a *Brazier*, a *Wall lantern* (its panes go dark) or a *Candle ledge*
+(its candles lose their flames) puts it out (its *out* state: no light, no flame) and
 lights it again; at a *Kitchen Hearth*, a *Bread Oven* or the *Forge* E asks whether to use it, put the
 fire out or leave it, and lights an out fire again. A torch or a table's candles put down as scenery
 can't be put out: *Make interactive* in the Inspector turns it into a placed prop (the same prop on the

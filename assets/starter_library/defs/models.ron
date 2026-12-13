@@ -115771,4 +115771,16 @@
         ],
         grip: Some((0.0489, 0.0257)),
     ),
+    (
+        id: "wall_lantern_out_3d",
+        name: "Wall lantern, out (3D)",
+        file: "models/wall_lantern_out_3d.glb",
+        height: 30.3,
+    ),
+    (
+        id: "candle_ledge_out_3d",
+        name: "Candle ledge, out (3D)",
+        file: "models/candle_ledge_out_3d.glb",
+        height: 27.6,
+    ),
 ]

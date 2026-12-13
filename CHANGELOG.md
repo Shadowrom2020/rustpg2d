@@ -27,6 +27,13 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   chapel's table candles) of the example's interiors, and of the library's `plan_*` floor plans, is a placed prop now (the same
   spot and facing, *Make interactive*), so every house the hero can enter can be put in the dark and its windows follow.
   Lit, the rooms look as before. German texts added.
+- **The wall lantern and the candle ledge can be put out too (starter library and example content):** like the other lamps
+  they have a *lit* and an *out* state and an *Interact* event, E or a click (right-click walks to the tile in front of
+  them first) puts them out and lights them again; out, the lantern's panes are dark and the ledge's candles have no flames,
+  and nothing glows or lights. Their out models (`wall_lantern_out_3d`, `candle_ledge_out_3d`) are made from the lit ones
+  by `scripts/art/props/lamps_out.py`. A house with one of them inside can go dark outside like the others. (No interior of
+  the example holds either of them: the only wall lantern of the example is the mine's scenery; the floor plans use the
+  ledge as scenery in dungeon structures.)
 - **`plan_apothecary_b`:** the workroom's herb rack stands against the north wall, so the strip of floor behind the
   rack and the alchemy table is no longer closed off (the hero could neither get in nor out).
 - **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click

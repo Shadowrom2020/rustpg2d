@@ -520,7 +520,13 @@ longer legs and smaller head make it look a little taller beside one.
   `Idle_3`, `Walking`, `Running`, `Sneaky_Walk`, `Hit_Reaction`, `Dead`, `Right_Hand_Sword_Slash`, `Heavy_Hammer_Swing`, `Thrust_Slash`,
   `Archery_Shot`, `Right_Jab_from_Guard`, `mage_soell_cast_3`, `Axe_Breathe_and_Look_Around`, `Sword_Parry`, `Sword_Parry_Backward`,
   `sit_straight`, `Sit_and_Drink`, `Lie_Down_Hands_Spread`, `fish`, `Jump_with_Arms_Open` (`bodies.CLIP_SET`). What they play:
-  `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing aimed at a rock face in front: `aim` in
+  `bodies.clips_of` (felling a tree plays `Chop`, a clip none of the files has: `meshclips.chop` makes it on each body's skeleton from
+  its idle's first key, the clip's keys posed by two-bone reaches: the right hand where the engine holds the axe's grip
+  (`meshclips.held_at`, the definition's grip; the woodcutter's axe as `item_woodcutter_axe` is drawn, scaled by `held`) on an arc from
+  the blow, the blade in the trunk about 1.1 to 1.4 m in front at 0.4 of the height (`CHOP_BLOW`, `CHOP_BLOW_WAY`), up over the right
+  shoulder (`CHOP_TOP`, `CHOP_TOP_WAY`) and down, the body bowing and turning with it; the left hand on the haft `CHOP_HANDS` of the
+  axe's length above it, its thumb along the haft; a build plays its body's; the stroke mark at 0; mining the hammer's swing aimed at
+  a rock face in front: `aim` in
   `bodies.py`, `meshclips.aim_at_face` turns the upper body back through the blow until the hand is at half the height, the clip
   `Aimed_Heavy_Hammer_Swing`; the stance with a weapon drawn is
   `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped. `sleep` is the clip `Sleep`, made

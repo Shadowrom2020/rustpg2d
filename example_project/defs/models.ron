@@ -362,9 +362,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -565,9 +565,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -769,9 +769,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -973,9 +973,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -1178,9 +1178,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -1383,9 +1383,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -2757,9 +2757,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -2966,9 +2966,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -3175,9 +3175,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -3390,9 +3390,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -3603,9 +3603,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -3883,9 +3883,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -4090,9 +4090,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -4479,9 +4479,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -4692,9 +4692,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -4906,9 +4906,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -5116,9 +5116,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -5329,9 +5329,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -5603,9 +5603,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -5816,9 +5816,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -6029,9 +6029,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -6242,9 +6242,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -6454,9 +6454,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -6667,9 +6667,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -6881,9 +6881,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -7089,9 +7089,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -7666,9 +7666,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -8204,9 +8204,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -8399,9 +8399,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -10641,9 +10641,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -10844,9 +10844,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -11048,9 +11048,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -11252,9 +11252,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -11795,9 +11795,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -12008,9 +12008,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -12221,9 +12221,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -12434,9 +12434,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -12642,9 +12642,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -12855,9 +12855,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -13136,9 +13136,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -13350,9 +13350,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -13564,9 +13564,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -13778,9 +13778,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -13986,9 +13986,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -16548,9 +16548,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -16762,9 +16762,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -16970,9 +16970,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -17183,9 +17183,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -17391,9 +17391,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -17605,9 +17605,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -17813,9 +17813,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -18021,9 +18021,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -18235,9 +18235,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -18444,9 +18444,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -18652,9 +18652,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -18859,9 +18859,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -19239,9 +19239,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -19446,9 +19446,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -19660,9 +19660,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -19869,9 +19869,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -20083,9 +20083,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -20292,9 +20292,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -20506,9 +20506,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -20720,9 +20720,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -20933,9 +20933,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -21136,9 +21136,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -21345,9 +21345,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -21558,9 +21558,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -21776,9 +21776,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -23230,9 +23230,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -23622,9 +23622,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -24175,9 +24175,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -25604,9 +25604,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -28268,9 +28268,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -28994,9 +28994,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -29188,9 +29188,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -29382,9 +29382,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -29576,9 +29576,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -29784,9 +29784,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -30145,9 +30145,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -30353,9 +30353,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -30562,9 +30562,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -30765,9 +30765,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -33325,9 +33325,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -33528,9 +33528,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -33732,9 +33732,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -33936,9 +33936,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -56430,9 +56430,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -56631,9 +56631,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -89326,9 +89326,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -89530,9 +89530,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -89734,9 +89734,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -89939,9 +89939,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -90144,9 +90144,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -90350,9 +90350,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -90556,9 +90556,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -90762,9 +90762,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -90968,9 +90968,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -91173,9 +91173,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -91378,9 +91378,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -91584,9 +91584,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -91790,9 +91790,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -91994,9 +91994,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -92198,9 +92198,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -92403,9 +92403,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -92608,9 +92608,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -92813,9 +92813,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -93018,9 +93018,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -93229,9 +93229,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -93440,9 +93440,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -93645,9 +93645,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -93850,9 +93850,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -94056,9 +94056,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -94262,9 +94262,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -94464,9 +94464,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -94666,9 +94666,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -94869,9 +94869,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -95072,9 +95072,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -95276,9 +95276,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -95480,9 +95480,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -95685,9 +95685,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -95890,9 +95890,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -96086,9 +96086,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -96282,9 +96282,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",
@@ -96479,9 +96479,9 @@
             ),
             (
                 anim: "chop",
-                clip: "Right_Hand_Sword_Slash",
-                fps: 12.0,
-                hit: Some(0.356),
+                clip: "Chop",
+                fps: 20.0,
+                hit: Some(0.0),
             ),
             (
                 anim: "mine",

@@ -81,7 +81,8 @@ CLIP_SET = ("Idle_3", "Walking", "Running", "Sneaky_Walk", "Hit_Reaction", "Dead
             "Archery_Shot", "Right_Jab_from_Guard", "mage_soell_cast_3", "Axe_Breathe_and_Look_Around", "Sword_Parry", "Sword_Parry_Backward",
             "sit_straight", "Sit_and_Drink", "Lie_Down_Hands_Spread", "fish", "Jump_with_Arms_Open")
 # A stroke mark found in the clip itself (where the right hand moves fastest, or comes lowest after its highest), for work clips that
-# are attacks too (felling with the sword's slash, mining with the hammer's swing).
+# are attacks too (mining with the hammer's swing). Felling (`chop`) is a clip of its own, made on each body's skeleton ("chop":
+# `meshclips.chop`, the two-handed chop at a trunk, its stroke at 0: the blade in the trunk).
 FAST, LOW = "fast", "low"
 
 
@@ -97,7 +98,7 @@ def clips_of(sex, sneak="Sneaky_Walk"):
         "block_shield": ("own", "Sword_Parry_Backward", 12), "block_weapon": ("own", "Sword_Parry", 12), "block_2h": ("own", "Sword_Parry", 12),
         "sneak": ("own", sneak, 12), "die": ("own", "Dead", 12),
         "jump": ("own", "Jump_with_Arms_Open", 12, None, False), "fish": ("own", "fish", 12),
-        "chop": ("own", "Right_Hand_Sword_Slash", 12, FAST), "mine": ("aim", "Heavy_Hammer_Swing", 12, LOW),
+        "chop": ("chop", "Chop", 20, 0.0), "mine": ("aim", "Heavy_Hammer_Swing", 12, LOW),
         "sit": ("own", "sit_straight", 8), "sleep": ("lie", "Lie_Down_Hands_Spread", 8),
         "read": ("kit", "Read", 8), "carry": ("kit", "Carry", 8), "walk_carry": ("kit", "Walk_carry", 12), "rest_spear": ("kit", "Rest_spear", 8),
         "walk_spear": ("kit", "Walk_spear", 12),

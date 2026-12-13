@@ -433,7 +433,8 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   1.9 m, their women 1.8, tieflings 1.7; half-elves are as tall as humans. Every outfit (the dress for women), a cloak and
   hood, hair styles, beards and headwear are made for each body and head, sized to the race's head. Each race has the humans'
   animation names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the
-  rest. Skin tones tint the painted skin through a mask (greens for half-orcs, reds for tieflings, a dragonborn's colour from
+  rest; felling a tree is a two-handed chop of their own (both hands on the haft, the axe over the right shoulder and down into
+  the trunk), made for every body by the kit, which the builds play too. Skin tones tint the painted skin through a mask (greens for half-orcs, reds for tieflings, a dragonborn's colour from
   its ancestry as before); hands close into fists round what they hold.
 - **Three builds: slim, strong and heavy:** each of the 18 bodies comes as it is (*slim*), *strong* (broad shoulders, a
   deep chest, thick arms and legs) and *heavy* (a round chest and belly, fuller hips and thighs), reshaped on the same

@@ -1161,7 +1161,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   halfling's long beard shorter.
 
   **Open.**
-  - A two-handed chop clip: felling reuses the sword's slash (the body turns with it); a chop of its own at the trunk would read better.
+  - ~~A two-handed chop clip~~: done on `feature/figure-follow-ups` (2026-12-13, `meshclips.chop`, every body). Left: the engine turns
+    the axe's blade with the forearm, so at the blow its edge faces down and forward, a chop from above into the trunk rather than
+    across it; mining keeps the hammer's swing.
   - The hood: a small crease at the back of a short neck (the dwarves'), the dragonborn's hood still the kit's (Meshy's folded at
     their nape), the plate's gorget and pauldrons may show through its cape; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).

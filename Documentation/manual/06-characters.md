@@ -255,8 +255,9 @@ colours, under the flat colours that colour features change:
   tone of the creator through a **masked** *Skin* feature (the painted skin keeps its shading; the
   painted underwear shows only where nothing is worn, as with a loincloth); a figure of the cast built
   broader or slighter has **bone scales** of the same body, so everything worn follows; the hands
-  close round what they hold (the definition's **Grip point**). Felling a tree plays the sword's
-  slash, and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
+  close round what they hold (the definition's **Grip point**). Felling a tree plays a two-handed
+  chop made for each body (both hands on the haft, the axe lifted over the right shoulder and brought down into the trunk in
+  front), and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
   the waist's height, not into the ground), each with its stroke mark. Since then the **dwarves,
   elves, half-elves, halflings and gnomes** are made the same way from their own base meshes; heights
   agree between them (a half-elf stands as tall as a human). The cloak, the robe and the dress swing

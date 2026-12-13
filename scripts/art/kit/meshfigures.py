@@ -100,6 +100,7 @@ def prepare(bid):
     body.cuff = cuff_field
     body.cut(cuff_field, body.in_zones("fore", "hand"))
     grip = body.close_hands(spec["hands"])
+    body.grip = grip
     body.sit_knees = dict(spec.get("sit_knees", {}))
     body.cloak_hem = spec.get("cloak_hem", .05)
     body.bid = bid
@@ -260,7 +261,15 @@ def clips(bid, body, out):
                 print(f"  {anim:15s} lie   {clip:30s} its last frame, lying on a mattress")
                 continue
             grounded = entry[4] if len(entry) > 4 else True
-            if where in ("own", "aim"):
+            if where == "chop":
+                # (the two-handed chop, made on this skeleton from its idle's first key: meshclips.chop)
+                idle = spec["clips"]["idle"]
+                _, ifr = own_clip(bid, body, dst, own, idle[0], idle[1], False)
+                times, fr, edge = mc.chop(body, dst, ifr[0], body.grip, spec.get("held", 1.0))
+                fr, low = mc.ground(body, dst, fr)
+                print(f"  {anim or '-':15s} {where:5s} {clip:30s} {times[-1]:5.2f}s feet were {low.min() * 100:+.1f} .. {low.max() * 100:+.1f} cm; "
+                      f"the blade at the blow {edge[0] * 100:+.0f} {edge[1] * 100:.0f} {edge[2] * 100:.0f} cm (left, up, forward)")
+            elif where in ("own", "aim"):
                 times, fr = own_clip(bid, body, dst, own, where, clip, grounded, anim)
             else:
                 times, fr = mc.retarget(kit_src, kit_clips[clip], dst)

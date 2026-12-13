@@ -200,7 +200,7 @@ Round buildings, better heads and more builds for the kit's figures (the user's 
 0.40.0 and start 0.41.0 right away"): 0.40.0's work stays on `develop`, 0.41.0 is built on top of it there, and
 0.41.0 is the release of 0.39.0, 0.40.0 and 0.41.0 together; the CHANGELOG's *Unreleased* carries all three until
 then. What is still open in the one unticked item below (*Body types*: the three builds are built; a class's
-suggested build and the workshop's presets remain) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
+suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop's presets remain) is done within 0.41.0, before its release; *The weak spots that remain* is ticked.
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -1286,6 +1286,10 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   use with inner doors, doorways and curtains (the dock tavern divided), 28 floor plans in the starter library with two cellars,
   cellars closed by walls, the round room's far wall, a sleeper or sitter reached from beside the furniture, wall stubs going low.
   **Not ticked** because the *Verify* list at the end is not run in full (see the last *Status*).
+  **2026-12-13:** what that left is done on `feature/finish-041`: the editor's collision view, `get_map` and the schedule check know a
+  thin wall as a cut edge; lamps on every seen floor and lamps lit by the clock count for the windows; the wall lantern and the
+  candle ledge can be put out; every floor plan and example interior is walked by a test (`walkable_interiors`); the editor's 206
+  tests and the 77 play tests pass on lavapipe. Ticked by the user after their look.
 
   **Decided (the user, 2026-12-08).** "Interiors mostly have two walls nowadays, We should
   draw them complete with 4 walls (not obscuring the characters) and look into interior

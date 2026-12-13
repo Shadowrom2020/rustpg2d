@@ -16,7 +16,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the
   save game (`WorldState::lit_inside`); `status` says it as `lit_windows=GLOWING/ALL,out:MAP`. Scenery with a light
   can't be put out, so the example's houses have their wall torches placed as props now (below) and every house
-  can go dark.
+  can go dark. A house's windows glow while a light burns on any of its floors the hero has seen (its upper floors
+  and cellar: the insides the stairs of its door's map lead to; `WorldState::inside_ways`), and lamps whose state
+  follows the clock light them outside at their hours at once (`WorldState::lit_hours`), not only as the hero left them.
 - **Lights a player can put out and light again (starter library and example content):** the *Candle Stand*, *Wall Torch*,
   *Candles on a table*, *Three candles on a table*, *Fireplace* and *Brazier* take E or a click (an *Interact* event
   toggling their *lit* and *out* states); at the *Kitchen Hearth*, *Bread Oven* and *Forge* E asks to use the fire, put it
@@ -25,6 +27,21 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   chapel's table candles) of the example's interiors, and of the library's `plan_*` floor plans, is a placed prop now (the same
   spot and facing, *Make interactive*), so every house the hero can enter can be put in the dark and its windows follow.
   Lit, the rooms look as before. German texts added.
+- **The wall lantern and the candle ledge can be put out too (starter library and example content):** like the other lamps
+  they have a *lit* and an *out* state and an *Interact* event, E or a click (right-click walks to the tile in front of
+  them first) puts them out and lights them again; out, the lantern's panes are dark and the ledge's candles have no flames,
+  and nothing glows or lights. Their out models (`wall_lantern_out_3d`, `candle_ledge_out_3d`) are made from the lit ones
+  by `scripts/art/props/lamps_out.py`. A house with one of them inside can go dark outside like the others. (No interior of
+  the example holds either of them: the only wall lantern of the example is the mine's scenery; the floor plans use the
+  ledge as scenery in dungeon structures.)
+- **Floor plans and interiors a walker can get through (content):** every floor tile of the starter library's 28 floor
+  plans (`plan_*`, cellars included) and of the example's 21 interior maps was checked with the game's own walking model (a
+  new test, `walkable_interiors`: collision, solid props, thin walls' cut edges, `path::reachable` from the doors, stairs and
+  spawns). 13 plans and 13 maps had corners, nooks or strips no walker could get to, mostly a candle stand, chair or barrel
+  in the one-tile way: they stand in the corner itself or a tile aside now (the same in the library and the example, uids
+  kept); in the bakery (and `plan_bakery`) a thin wall piece of the store room is gone and the dough table stands against
+  the south wall, in the tavern's upstairs and `plan_inn_rooms` a wall piece beside the bed is gone, the finn cottage's fish rack
+  is half a tile along, in `plan_apothecary_b` a wall piece is gone and the potion shelf a tile along.
 - **`plan_apothecary_b`:** the workroom's herb rack stands against the north wall, so the strip of floor behind the
   rack and the alchemy table is no longer closed off (the hero could neither get in nor out).
 - **Cellar stairs can be clicked:** the stairs of the tavern's and the farmhouse's cellars (and the ways back up) take a click
@@ -1048,6 +1065,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **Thin walls in the editor as in the game:** with *Blocked tiles* on, a thin wall or fence along a tile's side is a
+  thick orange line on that side, and its tile counts as walked; the agents' `get_map` no longer marks such a tile `#`
+  and lists the cut edges after the collision grid (`cut edges …: row 5: S 2-6; E 4`); the schedule check walks round
+  thin walls as the game does (the route search's own steps, `path::reachable`), so a stop beside an inner wall is
+  no longer "on a blocked tile" and one behind a wall without a door is still found. Free tiles the editor picks
+  (*Try it*'s spot, a new spawn, the stair's arrival) may now lie beside a thin wall. Engine and editor.
 - **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
   (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
   *Always bright* ones.

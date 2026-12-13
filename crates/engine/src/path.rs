@@ -149,15 +149,12 @@ pub fn find_path_cut(
         if expanded > max_nodes {
             return Search::OutOfBudget;
         }
-        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+        for (dx, dy) in STEPS {
             let next = (cur.0 + dx, cur.1 + dy);
-            if blocked(next.0, next.1) || cut(cur, next) {
+            if !may_step(cur, next, &blocked, &cut) {
                 continue;
             }
             let diagonal = dx != 0 && dy != 0;
-            if diagonal && (blocked(cur.0 + dx, cur.1) || blocked(cur.0, cur.1 + dy)) {
-                continue;
-            }
             let ng = g + if diagonal { DIAGONAL } else { STRAIGHT };
             if cost.get(&next).is_none_or(|&c| ng < c) {
                 cost.insert(next, ng);
@@ -167,6 +164,45 @@ pub fn find_path_cut(
         }
     }
     Search::NoRoute
+}
+
+/// The eight steps from a tile: the four straight ones first.
+const STEPS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
+
+/// Whether a step from `cur` to its neighbour `next` may be taken: `next` free, no edge cut
+/// between them, and a diagonal step only with both straight tiles beside it free (no wall's corner
+/// clipped). The one rule of [`find_path_cut`] and [`reachable`].
+fn may_step(cur: TilePos, next: TilePos, blocked: impl Fn(i32, i32) -> bool, cut: impl Fn(TilePos, TilePos) -> bool) -> bool {
+    let (dx, dy) = (next.0 - cur.0, next.1 - cur.1);
+    !(blocked(next.0, next.1) || cut(cur, next) || (dx != 0 && dy != 0 && (blocked(cur.0 + dx, cur.1) || blocked(cur.0, cur.1 + dy))))
+}
+
+/// The tiles of a grid `w` x `h` reached on foot from `starts`, by the steps a route search takes
+/// ([`find_path_cut`]: `blocked` tiles, `cut` edges, no corner clipped), one entry a tile row by
+/// row (the editor's checks ask what the game's routes reach without searching tile by tile). A
+/// start on a blocked tile reaches nothing from there.
+pub fn reachable(w: u32, h: u32, starts: &[TilePos], blocked: impl Fn(i32, i32) -> bool, cut: impl Fn(TilePos, TilePos) -> bool) -> Vec<bool> {
+    let inside = |t: TilePos| t.0 >= 0 && t.1 >= 0 && (t.0 as u32) < w && (t.1 as u32) < h;
+    let blocked = |x: i32, y: i32| !inside((x, y)) || blocked(x, y);
+    let index = |t: TilePos| (t.1 as u32 * w + t.0 as u32) as usize;
+    let mut seen = vec![false; (w as usize) * (h as usize)];
+    let mut queue = std::collections::VecDeque::new();
+    for &t in starts.iter().filter(|&&t| !blocked(t.0, t.1)) {
+        if !seen[index(t)] {
+            seen[index(t)] = true;
+            queue.push_back(t);
+        }
+    }
+    while let Some(cur) = queue.pop_front() {
+        for (dx, dy) in STEPS {
+            let next = (cur.0 + dx, cur.1 + dy);
+            if may_step(cur, next, blocked, &cut) && !seen[index(next)] {
+                seen[index(next)] = true;
+                queue.push_back(next);
+            }
+        }
+    }
+    seen
 }
 
 #[cfg(test)]
@@ -241,6 +277,14 @@ mod tests {
         // Closed all along: no way.
         let shut = |a: TilePos, b: TilePos| a.1 != b.1;
         assert_eq!(find_path_cut((0, 1), (0, 0), |p| p == (0, 0), &open, shut, 1000), Search::NoRoute);
+        // What is reached agrees: everything round the wall's end, nothing across a cut all along,
+        // and no corner clipped past a blocked tile.
+        assert!(reachable(4, 3, &[(0, 1)], &open, cut).iter().all(|&r| r));
+        let below = reachable(4, 3, &[(0, 1)], &open, shut);
+        assert_eq!(below.iter().filter(|&&r| r).count(), 4, "row 1 alone: {below:?}");
+        let corner = grid(&[".#", "#."]);
+        assert_eq!(reachable(2, 2, &[(0, 0)], &corner, |_, _| false), vec![true, false, false, false]);
+        assert!(reachable(2, 2, &[(1, 0)], &corner, |_, _| false).iter().all(|&r| !r), "a start on a blocked tile");
     }
 
     #[test]

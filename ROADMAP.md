@@ -1697,6 +1697,13 @@ short plan (CLAUDE.md, *Content first*).
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
 
+  **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
+  - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
+    map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
+    hatches, cargo, a cabin door, the sea round it), then built as content.
+  - *A class suggests a build* (moved here from 0.40.0's *Body types* by the user, 2026-12-13): a fighter or a paladin starts the
+    creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
+
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
   where, the number or the picture, who found it and when.

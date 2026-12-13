@@ -353,7 +353,10 @@ and from solid scenery, objects and characters (by their hitboxes). The **Collis
 overrides it per tile: the **left button** paints *force solid*, the **right button** *force
 walkable* (a gap in a wall of scenery, a bridge over painted water), **Shift** goes back to the
 ground's own rule. *Blocked tiles* in the map's bar shows it all over the map (red: blocked,
-yellow: low, green: opened by hand).
+yellow: low, green: opened by hand). A thin wall or fence along a tile's side shows as a thick orange
+line on that side (since 0.41): as in the game, its tile is walked and only the step across the line
+is blocked; the agents' `get_map` lists these edges and the schedule check walks round them the same
+way ([AI agents](13-ai-agents.md)).
 
 ### Low and high obstacles
 

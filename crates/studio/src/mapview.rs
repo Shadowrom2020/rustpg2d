@@ -897,7 +897,7 @@ impl MapView {
         .on_hover_text("What of the map is drawn; what is hidden can't be picked either");
         const GRID: &str = "The tiles' lines (G)";
         const ZONES: &str = "Zones and their names";
-        const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand";
+        const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand; a thick orange line on a tile's side = a thin wall (the tile is walked, the step across it isn't)";
         const LIGHT: &str = "The map's darkness and lights at the hour beside it, and the states props show then";
         const WEATHER: &str = "The map's weather";
         let opts = &mut self.opts;
@@ -3356,6 +3356,22 @@ impl MapView {
                 if r.overlaps(&view) {
                     let c = if prop.low { Color::new(1.0, 0.85, 0.1, 0.9) } else { Color::new(1.0, 0.2, 0.2, 0.9) };
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, c);
+                }
+            }
+            // The edges thin walls cut (0.41): their tiles are walked, the step across the side
+            // isn't (as the game plans routes: `decor::thin_wall_edges`): a line on that side.
+            let edges = rustpg_engine::decor::thin_wall_edges(map, scene.db, &[]);
+            let edge = Color::new(1.0, 0.3, 0.05, 1.0);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let e = edges[(y * map.width + x) as usize];
+                    let (fx, fy) = (x as f32 * ts, y as f32 * ts);
+                    if e & rustpg_engine::decor::EDGE_S != 0 {
+                        draw_line(fx, fy + ts, fx + ts, fy + ts, 6.0 * px, edge);
+                    }
+                    if e & rustpg_engine::decor::EDGE_E != 0 {
+                        draw_line(fx + ts, fy, fx + ts, fy + ts, 6.0 * px, edge);
+                    }
                 }
             }
         }

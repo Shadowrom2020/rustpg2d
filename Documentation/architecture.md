@@ -2737,9 +2737,10 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - Interiors (0.41) left open: a thin wall cuts the edge it stands on, not its tile, for the walks that plan by A*
   (the hero's clicks, characters' schedules, companions, routes: `decor::mark_thin_edges`, `Occupancy::step_cut`,
   `path::find_path_cut`), but fights still close a thin wall's tile when a room lies across (`turns::terrain_closed`
-  with `Occupancy::thin`: a fight's moves go tile by tile without edges), a closed door still takes its tile, and the
-  editor's collision view, `get_map` and the schedule check still go by `mark_solid_tiles` (a thin wall's tile
-  shown blocked); a door the hero opened on a click's route stays
+  with `Occupancy::thin`: a fight's moves go tile by tile without edges) and a closed door still takes its tile (the
+  editor agrees with the game since 2026-12-13: `decor::mark_solid_tiles` leaves a thin wall's tile and
+  `decor::walk_grids` gives the edges, which the collision view draws as lines on the tiles' sides, `get_map` lists as
+  `cut edges` and the schedule check walks round with `path::reachable`, the A* search's own steps); a door the hero opened on a click's route stays
   open, as one opened with E does (`Game::hero_open_door`: only the doors characters open close by themselves,
   `update_npc_doors`; the player's are the player's to close). A curtain opens only for feet in its opening since 2026-12-11 (`Game::opening_entered`). A prop is found under the pointer by its
   rectangle cut by its footprint's near edges (`mouse::upright_holds`) and, with its model loaded, by its box's

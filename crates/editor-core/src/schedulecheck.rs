@@ -6,7 +6,7 @@
 //! plain work at the air). Problems shows the lines (`Workspace::refresh_problems`); a test of the
 //! example's content fails on any (`crates/editor-core/tests/content.rs`).
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use rustpg_engine::defs::Database;
 use rustpg_engine::entity::{Activity, ActivityKind, EntityInstance, EntityKind, Facing};
@@ -25,11 +25,19 @@ pub struct ScheduleIssue {
 }
 
 /// A map's tiles for walking as route planning counts them when nothing moves: the collision layer
-/// and the painted ground, solid decorations, solid placed props (not doors: characters open them).
-pub(crate) fn walkable(map: &Map, db: &Database) -> Vec<bool> {
+/// and the painted ground, solid decorations, solid placed props (not doors: characters open them);
+/// and the edges thin walls cut (0.41: a thin wall's tile is walked, the step across its side isn't,
+/// `rustpg_engine::decor::walk_grids`).
+pub(crate) struct Walk {
+    pub tiles: Vec<bool>,
+    pub edges: Vec<u8>,
+}
+
+/// The [`Walk`] of `map`.
+pub(crate) fn walk_of(map: &Map, db: &Database) -> Walk {
     let ts = rustpg_engine::project::TILE_SIZE as f32;
     let mut solid = rustpg_engine::ground::TileGrids::of(map, &db.materials).solid;
-    rustpg_engine::decor::mark_solid_tiles(map, db, &mut solid);
+    let edges = rustpg_engine::decor::walk_grids(map, db, &mut solid);
     for e in map.entities.iter().filter(|e| e.kind == EntityKind::Prop && e.active) {
         let Some(d) = db.prop(&e.def).filter(|d| d.solid && !d.door && !d.flat) else { continue };
         let [w, h] = d.hitbox_facing(e.facing);
@@ -41,39 +49,30 @@ pub(crate) fn walkable(map: &Map, db: &Database) -> Vec<bool> {
             }
         }
     }
-    solid.into_iter().map(|s| !s).collect()
+    Walk { tiles: solid.into_iter().map(|s| !s).collect(), edges }
 }
 
-/// The tiles reached on foot from `from` (eight ways, no corner cut).
-fn reached(map: &Map, walk: &[bool], from: &[(i32, i32)]) -> Vec<bool> {
-    let (w, h) = (map.width as i32, map.height as i32);
-    let at = |x: i32, y: i32| (x >= 0 && y >= 0 && x < w && y < h).then(|| (y * w + x) as usize);
-    let mut seen = vec![false; walk.len()];
-    let mut queue = VecDeque::new();
+/// The tiles of `map` that can be stood on ([`walk_of`]).
+pub(crate) fn walkable(map: &Map, db: &Database) -> Vec<bool> {
+    walk_of(map, db).tiles
+}
+
+/// The tiles reached on foot from `from`, by the steps the game's routes take
+/// (`rustpg_engine::path::reachable`: eight ways, no corner cut, not across a thin wall).
+fn reached(map: &Map, walk: &Walk, from: &[(i32, i32)]) -> Vec<bool> {
+    let (w, h) = (map.width, map.height);
+    let free = |x: i32, y: i32| map.in_bounds(x, y) && walk.tiles[(y as u32 * w + x as u32) as usize];
+    let cut = |a: (i32, i32), b: (i32, i32)| rustpg_engine::decor::step_cut(&walk.edges, w, a, b);
+    let mut starts = Vec::new();
     for &(x, y) in from {
         // (A start on a blocked tile, a character standing in a doorway: from its free neighbours.)
-        let starts: &[(i32, i32)] = if at(x, y).is_some_and(|i| walk[i]) { &[(0, 0)] } else { &[(1, 0), (-1, 0), (0, 1), (0, -1)] };
-        for (dx, dy) in starts {
-            if let Some(i) = at(x + dx, y + dy).filter(|&i| walk[i] && !seen[i]) {
-                seen[i] = true;
-                queue.push_back((x + dx, y + dy));
-            }
+        if free(x, y) {
+            starts.push((x, y));
+        } else {
+            starts.extend([(1, 0), (-1, 0), (0, 1), (0, -1)].into_iter().map(|(dx, dy)| (x + dx, y + dy)).filter(|&t| !cut((x, y), t)));
         }
     }
-    while let Some((x, y)) = queue.pop_front() {
-        for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
-            let Some(i) = at(x + dx, y + dy) else { continue };
-            if seen[i] || !walk[i] {
-                continue;
-            }
-            if dx != 0 && dy != 0 && !(at(x + dx, y).is_some_and(|j| walk[j]) && at(x, y + dy).is_some_and(|j| walk[j])) {
-                continue;
-            }
-            seen[i] = true;
-            queue.push_back((x + dx, y + dy));
-        }
-    }
-    seen
+    rustpg_engine::path::reachable(w, h, &starts, |x, y| !free(x, y), cut)
 }
 
 /// The prop named `name` on `map`.
@@ -83,12 +82,12 @@ fn prop_named<'m>(map: &'m Map, name: &str) -> Option<&'m EntityInstance> {
 
 /// Whether something stands on tile `t` of `map` to work at: a placed prop or a decoration whose
 /// feet or hitbox are there, or a blocked tile (a wall, a solid thing).
-fn something_at(map: &Map, db: &Database, walk: &[bool], t: (i32, i32)) -> bool {
+fn something_at(map: &Map, db: &Database, walk: &Walk, t: (i32, i32)) -> bool {
     let ts = rustpg_engine::project::TILE_SIZE as f32;
     if !map.in_bounds(t.0, t.1) {
         return false;
     }
-    if !walk[(t.1 as u32 * map.width + t.0 as u32) as usize] {
+    if !walk.tiles[(t.1 as u32 * map.width + t.0 as u32) as usize] {
         return true;
     }
     let tile = Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts);
@@ -116,9 +115,9 @@ pub fn check(db: &Database, maps: &BTreeMap<String, Map>) -> Vec<ScheduleIssue> 
     let ts = rustpg_engine::project::TILE_SIZE as f32;
     let mut out = Vec::new();
     // (Each map's walkable tiles and what is reached from a start, worked out once.)
-    let mut walks: BTreeMap<&str, Vec<bool>> = BTreeMap::new();
+    let mut walks: BTreeMap<&str, Walk> = BTreeMap::new();
     for (name, m) in maps {
-        walks.insert(name, walkable(m, db));
+        walks.insert(name, walk_of(m, db));
     }
     for (home, m) in maps {
         for e in m.entities.iter().filter(|e| e.kind == EntityKind::Character) {
@@ -147,7 +146,7 @@ pub fn check(db: &Database, maps: &BTreeMap<String, Map>) -> Vec<ScheduleIssue> 
                 // Furniture and going indoors end a step short (the furniture's foot, a doorway).
                 let near_ok = (s.inside || !s.prop.is_empty()) && [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)].iter().any(|(dx, dy)| ok(s.x + dx, s.y + dy));
                 if !ok(s.x, s.y) && !near_ok {
-                    let why = if idx(s.x, s.y).is_some_and(|i| !walk[i]) { "stands on a blocked tile" } else { "can't be walked to" };
+                    let why = if idx(s.x, s.y).is_some_and(|i| !walk.tiles[i]) { "stands on a blocked tile" } else { "can't be walked to" };
                     let from = if map_name == home.as_str() { "from where it is placed".to_string() } else { format!("from the doors of map {map_name}") };
                     say(true, format!("{at} ({},{}{}) {why} {from}", s.x, s.y, if s.map.is_empty() { String::new() } else { format!(" on {}", s.map) }));
                 }
@@ -168,7 +167,7 @@ pub fn check(db: &Database, maps: &BTreeMap<String, Map>) -> Vec<ScheduleIssue> 
 }
 
 /// What is wrong with activity `a` done at tile `t` facing `facing` on `map`.
-fn activity_issues(db: &Database, map: &Map, walk: &[bool], a: &Activity, (t, facing): ((i32, i32), Facing), at: &str, say: &mut impl FnMut(bool, String)) {
+fn activity_issues(db: &Database, map: &Map, walk: &Walk, a: &Activity, (t, facing): ((i32, i32), Facing), at: &str, say: &mut impl FnMut(bool, String)) {
     if !a.at.is_empty() {
         match prop_named(map, &a.at) {
             None => say(true, format!("{at}: {} works at \"{}\", which map {} doesn't have", a.kind.id(), a.at, map.name)),
@@ -231,5 +230,38 @@ mod tests {
         assert!(says("off map town"), "{found:#?}");
         // Working at nothing is a warning; the rest are errors.
         assert_eq!(found.iter().filter(|(e, _)| !e).count(), 1);
+    }
+
+    /// A thin wall (0.41) cuts the edge it stands on, as in the game: the tile it stands in is
+    /// walked (a stop there is no stop on a blocked tile), a room it closes all round can't be
+    /// walked into, and one with a doorway in it can.
+    #[test]
+    fn a_thin_wall_cuts_its_edge_not_its_tile() {
+        use rustpg_engine::decor::{Decor, DecorLayer};
+        let mut db = Database::default();
+        db.props.push(rustpg_engine::defs::PropDef { id: "wall".into(), solid: true, hitbox: [32.0, 8.0], block: 48.0, ..Default::default() });
+        db.reindex();
+        let mut m = Map::new("house", 10, 8);
+        m.decor_defs.push("wall".into());
+        // A wall along the foot of row 3, x 0 to 9, with a doorway at x 7 when `door`.
+        let walls = |m: &mut Map, door: bool| {
+            m.decor.clear();
+            for x in (0..10).filter(|&x| !(door && x == 7)) {
+                m.decor.push(Decor { def: 0, x: x * 32 + 16, y: 4 * 32, flip: false, state: 0, layer: DecorLayer::Sorted });
+            }
+        };
+        walls(&mut m, false);
+        let mut maid = EntityInstance::new(1, EntityKind::Character, "maid", 2.0 * 32.0 + 16.0, 6.0 * 32.0 + 30.0);
+        maid.schedule = vec![ScheduleStop::new(8.0, 2, 3), ScheduleStop::new(9.0, 2, 4), ScheduleStop::new(10.0, 2, 1)];
+        m.entities.push(maid);
+        let walk = walk_of(&m, &db);
+        assert!(walk.tiles[3 * 10 + 2] && walk.tiles[4 * 10 + 2], "the wall's tile and the one below are walked");
+        let found = |m: &Map| check(&db, &BTreeMap::from([("house".to_string(), m.clone())])).into_iter().map(|i| i.text).collect::<Vec<_>>();
+        let shut = found(&m);
+        assert_eq!(shut.len(), 2, "{shut:#?}");
+        assert!(shut.iter().all(|t| t.contains("can't be walked to") && !t.contains("blocked")), "{shut:#?}");
+        assert!(!shut.iter().any(|t| t.contains("(2,4)")), "{shut:#?}");
+        walls(&mut m, true);
+        assert_eq!(found(&m), Vec::<String>::new(), "through the doorway");
     }
 }

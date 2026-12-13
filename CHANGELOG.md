@@ -1048,6 +1048,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **Thin walls in the editor as in the game:** with *Blocked tiles* on, a thin wall or fence along a tile's side is a
+  thick orange line on that side, and its tile counts as walked; the agents' `get_map` no longer marks such a tile `#`
+  and lists the cut edges after the collision grid (`cut edges …: row 5: S 2-6; E 4`); the schedule check walks round
+  thin walls as the game does (the route search's own steps, `path::reachable`), so a stop beside an inner wall is
+  no longer "on a blocked tile" and one behind a wall without a door is still found. Free tiles the editor picks
+  (*Try it*'s spot, a new spawn, the stair's arrival) may now lie beside a thin wall. Engine and editor.
 - **A map's light shows only the fields its mode uses:** *Night colour* is hidden for *Indoors* and *Dark* maps
   (the one is lit by its windows and lamps, the other is always black), *Darkness* and *Night colour* for
   *Always bright* ones.

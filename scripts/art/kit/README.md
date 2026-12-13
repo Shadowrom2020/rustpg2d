@@ -335,7 +335,11 @@ same skeleton, so every clip fits it unchanged and the joints stay where they ar
   other clip (swings, sleeping, the kit's) is the body's.
 - **What is fitted again per build:** the outfits, the cloak, the tail (`meshfigures.build_one`, as for a body), the Meshy plate
   (`meshyarmour.widen` first: the cuirass widened about the torso's middle line to the build's chest and belly, the pauldrons about the
-  shoulder joint, the arm and leg plates about their bones, by `bodies.BUILD_PLATE`; then the usual fit), and the head pieces that reach
+  shoulder joint, the arm and leg plates about their bones, by `bodies.BUILD_PLATE`; then the usual fit; the dwarves' and half-orcs'
+  builds, `bodies.PLATE_FOLLOWS`, are not widened but follow the body: fitted on the sturdy body, then each plate point moved as the body
+  under it moved into the build, `meshyarmour.follow`, and given the build's own forms, `shape_torso`, by `bodies.BUILD_PLATE_FOLLOW`: the
+  strong build's breastplate deeper, its back broader and its pauldrons larger and further out, the heavy build's breastplate, back and
+  faulds round over the belly; widened, their three builds looked alike in plate), and the head pieces that reach
   the shoulders or the chest (`bodies.BUILD_HEAD`: long and shoulder-length hair, the ponytail, the long beard, the hood:
   `meshyhair.py` and `headpieces.py` fit them on the build). What sits on the head alone (short hair, short beards, buns, hats, the
   helmet) is the body's piece: `piece_defs` adds the builds to its `fits`, so it is shared, not copied.
@@ -458,7 +462,10 @@ bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only 
   further than its own clearance over the clothes. Under, not over: a cape over the cloak stood off the shoulders as far as the cloak
   does (3 to 8 cm) when worn alone; under it the cowl comes out of the cloak's collar and closes the nape. Cut round horns
   (`headpieces.HORN_ROOM`), its normals turned outward. Weights: the head bone above the jaw, the cloak's yoke's own below. The
-  plate's gorget and pauldrons may show through the cape.
+  plate's gorget and pauldrons may show through the cape. A race may fit it otherwise (`HOOD_RACE`; the dwarves: the head's placement
+  eased in from higher up, `blend`, where the cowl's back folded into the cape at the short nape and showed a dark crease; the cape also
+  pushed out of the plate, by at most `plate`, so it stands no further off the clothes when worn without it; and drawn in deeper under the
+  cloak, `under_gap`).
 - **A crest** (`crest`: the mohawk) is not mended as hair (the hanging hair's steps spread its back end into a flap): its back part
   from `CREST_FROM` of its length on is carried along the head's middle line to the nape (`crest_to_nape`: its angle round the
   head's middle stretched to end `CREST_END` past the hair's root line, each point keeping its height over the scalp and its
@@ -524,8 +531,11 @@ longer legs and smaller head make it look a little taller beside one.
   its idle's first key, the clip's keys posed by two-bone reaches: the right hand where the engine holds the axe's grip
   (`meshclips.held_at`, the definition's grip; the woodcutter's axe as `item_woodcutter_axe` is drawn, scaled by `held`) on an arc from
   the blow, the blade in the trunk about 1.1 to 1.4 m in front at 0.4 of the height (`CHOP_BLOW`, `CHOP_BLOW_WAY`), up over the right
-  shoulder (`CHOP_TOP`, `CHOP_TOP_WAY`) and down, the body bowing and turning with it; the left hand on the haft `CHOP_HANDS` of the
-  axe's length above it, its thumb along the haft; a build plays its body's; the stroke mark at 0; mining the hammer's swing aimed at
+  shoulder (`CHOP_TOP`, `CHOP_TOP_WAY`) and down on an arc bulging a little out to the right (`CHOP_ARC`), the body bowing and turning
+  with it; the left hand on the haft `CHOP_HANDS` of the axe's length below it, near the haft's end (above it the left arm couldn't reach
+  the haft through the swing and the hand hung beside it, seen from behind), its thumb along the haft; the right elbow out to the side at
+  the blow (`CHOP_POLE`), so the forearm, which the engine turns the blade with, brings the edge in a little from the side; a build plays
+  its body's; the stroke mark at 0; mining the hammer's swing aimed at
   a rock face in front: `aim` in
   `bodies.py`, `meshclips.aim_at_face` turns the upper body back through the blow until the hand is at half the height, the clip
   `Aimed_Heavy_Hammer_Swing`; the stance with a weapon drawn is

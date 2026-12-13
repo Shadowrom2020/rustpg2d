@@ -1287,8 +1287,8 @@
   "models/dwarf_f_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "83e341ea53f664d467e55d531d4cdae247a22998c67ba1bd4f68ba5f011cce69",
-   "stored": "116bbc6eba1e97fa25f0ae00bd2b305f19028799ec3d884d5fdb7de7608807a6",
+   "sha256": "88170a9f8185e21c4045316b8b3355b5a3dcd4a59548a2dfcc66e12f19216af8",
+   "stored": "92547a846a18f3b9cfd9517ab32df10a80e72d8a097d5576533cb45f903cafdf",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -1759,8 +1759,8 @@
   "models/dwarf_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "ecc8e18b4baced56be6218dc64c17ba2f2531fb02eaa47301c433fe4c948d81e",
-   "stored": "db0e67d7b3a67d706eea190a49e8d162587ce8994236746dfcf56b244acb5be6",
+   "sha256": "13888e48de63f68a4e36b7f55862949963b59e389805402d32062347ba55c74a",
+   "stored": "b28a9faf92d40fcce962ff8faf17a336f82ad6b3f4ad801f6e6ec9ab215f13a0",
    "triangles": 6000,
    "vertices": 3692
   },
@@ -15365,5 +15365,5 @@
   "base/tiefling_female.glb",
   "base/tiefling_male.glb"
  ],
- "sources": "596e9e7e9f583bec69e54d688a4d279c7ff8f85744c040135d6b21d8a24bd3f5"
+ "sources": "61ae4b5a0ec8aa6510860404f61d3e9f8997eda8ed8a614a02884701ddaf5aa4"
 }

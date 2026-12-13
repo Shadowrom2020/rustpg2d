@@ -1644,6 +1644,12 @@ CAPE_EASE = .5            # the cape's push eased in from the jaw over this shar
 CAPE_UNDER = True         # the cape under the cloak (inside its collar), not over it: over, it stood off the shoulders as far as the cloak does (3 to 8 cm) when worn alone
 CAPE_ON = ("clothes",)    # what the bust's shoulders are registered on: the cape lies on the clothes as it lay on the bust
 CAPE_CLEARS = ("clothes", "leather_armor")  # and what the cape is pushed out of (the plate's gorget and pauldrons may show through)
+# Per race, where the hood's fit differs (dwarves: a short, thick neck under broad plate): `blend` instead of HOOD_BLEND (the head's
+# placement eased into the shoulders' from higher up: the cowl's back folded into the cape at a short nape and showed a dark crease),
+# `plate` (parts of the height) how far the cape is also pushed out of the plate (`FITTED`: its gorget and pauldrons came through it; at
+# most this much, so the cape worn without the plate stands off the clothes no further), `under_gap` instead of CAPE_GAP under the cloak
+# (drawn in deeper under its inside: the cape's folds showed through the cloak's back).
+HOOD_RACE = {"dwarf": dict(blend=.8, plate=.04, under_gap=.012)}
 SMOOTH_PUSH = 8           # smoothing rounds of the cape's push over the directions
 STAGES = None             # (a dict: `fit_hood` keeps its stages there, for pictures while tuning)
 RAD = (96, 48)            # directions round the shoulders' middle the cape's push is binned by: azimuth, elevation
@@ -1816,7 +1822,8 @@ def fit_hood(o, work, name, out=None, under=None):
     facts["neck_at"] = round(float((m.neck * s_s[1] + t_s[1] - c0[1]) / Hs), 4)
     # (eased from the head's placement at the jaw to the shoulders' at the neck's foot, by the bust's own heights: a smooth bend, no tear)
     y_jaw = m.chin[1] if m.chin is not None else m.neck + .05 * m.H
-    y_jaw = y_jaw + HOOD_BLEND * ((m.ear[1][1] + m.ear[-1][1]) / 2 - y_jaw)
+    race = HOOD_RACE.get(o.spec["race"], {})
+    y_jaw = y_jaw + race.get("blend", HOOD_BLEND) * ((m.ear[1][1] + m.ear[-1][1]) / 2 - y_jaw)
     w = np.clip((y_jaw - P[:, 1]) / max(y_jaw - m.neck, 1e-6), 0, 1)
     w = w * w * (3 - 2 * w)
     Q = Qh * (1 - w[:, None]) + Qs * w[:, None]
@@ -1846,6 +1853,13 @@ def fit_hood(o, work, name, out=None, under=None):
     capew = np.clip((jaw_y - Q[:, 1]) / max(CAPE_EASE * (jaw_y - c0[1]), 1e-6), 0, 1)
     rin, rq = depth_at(R_o, Q, cc)
     need = np.clip(rin + CAPE_GAP * Hs - rq, 0, .05 * Hs) * (capew > 0)
+    if race.get("plate"):
+        # (out of the plate too, by at most `plate`: its gorget and pauldrons stand out further than the clothes the cape lies on)
+        R_p = depth_map(np.vstack([G.dressed_points(body, o.female, st) for st in G.FITTED]), cc, near=False)
+        rp, rq = depth_at(R_p, Q, cc)
+        need = np.maximum(need, np.minimum(np.clip(rp + CAPE_GAP * Hs - rq, 0, None), np.clip(rin + CAPE_GAP * Hs - rq, 0, None) + race["plate"] * Hs)
+                          * (capew > 0))
+        R_o = depth_map(np.vstack(obst + [G.dressed_points(body, o.female, st) for st in G.FITTED]), cc, near=False)
     push = bin_max(Q, need, cc) * capew
     dirs = mb.unit(Q - cc)
     Q = Q + dirs * push[:, None]
@@ -1854,7 +1868,7 @@ def fit_hood(o, work, name, out=None, under=None):
         # (inside the cloak's collar: what stands out beyond the cloak's inside drawn in, a direction at a time)
         R_c = depth_map(sheet, cc, near=True)
         rc, rq = depth_at(R_c, Q, cc)
-        over_ = np.clip(rq - (rc - CAPE_GAP * Hs), 0, .05 * Hs) * (capew > 0)
+        over_ = np.clip(rq - (rc - race.get("under_gap", CAPE_GAP) * Hs), 0, .05 * Hs) * (capew > 0)
         # (but no point into the clothes: each drawn in at most to its own clearance over them; where the cloak lies closer than that,
         # the cloak goes through the cape)
         rin, rq = depth_at(R_o, Q, cc)

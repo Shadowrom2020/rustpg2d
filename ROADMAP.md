@@ -1190,6 +1190,11 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     opened round it (`mouth_open`): on every head allowed a beard the moustache's lower edge sits within 5 mm of the upper lip in the middle (a dwarf
     man strong's long beard 9 mm above it) and covers neither the mouth nor its corners (table and pictures on `target/plate-touches/page.html`); the cut edges are a little sharp
     seen close.
+  - ~~Who may wear a beard~~ (the maintainer's rule, 2026-12-13): elves of every kind none, half-elf and halfling men may, dwarves of
+    both sexes may, human, half-orc, gnome and tiefling men may, dragonborn and the other women none. Only the elves broke it: on
+    `feature/plate-touches` their beard pieces are no longer offered (`bodies.BEARDLESS`, `meshfigures.piece_defs`); the four pieces
+    (`elf_m_beard_short`, `_long`, `elf_m_strong_beard_long`, `elf_m_heavy_beard_long`, 863 KB together) stay, the drow's figure is
+    an elf's. The monsters' kit beards (`kit_beard_*`, e.g. on `skeleton_f`, the goblins and the giants) are left as they were.
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
   - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
     strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs

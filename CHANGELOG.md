@@ -480,7 +480,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   the helmet is a dome round the whole head, so the ears are under it, as under the hood); a tiefling's **horns** come through
   hair, hoods and helmets (each is cut round them: the horns are found on the mesh); a half-orc's **tusks** stay free of any
   beard and its helmet is open-faced; a dragonborn has no hair and no beards, its helmet is a cap above the eyes over the
-  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard. The meshes have no tails; the
+  snout (no nose guard) and its hood is open over the snout; dwarf women may wear a beard, elves (the high elf too) don't:
+  the creator offers them none (half-elf, halfling, human, half-orc, gnome and tiefling men and dwarves choose one or none;
+  dragonborn and the other women have none). The meshes have no tails; the
   tieflings and dragonborn got theirs back as pieces of their own (*Tails* below). The orcs (`orc`, `orc_f`, `orc_chief` and the monsters on their figures) keep their
   figures, now named *Orc*.
 - **Their clothes hang like cloth:** no muscles under a shirt; cloth stands off from chest to belt and is gathered by the

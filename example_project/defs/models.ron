@@ -42765,7 +42765,6 @@
                 "elf_heavy",
                 "elf_strong",
             ],
-            offer: true,
         )),
     ),
     (
@@ -42800,7 +42799,6 @@
                 "drow",
                 "elf",
             ],
-            offer: true,
         )),
         sway: Some((
             stiffness: 0.8,
@@ -66316,7 +66314,6 @@
             fits: [
                 "elf_strong",
             ],
-            offer: true,
         )),
         sway: Some((
             stiffness: 0.8,
@@ -67248,7 +67245,6 @@
             fits: [
                 "elf_heavy",
             ],
-            offer: true,
         )),
         sway: Some((
             stiffness: 0.8,

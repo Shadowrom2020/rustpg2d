@@ -559,7 +559,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   one) and the open-faced helmet. **New style *Shoulder length*** (`hair_shoulder_length`) for the men of every race but the
   dragonborn. The bun, the mohawk, the men's ponytail and the hood followed (next section); the hats are the kit's as before.
 - Each head registers the piece on its own ears, chin, crown and nose; a moustache sits on the head's own nose base and lip
-  line. Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate and the
+  line, and the beard leaves the mouth free: the mouth is found on each head's painted face (the dark line between the lips),
+  the moustache ends just above it and the hair below the lower lip begins under it (before, the moustache hung over the mouth
+  on the human, gnome, tiefling, half-elf and the dwarf woman's short beard, and over its corners on most heads). Hair ends at the ear's root with the ear over it, and lies against the back of every outfit (also the plate and the
   cloak). Beards stay on the face and off the throat. Halflings' and gnomes' long hair and beards are shorter for their short
   necks. A tiefling's hair is cut round its horns, and a half-orc's beard round its tusks. Hanging hair and braids sway
   (stiffness 0.8) on colliders measured for the piece. Hair is one hue under a mask, so all of the creator's hair colours take

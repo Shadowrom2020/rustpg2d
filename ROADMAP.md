@@ -1185,6 +1185,11 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     `ModelPart::hides` hides whole slots, so wearing it only over plate needs an engine addition (a piece shown instead of another
     when a given style is worn in another slot); a mock is on `target/plate-touches/page.html`; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
+  - ~~Beards over the mouth~~: mended on `feature/plate-touches` (2026-12-13): the head marks took the nose's underside for the lips on
+    the Meshy heads with flat lower faces; the mouth is now read off each head's painted face (`meshyhair.painted_mouth`) and the beard
+    opened round it (`mouth_open`): on every head allowed a beard the moustache's lower edge sits within 5 mm of the upper lip in the middle (a dwarf
+    man strong's long beard 9 mm above it) and covers neither the mouth nor its corners (table and pictures on `target/plate-touches/page.html`); the cut edges are a little sharp
+    seen close.
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
   - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
     strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs

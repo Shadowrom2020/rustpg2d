@@ -58564,6 +58564,20 @@
         stand: 64.0,
     ),
     (
+        id: "table_candles_out_3d",
+        name: "Candles on a table, out (3D)",
+        file: "models/table_candles_out_3d.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
+        id: "table_candles_three_out_3d",
+        name: "Three candles on a table, out (3D)",
+        file: "models/table_candles_three_out_3d.glb",
+        height: 32.0,
+        stand: 64.0,
+    ),
+    (
         id: "spruce_3d",
         name: "Spruce (3D)",
         file: "models/spruce_3d.glb",

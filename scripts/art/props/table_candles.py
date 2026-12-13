@@ -35,6 +35,15 @@ WAX_GLOW = 0.25
 WAX = "#efe6d0"
 
 
+def snuffed(made):
+    """The candle without its flame (the same candle put out: its wick stays)."""
+    v, *rest = made
+    for k, c in list(v.cells.items()):
+        if c == gear.FLAME:
+            del v.cells[k]
+    return (v, *rest)
+
+
 def tall():
     return gear.candle(wax=WAX, height=19)
 
@@ -47,10 +56,25 @@ def middling():
     return gear.candle(wax=WAX, height=15)
 
 
+def tall_out():
+    return snuffed(tall())
+
+
+def short_out():
+    return snuffed(short())
+
+
+def middling_out():
+    return snuffed(middling())
+
+
 # Each model: its candles (what, where in px from the origin, turned in degrees).
 MODELS = {
     "table_candles_3d": ("Candles on a table (3D)", [(tall, (-2.5, -1.0), 0), (short, (2.5, 1.5), 40)]),
     "table_candles_three_3d": ("Three candles on a table (3D)", [(tall, (-4.5, -1.0), 0), (middling, (0.5, 1.5), 30), (short, (5.0, -1.5), 70)]),
+    # The same candles put out (the prop's *out* state: no flame, nothing glows).
+    "table_candles_out_3d": ("Candles on a table, out (3D)", [(tall_out, (-2.5, -1.0), 0), (short_out, (2.5, 1.5), 40)]),
+    "table_candles_three_out_3d": ("Three candles on a table, out (3D)", [(tall_out, (-4.5, -1.0), 0), (middling_out, (0.5, 1.5), 30), (short_out, (5.0, -1.5), 70)]),
 }
 
 
@@ -83,7 +107,8 @@ def main():
         mesh = lightgear.Light.join(parts)
         path = os.path.join(out, f"{mid}.glb")
         st = mesh.export(path)
-        glow(path)
+        if "_out_" not in mid:
+            glow(path)
         defs.append(dict(id=mid, name=name, file=f"models/{mid}.glb", height=wares.STAND / wares.PX, stand=float(wares.STAND)))
         print(f"{path}: {st['vertices']} vertices, {st['triangles']} triangles, colours {st['colors']}")
     print(json.dumps(defs, indent=1))

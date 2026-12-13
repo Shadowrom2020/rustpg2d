@@ -1,6 +1,10 @@
 (
     name: "Deutsch",
     texts: {
+        "Cook": "Kochen",
+        "Leave it": "Lassen",
+        "Put out the fire": "Das Feuer löschen",
+        "Work at the forge": "An der Esse arbeiten",
         "\"Rowan, the shrine\'s flame must never go out. - M.\"": "\"Rowan, die Flamme des Schreins darf niemals erlöschen. - M.\"",
         "+1 Arrows": "+1-Pfeile",
         "+1 Chain Mail": "+1-Kettenpanzer",

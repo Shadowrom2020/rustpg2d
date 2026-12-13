@@ -2,7 +2,7 @@
 #args --no-title
 #save barbarian.ron
 #set current_map "forest"
-#set player_pos (1232.0, 1008.0)
+#set player_pos (1040.0, 1360.0)
 #set hour 10.25
 seed 3
 wait 1

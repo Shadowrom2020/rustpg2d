@@ -470,7 +470,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   together, and falling from the knees (the weights are fitted to the sitting clips and the walk); aprons' and the tabard's
   panels lie on the lap too. The legs under skirts are painted in the dark cloth colour. The cloak is fitted round the
   tabard too and settles on it (its back panel comes through the cloak less; patches of it still show on the half-orcs). Every
-  race's cloak, robe and dress swing, their chains and colliders made on each body.
+  race's cloak, robe and dress swing, their chains and colliders made on each body. The skirts' shin colliders are as thick as
+  nearly the whole shin, the calf too, so the hem no longer settles into the calves and lets the trousers through at the back
+  (seen on the gnome man's robe in the strong and heavy builds).
 - **Hair and beards are real bodies of hair, and they hang and swing:** thick locks over the head and a fringe, long hair a
   mass of locks with uneven ends, the ponytail a tube of locks with a tie, a long beard a body of hair over the chest (a
   dwarf's down to the belt), short beards thick round the jaw. The hairline runs down in front of the ear to where it joins

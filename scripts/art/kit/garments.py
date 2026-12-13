@@ -1695,7 +1695,8 @@ def dress(body, female, style, head_tris_of, glove_tris_of):
             pieces += sheet(b, top + .006 * H, y_hem, .02, n=SKIRT_COLUMNS, step=(top + .006 * H - y_hem) / (SKIRT_RINGS - 1 - 1e-6), colour=arg["colour"],
                             hem=arg.get("hem"), hem_rows=1, crotch_y=D.rows["crotch"], folds=SKIRT_COLUMNS // 4, fold_amp=.05, around=shell_pts, flare=.006, worn=worn,
                             sway=sw)
-            b.sway = dict(bones=sw["bones"], sway=dict(SKIRT_SWAY, colliders=colliders(b, b.P[b.in_zones("thigh", "shin")], SKIRT_RODS, pct=60)))
+            b.sway = dict(bones=sw["bones"], sway=dict(SKIRT_SWAY, colliders=colliders(b, b.P[b.in_zones("thigh", "shin")], SKIRT_RODS, pct=60,
+                                                                                      pcts=SKIRT_SHIN_PCT)))
         elif name == "faulds":
             yk = b.joint("LeftUpLeg")[1] + (b.joint("LeftLeg")[1] - b.joint("LeftUpLeg")[1]) * .32
             if table.get("_plates"):
@@ -2018,10 +2019,11 @@ def chain_rows(n_joints, s, q, idx, closed):
     return rows
 
 
-def colliders(b, pts, rods, pct=85, back=()):
+def colliders(b, pts, rods, pct=85, back=(), pcts=None):
     """The body's rods (bone, to) a chain may not go through, each as thick round its bone's line as the `pct` percentile of the distances
-    of the points of `pts` (what is worn there) that lie nearest to it; for the rods in `back` only the points behind the line near the
-    figure's middle (the torso's depth, not its width). In parts of the height, as the engine's `SwayCollider` reads them."""
+    of the points of `pts` (what is worn there) that lie nearest to it (`pcts`: another percentile for some rods, by their bone); for the
+    rods in `back` only the points behind the line near the figure's middle (the torso's depth, not its width). In parts of the height,
+    as the engine's `SwayCollider` reads them."""
     H = b.height()
     A = np.array([b.joint(a) for a, _ in rods])
     B_ = np.array([b.joint(t) for _, t in rods])
@@ -2036,7 +2038,7 @@ def colliders(b, pts, rods, pct=85, back=()):
         sel = near == k
         if (a, t) in back:
             sel &= (np.abs(pts[:, 0]) < .05 * H) & (pts[:, 2] < A[k][2])
-        r = np.percentile(d[sel, k], pct) if sel.sum() > 8 else .04 * H
+        r = np.percentile(d[sel, k], (pcts or {}).get(a, pct)) if sel.sum() > 8 else .04 * H
         out.append(dict(bone=a, to=t, radius=round(float(r / H), 4)))
     return out
 
@@ -2050,6 +2052,9 @@ CLOAK_COLS = 29
 CLOAK_RODS = [("Hips", "neck"), ("LeftArm", "LeftForeArm"), ("RightArm", "RightForeArm"), ("LeftForeArm", "LeftHand"), ("RightForeArm", "RightHand"),
               ("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
 SKIRT_RODS = [("LeftUpLeg", "LeftLeg"), ("RightUpLeg", "RightLeg"), ("LeftLeg", "LeftFoot"), ("RightLeg", "RightFoot")]
+# (the shins' rods as thick as nearly all of the shin: the calf stands out behind the shin's line, more on the strong and heavy builds,
+# and a hem held by a thinner rod settled into it, the trousers showing through at the back; the thighs' stay thinner, the lap lies on them)
+SKIRT_SHIN_PCT = {"LeftLeg": 92, "RightLeg": 92}
 # How each swings (the engine's `Sway`): a cloak light and loose behind, a skirt stiffer, closed round (a limp one fell off a sleeper's
 # legs and hung over the bed's side: gravity pulls it to the floor wherever the body lies)
 CLOAK_SWAY = dict(stiffness=.06, damping=.9, gravity=1.0, radius=.012, across=.6)

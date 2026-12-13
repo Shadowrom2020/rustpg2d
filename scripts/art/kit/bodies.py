@@ -66,6 +66,12 @@ ARMS_OUT_SIT = ("sit_straight",)
 # depth) after it is carried over, so the build reads in armour too (a rigid shell carried by the surface alone hid it).
 BUILD_PLATE = {"strong": dict(torso=(1.06, 1.04), pauldrons=1.1, arms=1.08, legs=1.04),
                "heavy": dict(torso=(1.08, 1.12), pauldrons=1.04, arms=1.06, legs=1.07)}
+# The races whose builds' plate is not widened but follows the body (`meshyarmour.follow`): fitted on the sturdy body, then moved as the
+# body moved into the build (a deeper chest and broader shoulders, a belly, thicker limbs), `gain` times, the pauldrons scaled about the
+# shoulder joint. Widened, the dwarves' and half-orcs' three builds looked alike in plate.
+PLATE_FOLLOWS = ("dwarf", "half_orc")
+BUILD_PLATE_FOLLOW = {"strong": dict(gain=1.0, pauldrons=1.2, pauldrons_out=.015, chest=.5, chest_back=.2, chest_wide=.12),
+                      "heavy": dict(gain=1.0, pauldrons=1.06, belly=.55, belly_back=.25, belly_wide=.25)}
 
 
 def build_name(bid, build):

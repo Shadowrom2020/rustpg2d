@@ -1708,8 +1708,17 @@ short plan (CLAUDE.md, *Content first*).
   - *Compression of the asset library and of models' textures:* the playable figures' pieces doubled in size with painted
     textures, and *Body types* adds about 190 MB to the library (accepted by the maintainer, 2026-12-12); to be measured against
     what a compressed texture costs on the card.
+  - *An exported game stored compressed* (the user, 2026-12-13): the example exported for macOS is 539 MB (528 MB zipped: the zip
+    barely shrinks model files and pictures) after 0.41.0's shared textures and tightened clips took about 150 MB off the library
+    and the example. The exported files compressed on disk and read by the loader (lz4_flex is there), loading time measured
+    before and after; an engine change in the export and the loader, to be confirmed in a short plan.
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
+
+  - *The kit rebuilds every stored file again:* with the scripts of 2026-12-13 some of the base dwarf woman's pieces (`hair_long`,
+    `hair_short`, `beard_long`, the helmet) come out 0.02 to 4.9 cm off the library's on a few vertices (probably a hair work cache
+    copied from an earlier job); the library's files were kept. Find the cause, so a full `build.py --mesh` gives the stored bytes;
+    `lowpoly.py` and `creatures.py` checked for reading the compacted files (16-bit normalized accessors) as `meshbody.Glb.acc` now does.
 
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
   - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck

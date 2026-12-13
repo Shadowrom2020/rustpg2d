@@ -669,11 +669,33 @@ def follow(src, P, base, body, k):
         j = body.joint(s + "Arm")
         out[m] = j + (out[m] - j) * k.get("pauldrons", 1.0)
         out[m, 0] += np.sign(j[0]) * k.get("pauldrons_out", 0.0) * H
+    if k.get("arms", 1.0) != 1.0 or k.get("legs", 1.0) != 1.0:
+        out = thicken_limbs(src.label, out, body, k.get("arms", 1.0), k.get("legs", 1.0))
     D = out - P
     lab = src.label
     edge = np.zeros(len(P), bool)
     edge[src.E[lab[src.E[:, 0]] != lab[src.E[:, 1]], 0]] = True
     return P + src.tie(smooth(D, src.E, 4, mask=grow(edge, src.E, 2)))
+
+
+def thicken_limbs(lab, P, body, arms, legs):
+    """The limbs' plates of a following plate (`follow`) thickened about their bones as `widen` does, `arms` and `legs` times (fading to
+    nothing at the wrist and the ankle): the mean move of the nearest body points carried them less far out than the build's thicker upper
+    arms and thighs, whose tops came through."""
+    out = P.copy()
+    for s in ("Left", "Right"):
+        for bone, names, g, fade in ((s + "Arm", (s + "Arm",), arms, False), (s + "ForeArm", (s + "ForeArm", s + "Couter"), arms, True),
+                                     (s + "UpLeg", (s + "UpLeg",), legs, False), (s + "Leg", (s + "Leg", s + "Poleyn"), legs, True)):
+            m = np.isin(lab, names)
+            if not m.any() or g == 1.0:
+                continue
+            j0, u, _, _, L = frame(body, bone)
+            d = P[m] - j0
+            t = np.clip(d @ u / L, 0, 1)
+            al = np.outer(d @ u, u)
+            gg = 1 + (g - 1) * ((1 - t) if fade else np.ones_like(t))
+            out[m] = j0 + al + (d - al) * gg[:, None]
+    return out
 
 
 def shape_torso(P, lab, body, k):
@@ -701,6 +723,22 @@ def shape_torso(P, lab, body, k):
     out = P.copy()
     out[m, 2] = Q[:, 2] + dz
     out[m, 0] = Q[:, 0] * (1 + (wx - 1) * np.clip(side, 0, 1))
+    if k.get("seat") or k.get("yoke"):
+        # (`seat`: the faulds behind pushed back round the seat, u about -.3, under the hips' joint: the heavy builds'
+        # fuller seat came out under the faulds' back edge; `yoke`: the cuirass's top over the shoulders, u about .95, raised and pushed out
+        # from the neck, shares of the torso's half depth: the shoulders' tops came out between the gorget and the pauldrons)
+        mm = np.isin(lab, TORSO)
+        X = out[mm]
+        u2 = (X[:, 1] - yh) / (yn - yh)
+        czv, hdv = np.interp(X[:, 1], ys, cz), np.interp(X[:, 1], ys, hd)
+        back = np.clip((czv - X[:, 2]) / hdv, 0, 1.2)
+        X[:, 2] -= k.get("seat", 0.0) * np.exp(-((u2 + .3) / .15) ** 2) * back * hdv
+        if k.get("yoke"):
+            t = np.exp(-((u2 - .95) / .1) ** 2) * k["yoke"] * hdv
+            r = np.c_[X[:, 0], np.zeros(len(X)), X[:, 2] - czv]
+            r = r / np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
+            X += (r * .5 + np.array([0, .5, 0])) * t[:, None]
+        out[mm] = X
     return out
 
 
@@ -756,7 +794,7 @@ def small_feet(P, lab, body, inside, E, tie):
     return tie(P + D)
 
 
-def keel(P, T, lab, body, E, tie):
+def keel(P, T, lab, body, E, tie, waist=WAIST, under=UNDER):
     """A woman's breastplate as one plate (`KEEL`): across the bust its front falls back from the middle line no faster than `KEEL` per
     unit out, so the cleavage is bridged by a ridge down the middle; below the bust it is drawn in toward the waist (`WAIST`). Modest, and
     plate: a moulded bust read as a cast of the body."""
@@ -793,14 +831,14 @@ def keel(P, T, lab, body, E, tie):
     yh = body.joint("Hips")[1]
     w = torso & (P[:, 1] < yb) & (P[:, 1] > yh)
     t = np.clip((yb - P[w, 1]) / max(yb - yh, 1e-6), 0, 1)
-    f = WAIST * np.sin(np.pi * t)
+    f = waist * np.sin(np.pi * t)
     cx, cz = 0.0, body.joint("Spine01")[2]
     out[w, 0] = cx + (out[w, 0] - cx) * (1 - f)
     out[w, 2] = cz + (out[w, 2] - cz) * (1 - .5 * f)
     # (the chest's line: under the bust the front steps back, most a little below the fullest, `UNDER`)
     fr = w & (P[:, 2] > cz)
     u = np.clip((yb - P[fr, 1]) / (UNDER_SPAN * H), 0, 1)
-    out[fr, 2] = cz + (out[fr, 2] - cz) * (1 - UNDER * np.sin(np.pi * u) ** 2)
+    out[fr, 2] = cz + (out[fr, 2] - cz) * (1 - under * np.sin(np.pi * u) ** 2)
     D = out - P
     moved = grow(np.abs(D).sum(1) > 1e-6, E, 2)
     return P + tie(smooth(D, E, 3, mask=moved))
@@ -983,7 +1021,7 @@ def fit(src, rad_h, body, steps=STEPS):
     if "straighten" in steps:
         P = straighten(src, P, plates)
     if follows:
-        P = follow(src, P, base, body, B.BUILD_PLATE_FOLLOW[build])
+        P = follow(src, P, base, body, B.plate_follow(body.bid))
     elif build:
         P = widen(src, P, body, B.BUILD_PLATE[build])
     if "feet" in steps:
@@ -995,7 +1033,7 @@ def fit(src, rad_h, body, steps=STEPS):
     if "hang" in steps:
         P = hang(P, src.T, src.label, body, src.E, src.tie)
     if "keel" in steps and B.BODIES[body.bid]["female"]:
-        P = keel(P, src.T, src.label, body, src.E, src.tie)
+        P = keel(P, src.T, src.label, body, src.E, src.tie, **({k: v for k, v in B.plate_follow(body.bid).items() if k in ("waist", "under")} if follows else {}))
     # (only what comes well through counts on the hidden body, which the outfit stands for and which is never drawn: a push of every
     # point puffed the whole harness up; the neck's foot, which is drawn, is held with room to spare)
     slack = np.where(neck[inside], -GAP * H / 1.75, SLACK * H / 1.75)

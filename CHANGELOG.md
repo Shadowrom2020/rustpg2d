@@ -604,7 +604,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   suit was only widened per build). Now each build's plate is fitted on the sturdy body and moved as the body moved into the build
   (`meshyarmour.follow`), then given the build's own forms (`shape_torso`, `bodies.BUILD_PLATE_FOLLOW`): the strong build's breastplate
   deeper, its backplate broader and its pauldrons larger and further out; the heavy build's breastplate, backplate and faulds round over
-  the belly; the arm and leg plates as thick as the limbs under them. The other races' plates are as they were.
+  the belly; the arm and leg plates as thick as the limbs under them. The dwarf women's strong and heavy plate take the men's forms
+  (their breastplate's line kept), and the half-orcs' builds have thicker arm and leg plates and a raised yoke
+  (`bodies.BUILD_PLATE_FOLLOW_BY`), so less of the body comes through the plate than before. The other races' plates are as they were.
 - **Felling, both hands on the haft:** the left hand now holds the axe's haft below the right one, near its end; higher up the left
   arm couldn't reach it through the swing, and seen from behind the hand hung beside the haft. The swing's arc bulges out less to the
   right, and at the blow the right elbow is out to the side, so the edge comes in a little from the side, not only from above. The

@@ -367,7 +367,10 @@ suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop'
   and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are
   no deeper in the lap than its body's). The dwarves' and half-orcs' three builds looked alike in plate: on `feature/figure-touches`
   (2026-12-13) their builds' plate follows the body and takes the build's forms (strong: broad pauldrons, deep chest; heavy: round
-  over the belly; the men's builds read apart, the women's less), the other races' stays widened. Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  over the belly; the men's builds read apart, the women's less), the other races' stays widened. On `feature/plate-touches`
+  (2026-12-13) the dwarf women's strong and heavy plate take the men's forms too (`bodies.BUILD_PLATE_FOLLOW_BY`: strong with the
+  men's broad pauldrons and deep chest, heavy rounder over the belly; their breastplate line kept), and the half-orcs' plate
+  thickens the arms and legs per build (`meshyarmour.thicken_limbs`, a raised yoke over the shoulders, the faulds back at the seat). Open: a class's suggested build (needs a `ClassDef` field and the creator's
   choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
   builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 
@@ -1176,7 +1179,11 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     it some 25 degrees toward the trunk's side, not more without changing the blade's path); mining keeps the hammer's swing.
   - The hood: the dragonborn's hood still the kit's (Meshy's folded at their nape); on the dwarves (2026-12-13, `meshyhair.HOOD_RACE`) the
     crease at the nape is gone, the cape stands over the plate's back and most of its pauldrons, a small patch of the gorget still
-    shows under a beard; other races' capes may still show the plate's gorget and pauldrons; the dragonborn woman's helm, measured as the man's now,
+    shows under a beard; other races' capes may still show the plate's gorget and pauldrons (a little more on the dwarf women's
+    broader strong and heavy plate since `feature/plate-touches`). The maintainer's choice (2026-12-13): over plate the hood shows
+    its head part and not its shoulder cape. The kit can make that piece, but the engine picks one piece per item and slot and
+    `ModelPart::hides` hides whole slots, so wearing it only over plate needs an engine addition (a piece shown instead of another
+    when a given style is worn in another slot); a mock is on `target/plate-touches/page.html`; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
   - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
@@ -1188,7 +1195,10 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     over the belly; the men's three builds now read apart in plate, the women's less (their strong and heavy plates change modestly). Facing points out by more than 1 cm: dwarves 2.7 -> 2.3, 3.2 -> 2.9,
     3.9 -> 3.6, 4.4 -> 4.0 %, half-orc man strong 2.6 -> 2.5 %; worse on the half-orc man heavy (1.7 -> 2.4 %) and woman strong
     and heavy (2.2 -> 3.2, 1.3 -> 1.8 %: at the shoulders' tops and the thighs' tops, under the gorget and the faulds, not drawn).
-    Left: the other races' builds are widened as before.
+    Mended on `feature/plate-touches` (2026-12-13): the half-orcs' builds' plate thicker in the arms and legs, a raised yoke, the
+    heavy woman's faulds back at the seat: half-orc man heavy 2.4 -> 1.70 %, woman strong 3.2 -> 1.9 %, woman heavy 1.8 -> 1.3 %
+    (the earlier 1.72, 2.17, 1.28 %); nothing comes through in walk, attack and sit. The dwarf women's strong and heavy plate take
+    the men's forms (pauldrons, chest, belly): 3.6 -> 3.1 % and 4.0 -> 4.0 %. Left: the other races' builds are widened as before.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
   - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.

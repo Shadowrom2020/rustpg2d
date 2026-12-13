@@ -72,6 +72,25 @@ BUILD_PLATE = {"strong": dict(torso=(1.06, 1.04), pauldrons=1.1, arms=1.08, legs
 PLATE_FOLLOWS = ("dwarf", "half_orc")
 BUILD_PLATE_FOLLOW = {"strong": dict(gain=1.0, pauldrons=1.2, pauldrons_out=.015, chest=.5, chest_back=.2, chest_wide=.12),
                       "heavy": dict(gain=1.0, pauldrons=1.06, belly=.55, belly_back=.25, belly_wide=.25)}
+# And per race and sex (True: the women), what differs from those (`plate_follow`). `arms`, `legs`: the limbs' plates thickened about their
+# bones besides (the followed moves fell short of the build's upper arms and thighs, whose tops came through); `yoke`: the cuirass's top over
+# the shoulders raised and pushed out; `seat`: the faulds pushed back round the seat; `waist`, `under`: a woman's breastplate drawn in at
+# the waist and under the bust by these instead of `WAIST` and `UNDER` (the heavy belly kept). The dwarf women's builds read apart as the
+# men's do (strong: broader and further out in the pauldrons, deeper and wider in the chest; heavy: round over the belly), the half-orcs'
+# plate holds their fuller shoulders, upper arms, thighs and seat.
+BUILD_PLATE_FOLLOW_BY = {
+    ("dwarf", True, "strong"): dict(pauldrons=1.28, pauldrons_out=.025, chest=.8, chest_wide=.18, arms=1.06, legs=1.04, yoke=.15),
+    ("dwarf", True, "heavy"): dict(belly=.8, belly_wide=.35, waist=.06, under=.08),
+    ("half_orc", False, "heavy"): dict(arms=1.08, legs=1.07, pauldrons=1.17, yoke=.1),
+    ("half_orc", True, "strong"): dict(arms=1.08, legs=1.1, pauldrons=1.2, pauldrons_out=-.015, yoke=.15, chest=.7, chest_wide=.16),
+    ("half_orc", True, "heavy"): dict(arms=1.06, legs=1.15, seat=.3),
+}
+
+
+def plate_follow(bid):
+    """The numbers of `BUILD_PLATE_FOLLOW` for build body `bid`, with its race's and sex's own of `BUILD_PLATE_FOLLOW_BY` over them."""
+    spec = BODIES[bid]
+    return dict(BUILD_PLATE_FOLLOW[spec["build"]], **BUILD_PLATE_FOLLOW_BY.get((spec["race"], spec["female"], spec["build"]), {}))
 
 
 def build_name(bid, build):

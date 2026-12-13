@@ -1168,6 +1168,12 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     their nape), the plate's gorget and pauldrons may show through its cape; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
+  - The plate on dwarves and half-orcs (looked at 2026-12-13, nothing changed): the fit's "body out by more than 1 cm" (half-orc man
+    strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs
+    and under the faulds; counting only points facing the plate it is 1.2 to 2.5 % on the half-orcs (humans 2.0), 1.9 to 3.3 % on
+    dwarf men and 3.0 to 4.4 % on dwarf women (the bust and belly under the breastplate). Wider plates made both numbers worse and
+    the dwarf men's builds still look alike in plate: what would set them apart is the plates' own shape (`straighten` keeps each
+    plate a rigid copy), not more widening.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
   - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.

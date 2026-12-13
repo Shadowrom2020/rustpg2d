@@ -1727,6 +1727,38 @@ short plan (CLAUDE.md, *Content first*).
   - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
     texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
 
+  **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
+  water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight
+  waves controlled by wind. And we need a more realistic ocean"). Not engine speed; a look study first, as 0.41.0's water had
+  (pictures and short films of each proposal on the example's brook, pond and coast, the user chooses), then engine additions
+  confirmed in a short plan.
+  - *Where it stands (0.41.0, `render/water.rs`, `WaterLook`):* a water material has a speed (`flow`) and no direction: the
+    field finds the course from the banks and guesses its way "toward its widest place" (a brook runs into its pond or the
+    sea), which is wrong for a river that crosses a map from edge to edge or leaves a lake. Water wider than a stream stays
+    still whatever `flow` says, and narrow water with `flow` above 0 always runs: a creator can't say "this pond is still"
+    except by a second material. Still water drifts with one wind fixed in the shader (`vec2(0.82, 0.57)`), the same on every
+    map and in every weather. The sea is the same still water with other colours: no swell, no waves coming in, no surf.
+  - *A river's direction, set by the creator:* to be proposed in the study, the simplest that reads well on the canvas first:
+    the way set per body of water (the editor's water tool: click a stream, choose *downstream this way* or *the other way*,
+    an arrow drawn along its course), or painted as a course (a line drawn along the river that the field follows, which also
+    lets a wide river run and a bend's outside run faster); stored in the map's `Meta`, not in the frozen ground part. Joined
+    streams keep one way through a confluence; a waterfall or a weir as a later idea.
+  - *Still water by choice:* a body of water marked *still* (a lake, a pond, a trough, a moat) whatever its material's `flow`
+    and however narrow it is; the same mark the other way lets wide water run where a creator wants it.
+  - *Slight waves driven by the wind:* still water's ripples follow the map's wind instead of the shader's fixed one: its
+    direction and strength from the weather (a calm day nearly a mirror, a storm choppy, rain rings as now), the same wind
+    that sways the trees (`PropDef::wind`) and drifts the rain, so they agree; a wind set on a map, by an action and from a
+    script, and indoors and in caves none.
+  - *A more realistic ocean:* the sea as a look of its own: a long swell that travels, wave lines that come in toward the
+    shore, break and run up the beach as surf and draw back leaving wet sand, foam that stays a while, deeper colour and
+    less of the bed far out, a horizon's haze where the sea meets a map's edge, rougher with the weather's wind; a ship or a
+    pier standing in it rocked or washed round as far as the study finds worth it. Measured on a card and on a software
+    renderer like every idea here (the water's shader is already the scene's dearest part where water fills the screen).
+  - *Touch points when it is planned:* `WaterLook` (the sea's fields, each with its doc comment and its `SECTIONS` line), the
+    field's direction (`render/water.rs` `build`, its tests of a stream's one way), the map's `Meta` and the editor's water
+    tool with its script words and `map.*` commands, the weather's wind, the manual's ground and weather chapters, the
+    example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
+
   **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
   - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
     map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,

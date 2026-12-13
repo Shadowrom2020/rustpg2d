@@ -50,22 +50,28 @@ BONE_BUILDS = {
 # mohawk, the short beard, the helmet, the hats); what it has of its own: the body file (its neck), every outfit, the cloak, the plate, the
 # hood (its cape lies on the shoulders), the tail and the hair and beards that hang on sway chains over the back and chest (`BUILD_HEAD`).
 BUILDS = ("strong", "heavy")
+# The races whose present body is muscular already: their lightest build is named "Sturdy", not "Slim" (`build_name`).
+STURDY = ("dwarf", "half_orc")
 BUILD_HEAD = {("hair", "long"), ("hair", "shoulder_length"), ("hair", "ponytail"), ("beard", "long"), ("headwear", "hood")}
 # The clips a build plays with its arms held out from the body by this many degrees (the upper arm turned out about the chest's front, the
 # forearm with it): a heavy belly or a strong back would take the swinging forearms in (`meshclips.arms_out`). Written into the build's
-# own small clip file (`<p>_clips.glb`, those clips only, named `<clip>_<build>`), beside its body's.
+# own small clip file (`<p>_clips.glb`, those clips and its sit only, named `<clip>_<build>`), beside its body's.
 ARMS_OUT = {"strong": 4.0, "heavy": 9.0}
 ARMS_OUT_CLIPS = ("Idle_3", "Walking", "Running", "Sneaky_Walk", "Sneaky_Walk_inplace", "Hit_Reaction", "Axe_Breathe_and_Look_Around")
+# The sitting clips (the animation `sit`: chairs, benches, stools) a build plays with its arms turned out just so far that its forearms and
+# hands go no deeper into its fuller lap, belly and chest than its body's own do in the same sit (`meshclips.arms_clear`, solved per
+# build: a fixed angle that cleared a heavy man's belly spread a strong woman's arms wide). In the build's own clip file too, `<clip>_<build>`.
+ARMS_OUT_SIT = ("sit_straight",)
 # The plate fitted to a build (`meshyarmour.fit`): each plate widened about its bone (the cuirass about the torso's middle line: width,
 # depth) after it is carried over, so the build reads in armour too (a rigid shell carried by the surface alone hid it).
 BUILD_PLATE = {"strong": dict(torso=(1.06, 1.04), pauldrons=1.1, arms=1.08, legs=1.04),
                "heavy": dict(torso=(1.08, 1.12), pauldrons=1.04, arms=1.06, legs=1.07)}
 
 
-def build_name(name, build):
-    """A body's name for the creator's Body row (its figure's `name`): `Human` -> `Human (strong)`, `Human (female)` -> `Human (female, strong)`;
-    the present body is `slim`."""
-    return f"{name[:-1]}, {build})" if name.endswith(")") else f"{name} ({build})"
+def build_name(bid, build):
+    """A body's name for the creator's Body row (its figure's `name`): the build alone, as the row stands under the race already ("Slim",
+    "Strong", "Heavy"); the lightest build of the races in `STURDY`, already muscular, is "Sturdy"."""
+    return "Sturdy" if build == "slim" and bid.rsplit("_", 1)[0] in STURDY else build.capitalize()
 
 
 # The game's animations and the clips they play (the kit's names: kit.CLIPS and kit.build_clips). Every body's own file holds the same
@@ -75,7 +81,8 @@ CLIP_SET = ("Idle_3", "Walking", "Running", "Sneaky_Walk", "Hit_Reaction", "Dead
             "Archery_Shot", "Right_Jab_from_Guard", "mage_soell_cast_3", "Axe_Breathe_and_Look_Around", "Sword_Parry", "Sword_Parry_Backward",
             "sit_straight", "Sit_and_Drink", "Lie_Down_Hands_Spread", "fish", "Jump_with_Arms_Open")
 # A stroke mark found in the clip itself (where the right hand moves fastest, or comes lowest after its highest), for work clips that
-# are attacks too (felling with the sword's slash, mining with the hammer's swing).
+# are attacks too (mining with the hammer's swing). Felling (`chop`) is a clip of its own, made on each body's skeleton ("chop":
+# `meshclips.chop`, the two-handed chop at a trunk, its stroke at 0: the blade in the trunk).
 FAST, LOW = "fast", "low"
 
 
@@ -91,7 +98,7 @@ def clips_of(sex, sneak="Sneaky_Walk"):
         "block_shield": ("own", "Sword_Parry_Backward", 12), "block_weapon": ("own", "Sword_Parry", 12), "block_2h": ("own", "Sword_Parry", 12),
         "sneak": ("own", sneak, 12), "die": ("own", "Dead", 12),
         "jump": ("own", "Jump_with_Arms_Open", 12, None, False), "fish": ("own", "fish", 12),
-        "chop": ("own", "Right_Hand_Sword_Slash", 12, FAST), "mine": ("aim", "Heavy_Hammer_Swing", 12, LOW),
+        "chop": ("chop", "Chop", 20, 0.0), "mine": ("aim", "Heavy_Hammer_Swing", 12, LOW),
         "sit": ("own", "sit_straight", 8), "sleep": ("lie", "Lie_Down_Hands_Spread", 8),
         "read": ("kit", "Read", 8), "carry": ("kit", "Carry", 8), "walk_carry": ("kit", "Walk_carry", 12), "rest_spear": ("kit", "Rest_spear", 8),
         "walk_spear": ("kit", "Walk_spear", 12),

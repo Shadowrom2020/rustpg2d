@@ -315,8 +315,8 @@ DIR` takes them into the project an editor has open (the example, then the start
 ### Builds of the base meshes (`reshape.py`)
 
 Every one of the 18 bodies comes in three builds: *slim* (the body itself), *strong* and *heavy* (`bodies.BUILDS`; each a body of its own
-in `bodies.BODIES`, `<body>_<build>`, ids `hero_strong` / `human_m_strong`, named by `bodies.build_name`: "Human (strong)", "Human
-(female, heavy)"; the bodies themselves are named "Human (slim)"…). A build is the body's prepared mesh reshaped by `reshape.py` on the
+in `bodies.BODIES`, `<body>_<build>`, ids `hero_strong` / `human_m_strong`, named by `bodies.build_name` for the creator's Body row by the build
+alone: "Strong", "Heavy"; the bodies themselves "Slim", the dwarves' and half-orcs' "Sturdy" (`bodies.STURDY`)). A build is the body's prepared mesh reshaped by `reshape.py` on the
 same skeleton, so every clip fits it unchanged and the joints stay where they are:
 
 - **What changes** (`reshape.spec(female, build)`, numbers per sex and build): the chest and back deeper, the shoulders and the upper
@@ -328,7 +328,11 @@ same skeleton, so every clip fits it unchanged and the joints stay where they ar
 - **Arms out** (`bodies.ARMS_OUT`, degrees: strong 4, heavy 9): the build's own small clip file (`<p>_<build>_clips.glb`) holds the
   standing, walking, running, sneaking and hit clips (`ARMS_OUT_CLIPS`) with the upper arms turned out about the chest's forward axis
   (`meshclips.arms_out`), named `<clip>_<build>` (`Walking_heavy`), so the forearms pass the belly; the model's clip rows name them, and
-  its `clip_files` are the body's clips and then its own. Every other clip (swings, sitting, sleeping, the kit's) is the body's.
+  its `clip_files` are the body's clips and then its own. Its sit (`bodies.ARMS_OUT_SIT`: `sit_straight_<build>`, the animation `sit` on
+  chairs, benches and stools) is there too, its arms turned out the same way but by as much as that build needs (`meshclips.arms_clear`,
+  solved per build: 2 to 26 degrees, most 3 to 18; the short races' heavy builds the most): until its forearms and hands go no deeper into its fuller lap, belly and chest than the body's own do
+  in its sit (`meshclips.arm_depth`: the average depth of the forearms' and hands' points under the trunk's and thighs' surface). Every
+  other clip (swings, sleeping, the kit's) is the body's.
 - **What is fitted again per build:** the outfits, the cloak, the tail (`meshfigures.build_one`, as for a body), the Meshy plate
   (`meshyarmour.widen` first: the cuirass widened about the torso's middle line to the build's chest and belly, the pauldrons about the
   shoulder joint, the arm and leg plates about their bones, by `bodies.BUILD_PLATE`; then the usual fit), and the head pieces that reach
@@ -516,7 +520,13 @@ longer legs and smaller head make it look a little taller beside one.
   `Idle_3`, `Walking`, `Running`, `Sneaky_Walk`, `Hit_Reaction`, `Dead`, `Right_Hand_Sword_Slash`, `Heavy_Hammer_Swing`, `Thrust_Slash`,
   `Archery_Shot`, `Right_Jab_from_Guard`, `mage_soell_cast_3`, `Axe_Breathe_and_Look_Around`, `Sword_Parry`, `Sword_Parry_Backward`,
   `sit_straight`, `Sit_and_Drink`, `Lie_Down_Hands_Spread`, `fish`, `Jump_with_Arms_Open` (`bodies.CLIP_SET`). What they play:
-  `bodies.clips_of` (felling a tree plays the sword's slash, mining the hammer's swing aimed at a rock face in front: `aim` in
+  `bodies.clips_of` (felling a tree plays `Chop`, a clip none of the files has: `meshclips.chop` makes it on each body's skeleton from
+  its idle's first key, the clip's keys posed by two-bone reaches: the right hand where the engine holds the axe's grip
+  (`meshclips.held_at`, the definition's grip; the woodcutter's axe as `item_woodcutter_axe` is drawn, scaled by `held`) on an arc from
+  the blow, the blade in the trunk about 1.1 to 1.4 m in front at 0.4 of the height (`CHOP_BLOW`, `CHOP_BLOW_WAY`), up over the right
+  shoulder (`CHOP_TOP`, `CHOP_TOP_WAY`) and down, the body bowing and turning with it; the left hand on the haft `CHOP_HANDS` of the
+  axe's length above it, its thumb along the haft; a build plays its body's; the stroke mark at 0; mining the hammer's swing aimed at
+  a rock face in front: `aim` in
   `bodies.py`, `meshclips.aim_at_face` turns the upper body back through the blow until the hand is at half the height, the clip
   `Aimed_Heavy_Hammer_Swing`; the stance with a weapon drawn is
   `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped. `sleep` is the clip `Sleep`, made

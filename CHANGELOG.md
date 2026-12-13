@@ -443,17 +443,21 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   1.9 m, their women 1.8, tieflings 1.7; half-elves are as tall as humans. Every outfit (the dress for women), a cloak and
   hood, hair styles, beards and headwear are made for each body and head, sized to the race's head. Each race has the humans'
   animation names; the short races sit upright on the same chairs, and the races whose files bring fewer clips borrow the
-  rest. Skin tones tint the painted skin through a mask (greens for half-orcs, reds for tieflings, a dragonborn's colour from
+  rest; felling a tree is a two-handed chop of their own (both hands on the haft, the axe over the right shoulder and down into
+  the trunk), made for every body by the kit, which the builds play too. Skin tones tint the painted skin through a mask (greens for half-orcs, reds for tieflings, a dragonborn's colour from
   its ancestry as before); hands close into fists round what they hold.
 - **Three builds: slim, strong and heavy:** each of the 18 bodies comes as it is (*slim*), *strong* (broad shoulders, a
   deep chest, thick arms and legs) and *heavy* (a round chest and belly, fuller hips and thighs), reshaped on the same
   skeleton by the kit (`scripts/art/kit/reshape.py`), so every animation fits; heads and heights stay. The races list all
-  three per sex, so the character creator's **Body** row is back: "Human (slim)", "Human (strong)", "Human (heavy)" (German
-  *schlank*, *kräftig*, *füllig*). Dwarves and half-orcs keep their muscular body as their lightest. A build is a look only.
+  three per sex, so the character creator's **Body** row is back, naming the build alone under the race: "Slim", "Strong",
+  "Heavy" (German *Schlank*, *Kräftig*, *Füllig*); dwarves and half-orcs keep their muscular body as their lightest, "Sturdy"
+  (*Stämmig*). (Editor lists that show models by name, a character's *Model* or the clip workshop's *From*, show these few names
+  for many models.) A build is a look only.
   Clothes, robes, the cloak, the plate (widened to the build's chest, belly and limbs before it is fitted), long hair, the
   long beard and the hood are fitted to each build; short hair, short beards and hats are the body's and fit its builds.
   Heavy figures, and a little the strong ones, hold their arms out from the body standing, walking and running, so the
-  forearms pass the belly. The cast: the guards and the smith are strong, the innkeeper, the baker and the miller heavy.
+  forearms pass the belly; seated on a chair, a bench or a stool, each strong and heavy build has a sit of its own with the arms
+  turned out until its forearms and hands lie on its fuller lap instead of in it (2 to 26 degrees, solved per build). The cast: the guards and the smith are strong, the innkeeper, the baker and the miller heavy.
   About 229 MB more in the starter library and as much in the example (672 files each).
 - **Rules of each race's pieces:** pointed ears stay clear of hair and headwear (on elves, half-elves, halflings and gnomes
   the helmet is a dome round the whole head, so the ears are under it, as under the hood); a tiefling's **horns** come through
@@ -479,7 +483,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   together, and falling from the knees (the weights are fitted to the sitting clips and the walk); aprons' and the tabard's
   panels lie on the lap too. The legs under skirts are painted in the dark cloth colour. The cloak is fitted round the
   tabard too and settles on it (its back panel comes through the cloak less; patches of it still show on the half-orcs). Every
-  race's cloak, robe and dress swing, their chains and colliders made on each body.
+  race's cloak, robe and dress swing, their chains and colliders made on each body. The skirts' shin colliders are as thick as
+  nearly the whole shin, the calf too, so the hem no longer settles into the calves and lets the trousers through at the back
+  (seen on the gnome man's robe in the strong and heavy builds).
 - **Hair and beards are real bodies of hair, and they hang and swing:** thick locks over the head and a fringe, long hair a
   mass of locks with uneven ends, the ponytail a tube of locks with a tie, a long beard a body of hair over the chest (a
   dwarf's down to the belt), short beards thick round the jaw. The hairline runs down in front of the ear to where it joins

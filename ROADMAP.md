@@ -355,10 +355,12 @@ suggested build and the workshop's presets remain) is done within 0.41.0, before
   and the long head pieces (long and shoulder-length hair, ponytail, long beard, hood); short hair, short beards and hats are shared
   through their `fits`. The heavy and strong builds hold the arms out a little in their standing, walking, running, sneaking and hit
   clips (a small clip file of their own). The races list the three builds per sex, so the creator's *Body* row is back with no
-  engine change ("Human (slim)", "Human (strong)", "Human (heavy)"; German *schlank*, *kräftig*, *füllig*); the cast: guards and
+  engine change (since 2026-12-13 the build alone: "Slim", "Strong", "Heavy", the dwarves' and half-orcs' lightest "Sturdy"; German
+  *Schlank*, *Kräftig*, *Füllig*, *Stämmig*; editor lists showing models by name show these same few names for many models); the cast: guards and
   smith strong, innkeeper, baker and miller heavy. Measured: 229 MB more in the starter library (482 to 703 MB) and as much in
-  the example (420 to 640 MB), above the 190 MB estimate. Seen wrong: seated, the strong and heavy forearms sink into the thicker lap
-  and chest (the sit clip has no arms-out version). Open: a class's suggested build (needs a `ClassDef` field and the creator's
+  the example (420 to 640 MB), above the 190 MB estimate. Seated, the strong and heavy forearms sank into the thicker lap
+  and chest: mended on `feature/figure-follow-ups` (2026-12-13: each build's own sit with its arms turned out until its forearms are
+  no deeper in the lap than its body's). Open: a class's suggested build (needs a `ClassDef` field and the creator's
   choice: an engine change to ask for), the character workshop's presets in each build, a character form offering only its race's
   builds. The first attempt (2026-12-07, on `feature/better-figures`) built four builds of the old voxel bodies; those left with them.
 
@@ -1159,11 +1161,19 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   halfling's long beard shorter.
 
   **Open.**
-  - A two-handed chop clip: felling reuses the sword's slash (the body turns with it); a chop of its own at the trunk would read better.
+  - ~~A two-handed chop clip~~: done on `feature/figure-follow-ups` (2026-12-13, `meshclips.chop`, every body). Left: the engine turns
+    the axe's blade with the forearm, so at the blow its edge faces down and forward, a chop from above into the trunk rather than
+    across it; mining keeps the hammer's swing.
   - The hood: a small crease at the back of a short neck (the dwarves'), the dragonborn's hood still the kit's (Meshy's folded at
     their nape), the plate's gorget and pauldrons may show through its cape; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
+  - The plate on dwarves and half-orcs (looked at 2026-12-13, nothing changed): the fit's "body out by more than 1 cm" (half-orc man
+    strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs
+    and under the faulds; counting only points facing the plate it is 1.2 to 2.5 % on the half-orcs (humans 2.0), 1.9 to 3.3 % on
+    dwarf men and 3.0 to 4.4 % on dwarf women (the bust and belly under the breastplate). Wider plates made both numbers worse and
+    the dwarf men's builds still look alike in plate: what would set them apart is the plates' own shape (`straighten` keeps each
+    plate a rigid copy), not more widening.
   - A seated figure's cloak still reaches the floor behind the seat (a chair is no sway collider); the skirt's hem and the robe's
     lap are better (a seated dress hangs over the shins), a sleeper's robe still shows the legs through it in places.
   - New builds for the playable bodies (the bone-scaled ones left); children's and old people's bodies for the cast.

@@ -109,13 +109,13 @@ MESH_BODIES = {"hero": "human_m", "heroine": "human_f", "dwarf": "dwarf_m", "dwa
                "half_orc": "half_orc_m", "half_orc_f": "half_orc_f", "tiefling": "tiefling_m", "tiefling_f": "tiefling_f", "dragonborn": "dragonborn_m",
                "dragonborn_f": "dragonborn_f"}
 # Each mesh body's builds (`bodies.BUILDS`: strong, heavy) are figures of their own on the reshaped bodies (`hero_strong` on
-# `human_m_strong`), named for the creator's Body row; the present body is named the slim build ("Human (slim)").
+# `human_m_strong`), named for the creator's Body row by the build alone ("Strong"); the present body is named the slim build ("Slim",
+# "Sturdy" for the dwarves and half-orcs: `bodies.build_name`).
 for _fid, _bid in list(MESH_BODIES.items()):
-    _name = HEADS[_fid]["name"]
     for _build in bodies.BUILDS:
-        HEADS[f"{_fid}_{_build}"] = dict(HEADS[_fid], name=bodies.build_name(_name, _build))
+        HEADS[f"{_fid}_{_build}"] = dict(HEADS[_fid], name=bodies.build_name(_bid, _build))
         MESH_BODIES[f"{_fid}_{_build}"] = f"{_bid}_{_build}"
-    HEADS[_fid] = dict(HEADS[_fid], name=bodies.build_name(_name, "slim"))
+    HEADS[_fid] = dict(HEADS[_fid], name=bodies.build_name(_bid, "slim"))
 # (a Meshy head whose race is now a mesh body is no longer built round: its pieces and outfits leave the kit)
 MESHY_HEADS = [h for h in MESHY_HEADS if h not in MESH_BODIES]
 # The tailed Meshy heads wear cloaks of their own, split for the tail (lowpoly.py `p_cloak`).

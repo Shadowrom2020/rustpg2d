@@ -253,6 +253,259 @@ def arms_out(skel, frames, deg):
     return out
 
 
+def skinned(body, skel, pose):
+    """`body`'s mesh skinned in `pose` as the engine does: (points, normals)."""
+    Wd = skel.world(pose)
+    mats = np.array([Wd[j] @ body.ibm[k] for k, j in enumerate(body.joints)])
+    Ph = np.c_[body.P, np.ones(len(body.P))]
+    q = np.zeros((len(body.P), 3))
+    n = np.zeros((len(body.P), 3))
+    for c in range(4):
+        M = mats[body.J[:, c]]
+        q += body.W[:, c:c + 1] * np.einsum("nij,nj->ni", M, Ph)[:, :3]
+        n += body.W[:, c:c + 1] * np.einsum("nij,nj->ni", M[:, :3, :3], body.N)
+    return q, mb.unit(n)
+
+
+def closest_on_triangles(p, A, B, C):
+    """The closest point of each triangle (corners A, B, C: (m, 3)) to each of the points `p` (n, 3): (n, m, 3)."""
+    ab, ac = B - A, C - A
+    ap, bp, cp = (p[:, None, :] - X[None] for X in (A, B, C))
+    d1, d2 = (ab[None] * ap).sum(-1), (ac[None] * ap).sum(-1)
+    d3, d4 = (ab[None] * bp).sum(-1), (ac[None] * bp).sum(-1)
+    d5, d6 = (ab[None] * cp).sum(-1), (ac[None] * cp).sum(-1)
+    va, vb, vc = d3 * d6 - d5 * d4, d5 * d2 - d1 * d6, d1 * d4 - d3 * d2
+    den = np.maximum(va + vb + vc, 1e-18)
+    res = A[None] + ab[None] * (vb / den)[..., None] + ac[None] * (vc / den)[..., None]
+    outside = (va < 0) | (vb < 0) | (vc < 0)
+    if outside.any():
+        def seg(P0, P1):
+            e = P1 - P0
+            t = np.clip(((p[:, None, :] - P0[None]) * e[None]).sum(-1) / np.maximum((e * e).sum(-1), 1e-18)[None], 0, 1)
+            return P0[None] + e[None] * t[..., None]
+        cands = np.stack([seg(A, B), seg(B, C), seg(C, A)])
+        best = np.take_along_axis(cands, (((cands - p[None, :, None, :]) ** 2).sum(-1)).argmin(0)[None, ..., None], 0)[0]
+        res = np.where(outside[..., None], best, res)
+    return res
+
+
+# The zones a sitter's forearms and hands are kept out of (`arm_depth`), and the share of the arm's points measured.
+ARM_ZONES, TRUNK_ZONES, ARM_EVERY = ("fore", "hand"), ("chest", "waist", "pelvis", "thigh"), 3
+
+
+def arm_depth(body, skel, pose):
+    """How deep the forearms and hands go into the trunk and thighs in `pose`, on average over their points (model units): each point's
+    depth under the nearest triangle of the trunk's surface (none further than 8 cm off it)."""
+    Z = mb.ZONES
+    arm = np.where(np.isin(body.zone, [Z.index(z) for z in ARM_ZONES]))[0][::ARM_EVERY]
+    T = body.T[np.isin(body.tri_zone(), [Z.index(z) for z in TRUNK_ZONES])]
+    q, _ = skinned(body, skel, pose)
+    A, B_, C = q[T[:, 0]], q[T[:, 1]], q[T[:, 2]]
+    FN = mb.unit(np.cross(B_ - A, C - A))
+    out = np.zeros(len(arm))
+    for i in range(0, len(arm), 64):
+        p = q[arm[i:i + 64]]
+        cl = closest_on_triangles(p, A, B_, C)
+        d2 = ((cl - p[:, None, :]) ** 2).sum(-1)
+        k = d2.argmin(1)
+        r = np.arange(len(p))
+        s = ((p - cl[r, k]) * FN[k]).sum(1)
+        out[i:i + 64] = np.maximum(-s, 0) * (np.sqrt(d2[r, k]) < .08 * body.height() / 1.75)
+    return float(out.mean())
+
+
+def arms_clear(body, skel, frames, target, most=30.0):
+    """A sitting clip of a build (`bodies.ARMS_OUT_SIT`) with the upper arms turned out (`arms_out`) just so far that the forearms and hands
+    go no deeper into its fuller trunk and thighs than its body's own do (`target`: `arm_depth` of the body's sit), at most `most` degrees.
+    Returns (frames, degrees)."""
+    if arm_depth(body, skel, frames[0]) <= target:
+        return frames, 0.0
+    lo, hi = 0.0, most
+    for _ in range(7):
+        mid = (lo + hi) / 2
+        if arm_depth(body, skel, arms_out(skel, frames[:1], mid)[0]) <= target:
+            hi = mid
+        else:
+            lo = mid
+    return arms_out(skel, frames, hi), hi
+
+
+def set_world_rotation(skel, pose, i, Rw):
+    """`pose` with node `i` turned so its world rotation is `Rw` (its parent as it is)."""
+    Wd = skel.world(pose)
+    p = skel.parent.get(i)
+    Pw = Wd[p][:3, :3] if p is not None else np.eye(3)
+    pose.setdefault(i, {})["rotation"] = mat_quat(Pw.T @ Rw)
+
+
+def axis_turn(axis, deg):
+    """The rotation matrix of `deg` degrees about the unit `axis`."""
+    a = np.radians(deg)
+    K = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+    return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
+
+
+def engine_hand(skel, side):
+    """The engine's hand `side` (`render/model.rs`, its HandBone): the hand bone's node, its local thumb axis (of the six local axes
+    across the forearm, the one pointing most to the front at rest) and its local palm axis (square to the thumb, the one pointing most
+    toward the body's middle)."""
+    rest = skel.world({})
+    node = skel.names.index(f"{side}Hand")
+    R = rest[node][:3, :3]
+    wrist = rest[node][:3, 3]
+    fore = mb.unit(wrist - rest[skel.parent[node]][:3, 3])
+    axes = [np.array(a, float) for a in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))]
+    across = [a for a in axes if abs(mb.unit(R @ a) @ fore) < .7]
+    thumb = max(across, key=lambda a: mb.unit(R @ a)[2])
+    inward = np.array([1.0, 0, 0]) if wrist[0] < 0 else np.array([-1.0, 0, 0])
+    palm = max([a for a in across if abs(a @ thumb) < .5], key=lambda a: mb.unit(R @ a) @ inward)
+    return node, thumb, palm
+
+
+def held_at(skel, Wd, side, grip, H):
+    """Where the engine holds an item in hand `side` in the pose of world matrices `Wd`: (the grip point, the item's axis: the thumb's,
+    turned round if it runs back into the forearm, its front: where the forearm points, square to the axis). `grip`: the definition's
+    (reach past the wrist, toward the palm) in parts of the height `H`."""
+    node, thumb, palm = engine_hand(skel, side)
+    wrist = Wd[node][:3, 3]
+    along = mb.unit(wrist - Wd[skel.parent[node]][:3, 3])
+    R = Wd[node][:3, :3]
+    g = wrist + along * grip[0] * H + mb.unit(R @ palm) * grip[1] * H
+    axis = mb.unit(R @ thumb)
+    if axis @ along < -.5:
+        axis = -axis
+    front = along - axis * (along @ axis)
+    return g, axis, (mb.unit(front) if np.linalg.norm(front) > 1e-6 else np.array([0.0, -1.0, 0.0]))
+
+
+def reach(skel, pose, side, target, pole):
+    """Arm `side` of `pose` bent so its wrist is at `target` (as near as the arm reaches), the elbow toward `pole` (a direction):
+    the upper arm and the forearm turned in the world, the hand keeping its turn in the world."""
+    names = skel.names
+    sh, el, wr = (names.index(side + n) for n in ("Arm", "ForeArm", "Hand"))
+    Wd = skel.world(pose)
+    hand = Wd[wr][:3, :3].copy()
+    s, e, w = Wd[sh][:3, 3], Wd[el][:3, 3], Wd[wr][:3, 3]
+    a, b = np.linalg.norm(e - s), np.linalg.norm(w - e)
+    d = target - s
+    n = float(np.clip(np.linalg.norm(d), abs(a - b) * 1.001 + 1e-6, (a + b) * .999))
+    u = mb.unit(d)
+    x = (a * a - b * b + n * n) / (2 * n)
+    h = np.sqrt(max(a * a - x * x, 0.0))
+    side_way = np.asarray(pole, float) - (np.asarray(pole, float) @ u) * u
+    elbow = s + u * x + mb.unit(side_way) * h
+    to = s + u * n
+    for bone, child, goal in ((sh, el, elbow), (el, wr, to)):
+        Wd = skel.world(pose)
+        o = Wd[bone][:3, 3]
+        set_world_rotation(skel, pose, bone, turn_onto(Wd[child][:3, 3] - o, goal - o) @ Wd[bone][:3, :3])
+    set_world_rotation(skel, pose, wr, hand)
+
+
+def grip_to(skel, pose, side, g, way, pole, grip, H, rounds=4):
+    """Hand `side` holding an item so the engine's grip point is at `g` and the item's axis runs along `way`: the hand turned (its thumb
+    onto `way`), the arm bent (`reach`) until the grip point, which hangs off the wrist, lands on `g`."""
+    node, thumb, _ = engine_hand(skel, side)
+    way = mb.unit(np.asarray(way, float))
+    wrist_goal = np.asarray(g, float).copy()
+    for _ in range(rounds):
+        reach(skel, pose, side, wrist_goal, pole)
+        Wd = skel.world(pose)
+        R = Wd[node][:3, :3]
+        set_world_rotation(skel, pose, node, turn_onto(R @ thumb, way) @ R)
+        got, _, _ = held_at(skel, skel.world(pose), side, grip, H)
+        wrist_goal = wrist_goal + (g - got)
+
+
+def bend_body(skel, pose, lean, hips=0.0, twist=0.0, bow=(0.0, 0.0)):
+    """The upper body bent forward (degrees about the figure's side axis: the hips with the legs kept, then Spine, Spine01, Spine02), the
+    shoulders turned (`twist`, about the up axis: to the figure's left > 0) and the head bowed (neck, Head): as the kit's `lean_body`."""
+    names = skel.names
+    up, left = np.array([0.0, 1.0, 0.0]), np.array([1.0, 0.0, 0.0])
+    if hips:
+        i = names.index("Hips")
+        Wd = skel.world(pose)
+        legs = {n: Wd[names.index(n)][:3, :3].copy() for n in ("LeftUpLeg", "RightUpLeg")}
+        set_world_rotation(skel, pose, i, axis_turn(left, hips) @ Wd[i][:3, :3])
+        for n, R in legs.items():
+            set_world_rotation(skel, pose, names.index(n), R)
+    for bone, deg in zip(("Spine", "Spine01", "Spine02"), lean):
+        i = names.index(bone)
+        Wd = skel.world(pose)
+        set_world_rotation(skel, pose, i, axis_turn(left, deg) @ axis_turn(up, twist / 3) @ Wd[i][:3, :3])
+    for bone, deg in zip(("neck", "Head"), bow):
+        if bone in names:
+            i = names.index(bone)
+            Wd = skel.world(pose)
+            set_world_rotation(skel, pose, i, axis_turn(left, deg) @ Wd[i][:3, :3])
+
+
+# The two-handed chop at a trunk (the animation `chop`: felling with an axe), made on each body's own skeleton from the first key of its
+# idle: a loop of CHOP_PERIOD seconds that starts with the blade in the trunk (the stroke mark at 0: the chips fly), lifted over the right
+# shoulder until CHOP_TIMES[1], held, then brought down faster and faster. The right hand holds the axe where the engine puts an item's
+# grip (`held_at`), the left one higher up the haft (CHOP_HANDS of the axe's length), its thumb along it. Places are in parts of the
+# standing height (the figure's left, up, forward), the haft's ways as directions: at the blow down and forward into the trunk, a little
+# across to the left; at the top up behind the right shoulder.
+CHOP_PERIOD = 1.4
+CHOP_FPS = 20
+CHOP_TIMES = (0.06, 0.55, 0.66)
+CHOP_AXE = dict(size=30.0, voxels=60, grip=8, head=51, edge=10)   # the woodcutter's axe (`item_woodcutter_axe`, world pixels and voxels)
+CHOP_BLOW = (-0.06, 0.53, 0.26)
+CHOP_BLOW_WAY = (0.30, -0.05, 0.95)
+CHOP_TOP = (-0.22, 0.88, -0.06)
+CHOP_TOP_WAY = (-0.40, 0.72, -0.56)
+CHOP_HANDS = .14
+CHOP_TWIST = (8.0, -22.0)
+CHOP_LEAN = ((7.0, 6.0, 4.0), (-3.0, -3.0, -2.0))
+CHOP_HIPS = (14.0, 2.0)
+CHOP_BOW = (8.0, 4.0)
+CHOP_ARC = (0.16, 0.06)    # the grip's way from the top to the blow bulges out to the right and up by these (parts of the height)
+
+
+def chop_phase(t):
+    """How far the chop is raised (0: in the trunk, 1: at the top) at part `t` of its loop (as the kit's `loop_phase`)."""
+    a, b, c = CHOP_TIMES
+    if t < a:
+        return 0.0
+    if t < b:
+        u = (t - a) / (b - a)
+        return u * u * (3 - 2 * u)
+    if t < c:
+        return 1.0
+    u = (t - c) / (1.0 - c)
+    return 1.0 - u * u
+
+
+def chop(body, skel, idle, grip, held=1.0):
+    """The two-handed chop on `body` from its idle pose `idle` (a frame): (times, frames, the blade's edge at the blow). `grip`: the
+    definition's (reach, palm); `held`: how big the figure's held items are drawn (`ModelDef.held_scale`)."""
+    H = body.height()
+    px = H / (round(40 * H / 1.70 * 2) / 2)
+    vox = CHOP_AXE["size"] * px * held / CHOP_AXE["voxels"]
+    head = (CHOP_AXE["head"] - CHOP_AXE["grip"]) * vox
+    edge = CHOP_AXE["edge"] * vox
+    keys = round(CHOP_PERIOD * CHOP_FPS)
+    w0, w1 = mb.unit(np.array(CHOP_BLOW_WAY)), mb.unit(np.array(CHOP_TOP_WAY))
+    ang = np.arccos(np.clip(w0 @ w1, -1, 1))
+    g0, g1 = np.array(CHOP_BLOW) * H, np.array(CHOP_TOP) * H
+    frames, blade = [], None
+    for k in range(keys + 1):
+        s = chop_phase((k % keys) / keys)
+        pose = {n: dict(d) for n, d in idle.items()}
+        lerp = lambda ab: ab[0] + (ab[1] - ab[0]) * s  # noqa: E731
+        bend_body(skel, pose, [a + (b - a) * s for a, b in zip(*CHOP_LEAN)], hips=lerp(CHOP_HIPS), twist=lerp(CHOP_TWIST), bow=CHOP_BOW)
+        way = (np.sin((1 - s) * ang) * w0 + np.sin(s * ang) * w1) / np.sin(ang)
+        g = g0 + (g1 - g0) * s + np.array([-CHOP_ARC[0], CHOP_ARC[1], 0.0]) * H * np.sin(np.pi * s)
+        grip_to(skel, pose, "Right", g, way, (-0.6, -1.0, -0.3), grip, H)
+        Wd = skel.world(pose)
+        gr, axis, front = held_at(skel, Wd, "Right", grip, H)
+        grip_to(skel, pose, "Left", gr + axis * CHOP_HANDS * CHOP_AXE["size"] * px * held, axis, (0.7, -0.8, -0.3), grip, H)
+        if k == 0:
+            blade = gr + axis * head + front * edge
+        frames.append(pose)
+    return np.arange(keys + 1) / CHOP_FPS, frames, blade
+
+
 def lowest_per_frame(body, skel, frames, P=None, every=1):
     """The lowest point of `body`'s mesh (rest positions `P`, its weights) in each frame (skinned as the engine does)."""
     P = body.P if P is None else P

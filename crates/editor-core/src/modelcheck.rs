@@ -551,7 +551,7 @@ mod tests {
         assert!(ws.model_hit("hero", "juggle", Some(0.5)).is_err());
         // A colour of the hero made a feature of its own, then taken out of it again: the feature goes.
         let c = [12, 34, 56];
-        assert_eq!(ws.model_feature_color("hero", c, Some("Belt buckle")).unwrap(), "Human (slim): #0c2238 is part of belt_buckle");
+        assert_eq!(ws.model_feature_color("hero", c, Some("Belt buckle")).unwrap(), "Slim: #0c2238 is part of belt_buckle");
         let f = |ws: &Workspace| ws.project.db.model("hero").unwrap().features.iter().find(|f| f.name == "belt_buckle").map(|f| f.shades.clone());
         assert_eq!(f(&ws), Some(vec![c]));
         ws.model_feature_color("hero", c, None).unwrap();

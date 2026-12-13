@@ -1860,6 +1860,7 @@ impl Game {
         let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, deck_defs, rooms, window_spots, ring_windows });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
+        self.note_inside_ways();
         self.follow_the_hour();
         self.rebuild_occupancy();
         self.restore_unlocked();

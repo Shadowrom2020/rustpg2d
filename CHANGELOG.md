@@ -16,7 +16,9 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the
   save game (`WorldState::lit_inside`); `status` says it as `lit_windows=GLOWING/ALL,out:MAP`. Scenery with a light
   can't be put out, so the example's houses have their wall torches placed as props now (below) and every house
-  can go dark.
+  can go dark. A house's windows glow while a light burns on any of its floors the hero has seen (its upper floors
+  and cellar: the insides the stairs of its door's map lead to; `WorldState::inside_ways`), and lamps whose state
+  follows the clock light them outside at their hours at once (`WorldState::lit_hours`), not only as the hero left them.
 - **Lights a player can put out and light again (starter library and example content):** the *Candle Stand*, *Wall Torch*,
   *Candles on a table*, *Three candles on a table*, *Fireplace* and *Brazier* take E or a click (an *Interact* event
   toggling their *lit* and *out* states); at the *Kitchen Hearth*, *Bread Oven* and *Forge* E asks to use the fire, put it

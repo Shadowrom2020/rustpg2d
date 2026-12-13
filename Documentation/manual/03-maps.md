@@ -557,7 +557,10 @@ the tile before it, the nearest building's when two stand close), its windows fo
 in there as the hero left them: with every lamp, candle and hearth out (props with a light in
 their state; scenery that has a light, as a *Wall Torch* placed as scenery, can't be put out and
 keeps it lit: the example's and the floor plans' torches are placed props, which E puts out) its windows stay dark at night, and they glow again once a light is lit and the hero
-has seen it. This is kept in the save game. A building never entered, or whose door leads
+has seen it. A house with more floors (an upper floor, a cellar: maps lit *Indoors* that the stairs of its door's map
+lead to, since 0.41) stays lit while a light burns on any floor the hero has been on. A lamp whose state follows the
+clock (a state with *Hours*) lights the windows outside at its hours, without the hero going in again; a floor the
+hero has never been on doesn't count. This is kept in the save game. A building never entered, or whose door leads
 nowhere *Indoors*, glows by the hour as above. The *Window glow* prop (an invisible light placed by hand beside a
 window, which older projects use) is still in the library; on a building with lit windows it
 would glow twice. An interior lit *Outdoor* is light by day and gets darker at night

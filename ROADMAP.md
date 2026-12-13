@@ -1701,6 +1701,9 @@ short plan (CLAUDE.md, *Content first*).
   - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
     map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
     hatches, cargo, a cabin door, the sea round it), then built as content.
+  - *A room for Tilda to sleep in* (the user, 2026-12-13: "Tilda's shop doesn't have a room for tilda to sleep in. We should
+    change that in 0.42.0"): the example's `shop` gets a bedroom (its back room divided, or a floor above), her bed there and
+    her schedule's night spent in it; the starter library's shop floor plan the same where it lacks one.
   - *A class suggests a build* (moved here from 0.40.0's *Body types* by the user, 2026-12-13): a fighter or a paladin starts the
     creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
 

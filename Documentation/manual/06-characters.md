@@ -872,6 +872,16 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
    feature's colours) and a race's choice that colours the model (the dragonborn's ancestry). An
    animated preview walks through all four directions; under it the race's ability increases, size,
    speed, darkvision and traits.
+
+   The **Body** row (the builds of the race's body of that sex, [named by the build](#how-characters-look):
+   *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and half-orcs) shows only
+   when the race offers more than one. The preview and the hero in the game wear the chosen
+   build, a look only: no ability, size or speed follows from it.
+
+![The creator's first step with the Body row: a human with the Strong build chosen](../images/game-creator-who.webp)
+
+![The same row for a hill dwarf: its lightest build is called Sturdy](../images/game-creator-who-dwarf.webp)
+
 2. **Class** (with classes in the project, *Characters › Classes*): the class (the example's default
    is the fighter), a row per **skill** it lets the hero choose (a fighter two of eight, a rogue
    four) and level 1's other **choices**: a fighter's fighting style, a cleric's domain, a

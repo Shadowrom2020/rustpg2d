@@ -190,7 +190,7 @@ dawn.
 
 ## Fighting
 
-![A fight: the turn order at the top, the reachable tiles, the cursor on a goblin with the chance to hit, the action bar](../images/game-combat.webp)
+![A fight against two wolves: the turn order at the top, the reachable tiles, the cursor on a wolf with the chance to hit, the action bar](../images/game-combat.webp)
 
 A fight starts when an enemy notices you, or when you attack one (X, or a click on it). Everyone
 near rolls **initiative**; the **turn order** bar at the top shows who acts when, with everyone's

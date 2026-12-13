@@ -31,7 +31,7 @@ reaches beyond its hitbox (a market stall's awning over whoever stands behind it
 
 ## Health and combat
 
-![A turn-based fight in Whisperwood: the turn order, the reachable tiles and the action bar](../images/game-combat.webp)
+![A turn-based fight on an open meadow of the Wilds: the turn order, the reachable tiles, the cursor on a wolf with the chance to hit and the action bar](../images/game-combat.webp)
 
 The **status frame** at the top left shows a small portrait of the hero as dressed, the name, the
 **HP bar** with the hit points (`34 / 44`), a caster's spell slots (a pip per slot by level), the experience bar and the ammunition of an
@@ -375,7 +375,7 @@ is an ordinary SRD character from then on *(since 0.36.2;
   - bard: *Bardic Inspiration* (an ally within 60 ft gets the die for an attack roll or save that
     would fail).
 
-  ![A barbarian's turn: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
+  ![A barbarian's turn with two wolves closing in: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
 
 - **Divine Smite** (paladins from level 2): after a melee weapon hit the hero is asked in the
   Reaction window (*Divine Smite*: 2d8 radiant, 1d8 more a slot level above 1st, at most 5d8, 1d8
@@ -758,7 +758,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![The spellbook: a wizard's cantrips and spells, the slots, the DC and spell attack, Mage Armor's text](../images/game-spells.webp)
 
-![A Fireball aimed in a fight: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
+![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
 **The 159 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,

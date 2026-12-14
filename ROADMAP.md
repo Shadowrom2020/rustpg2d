@@ -223,13 +223,28 @@ short plan (CLAUDE.md, *Content first*).
     - *The game, release build, RSS:* village 2.3 to 2.4 GB at `game_made`, forest 2.1, harbour 2.1, the Wilds 2.5, the stress
       project (200 x 200 tiles, 3,500 entities) 3.6 GB. **It does not stay there:** in the village it is 3.6 GB after 20 s,
       4.4 after 30, 5.2 after 40 and 5.4 GB from a minute on (the forest 5.1 GB after 20 s), while the Wilds and the harbour
-      stay flat and so does the *debug* village (2.7 GB for 50 s). Why the builds and maps differ is **not known** and is
-      the first thing to find: the models read beside the frame (`later=1708`), poses made and kept (`poses_settled` says
-      *never within 20 s* on every map but the Wilds), or something else. The "2.5 GB" this note began with is the early number.
+      stay flat and so does the *debug* village (2.7 GB for 50 s).
+    - **That growth is not the game's data; it is frames piling up off screen** (found the same night, a read-only
+      study: per-mapping memory from `/proc/PID/smaps`, a mark each second of other programs on the card, a debug run that
+      grew like release). `RUSTPG_OFFSCREEN` has no surface, so nothing limits the frames in flight
+      (`gfx/src/window.rs` `run_headless`; `end_frame` only flushes; a window's surface allows two): when the card falls
+      behind, here because another game ran beside it, unfinished frames pile up, and what they took (the driver's 2 MB
+      chunks through `/dev/nvidiactl`, about as much heap again) is kept for good. Alone on the card the village holds 2.5 to
+      2.9 GB and stays there, in debug and release alike; with another game on the card 5.9 to 6.4 GB; growth stops the
+      second the other program ends. The Wilds stayed flat because they use half the card (no water mirror pass), the
+      village 85 to 98 %. Ruled out with numbers: models read beside the frame (the first `let_go` clears the waiting list
+      at the start), poses (3.4 MB for 627), textures (`gpu_mb` stays 269). Every scripted run and every play test is off
+      screen, so this is a likely part of "wgpu error: Out of Memory" in parallel test runs and perhaps of a game's 4.5 GB
+      on CI's software renderer (neither measured). Not known: whether a game in a window does it beside another program
+      on the card (one such run settles it), and what the driver's chunks are exactly.
+      *Proposed (Rust in `crates/gfx`, to be confirmed):* off screen, wait for the frame before last before a new one
+      begins (`device.poll` on that frame's submission), as a surface does. *And a small one:* models a worker had finished
+      before the first `let_go` are still installed after it (161 to 338 models, `cpu_mb` 421 to 672 between entering the
+      village and `game_made`): `let_go` drops them with the waiting list, about 250 MB at the start.
     - *What `[perf] held` says of it (estimates):* sheets 623 MB (439 sheets) and ground materials 133 MB on every map of the
       example, whichever map is entered; models' CPU side 560 to 735 MB at `game_made` (262 to 381 models), the card 63 to
-      338 MB. That is about 1.7 GB of the 2.35 GB at `game_made`; of the 5.4 GB a minute later, and of the editor's 7.4 GB
-      with its Play tab (1,666 models, `cpu_mb` 2,799), 2 to 3 GB are in no number.
+      338 MB. That is about 1.7 GB of the 2.35 GB at `game_made`; of the editor's 7.4 GB with its Play tab (1,666 models,
+      `cpu_mb` 2,799) 2 to 3 GB are in no number (how much of that is frames piled up as above was not looked at).
     - *What no line reports today:* sounds (53 files: a time, no size), a map's own grids, decor index and overlays, the
       ground atlas and the water field, the occupancy grid and entities, `render::shared`, scripts, fonts, the minimap's and
       map screen's pictures; CPU copy against card copy by kind; and no `held` or `mem` line once the loading beside the

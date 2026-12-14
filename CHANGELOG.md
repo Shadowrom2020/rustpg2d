@@ -1423,6 +1423,10 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   lit windows) through `scripts/ci/engine-tests.sh`, which fails when a name in the list is no test's any more; all 77
   run in the checks before merging, on a graphics card (`PLAY_TESTS=all scripts/ci/engine-tests.sh` runs them the same
   way).
+- **CI's smoke run starts the game four times, not six:** the load measurement (`RUSTPG_PERF`) is read from the start
+  that checks the map and the clock, and the old save, the map change with its autosave and the quick save are one
+  start (the fixture save put at the village's east edge, two `status` lines, `press f5` at the end). Every check and
+  its PASS line stays; the run with a card takes 61 s instead of 66 s (`scripts/ci/smoke.sh`).
 
 #### Fixes
 - **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn

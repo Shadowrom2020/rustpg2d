@@ -306,6 +306,30 @@ short plan (CLAUDE.md, *Content first*).
     that: checks that say the same twice go; steps that only differ in where the hero stands share one start of the game
     (a save loaded for each place, as the play tests do with `Game::load_game`); what needs no pictures runs without a
     graphics device; what needs the whole example gets a small project of its own where the example isn't what is tested.
+  - [x] *The smoke run leaner*, done on 2026-12-14 (`feature/leaner-smoke`): 66 s before, 62 / 62 / 60 s after (a card, offscreen).
+    On lavapipe with two cores the changed script took 335 s with every game and agent check passing (the editor's window
+    was not run there: the container has no display); the old one was not timed there, so what the two starts save on CI is
+    not measured. The 15 checks, a line each (time with a card; "play" =
+    `crates/engine/tests/play/`, `play-tests.txt` = the eight CI runs):
+    1. *title screen* (3 s): menu=title; kept, only check of the title. 2. *the game quits cleanly* (same start): exit code 0, a
+    crash while closing; kept. 3. *a map with the player* (3 s): map, hp, fps; kept (`first_frame` is in the list, but this is the
+    binary's own command line, `--map --spawn`). 4. *the clock advances a day*: shares its start; kept. 5. *loading the example*
+    (was a start of its own, 2 s): now read from the start of 3 and 4 (`RUSTPG_PERF=1`); start removed, check and limit kept.
+    6. *a save game of 0.35 loads* (5 s) and 7. *quick save written*: now one start with 8 and 9 (fixture save put at the
+    village's east edge: its flags and items are the same ones checked); `save_round_trip` (in the list) also proves load
+    and save, the 0.35 fixture itself is proved by `compat` and this check. What is lost: the load of the save on the house map
+    (position only). 8. *a map change with its autosave* (17 s) and 9. *autosave file*: kept, with the loading start of 6.
+    10. *a turn-based fight* (3 s): kept as a start of its own (`roadside` in the list proves a fight on the example, not the
+    `--pos` start, `turn` commands and the dice; kept in doubt, a different map and seed than 8). 11. *agent server smoke client*
+    (13 s): kept; the only check of the tool list, art, structures, library and `play_test` through a window-less editor
+    (`mcp_build` sets the same up but does not walk the tools). 12. *a game built by the agent client* (11 s): kept; it is
+    what found the `let_go` panic on 2026-12-14. 13. to 15. *the editor opens a map*, *quits cleanly*, *the folder becomes a
+    project file* (9 s, one start): kept; the only run of the editor's window on CI's machine apart from the kept pictures.
+    No check is dropped; two game starts are (six to four; the editor is started three times, as before).
+    *Not done, proposals:* `mcp_smoke` and `mcp_build` both start a headless editor and both `play_test` a game (about 25 s
+    together): a Rust change to `mcp_build` (a flag to add `mcp_smoke`'s tool walk to its game) could save one editor start;
+    `package-smoke.sh` runs the same game, editor and agent server checks per platform: its game title and map could be
+    one start as here (not looked at in this change).
   - [x] *Most play tests leave CI*, done on 2026-12-14 (`feature/ci-play-subset`): eight of the 77, named in
     `scripts/ci/play-tests.txt` and run by `scripts/ci/engine-tests.sh` (no harness change was needed: the names go to
     the test binary with `--exact`, and the script counts what ran). Still open from the note below: whether a release

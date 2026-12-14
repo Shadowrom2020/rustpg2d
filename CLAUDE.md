@@ -428,7 +428,7 @@ there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratc
 `<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (after `cargo build -p rustpg-game -p rustpg-editor`
+- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, three of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
   and `cargo build -p rustpg-editor --example mcp_smoke --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a

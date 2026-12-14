@@ -1402,6 +1402,17 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   a step through its door was the village's intro cut-scene: the crafted save had no record of it (`fired`
   empty), so entering the village played it, as on a new game.
 
+#### Memory, and CI's tests
+- **A texture file shared by many models is held once:** the figure kit's pieces name a few shared texture files
+  (`ModelDef.texture`: 990 of the example's 1,635 models name 75 pictures), and each model decoded and kept its own
+  copy. A file with the same bytes is now decoded once in a process and held by every model that names it
+  (`render/model.rs` `shared_texture`). In the village the game holds 2.3 GB instead of 2.6 GB (debug build); the
+  editor with the example open, which loads every model, about 2.5 GB less.
+- **CI's tests fit the runner's memory again:** on its software renderer a texture "on the card" is main memory, and
+  with this version's figures four games at once, or all the editor's tests in one process, passed the runner's 16 GB
+  and the runner was shut down. The play tests run two at a time there (`RUSTPG_PLAY_TESTS=2`) and the editor's tests
+  each in a process of its own (`scripts/ci/editor-tests.sh`).
+
 #### Fixes
 - **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn
   with nothing on from the equipment, so the body's plain clothes (the blue tunic) showed instead of their plate, cloak,

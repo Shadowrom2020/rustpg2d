@@ -1707,6 +1707,16 @@ short plan (CLAUDE.md, *Content first*).
     2.9 GB while loading (measured 2026-12-13 with `RUSTPG_PERF=1`, the example). To be taken apart first: what is held by
     kind (decoded textures on the CPU beside their copies on the card, models' vertices and clips, maps not in view, sounds,
     the editor's shared caches `render::shared`), in the release build, in the game and in the editor with its Play tab.
+  - *What CI showed on 2026-12-14* (the first run since 2026-12-07 failed: the runner ran out of its 16 GB): on a software
+    renderer the game holds about 4.5 GB in the village (2.3 GB with a card, where the rest is the card's), and the editor
+    with the example open about 5 to 6 GB on either, because it loads all 1,635 models at once, each with its own clips and
+    mesh. A process that opens the example several times (the editor's tests) does not give the memory back in between.
+    Mended for 0.41.0 only as far as a release needed: a shared texture file is decoded once (`shared_texture`), CI runs
+    fewer games at once and the editor's tests a process each. Still to do: the same picture sent to the card once for the
+    models that share it and draw it unchanged; the editor loading a model when it is first shown; what a closed project
+    leaves behind in the process; the play tests' time on a software renderer (about half an hour, once three minutes);
+    loading the example there (2.8 s in a debug build, 0.3 s on 2026-12-01: `scripts/ci/smoke.sh` keeps the new number) and
+    its first seconds at one or two frames a second while models still arrive.
   - *Ideas to weigh once that is known:* CPU copies of textures dropped after upload where nothing reads them again; models,
     clips and sounds loaded when first needed and let go when a map is left (a budget with the least recently used going
     first); pictures kept compressed on the card; allocations per frame found and removed (buffers reused: draw lists, paths,

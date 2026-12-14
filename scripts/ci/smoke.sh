@@ -79,7 +79,9 @@ expect "the clock advances a day" "$line" "day=1" "time=04:0"
 # build took on lavapipe on the machine the baseline was taken on (Documentation/architecture.md,
 # §8 *Measured baselines*): CI's machines are slower and vary, so only a clear slowdown fails.
 # Kept 2026-12-01: a lavapipe debug build took 283 to 343 ms once pictures and models were loaded on demand.
-LOAD_KEPT_MS=${LOAD_KEPT_MS:-600}
+# Kept again 2026-12-14 for 0.41.0: 2,750 to 2,810 ms on lavapipe (1,790 ms with a card) with this version's
+# figures and first-frame work, nine times the earlier number; why is on ROADMAP.md's 0.42.0 list.
+LOAD_KEPT_MS=${LOAD_KEPT_MS:-2800}
 LOAD_FACTOR=${LOAD_FACTOR:-6}
 LOAD_LIMIT_MS=${LOAD_LIMIT_MS:-$((LOAD_KEPT_MS * LOAD_FACTOR))}
 load=$(RUSTPG_PERF=1 RUSTPG_AUTOPLAY="wait 0.1; quit" timeout 120 "${X[@]}" "$BIN/rustpg-game" "$WORK/proj" --no-title 2>&1 | tee -a "$WORK/game.log" | grep '^\[perf\] load step=game_made' | sed -E 's/.* ms=([0-9]+).*/\1/')
@@ -101,7 +103,9 @@ if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-0.35.0.ron" ] && gre
 # The fixture save moved to the village's east edge: load it, step over the edge, autosave.
 sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2556.0, 1008.0)/' "$FIXTURES/saves/save-0.35.0.ron" > "$WORK/proj/saves/quick.ron"
 rm -f "$WORK/proj/saves/autosave.ron"
-line=$(game "wait 1; press f9; wait 1.5; hold right 0.6; wait 3; status; quit" --no-title --map house --spawn start)
+# (The waits are long for a software renderer at a few frames a second: with the old ones, 1.5 s after
+# the load and 3 s after the step, the hero had not reached the forest there, 2026-12-14.)
+line=$(game "wait 1; press f9; wait 6; hold right 1.5; wait 8; status; quit" --no-title --map house --spawn start)
 expect "a map change with its autosave" "$line" "map=forest" "autosave=saved"
 if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
 

@@ -126,9 +126,18 @@ jobs:
             target/debug/examples/mcp_smoke
             target/debug/examples/mcp_build
           retention-days: 1
-      # The tests that draw (off screen) must run here, on the software renderer.
+      # The tests that draw (off screen) must run here, on the software renderer, where what is
+      # on "the card" is main memory too and the runner has 16 GB: the games of the play tests two
+      # at a time (four passed that: a game holds about 4.5 GB here), and the editor's tests each
+      # in a process of its own (scripts/ci/editor-tests.sh says why).
       - if: steps.need.outputs.run == 'true'
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --exclude rustpg-editor
+        env:
+          RUSTPG_GPU_TESTS: 1
+          RUSTPG_ALLOW_SOFTWARE: 1
+          RUSTPG_PLAY_TESTS: 2
+      - if: steps.need.outputs.run == 'true'
+        run: scripts/ci/editor-tests.sh
         env:
           RUSTPG_GPU_TESTS: 1
           RUSTPG_ALLOW_SOFTWARE: 1

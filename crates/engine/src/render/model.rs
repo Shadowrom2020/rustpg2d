@@ -412,7 +412,9 @@ impl std::ops::DerefMut for Loaded {
 struct Core {
     def: ModelDef,
     model: Model,
-    texture: Option<Image>,
+    /// Its picture: one copy in this process for every model that names the same texture file
+    /// ([`ModelDef::texture`], [`shared_texture`]), its own when the picture is in its model file.
+    texture: Option<std::sync::Arc<Image>>,
     /// What of it glows ([`Model::emissive`]), in the texture's coordinates.
     emissive: Option<Image>,
     /// Turn per clip that makes it face the front (radians).
@@ -1022,7 +1024,8 @@ impl Models {
 
     /// What the CPU holds of model `l` (an estimate: its mesh, clips and texture's picture).
     fn bytes_of(l: &Loaded) -> usize {
-        l.model.bytes() + [&l.texture, &l.emissive].iter().map(|t| t.as_ref().map_or(0, |t| t.bytes.len())).sum::<usize>()
+        // (A picture shared by several models is counted by its share.)
+        l.model.bytes() + l.texture.as_ref().map_or(0, |t| t.bytes.len() / std::sync::Arc::strong_count(t).max(1)) + l.emissive.as_ref().map_or(0, |t| t.bytes.len())
     }
 
     fn item_bytes(m: &ItemMesh) -> usize {
@@ -2259,7 +2262,7 @@ impl Models {
 
     /// Model `id`'s texture as loaded (downsized), for picking colour features.
     pub fn texture_image(&self, id: &str) -> Option<&Image> {
-        self.get(id)?.texture.as_ref()
+        self.get(id)?.texture.as_deref()
     }
 
     /// Takes an edited definition (height, clips, colour features…) without reading the files
@@ -2419,12 +2422,12 @@ fn load_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
 /// Model `def` read from its files.
 fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Core> {
     use anyhow::Context;
+    // (A texture file of its own is not the model's but the core's: one copy for all that name it.)
     let load = |def: &ModelDef| -> anyhow::Result<Model> {
         let bytes = read(&def.file).with_context(|| format!("reading {}", def.file))?;
         let mut model = Model::load(&bytes)?;
         if !def.texture.is_empty() {
-            let pic = read(&def.texture).with_context(|| format!("reading {}", def.texture))?;
-            model.texture = Some(crate::model::texture_file(&pic).with_context(|| def.texture.clone())?);
+            model.texture = None;
         }
         for f in &def.clip_files {
             model.add_clips(&read(f).with_context(|| format!("reading {f}"))?)?;
@@ -2443,8 +2446,46 @@ fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
         fitted = Some(Box::new(Fitted { base: std::mem::replace(&mut model, fit), template, clips: tdef.clips.clone() }));
     }
     let mut core = core_of(def, model, fitted);
-    (core.masks, core.mask_notes) = feature_masks(def, core.texture.as_ref(), read);
+    if !def.texture.is_empty() {
+        let pic = read(&def.texture).with_context(|| format!("reading {}", def.texture))?;
+        core.texture = Some(shared_texture(&pic).with_context(|| def.texture.clone())?);
+    }
+    (core.masks, core.mask_notes) = feature_masks(def, core.texture.as_deref(), read);
     Ok(core)
+}
+
+/// Texture files decoded in this process ([`ModelDef::texture`]), by what they hold (a hash of
+/// their bytes and their length): weak, so a picture no model uses any more is gone. In the game
+/// as in the editor (unlike [`super::shared`], which goes by files' stamps: a key made of the
+/// bytes needs none).
+static SHARED_TEXTURES: std::sync::Mutex<Option<TexturesHeld>> = std::sync::Mutex::new(None);
+
+/// [`SHARED_TEXTURES`]: each file's picture by its bytes' hash and length.
+type TexturesHeld = HashMap<(u64, u64), std::sync::Weak<Image>>;
+
+/// The picture in texture file `bytes`, decoded once for every model that names a file with these
+/// bytes (the kit's pieces share a few pictures between hundreds of models: each holding its own
+/// copy was most of what the models held). Found by the bytes themselves, so another project's
+/// file, or the same file written again, is another picture. Any thread (two that meet at a new
+/// picture both decode it; the later one's is kept).
+fn shared_texture(bytes: &[u8]) -> anyhow::Result<std::sync::Arc<Image>> {
+    let key = (hash(&bytes), bytes.len() as u64);
+    let held = |key: &(u64, u64)| {
+        let map = SHARED_TEXTURES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        map.as_ref()?.get(key)?.upgrade()
+    };
+    if let Some(image) = held(&key) {
+        return Ok(image);
+    }
+    let image = std::sync::Arc::new(crate::model::texture_file(bytes)?);
+    let mut map = SHARED_TEXTURES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let map = map.get_or_insert_with(HashMap::new);
+    // (Pictures that are gone are let go now and then.)
+    if map.len() >= 64 && map.len().is_power_of_two() {
+        map.retain(|_, w| w.strong_count() > 0);
+    }
+    map.insert(key, std::sync::Arc::downgrade(&image));
+    Ok(image)
 }
 
 /// What loading `n` makes, and how long it took (ms): any thread.
@@ -2541,7 +2582,7 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let (frame, ppu, target_y) = layout(def, height);
     let long = long_body(&model);
     // (The picture is the core's: the mesh keeps none, or every model's texture was held twice.)
-    let texture = model.texture.take();
+    let texture = model.texture.take().map(std::sync::Arc::new);
     let emissive = model.emissive.take();
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
@@ -2740,7 +2781,7 @@ impl StillJob {
     /// The still geometry, and its texture made ready when it isn't on the card yet (the CPU work
     /// [`Models::still_texture`] would do: the picture bled, its mipmaps).
     pub fn make_all(&self) -> (StillGeometry, Option<StillTexture>) {
-        let texture = self.texture.then(|| self.core.texture.clone()).flatten().map(|mut image| {
+        let texture = self.texture.then(|| self.core.texture.as_deref().cloned()).flatten().map(|mut image| {
             image.bleed(4);
             let levels = Levels::of(&image, self.core.emissive.as_ref());
             StillTexture { image, levels }
@@ -2825,7 +2866,7 @@ fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if features.is_empty() && tints.is_empty() && l.levels.borrow().is_some() {
         return None;
     }
-    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.texture.clone(), glow: l.emissive.clone(), features, tints })
+    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.texture.as_deref().cloned(), glow: l.emissive.clone(), features, tints })
 }
 
 /// The key of a look's texture in [`Loaded::textures`] (as [`texture_for`] keeps it, on no body).
@@ -2919,7 +2960,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
         l.textures.borrow_mut().insert(key, t.clone());
         return Some(t);
     }
-    let mut img = l.texture.clone()?;
+    let mut img = l.texture.as_deref().cloned()?;
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
@@ -3793,7 +3834,7 @@ mod tests {
         let mut core = (*loaded().core).clone();
         let skin = crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default: Some([200, 100, 50]), mask: "models/m_skin.png".into() };
         core.def.features = vec![skin];
-        core.texture = Some(Image { bytes: vec![100, 100, 100, 255, 10, 200, 30, 255], width: 2, height: 1 });
+        core.texture = Some(std::sync::Arc::new(Image { bytes: vec![100, 100, 100, 255, 10, 200, 30, 255], width: 2, height: 1 }));
         core.masks = vec![FeatureMask { name: "skin".into(), mask: vec![255, 0].into(), mean: [100.0, 100.0, 100.0] }];
         let l = Loaded::of(std::sync::Arc::new(core));
         let job = texture_job(&l, &Appearance::default(), None).expect("a job for the masked feature's colour");
@@ -3821,6 +3862,34 @@ mod tests {
         assert!(notes.len() == 1 && notes[0].contains("models/gone.png"), "{notes:?}");
         let (_, notes) = feature_masks(&def, None, &|_| Ok(png.clone()));
         assert!(notes[0].contains("no texture"));
+    }
+
+    /// A texture file is decoded once for every model that names it, and again once no one
+    /// holds it any more; other bytes are another picture.
+    #[test]
+    fn a_shared_texture_file_is_one_picture_for_all_its_models() {
+        let file = |rgba: [u8; 8]| {
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, 2, 1);
+                e.set_color(png::ColorType::Rgba);
+                e.set_depth(png::BitDepth::Eight);
+                e.write_header().unwrap().write_image_data(&rgba).unwrap();
+            }
+            png
+        };
+        let (one, other) = (file([9, 8, 7, 255, 6, 5, 4, 255]), file([1, 2, 3, 255, 4, 5, 6, 255]));
+        let a = shared_texture(&one).unwrap();
+        let b = shared_texture(&one).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&a, &b), "the same bytes are one picture");
+        assert_eq!((a.width, a.height, a.bytes.clone()), (2, 1, vec![9, 8, 7, 255, 6, 5, 4, 255]));
+        let c = shared_texture(&other).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&a, &c) && c.bytes[0] == 1, "other bytes are another picture");
+        let held = std::sync::Arc::downgrade(&a);
+        drop((a, b));
+        assert!(held.upgrade().is_none(), "nothing keeps a picture no model holds");
+        assert_eq!(shared_texture(&one).unwrap().bytes[0], 9);
+        assert!(shared_texture(b"no picture").is_err());
     }
 
     /// A build's bone scale widens the flesh round its bone about the joint, in every pose, and

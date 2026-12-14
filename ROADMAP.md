@@ -1707,6 +1707,16 @@ short plan (CLAUDE.md, *Content first*).
     2.9 GB while loading (measured 2026-12-13 with `RUSTPG_PERF=1`, the example). To be taken apart first: what is held by
     kind (decoded textures on the CPU beside their copies on the card, models' vertices and clips, maps not in view, sounds,
     the editor's shared caches `render::shared`), in the release build, in the game and in the editor with its Play tab.
+  - *What CI showed on 2026-12-14* (the first run since 2026-12-07 failed: the runner ran out of its 16 GB): on a software
+    renderer the game holds about 4.5 GB in the village (2.3 GB with a card, where the rest is the card's), and the editor
+    with the example open about 5 to 6 GB on either, because it loads all 1,635 models at once, each with its own clips and
+    mesh. A process that opens the example several times (the editor's tests) does not give the memory back in between.
+    Mended for 0.41.0 only as far as a release needed: a shared texture file is decoded once (`shared_texture`), CI runs
+    fewer games at once and the editor's tests a process each. Still to do: the same picture sent to the card once for the
+    models that share it and draw it unchanged; the editor loading a model when it is first shown; what a closed project
+    leaves behind in the process; the play tests' time on a software renderer (about half an hour, once three minutes);
+    loading the example there (2.8 s in a debug build, 0.3 s on 2026-12-01: `scripts/ci/smoke.sh` keeps the new number) and
+    its first seconds at one or two frames a second while models still arrive.
   - *Ideas to weigh once that is known:* CPU copies of textures dropped after upload where nothing reads them again; models,
     clips and sounds loaded when first needed and let go when a map is left (a budget with the least recently used going
     first); pictures kept compressed on the card; allocations per frame found and removed (buffers reused: draw lists, paths,
@@ -1799,6 +1809,29 @@ short plan (CLAUDE.md, *Content first*).
     her schedule's night spent in it; the starter library's shop floor plan the same where it lacks one.
   - *A class suggests a build* (moved here from 0.40.0's *Body types* by the user, 2026-12-13): a fighter or a paladin starts the
     creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
+
+  **The rules move to the SRD 5.2** (the user, 2026-12-14: "another roadmap item for 0.42.0 migration to the SRD 5.2"). Not
+  engine speed; the rules follow the SRD 5.1 since 0.28 (classes, spells, monsters, equipment, combat: the library's
+  definitions and the engine's rules code). A study first, then a plan weighed with the user, because it changes what
+  players build and what saves hold.
+  - *First a comparison, from the document itself* (the SRD 5.2 as Wizards of the Coast publishes it under CC BY 4.0; read
+    it, do not write from memory): chapter by chapter what differs from what the engine and the starter library do today, as
+    a table of *same*, *changed* (how) and *new*. The areas to expect: the kinds of people (there called species) and what a
+    background gives, each class's features by level and its subclass, weapons and their mastery properties, feats, the
+    spells' texts and lists, conditions and exhaustion, resting, monsters' stat blocks, magic items, the wording of actions.
+  - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
+    levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
+    damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each
+    confirmed in a short plan. Metric units for all languages but English stay (0.39.0's decision).
+  - *Decisions that are the user's* (to be asked with the comparison in hand): whether 5.1 stays selectable as a ruleset
+    beside 5.2 or is replaced; what happens to kinds and options the SRD 5.2 no longer has while the example uses them (to
+    be read from the document: which kinds of people, subclasses, spells and monsters left or were renamed); whether the
+    example's story characters and their fights are rebalanced; old saves (not kept before 1.0.0, a **Breaking:** line).
+  - *Attribution and names:* the attribution line the SRD 5.2 asks for in the game's credits, the editor's About and the
+    manual (beside or instead of 5.1's, as the licence says); no trademarks, as before.
+  - *Touch points when it is planned:* the starter library's defs and `lang/*.ron`, `scripts/` that generate SRD data if
+    any still do, the engine's rules modules and their tests, the character creator's steps, the manual's `09-gameplay.md`
+    and the field reference, the fixtures only with the user's word.
 
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,

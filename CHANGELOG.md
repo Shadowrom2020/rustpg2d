@@ -6,7 +6,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A world more beautiful*) bring: 0.39.0 and
-0.40.0 have no release of their own, all three are released as 0.41.0.
+0.40.0 have no release of their own; nor has 0.41.0 (the maintainer, 2026-12-14): all are released together with 0.42.0.
 
 ### What players see
 

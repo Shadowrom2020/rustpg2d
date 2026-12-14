@@ -128,24 +128,26 @@ The order weighs how many creators each step unlocks against its size:
    user's request of 2026-11-26) and what testing it by hand turned up (*Finishing touches*),
    then the project made easier, faster and less fragile (*Solid ground*, the user's request of
    2026-11-30), a new look (painted and realistic instead of pixel art, the user's decision of
-   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, released together as 0.41.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a way in for new creators,
+   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, built and waiting for their release with 0.42.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
 6. **1.0.0:** the formats freeze.
 
-Behind us: everything up to *A world more beautiful*, the last seven released as pre-releases
+Behind us: everything up to *A world more beautiful*, all but the last released as pre-releases
 (`v0.35.0-alpha.1`, *A New View*: the isometric view and visual scripts; `v0.36.0-alpha.1`, *The
 Studio*: the new editor and platform layer; `v0.36.1-alpha.1`, *Finishing touches*: what testing
 the Studio by hand turned up; `v0.36.2-alpha.1`, *Solid ground*: loading, scaling, memory, the
 weak spots, dark rooms and lit windows; `v0.37.0-alpha.1`, *A new look*: the smooth renderer, the
 world's painted art, finer voxel figures, the painted interface, maps and the journal on
 parchment; `v0.38.0-alpha.1`, *A world to explore*: lootable corpses, world maps with travel,
-encounters and vehicles, plugin keys, round ground; `v0.41.0-alpha.1`, *A world more beautiful*,
-the release of 0.39.0, 0.40.0 and 0.41.0 together: the world drawn in three dimensions, round
-buildings, figures made from base meshes with three builds, water with depth and reflections, people
-who work and sit believably, interiors with four walls and their own light, the harbour as the port
-town Brindle Cove, controllers gone, the web game gone and the new name R(ust)PG). Their record is
+encounters and vehicles, plugin keys, round ground), and built since, on `develop` and not yet released:
+0.39.0, 0.40.0 and 0.41.0 (*In three dimensions*, *Finer shapes*, *A world more beautiful*: the world drawn in three
+dimensions, round buildings, figures made from base meshes with three builds, water with depth and reflections, people
+who work and sit believably, interiors with four walls and their own light, the harbour as the port town Brindle Cove,
+controllers gone, the web game gone and the new name R(ust)PG). **Their release waits until 0.42.0 is done** (the
+user, 2026-12-14: "postpone the release until after 0.42.0 We'll fix the CI there"): the next release is the one of
+0.39.0 to 0.42.0 together, and `develop` goes into `master` then. Their record is
 [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md);
 the notes written while they were built are in git history (`ROADMAP.md` before its clean-ups of
@@ -167,6 +169,11 @@ There we'll consolidate ideas for improvements to the game engine"; *Learning* a
 moved back by one for it). Until 0.41.0 every graphics and threading idea needed a second,
 reduced path for the browser; that reason is gone (the web game left in 0.41.0, the device limits
 were lifted with it: CHANGELOG, *Unreleased*, and `Documentation/architecture.md` §8, *Known gaps*).
+
+**It carries the release of 0.39.0 to 0.41.0 with it** (the user, 2026-12-14: "postpone the release until after 0.42.0
+We'll fix the CI there"). On 2026-12-14 the pull request `develop` into `master` (#429) passed its required checks only at
+the second try and in 1 h 47 min (see *CI itself* below); it was not merged. `develop` keeps collecting, 0.42.0 is built on
+top of 0.41.0's work there, and one release follows when 0.42.0 is done and playtested.
 
 **This section is a place to gather ideas, not yet a plan.** An idea goes on the list with what
 was measured or seen and where; before the release starts the list is weighed with the user
@@ -261,6 +268,22 @@ short plan (CLAUDE.md, *Content first*).
     parallel test run; the game's `status` field `held=` lists nothing for the hero with a weapon equipped;
     `scripts/art/kit/apply.py --mesh` fails when the editor was started with a relative project path unless it is run from the
     repository's root; the `model_sheet` tool draws no colour features or sway on pieces (the `figure_sheet` tool does).
+
+  **CI itself** (the reason the release waits; the user, 2026-12-14: "We'll fix the CI there").
+  - *What happened on 2026-12-14* (pull request #429, the first CI run since 2026-12-07): the first run was shut down by
+    its runner, out of memory in the editor's tests; mended the same day as far as a run needed (a shared texture file
+    decoded once, the play tests two at a time, the editor's tests a process each, the smoke run's waits and load limit:
+    `scripts/ci/editor-tests.sh`, `scripts/ci/smoke.sh`, CHANGELOG *Memory, and CI's tests*). The second run passed its
+    required checks, with *Build, lint, test* taking 1 h 47 min (8 to 14 min until 0.38.0), nearly all of it the play
+    tests on the software renderer.
+  - *Still failing:* the advisory *Runtime smoke*, one check of fifteen: the game the agent client builds from an empty
+    project (`mcp_build`) ended with exit code 101 after about 100 s in `play_test`, three times in a row, after three of
+    its five status lines (the talk, the quest and the chest passed; the way into the grove was not reached). 101 is a
+    panic's exit code: to be reproduced on a throttled software renderer and read from the game's own output, which
+    `play_test`'s first line doesn't show. It passes with a card.
+  - *To do here:* the job back to a quarter of an hour (the two items below: fewer and leaner tests in CI; and the engine's
+    memory and speed on a software renderer, *Memory and speed in general* above); the smoke run green again; a draft pull
+    request `develop` into `master` half way through 0.42.0, as AGENTS.md asks, so the next surprise is not at the end.
 
   **Tests and smoke runs made leaner** (the user, 2026-12-14: "streamline smoke tests (Check if all smoke tests are really
   needed or if we can simplify and combine tests into smaller, faster units)").

@@ -642,8 +642,8 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   their own from then on (the `halfelf` and `gnome` bodies in four builds; they used the elf's and the halfling's). A tiefling's
   horns are dark brown, darker at the tips, in colours no skin choice changes. Library content: the starter library's and the
   example's 1,170 kit files were rebuilt (`scripts/art/kit`), the starter library grew from 396 MB to 454 MB (627 figure
-  files); the colour features (skin, lips, hair) still find their colours. Small flaws are listed in ROADMAP.md (*Better
-  heads*).
+  files); the colour features (skin, lips, hair) still find their colours. These heads were replaced again by the
+  base-mesh figures of *The nine playable races from base meshes*, below.
 - **Body types:** every playable body (human, elf, tiefling, dwarf, halfling, half-orc, dragonborn, each for both sexes) exists
   in three more builds, *slim*, *sturdy* and *muscular*, on the same skeleton and height, with an outfit of every style, and
   the cloak, built for each. The races list them (`bodies_male` / `bodies_female`: average first), so the character creator's

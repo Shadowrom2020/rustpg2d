@@ -78,3 +78,11 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 - [ ] **A real Meshy job on the Generate art page** (it costs credits: the maintainer's word first):
   one figure and one prop. Look for: the key and balance shown, the job's progress, the model coming
   into the project with its picture.
+
+## The look
+
+- [ ] **The painted world (0.41), by the user's eye:** the example played by day, at dusk and at night: the soft ground's second textures
+  (no repeat in a wide field), the water's lighter colour and sage shallows, the chapel's window glass glowing at night, the third picture
+  of the thin panels and the grey stone wall, the forest's six added trees, the mine's depths. Look for: anything that reads worse than
+  before (muddy, repeating, too bright or too dark); say which map and hour. Mended looks wait here, in `Documentation/architecture.md`
+  (§8, *Known gaps*).

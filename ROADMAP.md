@@ -1752,6 +1752,29 @@ short plan (CLAUDE.md, *Content first*).
     `scripts/art/kit/apply.py --mesh` fails when the editor was started with a relative project path unless it is run from the
     repository's root; the `model_sheet` tool draws no colour features or sway on pieces (the `figure_sheet` tool does).
 
+  **Tests and smoke runs made leaner** (the user, 2026-12-14: "streamline smoke tests (Check if all smoke tests are really
+  needed or if we can simplify and combine tests into smaller, faster units)").
+  - *What there is today:* `scripts/ci/smoke.sh` (15 checks: the game started eight times and the editor four, each start
+    loading the example), `scripts/ci/package-smoke.sh` on three platforms, the play tests (77 tests, each a game in a
+    process of its own: 32 minutes on a software renderer on 2026-12-14, about two minutes with a card), the editor's 206
+    tests (each in a process of its own on CI since 2026-12-14) and the kept pictures.
+  - *To be listed first, a check a line:* what it proves, what else proves the same (a play test, a unit test, another
+    smoke step), how long it takes on CI's software renderer and with a card, and when it last caught something. From
+    that: checks that say the same twice go; steps that only differ in where the hero stands share one start of the game
+    (a save loaded for each place, as the play tests do with `Game::load_game`); what needs no pictures runs without a
+    graphics device; what needs the whole example gets a small project of its own where the example isn't what is tested.
+  - *Most play tests leave CI* (the user, 2026-12-14: "I guess we could remove the most play tests from the CI and run only
+    a few of them inside the CI, the rest is executed locally anyway"): CI keeps a small set chosen for what only its
+    machine shows (the kept pictures on the software renderer, a start, a save loaded, a map change, a fight's round), named
+    in one list (a filter or `RUSTPG_PLAY_TESTS_ONLY`-like switch in `tests/play/common.rs`: a small test-harness change);
+    all 77 stay in the checks before merging, run locally with a card (AGENTS.md says so). To decide with the list in hand:
+    which ones stay, and whether a release pull request runs them all once.
+  - *The play tests themselves the same way:* which of the 77 need the whole example and which a map of a few tiles; games sharing one
+    process and one loaded project where a test doesn't change it; a time budget for the job (CI's *Build, lint, test* was
+    8 to 14 minutes and is about an hour with this version's figures on a software renderer).
+  - *Not to lose on the way:* what only CI's machine shows (Ubuntu 22.04, the software renderer against the kept pictures,
+    the pinned toolchain) and the packages run where their players are.
+
   **Size on disk.**
   - *Compression of the asset library and of models' textures:* the playable figures' pieces doubled in size with painted
     textures, and *Body types* adds about 190 MB to the library (accepted by the maintainer, 2026-12-12); to be measured against

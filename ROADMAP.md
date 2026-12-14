@@ -1727,6 +1727,22 @@ short plan (CLAUDE.md, *Content first*).
     scripts (Rhai calls per frame), the draw list's building and sorting, loading by step; the slowest three of each become
     ideas here with their numbers.
 
+  **Texture detail follows the view** (the user, 2026-12-14: "scale textures to match the resolution. The higher the screen
+  resolution is, the bigger the textures have to be to look good, but on small displays or in a smaller window we could
+  save memory on the card by scaling down the textures at load time").
+  - *Why it pays:* a texture's largest level is three quarters of its memory; one level smaller is a quarter. In the
+    village the game holds about 620 MB of sheets, 130 MB of materials and the models' textures, each again on the card.
+  - *To be measured first:* for each kind (figures' pieces, props, sheets, ground materials) how many screen pixels it
+    covers at the closest zoom of a window's size (the view's scale follows the window: `render::iso::normal_scale`) against
+    its texture's size. A kit figure's 1024-pixel texture on a figure 100 to 200 pixels tall is probably never seen whole,
+    at any resolution: an estimate, not measured.
+  - *The idea:* the level a texture is loaded at is chosen from the window and the view (and a player option, *Texture
+    detail*: Auto, Full, Half); a window made bigger loads the larger level afterwards on the loading thread (soft for a
+    moment, then sharp); the editor, its workshops, `model_sheet` and photo mode keep full size. JPEGs decoded at half or a
+    quarter directly, so loading gets shorter too, not only memory smaller.
+  - *Beside, not instead of,* pictures kept compressed on the card (*Memory and speed in general* above): the two multiply.
+    Engine changes, each confirmed in a short plan; the kept pictures are compared at the size they were taken at.
+
   **Lighter drawing.**
   - *Lighter meshes for heads and hair* (the proposal of 0.40.0's *Speed where there is no
     graphics card*, not decided): on a software renderer the figures' triangles are most of a

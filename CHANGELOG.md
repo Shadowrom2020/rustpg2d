@@ -277,6 +277,11 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 - **The wilds' sign** reads as a sign in the world, in German too.
 
 #### Example
+- **A room for Tilda to sleep in (example content, starter library):** the back room of Tilda's shop (the strip behind the
+  door, east of the counter) is her bedroom now: a bed (`tilda_bed`) where a barrel stood (the barrel moved next to the other), and her daily schedule has a second stop, so at 22:00 she goes to bed and lies there (the *zzz*
+  shows) until 07:00, when she is back at her counter and sells as before. The library's floor plan *Floor plan: shop with
+  the keeper's quarters* (`plan_shop`) has the same bed. No engine change; the same bed and schedule
+  way as Wren's bedroom behind the apothecary.
 - **The people again after the new figures (content only):** every character's day was followed again with the rebuilt
   figures (125 stops, a picture each: hammer on the anvil, hoe in the soil, hands at the dough, broom on the floor, sitters,
   sleepers). What was wrong: the dock workers' carrying stops played the carry clip with nothing in their arms, and Wat stood in

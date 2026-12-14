@@ -585,7 +585,7 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 - **Four more Meshy pieces replace the kit's:** the **bun** (on men's and women's heads, as before), the **men's ponytail** (the
   best of a sheet of four busts, on one sway chain), the **mohawk** (a narrow upright crest along the middle of the head from the
   hairline to the nape, the sides bare: Meshy's strip, carried on down the back of the head to the nape) and the **hood** (a wool
-  hood with a short shoulder cape and a gold clasp at the throat), fitted by `meshyhair.py` to every head that has the style. The
+  hood with a short shoulder cape and a gold clasp at the throat; the cape since cut away: *Hoods without the shoulder cape* below), fitted by `meshyhair.py` to every head that has the style. The
   hood keeps Meshy's own shape, cowl and cape alike: placed whole on the head and the shoulders, its cowl a little shallower and
   turned back so the face shows in the game's views, then only pushed out where it went into the head or the clothes; no room is
   left for hair (the hood hides it), beards come out below, pointed ears are under it, horns come through clean holes. With the
@@ -619,6 +619,13 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 - **The dwarves' hood:** no dark crease at the nape (the cowl's back folded into the cape on a short neck: the cowl is eased into the
   cape from higher up); the cape stands over the plate's gorget and pauldrons (by at most 4 % of the height, so it lies no further off
   the clothes without the plate) and lies deeper under the cloak, so its folds no longer show through the cloak's back.
+- **Hoods without the shoulder cape:** every hood ends at the foot of the neck (the maintainer's choice): the shoulder cape is gone on
+  every race, sex and build, over clothes, leather and plate alike, and with it the plate's gorget and pauldrons and the leather's
+  shoulders showing through it. The Meshy hood is cut level just above the neck joint and its cut closed by a hem (the cloth's two faces
+  joined), its lower cowl drawn in round the neck onto what is worn there, so it ends as a hood, not a short cape (`meshyhair.cut_level`,
+  `tuck`); the dragonborn's hood (the kit's) ends at the cloak's neckline. Over clothes the throat and, on the half-orcs and dragonborn,
+  the back of the neck above the shirt now show; with the *Wool Cloak* the hood sits above the cloak's collar. The monsters' hoods
+  (`kit_hood_8`, `kit_hood_10`, `kit_hood_orc`, `kit_hood_orc_f`: a cap over the head and the nape) had no cape and are as they were.
 
 #### The kit's earlier figures: heads, builds and light meshes
 The nine playable races now stand on base meshes (above); what follows was made for the kit's own figures on the way and holds

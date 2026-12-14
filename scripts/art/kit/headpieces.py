@@ -839,12 +839,13 @@ def beard_hang(head, tris, lift, nose, length, long):
     return P, T2, J, W, np.array(cols_, dtype=object)
 
 
-# The hood: one piece of cloth from the crown over the head (roomy, the ears inside it) and down round the neck onto the shoulders, where its
-# cowl lies on the cloak's yoke (`garments._YOKE`): the same cloth, the cloak's colour, so with the cloak it reads as one hooded cloak.
+# The hood: one piece of cloth from the crown over the head (roomy, the ears inside it) and down round the neck to the cloak's neckline
+# (`garments._YOKE`; `HOOD_COWL` of its rows on the shoulders: none now): the same cloth, the cloak's colour.
 HOOD_COLS = 29          # round it (the cloak's yoke has as many)
 HOOD_ROOM = .02         # how far it stands off the head (share of the height)
 HOOD_FACE = 58          # the face opening's half width (degrees from the front, at its widest)
-HOOD_COWL = 3           # the cloak's yoke rows the cowl covers (from its neckline)
+HOOD_COWL = 0           # the cloak's yoke rows the cowl covers (from its neckline): none, the hood ends at the neckline (no shoulder cape,
+                        # the maintainer's choice of 2026-12-14; it was 3)
 
 
 def hood(head):
@@ -917,7 +918,9 @@ def hood(head):
     fixed[-1] = True
     # shrink-wrap the head part over the head and the ears (no ear pokes through), smoothing between
     # (and the yoke's rows above where it lands, as the cloak lies on the shoulders)
-    Q = np.r_[hp[hp[:, 1] > y_jaw - .03 * H], cowl[:-1].reshape(-1, 3)]
+    # (and the neck down to the neckline: the hood ends there, a thick neck under it stays covered)
+    nk = b.P[(b.P[:, 1] < y_jaw) & (b.P[:, 1] > land[:, 1].min())]
+    Q = np.r_[hp[hp[:, 1] > y_jaw - .03 * H], nk, cowl[:-1].reshape(-1, 3)]
     # (more room over the cloak's shoulders than over the head: the yoke moves with the torso, the hood's lower rows partly with the head)
     ramp = np.r_[np.full(n_head, .012), np.linspace(.016, .007, nr - n_head)]
     clear = np.repeat(ramp, cols) * H

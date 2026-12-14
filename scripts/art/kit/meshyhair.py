@@ -1134,6 +1134,143 @@ def cut_field(P, T, UV, J, W, f):
     return np.array(P), np.array(Tn, int).reshape(-1, 3), np.array(UV), np.array(J), np.array(W)
 
 
+def cut_level(P, T, UV, J, W, y):
+    """A closed piece (the hood's cloth, both faces) cut level at height `y`, what is below going, and the cut closed: the loops the cut
+    leaves (the cloth's outer and inner faces) joined by a flat hem facing down (each loop's region seen from below, holes inside it
+    bridged to it, triangulated by ears), its points the rim's own (texture and weights), so the edge reads as the cloth's thickness."""
+    P, T, UV, J, W = cut_field(P, T, UV, J, W, P[:, 1] - y)
+    P, T, UV, J, W = compact_all(P, T, UV, J, W)
+    tw = mb.weld(P, 1e-7)
+    Tw = tw[T]
+    E = np.r_[Tw[:, [0, 1]], Tw[:, [1, 2]], Tw[:, [2, 0]]]
+    key = np.minimum(E[:, 0], E[:, 1]) * len(P) + np.maximum(E[:, 0], E[:, 1])
+    u, cnt = np.unique(key, return_counts=True)
+    once = set(u[cnt == 1].tolist())
+    rim = [tuple(e) for e, k in zip(E, key) if k in once and abs(P[e[0], 1] - y) < 1e-6 and abs(P[e[1], 1] - y) < 1e-6]
+    nxt = {}
+    for a, b in rim:
+        nxt.setdefault(a, []).append(b)
+        nxt.setdefault(b, []).append(a)
+    loops, seen = [], set()
+    for s in list(nxt):
+        if s in seen or len(nxt[s]) != 2:
+            continue
+        loop, prev, cur = [s], None, s
+        seen.add(s)
+        while True:
+            nb = [v for v in nxt[cur] if v != prev]
+            if not nb or len(nxt[cur]) != 2:
+                loop = None
+                break
+            prev, cur = cur, nb[0]
+            if cur == s:
+                break
+            if cur in seen:
+                loop = None
+                break
+            seen.add(cur)
+            loop.append(cur)
+        if loop and len(loop) >= 3:
+            loops.append(loop)
+    xz = lambda lp: P[lp][:, [0, 2]]
+    area = lambda q: .5 * float(np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]))
+
+    caps = []
+    # (the cloth's outer and inner faces cut give a ring of two loops round the neck, which may cross where the faces touch: each loop
+    # paired with the largest one round about the same middle, the two joined by a strip walked round by angle; a loop alone, the cloth
+    # cut across where it is open, is a thin polygon of its own)
+    order = sorted(range(len(loops)), key=lambda i: -abs(area(xz(loops[i]))))
+    paired = set()
+    for i in order:
+        if i in paired:
+            continue
+        qi = xz(loops[i])
+        ci, ri = qi.mean(0), np.sqrt(abs(area(qi)) / np.pi)
+        mate = next((j for j in order if j != i and j not in paired and np.linalg.norm(xz(loops[j]).mean(0) - ci) < .5 * ri
+                     and abs(area(xz(loops[j]))) > .3 * abs(area(qi))), None)
+        if mate is None:
+            lp = loops[i] if area(qi) > 0 else loops[i][::-1]
+            caps += ear_clip(P[lp][:, [0, 2]], lp)
+            paired.add(i)
+            continue
+        paired |= {i, mate}
+        caps += strip(P, loops[i], loops[mate], ci)
+    if not caps:
+        return P, T, UV, J, W, 0
+    # (the hem's own points: flat, facing down; the rim's texture and weights)
+    used = sorted({v for t in caps for v in t})
+    rep = {v: int(np.where(tw == v)[0][0]) for v in used}
+    base = len(P)
+    idx = {v: base + k for k, v in enumerate(used)}
+    P = np.r_[P, P[[rep[v] for v in used]]]
+    UV = np.r_[UV, UV[[rep[v] for v in used]]]
+    J = np.r_[J, J[[rep[v] for v in used]]]
+    W = np.r_[W, W[[rep[v] for v in used]]]
+    C = np.array([[idx[a], idx[b], idx[c]] for a, b, c in caps], int)
+    n = np.cross(P[C[:, 1]] - P[C[:, 0]], P[C[:, 2]] - P[C[:, 0]])
+    C = np.where((n[:, 1] > 0)[:, None], C[:, [0, 2, 1]], C)
+    return P, np.r_[T, C], UV, J, W, len(C)
+
+
+def strip(P, A, B, c):
+    """Two loops round middle `c` (x, z) joined by triangles, walked round by angle (both counter-clockwise from the same angle)."""
+    def ang(lp):
+        q = P[lp][:, [0, 2]] - c
+        t = np.arctan2(q[:, 1], q[:, 0])
+        if np.sum(np.diff(np.unwrap(t))) < 0:
+            lp, t = lp[::-1], t[::-1]
+        k = int(np.argmin(np.mod(t - t0, 2 * np.pi)))
+        lp, t = lp[k:] + lp[:k], np.r_[t[k:], t[:k]]
+        return lp, np.mod(t - t0, 2 * np.pi)
+    t0 = 0.0
+    A, ta = ang(list(A))
+    B, tb = ang(list(B))
+    ta, tb = np.r_[ta, 2 * np.pi], np.r_[tb, 2 * np.pi]
+    A, B = A + A[:1], B + B[:1]
+    out, i, j = [], 0, 0
+    while i < len(A) - 1 or j < len(B) - 1:
+        if j >= len(B) - 1 or (i < len(A) - 1 and ta[i + 1] <= tb[j + 1]):
+            out.append((A[i], A[i + 1], B[j]))
+            i += 1
+        else:
+            out.append((A[i], B[j + 1], B[j]))
+            j += 1
+    return out
+
+
+def ear_clip(q, ids):
+    """Polygon `q` (2D, counter-clockwise; a hole joined in by a bridge) as triangles of `ids`, by ear clipping (a fan from its first
+    point where no ear is left: a sliver of the cloth's thickness)."""
+    idx = list(range(len(q)))
+    out = []
+    k = 0
+    miss = 0
+    while len(idx) > 3 and miss < len(idx):
+        n = len(idx)
+        k %= n
+        a, b, c = idx[k - 1], idx[k], idx[(k + 1) % n]
+        A, B, C = q[a], q[b], q[c]
+        cr = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])
+        ok = cr > 1e-14
+        if ok:
+            R = q[[p for p in idx if p not in (a, b, c)]]
+            if len(R):
+                s1 = (B[0] - A[0]) * (R[:, 1] - A[1]) - (B[1] - A[1]) * (R[:, 0] - A[0])
+                s2 = (C[0] - B[0]) * (R[:, 1] - B[1]) - (C[1] - B[1]) * (R[:, 0] - B[0])
+                s3 = (A[0] - C[0]) * (R[:, 1] - C[1]) - (A[1] - C[1]) * (R[:, 0] - C[0])
+                ok = not ((s1 > 1e-14) & (s2 > 1e-14) & (s3 > 1e-14)).any()
+        if ok:
+            out.append((ids[a], ids[b], ids[c]))
+            del idx[k]
+            miss = 0
+        else:
+            k += 1
+            miss += 1
+    if len(idx) >= 3:
+        out += [(ids[idx[0]], ids[idx[j]], ids[idx[j + 1]]) for j in range(1, len(idx) - 1)]
+    return out
+
+
 # ---------------------------------------------------------------- weights and sway
 
 def skin_rows(body, Q, n_all):
@@ -1746,6 +1883,54 @@ CAPE_CLEARS = ("clothes", "leather_armor")  # and what the cape is pushed out of
 # most this much, so the cape worn without the plate stands off the clothes no further), `under_gap` instead of CAPE_GAP under the cloak
 # (drawn in deeper under its inside: the cape's folds showed through the cloak's back).
 HOOD_RACE = {"dwarf": dict(blend=.8, plate=.04, under_gap=.012)}
+HOOD_END = .01            # where the hood ends: this far above the neck joint (parts of the height), cut level and hemmed (`cut_level`;
+                          # lower, the stubs of the half-orc's cape ties showed at the hem)
+TUCK_FROM = .8            # its cowl drawn in round the neck from this share of the way up from there to the jaw (`tuck`)
+TUCK_GAP = .006           # onto what is worn at the neck with this much room (parts of the height): the widest of the clothes, leather and plate
+PUSH_TO = 1.3             # and pushed out of what is worn up to this share of that way (the shoulders of leather and plate rise beside the jaw)
+PUSH_MOST = 3             # by at most this many gaps
+TUCK_BINS = (72, 12)      # the tuck's directions round the neck and heights
+
+
+def tuck(Q, worn, c0, y_end, y_top, y_push, gap):
+    """The hood's lower cowl drawn in toward the neck's axis (through `c0`), between `y_top` (not at all) and `y_end` (fully): each
+    direction and height's innermost hood point onto the outermost of `worn` there plus `gap`; below `y_push` pushed out where what is
+    worn stands out further (by at most `PUSH_MOST` gaps); every point of it moved as far (the cloth's two faces together), smoothed.
+    (Q, the largest move)"""
+    yl = y_end - .2 * (y_top - y_end)
+    y_hi = max(y_top, y_push)
+    nb_a, nb_h = TUCK_BINS
+
+    def bins(X):
+        a = ((np.arctan2(X[:, 0] - c0[0], X[:, 2] - c0[2]) + np.pi) / (2 * np.pi) * nb_a).astype(int) % nb_a
+        h = np.clip(((X[:, 1] - yl) / max(y_hi - yl, 1e-9) * nb_h).astype(int), 0, nb_h - 1)
+        return a, h
+    rad = lambda X: np.hypot(X[:, 0] - c0[0], X[:, 2] - c0[2])
+    Wd = worn[(worn[:, 1] > yl) & (worn[:, 1] < y_hi)]
+    R = np.zeros((nb_a, nb_h))
+    a, h = bins(Wd)
+    np.maximum.at(R, (a, h), rad(Wd))
+    R = np.maximum(R, np.roll(R, 1, 0))
+    R = np.maximum(R, np.roll(R, -1, 0))
+    R = np.maximum(R, np.pad(R, ((0, 0), (1, 0)), mode="edge")[:, :-1])
+    R = np.maximum(R, np.pad(R, ((0, 0), (0, 1)), mode="edge")[:, 1:])
+    sel = (Q[:, 1] < y_hi) & (Q[:, 1] > yl)
+    a, h = bins(Q[sel])
+    inner = np.full((nb_a, nb_h), np.inf)
+    np.minimum.at(inner, (a, h), rad(Q[sel]))
+    pull = np.where(np.isfinite(inner) & (R > 0), np.clip(inner - (R + gap), -PUSH_MOST * gap, None), 0)
+    for _ in range(3):
+        P_ = np.pad(pull, ((0, 0), (1, 1)), mode="edge")
+        pull = (2 * pull + np.roll(pull, 1, 0) + np.roll(pull, -1, 0) + P_[:, :-2] + P_[:, 2:]) / 6
+    ease = np.clip((y_top - Q[:, 1]) / max(y_top - y_end, 1e-9), 0, 1)
+    ease = ease * ease * (3 - 2 * ease)
+    aq, hq = bins(Q)
+    pq = pull[aq, hq]
+    # (drawn in eased up from the hem; pushed out, where what is worn stands out under it, as far at every height)
+    mv = np.where(pq > 0, pq * ease * (Q[:, 1] < y_top), pq * (Q[:, 1] < y_push))
+    d = np.c_[Q[:, 0] - c0[0], np.zeros(len(Q)), Q[:, 2] - c0[2]]
+    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+    return Q - d * mv[:, None], float(np.abs(mv).max()) if len(mv) else 0.0
 SMOOTH_PUSH = 8           # smoothing rounds of the cape's push over the directions
 STAGES = None             # (a dict: `fit_hood` keeps its stages there, for pictures while tuning)
 RAD = (96, 48)            # directions round the shoulders' middle the cape's push is binned by: azimuth, elevation
@@ -1866,8 +2051,9 @@ def fit_hood(o, work, name, out=None, under=None):
     human man's by the cranium, as the helmet), turned back `HOOD_TILT` so the face shows from above; its cape by the bust's shoulders on
     this body's (a scale and a move per axis); the two eased together down the neck. Then only pushed: off the skull and the ears (pointed
     ears under it), off the beards' cheeks, its front behind a beard, the cape out of the shoulders, the widest outfit and the cloak (or,
-    `under`, inside the cloak's collar); cut round horns. Weights: the head bone over the head, the cloak's yoke's on the cape, eased
-    between them down the neck. (P, N, T, UV, J, W, bones, chains, facts)."""
+    `under`, inside the cloak's collar); its lower cowl drawn in round the neck (`tuck`) and the cape cut away above the neck joint, the
+    cut hemmed (`cut_level`); cut round horns. Weights: the head bone over the head, the cloak's yoke's on the cape, eased between them
+    down the neck. (P, N, T, UV, J, W, bones, chains, facts)."""
     import garments as G
     import headpieces as HP
     under = CAPE_UNDER if under is None else under
@@ -1991,6 +2177,14 @@ def fit_hood(o, work, name, out=None, under=None):
     rows = rows / np.maximum(rows.sum(1, keepdims=True), 1e-9) * t[:, None]
     rows[:, hj] += 1 - t
     J, W = G.top4(rows)
+    # (no shoulder cape: the hood ends level at the foot of the neck, its cut closed by a hem; the maintainer's choice of 2026-12-14;
+    # first its lower cowl drawn in round the neck onto what is worn there, so it ends as a hood, not a short cape)
+    y_end = c0[1] + HOOD_END * Hs
+    worn = np.vstack([body.P[body.in_zones("chest", "upper")]] + [dressed_surface(body, o.female, st) for st in CAPE_CLEARS + tuple(G.FITTED)])
+    Q, tucked = tuck(Q, worn, c0, y_end, y_end + TUCK_FROM * (jaw_y - y_end), y_end + PUSH_TO * (jaw_y - y_end), TUCK_GAP * Hs)
+    facts["tuck"] = round(float(tucked / Hs), 4)
+    Q, T, UV, J, W, hem = cut_level(Q, T, UV, J, W, y_end)
+    facts["hem"] = hem
     # (cut round horns: they come through clean holes)
     if o.horns is not None and len(o.horns):
         Q, T, UV, J, W = cut_room(Q, T, UV, J, W, o.horns, HP.HORN_ROOM["headwear"] * H)

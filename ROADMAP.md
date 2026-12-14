@@ -1177,13 +1177,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     its end, within 0.1 to 3.2 cm of it on every body through the whole clip (the swing's arc bulges out to the right half as far). Left:
     the engine turns the axe's blade with the forearm, so at the blow its edge faces mostly down (the right elbow out to the side turns
     it some 25 degrees toward the trunk's side, not more without changing the blade's path); mining keeps the hammer's swing.
-  - The hood: the dragonborn's hood still the kit's (Meshy's folded at their nape); on the dwarves (2026-12-13, `meshyhair.HOOD_RACE`) the
-    crease at the nape is gone, the cape stands over the plate's back and most of its pauldrons, a small patch of the gorget still
-    shows under a beard; other races' capes may still show the plate's gorget and pauldrons (a little more on the dwarf women's
-    broader strong and heavy plate since `feature/plate-touches`). The maintainer's choice (2026-12-13): over plate the hood shows
-    its head part and not its shoulder cape. The kit can make that piece, but the engine picks one piece per item and slot and
-    `ModelPart::hides` hides whole slots, so wearing it only over plate needs an engine addition (a piece shown instead of another
-    when a given style is worn in another slot); a mock is on `target/plate-touches/page.html`; the dragonborn woman's helm, measured as the man's now,
+  - ~~The hood's cape over plate~~: the maintainer's choice (2026-12-14) was hoods without the shoulder cape everywhere: done on
+    `feature/hood-no-cape` (`meshyhair.cut_level`, `tuck`; the dragonborn's `headpieces.HOOD_COWL` 0), so no engine addition is needed.
+    The dwarves' hood over plate still shows a few spots of the pauldrons' raised edges at its hem, as before; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - ~~Beards over the mouth~~: mended on `feature/plate-touches` (2026-12-13): the head marks took the nose's underside for the lips on
     the Meshy heads with flat lower faces; the mouth is now read off each head's painted face (`meshyhair.painted_mouth`) and the beard

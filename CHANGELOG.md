@@ -1412,6 +1412,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   with this version's figures four games at once, or all the editor's tests in one process, passed the runner's 16 GB
   and the runner was shut down. The play tests run two at a time there (`RUSTPG_PLAY_TESTS=2`) and the editor's tests
   each in a process of its own (`scripts/ci/editor-tests.sh`).
+- **CI runs eight of the 77 play tests:** each play test is a game of its own, and on CI's software renderer all of them
+  took 75 of the job's 107 minutes. CI now runs the ones named in `scripts/ci/play-tests.txt` (the kept picture of the
+  house, the first frames, a save, the pointer on the scene, a journey with a fight, a map change, spoiled projects, the
+  lit windows) through `scripts/ci/engine-tests.sh`, which fails when a name in the list is no test's any more; all 77
+  run in the checks before merging, on a graphics card (`PLAY_TESTS=all scripts/ci/engine-tests.sh` runs them the same
+  way).
 
 #### Fixes
 - **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn

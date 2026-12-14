@@ -500,8 +500,6 @@ def piece_defs(state, people):
                     if bb in state and d["id"][len(p) + 1:] not in own:
                         f |= {fid for fid, b in people.items() if b == bb}
             part = dict(d["part"], fits=sorted(f))
-            if part.get("slot") == "beard" and not B.offers_beards(bid):
-                part.pop("offer", None)                 # (built, but a race without beards isn't offered one: `bodies.BEARDLESS`)
             out.append(dict(d, part=part))
     return out
 

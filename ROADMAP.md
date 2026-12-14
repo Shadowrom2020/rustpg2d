@@ -1177,13 +1177,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     its end, within 0.1 to 3.2 cm of it on every body through the whole clip (the swing's arc bulges out to the right half as far). Left:
     the engine turns the axe's blade with the forearm, so at the blow its edge faces mostly down (the right elbow out to the side turns
     it some 25 degrees toward the trunk's side, not more without changing the blade's path); mining keeps the hammer's swing.
-  - The hood: the dragonborn's hood still the kit's (Meshy's folded at their nape); on the dwarves (2026-12-13, `meshyhair.HOOD_RACE`) the
-    crease at the nape is gone, the cape stands over the plate's back and most of its pauldrons, a small patch of the gorget still
-    shows under a beard; other races' capes may still show the plate's gorget and pauldrons (a little more on the dwarf women's
-    broader strong and heavy plate since `feature/plate-touches`). The maintainer's choice (2026-12-13): over plate the hood shows
-    its head part and not its shoulder cape. The kit can make that piece, but the engine picks one piece per item and slot and
-    `ModelPart::hides` hides whole slots, so wearing it only over plate needs an engine addition (a piece shown instead of another
-    when a given style is worn in another slot); a mock is on `target/plate-touches/page.html`; the dragonborn woman's helm, measured as the man's now,
+  - ~~The hood's cape over plate~~: the maintainer's choice (2026-12-14) was hoods without the shoulder cape everywhere: done on
+    `feature/hood-no-cape` (`meshyhair.cut_level`, `tuck`; the dragonborn's `headpieces.HOOD_COWL` 0), so no engine addition is needed.
+    The dwarves' hood over plate still shows a few spots of the pauldrons' raised edges at its hem, as before; the dragonborn woman's helm, measured as the man's now,
     still comes down over her brow; a seated tail hangs through the chair's back to the floor and a sleeper's lies inside the mattress (furniture is no collider).
   - ~~Beards over the mouth~~: mended on `feature/plate-touches` (2026-12-13): the head marks took the nose's underside for the lips on
     the Meshy heads with flat lower faces; the mouth is now read off each head's painted face (`meshyhair.painted_mouth`) and the beard
@@ -1192,9 +1188,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
     seen close.
   - ~~Who may wear a beard~~ (the maintainer's rule, 2026-12-13): elves of every kind none, half-elf and halfling men may, dwarves of
     both sexes may, human, half-orc, gnome and tiefling men may, dragonborn and the other women none. Only the elves broke it: on
-    `feature/plate-touches` their beard pieces are no longer offered (`bodies.BEARDLESS`, `meshfigures.piece_defs`); the four pieces
-    (`elf_m_beard_short`, `_long`, `elf_m_strong_beard_long`, `elf_m_heavy_beard_long`, 863 KB together) stay, the drow's figure is
-    an elf's. The monsters' kit beards (`kit_beard_*`, e.g. on `skeleton_f`, the goblins and the giants) are left as they were.
+    `feature/plate-touches` their beard pieces were no longer offered; on `feature/hood-no-cape` (2026-12-14) the four pieces
+    (`elf_m_beard_short`, `_long`, `elf_m_strong_beard_long`, `elf_m_heavy_beard_long`, 863 KB together) are no longer made
+    (`bodies.grows_beards`) and left the library and the example (the drow's figure, an elf's, wore none). The monsters' kit beards (`kit_beard_*`, e.g. on `skeleton_f`, the goblins and the giants) are left as they were.
   - Hats (straw, chef, wizard) are still the kit's scripted pieces.
   - ~~The plate on dwarves and half-orcs~~ (looked at 2026-12-13): the fit's "body out by more than 1 cm" (half-orc man
     strong 15.5 %, dwarf woman heavy 14.9 %) counts hidden body points, never drawn, that lie behind a plate face between the thighs

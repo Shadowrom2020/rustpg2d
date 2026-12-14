@@ -465,6 +465,48 @@ short plan (CLAUDE.md, *Content first*).
     a table of *same*, *changed* (how) and *new*. The areas to expect: the kinds of people (there called species) and what a
     background gives, each class's features by level and its subclass, weapons and their mastery properties, feats, the
     spells' texts and lists, conditions and exhaustion, resting, monsters' stat blocks, magic items, the wording of actions.
+  - [x] *The comparison is made* (2026-12-14 and 15, `feature/srd52-comparison`; two files, not in git:
+    `target/srd52-study/comparison-characters.md` and `comparison-rules.md`, with the SRD 5.2.1 and Wizards' *Converting to
+    SRD 5.2.1* as downloaded in `target/srd52-study/in/`; every area with its table, its content and engine lists and its
+    decisions). What it says, shortest:
+    - *The kinds of people and backgrounds:* ability score increases and languages leave the kind and come from the
+      background, which also gives an origin feat; nine species, no Half-Elf and no Half-Orc, Goliath and Orc playable;
+      four backgrounds (Acolyte, Criminal, Sage, Soldier) against the library's three (only the acolyte in both).
+    - *Classes:* all twelve take their subclass at level 3 (today cleric, sorcerer and warlock at 1, druid and wizard at
+      2); every caster prepares spells from a table by level (no "spells known"; paladin and ranger cast from level 1);
+      fighting styles become feats (Dueling and Protection are not in the document); epic boons at level 19.
+    - *Feats* are a kind of definition the game lacks (it has one, used instead of an ability increase). *Weapon mastery*
+      (eight properties, learned by barbarian, fighter, paladin, ranger and rogue) is the largest new rule of a fight.
+    - *Equipment:* weapons, armour and tools nearly as they are (four weapons change, the net becomes gear, musket and
+      pistol are new, a few prices); of the library's 243 magic items' names about 221 carry over, 5 are renamed, 1 is
+      gone, 16 are new.
+    - *Rules of play:* the arithmetic stays. Changed: the actions (Magic, Utilize, Influence, Study; Hide with DC 15),
+      exhaustion (minus 2 a level on every d20 test and minus 5 ft of speed, death at 6: the game has 5.1's table),
+      surprise (disadvantage on initiative: the game skips the first round), grapple and shove (a saving throw), a long
+      rest gives back all hit dice (the game half), heroic inspiration (new), one spell with a slot a turn.
+    - *Spells:* all 159 of the library exist in 5.2.1, two under new names (Shining Smite, Befuddlement); by a measure of
+      shared words 51 are unchanged, 43 changed in a field, 43 reworded, 20 rewritten (about 90 texts were read, the rest
+      only measured); 180 spells of the document are not in the library, 20 of them new to the SRD.
+    - *Monsters:* a new stat block layout; of the library's 329 blocks 305 have a counterpart with the same challenge
+      rating (armour class differs in 55, hit points in 130), 26 are renamed, 24 have none (among them Orc, Drow,
+      Duergar, Lizardfolk, the lycanthropes' and vampires' forms), 25 are new. Traits and actions were compared only for
+      the 18 the example uses.
+    - *Poisons, diseases, traps:* poisons mostly the same (one renamed, three changed); diseases become three magical
+      contagions; curses are a rule of their own.
+    - *Attribution:* one exact statement, and no other attribution to Wizards; where 5.1's stands today is listed in the
+      file. Whether both statements may stand together the documents do not say (the licence's own text was not read).
+    - *How far it can be trusted:* read from the document with pages or headings; checked here by sampling (the names
+      that left, the subclass level, exhaustion, the renamed spells). Not word by word: class features (by name and
+      level), most spell texts, most monsters' traits. The files mark their own unsure cells, and the engine functions
+      they name are pointers to confirm when a part is planned. The SRD 5.1's text was not at hand: "today" is what the
+      repository does.
+    - *The decisions it leaves the user* (each with its table in the files): 5.2 instead of 5.1 or both selectable; the
+      half-elf, the half-orc and the monsters without a counterpart that the example and the kit use (kept as the game's
+      own, or dropped); the library's own backgrounds (farmhand, wanderer); the subclass at level 3 and casters that
+      prepare, both breaking for saves and for the example's people; weapon mastery, feats and heroic inspiration as
+      engine additions, each a plan of its own; Dueling, Protection and what else left the document; firearms; the 180
+      spells and 16 magic items the library lacks, now or later; the example's fights rebalanced after the monsters' new
+      hit points.
   - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
     levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
     damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each

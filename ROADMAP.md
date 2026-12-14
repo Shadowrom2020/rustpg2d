@@ -1964,6 +1964,16 @@ with the user in a short plan (CLAUDE.md, *Content first*).
     editor's *Problems* naming the ones it can find (a walkable place hidden from the view, a ledge too narrow to fight
     on) is an idea to weigh there.
 
+  **Or a view that turns** (the user, 2026-12-14: "an alternative could be a rotatable camera view"). Shown in the study
+  beside the guide: with a turning view a way hidden behind a hill is a key press away, and the guide has less to carry.
+  It would reverse 0.39.0's decision (no turning view), made before height. Since 0.39.0 the world is a 3D scene with live
+  figures and models, so most of it draws from any side; to be found in the study is what still assumes one direction
+  (expected, not checked: what is drawn as a picture or card facing the camera, the cut-away of walls and roofs and the
+  interiors' low walls, the light map, the water's look, the minimap and the movement keys that would turn with the view,
+  the kept pictures). Two sizes to compare: four steps of 90 degrees (the isometric look kept exactly, everything seen
+  from four known sides) and a free turn (every side of every model seen). What a turn does not solve stays the guide's:
+  the way under a bridge, a fight that reads without turning the view each round.
+
   **Not decided:** everything above; the size of the release (it may be more than one, as 0.39.0 to 0.41.0 were).
 
 ## 0.44.0 — Learning

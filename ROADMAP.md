@@ -218,6 +218,40 @@ short plan (CLAUDE.md, *Content first*).
     leaves behind in the process; the play tests' time on a software renderer (about half an hour, once three minutes);
     loading the example there (2.8 s in a debug build, 0.3 s on 2026-12-01: `scripts/ci/smoke.sh` keeps the new number) and
     its first seconds at one or two frames a second while models still arrive.
+  - *Measured on 2026-12-14* (`feature/measurements-042`; a card, off screen at 1280 x 720, `RUSTPG_PERF=1`, `RUSTPG_VSYNC=0`,
+    so frame times are the CPU's side; RSS sampled once a second from `/proc`; three or four runs where a range is given):
+    - *The game, release build, RSS:* village 2.3 to 2.4 GB at `game_made`, forest 2.1, harbour 2.1, the Wilds 2.5, the stress
+      project (200 x 200 tiles, 3,500 entities) 3.6 GB. **It does not stay there:** in the village it is 3.6 GB after 20 s,
+      4.4 after 30, 5.2 after 40 and 5.4 GB from a minute on (the forest 5.1 GB after 20 s), while the Wilds and the harbour
+      stay flat and so does the *debug* village (2.7 GB for 50 s). Why the builds and maps differ is **not known** and is
+      the first thing to find: the models read beside the frame (`later=1708`), poses made and kept (`poses_settled` says
+      *never within 20 s* on every map but the Wilds), or something else. The "2.5 GB" this note began with is the early number.
+    - *What `[perf] held` says of it (estimates):* sheets 623 MB (439 sheets) and ground materials 133 MB on every map of the
+      example, whichever map is entered; models' CPU side 560 to 735 MB at `game_made` (262 to 381 models), the card 63 to
+      338 MB. That is about 1.7 GB of the 2.35 GB at `game_made`; of the 5.4 GB a minute later, and of the editor's 7.4 GB
+      with its Play tab (1,666 models, `cpu_mb` 2,799), 2 to 3 GB are in no number.
+    - *What no line reports today:* sounds (53 files: a time, no size), a map's own grids, decor index and overlays, the
+      ground atlas and the water field, the occupancy grid and entities, `render::shared`, scripts, fonts, the minimap's and
+      map screen's pictures; CPU copy against card copy by kind; and no `held` or `mem` line once the loading beside the
+      frame has ended (the growth above shows only to an outside sampler). A line for these is the first engine change this
+      item needs (a proposal: Rust).
+    - *The editor, RSS:* the example open 5.1 to 5.3 GB (window or `--headless`, debug and release alike: it is data, not
+      code), 6.7 to 6.9 GB with the village's map tab, 7.4 to 7.5 GB with the Play tab running (peak 7.6 GB). Not measured:
+      after closing a project, after several opened one after another.
+    - *A frame by system, release, ms* (slowest three): village standing 1.1 to 1.7 a frame: `draw_standing` 0.75 to 0.96,
+      `scene3d` 0.58 to 0.76 (inside it), `water_mirror` 0.27 to 0.35; forest 2.0: `draw_standing` 0.69, `scene3d` 0.55,
+      `draw_hud` 0.36 (walking the same; a fight's own system 0.015); the Wilds 1.5 to 2.7: `draw_standing`, `draw_ground`
+      0.30 to 0.44, `scene3d`, with `occupancy` 0.15 to 0.24; the stress project 3.8 to 4.9: `draw_standing` 1.3 to 1.9,
+      `entities` 0.8 to 1.1 (of it `patrol` 0.55 to 0.84), `scene3d` 0.6 to 0.8, then `occupancy` 0.4 and `pose_live` 0.34 to
+      0.5. With a card the frame is far under a millisecond's worry: what is slow is the software renderer (4 to 8 fps on
+      two cores) and single frames: `water_mirror` 434 ms, 222 ms and 34 ms in the village's first 40 s on a fresh home
+      (pipelines being made, by the look of it; not checked).
+    - *Loading by step, release, village, ms:* sheets 340 to 352, enter_map 237 to 247, window 180, sounds 159 to 167,
+      buildings 153 to 158, models 76 to 80, materials 70 to 75, project 29 to 33; `game_made` at 1,243 to 1,255, the first
+      frame at 1,259. Harbour 2,090, the Wilds 1,819 (enter_map 676), forest 1,557, the stress project 2,322 (enter_map 920);
+      the debug village 1,745 (sheets 606). The editor's first map tab 1.7 s (debug 2.3 s) with its water 1.5 s.
+    - *Not measured:* walking in the village (its intro holds the hero), a map change, a fight on the stress project, a
+      sampling profile, the card's real memory, and all of it on a software renderer beyond what CI showed (above).
   - *Ideas to weigh once that is known:* CPU copies of textures dropped after upload where nothing reads them again; models,
     clips and sounds loaded when first needed and let go when a map is left (a budget with the least recently used going
     first); pictures kept compressed on the card; allocations per frame found and removed (buffers reused: draw lists, paths,

@@ -501,7 +501,7 @@ behind it.
 **Rooms, doors and levels in the example** (since 0.41): Emberbrook's houses are divided by thin
 walls into rooms with *Door*s between them (a bedroom off the main room in the elder's, the old
 stone house, the farmhouse, the mill and Oswin's cottage, a back room in Finn's cottage and
-Tilda's shop, Bram's kitchen and bedroom behind the bakery's shop, Wren's bedroom behind the
+Tilda's shop (her bedroom: at night she sleeps in its bed), Bram's kitchen and bedroom behind the bakery's shop, Wren's bedroom behind the
 apothecary's, the smithy's bedroom and store either side of the forge, the Copper Kettle's kitchen
 behind the bar), each lit by its own windows or candles, and the people's days lead through those
 doors. A level is a map of its own, joined by a stair with a portal on each side: the Copper

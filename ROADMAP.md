@@ -306,8 +306,10 @@ short plan (CLAUDE.md, *Content first*).
     that: checks that say the same twice go; steps that only differ in where the hero stands share one start of the game
     (a save loaded for each place, as the play tests do with `Game::load_game`); what needs no pictures runs without a
     graphics device; what needs the whole example gets a small project of its own where the example isn't what is tested.
-  - [x] *The smoke run leaner*, done on 2026-12-14 (`feature/leaner-smoke`): 66 s before, 62 / 62 / 60 s after (a card, offscreen;
-    CI's software renderer saves two game starts of about 25 s each). The 15 checks, a line each (time with a card; "play" =
+  - [x] *The smoke run leaner*, done on 2026-12-14 (`feature/leaner-smoke`): 66 s before, 62 / 62 / 60 s after (a card, offscreen).
+    On lavapipe with two cores the changed script took 335 s with every game and agent check passing (the editor's window
+    was not run there: the container has no display); the old one was not timed there, so what the two starts save on CI is
+    not measured. The 15 checks, a line each (time with a card; "play" =
     `crates/engine/tests/play/`, `play-tests.txt` = the eight CI runs):
     1. *title screen* (3 s): menu=title; kept, only check of the title. 2. *the game quits cleanly* (same start): exit code 0, a
     crash while closing; kept. 3. *a map with the player* (3 s): map, hp, fps; kept (`first_frame` is in the list, but this is the

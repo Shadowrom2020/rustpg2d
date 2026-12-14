@@ -131,7 +131,7 @@ The order weighs how many creators each step unlocks against its size:
    2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
    with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
    hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, interiors with four walls, rooms, levels and their own light, and the forest's ways to the wilds and the mine: 0.41.0, the user's requests of 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then a way in for new creators,
+   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a world more beautiful (water with depth, reflections and a free flow, people who work, sit and walk believably, figures with real shoulders and hands, the harbour as a port town with a ship to board, interiors with four walls, rooms, levels and their own light, and the forest's ways to the wilds and the mine: 0.41.0, the user's requests of 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -380,7 +380,7 @@ suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop'
 
   **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
   keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.44.0).
+  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.45.0).
 
   **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
   gamepad works.
@@ -407,7 +407,7 @@ suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop'
     ignored and not written again).
   - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
     Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.44.0)
+    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.45.0)
     sets nothing up for it.
 
   **Decided while building.**
@@ -1876,13 +1876,68 @@ short plan (CLAUDE.md, *Content first*).
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
   where, the number or the picture, who found it and when.
 
-## 0.43.0 — Learning
+## 0.43.0 — More depth to the world
+
+Ground that rises and falls (the user's request of 2026-12-14: "move 0.43.0 back and add another intermediate step:
+More depth to the world. Today maps are flat, in the future I'd like to have 3D maps (like mountains, desert dunes and
+so on.) Waterfalls, glaciers, climbable rocks and hills. Ridges and ravines and geological features like that";
+*Learning* and *Shipping* moved back by one for it).
+
+**This section is the request and what it touches, not yet a plan.** A study comes first (pictures of the proposals on a
+copy of the example, as 0.39.0's and 0.41.0's studies were), the user chooses, and what is chosen becomes items in the
+roadmap's usual shape (*Goal, Design, Engine, Touch points, Verify*). It is engine work throughout: each part confirmed
+with the user in a short plan (CLAUDE.md, *Content first*).
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+- [ ] A study: what height means in this engine — `feature/depth-study`
+
+  **Where it stands.** The world is drawn in three dimensions since 0.39.0 (a camera, a depth buffer, the ground as a
+  mesh, the sun's shadows), but every map's ground lies in one plane: a tile is 32 world pixels on a flat grid, and the
+  grid is what walking, path finding, the occupancy of tiles, lines of sight, fights' distances, zones, the light map,
+  the water's field, the minimap and the editor's tools all read. Height exists only as storeys of a building (a
+  floor above another, reached by stairs) and as what stands on the ground.
+
+  **What the user named, as the study's list.**
+  - *Shapes of the land:* mountains, hills, desert dunes, ridges, ravines, cliffs, terraces, valleys; the coast and a
+    river's banks cut into it.
+  - *Water on it:* waterfalls, rapids, a lake in a hollow, a river that runs downhill (0.42.0's *Water: a set direction,
+    still water, the sea* decides how a flow's direction is set: the two are planned together, and a slope may give the
+    direction by itself).
+  - *Ice and rock:* glaciers, snowfields, scree, rock faces.
+  - *Moving on it:* hills walked up and down, rocks and faces climbed (a check, a skill or a tool, as the rules say),
+    ledges dropped from, falls and their damage, what blocks and what only slows.
+
+  **Questions the study answers with pictures and numbers.**
+  - *How height is stored:* a height at each ground cell (a height field: smooth dunes and hills, no overhangs or caves),
+    or levels with cliffs between them (plateaus, as storeys are today), or both; where it lives in the map's file (the
+    postcard part of a map is frozen: a new part, or the format's version raised with a reader for the old one).
+  - *What the isometric view does with it:* a hill hides what is behind it, and a click must find the tile under the
+    pointer on a slope; what is cut away or faded so the hero is seen (as walls and roofs are today), and whether the view
+    may still not turn (0.39.0's decision).
+  - *Rules on a slope:* movement cost, high ground in a fight, lines of sight and cover over a ridge, ranges measured
+    along the ground or through the air, falling.
+  - *What follows the ground:* props, buildings (a foundation or a levelled plot), fences and walls stepping down a
+    slope, roads, scatter sets, shadows, the light map, weather (snow above a height), sounds.
+  - *The editor:* raise, lower, smooth and level tools, a cliff tool, a height shown on the canvas, the Outliner's and
+    the agents' `map.*` words, old maps opening flat.
+  - *What it costs:* the ground's mesh and the water's field on large maps (the Wilds: 1,024 tiles a side), path finding
+    with height, memory (0.42.0's measurements are the baseline).
+
+  **Content when the engine has it.** The example gets land to show it: the mine's mountain as a mountain, the forest's
+  ways rising to the wilds, a waterfall, a ridge with a view, a rock to climb; the starter library the materials, cliff
+  and rock pieces and scatter sets for mountains, dunes and ice.
+
+  **Not decided:** everything above; the size of the release (it may be more than one, as 0.39.0 to 0.41.0 were).
+
+## 0.44.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
 *A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
 *A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
-2026-12-10: it was 0.42.0 until then).
+2026-12-10: it was 0.42.0 until then; behind *More depth to the world* on 2026-12-14: it was 0.43.0
+until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -1942,7 +1997,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.44.0 — Shipping
+## 0.45.0 — Shipping
 
 Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
 browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;

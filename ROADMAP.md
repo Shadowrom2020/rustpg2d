@@ -1909,9 +1909,26 @@ with the user in a short plan (CLAUDE.md, *Content first*).
     ledges dropped from, falls and their damage, what blocks and what only slows.
 
   **Questions the study answers with pictures and numbers.**
-  - *How height is stored:* a height at each ground cell (a height field: smooth dunes and hills, no overhangs or caves),
-    or levels with cliffs between them (plateaus, as storeys are today), or both; where it lives in the map's file (the
-    postcard part of a map is frozen: a new part, or the format's version raised with a reader for the old one).
+  - *The land is a 3D shape, not a height on the flat map* (the user's direction, 2026-12-14: "imagine a bridge over a small
+    ravine and a way beneath it... or a ravine thats hundreds of meters deep. I guess it would be best to not store the
+    height itself, instead we have a 3D landscape that's walkable. Higher ground is reched by climbing or walking there.
+    The mesh body and the terrain interact by collision detection. Falling would be physics and the SRD rules"). So a
+    height at each ground cell is out (no way under a bridge, no overhang); the study starts from a landscape mesh.
+  - *What "walkable" reads* (proposed in answer, not decided): the mesh is the truth for shape, drawing and for a body
+    that falls or slides; the walkable places are derived from it as cells on its surfaces with their height, more than
+    one above another where there is a bridge or a ledge. Walking, path finding, zones, events and the SRD's squares
+    (movement in a fight, ranges, areas, cover, who is adjacent) read the cells; a slope is cells that step, a climb a
+    link between cells that costs a check, a fall starts where a cell ends. The other way, free movement by collision
+    alone with the rules measuring distances on the mesh, is shown beside it with what it does to fights and events.
+  - *Falling:* the body drops along the mesh until it lands and the SRD decides the damage from the distance: gravity and
+    a landing test of the engine's own; a physics library only if the study shows what needs one (sliding scree, rolling
+    rocks, pushed things).
+  - *Under and over:* the way beneath a bridge and the bottom of a deep ravine are hidden in the fixed view: what is cut
+    away or faded (as roofs are), or a view that follows the hero's level; the pointer finding a place where another lies
+    above or below.
+  - *Where it lives and how it is made:* a map's landscape as a mesh of its own beside the map (a new part of the format,
+    old maps flat), sculpted in the editor, imported, or a sculpted base with rock, cliff and bridge pieces placed on it;
+    which of these the editor gets first.
   - *What the isometric view does with it:* a hill hides what is behind it, and a click must find the tile under the
     pointer on a slope; what is cut away or faded so the hero is seen (as walls and roofs are today), and whether the view
     may still not turn (0.39.0's decision).

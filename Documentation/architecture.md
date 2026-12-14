@@ -20,6 +20,9 @@ their items (*Loading*, *Scaling*, *Weak spots*, the look study…) used below a
 Those of 0.39 (*In three dimensions*: `3d-scene`, `3d-figures`, `3d-ground`, `3d-light`, the picture
 props as models, `3d-cleanup`, *The weak spots*) are `ROADMAP.md` before its clean-up of 2026-12-06
 (`git show 5105ebea:ROADMAP.md`).
+Those of 0.39 to 0.41 as released together (*In three dimensions*, *Finer shapes*, *A world more beautiful*: round buildings, heads, body types,
+the rename, the bed's rest, the weak spots, water, the people, the kit's bodies, figures from base meshes, the port town, interiors, the
+forest's ways, the web game, the graphics limits) are `ROADMAP.md` before its clean-up of 2026-12-14 (`git show ed632665:ROADMAP.md`).
 What is still true of them is written below, beside what it concerns; what is still open is
 under *Known gaps* (§8).
 
@@ -417,7 +420,14 @@ reprs, and `Condition`'s `#[serde(other)] Any` catches old effect names that hav
 `Defenses::apply`; hits carry their type (`combat::Blow::damage_type`, projectiles,
 `hurt_player_by`) and meet the hero's defenses (`player_defenses`: race, armor, petrified) or a
 stat block's. Rests are `runtime/rest.rs` (the short rest's window, `long_rest_effects`, which a
-night's sleep in `furniture.rs` runs). `srd/rules.rs` builds in `rules.ron` (the SRD's texts and
+night's sleep in `furniture.rs` runs). A bed's sleep is the long rest of 8 hours since 0.40 (the user, 2026-12-06: "Sleeping in a bed should count as a long rest, it should
+take 8 hours instead of sleeping until 7:00"; 2026-12-07: "Let the sleep until as an option, but make the long rest the default in the example"):
+before, a bed's sleep already was a long rest for any sleep of an hour or more (the *Sleep* action, the same `pass_time` and
+`long_rest_effects` as the script's `long_rest()`), only its length was "until 7:00" (from 6:00 an hour, from 14:00 seventeen). The bed's
+question now answers with the *Long rest* action of 8 hours; `UseSpot::long_rest` (*Long rest (8 hours)*, on by default, written only when off)
+switches it, off the bed sleeps until its `sleep_until` hour as before. The rule of one long rest in 24 hours is the existing one (a long rest
+starting less than 16 hours after the last one ended passes its time and gives nothing: "You rested less than a day ago."); the text says how
+long the hero slept, and "You feel rested." only when the rest gave its benefits. `srd/rules.rs` builds in `rules.ron` (the SRD's texts and
 its race / background ids, written by `srd_import` like `npcs.ron`); `srd::ATTRIBUTION` goes into
 every export (`release.rs`, the packages) and, with `ProjectConfig::srd`, the Credits page and
 `srd_attribution()`.
@@ -1604,6 +1614,163 @@ The way out of a building is a door in its wall: `ZoneKind::Portal.by_door` isn'
 onto it; `Game::use_door` on a door touching it leaves (`door_way_out`), and schedules keep using
 the zone's middle tile (`exit_to`).
 
+**Why the water, the figures, the people and the town are as they are** (0.40 and 0.41: what the user decided, with their words where
+the roadmap kept them; how each works is in the paragraphs above).
+
+*Water.* The user, 2026-12-08: "Water I want a better water, with the illusion of depth and simple reflection. Also should water flow
+more freely instead of the crude animations it has now". A look study of the harbour, the village stream and the forest brook (three
+variants, by day, dusk and night, still and in motion) came first; the user, 2026-12-09: "Water: Sounds good, do it like you suggested.
+Including the reflections as a player option. Engine additions approved." Variant A is the water for everyone (depth from the bank's
+distance, the bed seen through the shallows, foam, the waterline, two drifting ripple layers and a stream's flow along its own course, the
+sky of the hour, rain rings, the lamps' streaks, no sky in caves and under roofs), variant B adds the reflections as *Options > Graphics >
+Water reflections* (on with a card, off on a software renderer, drawn only when water is on screen), variant C was dropped. No depth is
+stored: the ground stays flat and a map needs no new painting. The study's weak spots were mended (dusk no longer black-brown, the brook
+green without the herringbone, the harbour's shoreline without steps, the pond without the olive ring, the mine pool without the seam).
+The water's field on large maps (the user, 2026-12-10: the field job, detail where there is water on any map size, off the main thread,
+no format change, no new dependency): the Wilds' arrival is about half a second longer (the field takes 0.8 to 1.2 s) and has no frame
+over 20 ms from the water (225 to 285 ms before); the field by blocks equals the whole map's texel by texel (a test), and the play test
+`water_field` keeps it.
+
+*The heads, the bodies, the tails.* The user, 2026-12-06: "The heads of the humanoid characters are a bit awkward": "the facial features are
+strange looking and the overall shape of the head is too round". After four rounds of pictures the voxel heads gave way to heads made from
+Meshy reference busts (2026-12-08; `scripts/art/kit/meshyhead.py`), which the base meshes replaced in turn (below). The kit's bodies became
+light meshes (`lowpoly.py`: sections swept along the bones, modelled caps and joins, one subdivision, no voxel step) by the user's word of
+2026-12-08, after a kit build ran a Blender out of memory (the voxel route's fine mesh costs 2 to 6.5 GB a process): "The arms seem to be mere
+tubes that loosely attach to the torso, let's give the figures real shoulders. The hands are quite ugly too, we should remodel them a bit"
+("agreed add this to 0.41.0"); chosen after two study rounds: the shoulder of variant B, four fingers, the empty fist closed tighter (a slit
+where a handle sits, no second hand shape, no finger bones: the rig is shared by every clip), bust and chest at an anatomy reference's heights for
+both sexes ("The breasts of some female bodies seem to be too low on the chest. We should remoddel the bodies from a proper reference",
+and "maybe the male bodies should also be remoddeled with a reference": both sexes were). The tails ("Due to the head rework, tieflings and
+dragonborn seem to have lost their tails. This should be fixed in 0.41.0") are part of those bodies, under every outfit, with a slit in the
+tailed cloaks, and are a piece with a sway chain on the base-mesh figures (`tails.py`). The kit's creatures are light meshes too (51 of the
+58 sculpts, `beasts.py` over `lowbeast.py`, about 1,000 to 9,500 triangles each against the smoothed sculpts' 16,000, the dragons about 10,000;
+same skeletons, clips, heights and colour features); the centaur, the drider, the earth elemental, the worm, the tiger, the snake and the
+cobra stayed sculpted voxels (the humanoid's upper body waits; the others' light versions were no better), and so did the kit's own heads (their
+faces are painted in the smoothing).
+
+*Figures from the user's base meshes* (the user, 2026-12-09, after a pilot): "1. go 2. unfortunately I cant add hand bones 3. meshy forbids
+nudity 4. clips should be there now 5. remove the face choice for now 6. woman is there now - go now, tell me when you need more models".
+No new meshes and no hand bones: the kit dresses the supplied meshes (`bodies.py`, `meshbody.py`, `meshclips.py`, `meshfigures.py`,
+`garments.py`, `headpieces.py`, the meshes in `scripts/art/kit/base/`), the engine learned masked colour features, builds by bone scales, the
+grip point and running. Both meshes come with one identical set of twenty clips (Meshy exports at most twenty): sweeping stays the kit's
+clip, felling plays `Right_Hand_Sword_Slash`, mining `Heavy_Hammer_Swing` (aimed at a rock face: `Aimed_Heavy_Hammer_Swing`), each with its
+stroke mark, `Axe_Breathe_and_Look_Around` is the stance with a weapon drawn, sitting takes the better of `sit_straight` and the kit's
+`Sit`; the two-handed chop is the kit's own (`meshclips.chop`). After the user's look of 2026-12-10: "The cloak is strange, normally it would
+fall over the shoulder and be locked somewhere on the front on the neck or upper chest. The hooded cloak: the hood isn't really connected to
+the cloak. Long hair and beard look like they are just painted onto the base mesh" (the cloak is a yoke on the shoulders closed by a brooch at
+the throat, the hood grows out of its neckline), then "many hair styles look odd because there is no hair behind the ears", "Beards grow on
+the face and they hang down from the face, beards don't stick to the neck", "mining and chopping should get an animation", long beards "look
+somehow wrong" (beards, long hair and the ponytail hang on sway chains like the cloaks and skirts; gathering plays the model's `mine` or `chop`
+clip by the tool's kind, `runtime/gather.rs`). `ModelDef.held_scale` draws what small folk hold smaller; every body has a `sleep` clip and the
+engine turns and moves a sleeper so the head lies on the pillow. The plate is one Meshy-made suit fitted to every body (`meshyarmour.py`),
+hair, beards and the open helmet are Meshy-made pieces fitted by `meshyhair.py`. Who may wear a beard (the maintainer, 2026-12-13): elves of
+every kind none, half-elf and halfling men may, dwarves of both sexes may, human, half-orc, gnome and tiefling men may, dragonborn and the
+other women none (the elves' four beard pieces are no longer made: `bodies.grows_beards`; the monsters' `kit_beard_*` are as they were);
+hoods are made without the shoulder cape everywhere (the maintainer, 2026-12-14: `meshyhair.cut_level`, `tuck`, the dragonborn's
+`headpieces.HOOD_COWL` 0), so no engine addition was needed for a cape over plate. The mouth is read off each head's painted face
+(`meshyhair.painted_mouth`) and a beard opened round it (`mouth_open`). The creatures were deferred (the maintainer, 2026-12-12: "We'll do
+the creatures later. Let's concentrate on the playable races first"); the orcs stay the Meshy models they are.
+
+*Body types.* The user, 2026-12-04: "The current body is a bit slim for paladins, fighters, and other martial classes. We should introduce
+additional body types for the player to choose." Decided by the maintainer on 2026-12-11 and 12 after a pilot on the base meshes: no new
+meshes (the kit reshapes the 18 bodies, `reshape.py`, same skeleton, shared clips, the strong and heavy builds holding the arms out a little in
+their standing, walking, running, sneaking and hit clips), three builds, *slim* (the present body), *strong* and *heavy* (heights stay the
+race's; the creator's *Body* row lists the build alone: "Slim", "Strong", "Heavy", the dwarves' and half-orcs' lightest "Sturdy"; German
+*Schlank*, *Kräftig*, *Füllig*, *Stämmig*; editor lists showing models by name show these few names for many models), the plate scaled per
+build, outfits, cloaks, belts and backpacks built per build, hair, beards and hats one per head. Dwarves and half-orcs keep their present,
+already muscular body as their lightest. A build is a look only: no ability score, size or speed follows from it. The three builds cost 229 MB
+in the starter library (482 to 703 MB; the example 420 to 640 MB), above the 190 MB estimate the maintainer had accepted; "Let's compress it
+now" (2026-12-13) took them back: clips' keys the others give again left out and rotations as 16-bit numbers (`model::tighten`), each body's
+painted texture one shared picture for its outfits in all three builds (`ModelDef.texture`, `models/textures/`), both by `compact_models`,
+which the kit's `apply.py` runs after a build: the library 732 MB to 583 MB, the example 668 MB to 519 MB, nothing looks different. Measured
+and left: the builds' outfits could share their triangles and UVs (about 16 MB, needs buffers in files of their own) and lz4 on disk (a
+quarter of what is left; the downloads are deflated already). The plate on the dwarves and half-orcs was fitted on the sturdy body and moved
+as the body moved into the build, then given the build's forms (`meshyarmour.follow`, `shape_torso`; the half-orcs' arms and legs thickened,
+`thicken_limbs`; the dwarf women's strong and heavy plate with the men's forms, `bodies.BUILD_PLATE_FOLLOW_BY`); the fit's count of body
+points more than 1 cm out of the plate was misleading (it counted hidden points between the thighs and under the faulds), counting only
+points facing the plate it was 1.2 to 2.5 % on the half-orcs (humans 2.0), 1.9 to 3.3 % on dwarf men and 3.0 to 4.4 % on dwarf women before the
+build's forms were given, and afterwards 1.3 to 2.5 % on the half-orcs and 3.1 to 4.0 % on the dwarf women's strong and heavy builds.
+Seated, the strong and heavy forearms sank into the lap: each build has its own sit with the arms turned out. The user closed the rest on
+2026-12-14 as good enough (the cut round a beard's mouth, the dwarf women's heavy plate, the half-orc women's ponytail tip through the
+backplate, a tiefling's horns through the iron helmet).
+
+*Controllers, the name, the web.* Mouse and keyboard only (the user, 2026-12-01: "As a CRPG engine R(ust)PG2D is played with mouse and keyboard
+only from now on"; consoles are not supported and the Steam Deck counts as one, so a game is not offered as a controller or Deck game and the
+Steam item sets nothing up for it). 0.40 removed `gilrs` and its `libudev`, the gamepad's part of `runtime/input.rs`, `glyphs.rs` (it became
+`hints.rs`: the hint lines that name the keys, `draw_hint`, `key_text`, `expand_keys`), the Controls page's controller rows and the pad's
+autoplay commands; nothing in the script API, the events, the plugins or the content named a pad, so `script_api::REMOVED` gained nothing;
+a finger on a touch screen stays the left mouse button; *Previous tab* (it had only the gamepad's LB) keeps its row without a default key
+(Tab goes round); an old `settings.ron` with pad entries loads, ignores them and does not write them again. The name (the user, 2026-12-06:
+"We actually need a new name for the game engine... as it's not 2D anymore": "Change the name to R(ust)PG in the next version (0.40.0)"):
+the technical name is `rustpg`, the display names R(ust)PG and R(ust)PG Studio; crates, binaries, `RUSTPG_*` variables (the old ones are not
+read), log prefixes, test homes, packages and application ids are renamed; what lies under the old name is taken over as a copy
+(`paths::own_folder`: `<config|data|cache>/rustpg2d` into `rustpg` once, the old folder untouched, a failed copy leaving an empty folder;
+the folders of `rust2d` are never read), project files are written `.rpgproject` and packs `.rpgpack` (the `.r2dproject` and `.r2dpack` of
+before open as they did), the starter library's pack id stays `rustpg2d.starter` (stored in libraries). The web game left on 2026-12-10 by the
+user's word, every Rust change it needed approved ("do them all" for what it had held back, *Known gaps*); the desktop downloads go to itch.io.
+
+*The world's people.* The user, 2026-12-08: "the smith brom isn't hitting the ambos correctly. We should look at the animations and behavior
+of all NPCs so the world behaves correctly". An audit of everyone (55 characters, 119 lines of schedule and activity, 2026-12-09), content
+mended the same day (the tavern's sitters, the beds' pillows, the benches, farm stops, the bakery's work, Ansel's book and bed, the cow and
+the sheep), kit clips made (`Forge_`: the smith's one-handed blow onto the anvil's face, the hammer down as the sparks fly; `Hoe_`: the blade
+into the ground where the soil flies; `Sit_`: upright, hands on the thighs, one seat height for every build; `Knead_`), then the engine parts the
+user approved on 2026-12-09 ("People: Do the engine parts"): effects from the tool's tip at the clip's stroke mark (`ClipMap::hit`), an
+activity's own animation and its prop (`Activity::anim`, `at`), a prop's work spot (`PropDef::work_spot`: the anvil, the dough table, the
+millstone), the kind *Working*, the status line `work=`, and the schedule check (Problems and the test `the_examples_schedules_can_be_walked`).
+The sitters were content: the seats' spots and the chairs' heights (24 world pixels) follow the kit's seat height, the starter's stools are 12
+px high with spots centred on the seat. The audit again after the new figures (2026-12-11; 125 stops of the scheduled and placed characters,
+114 right, 11 mended: the dock workers' carry stops had empty arms, one stood in the lane so that another stuck behind him for an hour) found two
+engine leftovers, built on 2026-12-11: a character without colours of its own wears its body's default colour everywhere (a visitor on
+another map was built again from its placement in other colours), and a carried prop is kept by saves (`EntityState::carrying`) and may be
+placed (`EntityInstance::carrying`).
+
+*The weak spots that remain* (the user's request of 2026-12-06 and "also tackle the weak spots", "yes to all" of 2026-12-08). The speech bubble
+with the interface hidden: bubbles were never asked whether it is hidden, before the 3D work too (the half see-through look was a bubble's
+fade at its end); hidden by the player (H) they go and come back with the interface, hidden by a script (`hide_ui()`) or a cut-scene they stay,
+since the scene's people still speak (`barks_shown=`, the play test `barks`). A material's second texture and detail map (`MaterialDef::second_texture`,
+`detail`): the `_b` variants of the soft natural ground are second textures (floors along the cells keep one picture: their boards would show twice),
+the liquids' ripple maps detail pictures three or four tiles across, a third picture for the thin panels and the grey stone wall (`*_c`
+props, about one in five placed), six trees in the forest's four gaps; two looks of the water and the shallows were made (A taken, B paler and
+sandier). The orders menu opens with B (the roadmap had planned O: B is what was built), *Drop item* stays on G. Every path of the world
+map's list is played by the play test `world_paths` (an encounter and a route event by plain chance on seeded dice, a route event running a
+common event and turning the boat back, the seats and load refusals, the quests' rewards, the captain's passage): no path was found broken. The
+trees: the user's word of 2026-12-09 (models for the pine and the reeds, another round for the oak "Oak: apply", the herb bush stays a
+picture). The bestiary's ink sketches got lined faces, larger tiny creatures and striped textures without colour stripes (`render/sketch.rs`).
+Hezrou, Nalfeshnee and the ogre zombie keep `brute` until the user supplies models.
+
+*Interiors.* The user, 2026-12-08: "Interiors mostly have two walls nowadays, We should draw them complete with 4 walls (not obscuring the
+characters) and look into interior lighting. The interior lighting shouldn't come from the sun, it should come from the lights and windows in
+the building", and: "Rooms and doors: Building interiors should be divided more realistically with rooms and doors, stairs and levels (where
+applicable). The variety of different houses for different purposes should be displayed"; "The town interiors should also be reworked in
+0.41.0". After the study (2026-12-09): "Interiors: Walls always low, windows vanish 6px stub, Light inside by windows and lamps, corners should
+be dark 0.16 is okay. nearest one or two lamps or windows cast a shadow. a shaped patch following the hour. maps of their own, short fade". On
+the first pictures: "Some walls have a black gap between the ground and the wall. I guess this is due to the exit door. We should remove
+this 'extra' floor tile and add a clickable door to exit the building", the chapel's black gap between its two rooms ("a wall can divide the
+building into rooms without that black gap"), and "also keep in mind that I wanted doors between rooms that can be opened, closed and locked. I
+would suggest a 3D model with two states that can be turned to fit every wall". Verified on 2026-12-12 and 13 on scratch copies: every kind of
+house of the example walked by rooms, doors and stairs and seen at 8:00, 12:00 and 22:00, a locked inner door, the days of Hask, Bram, Oswin and
+Greta stop by stop, all 28 floor plans stamped into an empty project (none with a problem from the interiors check, each walked: the test
+`walkable_interiors`), the click walker (the example's interiors 62 of 67 hops, the floor plans 87 of 99: what is left are targets drawn over by
+a whole inner wall or a door, the one-tile ways into side rooms that candle stands close in `plan_apothecary_b`, `plan_chapel_b`,
+`plan_manor_b` and `plan_shop`, a guest room without Dagny's key), a lamp put out and lit again inside at night, rain on an interior (none falls
+inside, the light about the same), the hero and a companion behind low walls; about 1 ms a frame in the dock tavern, the tavern, the chapel and
+the village off screen on the card (vsync off; no figure was recorded for before the *Indoors* light).
+
+*The port town and the forest's ways* (content, 0.41). The user, 2026-12-08: "The Harbor should be a real fantasy city. I want to replace the
+makeshift harbor with a fantasy port town that shows the potential and capabilities of the engine. I'd also like a real ship lying in port
+players can board over a plank, speak with the captain and book a fare to another place (island or another town)". *Brindle Cove* is the
+example's harbour map rebuilt in place (its characters, quests, fishing spot and stalls kept their uids): a walled town with towers, two
+gates, wall walks and stairs, the Long Quay with the *Grey Heron* moored along it, a canal with bridges, districts, a lighthouse; the *Drowned
+Anchor* is a map of its own; the captain sells the passage to Gull Isle by a dialog (`harbour.rhai`: `passage_fare`, `passage_hours`,
+`travel_by`, no new engine function), the ship and the walls are Blender kits in the starter library (`scripts/art/props/ship_kit.py`,
+`town_wall_kit.py`). The forest's ways (the user, 2026-12-08: "The entrance to the mine and the wilds in the forest map need a rework too. I
+would like to move the wilds zoning spot to the north-east of the forest map ... The entrance to the old mine should be moved to the northern
+edge of the forest map too, it should look like a small mountain with a mine entrance in it"; then "Forest: I meant the maps own corner"): the
+wilds exit is the forest map's own north-east corner (x62-63, y2-4), reached by a track from the forest path east of the bridge, north to a fork
+with a sign (34,13), east along y 10-11; the mountain's foot stands on the north edge (x31-41, y0-6) with the mine portal at (36,5); on the
+wilds the arrival is the western edge (3,508) with the arrival camp; a fast-travel signpost stays at the old camp (spawn `camp`, which
+`scripts/perf/measure.sh` uses). The pieces are `scripts/art/props/mountain_foot.py` (the structure *Mine entrance in a mountain's foot*).
+
 ## 5. The editor (`crates/editor-core`, `crates/studio`)
 
 **Three layers.** The engine holds the data, the game and the renderer. `crates/editor-core` is
@@ -2682,13 +2849,14 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
 - What the ten tasks (§5) left long: a house's inside (an interior map, its portals and
   furniture) wasn't counted; a translation is typed text by text (the user's own pass over the ten
   tasks is a hand test).
-- The world's painted art (0.37; placeholders aside; looked at again in 0.40's *The weak spots that
-  remain*, the variants, ripples, water, glass, panels and the forest's gaps mended there): the
+- The world's painted art (0.37; placeholders aside; looked at again in 0.41's weak-spots work, the variants, ripples, water, glass, panels
+  and the forest's gaps mended there): the
   floors laid along the cells (planks, tiles, the forge's flagstones) keep one picture, their `_b`
   variants unused (blended in patches their boards and joints would show twice); the
   forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
-  gaps filled, not made denser; plank floors are busier than before. These wait for the user's look
-  at the sheets (ROADMAP, 0.40.0's *The weak spots that remain*, *The painted world*).
+  gaps filled, not made denser; plank floors are busier than before. The mended looks (the second textures, the lighter water with sage
+  shallows, the chapel's glowing glass, the third picture of the thin panels and the grey stone wall) wait for the user's look in the
+  game (`Documentation/dev/hand-tests.md`, *The painted world*), their sheets were not kept.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines, models since 0.41; `COVER_ALPHA` in
   `runtime/mod.rs`): one fade for everything that covers the hero, kept so the hero is always seen.
@@ -2714,6 +2882,25 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
     and a new shader for no visible change), the draw list's 32-bit indices into one buffer (no base
     vertex, no cost seen), and gfx's `load_sound_from_bytes` as a future the engine polls once
     (`audio.rs` `poll_now`), which only the browser's asynchronous decoder needed.
+- Round buildings (0.40) leave out: free rotation of props (a torch on a curved wall turns to the nearest quarter), round stairs, string
+  courses and bands along the curve, click routes through a slanted narrow doorway (a doorway two tiles wide always works, a narrower one is
+  walked with the keys) and collision of a round building placed as an object (it keeps its box).
+- The figures from base meshes (0.41; what is still so after the user closed the rest on 2026-12-14): the engine turns the axe's blade with
+  the forearm, so at the chop's blow its edge faces mostly down (the right elbow out to the side turns it some 25 degrees toward the trunk's
+  side, not more without changing the blade's path; the left hand holds the haft within 0.1 to 3.2 cm of it through the whole clip); the
+  dwarves' hood over plate shows a few spots of the pauldrons' raised edges at its hem; the dragonborn woman's helm, measured as the man's now,
+  still comes down over her brow; a seated figure's tail hangs through the chair's back to the floor, a sleeper's lies inside the mattress and a
+  seated figure's cloak reaches the floor behind the seat (furniture is no sway collider); a sleeper's robe shows the legs through it in places;
+  the plate of the races other than the dwarves and half-orcs is widened per build, not reshaped; the hats (straw, chef, wizard) are still the
+  kit's scripted pieces; the weights of the light creatures' joints can't be set where the mesh is made (the engine weighs the skin itself by the
+  nearest bones; a field in the model would be a proposal).
+- The kit's old creatures: the quadrupeds' light bodies are rather tube-like from the side (the horse most) and the wolf's muzzle long; the
+  sculpted voxels that stayed are listed in ROADMAP's *Backlog* (*Figures after 0.41.0*).
+- The example's forest: the mountain's foot and the mine's mouth are voxel rock (blocky close up), and the goblin archers attack anyone on the
+  forest path at the bridge's east end, where the track to the wilds starts (also before 0.41).
+- The repository is still `Shadowrom2020/rustpg2d` on GitHub (renaming it is the maintainer's; every link to it is as it was: the README, the
+  manual's download links, the editor's *Download it* address in `starter.rs`, the changelog's compare links, the workflows' and CLAUDE.md's
+  `gh api` paths, the Windows readme in `xtask`), and whether the Flatpak id `io.github.Shadowrom2020.rustpg` is registered the way the old one was.
 
 What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 - Software renderers pay for the scene, accepted by the maintainer on 2026-12-06,
@@ -2732,7 +2919,14 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
   and their hair were what was left to lighten. The figures have been made from the user's base meshes since
   (0.41's *Figures from meshes*) and were not measured on a software renderer again (that needs the
-  container); a lighter mesh is a proposal waiting for the user (ROADMAP, 0.40.0's *The weak spots that remain*).
+  container); a lighter mesh is a proposal waiting for the user, on 0.42.0's list (ROADMAP, *Lighter drawing*): the kit's second, lighter
+  mesh (smoothing writes a mesh of about an eighth, some 4,000 triangles, into the same `.glb`: one rig, the weights carried over;
+  `model::compact` keeps both, an imported model gets one on import or none), drawn when a figure stands under about 48 pixels high, always on a
+  software adapter and at the Options' lowest quality. To be measured, not promised: lavapipe's frame near 0.38's, on a card nothing a player
+  sees. Costs: a kit rebuild, the figures' bytes larger by about an eighth, a pop of a few pixels at the threshold. Measured on 2026-12-09
+  after the low-poly kit (debug build, NVIDIA, vsync off, three runs each): the village square's scene went from 246,148 to 216,707 triangles
+  (8 figures) and its frame from 1.1 to 1.2 ms to 1.0 ms; the bodies and outfits halved (an outfit about 8,000 triangles instead of 16,000),
+  but the playable heads and their hair (the Meshy busts, 7,000 to 11,000 each) carried most of a figure then.
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
   from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
@@ -2746,7 +2940,7 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   vertex stage of the still models' pass, `scene3d`'s `swayed`, the shadows with them); the pictures stay still. A model stands on the middle of its hitbox, a picture
   on its front edge: a placed pine stands half its hitbox's depth further back than its picture did
   (8 px for the big pine, 16 px for the small pines' tile). The wilds' load with the pine models was
-  measured on the card only (ROADMAP, 0.40.0's *The weak spots that remain*).
+  measured on the card only.
 - The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
   thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
   flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
@@ -2807,6 +3001,8 @@ leaves this list.
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
 - since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
+- since 0.41: the interiors' frame times on a software renderer, and a frame time of the *Indoors* light against the sun's before it (none was
+  recorded: about 1 ms a frame on the card); the figures' frame times on a software renderer (the container is needed);
 - since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
   DirectX 12 or on a Mac: the Windows and macOS package jobs run on release pull requests only, and
   the test Mac was not used. (It ran on the Windows binaries under Wine, on Wine's Vulkan, on

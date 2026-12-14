@@ -306,7 +306,9 @@ suggested build waits for 0.42.0 by the user's word of 2026-12-13, the workshop'
   - the leather armour's ring at the boots;
   - the tailed races (tiefling, dragonborn) have no tail on these heads: 0.41.0's item.
 
-- [ ] Body types: more builds for the kit's figures — `feature/body-types`
+- [x] Body types: more builds for the kit's figures — `feature/body-types`
+
+  **Done (2026-12-14).** Marked done by the user on 2026-12-14 for 0.41.0's release; what its status notes name as open waits on 0.42.0's list or in the backlog.
 
   **Decided (the user, 2026-12-04).** "The current body is a bit slim for paladins, fighters,
   and other martial classes. We should introduce additional body types for the player to choose."
@@ -1098,7 +1100,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   for the tail's motion and for cloth cut through; in the game at game size from behind,
   and in the creator's preview; the bestiary's fiend, imp and kobold.
 
-- [ ] Figures from base meshes: the humans first, the other races when their meshes come — `feature/figures-from-meshes`
+- [x] Figures from base meshes: the humans first, the other races when their meshes come — `feature/figures-from-meshes`
+
+  **Done (2026-12-14).** Marked done by the user on 2026-12-14 for 0.41.0's release; what its status notes name as open waits on 0.42.0's list or in the backlog.
 
   **Decided (the user, 2026-12-09, after the pilot `target/meshy-figure/page.html`).** "1. go 2. unfortunately I cant add hand
   bones 3. meshy forbids nudity 4. clips should be there now 5. remove the face choice for now 6. woman is there now — go now,
@@ -1294,7 +1298,9 @@ of 0.39.0, 0.40.0 and 0.41.0 together (the user, 2026-12-08; see 0.40.0's *No re
   town's loading and frame times; the German translation complete; the manual's chapter on
   travel and the example's tour updated.
 
-- [~] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`, `feature/interiors-2`
+- [x] Interiors: four walls, rooms and levels, and their own light — `feature/interiors`, `feature/interiors-2`
+
+  **Done (2026-12-14).** Marked done by the user on 2026-12-14 for 0.41.0's release; what its status notes name as open waits on 0.42.0's list or in the backlog.
 
   **Parts 1 to 3 are merged into `develop`** (part 1 on 2026-12-10 with `bugfix/interiors-mends`, part 2 `feature/interiors-2`,
   leftovers `feature/interiors-leftovers`, part 3 `feature/interiors-3` on 2026-12-11; the *Status* paragraphs below say what each

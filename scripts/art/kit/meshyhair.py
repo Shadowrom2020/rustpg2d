@@ -1741,7 +1741,7 @@ def beard_points(o, out):
     cheek plates and the hood go over."""
     pts = []
     for st in ("short", "long"):
-        if source_for(o.bid, "beard", st) is None or (o.female and not o.spec.get("beards")) or o.dragon:
+        if source_for(o.bid, "beard", st) is None or not B.grows_beards(o.bid):
             continue
         # (a build wears its body's beards where it has none of its own: `bodies.BUILD_HEAD`)
         ids = [o.bid] + ([o.spec["base"]] if o.spec.get("build") else [])
@@ -2401,7 +2401,7 @@ def jobs(bid):
     import headpieces as HP
     spec = B.BODIES[bid]
     out = [] if spec.get("dragon") else [("hair", s) for s in HP.styles_of(spec)]
-    if (not spec["female"] or spec.get("beards")) and not spec.get("dragon"):
+    if B.grows_beards(bid):
         out += [("beard", s) for s in HP.BEARDS]
     out += [("headwear", s) for s in HP.HEADWEAR]
     return [j for j in out if j in B.BUILD_HEAD] if spec.get("build") else out

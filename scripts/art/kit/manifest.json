@@ -2433,22 +2433,6 @@
    "triangles": 4866,
    "vertices": 3122
   },
-  "models/elf_m_beard_long.glb": {
-   "hair": true,
-   "mesh": true,
-   "sha256": "bf39b307b7087d7729ce0d9bbb543085ccbd7a49f1eaae1aebfb911d594cb15a",
-   "stored": "7ef46d3ca60fb1fa0271987d6d96f296dd8b80305681866d6e19d1141cec33db",
-   "triangles": 6000,
-   "vertices": 4734
-  },
-  "models/elf_m_beard_short.glb": {
-   "hair": true,
-   "mesh": true,
-   "sha256": "70dd864c027b48530b5cd0c6722184088756a6a28eaeda31d36eea6926861732",
-   "stored": "de58d6579d47bfaa9a2da9f7fdb161f2dc57e3a2fe16ecb5b4d0f9f2bbf949c1",
-   "triangles": 4000,
-   "vertices": 3030
-  },
   "models/elf_m_chain_mail.glb": {
    "mesh": true,
    "sha256": "e36ce6bc16d962f01254dd78302a2682fa06be60e75c9b5f03a02e7b79842983",
@@ -2552,14 +2536,6 @@
    "triangles": 4749,
    "vertices": 3044
   },
-  "models/elf_m_heavy_beard_long.glb": {
-   "hair": true,
-   "mesh": true,
-   "sha256": "201f6eeaa77d9d26e8bb5fdcd4fa84f6b7403b3a08a98a06605a601eaefc03b0",
-   "stored": "ef42ed4db2482eed8d2251d501ba0a130b9520eb54a4bd68b96ee1cdc51a7adb",
-   "triangles": 6000,
-   "vertices": 4734
-  },
   "models/elf_m_heavy_chain_mail.glb": {
    "mesh": true,
    "sha256": "d19769db3c3356e8fe0e1c7a6c19638f7aedeb7b256612de3238575acc36b4b6",
@@ -2619,10 +2595,10 @@
   "models/elf_m_heavy_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "8adb84b9b40e05f1c4eac2eac7b01885ed71b8cad64318575a64528959cc5a84",
-   "stored": "55f246d23baa51256dbe9990fad9fcd317a7c10e5e4d78852f3cfb5996136201",
-   "triangles": 3398,
-   "vertices": 2372
+   "sha256": "13087b04c712e3a67cfd766ac1501383ec7b3ba074a57f286257e620d5634632",
+   "stored": "c8e962c8a42cb8475b56cb744aabbcd9a5149600487907dca7458dec5cc264b5",
+   "triangles": 3444,
+   "vertices": 2395
   },
   "models/elf_m_heavy_leather_armor.glb": {
    "mesh": true,
@@ -2677,18 +2653,18 @@
   "models/elf_m_helmet.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "5b5556d2736b78b1a4710aae9f0f277b2ccf034cf8ab118c9230e52fe856553b",
-   "stored": "028af94cf9032b4d9d32e1fda67e3b66fd4cd1465fad6612821c76eb09d377fa",
-   "triangles": 5287,
-   "vertices": 4972
+   "sha256": "a3ce56cffcc542a310daf677ab2b9cdd203312fa6b8c716110ef91c8d643e0bd",
+   "stored": "663f6dc99e99681f8b18507dfd2d53139e436180d5172e7b880f4e22e8207a5d",
+   "triangles": 5265,
+   "vertices": 4962
   },
   "models/elf_m_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "aca13abe6666d7349f0c51173a8adc84c95d6f6d7dbcc11fe56458e7d3f25f1a",
-   "stored": "73a4a79d9eb04eeaa7077b951788a9b9bc32c066a63edcadf025caeab32ee48c",
-   "triangles": 3362,
-   "vertices": 2361
+   "sha256": "2347e9299c97ad021de51f379a31082c234a0cc3d94ac08df0b21b6beb59ff30",
+   "stored": "8561505a67adb1ad9da52ba813e2b0c9784b0b9eb2fb2ec4f3fb9ef951f1b42e",
+   "triangles": 3408,
+   "vertices": 2385
   },
   "models/elf_m_leather_armor.glb": {
    "mesh": true,
@@ -2756,14 +2732,6 @@
    "triangles": 4809,
    "vertices": 3052
   },
-  "models/elf_m_strong_beard_long.glb": {
-   "hair": true,
-   "mesh": true,
-   "sha256": "63c052c00ca651466b61bd1dbf367c6d3874517317e0702f1e2fbb6fdcdabd60",
-   "stored": "d16e159685cb016f978ba95348adc49f5de9589b76860fa10c10ea005247f640",
-   "triangles": 6000,
-   "vertices": 4734
-  },
   "models/elf_m_strong_chain_mail.glb": {
    "mesh": true,
    "sha256": "ca98f7fe1361280de70410637d3550739c49ae0d1fe2078a502354e227c3ed03",
@@ -2823,10 +2791,10 @@
   "models/elf_m_strong_hood.glb": {
    "hair": true,
    "mesh": true,
-   "sha256": "50ff7fa753674eca833f9bf6024ab74f59e8b0a5bb802e58b602e81f2ac347f9",
-   "stored": "8e66f75a339104f9d3c873efba934d26cf5a5cf37af19cd8375885d64c25a00b",
-   "triangles": 3464,
-   "vertices": 2410
+   "sha256": "ffa1940cf9e5ca172128b72da5f947ea670060c83b9e76741fc98ada5c91cdf1",
+   "stored": "636bc82250dca272e7941d4672ea81d2b4093f86a36c332cf8a176c71fc60aa6",
+   "triangles": 3492,
+   "vertices": 2425
   },
   "models/elf_m_strong_leather_armor.glb": {
    "mesh": true,
@@ -15365,5 +15333,5 @@
   "base/tiefling_female.glb",
   "base/tiefling_male.glb"
  ],
- "sources": "eb800ec34d029e1e549c00d6f76e3d9542325c945035fb7e823b45334758d4fd"
+ "sources": "5d285f06d9533494a24db7ebcb36fbb5560423cc29ad833118826951a6b925b4"
 }

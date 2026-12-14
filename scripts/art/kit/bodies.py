@@ -93,15 +93,16 @@ def plate_follow(bid):
     return dict(BUILD_PLATE_FOLLOW[spec["build"]], **BUILD_PLATE_FOLLOW_BY.get((spec["race"], spec["female"], spec["build"]), {}))
 
 
-# The races whose men are offered no beard (the maintainer's rule of 2026-12-13: elves grow none; half-elves, halflings, dwarves of both
-# sexes, humans, half-orcs, gnomes and tieflings may choose one, dragonborn and the other women have none). Their beard pieces are still
-# built (the drow's figure is an elf's), only no longer offered in the creator: `meshfigures.piece_defs`.
+# The races whose men grow no beard (the maintainer's rule of 2026-12-13: elves grow none; half-elves, halflings, dwarves of both
+# sexes, humans, half-orcs, gnomes and tieflings may choose one, dragonborn and the other women have none). No beard pieces are made for
+# them (2026-12-14: the elves' four were removed; the drow's figure is an elf's and wears none).
 BEARDLESS = ("elf",)
 
 
-def offers_beards(bid):
-    """Whether body `bid`'s beard pieces are offered (a dragonborn and a woman other than a dwarf get none built: `meshyhair.jobs`)."""
-    return BODIES[bid]["race"] not in BEARDLESS
+def grows_beards(bid):
+    """Whether body `bid` gets beard pieces: a man of a race not in `BEARDLESS`, or a woman offered beards (the dwarves); never a dragonborn."""
+    spec = BODIES[bid]
+    return (not spec["female"] or bool(spec.get("beards"))) and not spec.get("dragon") and spec["race"] not in BEARDLESS
 
 
 def build_name(bid, build):

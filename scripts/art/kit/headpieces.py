@@ -1180,7 +1180,7 @@ def build_all(bid, body, out):
     female = spec["female"]
     # (a dragonborn has scales, no hair and no beard)
     jobs = [] if spec.get("dragon") else [("hair", s, f"{p}_hair_{s}") for s in styles_of(spec)]
-    if (not female or spec.get("beards")) and not spec.get("dragon"):
+    if B.grows_beards(bid):
         jobs += [("beard", s, f"{p}_beard_{s}") for s in BEARDS]
     jobs += [("headwear", s, f"{p}_{s}") for s in HEADWEAR]
     if spec.get("build"):

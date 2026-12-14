@@ -281,6 +281,15 @@ short plan (CLAUDE.md, *Content first*).
     its five status lines (the talk, the quest and the chest passed; the way into the grove was not reached). 101 is a
     panic's exit code: to be reproduced on a throttled software renderer and read from the game's own output, which
     `play_test`'s first line doesn't show. It passes with a card.
+    **Found on 2026-12-14** (reproduced three times of three on lavapipe with two cores, `mcp_build` with a wrapper in the
+    game's place keeping its error output): `attempt to subtract with overflow` in `Models::let_go`
+    (`render/model.rs`, `held - freed`), reached from `Game::let_go_of_left_maps` when the hero enters the grove. It is a
+    fault of the same day's memory fix, not of CI's machine: `bytes_of` counts a shared texture by its share among the
+    models holding it, and while `let_go` drops models one after another the share of those still held grows, so the
+    freed sum passes what was held. A release build wraps instead and would say a nonsense number in its `[perf]` line.
+    The same game with the same script alone on that renderer passed once (why it stays under the let-go threshold
+    there was not looked into). To mend (a Rust change, to be confirmed): what stays held is counted again after the
+    models went, instead of subtracted; a unit test with two models on one texture file let go together.
   - *To do here:* the job back to a quarter of an hour (the two items below: fewer and leaner tests in CI; and the engine's
     memory and speed on a software renderer, *Memory and speed in general* above); the smoke run green again; a draft pull
     request `develop` into `master` half way through 0.42.0, as AGENTS.md asks, so the next surprise is not at the end.
@@ -296,7 +305,10 @@ short plan (CLAUDE.md, *Content first*).
     that: checks that say the same twice go; steps that only differ in where the hero stands share one start of the game
     (a save loaded for each place, as the play tests do with `Game::load_game`); what needs no pictures runs without a
     graphics device; what needs the whole example gets a small project of its own where the example isn't what is tested.
-  - *Most play tests leave CI* (the user, 2026-12-14: "I guess we could remove the most play tests from the CI and run only
+  - [x] *Most play tests leave CI*, done on 2026-12-14 (`feature/ci-play-subset`): eight of the 77, named in
+    `scripts/ci/play-tests.txt` and run by `scripts/ci/engine-tests.sh` (no harness change was needed: the names go to
+    the test binary with `--exact`, and the script counts what ran). Still open from the note below: whether a release
+    pull request runs them all once (`PLAY_TESTS=all`). The note as it was (the user, 2026-12-14: "I guess we could remove the most play tests from the CI and run only
     a few of them inside the CI, the rest is executed locally anyway"): CI keeps a small set chosen for what only its
     machine shows (the kept pictures on the software renderer, a start, a save loaded, a map change, a fight's round), named
     in one list (a filter or `RUSTPG_PLAY_TESTS_ONLY`-like switch in `tests/play/common.rs`: a small test-harness change);

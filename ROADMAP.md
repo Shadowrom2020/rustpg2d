@@ -1945,6 +1945,25 @@ with the user in a short plan (CLAUDE.md, *Content first*).
   ways rising to the wilds, a waterfall, a ridge with a view, a rock to climb; the starter library the materials, cliff
   and rock pieces and scatter sets for mountains, dunes and ice.
 
+  **A guide for creators: level design on land with height** (the user, 2026-12-14: "as a general rule for the content side
+  of the 3D terrain we could write a guide for game creators on how to avoid pifalls with isometric maps and 3D terrain
+  (for example by good level design) raied terrain away from the camera and stuff like that"). A chapter of the manual,
+  written with the study's pictures and kept as the rule the example's own maps follow. What the engine can't solve, a
+  map's layout avoids:
+  - *High ground away from the camera:* land rises toward the back of the view (north and west of where the hero
+    walks), so a mountain is a backdrop and not a wall in front of the hero; what stands toward the camera stays low
+    or is cut away.
+  - *Ways that stay seen:* a path below a cliff runs on the cliff's far side from the camera or far enough from its
+    foot; a ravine is entered along its length where the view looks into it, not across it; the way under a bridge is
+    short and straight.
+  - *Height that reads:* steps and slopes with a clear edge, lighter ground on top and darker faces, shadows that fall
+    toward the camera; where a climb is possible it looks like one (a rope, handholds, a broken face).
+  - *Fights and falls:* room on a ledge for the squares a fight needs, edges a player sees before they are fallen from,
+    no place where a click lands on the wrong level.
+  - *To be gathered in the study:* each pitfall with a picture of it going wrong and of the layout that avoids it; the
+    editor's *Problems* naming the ones it can find (a walkable place hidden from the view, a ledge too narrow to fight
+    on) is an idea to weigh there.
+
   **Not decided:** everything above; the size of the release (it may be more than one, as 0.39.0 to 0.41.0 were).
 
 ## 0.44.0 — Learning

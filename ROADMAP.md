@@ -1800,6 +1800,29 @@ short plan (CLAUDE.md, *Content first*).
   - *A class suggests a build* (moved here from 0.40.0's *Body types* by the user, 2026-12-13): a fighter or a paladin starts the
     creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
 
+  **The rules move to the SRD 5.2** (the user, 2026-12-14: "another roadmap item for 0.42.0 migration to the SRD 5.2"). Not
+  engine speed; the rules follow the SRD 5.1 since 0.28 (classes, spells, monsters, equipment, combat: the library's
+  definitions and the engine's rules code). A study first, then a plan weighed with the user, because it changes what
+  players build and what saves hold.
+  - *First a comparison, from the document itself* (the SRD 5.2 as Wizards of the Coast publishes it under CC BY 4.0; read
+    it, do not write from memory): chapter by chapter what differs from what the engine and the starter library do today, as
+    a table of *same*, *changed* (how) and *new*. The areas to expect: the kinds of people (there called species) and what a
+    background gives, each class's features by level and its subclass, weapons and their mastery properties, feats, the
+    spells' texts and lists, conditions and exhaustion, resting, monsters' stat blocks, magic items, the wording of actions.
+  - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
+    levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
+    damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each
+    confirmed in a short plan. Metric units for all languages but English stay (0.39.0's decision).
+  - *Decisions that are the user's* (to be asked with the comparison in hand): whether 5.1 stays selectable as a ruleset
+    beside 5.2 or is replaced; what happens to kinds and options the SRD 5.2 no longer has while the example uses them (to
+    be read from the document: which kinds of people, subclasses, spells and monsters left or were renamed); whether the
+    example's story characters and their fights are rebalanced; old saves (not kept before 1.0.0, a **Breaking:** line).
+  - *Attribution and names:* the attribution line the SRD 5.2 asks for in the game's credits, the editor's About and the
+    manual (beside or instead of 5.1's, as the licence says); no trademarks, as before.
+  - *Touch points when it is planned:* the starter library's defs and `lang/*.ron`, `scripts/` that generate SRD data if
+    any still do, the engine's rules modules and their tests, the character creator's steps, the manual's `09-gameplay.md`
+    and the field reference, the fixtures only with the user's word.
+
   **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
   finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
   where, the number or the picture, who found it and when.

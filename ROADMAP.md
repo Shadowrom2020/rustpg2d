@@ -288,8 +288,9 @@ short plan (CLAUDE.md, *Content first*).
     models holding it, and while `let_go` drops models one after another the share of those still held grows, so the
     freed sum passes what was held. A release build wraps instead and would say a nonsense number in its `[perf]` line.
     The same game with the same script alone on that renderer passed once (why it stays under the let-go threshold
-    there was not looked into). To mend (a Rust change, to be confirmed): what stays held is counted again after the
-    models went, instead of subtracted; a unit test with two models on one texture file let go together.
+    there was not looked into). **Mended** the same day (`bugfix/let-go-count`, the user's word): what stays held is
+    counted again after the models went, instead of subtracted; the test
+    `models_sharing_a_texture_are_let_go_with_a_right_count` fails on the old code with CI's panic.
   - *To do here:* the job back to a quarter of an hour (the two items below: fewer and leaner tests in CI; and the engine's
     memory and speed on a software renderer, *Memory and speed in general* above); the smoke run green again; a draft pull
     request `develop` into `master` half way through 0.42.0, as AGENTS.md asks, so the next surprise is not at the end.

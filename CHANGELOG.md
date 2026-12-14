@@ -1412,6 +1412,11 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   with this version's figures four games at once, or all the editor's tests in one process, passed the runner's 16 GB
   and the runner was shut down. The play tests run two at a time there (`RUSTPG_PLAY_TESTS=2`) and the editor's tests
   each in a process of its own (`scripts/ci/editor-tests.sh`).
+- **Leaving a map no longer stops the game when its models shared a texture:** with the shared textures above, a game
+  that let go of a left map's models (above 192 MB of them) counted what it freed higher than what it held; a debug
+  build stopped there with *attempt to subtract with overflow* (CI's smoke run found it in the game an agent builds:
+  the hero entering the grove), a release build said a nonsense number in its `[perf]` line. What stays held is
+  counted again after the models went (`Models::let_go`).
 - **CI runs eight of the 77 play tests:** each play test is a game of its own, and on CI's software renderer all of them
   took 75 of the job's 107 minutes. CI now runs the ones named in `scripts/ci/play-tests.txt` (the kept picture of the
   house, the first frames, a save, the pointer on the scene, a journey with a fight, a map change, spoiled projects, the

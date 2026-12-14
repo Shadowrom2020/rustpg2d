@@ -1028,6 +1028,11 @@ impl Models {
         l.model.bytes() + l.texture.as_ref().map_or(0, |t| t.bytes.len() / std::sync::Arc::strong_count(t).max(1)) + l.emissive.as_ref().map_or(0, |t| t.bytes.len())
     }
 
+    /// What the CPU holds of every loaded model and item model (a shared picture once).
+    fn held_bytes(&self) -> usize {
+        self.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>()
+    }
+
     fn item_bytes(m: &ItemMesh) -> usize {
         m.points.len() * std::mem::size_of::<(Vec3, Vec3)>() + m.uvs.len() * std::mem::size_of::<Vec2>() + m.indices.len() * 2 + [&m.image, &m.glow].iter().map(|i| i.as_ref().map_or(0, |i| i.bytes.len())).sum::<usize>()
     }
@@ -1059,21 +1064,19 @@ impl Models {
         let previous = std::mem::replace(&mut self.previous, now.to_vec());
         let loader = self.loader.as_ref()?;
         let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
-        let held: usize = self.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>();
+        let held = self.held_bytes();
         if mb(held) <= self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
             return None;
         }
         loader.forget_waiting();
         let keep: std::collections::HashSet<&Need> = now.iter().chain(&previous).collect();
         let mut gone = LetGo::default();
-        let mut freed = 0;
         for (id, slot) in &mut self.loaded {
             // (A model that failed stays failed: said once.)
             if !self.on_demand.contains(id) || !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Model(id.clone())) {
                 continue;
             }
-            if let Some(Some(l)) = slot.take() {
-                freed += Self::bytes_of(&l);
+            if let Some(Some(_)) = slot.take() {
                 gone.models += 1;
             }
         }
@@ -1081,8 +1084,7 @@ impl Models {
             if !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Item(file.clone())) {
                 continue;
             }
-            if let Some(Some(m)) = slot.take() {
-                freed += Self::item_bytes(&m);
+            if let Some(Some(_)) = slot.take() {
                 gone.items += 1;
             }
         }
@@ -1092,7 +1094,11 @@ impl Models {
             let item = id.strip_prefix(LYING).and_then(|i| db.item(i)).and_then(|d| d.model.as_ref());
             item.is_some_and(|m| items.get(&m.file).is_some_and(|s| s.get().is_some_and(Option::is_some)))
         });
-        (gone.mb, gone.kept_mb) = (mb(freed), mb(held - freed));
+        // What is still held is counted again, not subtracted model by model: a picture several
+        // models share is counted by its share ([`Models::bytes_of`]), which grows for those still
+        // held as the others go, so the shares of the ones let go add up to more than was held.
+        let kept = self.held_bytes();
+        (gone.mb, gone.kept_mb) = (mb(held.saturating_sub(kept)), mb(kept));
         (gone.models + gone.items > 0).then_some(gone)
     }
 
@@ -3638,6 +3644,44 @@ mod tests {
         assert!(m.is_loaded("cave") && m.is_loaded("forest") && !m.is_loaded("inn"));
         // Asked for by anything else: read then.
         assert!(m.has("rest") && m.is_loaded("rest"));
+    }
+
+    /// Models sharing one texture file that are let go together: what went and what stays add
+    /// up to what was held (a shared picture is counted by its share, which grows for those still
+    /// held as the others go: subtracting model by model once went below nothing and panicked).
+    #[test]
+    fn models_sharing_a_texture_are_let_go_with_a_right_count() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 1024, 1024);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            e.write_header().unwrap().write_image_data(&vec![77u8; 1024 * 1024 * 4]).unwrap();
+        }
+        let ids = ["a", "b", "c", "d", "e", "f"];
+        let mut db = Database::default();
+        for id in ids {
+            db.models.push(ModelDef { texture: "models/textures/let_go_count.png".into(), ..ModelDef::new(id, &format!("models/{id}.glb")) });
+        }
+        db.reindex();
+        let read: Reader = std::sync::Arc::new(move |p: &str| Ok(if p.ends_with(".png") { png.clone() } else { glb.clone() }));
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
+        m.need(&ids[1..].iter().map(|id| model(id)).collect::<Vec<_>>());
+        assert!(ids.iter().all(|id| m.is_loaded(id)));
+        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        // (Far bigger than the six meshes together, so the shares decide the count.)
+        let picture = 1024 * 1024 * 4;
+        let held = m.held_bytes();
+        assert!(held > picture && held < 2 * picture, "the picture is held once for the six: {held}");
+        assert_eq!(m.let_go(&db, &[model("a")]), None, "below the budget");
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[model("a")]).expect("five were let go");
+        assert_eq!((gone.models, gone.items), (5, 0), "{gone:?}");
+        let kept = m.held_bytes();
+        assert!(kept > picture, "the one still held holds the whole picture now: {kept}");
+        assert!((gone.kept_mb - mb(kept)).abs() < 1e-9 && (gone.mb - mb(held - kept)).abs() < 1e-9 && gone.mb > 0.0, "{gone:?} of {held}, {kept} kept");
     }
 
     /// Items lying on the ground, made from the example's kit models (no graphics device needed

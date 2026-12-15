@@ -9,6 +9,14 @@ and write the starter history.
 - `python3 scripts/art/props/stairs.py OUT_DIR`: the 3D models of *Stairs up* and *Stairs down*
   (`stairs_up_3d.glb`, `stairs_down_3d.glb`), voxels written with the figure kit's mesh writer
   (`scripts/art/kit/kitlib.py`; needs numpy).
+- `python3 scripts/art/props/hanging_signs.py OUT_DIR [tavern|bakery|smithy|apothecary]`: the 3D models of
+  the village's four shop signs (`sign_<shop>_3d.glb`) as real hanging signs: a wall plate, an iron arm
+  that comes out of the wall (`facing: Down`: south), a brace, two hangers and a board with a thickness
+  at a right angle to the wall, the shop's emblem on both faces (cut from `pictures/sign_*.png` and
+  straightened). The model hangs in the air (a 16 x 15.5 px board, its lowest point 39 px: a figure's hair, 41 px, just touches it; the walls are
+  64 px high and the roof's overhang hides the arm's root); it prints each model's `height` for the
+  model definition (the mesh's own extent). The props keep their 20 x 6 hitbox and their places.
+  (`painted.py` no longer makes them.)
 - `python3 scripts/art/props/windows.py OUT_DIR`: the 3D models of the windows put on walls (*Window*,
   *Leaded window*, *Stained-glass window*, *Shuttered window*: `window_<look>_3d.glb`, facing south;
   the props turned to face east lie on a west wall), reliefs of voxels that lie on a wall's face,

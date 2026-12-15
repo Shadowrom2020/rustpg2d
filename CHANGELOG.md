@@ -291,6 +291,10 @@ own, both are released as 0.40.0.
   a tile caught on its posts).
 
 ### Example
+- **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat
+  slabs on the ground along the wall. They are now models of a wall plate, an iron arm out of the wall, a
+  brace, hangers and a board with the emblem on both faces at a right angle to the wall, hanging above a
+  figure's head (`scripts/art/props/hanging_signs.py`; the starter library has the same models).
 - **German for the classes:** the twelve classes' names, subclasses and features (564 texts); the
   example's German has every text.
 - **More paths in the village:** a path by the mill, one curving from the clothesline round the

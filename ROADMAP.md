@@ -345,7 +345,7 @@ short plan (CLAUDE.md, *Content first*).
     `water_ready … kind= blocks= pages=`, `editor systems`. `stress.py`'s map (200 x 200, no water) has no field.
   - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
-  - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
+  - [x] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
     noted on the way; no change a player sees.
     *Inventoried on 2026-12-15* (`target/refactor-study/inventory.md`; read only): 0.41.0 already took out nearly all
     the browser needed (no target conditions, no web dependency, no CI step left). What remains: `load_sound_from_bytes`
@@ -359,6 +359,16 @@ short plan (CLAUDE.md, *Content first*).
     the one item that changes pictures. **For the user, none urgent:** the device's limits (`downlevel_defaults`
     against the adapter's own), 32-bit indices for models above 65,535 vertices, the ground's material table as a
     buffer; the frame loop as a future stays.
+    *Done 2026-12-15* (nothing a player or creator sees; files byte for byte as before): gfx's `load_sound_from_bytes`
+    is a plain function, `poll_now` gone; `sys.rs`'s forwarding module `imp` folded into the module (`give_player` and
+    `modified_secs` stay: the photo writer and the save menu call them since the inventory); the comments blaming
+    WebGL 2 (`batch.rs`, `ground.rs`) say the reason that holds, `scene.rs` says 2,048 bytes; the web game's
+    measurements in `architecture.md` cut to one line pointing at the file's history, its WebGL 2 asides in the
+    present tense; the 42 private `is_zero*` helpers of 24 engine files are one generic `crate::is_zero` (`lib.rs`);
+    `widget_info_named` (four studio files, and the same trait as `named` in `gamepages.rs`) is one trait,
+    `labels::Named`. Left: the Hide check in three places (with the SRD 5.2 rules part: the third copy has another
+    rule), `setupwin.rs`'s `named` (it says the control's enabled state, the others don't), and everything above
+    *For the user*.
   - [x] *8 Vulkan on Windows, no DirectX* (`feature/vulkan-only`; the user, 2026-12-15: they have no Windows machine,
     and Proton runs the Windows game's Vulkan path, so the backend tested is the one players get): Vulkan on Linux and
     Windows, Metal on macOS (agreed: no MoltenVK). wgpu's DirectX 12 backend leaves the build (`crates/gfx`, the

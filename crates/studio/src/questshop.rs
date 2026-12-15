@@ -12,6 +12,8 @@ use editor_core::search::Target;
 use editor_core::Workspace;
 use rustpg_engine::quest::QuestDef;
 
+use crate::labels::Named;
+
 /// How long what is placed on the maps is kept before it is read again (seconds).
 const PLACES_FOR: f64 = 3.0;
 
@@ -255,18 +257,6 @@ pub fn word(ws: &mut Workspace, id: &str, args: &[String]) -> String {
             Err(e) => format!("{id}: {e}"),
         }
     })
-}
-
-trait Named: Sized {
-    fn widget_info_named(self, name: impl Into<String>) -> Self;
-}
-
-impl Named for egui::Response {
-    fn widget_info_named(self, name: impl Into<String>) -> Self {
-        let name = name.into();
-        self.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name.as_str()));
-        self
-    }
 }
 
 #[cfg(test)]

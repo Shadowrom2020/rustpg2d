@@ -105,10 +105,10 @@ pub struct SoundDef {
     pub caption: String,
     /// Where its loop starts, seconds into the file, when it loops (music, ambience): what comes
     /// before plays once, as an intro. 0 = the start.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub loop_from: f32,
     /// Where its loop ends and goes back to *Loop from*, seconds into the file. 0 = the end.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub loop_to: f32,
 }
 
@@ -260,16 +260,12 @@ pub struct Appearance {
     /// The character's size in percent of its model (0 = 100), times its race's size: the drawn
     /// figure, what it holds and its hitbox. Set on the character definition (*Size*); placed
     /// characters and the player (the player character's definition) take it from there.
-    #[serde(skip_serializing_if = "is_zero_u16")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub size: u16,
     /// Pieces chosen for this look: slot -> a piece's style or model id ([`NO_PART`] = none).
     /// A slot not listed keeps the body's own piece.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub parts: BTreeMap<String, String>,
-}
-
-fn is_zero_u16(v: &u16) -> bool {
-    *v == 0
 }
 
 impl Appearance {
@@ -304,7 +300,7 @@ pub struct ItemModel {
     /// Its front, across the handle: the edge of a blade, the head of an axe or pickaxe, a bow's
     /// back, a shield's face. It points where the hand's knuckles do (a shield: away from the
     /// body). Zero: the wider side across the handle ([`crate::model::auto_front`]).
-    #[serde(default, skip_serializing_if = "is_zero3")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub front: [f32; 3],
     /// How it is held.
     #[serde(default, skip_serializing_if = "HoldStyle::is_grip")]
@@ -344,10 +340,6 @@ impl HoldStyle {
             HoldStyle::Back => "On the back",
         }
     }
-}
-
-fn is_zero3(v: &[f32; 3]) -> bool {
-    *v == [0.0; 3]
 }
 
 fn item_axis() -> [f32; 3] {
@@ -406,7 +398,7 @@ pub struct ModelDef {
     pub rig: Option<RigFit>,
     /// The standing figure's height in the model's own units when its file holds only a piece
     /// of the figure (a body whose clothes are pieces); 0 = the mesh's own height.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub stand: f32,
     /// A piece of other models (hair, an outfit, a helmet), drawn on a body with the body's pose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -582,7 +574,7 @@ pub struct RigFit {
     pub template: String,
     /// Turns the model about the up axis first (degrees), so it faces the front (+Z, toward the
     /// viewer) like the template.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub turn: f32,
     /// Joints moved after the fit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -597,10 +589,6 @@ pub struct JointNudge {
     pub joint: String,
     /// How far, in parts of the model's height (x right, y up, z front).
     pub offset: [f32; 3],
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 fn model_height() -> f32 {
@@ -1134,7 +1122,7 @@ pub struct Ranged {
     #[serde(default = "default_range")]
     pub range: f32,
     /// The long range in tiles (0 = twice `range`).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub long_range: f32,
     /// Item consumed per shot ("" = unlimited).
     #[serde(default)]
@@ -1206,7 +1194,7 @@ pub struct ItemDef {
     pub food: bool,
     /// A backpack (armor in the `Back` slot): this many more inventory slots while the player
     /// wears it.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub bag_slots: u32,
     /// The animations a character plays with it in hand (weapons, shields): names that models map
     /// to clips. Empty ones are estimated from the weapon ([`ItemAnims::estimate`]).
@@ -1224,20 +1212,20 @@ pub struct ItemDef {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub srd: String,
     /// Its cost in copper pieces (the SRD's; 0 = its `value` in the shop's currency).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub cost_cp: u32,
     /// Its weight in pounds (encumbrance comes with 0.32).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub weight: f32,
     /// Money: what one is worth in copper pieces (cp 1, sp 10, ep 50, gp 100, pp 1000); 0 = not money.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub coin_cp: u32,
     /// A magic item: rarity, attunement, its +N bonus, effects, charges, spells.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub magic: Option<crate::srd::magic_items::MagicItem>,
     /// Uses of a plain item (a healer's kit's 10), counted like a magic item's charges
     /// (`ItemStack::spent`); 0 = none.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub uses: u32,
     /// A silvered weapon or ammunition: gets through resistances "from nonmagical attacks that
     /// aren't silvered" (a werewolf's).
@@ -1661,7 +1649,7 @@ pub struct PropDef {
     pub climb: bool,
     /// A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no
     /// check). A failed check finds no hold; a hero with a climb speed needs none.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub climb_dc: u32,
     /// The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open,
     /// what breaking does (`None` = it can't be broken or forced).
@@ -1672,7 +1660,7 @@ pub struct PropDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trap: Option<crate::srd::traps::TrapSpec>,
     /// Placed on a grid of this many pixels (16 or 32: wall pieces); 0 = anywhere.
-    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub snap: u16,
     /// A 3D model (a [`ModelDef`] id) shown instead of the picture: rendered from the isometric
     /// angle like the figures and turned with the placed prop. Its origin is the middle of the
@@ -1682,7 +1670,7 @@ pub struct PropDef {
     /// Drawn as a block this many world pixels high (walls, counters): its hitbox raised as a box
     /// with its picture on the faces, so a row of them is one wall; blocks in front of the hero
     /// are cut down to a stub ([`crate::render::iso::draw_block`]). 0 = drawn as its picture.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub block: f32,
     /// A building built from its measurements: walls around the hitbox, a roof, doors, windows
     /// and chimneys, turned by the engine into a 3D model ([`crate::building`]) drawn like
@@ -1731,13 +1719,13 @@ pub struct PropDef {
     /// long and orange at dusk, and the room around it is lit; at night it lets in nothing. Which
     /// side is inside comes from the room it looks into (else from the way it faces). Its own
     /// light (of its states) is not used indoors.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub window: f32,
     /// Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels
     /// (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height
     /// above the ground, so the foot never moves; neighbours sway out of step. A state with a model
     /// of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub wind: f32,
 }
 
@@ -1756,7 +1744,7 @@ pub struct WalkOn {
     #[serde(default)]
     pub shape: WalkShape,
     /// How far a *Sag* hangs in its middle (world pixels below its height). Other shapes ignore it.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub dip: f32,
     /// The footstep sound on it (a sound id); empty: the ground's under it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1950,7 +1938,7 @@ pub struct BuildingShape {
     /// A base along the bottom of the walls (stone under timber), `base_height` high.
     #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
     pub base: SpriteRef,
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub base_height: f32,
     /// The boards along the roof's edges (the roof's picture, darkened, when empty).
     #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
@@ -1986,7 +1974,7 @@ pub struct BuildingShape {
     /// on above them), its windows show on the inside. Where the wall stands in front of the
     /// hero it goes down to a low kerb, as wall blocks do. 16 with a height of 48 sits beside
     /// the wall blocks of a house's rooms.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub room_wall: f32,
 }
 
@@ -2095,11 +2083,11 @@ pub struct Opening {
     #[serde(default = "opening_size")]
     pub size: [f32; 2],
     /// How high its bottom is above the ground (0 = a door).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub sill: f32,
     /// On a round building, where its middle is around the wall instead of *side* and *at*:
     /// degrees from the south, turning toward the east (90 = east, 180 = north, 270 = west).
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub angle: f32,
 }
 
@@ -2593,14 +2581,14 @@ pub struct CharacterDef {
     #[serde(default)]
     pub defense: i32,
     /// Experience the player gains for defeating the character (with experience and levels on).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub xp: u32,
     /// A status effect its touch gives the player (hostile characters, with contact damage).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub touch_effect: Option<crate::srd::ConditionSpec>,
     /// Seconds a hostile character winds up before its weapon swing or lunge (0 = the standard
     /// 0.4 s swing / 0.3 s lunge): the time the player has to step out of the way.
-    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub windup: f32,
     /// What the bestiary says about it (shown once the player has defeated one).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -2650,16 +2638,12 @@ pub struct CharacterDef {
     pub class: Option<crate::classes::HeroClass>,
     /// The level it joins at (with a class; 0 = 1); the player's character's with the character
     /// creator off: the hero's level at a new game.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
 }
 
 fn is_origin(v: &[f32; 2]) -> bool {
     *v == [0.0, 0.0]
-}
-
-fn is_zero_f32(v: &f32) -> bool {
-    *v == 0.0
 }
 
 /// The serde defaults (what an entry with only `id` and `name` loads as). The editor's "+ New"
@@ -3192,10 +3176,6 @@ impl Database {
         }
         .unwrap_or(&[])
     }
-}
-
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
 }
 
 /// What every definition list shares: an id and its list in the [`Database`]. [`with_def_kind!`]

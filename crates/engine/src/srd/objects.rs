@@ -119,26 +119,18 @@ pub struct ObjectStats {
     /// Resilient (a door, a chest) rather than fragile (a vase): more hit points.
     pub resilient: bool,
     /// Armor class (0 = the material's).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub ac: i32,
     /// Hit points (0 = by size).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub hp: i32,
     /// Damage below this does nothing (a damage threshold).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub threshold: i32,
     /// A Strength (Athletics) check to force it open when locked (0 = it can't be forced).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub force_dc: u32,
     pub broken: Broken,
-}
-
-fn is_zero(v: &i32) -> bool {
-    *v == 0
-}
-
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
 }
 
 impl ObjectStats {

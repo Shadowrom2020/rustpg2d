@@ -10,6 +10,8 @@ use editor_core::Workspace;
 use rustpg_engine::plugins::{self, KeyWhen, ParamDef, ParamKind, ParamValue};
 use rustpg_engine::refactor::RefKind;
 
+use crate::labels::Named;
+
 #[derive(Default)]
 pub struct PluginsPage {
     pub said: Option<Result<String, String>>,
@@ -348,22 +350,6 @@ fn param_ui(ui: &mut egui::Ui, param: &ParamDef, now: &ParamValue, by: egui::Id,
             }
         }
         _ => None,
-    }
-}
-
-/// A control named for screen readers and tests when several share their text.
-trait Named: Sized {
-    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self;
-    fn widget_info_named(self, name: impl Into<String>) -> Self {
-        self.widget_info_named_as(egui::Role::Button, name)
-    }
-}
-
-impl Named for egui::Response {
-    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self {
-        let name = name.into();
-        self.widget_info(|| egui::WidgetInfo::labeled(role, true, name.as_str()));
-        self
     }
 }
 

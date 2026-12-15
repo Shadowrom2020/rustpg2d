@@ -18,7 +18,7 @@
 //! The shader is the caller's (WGSL), one module with these entry points and bindings:
 //!
 //! ```wgsl
-//! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 1024 bytes
+//! @group(0) @binding(0) var<uniform> g: Globals;          // the caller's struct, at most 2048 bytes
 //! @group(0) @binding(1) var<storage, read> Bones: array<vec4<f32>>;  // the frame's bones, three a bone
 //! @group(1) @binding(0) var Texture: texture_2d<f32>;     // the draw's texture (white without one)
 //! @group(1) @binding(1) var TextureSampler: sampler;

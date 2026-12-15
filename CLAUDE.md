@@ -456,7 +456,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   `librarypage.rs`…): the harness draws a page's `show` over a `Workspace::new(dir, Gpu::No)` (no
   graphics device: what needs loaded models or textures is tested in the window) and clicks and
   types through egui's AccessKit tree (`get_by_label`, `query_all_by_label`, `type_text`); every
-  control has a name (`labelled_by`, or `widget_info` as `Named` in `pluginspage.rs` does), and
+  control has a name (`labelled_by`, or `widget_info` as `Named` in `labels.rs` does), and
   `pick::answer_next` answers a file dialog. Add a test there for new UI behaviour.
 - **The release's own packages** are run by CI on Linux and macOS (release pull requests and
   manual runs: *Packages* on Linux, *macOS package*; AGENTS.md)

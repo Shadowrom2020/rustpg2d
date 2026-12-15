@@ -75,7 +75,7 @@ pub struct DiseaseDef {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub onset_days: bool,
     /// Levels of exhaustion when the symptoms show.
-    #[serde(skip_serializing_if = "is_zero_u8")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub exhaustion: u8,
     /// Rests don't take its exhaustion away (only its course or a cure).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -102,10 +102,6 @@ pub struct DiseaseDef {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub when_hurt: Option<WhenHurt>,
     pub course: Course,
-}
-
-fn is_zero_u8(v: &u8) -> bool {
-    *v == 0
 }
 
 impl Default for DiseaseDef {
@@ -167,18 +163,14 @@ pub struct ActiveDisease {
     /// The save's DC now (Cackle Fever's shrinks).
     pub dc: i32,
     /// Steps it got worse (Sight Rot's penalty).
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub stage: i32,
     /// Hit point maximum lost.
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub hp_lost: i32,
     /// When the hit point maximum last dropped (game hours).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_loss: Option<f64>,
-}
-
-fn is_zero_i32(v: &i32) -> bool {
-    *v == 0
 }
 
 /// What a long rest's save did to a disease.

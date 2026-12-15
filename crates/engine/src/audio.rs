@@ -19,24 +19,12 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::future::Future;
 use std::path::PathBuf;
-use std::pin::pin;
 use std::sync::{Arc, Mutex};
-use std::task::{Context, Poll, Waker};
 
 use gfx::audio::{load_sound_from_bytes, play_sound, set_loop_region, set_sound_volume, stop_sound, stream_sound_from_bytes, PlaySoundParams, Sound};
 
 use crate::project::Project;
-
-/// Polls a future once. Loading a sound (`gfx::audio`) completes immediately.
-fn poll_now<F: Future>(f: F) -> Option<F::Output> {
-    let mut cx = Context::from_waker(Waker::noop());
-    match pin!(f).poll(&mut cx) {
-        Poll::Ready(v) => Some(v),
-        Poll::Pending => None,
-    }
-}
 
 /// WAV files longer than this are streamed, not decoded whole (about three seconds of 16-bit
 /// stereo; decoding one this long takes about half a millisecond).
@@ -58,7 +46,7 @@ fn to_mixer(bytes: Vec<u8>) -> Result<Sound, String> {
         if streamed(&bytes) {
             stream_sound_from_bytes(bytes).map_err(|e| e.to_string())
         } else {
-            poll_now(load_sound_from_bytes(&bytes)).ok_or("loading did not complete".to_string())?.map_err(|e| e.to_string())
+            load_sound_from_bytes(&bytes).map_err(|e| e.to_string())
         }
     }))
     .map_err(|_| "could not be decoded".to_string())?
@@ -505,7 +493,7 @@ impl Audio {
             }
             let made = crate::sys::read(&f.path).ok().and_then(|b| decode(&b).ok()).and_then(|pcm| {
                 let wav = wav_bytes_channels(&pitch_pan(&pcm, pitch, pan), MIX_RATE, 2);
-                poll_now(load_sound_from_bytes(&wav)).and_then(|r| r.ok())
+                load_sound_from_bytes(&wav).ok()
             });
             self.variants.insert(key.clone(), made);
         }
@@ -825,7 +813,7 @@ impl Audio {
         }
         if self.rain.is_none() {
             let bytes = wav_bytes(&rain_samples(), MIX_RATE);
-            self.rain = poll_now(load_sound_from_bytes(&bytes)).and_then(|r| r.ok());
+            self.rain = load_sound_from_bytes(&bytes).ok();
         }
         let Some(s) = &self.rain else { return };
         if self.rain_vol <= 0.0 {

@@ -21,7 +21,7 @@ pub struct QuestDef {
     #[serde(default)]
     pub stages: Vec<String>,
     /// Experience given when the quest is completed (with experience and levels on).
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub xp: u32,
     /// Where each stage leads (by index; missing or empty = no quest marker for that stage).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -283,10 +283,6 @@ pub const OFFER_VAR: &str = "quest_offer_answer";
 /// One dialog box per non-empty line, said by `speaker`.
 pub fn dialog_lines(speaker: &str, lines: &[String]) -> Vec<Action> {
     lines.iter().filter(|l| !l.trim().is_empty()).map(|l| Action::Dialog { speaker: speaker.to_string(), text: l.clone() }).collect()
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -213,7 +213,7 @@ pub struct ConditionSpec {
     /// How long it lasts (0 = until it is removed or a rest ends it).
     pub seconds: f32,
     /// Exhaustion: the levels it adds (0 = 1).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub level: u8,
     /// The saving throw that keeps it off.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -224,10 +224,6 @@ pub struct ConditionSpec {
     /// A boon or bane while it lasts (Antitoxin's advantage against poison, a shrine's blessing).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub buff: Option<Buff>,
-}
-
-fn is_zero(n: &u8) -> bool {
-    *n == 0
 }
 
 impl ConditionSpec {
@@ -308,14 +304,14 @@ impl From<SpecRepr> for ConditionSpec {
 pub struct ActiveCondition {
     pub condition: Option<Condition>,
     /// Exhaustion's level (1-6).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub level: u8,
     /// Seconds left (`None` = until removed).
     pub remaining: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ongoing: Option<Ongoing>,
     /// Seconds to the next round's ongoing damage or healing.
-    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub next_round: f32,
     /// What gave it: a spell's id (concentration ending removes it); "" = anything else.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -328,12 +324,8 @@ pub struct ActiveCondition {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub by: String,
     /// A grapple's or restraint's escape DC (a monster's bite: "escape DC 13"); 0 = none.
-    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub escape: i32,
-}
-
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -595,10 +587,6 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
     list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0 });
-}
-
-fn is_zero_f32(n: &f32) -> bool {
-    *n == 0.0
 }
 
 #[derive(Deserialize)]

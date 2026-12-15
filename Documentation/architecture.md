@@ -131,8 +131,7 @@ lighting, fog, weather, parallax). The **painted ground** (`ground.rs`): `Map.gr
 32×32-tile chunks, one byte per
 8 px cell = a slot in `Map.materials` plus one (0 = none), a uniform chunk stored as one value;
 `MaterialDef`s (`defs/materials.ron`) say how a material looks and walks. `render/ground.rs` draws
-it every frame with a WGSL shader (made to what WebGL 2 could do for the web game, which left in
-0.41; what of that stays and why: §8, *Known gaps*; per chunk a 132 × 132 cell texture
+it every frame with a WGSL shader (why without texture arrays: §8, *Known gaps*; per chunk a 132 × 132 cell texture
 with a border of two of the neighbours' cells, the materials' textures, second textures and detail
 pictures in one atlas, no texture arrays, the per-material table in a 128 × 16 texture; edges from
 B-spline coverage of the cell centres, warped by noise). A material's *shore fade* needs each
@@ -477,8 +476,7 @@ the bind group layouts), the draw list (`batch.rs`), what "the screen" is right 
 quit). It is set up by `gfx::init(device, queue, w, h, conf)` with a device made elsewhere (the
 editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own and no window
 (tests, `model_sheet`), or by the window. The device asks for wgpu's downlevel limits
-(`gpu::device_descriptor`: `Limits::downlevel_defaults` with the adapter's largest textures; since
-2026-12-10, WebGL 2's until the web game left): four bind groups, 16 sampled textures and 16 KiB of
+(`gpu::device_descriptor`: `Limits::downlevel_defaults` with the adapter's largest textures): four bind groups, 16 sampled textures and 16 KiB of
 uniforms a binding a stage, storage buffers, which every Vulkan and Metal driver offers.
 The editor asks eframe for the same device (`studio/src/main.rs` `window`: its `wgpu_options` call
 `device_descriptor`), so what the engine draws there needs nothing more. An adapter that lacks any of
@@ -529,8 +527,7 @@ two differences: a draw call keeps the projection and model matrix it was made u
 the camera sends nothing to the GPU (macroquad flushed at every camera change, and the isometric
 view changes it for every upright thing), and clearing is an entry of the list. A material's draw
 call keeps a copy of its uniform block and textures as they were. `flush` writes all vertices and
-32-bit indices into one vertex and one index buffer (WebGL 2 couldn't add a draw call's first vertex
-itself, and the list was kept so; meshes still come with 16-bit indices, 65,535 vertices each), one 256-byte uniform block per
+32-bit indices into one vertex and one index buffer (a base vertex a draw call showed no gain; meshes still come with 16-bit indices, 65,535 vertices each), one 256-byte uniform block per
 draw call bound at a moving offset, then makes **one render pass per run of commands into the same
 picture** (a clear at the start of a run becomes the pass's load operation) and submits one command
 encoder. Anything that reads a texture back flushes first. `frame_stats()` tells the last flush's
@@ -871,7 +868,7 @@ it is read into, is done while the game is made, `warm_read_back`, where no fram
   eframe's device and queue); gfx's draw list is a thread-local `Context`.
 - **An async runtime in the engine.** The game loop is a future the window polls; work beside the
   frame is on threads of the standard library (`writer.rs`, `mapread.rs`, `render/loading.rs`),
-  which needs none. (Until 0.41 the web game, without threads, did that work in place.)
+  which needs none.
 - **A* on a thread or with a budget.** The stress project's 1,000 walkers spend under 0.03 ms a
   frame in it (`astar` in `[perf] systems`): nothing to win.
 
@@ -1588,7 +1585,7 @@ the model's standard frame, `layout` at `PX` = 2 image pixels per world pixel). 
 game (`Models::set_live(true)`) and while the scene captures: `Cell::live` holds the meshes
 (`FigureMesh`: a model's, a piece's, an item's, kept on the card once) and their bones, which the
 scene's shader skins (`vs_skin`, every figure's bones of a frame in one storage buffer, three
-`vec4` rows a bone: `gfx::scene`; a float texture until 2026-12-10, for WebGL 2); a live pose
+`vec4` rows a bone: `gfx::scene`); a live pose
 is kept by its key (model, colours, gear, animation, frame,
 facing) and costs a few kilobytes of bones. **A picture** for the editor and the tools
 (`Models::picture`, at the density asked; `pose` when not live): the same parts drawn once by the
@@ -2777,10 +2774,7 @@ screenshot; the kept pictures: `screen_item` 0.019 % of its pixels, none by more
 as on the commit before). Seeded autoplay runs (a village walk, a map change there and back) give
 the same `status` lines and, after a fixed wait, the same screenshot (the map change's but for that
 rat's 3 pixels); a fight's differ between two runs of 0.36.1 already. The poses still don't settle by `poses_settled`'s rule (at most three new ones in a
-second) within 20 s on either map: walkers keep turning to new directions. The web game (release,
-headless Brave on SwiftShader, one run): the example made in 1.15 s after its pack (0.34 s) and
-sounds (0.67 s), the first map's 108 models and item models 0.8 s one after the other, the rest 4
-ms a frame while it plays (before: 13 to 17 s on a machine loaded 30 to 55, its models 3.4 s).
+second) within 20 s on either map: walkers keep turning to new directions.
 
 **Before 0.36.2's loading:** taken 2026-12-01 with `scripts/perf/measure.sh` (three runs each, medians; loading also the best
 of the three in brackets: other work on a shared machine only ever adds time) on a desktop with
@@ -2792,8 +2786,7 @@ to two-fold between runs, frames within about 30 %. *Example* = `example_project
 village, 80 x 60, 130 entities); *stress* = the project `scripts/perf/stress.py` makes (seed 1:
 the 200 x 200 start map with 3,508 entities: 1,000 characters (500 on schedules, 400 patrolling,
 100 wandering), 2,000 props (289 lights, 311 to gather, 100 soil plots), 500 items, two spawners;
-the whole starter library: 532 models, 704 items). Not measured: the test Mac (not available), a
-browser with a GPU.
+the whole starter library: 532 models, 704 items). Not measured: the test Mac (not available).
 
 | | example debug NVIDIA | example release NVIDIA | example release Intel iGPU | example debug lavapipe | example release lavapipe | stress debug NVIDIA | stress release NVIDIA | stress release Intel iGPU |
 |---|---|---|---|---|---|---|---|---|
@@ -2831,10 +2824,7 @@ entered 169 to 195 ms) and back; the stress project's from its start map to a 40
 Each autosave after it costs 25 to 30 ms in one frame (the screen read back 19 to 22 ms, the
 thumbnail 6 ms, the save's RON and its writing under 4 ms). Lavapipe draws the stress project at
 57 to 60 ms a frame (debug; update 13, drawing 6: the rest is rasterising), and its first frames
-take 0.5 to 1.1 s. The web game (release, headless Brave on SwiftShader, a machine loaded 30 to
-55): the example made in 13 to 17 s (the pack fetched in 1.1 to 1.9 s, its sounds decoded in
-1.3 s, models 3.4 s), drawn at 2 to 6 frames a second: a smoke number only, a software GL in a
-headless browser. Memory (resident, Linux): 830 to 850 MB after loading the example, 1.0 GB the
+take 0.5 to 1.1 s. Memory (resident, Linux): 830 to 850 MB after loading the example, 1.0 GB the
 stress project (0.36.2: see *Memory* below); the pose atlas is full (8 of 8 pages of 1024 x 1024 at the default
 `model_atlas_mb`) on both within 20 s. The editor (example, release and debug alike): its window
 in 0.22 s, the project opened in 1.7 to 2.0 s (models 1.4 to 1.65 s; 620 to 660 MB), a map tab drawn
@@ -2899,7 +2889,7 @@ ended at 1,026 MB with 128 MB held). Live poses are bones, kept; pictures of pos
 they take `PICTURES_MB`. Not let go: the sheets' pictures (131 MB on the example,
 260 on the stress project, as image and texture: the UI, icons and effects draw from any of them,
 and which a map needs isn't known from its entities) and the ground materials (2 to 3 MB). Not
-measured: a release build's map entry after a let-go (the debug numbers above), the web game.
+measured: a release build's map entry after a let-go (the debug numbers above).
 
 **Where the time goes** (what *Loading*, *Work beside the frame* and *Scaling* start from):
 
@@ -3079,9 +3069,9 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
     a new texture to bind would raise it, the device takes 16), the ground without texture arrays
     (the materials' textures differ in size and frames, an array's layers don't; the atlas filters by
     hand inside each slot, no seam or bleed shows: arrays would mean a new packing, mipmaps per layer
-    and a new shader for no visible change), the draw list's 32-bit indices into one buffer (no base
-    vertex, no cost seen), and gfx's `load_sound_from_bytes` as a future the engine polls once
-    (`audio.rs` `poll_now`), which only the browser's asynchronous decoder needed.
+    and a new shader for no visible change), and the draw list's 32-bit indices into one buffer (no
+    base vertex, no cost seen). (gfx's `load_sound_from_bytes`, a future only for the browser's
+    asynchronous decoder, is a plain function since 0.42.0.)
 - Round buildings (0.40) leave out: free rotation of props (a torch on a curved wall turns to the nearest quarter), round stairs, string
   courses and bands along the curve, click routes through a slanted narrow doorway (a doorway two tiles wide always works, a narrower one is
   walked with the keys) and collision of a round building placed as an object (it keeps its box).
@@ -3207,25 +3197,16 @@ leaves this list.
   recorded: about 1 ms a frame on the card); the figures' frame times on a software renderer (the container is needed);
 - since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
   a Mac: the macOS package job runs on release pull requests only, and the test Mac was not used.
-  (It ran on the Windows binaries under Wine, on Wine's Vulkan, on lavapipe and in a browser on
-  SwiftShader on 2026-12-09: below. DirectX 12, never checked, is gone since 0.42.0.)
+  (It ran on the Windows binaries under Wine, on Wine's Vulkan, and on lavapipe on 2026-12-09:
+  below. DirectX 12, never checked, is gone since 0.42.0.)
 - since 0.42.0: a Windows machine without a Vulkan driver (the message box was read in the code, not
   seen), and the Windows game under Proton (`Documentation/dev/hand-tests.md`, the user's);
 
 Checked on 2026-12-09 (the runs *Never run on the 3D scene* named, `feature/weak-spots-runs`; release
-builds of `develop` at the low-poly kit, on the RTX 4060 desktop, scratch homes, settings, libraries
-and browser profile; the pictures and logs are not tracked):
-- **The web game** (`cargo build --release --target wasm32-unknown-unknown -p rustpg-game`, `cargo
-  xtask-web`, the example exported by the Publishing page, `python3 -m http.server`, headless Brave
-  with SwiftShader): title, the creator's five steps (`press e`, `press enter`, then up twice and
-  enter on *Start adventure*), the village (the intro's dialog took about ten `press e` on the desktop, twenty-eight were sent; the
-  web game has no `--dev`, so no console and no fight was reached), a walk, by day and at 22:00
-  (`settime 22`: the lamp's light and a lit window drawn), `quit` printing `[autoplay] quit` and no
-  browser left running afterwards. Frames 112 to 227 ms (above), the example made in 2,280 ms after
-  its pack (909 ms) and sounds (469 ms), the first frame 482 ms, the 138 models the first map needs
-  loaded in 498 ms and the rest (1,593) after, 4 ms a frame. Sizes over the web: `data.pack` 475.6 MB
-  (the whole example; its files of the troll, the ogre and the cow are 6.3, 6.0 and 2.6 MB), the wasm 19.9 MB, its loader 154 KB. The exports of the Publishing page: Linux 461.2
-  MB, Windows 458.8 MB, web 453.6 MB (7 files), AppImage 302.7 MB.
+builds of `develop` at the low-poly kit, on the RTX 4060 desktop, scratch homes, settings and
+libraries; the pictures and logs are not tracked):
+- **The web game** ran too (title, creator, the village by day and at night); it left in 0.41, and
+  its numbers are in this file's history (`git show 698a41b8:Documentation/architecture.md`).
 - **Lavapipe** (the container of `scripts/perf/measure.Dockerfile`; mount the binaries at a path
   of their own, `-v target/release:/b:ro`: the same path as on the host did not show the folder inside
   the container): the numbers above; the editor's kept pictures (`snapshots`, `mapview::ui_tests::
@@ -3246,7 +3227,7 @@ and browser profile; the pictures and logs are not tracked):
   XWayland), the first frame 430 ms, the game made in 836 ms.
 - **The exports of the Publishing page**, run: the Linux folder's game and the AppImage (also
   without `--appimage-extract-and-run`) reach the title and the village in 0.57 to 0.59 s, the Windows
-  export under Wine in 0.89 s; the web export in the browser (above). The macOS export is refused
+  export under Wine in 0.89 s (the exports: Linux 461.2 MB, Windows 458.8 MB, AppImage 302.7 MB). The macOS export is refused
   before it starts, in a sentence that names the missing `rustpg-game-macos` and where it goes (the
   pre-flight's `stop`), as designed without a Mac runner; no macOS app was made or run.
 - **Props that exist only in the starter library** (the ice block, the small and the round cactus,

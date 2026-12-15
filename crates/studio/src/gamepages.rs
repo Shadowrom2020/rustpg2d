@@ -11,18 +11,7 @@ use editor_core::Workspace;
 use rustpg_engine::factions::Attitude;
 use rustpg_engine::hooks::HOOKS;
 
-/// A control named for screen readers and tests when several share their text.
-trait Named: Sized {
-    fn named(self, role: egui::Role, name: impl Into<String>) -> Self;
-}
-
-impl Named for egui::Response {
-    fn named(self, role: egui::Role, name: impl Into<String>) -> Self {
-        let name = name.into();
-        self.widget_info(|| egui::WidgetInfo::labeled(role, true, name.as_str()));
-        self
-    }
-}
+use crate::labels::Named;
 
 /// What a page's control did: said in a line under it (and kept until the next).
 fn said(ui: &mut egui::Ui, key: &str, r: Option<Result<String, String>>) {
@@ -109,7 +98,7 @@ pub fn start(ui: &mut egui::Ui, ws: &mut Workspace, show_map: &mut Option<String
         }
     }
     let here = spawns.iter().find(|s| s.name == spawn).map_or_else(|| format!("{map}: no spawn point {spawn}, the middle of the map"), |s| format!("{map}: {} at tile {}, {}", s.name, s.x, s.y));
-    resp.on_hover_text(format!("{here}. Framed: the map's other spawn points")).named(egui::Role::Image, format!("Where the game starts: {here}"));
+    resp.on_hover_text(format!("{here}. Framed: the map's other spawn points")).widget_info_named_as(egui::Role::Image, format!("Where the game starts: {here}"));
 }
 
 /// The picture of map `name`, made again when it may have changed (every few seconds).
@@ -173,7 +162,7 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
                             if t.changed() {
                                 ui.data_mut(|d| d.insert_temp(nid, name.clone()));
                             }
-                            if ui.button("Rename").named(egui::Role::Button, format!("Rename {}", a.id)).clicked() || (t.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
+                            if ui.button("Rename").widget_info_named_as(egui::Role::Button, format!("Rename {}", a.id)).clicked() || (t.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) {
                                 r = Some(ws.faction_set_name(&a.id, &name).map(|()| format!("{} is called {name} now", a.id)));
                                 ui.data_mut(|d| d.remove::<String>(nid));
                                 ui.close();
@@ -185,13 +174,13 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
                             if ui.add(egui::TextEdit::singleline(&mut new_id).hint_text(a.id.as_str()).desired_width(150.0)).labelled_by(l.id).changed() {
                                 ui.data_mut(|d| d.insert_temp(iid, new_id.clone()));
                             }
-                            if ui.button("Change the id").on_hover_text("Every character, race, placed character, event and script that names it follows").named(egui::Role::Button, format!("Change the id of {}", a.id)).clicked() {
+                            if ui.button("Change the id").on_hover_text("Every character, race, placed character, event and script that names it follows").widget_info_named_as(egui::Role::Button, format!("Change the id of {}", a.id)).clicked() {
                                 r = Some(ws.faction_set_id(&a.id, &new_id));
                                 ui.data_mut(|d| d.remove::<String>(iid));
                                 ui.close();
                             }
                         });
-                        if ui.button("Remove").on_hover_text("Takes it out with its attitudes; what still names it is said").named(egui::Role::Button, format!("Remove {}", a.id)).clicked() {
+                        if ui.button("Remove").on_hover_text("Takes it out with its attitudes; what still names it is said").widget_info_named_as(egui::Role::Button, format!("Remove {}", a.id)).clicked() {
                             r = Some(ws.faction_remove(&a.id));
                             ui.close();
                         }
@@ -207,7 +196,7 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
                             for at in Attitude::ALL {
                                 ui.selectable_value(&mut pick, at, at.label());
                             }
-                        }).response.named(egui::Role::ComboBox, format!("{} and {}", a.id, b.id));
+                        }).response.widget_info_named_as(egui::Role::ComboBox, format!("{} and {}", a.id, b.id));
                         if pick != now {
                             r = Some(ws.faction_set_attitude(&a.id, &b.id, pick).map(|()| String::new()));
                         }
@@ -225,7 +214,7 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
     }
     ui.horizontal(|ui| {
         let (id, mut name) = typed(ui, "new faction");
-        let t = ui.add(egui::TextEdit::singleline(&mut name).hint_text("A new faction's name").desired_width(200.0)).named(egui::Role::TextInput, "A new faction's name");
+        let t = ui.add(egui::TextEdit::singleline(&mut name).hint_text("A new faction's name").desired_width(200.0)).widget_info_named_as(egui::Role::TextInput, "A new faction's name");
         if t.changed() {
             ui.data_mut(|d| d.insert_temp(id, name.clone()));
         }
@@ -276,7 +265,7 @@ pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace, unsaved: &[std::path::PathBu
                         for f in &functions {
                             ui.selectable_value(&mut pick, f.clone(), f.as_str());
                         }
-                    }).response.named(egui::Role::ComboBox, format!("{hook} function {}", n + 1));
+                    }).response.widget_info_named_as(egui::Role::ComboBox, format!("{hook} function {}", n + 1));
                     if pick != d.function {
                         r = Some(ws.hook_set(k, Some(&pick), None, None).map(|()| String::new()));
                     }
@@ -285,13 +274,13 @@ pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace, unsaved: &[std::path::PathBu
                     if ui.add(egui::DragValue::new(&mut p).range(-1000..=1000)).labelled_by(l.id).on_hover_text("Lower runs first").changed() {
                         r = Some(ws.hook_set(k, None, Some(p), None).map(|()| String::new()));
                     }
-                    if ui.add_enabled(n > 0, egui::Button::new("^").small()).on_hover_text("Earlier (of equal priorities)").named(egui::Role::Button, format!("{hook} {} earlier", d.function)).clicked() {
+                    if ui.add_enabled(n > 0, egui::Button::new("^").small()).on_hover_text("Earlier (of equal priorities)").widget_info_named_as(egui::Role::Button, format!("{hook} {} earlier", d.function)).clicked() {
                         r = Some(ws.hook_move(k, true).map(|()| String::new()));
                     }
-                    if ui.add_enabled(n + 1 < mine.len(), egui::Button::new("v").small()).on_hover_text("Later (of equal priorities)").named(egui::Role::Button, format!("{hook} {} later", d.function)).clicked() {
+                    if ui.add_enabled(n + 1 < mine.len(), egui::Button::new("v").small()).on_hover_text("Later (of equal priorities)").widget_info_named_as(egui::Role::Button, format!("{hook} {} later", d.function)).clicked() {
                         r = Some(ws.hook_move(k, false).map(|()| String::new()));
                     }
-                    if ui.small_button("Take out").on_hover_text("The hook no longer runs it; the function stays in the scripts").named(egui::Role::Button, format!("Take {} out of {hook}", d.function)).clicked() {
+                    if ui.small_button("Take out").on_hover_text("The hook no longer runs it; the function stays in the scripts").widget_info_named_as(egui::Role::Button, format!("Take {} out of {hook}", d.function)).clicked() {
                         r = Some(ws.hook_remove(k));
                     }
                 });
@@ -303,12 +292,12 @@ pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace, unsaved: &[std::path::PathBu
                         for f in &functions {
                             ui.selectable_value(&mut pick, f.clone(), f.as_str());
                         }
-                    }).response.named(egui::Role::ComboBox, format!("Run a function at {hook}"));
+                    }).response.widget_info_named_as(egui::Role::ComboBox, format!("Run a function at {hook}"));
                     if !pick.is_empty() {
                         r = Some(ws.hook_add(hook, &pick));
                     }
                 }
-                if ui.button("+ New function").on_hover_text(format!("Writes a function for {hook} into scripts/hooks.rhai, with what its map holds, and runs it here")).named(egui::Role::Button, format!("New function for {hook}")).clicked() {
+                if ui.button("+ New function").on_hover_text(format!("Writes a function for {hook} into scripts/hooks.rhai, with what its map holds, and runs it here")).widget_info_named_as(egui::Role::Button, format!("New function for {hook}")).clicked() {
                     let made = ws.hook_new_function(hook, unsaved);
                     // (Said where the button is: a line under the page could be scrolled away.)
                     if let Err(e) = &made {
@@ -323,7 +312,7 @@ pub fn hooks(ui: &mut egui::Ui, ws: &mut Workspace, unsaved: &[std::path::PathBu
     for (k, d) in entries.iter().enumerate().filter(|(_, d)| !rustpg_engine::hooks::known(&d.hook)) {
         ui.horizontal(|ui| {
             ui.colored_label(ui.visuals().warn_fg_color, format!("\"{}\" isn't a hook this engine calls ({} is never run)", d.hook, d.function));
-            if ui.small_button("Take out").named(egui::Role::Button, format!("Take {} out of {}", d.function, d.hook)).clicked() {
+            if ui.small_button("Take out").widget_info_named_as(egui::Role::Button, format!("Take {} out of {}", d.function, d.hook)).clicked() {
                 r = Some(ws.hook_remove(k));
             }
         });

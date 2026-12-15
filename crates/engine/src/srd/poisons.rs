@@ -63,12 +63,8 @@ pub struct PoisonDef {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub worse: Vec<ConditionSpec>,
     /// How long a coating stays potent, in minutes (0 = until a hit delivers it).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub minutes: f32,
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 impl Default for PoisonDef {

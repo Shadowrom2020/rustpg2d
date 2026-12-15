@@ -82,6 +82,12 @@ pub mod structure;
 
 pub use gfx;
 
+/// Whether a value is its type's default (zero for numbers): `skip_serializing_if = "crate::is_zero"` leaves
+/// such a field out of the files.
+pub(crate) fn is_zero<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
 /// Fingerprint of the engine sources this binary was built from. The editor compares it
 /// with `rustpg-game --engine-build` before a play-test to catch a stale game binary.
 pub const ENGINE_BUILD: &str = env!("RUSTPG_ENGINE_BUILD");

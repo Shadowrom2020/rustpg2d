@@ -447,12 +447,8 @@ pub struct Lasting {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub wall: bool,
     /// The radius in feet when the spell has no area (Spirit Guardians 15), a wall's length.
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub feet: u32,
-}
-
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
 }
 
 /// An HP pool's victims (Sleep): of `(hit points, who)`, the lowest first while `pool` covers
@@ -489,15 +485,11 @@ pub struct SpellVisual {
     /// An effect sheet played where it lands (or on each target), and its scale.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub impact: String,
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub impact_scale: f32,
     /// A sound when cast.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub sound: String,
-}
-
-fn is_zero(n: &f32) -> bool {
-    *n == 0.0
 }
 
 impl SpellVisual {

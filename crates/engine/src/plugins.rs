@@ -133,17 +133,13 @@ pub struct ParamDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<ParamValue>,
     /// Numbers: the range the editor offers (both 0 = any).
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub min: f64,
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub max: f64,
     /// A sentence for the editor's tooltip.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub help: String,
-}
-
-fn is_zero(v: &f64) -> bool {
-    *v == 0.0
 }
 
 impl ParamDef {

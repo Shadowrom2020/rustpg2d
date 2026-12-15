@@ -201,12 +201,8 @@ pub struct OwnedVehicle {
     pub world: String,
     pub place: String,
     /// Days of upkeep owed while it waited (paid before it travels again).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub owed: u32,
-}
-
-fn is_zero(v: &u32) -> bool {
-    *v == 0
 }
 
 /// The vehicle a journey is made with (`Journey::vehicle`).
@@ -219,7 +215,7 @@ pub struct JourneyVehicle {
     /// The party's own (it lies where the journey ends), else passage or hire (it stays behind).
     pub owned: bool,
     /// What was paid for the journey: the fare, or the upkeep, in copper pieces.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub paid: u32,
 }
 

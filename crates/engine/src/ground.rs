@@ -171,7 +171,7 @@ pub struct MaterialDef {
     #[serde(skip_serializing_if = "is_one")]
     pub frames: u8,
     /// Animation frames shown per second (0 = the first frame only).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub fps: f32,
     /// Difficult terrain in fights: a step onto it costs double movement (mud, deep snow,
     /// shallow water, rubble).
@@ -326,10 +326,6 @@ fn is_still(s: &[f32; 2]) -> bool {
 
 fn is_one(n: &u8) -> bool {
     *n == 1
-}
-
-fn is_zero(n: &f32) -> bool {
-    *n == 0.0
 }
 
 fn is_one_f(n: &f32) -> bool {

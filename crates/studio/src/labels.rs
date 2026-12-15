@@ -15,7 +15,7 @@ use egui::accesskit;
 
 /// A named node of the last frame's tree.
 #[derive(Clone, Debug)]
-struct Named {
+struct NamedNode {
     id: u64,
     name: String,
     role: accesskit::Role,
@@ -23,6 +23,22 @@ struct Named {
     acts: bool,
     disabled: bool,
     checked: Option<bool>,
+}
+
+/// A control named for screen readers, the UI tests and the script's `clickon` when several share
+/// their text (`ui.button("Remove").widget_info_named(format!("Remove {id}"))`).
+pub trait Named: Sized {
+    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self;
+    fn widget_info_named(self, name: impl Into<String>) -> Self {
+        self.widget_info_named_as(egui::Role::Button, name)
+    }
+}
+impl Named for egui::Response {
+    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self {
+        let name = name.into();
+        self.widget_info(|| egui::WidgetInfo::labeled(role, true, name.as_str()));
+        self
+    }
 }
 
 /// A named control on screen.
@@ -64,7 +80,7 @@ impl Control {
 /// Keeps the named nodes of the accessibility tree egui makes at the end of every frame.
 #[derive(Default)]
 pub struct Tap {
-    named: Vec<Named>,
+    named: Vec<NamedNode>,
 }
 
 impl egui::Plugin for Tap {
@@ -92,7 +108,7 @@ fn plain(s: &str) -> String {
 
 /// The nodes with a name: their own label, a label's text, else the name of the label they
 /// are labelled by (a form's field by its row's label; a colour well always so).
-fn named(update: &accesskit::TreeUpdate) -> Vec<Named> {
+fn named(update: &accesskit::TreeUpdate) -> Vec<NamedNode> {
     use accesskit::{Action, Role};
     let index: std::collections::HashMap<accesskit::NodeId, &accesskit::Node> = update.nodes.iter().map(|(id, n)| (*id, n)).collect();
     let own = |n: &accesskit::Node| -> Option<String> {
@@ -113,7 +129,7 @@ fn named(update: &accesskit::TreeUpdate) -> Vec<Named> {
             Some(accesskit::Toggled::False) => Some(false),
             _ => None,
         };
-        out.push(Named { id: id.0, name, role: n.role(), value, acts: n.supports_action(Action::Click) || n.supports_action(Action::Focus), disabled: n.is_disabled(), checked });
+        out.push(NamedNode { id: id.0, name, role: n.role(), value, acts: n.supports_action(Action::Click) || n.supports_action(Action::Focus), disabled: n.is_disabled(), checked });
     }
     out
 }

@@ -10,6 +10,8 @@ use editor_core::manual::drawable;
 use editor_core::Workspace;
 use rustpg_engine::lang;
 
+use crate::labels::Named;
+
 /// Rows of the table drawn at once (searching finds the rest).
 const ROWS: usize = 120;
 
@@ -413,22 +415,6 @@ fn translation_label(text: &str) -> String {
     let short: String = line.chars().take(40).collect();
     let cut = if short.chars().count() < line.chars().count() || text.lines().nth(1).is_some() { "…" } else { "" };
     format!("Translation of {}{cut}", short.trim_end())
-}
-
-/// A control named for screen readers and tests when several share their text.
-trait Named: Sized {
-    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self;
-    fn widget_info_named(self, name: impl Into<String>) -> Self {
-        self.widget_info_named_as(egui::Role::Button, name)
-    }
-}
-
-impl Named for egui::Response {
-    fn widget_info_named_as(self, role: egui::Role, name: impl Into<String>) -> Self {
-        let name = name.into();
-        self.widget_info(|| egui::WidgetInfo::labeled(role, true, name.as_str()));
-        self
-    }
 }
 
 #[cfg(test)]

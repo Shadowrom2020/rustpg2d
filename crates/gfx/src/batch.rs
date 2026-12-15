@@ -150,7 +150,7 @@ pub struct Batch {
     cmds: Vec<Cmd>,
     state: State,
     vertices: Vec<Vertex>,
-    /// Indices into `vertices` as a whole (made so for WebGL 2, which couldn't add a draw call's first vertex; kept: one buffer of each, no cost seen).
+    /// Indices into `vertices` as a whole (one vertex and one index buffer for the frame; a base vertex a draw call showed no gain).
     indices: Vec<u32>,
     /// `None` = the screen's pixel grid.
     pub camera_matrix: Option<Mat4>,

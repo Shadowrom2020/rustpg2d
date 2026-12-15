@@ -221,7 +221,7 @@ pub enum NodeKind {
     /// those aren't known to the nodes).
     Call {
         function: String,
-        #[serde(default, skip_serializing_if = "is_zero")]
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
         arity: u8,
     },
     /// Runs *then* or *else* by a yes / no.
@@ -246,10 +246,6 @@ pub enum NodeKind {
     GetLocal { name: String },
     /// A note on the canvas; nothing in the code.
     Comment { text: String },
-}
-
-fn is_zero(n: &u8) -> bool {
-    *n == 0
 }
 
 /// A node on the canvas.

@@ -61,7 +61,7 @@ pub struct TrapSpec {
     /// The DEX (Thieves' Tools) DC that disarms it (0 = it can't be disarmed).
     pub disarm_dc: i32,
     /// An attack roll against the hero's AC with this bonus (0 = no attack: a save or nothing).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub attack: i32,
     /// A saving throw.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -82,20 +82,12 @@ pub struct TrapSpec {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<ConditionSpec>,
     /// A fall of this many feet (a pit: 1d6 per 10 ft, prone).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub fall_ft: u32,
     /// The line shown when it springs ("" = "A trap!").
     #[serde(skip_serializing_if = "String::is_empty")]
     pub text: String,
     pub reset: Reset,
-}
-
-fn is_zero(v: &i32) -> bool {
-    *v == 0
-}
-
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
 }
 
 impl Default for TrapSpec {

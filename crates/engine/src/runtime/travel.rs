@@ -879,7 +879,7 @@ impl Game {
             let r = Rect::new(at.x + 10.0 + k as f32 * 32.0, at.y - 40.0, 30.0, 30.0);
             draw_circle(r.center().x, r.center().y, 16.0, Color::new(inks.paper.r, inks.paper.g, inks.paper.b, 0.92));
             draw_circle_lines(r.center().x, r.center().y, 16.0, 1.2, inks.ink);
-            self.assets.draw_sprite_fit(&v.picture, r);
+            self.assets.draw_picture_fit(&v.picture, r);
         }
         let journey = self.world.journey.as_ref().filter(|j| j.world == w.id);
         let mark = match journey {
@@ -895,7 +895,7 @@ impl Game {
                 Some(p) => {
                     draw_circle(at.x, at.y, 20.0, Color::new(inks.paper.r, inks.paper.g, inks.paper.b, 0.9));
                     draw_circle_lines(at.x, at.y, 20.0, 2.0, inks.red);
-                    self.assets.draw_sprite_fit(p, Rect::new(at.x - 17.0, at.y - 17.0, 34.0, 34.0));
+                    self.assets.draw_picture_fit(p, Rect::new(at.x - 17.0, at.y - 17.0, 34.0, 34.0));
                 }
                 None => parchment::pin(at, 7.0, inks.red, inks.paper),
             }

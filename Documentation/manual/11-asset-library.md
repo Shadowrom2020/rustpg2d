@@ -162,9 +162,11 @@ is yours to change, and nothing in the library changes with it.
   Meshy…) as a character's figure, a prop's model or an item's model; then point the character's
   *Model*, the prop's *3D model* or the item's model (*Another file…* in the item workshop) at it
   ([Characters › How characters look](06-characters.md#how-characters-look)).
-- **Your own pictures**: icons, portraits and props' pictures are sprite sheets; give the sheet
-  another *Image* (*Browse…*), paint over it (*Paint*), or point an item's or spell's *Icon* at a
-  sheet of your own ([Art and sound](10-art-and-sound.md#new-assets)). A file replaced under its
+- **Your own pictures**: icons and portraits are picture files of their own (since 0.42): *Draw…*,
+  *Browse…* or *From library…* at the top of the item's, spell's, achievement's or character's tab
+  ([Database › Icons](05-database.md#icons)); props' pictures are sprite sheets: give the sheet
+  another *Image* (*Browse…*) or paint over it (*Paint*) ([Art and sound](10-art-and-sound.md#new-assets)).
+  Assets taken from the library or a pack bring their icon files (`icons/…`) with them. A file replaced under its
   own name is used by everything that uses it.
 - **Generate art** with your own Meshy account: 3D characters and creatures, item and prop
   models, item icons and portraits ([Art and sound › Generate art](10-art-and-sound.md#generate-art-with-meshy)).
@@ -316,13 +318,13 @@ structured data: caster level, ability, DC, attack bonus, slots and spells, inna
 uses a day) and the 237 items of the equipment list with the five coins
 ([Gameplay › Equipment and money](09-gameplay.md#equipment-and-money): weapons with their category,
 properties, dice and ranges, armor with its armor class, tools, gear, packs that unpack their
-contents, mounts and vehicles as plain items; generic icons by kind on the `srd_gear` sheet; library
+contents, mounts and vehicles as plain items; generic icons by kind (cut from the importer's own `srd/gear.png` into each item's `icons/items/<id>.png`); library
 items that stand for an SRD item, such as the iron sword for the longsword or the chainmail for
 chain mail, take its numbers and keep their name and look, and the coin becomes the gold piece), and the
 magic items ([Gameplay › Magic items](09-gameplay.md#magic-items): rarity, attunement, charges and their
 recharge from the SRD's text, a table in the import for the rules of about half of them, the others story
 items; magic weapons and armor are a copy of the library's item for their base, with its look, others get
-generic icons by kind on the `srd_magic` sheet; the SRD's generic +1 / +2 / +3 entries are the *Bonus* of any
+generic icons by kind (from the importer's `srd/magic.png`); the SRD's generic +1 / +2 / +3 entries are the *Bonus* of any
 item, and six ready-made ones come with it: +1 Longsword, Dagger, Shortbow, Arrows, Chain Mail and Shield,
 as well as a Silvered Dagger and Silvered Arrows (the SRD's silvering);
 spell scrolls are items that *teach* a spell; the library's potion and Elixir of Strength became the Potion of Healing and the Potion of Hill Giant Strength, keeping their ids, look and price) come from the **SRD 5.1** (by Wizards of the Coast LLC, CC BY 4.0), through the data of

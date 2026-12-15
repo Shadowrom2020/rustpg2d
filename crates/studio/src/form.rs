@@ -2594,26 +2594,26 @@ mod ui_tests {
 
     #[test]
     fn an_id_is_picked_by_searching_and_opens_what_it_names() {
-        let mut h = form(RefKind::Item, "iron_sword");
+        let mut h = form(RefKind::Prop, "rug_small");
         h.run();
-        // The icon's sheet is named by a picker with a link to it.
+        // The picture's sheet is named by a picker with a link to it.
         h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
         h.run();
-        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("food");
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("glow");
         h.run();
-        h.get_by_label("food").click();
+        h.get_by_label("glow").click();
         h.run();
-        assert_eq!(h.state().value["icon"]["sheet"], "food");
+        assert_eq!(h.state().value["sprite"]["sheet"], "glow");
         h.get_all_by_label("Open").next().unwrap().click();
         h.run();
-        assert_eq!(h.state().asks, ["open sheet food"]);
+        assert_eq!(h.state().asks, ["open sheet glow"]);
     }
 
     #[test]
     fn a_picker_offers_the_last_used_first() {
         use egui_kittest::kittest::NodeT;
         set_recent_picks(Default::default());
-        let mut h = form(RefKind::Item, "iron_sword");
+        let mut h = form(RefKind::Prop, "rug_small");
         h.run();
         let open = |h: &mut Harness<'static, State>| {
             h.get_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Sheet").next().unwrap().click();
@@ -2628,23 +2628,23 @@ mod ui_tests {
         // Nothing picked yet: no *Last used*.
         open(&mut h);
         assert!(h.query_by_label("Last used").is_none());
-        pick(&mut h, "food");
+        pick(&mut h, "glow");
         open(&mut h);
-        pick(&mut h, "portraits");
-        assert_eq!(h.state().value["icon"]["sheet"], "portraits");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["portraits".to_string(), "food".to_string()]));
+        pick(&mut h, "doors");
+        assert_eq!(h.state().value["sprite"]["sheet"], "doors");
+        assert_eq!(recent_picks().get("sheet"), Some(&vec!["doors".to_string(), "glow".to_string()]));
         // Opened again: the two at the top, newest first, a click picks one.
         open(&mut h);
         assert!(h.query_by_label("Last used").is_some());
         let rows: Vec<String> = h.query_all_by_label_contains("Last used: ").filter_map(|n| n.accesskit_node().label()).collect();
-        assert_eq!(rows, ["Last used: portraits", "Last used: food"]);
-        h.get_by_label("Last used: food").click();
+        assert_eq!(rows, ["Last used: doors", "Last used: glow"]);
+        h.get_by_label("Last used: glow").click();
         h.run();
-        assert_eq!(h.state().value["icon"]["sheet"], "food");
-        assert_eq!(recent_picks().get("sheet"), Some(&vec!["food".to_string(), "portraits".to_string()]));
+        assert_eq!(h.state().value["sprite"]["sheet"], "glow");
+        assert_eq!(recent_picks().get("sheet"), Some(&vec!["glow".to_string(), "doors".to_string()]));
         // While searching the search finds them: no second row of the same.
         open(&mut h);
-        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("port");
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search").type_text("door");
         h.run();
         assert!(h.query_by_label("Last used").is_none());
     }

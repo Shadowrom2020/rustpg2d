@@ -135,10 +135,15 @@ impl Workspace {
         } else {
             self.project.db.rename(kind, old, new);
         }
+        // (Its icon at the default place moves with it: `icons/items/old.png` to `new.png`.)
+        let icons = self.icon_follows_rename(kind, old, new);
         let (refs, maps_changed, scripts, errors, _) = self.rename_references(kind, old, new);
         let mut msg = format!("Renamed '{old}' to '{new}' (written to the project): {refs} reference(s) updated in {maps_changed} map file(s)");
         if !scripts.is_empty() {
             msg.push_str(&format!(", scripts: {}", scripts.join(", ")));
+        }
+        if !icons.is_empty() {
+            msg.push_str(&format!(", icon moved: {}", icons.join(", ")));
         }
         if !errors.is_empty() {
             msg = format!("{msg}; errors: {}", errors.join("; "));

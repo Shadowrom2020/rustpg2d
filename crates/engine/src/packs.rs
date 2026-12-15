@@ -551,15 +551,16 @@ impl SourceIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, SheetDef, SpriteRef};
+    use crate::defs::{ItemDef, SheetDef};
 
     /// A pack with an item, its icon's sheet and file, a script function, a plugin and a preview.
     fn sample() -> Pack {
         let mut assets = Bundle { name: "Sample".into(), tile_size: 32, ..Default::default() };
         assets.db.sheets.push(SheetDef::new("charms", "sprites/charms.png", 32, 32));
-        assets.db.items.push(ItemDef { id: "moon_charm".into(), name: "Moon charm".into(), icon: SpriteRef::new("charms", 0), ..Default::default() });
+        assets.db.items.push(ItemDef { id: "moon_charm".into(), name: "Moon charm".into(), icon: "icons/items/moon_charm.png".into(), ..Default::default() });
         assets.db.reindex();
         assets.files.insert("sprites/charms.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
+        assets.files.insert("icons/items/moon_charm.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
         assets.scripts.insert("moon_glow".into(), "fn moon_glow() { toast(\"It glows.\"); }".into());
         let plugin = PackedPlugin { id: "night_sky".into(), files: vec![("plugin.ron".into(), b"(name: \"Night sky\", version: \"1.2\", author: \"Anna\")".to_vec()), ("scripts/sky.rhai".into(), b"fn sky() {}".to_vec())] };
         let manifest = PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Charms by Anna".into(), tags: vec!["jewellery".into()], needs: vec![Need { id: STARTER_ID.into(), version: "0.36".into() }], ..PackManifest::new("Anna's Moon Charms") };

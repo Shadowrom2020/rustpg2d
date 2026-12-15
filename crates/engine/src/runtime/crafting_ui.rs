@@ -266,7 +266,7 @@ impl Game {
             let dim = if missing.is_some() { skin::text(skin::Text::Disabled, Color::new(1.0, 1.0, 1.0, 0.45)) } else { skin::normal() };
             let result = r.result.as_str();
             if let Some(d) = db.item(result) {
-                self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(rr.x + 6.0, rr.y + 9.0, 36.0, 36.0), dim);
+                self.assets.draw_icon_in(&d.icon, Rect::new(rr.x + 6.0, rr.y + 9.0, 36.0, 36.0), dim);
             }
             let name = if r.count > 1 { format!("{} x{}", self.item_name(result), r.count) } else { self.item_name(result).to_string() };
             // The first quality step, as a hint after the name: the check and its DC.
@@ -282,7 +282,7 @@ impl Game {
             for s in r.ingredients.iter().filter(|s| !s.item.is_empty()) {
                 let have = self.world.item_count(&s.item);
                 if let Some(d) = db.item(&s.item) {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(x, rr.y + 28.0, 20.0, 20.0), WHITE);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(x, rr.y + 28.0, 20.0, 20.0), WHITE);
                 }
                 let t = format!("{have}/{}", s.count);
                 let c = if have >= s.count { skin::text(skin::Text::Positive, Color::new(0.7, 0.95, 0.7, 1.0)) } else { skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.5, 1.0)) };
@@ -296,7 +296,7 @@ impl Game {
                 // Named after a tool of that kind (its name is translated), else the kind itself.
                 let tool = db.items.iter().find(|d| d.tool.eq_ignore_ascii_case(kind));
                 if let Some(d) = tool {
-                    self.assets.draw_frame_in(&d.icon.sheet, d.icon.frame, Rect::new(x, rr.y + 28.0, 20.0, 20.0), WHITE);
+                    self.assets.draw_icon_in(&d.icon, Rect::new(x, rr.y + 28.0, 20.0, 20.0), WHITE);
                 }
                 let name = tool.map_or(kind.as_str(), |d| d.name.as_str());
                 let c = if have { skin::text(skin::Text::Positive, Color::new(0.7, 0.95, 0.7, 1.0)) } else { skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.5, 1.0)) };

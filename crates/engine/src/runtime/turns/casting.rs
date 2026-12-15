@@ -184,7 +184,7 @@ impl Game {
                     crate::runtime::combat::Aloft { ground: g, height: self.deck_height(g) }
                 }
             };
-            self.fly_visual(hand, to, true, 1.0, p.clone());
+            self.fly_visual(hand, to, true, 1.0, crate::runtime::combat::ShotLook::Frames(p.clone()));
         }
         if !scroll {
             self.use_costly(who, &d);
@@ -282,7 +282,7 @@ impl Game {
                     range: if ranged { range } else { 0 },
                     long: if ranged { range } else { 0 },
                     crit_on: 20,
-                    projectile: d.visual.projectile.clone(),
+                    projectile: d.visual.projectile.clone().map(crate::runtime::combat::ShotLook::Frames),
                     spell: true,
                     hit: crate::srd::HitKind::Magical,
                     ..Default::default()

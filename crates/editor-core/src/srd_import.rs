@@ -320,7 +320,7 @@ impl SrdData {
         let index = s(v, "index");
         let mut d = ItemDef::fresh(index);
         d.name = s(v, "name").into();
-        d.icon = SpriteRef::new(gear::SHEET, gear_icon(v));
+        d.icon = generic(gear::SHEET, gear_icon(v));
         d.srd = index.into();
         d.cost_cp = cost_cp(v);
         d.value = if d.cost_cp == 0 { 0 } else { (d.cost_cp.div_ceil(100)).max(1) };
@@ -359,12 +359,15 @@ impl SrdData {
                         "blowgun" => "blowgun-needle",
                         _ => "",
                     };
+                    // (The starter library's shots, `scripts/art/shots.py`.)
                     let projectile = match ammo {
-                        "arrow" => SpriteRef::new("items", 9),
-                        "sling-bullet" => SpriteRef::new(gear::SHEET, gear::BULLET),
-                        _ if ammo.is_empty() => d.icon.clone(),
-                        _ => SpriteRef::new("items", 10),
-                    };
+                        "arrow" => "icons/shots/arrow.png",
+                        "sling-bullet" => "icons/shots/sling_bullet.png",
+                        "blowgun-needle" => "icons/shots/needle.png",
+                        _ if ammo.is_empty() => "icons/shots/dart.png",
+                        _ => "icons/shots/bolt.png",
+                    }
+                    .to_string();
                     let (normal, long) = (ft("range", "normal").unwrap_or(30), ft("range", "long").unwrap_or(0));
                     w.ranged = Some(Ranged {
                         projectile,
@@ -495,7 +498,7 @@ impl SrdData {
         for (id, name, text, worth, icon) in COINS {
             let mut d = ItemDef::fresh(id);
             (d.name, d.description) = (name.into(), text.into());
-            d.icon = SpriteRef::new(gear::SHEET, icon);
+            d.icon = generic(gear::SHEET, icon);
             (d.coin_cp, d.max_stack, d.weight) = (worth, 999, 0.02);
             defs.push(d);
         }
@@ -1194,8 +1197,6 @@ mod gear {
     pub const BOOK: u32 = 35;
     pub const FOOD: u32 = 36;
     pub const CONTAINER: u32 = 37;
-    /// A sling bullet in flight.
-    pub const BULLET: u32 = 38;
 }
 
 /// The library item standing for an SRD item (`STANDS_FOR`), without any data.
@@ -2088,18 +2089,37 @@ fn drop_unused_spells(db: &mut rustpg_engine::defs::Database, unused: &std::coll
     before - db.spells.len()
 }
 
-/// Writes `defs/items.ron` and, when an item shows a generic equipment icon, adds the
-/// `srd_gear` sheet (its picture `sprites/srd_gear.png` comes with the starter library).
+/// Marks an item's icon as generic picture `frame` of `sheet` (32 x 32 frames side by side in
+/// `crates/editor-core/srd/`): [`write_items`] writes it as the item's own icon file.
+fn generic(sheet: &str, frame: u32) -> String {
+    format!("{GENERIC}{sheet}:{frame}")
+}
+
+/// What [`generic`] marks an icon with (no file is named so).
+const GENERIC: &str = "srd-generic:";
+
+/// The generic icons' pictures, by sheet: equipment and magic items (32 x 32 frames side by side).
+const GENERIC_PICTURES: [(&str, &[u8]); 2] = [(gear::SHEET, include_bytes!("../srd/gear.png")), (magic_icon::SHEET, include_bytes!("../srd/magic.png"))];
+
+/// Writes `defs/items.ron`; an item with a generic icon ([`generic`]) gets it as its own file at
+/// the default place (`icons/items/<id>.png`).
 fn write_items(p: &mut rustpg_engine::project::Project, root: &Path) -> Result<()> {
-    let mut sheets = false;
-    for (sheet, file) in [(gear::SHEET, "sprites/srd_gear.png"), (magic_icon::SHEET, "sprites/srd_magic.png")] {
-        if p.db.items.iter().any(|i| i.icon.sheet == sheet) && !p.db.sheets.iter().any(|s| s.id == sheet) {
-            p.db.sheets.push(rustpg_engine::defs::SheetDef::new(sheet, file, 32, 32));
-            sheets = true;
+    use rustpg_engine::imageio::Rgba;
+    let sheets: Vec<(&str, Rgba)> = GENERIC_PICTURES.iter().map(|(s, b)| Ok((*s, Rgba::decode(b)?))).collect::<Result<_>>()?;
+    for d in &mut p.db.items {
+        let Some((sheet, frame)) = d.icon.strip_prefix(GENERIC).and_then(|g| g.split_once(':')) else { continue };
+        let (Some((_, img)), Ok(frame)) = (sheets.iter().find(|(s, _)| *s == sheet), frame.parse::<i32>()) else { continue };
+        let mut icon = Rgba::new(32, 32);
+        for y in 0..32 {
+            for x in 0..32 {
+                icon.set(x, y, img.get(frame * 32 + x, y));
+            }
         }
-    }
-    if sheets {
-        std::fs::write(root.join("defs/sheets.ron"), rustpg_engine::project::ron_text(&p.db.sheets)?)?;
+        let rel = rustpg_engine::icons::place(rustpg_engine::refactor::RefKind::Item, &d.id).expect("items have icons");
+        let path = root.join(&rel);
+        std::fs::create_dir_all(path.parent().expect("a folder"))?;
+        std::fs::write(&path, icon.encode()?).with_context(|| format!("writing {rel}"))?;
+        d.icon = rel;
     }
     std::fs::write(root.join("defs/items.ron"), rustpg_engine::project::ron_text(&p.db.items)?)?;
     Ok(())
@@ -2497,8 +2517,8 @@ impl SrdData {
             d.description = text.clone();
             d.srd = if base.is_empty() { index.into() } else { base.into() };
             let (slot, icon) = magic_kind(index, category);
-            if base.is_empty() || d.icon.sheet.is_empty() {
-                d.icon = SpriteRef::new(magic_icon::SHEET, icon);
+            if base.is_empty() || d.icon.is_empty() {
+                d.icon = generic(magic_icon::SHEET, icon);
             }
             if let Some(slot) = rules.slot.or(slot).filter(|_| d.weapon.is_none() && d.armor.is_none()) {
                 d.armor = Some(Armor { category: Some(ArmorCategory::Clothing), ..Armor::clothing(slot) });
@@ -2506,7 +2526,7 @@ impl SrdData {
             }
             if rules.bag_slots > 0 {
                 d.armor = Some(Armor { category: Some(ArmorCategory::Clothing), ..Armor::clothing(EquipSlot::Back) });
-                (d.bag_slots, d.max_stack, d.icon) = (rules.bag_slots, 1, SpriteRef::new(magic_icon::SHEET, magic_icon::BAG));
+                (d.bag_slots, d.max_stack, d.icon) = (rules.bag_slots, 1, generic(magic_icon::SHEET, magic_icon::BAG));
             }
             if index == "mithral-armor" {
                 if let Some(a) = &mut d.armor {
@@ -2861,7 +2881,7 @@ mod tests {
         assert!(matches!(&get("detect-magic").parts[..], [P::Buff { buff: Buff::Detect { .. } }]));
         assert!(!story.contains(&"detect-magic".to_string()) && !story.contains(&"sleep".to_string()));
         // A second run changes nothing; an existing spell keeps its icon.
-        spells.iter_mut().find(|d| d.id == "light").unwrap().icon = rustpg_engine::defs::SpriteRef::new("items", 27);
+        spells.iter_mut().find(|d| d.id == "light").unwrap().icon = "icons/spells/light.png".into();
         let before = spells.clone();
         assert_eq!(data.import_spells(&mut spells).1, 0);
         assert_eq!(spells, before);
@@ -2925,7 +2945,7 @@ mod tests {
         use rustpg_engine::srd::magic_items::Rarity;
         let data = SrdData::read(&fixture()).unwrap();
         let mut sword = ItemDef::fresh("iron_sword");
-        (sword.name, sword.icon) = ("Iron Sword".into(), SpriteRef::new("icons_3d", 4));
+        (sword.name, sword.icon) = ("Iron Sword".into(), "icons/items/sword.png".into());
         sword.weapon = Some(Weapon { dice: "1d8".into(), ..Weapon::melee(3, 0.35) });
         let mut potion = ItemDef::fresh("potion");
         (potion.name, potion.consumable) = ("Red Potion".into(), true);
@@ -2943,7 +2963,7 @@ mod tests {
         let m = ring.magic.as_ref().unwrap();
         assert_eq!((m.rarity, m.attunement, ring.armor.as_ref().map(|a| a.slot)), (Rarity::Rare, true, Some(EquipSlot::Ring)));
         assert_eq!(m.effects, vec![FeatureEffect::Bonus { to: BonusTo::Ac, amount: 1 }, FeatureEffect::Bonus { to: BonusTo::Saves, amount: 1 }]);
-        assert_eq!(ring.icon.sheet, "srd_magic");
+        assert!(ring.icon.starts_with("srd-generic:srd_magic:"), "{}", ring.icon);
         let wand = get("wand-of-magic-missiles").magic.unwrap();
         assert_eq!((wand.charges, wand.recharge.as_str(), wand.destroy_on_last, wand.spells[0].spell.as_str(), wand.spells[0].upcast_to), (7, "1d6+1", true, "magic-missile", 7));
         // The library's potion keeps its name and gets the healing; the greater one is new.
@@ -2953,9 +2973,9 @@ mod tests {
         assert_eq!(get("potion-of-healing-greater").cost_cp, 15_000);
         // A flaming longsword is the library's sword made magic (its look kept).
         let ft = get("flame-tongue");
-        assert_eq!((ft.icon.sheet.as_str(), ft.srd.as_str(), ft.weapon.as_ref().map(|w| w.dice.clone())), ("icons_3d", "longsword", Some("1d8".into())));
+        assert_eq!((ft.icon.as_str(), ft.srd.as_str(), ft.weapon.as_ref().map(|w| w.dice.clone())), ("icons/items/sword.png", "longsword", Some("1d8".into())));
         let plus = get("longsword-plus-1");
-        assert_eq!((plus.name.as_str(), plus.magic_bonus(), plus.icon.sheet.as_str()), ("+1 Longsword", 1, "icons_3d"));
+        assert_eq!((plus.name.as_str(), plus.magic_bonus(), plus.icon.as_str()), ("+1 Longsword", 1, "icons/items/sword.png"));
         assert_eq!(get("belt-of-giant-strength-hill").armor.map(|a| a.slot), Some(EquipSlot::Belt));
         assert!(get("mithral-armor").armor.is_some_and(|a| a.str_min == 0 && !a.stealth_disadvantage));
         assert!(get("deck-of-many-things").magic.unwrap().story_only());
@@ -2968,7 +2988,8 @@ mod tests {
         assert_eq!(data.import_magic_items(&mut items, &spells, true, &[]), (0, 0, 1));
         assert_eq!(items, before);
         // Every generic icon is on the sheet.
-        assert!(items.iter().filter(|i| i.icon.sheet == magic_icon::SHEET).all(|i| i.icon.frame < magic_icon::FRAMES));
+        let generic: Vec<u32> = items.iter().filter_map(|i| i.icon.strip_prefix("srd-generic:srd_magic:")).map(|f| f.parse().unwrap()).collect();
+        assert!(!generic.is_empty() && generic.iter().all(|f| *f < magic_icon::FRAMES));
     }
 
     #[test]
@@ -2977,7 +2998,7 @@ mod tests {
         let data = SrdData::read(&fixture()).unwrap();
         // A library's iron sword and chainmail stand for the longsword and chain mail; its coin is gold.
         let mut sword = ItemDef::fresh("iron_sword");
-        (sword.name, sword.icon) = ("Iron Sword".into(), SpriteRef::new("icons_3d", 4));
+        (sword.name, sword.icon) = ("Iron Sword".into(), "icons/items/sword.png".into());
         sword.weapon = Some(Weapon { dice: "1d8".into(), ..Weapon::melee(3, 0.35) });
         let mut mail = ItemDef::fresh("chainmail");
         mail.armor = Some(Armor { defense: 3, speed: -0.15, ..Armor::clothing(EquipSlot::Body) });
@@ -2987,7 +3008,7 @@ mod tests {
         let get = |items: &[ItemDef], id: &str| items.iter().find(|i| i.id == id).cloned().unwrap();
         let s = get(&items, "iron_sword");
         let w = s.weapon.as_ref().unwrap();
-        assert_eq!((s.name.as_str(), s.icon.sheet.as_str(), s.srd.as_str(), s.cost_cp, s.weight), ("Iron Sword", "icons_3d", "longsword", 1500, 3.0));
+        assert_eq!((s.name.as_str(), s.icon.as_str(), s.srd.as_str(), s.cost_cp, s.weight), ("Iron Sword", "icons/items/sword.png", "longsword", 1500, 3.0));
         assert_eq!((w.category, w.properties.clone(), w.versatile.as_str()), (Some(WeaponCategory::Martial), vec![WeaponProperty::Versatile], "1d10"));
         assert!(!items.iter().any(|i| i.id == "longsword"), "the library's sword is the longsword");
         let m = get(&items, "chainmail").armor.unwrap();
@@ -3015,7 +3036,7 @@ mod tests {
         assert_eq!(gives, vec![("backpack".to_string(), 1), ("candle".into(), 5), ("lantern-hooded".into(), 1), ("rations-1-day".into(), 5)]);
         assert!(get(&items, "lantern-hooded").light.is_some() && get(&items, "backpack").bag_slots == 6);
         // A second run changes nothing; an icon a project gave an imported item stays.
-        items.iter_mut().find(|i| i.id == "dagger").unwrap().icon = SpriteRef::new("items", 3);
+        items.iter_mut().find(|i| i.id == "dagger").unwrap().icon = "icons/items/dagger_mine.png".into();
         let before = items.clone();
         assert_eq!(data.import_equipment(&mut items, true, &[]), (0, 0));
         assert_eq!(items, before);

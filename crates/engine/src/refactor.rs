@@ -2,7 +2,7 @@
 //!
 //! Strings inside Rhai scripts are not rewritten.
 
-use crate::defs::{Database, SpriteRef};
+use crate::defs::Database;
 use crate::entity::EntityKind;
 use crate::events::{Action, Cond, Condition, Trigger, TriggerOn};
 use crate::map::{Map, ZoneKind};
@@ -301,17 +301,7 @@ impl Renamer<'_> {
         }
     }
 
-    fn portraits(&mut self, p: &mut SpriteRef, moods: &mut std::collections::BTreeMap<String, SpriteRef>) {
-        self.fix(RefKind::Sheet, &mut p.sheet);
-        for s in moods.values_mut() {
-            self.fix(RefKind::Sheet, &mut s.sheet);
-        }
-    }
-
     fn entity(&mut self, e: &mut crate::entity::EntityInstance) {
-        if let Some(p) = &mut e.portrait {
-            self.fix(RefKind::Sheet, &mut p.sheet);
-        }
         let k = match e.kind {
             EntityKind::Prop => RefKind::Prop,
             EntityKind::Character => RefKind::Character,
@@ -388,7 +378,6 @@ impl Renamer<'_> {
     }
 
     fn spell(&mut self, d: &mut crate::skills::SpellDef) {
-        self.fix(RefKind::Sheet, &mut d.icon.sheet);
         // The look: its projectile, impact sheet and sound; the classes whose list has it.
         if let Some(p) = &mut d.visual.projectile {
             self.fix(RefKind::Sheet, &mut p.sheet);
@@ -532,7 +521,6 @@ impl Renamer<'_> {
 
     fn weapon(&mut self, w: &mut Option<crate::defs::Weapon>) {
         if let Some(r) = w.as_mut().and_then(|w| w.ranged.as_mut()) {
-            self.fix(RefKind::Sheet, &mut r.projectile.sheet);
             self.fix(RefKind::Item, &mut r.ammo);
         }
         if let Some(w) = w {
@@ -713,7 +701,6 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
 /// Every reference of the definitions and the project's settings through `r`.
 fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     for d in &mut db.items {
-        r.fix(RefKind::Sheet, &mut d.icon.sheet);
         r.fix(RefKind::Spell, &mut d.teaches);
         r.fix(RefKind::Prop, &mut d.furniture);
         r.triggers(&mut d.on_use);
@@ -761,7 +748,6 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         r.loot(&mut d.loot);
         r.look(&mut d.appearance);
         r.gear(&mut d.equipment, &mut d.inventory);
-        r.portraits(&mut d.portrait, &mut d.moods);
         r.stat_spells(&mut d.stats);
         r.stat_diseases(&mut d.stats);
         r.effect(&mut d.touch_effect);
@@ -776,7 +762,6 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         r.recipe(d);
     }
     for d in &mut db.achievements {
-        r.fix(RefKind::Sheet, &mut d.icon.sheet);
         r.conditions(&mut d.conditions);
     }
     for d in &mut db.races {
@@ -809,7 +794,6 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     }
     r.fix(RefKind::Character, &mut config.player);
     r.fix(RefKind::Character, &mut config.creation.store);
-    r.fix(RefKind::Sheet, &mut config.player_portrait.sheet);
     let cc = &mut config.creation;
     for s in [&mut cc.body_male, &mut cc.body_female] {
         r.fix(RefKind::Model, s);
@@ -996,7 +980,6 @@ pub fn refs_of_world_map(d: &crate::worldmaps::WorldMapDef) -> Vec<(RefKind, Str
 
 /// A vehicle's picture, the monsters of its encounter table, the items of its upkeep.
 fn vehicle_refs(r: &mut Renamer, d: &mut crate::vehicles::VehicleDef) {
-    r.fix(RefKind::Sheet, &mut d.picture.sheet);
     for m in &mut d.encounters.monsters {
         r.fix(RefKind::Character, &mut m.character);
     }
@@ -1105,7 +1088,6 @@ pub fn refs_of_model(d: &crate::defs::ModelDef) -> Vec<(RefKind, String)> {
 pub fn refs_of_item(d: &crate::defs::ItemDef) -> Vec<(RefKind, String)> {
     let mut d = d.clone();
     let mut r = collector();
-    r.fix(RefKind::Sheet, &mut d.icon.sheet);
     r.triggers(&mut d.on_use);
     r.weapon(&mut d.weapon);
     r.fix(RefKind::Spell, &mut d.teaches);
@@ -1207,7 +1189,6 @@ pub fn refs_of_character(d: &crate::defs::CharacterDef) -> Vec<(RefKind, String)
     r.loot(&mut d.loot);
     r.look(&mut d.appearance);
     r.gear(&mut d.equipment, &mut d.inventory);
-    r.portraits(&mut d.portrait, &mut d.moods);
     r.stat_diseases(&mut d.stats);
     r.found.unwrap_or_default()
 }
@@ -1415,7 +1396,7 @@ mod tests {
         assert_eq!(m.edges.west.as_ref().unwrap().target_map, "town");
 
         let mut db = Database::default();
-        db.items.push(ItemDef { id: "coin".into(), name: "Coin".into(), icon: SpriteRef::new("items", 0), ..Default::default() });
+        db.items.push(ItemDef { id: "coin".into(), name: "Coin".into(), icon: "icons/items/items_0.png".into(), ..Default::default() });
         let mut cfg = ProjectConfig {
             name: "p".into(),
             engine_version: String::new(),
@@ -1455,8 +1436,8 @@ mod tests {
         srd: false,
         };
         cfg.sfx.pickup = "blip".into();
-        assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Sheet, "items", "icons"), 1);
-        assert_eq!(db.items[0].icon.sheet, "icons");
+        // (An icon is a file of its own: a sheet's rename leaves it.)
+        assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Sheet, "items", "icons"), 0);
         assert_eq!(rename_in_db(&mut db, &mut cfg, RefKind::Map, "village", "town"), 2);
         assert_eq!(cfg.start_map, "town");
         assert_eq!(cfg.map_titles.get("town").map(String::as_str), Some("Emberbrook"));
@@ -1503,27 +1484,18 @@ mod tests {
     }
 
     #[test]
-    fn portraits_travel_and_follow_renames() {
-        use crate::defs::{CharacterDef, SpriteRef};
+    fn portraits_are_files_no_rename_of_a_sheet_reaches() {
+        use crate::defs::CharacterDef;
         let mut c: CharacterDef = ron::from_str(r#"(id: "elder", name: "Elder")"#).unwrap();
         assert!(c.portrait.is_empty() && c.moods.is_empty(), "old characters have none");
-        c.portrait = SpriteRef::new("faces", 0);
-        c.moods.insert("worried".into(), SpriteRef::new("faces_moods", 1));
-        // Library export carries the portrait sheets.
-        let refs = refs_of_character(&c);
-        assert!(refs.contains(&(RefKind::Sheet, "faces".into())) && refs.contains(&(RefKind::Sheet, "faces_moods".into())));
-        // Renaming a sheet updates definitions, the player portrait and placed characters.
+        c.portrait = "icons/portraits/elder.png".into();
+        c.moods.insert("worried".into(), "icons/portraits/elder_worried.png".into());
+        // (Library export carries them as files: `library::asset_files`.)
+        assert!(!refs_of_character(&c).iter().any(|(k, _)| *k == RefKind::Sheet));
         let mut db = crate::defs::Database { characters: vec![c], ..Default::default() };
-        let mut config = ProjectConfig { player_portrait: SpriteRef::new("faces", 2), ..ProjectConfig::new("t") };
-        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Sheet, "faces", "portraits"), 2);
-        assert_eq!(db.characters[0].portrait.sheet, "portraits");
-        assert_eq!(config.player_portrait.sheet, "portraits");
-        let mut map = Map::new("m", 4, 4);
-        let mut e = EntityInstance::new(1, EntityKind::Character, "elder", 16.0, 16.0);
-        e.portrait = Some(SpriteRef::new("faces", 3));
-        map.entities.push(e);
-        assert_eq!(rename_in_map(&mut map, RefKind::Sheet, "faces", "portraits"), 1);
-        assert_eq!(map.entities[0].portrait.as_ref().unwrap().sheet, "portraits");
+        let mut config = ProjectConfig { player_portrait: "icons/portraits/player.png".into(), ..ProjectConfig::new("t") };
+        assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Sheet, "faces", "portraits"), 0);
+        assert_eq!(crate::library::asset_files(&db).iter().filter(|f| f.starts_with("icons/")).count(), 2);
     }
 
 }

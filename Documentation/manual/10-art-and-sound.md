@@ -11,8 +11,10 @@
 - **Material textures** are seamless pictures up to 1024 × 1024 pixels in steps of 8, repeated over
   the painted ground (paint them in a ground material's tab, with the pixel editor at its top).
 - **Characters** are 3D models, not sprite sheets ([Characters](06-characters.md#how-characters-look)).
-- **Item icons** are 32 × 32. **Props** use one frame, or a block of several frames for big props.
-- **Portraits** can be any size (64 × 64 works well).
+- **Icons** (items, spells, achievements, shots) and **portraits** are picture files of their own,
+  at most 64 × 64 (icons 32 × 32, portraits 64 × 64 work well), in `icons/`
+  ([Database › Icons](05-database.md#icons)). **Props** use one frame of a sheet, or a block of
+  several frames for big props.
 - Keep images at most 2048 pixels wide and high; the editor shrinks bigger ones for display.
 
 ### High-resolution sprites
@@ -44,7 +46,10 @@ and *down* cut it again by how many frames go each way, a click picks a frame, a
 **animations** (named runs of frames: *+ Animation from this frame*) play beside it.
 
 **Paint** under the picture opens the **pixel editor** on the frame picked, large, on a chequered
-ground. A ground material's tab has the same editor at its top for its texture.
+ground. A ground material's tab has the same editor at its top for its texture, and **Draw…** at the
+top of an item's, a spell's, an achievement's, a character's or a vehicle's tab opens it on that
+icon's own file, whole (a blank 32 × 32 picture made first when there is none: [Database ›
+Icons](05-database.md#icons)); there is no *+ Frame* or *Duplicate* there.
 
 | Tool | Key |
 |---|---|
@@ -133,9 +138,9 @@ that one.
 
 Choose what to make, give it an id and describe it. Pictures:
 
-- **Item icon**: 32 × 32, in the style of your *items* sheet's icons.
-- **Portrait**: head and shoulders for dialogs, 128 × 128 at 2×; *Portrait of* makes it that
-  character's dialog portrait when added.
+- **Item icon**: 32 × 32, in the style of your items' icons.
+- **Portrait**: head and shoulders for dialogs; *Portrait of* makes it that character's dialog
+  portrait when added (made 64 × 64).
 - **Painted image**: a picture for *Show image* (up to 1024 pixels).
 
 The 3D kinds (characters are 3D models; see [Characters › How characters look](06-characters.md#how-characters-look)):
@@ -185,8 +190,9 @@ something wrong (a missing staff, a wrong
 colour; in 3D jobs it makes that step again with the steps after it, e.g. a new rig needs new
 clips). A finished 3D job shows its model beside its picture as a cloud of coloured points, to
 look at from every side before it is added: drag it round, or *Turn left* / *Turn right*. **Add to
-project** writes the image and its sprite sheet, plus an item (icons) or a prop
-(props) with that id when there is none yet; 3D jobs write their model files (made smaller: textures
+project** writes an icon as the item's icon file (`icons/items/<id>.png`, the item made when there
+is none yet), a portrait as its character's (`icons/portraits/<character>.png`), other pictures as
+an image and its sprite sheet, plus a prop (props) with that id when there is none yet; 3D jobs write their model files (made smaller: textures
 as the game uses them, clip files without the mesh); the new sheet's tab paints it (touch it up
 with *Paint*). Each job says what it cost. Agents can do all of this from a chat ([AI agents](13-ai-agents.md#drawing-art)).
 

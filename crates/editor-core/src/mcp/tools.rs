@@ -203,9 +203,9 @@ pub struct ArtRedoParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct ViewImageParams {
-    /// "sheet" or "material".
+    /// "sheet" or "material"; or "item", "spell", "achievement", "character" (its portrait), "vehicle": the definition's icon file.
     pub kind: String,
-    /// The sprite sheet's or material's id.
+    /// The sprite sheet's, material's or definition's id.
     pub id: String,
     /// Draw cell borders and frame indices over a sheet's image (default true).
     pub grid: Option<bool>,
@@ -373,7 +373,7 @@ pub struct CreateProjectParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct RenameFileParams {
-    /// The file, relative to the project (sprites/, models/, sounds/, materials/, fonts/ or tilesets/), e.g. "sprites/old.png".
+    /// The file, relative to the project (sprites/, icons/, models/, sounds/, materials/, fonts/ or tilesets/), e.g. "sprites/old.png".
     pub path: String,
     /// Its new path in the project (an asset folder, the same file type).
     pub to: String,
@@ -383,7 +383,7 @@ pub struct RenameFileParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct DeleteFileParams {
-    /// The file, relative to the project (sprites/, models/, sounds/, materials/, fonts/ or tilesets/).
+    /// The file, relative to the project (sprites/, icons/, models/, sounds/, materials/, fonts/ or tilesets/).
     pub path: String,
     /// Delete even when definitions, the settings, scripts or plugins still name it (default false).
     pub force: Option<bool>,
@@ -756,7 +756,7 @@ pub struct LibrarySendParams {
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct WriteAssetParams {
-    /// Project-relative path of the file: under sprites/, materials/ or sounds/, ending in .png, .wav or .ogg, or under fonts/ ending in .ttf / .otf (a font) or .txt (its licence). An existing file is replaced.
+    /// Project-relative path of the file: under sprites/, materials/ or sounds/, ending in .png, .wav or .ogg, under icons/ ending in .png (an icon of at most 64 x 64: icons/items/<id>.png, icons/spells/, icons/achievements/, icons/portraits/, icons/shots/), or under fonts/ ending in .ttf / .otf (a font) or .txt (its licence). An existing file is replaced.
     pub path: String,
     /// The file's contents in Base64 …
     pub base64: Option<String>,
@@ -968,7 +968,7 @@ with_params {
     /// One entity or zone as JSON (the shape update_entity / update_zone patch).
     #[tool(annotations(read_only_hint = true))]
     get_object: GetObject(p: ObjectParams) => ed.mcp_get_object(p);
-    /// The image of a sprite sheet (PNG, with cell borders and frame indices drawn in by default) or a material's texture.
+    /// The image of a sprite sheet (PNG, with cell borders and frame indices drawn in by default), a material's texture, or the icon file of an item, spell, achievement, character (portrait) or vehicle.
     #[tool(annotations(read_only_hint = true))]
     view_image: ViewImage(p: ViewImageParams) => ed.mcp_view_image(p);
     /// The exact colours of a sprite sheet's image, most used first, with their pixel counts, the animation rows they appear in (figures) and the colour feature they belong to: pick a part's shades for a figure's colour features (upsert_def sheet `features: [{name, shades, colors}]`).
@@ -1169,7 +1169,7 @@ with_params {
     /// Copies assets of an installed pack (all, or those named) from the asset library into the project, each with what it needs; the project remembers which pack and version they came from (the game's credits and later updates). Saves.
     #[tool]
     pack_to_project: PackToProject(p: PackToProjectParams) => ed.mcp_pack_to_project(p);
-    /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (sprites/, materials/, sounds/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
+    /// Writes an image (PNG) or sound (WAV / Ogg Vorbis) file into the project (sprites/, materials/, sounds/; an icon under icons/), a 3D model or clip file (.glb, under models/) or a font, and reloads the art; then point a definition at it with upsert_def.
     #[tool]
     write_asset: WriteAsset(p: WriteAssetParams) => ed.mcp_write_asset(p), summary = format!("{} ({})", p.path, if p.base64.is_some() { "base64" } else { "copy" });
     /// Renames or moves a file of the project's asset folders; the definitions and settings that name it follow (a script or plugin mentioning it stops the rename unless force). One undo step.

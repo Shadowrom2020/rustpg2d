@@ -23,6 +23,7 @@ pub(super) use casting::CastAt;
 
 use gfx::prelude::*;
 
+use super::combat::ShotLook;
 use super::juice::NumberKind;
 use super::Game;
 use crate::entity::{EntityKind, Facing};
@@ -149,7 +150,7 @@ pub(super) struct AttackSpec {
     pub crit_on: u32,
     /// A condition a hit gives (a weapon's, a touch's).
     pub effect: Option<ConditionSpec>,
-    pub projectile: Option<crate::defs::SpriteRef>,
+    pub projectile: Option<crate::runtime::combat::ShotLook>,
     /// Brutal Critical: more weapon dice on a critical melee hit.
     pub brutal: u32,
     /// Great Weapon Fighting: damage dice of 1 or 2 are rolled again.
@@ -1497,14 +1498,14 @@ impl Game {
             _ => {
                 let Some(b) = self.who_block(who) else { return Vec::new() };
                 let effect = self.who_index(who).and_then(|i| self.touch_effect(i));
-                let projectile = self.who_index(who).and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| r.projectile.clone())));
+                let projectile = self.who_index(who).and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
                 // (A party member's Improved Critical.)
                 let crit_on = self.who_traits(who).map_or(20, |t| t.crit_from);
                 // (A party member's weapon: STR in melee, DEX at range; two-handed or not.)
                 let classed = matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
                 let finesse = self.who_index(who).is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
-                let weapon_icon = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
+                let weapon_icon = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
                 let gone = self.thrown_attacks(who);
                 // (Magic Weapons, a magic or silvered weapon in its hand: through resistances to
                 // nonmagical attacks.)
@@ -1612,7 +1613,7 @@ impl Game {
         let mut v = vec![strike.clone()];
         if thrown {
             let (n, l) = w.thrown_ft.unwrap_or((20, 60));
-            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(d.icon.clone()), thrown: true, effect: None, ..strike });
+            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(ShotLook::Picture(d.icon.clone())), thrown: true, effect: None, ..strike });
         }
         v
     }
@@ -1689,7 +1690,7 @@ impl Game {
             (None, _) => (0, 0),
         };
         let small = self.player_race().is_some_and(|r| r.size_category.eq_ignore_ascii_case("small"));
-        let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
+        let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
         AttackSpec {
             name: String::new(),
             // (Archery: +2 to ranged attacks.)
@@ -1704,7 +1705,7 @@ impl Game {
             // (A keen weapon on 19; Improved / Superior Critical.)
             crit_on: (if w.crit >= 0.1 { 19 } else { 20 }).min(t.crit_from),
             effect: w.effect.clone(),
-            projectile: if thrown { item_icon } else { w.ranged.as_ref().map(|r| r.projectile.clone()) },
+            projectile: if thrown { item_icon } else { w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone())) },
             thrown,
             brutal: if ranged { 0 } else { t.brutal_dice },
             reroll_low: !ranged && w.has(P::TwoHanded) && t.styles.contains(&F::GreatWeaponFighting),

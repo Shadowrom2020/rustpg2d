@@ -173,23 +173,27 @@ fn the_figure_kit_is_built_and_applied() {
     }
 }
 
-/// No two different things share an icon (since 0.36.1): items with the same picture (a sheet's
-/// frame) are versions of one thing, drawn from the same 3D model (a +1 dagger and a dagger).
+/// No two different things share an icon (since 0.36.1): items with the same picture (the same
+/// pixels) are versions of one thing, drawn from the same 3D model (a +1 dagger and a dagger).
 /// Render a new item's icon from its model (`scripts/art/kit/icons.py`, the editor's
 /// `assets.render_icons`), or draw it one of its own.
 #[test]
 fn different_things_have_different_icons() {
     for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
         let p = Project::load(&repo().join(root)).unwrap();
-        let mut by_icon: std::collections::BTreeMap<(String, u32), Vec<&rustpg_engine::defs::ItemDef>> = Default::default();
-        for d in &p.db.items {
-            by_icon.entry((d.icon.sheet.clone(), d.icon.frame)).or_default().push(d);
+        // (Icons are files of their own: the same picture is the same pixels, whatever the file.)
+        let mut by_icon: std::collections::BTreeMap<Vec<u8>, Vec<&rustpg_engine::defs::ItemDef>> = Default::default();
+        for d in p.db.items.iter().filter(|d| !d.icon.is_empty()) {
+            let Ok(img) = std::fs::read(p.path(&d.icon)).map_err(|e| e.to_string()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).map_err(|e| e.to_string())) else { continue };
+            let mut key = img.px;
+            key.extend(img.w.to_le_bytes());
+            by_icon.entry(key).or_default().push(d);
         }
         let mut wrong = Vec::new();
-        for ((sheet, frame), items) in &by_icon {
+        for items in by_icon.values() {
             let models: BTreeSet<Option<&str>> = items.iter().map(|d| d.model.as_ref().map(|m| m.file.as_str())).collect();
             if items.len() > 1 && (models.len() > 1 || models.contains(&None)) {
-                wrong.push(format!("{sheet} frame {frame}: {}", items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>().join(", ")));
+                wrong.push(format!("{}: {}", items[0].icon, items.iter().map(|d| d.id.as_str()).collect::<Vec<_>>().join(", ")));
             }
         }
         assert!(wrong.is_empty(), "{root}: different things share an icon:\n{}", wrong.join("\n"));

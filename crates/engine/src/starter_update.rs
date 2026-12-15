@@ -36,12 +36,17 @@ pub fn def_fingerprint(db: &Database, a: &AssetRef) -> Option<u64> {
 }
 
 /// The files an asset owns (a sheet's image, a material's texture, a sound's file, a model's
-/// files, an item's own 3D model): together, what [`crate::library::asset_files`] lists.
+/// files, an item's own 3D model, a definition's icons): together, what [`crate::library::asset_files`] lists.
 pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
+    // (Its icon, a character's portraits, a weapon's shot: [`crate::icons::files_of`].)
+    let icons = crate::icons::files_of(db, a.0, &a.1);
     let f = match a.0 {
         RefKind::Sheet => db.sheet(&a.1).map(|d| d.image.clone()),
         // (An item's 3D model is a file of the item's own, not a model definition.)
-        RefKind::Item => db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()),
+        RefKind::Item => {
+            return db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()).into_iter().filter(|f| !f.is_empty()).chain(icons).collect();
+        }
+        RefKind::Spell | RefKind::Achievement | RefKind::Vehicle | RefKind::Character => return icons,
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
         RefKind::Material => {
             return db.material(&a.1).map(|d| d.files().into_iter().cloned().collect()).unwrap_or_default();
@@ -515,7 +520,7 @@ pub fn label(a: &AssetRef) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, Ranged, SheetDef, SpriteRef, Weapon};
+    use crate::defs::{ItemDef, Ranged, SheetDef, Weapon};
     use crate::events::{Action, Trigger, TriggerOn};
     use crate::imageio::Rgba;
     use crate::project::ProjectConfig;
@@ -527,7 +532,7 @@ mod tests {
     }
 
     fn item(id: &str, name: &str) -> ItemDef {
-        ItemDef { id: id.into(), name: name.into(), icon: SpriteRef::new("items", 0), ..Default::default() }
+        ItemDef { id: id.into(), name: name.into(), ..Default::default() }
     }
 
     fn starter(colour: [u8; 4], items: Vec<ItemDef>, script: &str) -> Bundle {
@@ -562,7 +567,7 @@ mod tests {
         lib.db.items.iter_mut().find(|d| d.id == "gem").unwrap().name = "My gem".into();
         lib.db.items.iter_mut().find(|d| d.id == "charm").unwrap().name = "My charm".into();
         let mut relic_bow = item("relic_bow", "Relic bow");
-        relic_bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
+        relic_bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
         lib.db.items.push(relic_bow);
         lib.save_config().unwrap();
         lib.save_defs().unwrap();
@@ -669,7 +674,7 @@ mod tests {
         let a = |k: RefKind, id: &str| (k, id.to_string());
         // v1's bow shoots relics; v2's bow shoots nothing and the relic is gone.
         let mut bow = item("bow", "Bow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "relic".into(), long_range: 0.0 }));
         let v1 = starter([255, 0, 0, 255], vec![bow.clone(), item("relic", "Relic")], "v1");
         bow.weapon.as_mut().unwrap().ranged.as_mut().unwrap().ammo.clear();
         let v2 = starter([255, 0, 0, 255], vec![bow], "v1");
@@ -696,7 +701,7 @@ mod tests {
         let a = |k: RefKind, id: &str| (k, id.to_string());
         let shooting = |id: &str, ammo: &str| {
             let mut d = item(id, id);
-            d.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: ammo.into(), long_range: 0.0 }));
+            d.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: ammo.into(), long_range: 0.0 }));
             d
         };
         // v1: a bow that shoots relics; v2 has neither.

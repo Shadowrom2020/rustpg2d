@@ -476,12 +476,21 @@ short plan (CLAUDE.md, *Content first*).
     icons are gone (crops' stages, animated pictures, skins, portraits); every item and prop still drawn as a 2D picture
     or a flat card; every place the word *sprite* names a texture (the folder `sprites/`, `SheetDef`, `SpriteRef`, fields,
     script functions, the editor's words, the manual), with an order of work and what it breaks.
-  - [ ] *Icons on their definitions* (`feature/icons-on-definitions`): a definition names its icon as one picture file of
+  - [x] *Icons on their definitions* (`feature/icons-on-definitions`): a definition names its icon as one picture file of
     its own; no sheet and frame for an icon anywhere ("every asset that has an icon should define it in their editor").
     The game packs the icons into one texture when a project loads (an inventory costs no more draws than today). The
     editor: the icon on the definition's tab with *Draw...* (the pixel editor there is), *Browse...* and *From library...*;
     a new definition starts with a blank icon. The example's and the starter library's sheets cut into single files once,
     by a script. A weapon's shot gets a flight picture or model of its own (slim arrows and bolts).
+    **Built** (2026-12-15): `icon` / `portrait` / `moods` / `picture` / `projectile` / `player_portrait` and a placed
+    character's portrait are file names (`engine/src/icons.rs`, default `icons/<kind>/<id>.png`, at most 64 x 64); the
+    game packs them at load onto pages of 2048 (`render/icons.rs`, the example: 340 icons, one page of 2044 x 234, 9 to 28 ms in a debug build); a grey stand-in for a missing one,
+    the Problems list names it. The editor's tab shows it with *Draw…* / *Browse…* / *From library…*
+    (`studio/src/iconblock.rs`, script word `icon`); a new definition starts with **no** icon (the stand-in) and
+    *Draw…* makes the blank one: the maintainer's brief for the step said so. Converted once (a scratch script, deleted):
+    338 files in the example, 882 in the starter library, 21 / 25 sheets removed; slim shots by `scripts/art/shots.py`
+    (arrow 22 x 5, bolt 15 x 5, dart 12 x 5, needle 10 x 3; a sling keeps its bullet picture). Left: props' `sprite`,
+    crop stages, skins, emotions and the spells' `fx*` sheets (the items below).
   - [ ] *No 2D things left* (`feature/no-flat-things`): every item and prop still a 2D picture or a flat card becomes a
     3D model (made by the kit's scripts; a look at each before and after); pictures that really are sheets (crops'
     stages, animations) are named in the inventory and decided there.

@@ -776,8 +776,8 @@ Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made s
 Fire Bolt, Ray of Frost, Cure Wounds, Shocking Grasp and Heroism play
 [animations](05-database.md#animations) built on their sheets (with particles, a flash of the
 target and their sound); slashing weapons play a slash on the creature they hit.
-Every spell also has an **icon** (the sheet `spell_icons`: a badge in its school's colour, a glyph
-for what it does, its level as pips) in the Spells tab, the cast lists and the action bar.
+Every spell also has an **icon** (a picture file, `icons/spells/<id>.png`: a badge in its school's
+colour, a glyph for what it does, its level as pips) in the Spells tab, the cast lists and the action bar.
 **Brother Ansel** is a cleric of the Life domain who heals a hurt hero with Cure Wounds once a day.
 
 Conditions: *Knows spell*. Actions: *Learn spell*, *Cast spell*, *Damage around player*, *Light

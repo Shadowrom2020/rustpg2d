@@ -523,6 +523,9 @@ pub struct Pages {
     pub figures: std::collections::HashMap<String, crate::charshop::CharStage>,
     /// *Find a setting* at the top of the settings' pages.
     pub find_setting: crate::findsetting::FindSetting,
+    /// The icon at the top of an item's, a spell's, an achievement's, a character's or a
+    /// vehicle's tab (their pixel editors are kept in `pixels`).
+    pub icons: crate::iconblock::IconBlock,
     /// The workshops of the items open in tabs, by id.
     pub item_stages: std::collections::HashMap<String, crate::itemshop::ItemStage>,
     /// Translations, on the Languages page.
@@ -4923,6 +4926,11 @@ impl Viewer<'_> {
             });
         }
         ui.separator();
+        if crate::iconblock::has_icon(kind) {
+            let pages = &mut *self.pages;
+            pages.icons.show(ui, self.ws, self.rs.map(|rs| (&mut *self.thumbs, rs)), &mut pages.pixels, kind, id);
+            ui.separator();
+        }
         if kind == RefKind::Cutscene {
             self.timeline(ui, id);
             ui.separator();

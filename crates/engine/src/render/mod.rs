@@ -5,6 +5,7 @@
 //! the editor), so even a 1024x1024 map renders fast.
 
 pub mod interior;
+pub mod icons;
 pub mod iso;
 pub mod character;
 pub mod detail;
@@ -238,6 +239,8 @@ pub struct Assets {
     pub lit_sheets: std::cell::RefCell<HashMap<String, Option<Texture2D>>>,
     /// The sheets' textures made again for another texture detail ([`sheetdetail`]).
     pub sheet_detail: sheetdetail::SheetDetail,
+    /// The definitions' icons, packed ([`icons`]).
+    pub icons: icons::Icons,
 }
 
 /// The colours chosen for a sheet's colour features, in feature order (`None` = as drawn).
@@ -360,13 +363,15 @@ impl Assets {
             }
         }
         gpu += self.lit_sheets.borrow().values().flatten().map(|t| t.bytes()).sum::<usize>();
+        let (icons_gpu, icons_cpu) = self.icons.bytes();
+        (gpu, cpu) = (gpu + icons_gpu, cpu + icons_cpu);
         let materials: usize = self.materials.values().chain(self.ground_pictures.values()).map(|i| i.bytes.len()).sum();
         format!("sheets={} sheets_cpu_mb={:.0} sheets_gpu_mb={:.0} sheets_map_gpu_mb={:.0} sheets_unmade={unmade} materials_mb={:.0} {}", self.sheets.len(), mb(cpu), mb(gpu), mb(map), mb(materials), self.models.held())
     }
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default() }
     }
 
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
@@ -458,7 +463,7 @@ impl Assets {
             ground_pictures.insert(file, std::sync::Arc::new(image));
         }
         watch.step("load", "materials", &format!("n={}", materials.len()));
-        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default() };
+        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default() };
         materials_loaded(&assets);
         // (The first map's atlas begun, the game holds no ground picture but while one is made.)
         if keeps(&project.db, game).is_some() {
@@ -488,6 +493,9 @@ impl Assets {
         }
         assets.sheet_detail = sheetdetail::SheetDetail::made_with(detail::plan());
         watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
+        // The icons, packed (the game's own binary keeps no picture of them in memory).
+        assets.icons = icons::Icons::load(project, threads, keeps.is_none(), &mut errors);
+        watch.step("load", "icons", &assets.icons.said());
         for e in &errors {
             eprintln!("[assets] {e}");
         }
@@ -518,6 +526,17 @@ impl Assets {
         let extras = self.ground_pictures.keys().map(|f| (f.clone(), f.clone())).collect();
         loaded(&mut self.ground_pictures, extras, &mut files.extras);
         self.ground_files = std::sync::Arc::new(files);
+    }
+
+    /// Reads the icons again (one the editor just drew or copied in), leaving everything else as
+    /// it is.
+    pub fn load_icons(&mut self, project: &Project) {
+        let mut errors = Vec::new();
+        self.icons = icons::Icons::load(project, loading::threads_now(), true, &mut errors);
+        for e in &errors {
+            eprintln!("[assets] {e}");
+        }
+        self.errors.extend(errors);
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -857,7 +876,7 @@ impl Assets {
                 return true;
             }
         }
-        self.draw_sprite(&d.icon, 0, feet - vec2(0.0, bob), tint)
+        self.draw_picture_at_feet(&d.icon, feet - vec2(0.0, bob), tint)
     }
 
     /// Draws the contact shadow of item `d` lying at `feet` (as [`Assets::draw_item`]) when it is
@@ -888,7 +907,7 @@ impl Assets {
             let c = (lo + hi) / 2.0;
             return Rect::new(c.x - w / 2.0, c.y - h / 2.0, w, h);
         }
-        let size = self.sprite_size(&d.icon, ts);
+        let size = self.icons.size(&d.icon).unwrap_or(vec2(ts, ts));
         Rect::new(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
     }
 
@@ -1077,7 +1096,58 @@ impl Assets {
         true
     }
 
-    /// Draws a frame scaled into `dest` (screen UI, icons).
+    /// Draws icon `file` (a definition's: [`crate::icons`]) scaled into `dest`, the built-in
+    /// stand-in when it has none or its file didn't load. False when the stand-in was drawn.
+    pub fn draw_icon_in(&self, file: &str, dest: Rect, tint: Color) -> bool {
+        let found = self.icons.get(file).is_some();
+        if let Some((t, src)) = self.icons.get_or_stand_in(file) {
+            draw_texture_ex(t, dest.x, dest.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(vec2(dest.w, dest.h)), ..Default::default() });
+        }
+        found
+    }
+
+    /// Draws picture `file` (a portrait, a vehicle's picture: [`crate::icons`]) scaled into `dest`;
+    /// nothing (false) when there is no such picture.
+    pub fn draw_picture_in(&self, file: &str, dest: Rect, tint: Color) -> bool {
+        let Some((t, src)) = self.icons.get(file) else { return false };
+        draw_texture_ex(t, dest.x, dest.y, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(vec2(dest.w, dest.h)), ..Default::default() });
+        true
+    }
+
+    /// Draws picture `file` scaled into `r` keeping its shape: centered, standing on the bottom
+    /// edge. False when there is no such picture.
+    pub fn draw_picture_fit(&self, file: &str, r: Rect) -> bool {
+        let Some((t, src)) = self.icons.get(file) else { return false };
+        let scale = (r.w / src.w).min(r.h / src.h);
+        let (dw, dh) = (src.w * scale, src.h * scale);
+        draw_texture_ex(t, (r.x + (r.w - dw) / 2.0).round(), (r.bottom() - dh).round(), WHITE, DrawTextureParams { source: Some(inset(src)), dest_size: Some(vec2(dw, dh)), ..Default::default() });
+        true
+    }
+
+    /// Draws picture `file` centered at `center` at its size in world pixels times `scale`, turned
+    /// by `angle` radians (a weapon swung, a shot in flight). False when there is no such picture.
+    pub fn draw_picture_rotated(&self, file: &str, center: Vec2, angle: f32, scale: f32, tint: Color) -> bool {
+        let Some((t, src)) = self.icons.get(file) else { return false };
+        let size = src.size() * scale;
+        draw_texture_ex(t, center.x - size.x / 2.0, center.y - size.y / 2.0, tint, DrawTextureParams { source: Some(inset(src)), dest_size: Some(size), rotation: angle, ..Default::default() });
+        true
+    }
+
+    /// Draws picture `file` at its size in world pixels with its bottom middle at `feet` (an item
+    /// lying on the ground without a model: standing in the 3D scene). False when there is none.
+    pub fn draw_picture_at_feet(&self, file: &str, feet: Vec2, tint: Color) -> bool {
+        let Some((t, src)) = self.icons.get(file) else { return false };
+        let size = src.size();
+        let pos = vec2((feet.x - size.x / 2.0).round(), (feet.y - size.y).round());
+        if scene3d::capturing() && gl_current_material().is_none() {
+            scene3d::card(t, inset_for_sheet(t, src), Rect::new(pos.x, pos.y, size.x, size.y), false, model::premul(tint), true);
+            return true;
+        }
+        draw_texture_ex(t, pos.x, pos.y, tint, DrawTextureParams { source: Some(inset_for_sheet(t, src)), dest_size: Some(size), ..Default::default() });
+        true
+    }
+
+    /// Draws a frame scaled into `dest` (screen UI).
     pub fn draw_frame_in(&self, sheet: &str, frame: u32, dest: Rect, tint: Color) -> bool {
         let Some(s) = self.sheets.get(sheet) else { return false };
         draw_texture_ex(

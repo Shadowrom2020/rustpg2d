@@ -89,15 +89,9 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 0,
-        ),
+        portrait: "icons/portraits/elder.png",
         moods: {
-            "worried": (
-                sheet: "portraits",
-                frame: 1,
-            ),
+            "worried": "icons/portraits/elder_worried.png",
         },
         stats: Some((
             template: "noble",
@@ -341,10 +335,7 @@
             damage: 2,
             cooldown: 1.6,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 300.0,
                 range: 6.0,
                 ammo: "",
@@ -466,10 +457,7 @@
             damage: 2,
             cooldown: 1.6,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 300.0,
                 range: 6.0,
                 ammo: "",
@@ -990,10 +978,7 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 4,
-        ),
+        portrait: "icons/portraits/baker.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1136,10 +1121,7 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 5,
-        ),
+        portrait: "icons/portraits/innkeeper.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1318,10 +1300,7 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 6,
-        ),
+        portrait: "icons/portraits/herbalist.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1421,10 +1400,7 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 7,
-        ),
+        portrait: "icons/portraits/priest.png",
         stats: Some((
             template: "priest",
             name: "Priest",
@@ -1617,10 +1593,7 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 8,
-        ),
+        portrait: "icons/portraits/miller.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1755,10 +1728,7 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 10,
-        ),
+        portrait: "icons/portraits/fisher.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -2014,10 +1984,7 @@
             )),
             offhand: None,
         ),
-        portrait: (
-            sheet: "portraits",
-            frame: 9,
-        ),
+        portrait: "icons/portraits/blacksmith.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -4581,10 +4548,7 @@
             damage: 2,
             cooldown: 1.4,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 320.0,
                 range: 6.0,
                 ammo: "",
@@ -38107,10 +38071,7 @@
             damage: 2,
             cooldown: 1.6,
             ranged: Some((
-                projectile: (
-                    sheet: "items",
-                    frame: 9,
-                ),
+                projectile: "icons/shots/arrow.png",
                 speed: 300.0,
                 range: 6.0,
                 ammo: "",

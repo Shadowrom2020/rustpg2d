@@ -349,8 +349,8 @@ impl Workspace {
     pub fn picture_ready(&mut self, kind: RefKind, id: &str) -> bool {
         let db = &self.project.db;
         let sheet = match kind {
-            RefKind::Item => db.item(id).map(|d| d.icon.sheet.clone()),
-            RefKind::Spell => db.spell(id).map(|d| d.icon.sheet.clone()),
+            // (Icons are picture files: the window reads them itself.)
+            RefKind::Item | RefKind::Spell | RefKind::Achievement => return true,
             RefKind::Prop => db.prop(id).map(|p| if p.sprite.sheet.is_empty() { p.states.first().map(|s| s.sprite.sheet.clone()).unwrap_or_default() } else { p.sprite.sheet.clone() }),
             RefKind::Sheet => Some(id.to_string()),
             RefKind::Material => {
@@ -807,7 +807,9 @@ mod tests {
             let mut v = lib.def_value(RefKind::Spell, &id).unwrap();
             (v["level"], v["school"]) = (level.into(), school.into());
             if name == "Storm" {
-                v["icon"] = serde_json::json!({"sheet": "runes", "frame": 0});
+                std::fs::create_dir_all(dir.join("icons/spells")).unwrap();
+                std::fs::write(dir.join("icons/spells/storm.png"), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap()).unwrap();
+                v["icon"] = "icons/spells/storm.png".into();
             }
             lib.set_def_value(RefKind::Spell, &id, v).unwrap();
         }
@@ -815,7 +817,7 @@ mod tests {
     }
 
     /// Spells of level 3 picked by the filter and added as ONE step: the project has exactly
-    /// the level 3 spells it lacked (with the sheet one's icon is on); its own Ward stays as it
+    /// the level 3 spells it lacked (with Storm's icon file); its own Ward stays as it
     /// was; undone in one step.
     #[test]
     fn many_library_assets_are_added_as_one_step() {
@@ -842,19 +844,19 @@ mod tests {
         let spells: Vec<&str> = ws.project.db.spells.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(spells, ["ward", "blaze", "storm"]);
         assert_eq!(ws.project.db.spell("ward"), before.spell("ward"), "the project's Ward stays as it was");
-        assert!(ws.project.db.sheet("runes").is_some() && dir.join("game/sprites/runes.png").is_file(), "what Storm needs came along");
+        assert!(dir.join("game/icons/spells/storm.png").is_file(), "what Storm needs came along: its icon");
         assert_eq!(ws.timeline.done.len(), done + 1);
         assert_eq!(ws.timeline.done.last().unwrap().label, "Add 2 spells from the library");
         // Nothing new: refused, nothing done.
         assert!(ws.library_add_many(&[(RefKind::Spell, "ward".into())]).is_err());
         assert!(ws.library_add_many(&[(RefKind::Spell, "nobody".into())]).is_err());
-        // One undo: as before, the sheet's picture it copied gone too; redone, back.
-        let runes = dir.join("game/sprites/runes.png");
+        // One undo: as before, the icon it copied gone too; redone, back.
+        let storm = dir.join("game/icons/spells/storm.png");
         ws.undo().unwrap();
         assert!(ws.project.db == before);
-        assert!(!runes.exists(), "the picture the add copied is gone with it");
+        assert!(!storm.exists(), "the picture the add copied is gone with it");
         ws.redo().unwrap();
-        assert!(ws.project.db.sheet("runes").is_some() && runes.is_file(), "redone, the picture is back");
+        assert!(ws.project.db.spell("storm").is_some() && storm.is_file(), "redone, the picture is back");
         let _ = std::fs::remove_dir_all(dir);
     }
 

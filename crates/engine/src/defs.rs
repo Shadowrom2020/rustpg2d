@@ -1110,8 +1110,11 @@ impl Armor {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Ranged {
-    /// Projectile sprite, drawn pointing right and rotated to the flight direction.
-    pub projectile: SpriteRef,
+    /// The shot's picture in flight: a picture file of the project, drawn pointing right and
+    /// turned to where it flies (an arrow, a bolt; the example's are in `icons/shots/`). Empty: a
+    /// thin line.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub projectile: String,
     /// Pixels per second.
     #[serde(default = "default_projectile_speed")]
     pub speed: f32,
@@ -1144,7 +1147,10 @@ pub struct ItemDef {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    pub icon: SpriteRef,
+    /// Its icon: a picture file of the project (up to 64 x 64 pixels; the default place is
+    /// `icons/items/<id>.png`). Empty: a plain stand-in is shown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub icon: String,
     /// Removed from the inventory when used (only if an `on_use` trigger ran).
     #[serde(default)]
     pub consumable: bool,
@@ -1316,7 +1322,7 @@ impl Default for ItemDef {
             id: String::new(),
             name: String::new(),
             description: String::new(),
-            icon: SpriteRef::default(),
+            icon: String::new(),
             consumable: false,
             on_use: vec![],
             weapon: None,
@@ -2598,12 +2604,15 @@ pub struct CharacterDef {
     /// As a companion it can't be given gear (a wolf, a slime); it still carries items.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub gear_locked: bool,
-    /// A drawn portrait for dialogs and the HUD (empty = the head and shoulders of its model).
-    #[serde(default, skip_serializing_if = "SpriteRef::is_empty")]
-    pub portrait: SpriteRef,
-    /// Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood.
+    /// A drawn portrait for dialogs and the HUD: a picture file of the project (64 x 64 pixels
+    /// at most; the default place is `icons/portraits/<id>.png`). Empty = the head and shoulders
+    /// of its model.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub portrait: String,
+    /// Portraits for moods ("worried", "angry", ...), shown while a dialog sets that mood: picture
+    /// files (`icons/portraits/<id>_<mood>.png`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    pub moods: std::collections::BTreeMap<String, SpriteRef>,
+    pub moods: std::collections::BTreeMap<String, String>,
     /// Its SRD stat block (abilities, armor class, hit points, attacks, challenge; `None` = none):
     /// fights use it; scripts read it. The player's character with the character creator off:
     /// at a new game its ability scores (final), hit points (the starting maximum), speed,
@@ -2656,7 +2665,7 @@ impl Default for CharacterDef {
             equipment: crate::state::Equipment::default(),
             inventory: vec![],
             gear_locked: false,
-            portrait: SpriteRef::default(),
+            portrait: String::new(),
             moods: Default::default(),
             stats: None,
             class: None,
@@ -3477,7 +3486,7 @@ mod tests {
 
     #[test]
     fn items_name_their_animations_or_go_by_their_kind() {
-        let item = |w: &str| ron::from_str::<ItemDef>(&format!("(id: \"x\", name: \"X\", icon: (sheet: \"s\", frame: 0), {w})")).unwrap();
+        let item = |w: &str| ron::from_str::<ItemDef>(&format!("(id: \"x\", name: \"X\", icon: \"icons/items/s_0.png\", {w})")).unwrap();
         let weapon = |extra: &str| item(&format!("weapon: Some((damage: 2, cooldown: 0.5, arc: 60.0, knockback: 1.0{extra}))"));
         // Older files have no `anims`: estimated by the kind of weapon.
         let sword = weapon(", reach: 1.0");
@@ -3486,7 +3495,7 @@ mod tests {
         let spear = weapon(", reach: 1.9, two_handed: true");
         assert_eq!((ItemAnims::of(&spear).attack.as_str(), ItemAnims::of(&spear).idle.as_str()), ("attack_thrust", "idle_spear"));
         assert_eq!(ItemAnims::of(&weapon(", reach: 1.0, two_handed: true")).attack, "attack_2h");
-        let bow = weapon(", reach: 1.0, ranged: Some((projectile: (sheet: \"s\", frame: 1), speed: 400.0, range: 8.0, ammo: \"arrows\"))");
+        let bow = weapon(", reach: 1.0, ranged: Some((projectile: \"icons/shots/arrow.png\", speed: 400.0, range: 8.0, ammo: \"arrows\"))");
         assert_eq!((ItemAnims::of(&bow).attack.as_str(), ItemAnims::of(&bow).idle.as_str()), ("attack_bow", "idle_bow"));
         let crossbow = ItemDef { name: "Heavy Crossbow".into(), ..bow.clone() };
         assert_eq!(ItemAnims::of(&crossbow).attack, "attack_crossbow");
@@ -3666,8 +3675,8 @@ mod tests {
         let s: SheetDef = ron::from_str(r#"(id: "s", image: "sprites/s.png", frame_w: 32, frame_h: 32)"#).unwrap();
         assert_eq!(s, SheetDef::new("s", "sprites/s.png", 32, 32));
         assert_eq!(s, SheetDef { id: "s".into(), image: "sprites/s.png".into(), ..Default::default() });
-        let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: (sheet: "s", frame: 1))"#).unwrap();
-        assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: SpriteRef::new("s", 1), ..Default::default() });
+        let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: "icons/items/s_1.png")"#).unwrap();
+        assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: "icons/items/s_1.png".into(), ..Default::default() });
         assert_eq!(i.max_stack, crate::inventory::DEFAULT_STACK);
         let p: PropDef = ron::from_str(r#"(id: "p", name: "P", sprite: (sheet: "s", frame: 2))"#).unwrap();
         assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), sprite: SpriteRef::new("s", 2), ..Default::default() });
@@ -3778,7 +3787,7 @@ mod tests {
         // Weapons saved before melee fields existed get sensible defaults.
         let w: Weapon = ron::from_str("(damage: 2, cooldown: 0.5)").unwrap();
         assert_eq!((w.reach, w.arc, w.knockback), (1.0, 60.0, 1.0));
-        let mut item: ItemDef = ron::from_str(r#"(id: "cap", name: "Cap", icon: (sheet: "items", frame: 0))"#).unwrap();
+        let mut item: ItemDef = ron::from_str(r#"(id: "cap", name: "Cap", icon: "icons/items/items_0.png")"#).unwrap();
         assert_eq!(item.equip_slot(), None);
         assert_eq!(item.max_stack, crate::inventory::DEFAULT_STACK);
         item.armor = Some(Armor { defense: 1, ..Armor::clothing(EquipSlot::Head) });
@@ -3791,7 +3800,7 @@ mod tests {
     fn ammunition_of_a_kind_fits_its_weapons() {
         let item = |id: &str, srd: &str| ItemDef { srd: srd.into(), ..ItemDef::fresh(id) };
         let mut bow = item("bow", "shortbow");
-        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: SpriteRef::new("items", 1), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
+        bow.weapon = Some(Weapon::ranged(1, 0.5, Ranged { projectile: "icons/shots/arrow.png".into(), speed: 100.0, range: 6.0, ammo: "arrows".into(), long_range: 0.0 }));
         let mut db = Database { items: vec![bow, item("arrows", "arrow"), item("arrow-plus-1", "arrow"), item("bolts", "crossbow-bolt"), item("pebble", ""), item("relic", "")], ..Default::default() };
         db.reindex();
         assert!(db.ammo_fits("arrow-plus-1", "arrows"), "+1 arrows are arrows");
@@ -3865,7 +3874,7 @@ mod use_on_tests {
 
     #[test]
     fn items_default_to_the_player() {
-        let old: ItemDef = ron::from_str(r#"(id: "potion", name: "Red Potion", icon: (sheet: "items", frame: 1))"#).unwrap();
+        let old: ItemDef = ron::from_str(r#"(id: "potion", name: "Red Potion", icon: "icons/items/items_1.png")"#).unwrap();
         assert_eq!(old.use_on, UseTarget::Player);
         assert!(!ron::to_string(&old).unwrap().contains("use_on"), "the default isn't written");
         let d = ItemDef { use_on: UseTarget::Choose, ..old };
@@ -3902,7 +3911,7 @@ mod crop_tests {
         assert!(!c.is_ripe(23.9) && c.is_ripe(24.0) && c.is_ripe(500.0));
         assert_eq!(Crop::default().stage_at(5.0), None);
         // Old items and props have no crop / plot; a saved plot keeps its planting.
-        let it: ItemDef = ron::from_str(r#"(id: "seed", name: "Seed", icon: (sheet: "items", frame: 0))"#).unwrap();
+        let it: ItemDef = ron::from_str(r#"(id: "seed", name: "Seed", icon: "icons/items/items_0.png")"#).unwrap();
         assert!(it.crop.is_none());
         let p: PropDef = ron::from_str(r#"(id: "soil", name: "Soil", sprite: (sheet: "props", frame: 0))"#).unwrap();
         assert!(!p.plot);

@@ -22,6 +22,25 @@ const GAME_OVER_TIME: f32 = 2.5;
 pub(super) const ATTACK_SIGHT: f32 = 8.0;
 const EFFECT_TIME: f32 = 0.35;
 
+/// What a shot looks like in flight: a spell's bolt (a frame of its sheet) or a weapon's picture
+/// (an arrow's, a bolt's, a thrown weapon's icon: picture files, [`crate::icons`]), drawn pointing
+/// right and turned to where it flies.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ShotLook {
+    Frames(SpriteRef),
+    Picture(String),
+}
+
+impl ShotLook {
+    /// Its name in `shots=`: the sheet's, or the picture file's without its folder and extension.
+    fn name(&self) -> &str {
+        match self {
+            ShotLook::Frames(s) => &s.sheet,
+            ShotLook::Picture(f) => f.rsplit('/').next().unwrap_or(f).trim_end_matches(".png"),
+        }
+    }
+}
+
 /// A flying arrow, bolt, ...: in a straight line through the air ([`shot_line`]).
 pub(super) struct Projectile {
     /// The ground point under it.
@@ -37,7 +56,7 @@ pub(super) struct Projectile {
     from_player: bool,
     /// Entity that fired it (never hit by its own shot).
     shooter: Option<u32>,
-    sprite: SpriteRef,
+    sprite: ShotLook,
     /// A condition for whoever it hits.
     effect: Option<crate::srd::ConditionSpec>,
     damage_type: Option<crate::srd::DamageType>,
@@ -450,7 +469,7 @@ impl Game {
     /// A fight's shot or bolt (only its look) flying in a straight line from `from` (a hand) at `to` (a chest, a
     /// spot on the ground): there when it hits, past it when it misses ([`shot_line`]; `size`: the target's, 1 = a
     /// person).
-    pub(super) fn fly_visual(&mut self, from: Aloft, to: Aloft, hit: bool, size: f32, sprite: SpriteRef) {
+    pub(super) fn fly_visual(&mut self, from: Aloft, to: Aloft, hit: bool, size: f32, sprite: ShotLook) {
         let ts = self.ts();
         // (Which shoulder it misses by: the one or the other, as the two places fall.)
         let side = if ((from.ground.x + to.ground.y) / ts).floor() as i32 % 2 == 0 { 1.0 } else { -1.0 };
@@ -1072,7 +1091,7 @@ impl Game {
             let painted = self.player_appearance().is_some_and(|a| self.figure_animates(&a));
             if let Some(icon) = icon.filter(|_| !painted) {
                 let at = center + vec2(a1.cos(), a1.sin()) * (r * 0.5).max(ts * 0.45);
-                self.assets.draw_frame_scaled(&icon.sheet, icon.frame, at, a1 + std::f32::consts::FRAC_PI_4, 1.0, WHITE);
+                self.assets.draw_picture_rotated(&icon, at, a1 + std::f32::consts::FRAC_PI_4, 1.0, WHITE);
             }
         }
     }
@@ -1086,13 +1105,17 @@ impl Game {
         // (Pointing where it flies on the screen: along the ground as the view shows it, and up or down.)
         let d = crate::render::iso::lay(p.vel) - vec2(0.0, p.climb() * p.vel.length() * h);
         let angle = d.y.atan2(d.x);
-        if !self.assets.draw_frame_rotated(&p.sprite.sheet, p.sprite.frame, at, angle, WHITE) {
+        let drawn = match &p.sprite {
+            ShotLook::Frames(s) => self.assets.draw_frame_rotated(&s.sheet, s.frame, at, angle, WHITE),
+            ShotLook::Picture(f) => self.assets.draw_picture_rotated(f, at, angle, 1.0, WHITE),
+        };
+        if !drawn {
             let u = self.u();
             draw_line(at.x, at.y, at.x - d.x * 0.03, at.y - d.y * 0.03, 1.5 * u, WHITE);
         }
     }
 
-    /// `shots=`: the shots flying, each `SHEET:X,Y+H>X,Y+H@P` (where it started and where it ends: the ground
+    /// `shots=`: the shots flying, each `NAME:X,Y+H>X,Y+H@P` (its sheet's or picture's name; where it started and where it ends: the ground
     /// point in tiles, the height over it in world pixels; P how much of the way it has flown); `-` without any.
     pub(super) fn shots_status(&self) -> String {
         if self.projectiles.is_empty() {
@@ -1106,7 +1129,7 @@ impl Game {
                 let dir = p.vel.normalize_or_zero();
                 let (a, b) = (p.pos - dir * p.traveled, p.pos + dir * p.dist_left);
                 let done = p.traveled / (p.traveled + p.dist_left).max(1e-3);
-                format!("{}:{:.2},{:.2}+{:.1}>{:.2},{:.2}+{:.1}@{done:.2}", p.sprite.sheet, a.x / ts, a.y / ts, p.heights.0, b.x / ts, b.y / ts, p.heights.1)
+                format!("{}:{:.2},{:.2}+{:.1}>{:.2},{:.2}+{:.1}@{done:.2}", p.sprite.name(), a.x / ts, a.y / ts, p.heights.0, b.x / ts, b.y / ts, p.heights.1)
             })
             .collect();
         format!("[{}]", list.join(" "))
@@ -1241,7 +1264,7 @@ impl Game {
         // Ammo of an equipped bow / crossbow.
         if let Some((sprite, n)) = ammo {
             if let Some(s) = &sprite {
-                self.assets.draw_frame_in(&s.sheet, s.frame, Rect::new(tx - 2.0, y - 2.0, 20.0, 20.0), WHITE);
+                self.assets.draw_icon_in(s, Rect::new(tx - 2.0, y - 2.0, 20.0, 20.0), WHITE);
             }
             let col = if n == 0 { super::skin::text(super::skin::Text::Negative, Color::new(1.0, 0.4, 0.4, 1.0)) } else { super::skin::normal() };
             draw_text(format!("x{n}"), tx + 22.0, y + 13.0, 18.0, col);
@@ -1249,7 +1272,7 @@ impl Game {
     }
 
     /// Icon and count of the ammo the equipped ranged weapon uses (None = no such weapon).
-    fn hud_ammo(&self) -> Option<(Option<SpriteRef>, u32)> {
+    fn hud_ammo(&self) -> Option<(Option<String>, u32)> {
         let db = &self.project.db;
         let d = self.world.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| db.item(id))?;
         let ammo = d.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();

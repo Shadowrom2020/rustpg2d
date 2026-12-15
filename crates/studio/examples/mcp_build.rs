@@ -218,7 +218,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     c.check("list_maps: both ways", text(&r).contains("grove") && text(&r).matches("to_").count() >= 2, text(&r).replace('\n', " | "));
 
     // ------------------------------------------------------------ definitions
-    let r = call(&client, "upsert_def", json!({"kind": "items", "def": {"id": "grove_key", "name": "Grove Key", "description": "An old iron key with moss in its teeth. It opens the way to the Whispering Grove.", "icon": {"sheet": "items", "frame": 0}, "max_stack": 1}})).await?;
+    let r = call(&client, "upsert_def", json!({"kind": "items", "def": {"id": "grove_key", "name": "Grove Key", "description": "An old iron key with moss in its teeth. It opens the way to the Whispering Grove.", "icon": "icons/items/key.png", "max_stack": 1}})).await?;
     c.check("upsert_def item grove_key", text(&r).starts_with("Created item"), text(&r));
     let chest = json!({"id": "old_chest", "name": "Old Chest", "model": "chest_3d", "sprite": {"sheet": "chest_picture", "frame": 0}, "solid": true, "low": true, "hitbox": [28, 16],
         "default_state": "closed", "states": [{"name": "open", "model": "chest_open_3d", "sprite": {"sheet": "chest_picture", "frame": 1}, "solid": true}],
@@ -228,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "otherwise": [{"SetState": {"target": "self", "state": "open"}}, {"GiveItem": {"item": "grove_key", "count": 1}}, {"Dialog": {"speaker": "", "text": "Under old leaves lies an iron key."}}]}}]}]});
     let r = call(&client, "upsert_def", json!({"kind": "props", "def": chest})).await?;
     c.check("upsert_def prop old_chest (closed / open, gives the key)", text(&r).starts_with("Created prop"), text(&r));
-    let r = call(&client, "upsert_def", json!({"kind": "characters", "def": {"id": "warden", "name": "Warden Elm", "race": "human", "behavior": "Static", "appearance": {"model": "elder"}, "equipment": {"clothing": {"item": "elder_garb", "count": 1}}, "portrait": {"sheet": "portraits", "frame": 0}}})).await?;
+    let r = call(&client, "upsert_def", json!({"kind": "characters", "def": {"id": "warden", "name": "Warden Elm", "race": "human", "behavior": "Static", "appearance": {"model": "elder"}, "equipment": {"clothing": {"item": "elder_garb", "count": 1}}, "portrait": "icons/portraits/elder.png"}})).await?;
     c.check("upsert_def character warden", text(&r).starts_with("Created character"), text(&r));
     let quest = json!({"id": "grove_way", "title": "The Way to the Grove", "description": "Warden Elm asked me to open the old way to the Whispering Grove, east of the glen.",
         "stages": ["Find the grove key in the old chest by the pond.", "Follow the path east into the Whispering Grove."], "xp": 50,
@@ -311,7 +311,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(3).is_some_and(|a| a == "walk") {
         println!("     (the tool walk)");
         // (The bench came with the campsite.)
-        let on = common::Walk { headless: true, map: "glen", material: "meadow", sheet: "items", view: [4, 2, 20, 12], wide_prop: ("bench", 20, 18), square: (6, 3), prop: "chest", item: "key", shared: work.join("shared-pack"), play: false };
+        let on = common::Walk { headless: true, map: "glen", material: "meadow", sheet: "chest_picture", view: [4, 2, 20, 12], wide_prop: ("bench", 20, 18), square: (6, 3), prop: "chest", item: "key", shared: work.join("shared-pack"), play: false };
         let before = c.failed;
         common::walk(&client, &on, &mut c).await?;
         println!("     (the tool walk: {})", if c.failed == before { "all checks passed" } else { "failed" });

@@ -382,7 +382,19 @@ impl Workspace {
                 let d = self.project.db.sheet(&p.id).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.id, suggestions(&p.id, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?;
                 (d.image.clone(), (d.frame_w, d.frame_h), format!("sprite sheet {} ({:?}, {}x{} px frames; frame = row * columns + column)", d.id, d.kind, d.frame_w, d.frame_h))
             }
-            k => return Err(format!("kind \"{k}\" must be sheet or material")),
+            "item" | "spell" | "achievement" | "character" | "vehicle" => {
+                let kind = parse_ref_kind(&p.kind)?;
+                let file = self.icon_of(kind, &p.id).ok_or_else(|| format!("there is no {} \"{}\"", p.kind, p.id))?;
+                if file.is_empty() {
+                    return Err(format!("{} {} names no icon (write one with write_asset under icons/, then name it in the definition)", p.kind, p.id));
+                }
+                let bytes = std::fs::read(self.project.path(&file)).map_err(|e| format!("cannot read {file}: {e}"))?;
+                let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{file}: {e}"))?;
+                // (Shown four times its size: an icon is small.)
+                let png = img.resized(img.w * 4, img.h * 4).encode().map_err(|e| e.to_string())?;
+                return Ok(Reply::TextImages(format!("{} {}: its icon {file}, {}x{} px (shown 4x)", p.kind, p.id, img.w, img.h), vec![png]));
+            }
+            k => return Err(format!("kind \"{k}\" must be sheet, material, or item, spell, achievement, character, vehicle (its icon)")),
         };
         let bytes = std::fs::read(self.project.root.join(&path)).map_err(|e| format!("cannot read {path}: {e}"))?;
         let mut img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|e| format!("{path}: {e}"))?;

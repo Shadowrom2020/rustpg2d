@@ -15,6 +15,7 @@ pub mod frame_ops;
 pub mod gamesettings;
 pub mod fromfile;
 pub mod history;
+pub mod icons;
 pub mod langs;
 pub mod library;
 pub mod libfilter;

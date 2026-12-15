@@ -102,6 +102,9 @@ pub struct Thumbs {
     /// made when a sheet is first shown. The engine's own textures keep colour and alpha apart,
     /// which egui would draw with bright fringes around soft edges.
     sheets: HashMap<usize, Texture2D>,
+    /// Picture files (icons, portraits) as egui blends them, by their path: read when first shown
+    /// and again when the file changed (its time of change is looked at each time it is shown).
+    pictures: HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, Option<Texture2D>)>,
     /// Structures are drawn when first shown (and again when they changed): placed on a map
     /// of their own and drawn as a map is. By id: what was drawn, and its picture.
     structures: HashMap<String, (rustpg_engine::defs::StructureDef, gfx::Screen)>,
@@ -126,6 +129,7 @@ impl Thumbs {
         if reloaded {
             self.materials.clear();
             self.sheets.clear();
+            self.pictures.clear();
             self.structures.clear();
         }
         self.structures_left = 2;
@@ -188,6 +192,33 @@ impl Thumbs {
         // Pixel art stays crisp; big painted pictures are shown smaller than they are: smoothed.
         let smooth = src.w.max(src.h) > 80.0;
         Some(Thumb { texture: self.id(rs, &texture, smooth), uv, size: egui::vec2(src.w, src.h) })
+    }
+
+    /// A picture file of the project (an icon, a portrait: `rel` from its folder), read when first
+    /// shown and again when it changed; `None` when it is missing or no PNG.
+    pub fn picture(&mut self, ws: &Workspace, rs: &RenderState, rel: &str) -> Option<Thumb> {
+        if rel.is_empty() {
+            return None;
+        }
+        let path = ws.project.path(rel);
+        let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
+        let fresh = self.pictures.get(&path).is_some_and(|(s, _)| *s == stamp);
+        if !fresh {
+            let texture = stamp.and_then(|_| std::fs::read(&path).ok()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).filter(|im| im.w > 0 && im.h > 0 && im.w.max(im.h) <= 2048).map(|im| {
+                let mut bytes = im.px.clone();
+                for px in bytes.as_chunks_mut::<4>().0 {
+                    let a = px[3] as u32;
+                    *px = [(px[0] as u32 * a / 255) as u8, (px[1] as u32 * a / 255) as u8, (px[2] as u32 * a / 255) as u8, px[3]];
+                }
+                Texture2D::from_rgba8(im.w as u16, im.h as u16, &bytes)
+            });
+            self.pictures.insert(path.clone(), (stamp, texture));
+        }
+        let texture = self.pictures.get(&path)?.1.clone()?;
+        let size = egui::vec2(texture.width(), texture.height());
+        // Pixel art stays crisp; big painted pictures are shown smaller than they are: smoothed.
+        let smooth = size.x.max(size.y) > 80.0;
+        Some(Thumb { texture: self.id(rs, &texture, smooth), uv: egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), size })
     }
 
     /// How many frames a sheet has, for a picker of one.
@@ -288,10 +319,10 @@ impl Thumbs {
     pub fn of(&mut self, ws: &Workspace, rs: &RenderState, kind: RefKind, id: &str) -> Option<Thumb> {
         let db = &ws.project.db;
         match kind {
-            RefKind::Item => self.sprite(ws, rs, &db.item(id)?.icon),
-            RefKind::Spell => self.sprite(ws, rs, &db.spell(id)?.icon),
-            RefKind::Vehicle => self.sprite(ws, rs, &db.vehicle(id)?.picture),
-            RefKind::Achievement => self.sprite(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
+            RefKind::Item => self.picture(ws, rs, &db.item(id)?.icon),
+            RefKind::Spell => self.picture(ws, rs, &db.spell(id)?.icon),
+            RefKind::Vehicle => self.picture(ws, rs, &db.vehicle(id)?.picture),
+            RefKind::Achievement => self.picture(ws, rs, &db.achievements.iter().find(|a| a.id == id)?.icon),
             RefKind::Prop => {
                 let p = db.prop(id)?;
                 self.sprite(ws, rs, &p.sprite).or_else(|| p.states.first().and_then(|s| self.sprite(ws, rs, &s.sprite)))
@@ -299,7 +330,7 @@ impl Thumbs {
             RefKind::Sheet => self.sprite(ws, rs, &SpriteRef::new(id, 0)),
             RefKind::Character => {
                 let c = db.character(id)?;
-                self.figure(ws, rs, &c.appearance).or_else(|| self.sprite(ws, rs, &c.portrait))
+                self.figure(ws, rs, &c.appearance).or_else(|| self.picture(ws, rs, &c.portrait))
             }
             RefKind::Model => self.figure(ws, rs, &Appearance { model: id.to_string(), ..Default::default() }),
             RefKind::Race => {

@@ -25,7 +25,7 @@ use crate::refactor::RefKind;
 pub const KINDS: [RefKind; 5] = [RefKind::Model, RefKind::Sheet, RefKind::Sound, RefKind::Material, RefKind::Font];
 
 /// Folders whose files belong to definitions: a file there that nothing names is unused.
-pub const ASSET_DIRS: [&str; 6] = ["sprites", "models", "sounds", "materials", "fonts", "tilesets"];
+pub const ASSET_DIRS: [&str; 7] = ["sprites", "icons", "models", "sounds", "materials", "fonts", "tilesets"];
 
 /// The file types of assets (stray files of other types, such as credits, stay).
 const ASSET_TYPES: [&str; 14] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "glb", "gltf", "wav", "ogg", "mp3", "flac", "ttf", "otf"];
@@ -232,7 +232,7 @@ pub fn map_text(map: &crate::map::Map) -> Result<String> {
 }
 
 /// The files under `dir` (paths relative to it with `/`), without hidden files and folders.
-fn files_under(dir: &Path) -> Vec<String> {
+pub(crate) fn files_under(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
     let mut stack = vec![(dir.to_path_buf(), String::new())];
     while let Some((d, prefix)) = stack.pop() {
@@ -400,7 +400,7 @@ mod tests {
     fn project(name: &str) -> Project {
         let root = std::env::temp_dir().join(format!("rustpg_unused_{name}_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for f in ["models/used.glb", "models/unused.glb", "models/rig.glb", "models/hair.glb", "models/stray.glb", "sprites/coin.png", "sprites/spare.png", "sounds/drum.ogg", "sounds/script.ogg", "models/shared.glb"] {
+        for f in ["models/used.glb", "models/unused.glb", "models/rig.glb", "models/hair.glb", "models/stray.glb", "sprites/coin.png", "sprites/spare.png", "icons/items/coin.png", "icons/items/stray.png", "sounds/drum.ogg", "sounds/script.ogg", "models/shared.glb"] {
             std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
             std::fs::write(root.join(f), b"12345").unwrap();
         }
@@ -413,7 +413,8 @@ mod tests {
             sheets: vec![SheetDef { id: "coin_icon".into(), image: "sprites/coin.png".into(), ..Default::default() }, SheetDef { id: "spare_icon".into(), image: "sprites/spare.png".into(), ..Default::default() }],
             sounds: vec![sound("drum", "sounds/drum.ogg"), sound("chime", "sounds/script.ogg")],
             characters: vec![CharacterDef { appearance: crate::defs::Appearance { model: "used".into(), ..Default::default() }, ..CharacterDef::fresh("guard") }],
-            items: vec![crate::defs::ItemDef { icon: crate::defs::SpriteRef { sheet: "coin_icon".into(), ..Default::default() }, ..crate::defs::ItemDef::fresh("coin") }],
+            items: vec![crate::defs::ItemDef { icon: "icons/items/coin.png".into(), ..crate::defs::ItemDef::fresh("coin") }],
+            props: vec![crate::defs::PropDef { sprite: crate::defs::SpriteRef::new("coin_icon", 0), ..crate::defs::PropDef::fresh("coin_heap") }],
             ..Default::default()
         };
         let config = ProjectConfig::new("T");
@@ -428,12 +429,12 @@ mod tests {
         let src = Sources { root: &p.root, db: &p.db, config: &p.config, maps: vec![], texts: vec!["fn ring() { play_sound(\"chi\" + \"me\"); play_sound(\"chime\"); }".into()] };
         let u = find(&src).unwrap();
         let ids: Vec<(RefKind, &str)> = u.defs.iter().map(|d| (d.kind, d.id.as_str())).collect();
-        assert_eq!(ids, vec![(RefKind::Model, "other_hair"), (RefKind::Model, "shares"), (RefKind::Model, "unused"), (RefKind::Sheet, "spare_icon"), (RefKind::Sound, "drum")], "used: by a character, a rig template, a piece fitting a used body, an item's icon, a script's text");
+        assert_eq!(ids, vec![(RefKind::Model, "other_hair"), (RefKind::Model, "shares"), (RefKind::Model, "unused"), (RefKind::Sheet, "spare_icon"), (RefKind::Sound, "drum")], "used: by a character, a rig template, a piece fitting a used body, a prop's picture, a script's text");
         let unused = u.defs.iter().find(|d| d.id == "unused").unwrap();
         assert_eq!((unused.files.as_slice(), unused.bytes), (&["models/unused.glb".to_string()][..], 5));
         assert!(u.defs.iter().find(|d| d.id == "shares").unwrap().files.is_empty(), "a file a used definition shares stays");
         assert!(u.defs.iter().find(|d| d.id == "other_hair").unwrap().files.is_empty(), "the hair file is the used piece's too");
-        assert_eq!(u.files, vec![("models/stray.glb".to_string(), 5)], "a file no definition names");
+        assert_eq!(u.files, vec![("icons/items/stray.png".to_string(), 5), ("models/stray.glb".to_string(), 5)], "files no definition names (an item's icon is named)");
         // A map's character and a material's footsteps make them used.
         let mut map = crate::map::Map::new("m", 4, 4);
         map.music = "drum".into();

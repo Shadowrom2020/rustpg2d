@@ -583,6 +583,8 @@ struct LoadWatch {
     entered: Option<(String, f64, u32, f32, u32)>,
     /// The memory lines at `loaded` were said: the models loaded beside the frame were all in.
     loaded_said: bool,
+    /// `load pipelines_ready` was said: every pipeline of the scene asked for ahead is made.
+    pipelines_said: bool,
 }
 
 /// At most this many poses made in a second: the poses in view count as drawn.
@@ -657,6 +659,13 @@ impl Perf {
         w.frames += 1;
         if w.frames == 1 {
             crate::perf::say(&format!("load first_frame ms={now:.1} took_ms={took:.1} made={renders}"));
+        }
+        if !w.pipelines_said && gfx::ready() {
+            let (done, left) = gfx::scene::prepared();
+            if left == 0 {
+                w.pipelines_said = true;
+                crate::perf::say(&format!("load pipelines_ready ms={now:.1} frames={} made={done} on_the_spot={}", w.frames, gfx::scene::made_on_the_spot()));
+            }
         }
         if !w.settled {
             if w.second.0 <= 0.0 {

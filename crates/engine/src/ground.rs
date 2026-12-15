@@ -521,8 +521,27 @@ pub enum GroundChunk {
     Cells(Vec<u8>),
 }
 
+/// The next edit's number ([`Ground::edition`]): no two edits of any ground in the program get
+/// the same one.
+static EDITS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn next_edit() -> u64 {
+    EDITS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A chunk of a ground that changed since a copy of it was made ([`Ground::changes_since`]), to
+/// bring the copy up to date ([`Ground::take_changes`]): where it is and its cells.
+#[derive(Clone, Debug)]
+pub struct ChunkChange {
+    pub cx: u32,
+    pub cy: u32,
+    pub chunk: GroundChunk,
+    edit: u64,
+    rev: u32,
+}
+
 /// A map's painted ground: cells of `CELL` pixels, `CELLS` per tile side.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Ground {
     /// Size in cells.
@@ -534,6 +553,24 @@ pub struct Ground {
     /// Edit counter per chunk (the renderer re-uploads a chunk when it changed; not saved).
     #[serde(skip)]
     revs: Vec<u32>,
+    /// Which ground this is ([`Ground::edition`]): a number of its own when it is made or read,
+    /// kept by its copies (not saved).
+    #[serde(skip, default = "next_edit")]
+    line: u64,
+    /// By chunk: the edit that changed it last (0: none since the ground was made or read; not saved).
+    #[serde(skip)]
+    edits: Vec<u64>,
+    /// The last edit of any chunk (0: none; not saved).
+    #[serde(skip)]
+    edit: u64,
+}
+
+/// Grounds are equal by their cells and their edit counters (as before 0.42: which ground they are
+/// and their edits' numbers are left out).
+impl PartialEq for Ground {
+    fn eq(&self, other: &Self) -> bool {
+        (self.w, self.h, self.chunks_w, self.chunks_h) == (other.w, other.h, other.chunks_w, other.chunks_h) && self.chunks == other.chunks && self.revs == other.revs
+    }
 }
 
 impl Ground {
@@ -541,13 +578,56 @@ impl Ground {
     pub fn new(width: u32, height: u32) -> Self {
         let (chunks_w, chunks_h) = (width.div_ceil(CHUNK_SIZE), height.div_ceil(CHUNK_SIZE));
         let n = (chunks_w * chunks_h) as usize;
-        Ground { w: width * CELLS, h: height * CELLS, chunks_w, chunks_h, chunks: vec![GroundChunk::Fill(0); n], revs: vec![0; n] }
+        Ground { w: width * CELLS, h: height * CELLS, chunks_w, chunks_h, chunks: vec![GroundChunk::Fill(0); n], revs: vec![0; n], line: next_edit(), edits: vec![0; n], edit: 0 }
     }
 
     /// About what it holds in memory (bytes): its chunks, the painted ones' cells, the edit counters.
     pub fn bytes(&self) -> usize {
         let cells: usize = self.chunks.iter().map(|c| if let GroundChunk::Cells(v) = c { v.len() } else { 0 }).sum();
-        self.chunks.len() * std::mem::size_of::<GroundChunk>() + cells + self.revs.len() * 4
+        self.chunks.len() * std::mem::size_of::<GroundChunk>() + cells + self.revs.len() * 4 + self.edits.len() * 8
+    }
+
+    /// Which ground this is and its last edit, as two numbers: equal for two grounds only when
+    /// they hold the same cells (one is a copy of the other, and neither was changed since, or both
+    /// had the same edits). What a renderer keys what it made of the ground by (the water's field):
+    /// asking whether the ground changed costs a comparison.
+    pub fn edition(&self) -> (u64, u64) {
+        (self.line, self.edit)
+    }
+
+    /// The chunks of this ground that changed since `copy` was made of it (or since it took this
+    /// ground's changes last: [`Ground::take_changes`]), with their cells, and this ground's last
+    /// edit. None when `copy` is no copy of this ground. Costs a comparison a chunk.
+    pub fn changes_since(&self, copy: &Ground) -> Option<(Vec<ChunkChange>, u64)> {
+        if copy.line != self.line || (copy.chunks_w, copy.chunks_h, copy.w, copy.h) != (self.chunks_w, self.chunks_h, self.w, self.h) {
+            return None;
+        }
+        let mut out = Vec::new();
+        for ci in 0..self.chunks.len() {
+            let edit = self.edits.get(ci).copied().unwrap_or(0);
+            if edit != copy.edits.get(ci).copied().unwrap_or(0) {
+                let (cx, cy) = (ci as u32 % self.chunks_w, ci as u32 / self.chunks_w);
+                out.push(ChunkChange { cx, cy, chunk: self.chunks[ci].clone(), edit, rev: self.revs.get(ci).copied().unwrap_or(0) });
+            }
+        }
+        Some((out, self.edit))
+    }
+
+    /// Takes the changes of the ground this is a copy of ([`Ground::changes_since`]; `edit`: its
+    /// last edit): afterwards the two are equal again, and [`Ground::edition`] says so.
+    pub fn take_changes(&mut self, changes: Vec<ChunkChange>, edit: u64) {
+        let n = self.chunks.len();
+        self.edits.resize(n, 0);
+        self.revs.resize(n, 0);
+        for c in changes {
+            let ci = (c.cy * self.chunks_w + c.cx) as usize;
+            if c.cx < self.chunks_w && ci < n && !matches!(&c.chunk, GroundChunk::Cells(v) if v.len() != CHUNK_CELL_AREA) {
+                self.chunks[ci] = c.chunk;
+                self.edits[ci] = c.edit;
+                self.revs[ci] = c.rev;
+            }
+        }
+        self.edit = edit;
     }
 
     /// Size in cells.
@@ -621,6 +701,11 @@ impl Ground {
             self.revs.resize(self.chunks.len(), 0);
         }
         self.revs[ci] = self.revs[ci].wrapping_add(1);
+        if self.edits.len() != self.chunks.len() {
+            self.edits.resize(self.chunks.len(), 0);
+        }
+        self.edit = next_edit();
+        self.edits[ci] = self.edit;
     }
 
     /// Edit counter of chunk (`cx`, `cy`).

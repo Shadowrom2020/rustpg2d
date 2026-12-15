@@ -323,6 +323,8 @@ measured or printed without it.
 | `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |
 | `load first_frame ms=N took_ms=N made=N` | the first frame: when it was done, how long it took, how many poses of 3D models it made (live ones and pictures) |
 | `load frame=K work_ms=N present_ms=N` | the first five frames: the game's own work and the wait for the screen |
+| `load pipelines_ready ms=N frames=N made=N on_the_spot=N` | since the program started: every pipeline of the 3D scene asked for ahead (each kind of draw for the smoothing chosen and with one sample: the shadows, the water's reflections) is made, after how many frames, how many there are, and how many a frame had to make itself or wait for by then |
+| `draw step=pipeline_on_the_spot ms=N pass=main\|mirror n=N` | a frame's scene (`main`) or its water's reflections (`mirror`) needed pipelines not made yet and made or waited for `n=` of them there: how long that pass took (in the editor too) |
 | `load poses_settled ms=N frames=N made=N` | when the first second began in which at most three new poses had to be made: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
 | `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled, on entering each map (`at=map:NAME`) and once the models loaded beside the frame are all in (`at=loaded`: at the first frame when a map entered let go of models, since nothing is loaded beside the frame then); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
 | `held at=WHEN sheets=N sheets_cpu_mb=N sheets_gpu_mb=N materials_mb=N models=N items=N cpu_mb=N pictures_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates), said with each `mem` line but the one of the settled poses: the sheets' pictures in memory and on the graphics card (a picture several sheets share once, every level of a texture's mipmaps; the game keeps in memory only the masks of what props show and the pictures of doors and windows), the ground materials' pictures with their second textures and details (the game holds them only until the first map's atlas is begun), the models and item models loaded now, their meshes, clips and pictures (`cpu_mb`; the game keeps a model's picture only while something reads it again: until its texture is made, for good when it has colour features), of that the models' pictures and the mipmaps made ready of them (`pictures_mb`), the textures made from them as the card holds them (`gpu_mb`: every mipmap level and the glow, a texture two models hold once) |
@@ -335,6 +337,7 @@ measured or printed without it.
 | `map step=ground_adopt ms=N size=WxH` | a ground atlas sent to the graphics card, every level (on the main thread: at the start, in a fade-out frame) |
 | `map step=arrival_stage ms=N map=NAME stage=STAGE` | a map change's preparation during the fade-out (`Game::prepare_arrival`), each stage once, `ms=` since the fade began: `read` (the map read beside the frame was taken and its atlas begun; `read_atlas_kept`: none needed), `minimap` (its minimap's picture begun: its picture on the card, what it shows made on a thread), `water` (its water field begun), `models_asked`, `models_loaded`, `atlas` (its atlas on the card), `stills_made` and `textures_made` (the threads making the still meshes round the arrival and the figures' textures are done), `uploaded` (all of them sent to the card), `water_drawable` (something of its water can be drawn; said when the step gets there, so it can come later than the field); `arrival_ready` follows when all are |
 | `map step=model_on_the_spot ms=N id=ID` | a 3D model a frame needed that hadn't arrived yet, loaded there and then (the frame waited for it; the creatures a map's spawners and encounters place are on the map's list since 0.42); `model_on_the_spot` in the `systems` line too |
+| `map step=water_ready ms=N map=NAME mended=true\|false kind=KIND … field=WxH px=N` | a map's water field made or mended beside the frame, how long since it was asked for (`field=none`: no water): `kind=made` made whole, `decor` mended round decorations that moved (`blocks=0 pages=N`), `ground` mended for the ground painted in the editor (`blocks=N` the blocks made again, the islands of blocks the strokes reached; `pages=N` sent to the card again, `table` when the table of the blocks' pages changed; ` anew` when its texture had no room for the pages it needed and it was made whole again) |
 | `map step=minimap_ahead ms=N map=NAME` | the HUD minimap's picture of a map about to be shown begun (at the start, in a map change's fade-out): its picture on the card made, what it shows given to a thread |
 | `map step=minimap_made ms=N map=NAME things=N bands=N` | that thread done: the decorations' signs sorted and thinned, the ground's masks of every band (`bands=`; 0 when the ground shows nothing) |
 | `map step=minimap_shown ms=0 map=NAME frames=N` | the minimap shows on the map: the bands round the hero are whole, `frames=` after its picture was begun (the bands nearest the hero are drawn first) |
@@ -363,7 +366,11 @@ signs and the ground's kinds, inside it `minimap_merge` (the props placed now me
 `minimap_bands` (the bands drawn: `minimap_symbols` the signs' picture, made once,
 `minimap_masks` and `minimap_masks_upload` a band's masks of the ground and their textures) and
 `minimap_fog`; the map screen's picture has the same parts inside `map_ink_screen`), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
-`draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
+`draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `water_key` (whether the
+map's water field is still the one drawn: a comparison for the ground, a hash of the decorations'
+places), `water_changes` (the ground's chunks changed since the field was made, for its mend),
+`water_inputs` (the map's ground copied for a field made whole), `water_upload` (a field sent to the
+card), `water_mirror` (the water's reflections drawn), `draw_standing`
 (characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays` (inside it `overlay_combat`, `overlay_emotes`,
 `overlay_activities` (gathering and work), `overlay_fx` (effects and animations), `overlay_mouse` (the pointer's
 marks, padlocks, traps), `overlay_decor` (the decorations drawn over everything) and `overlay_parallax`),
@@ -378,8 +385,9 @@ lines for the project's pictures; its 3D models are read when first shown: `mode
 `first_map_tab`, `play_game_made` and `project_closed` (a project closed, or left for another;
 `RUSTPG_MODELS=all` makes it read every model when a project opens, as before 0.42) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
 (`play step=frame0` …). A frame of the window over its sixtieth of a second says `editor frame
-slow ms=N script_ms=N agents_ms=N ui_ms=N looking=TAB` (the script's words, the agents' tool
-calls, drawing), each line of an editor script `editor word=WORD ms=N`, and each write of an
+slow ms=N script_ms=N agents_ms=N ui_ms=N looking=TAB PART=MS …` (the script's words, the agents' tool
+calls, drawing; then the parts above that took 1 ms or more), once a second `editor systems frames=N
+NAME=MS/CALLS …` (as the game's `systems` line: the map view's water and scene among them), each line of an editor script `editor word=WORD ms=N`, and each write of an
 agent what came after the change: `editor step=after_write_save|after_write_refs|after_write_watch|after_write_check
 ms=N` (saving, the suggestions, the file watcher, the project check).
 

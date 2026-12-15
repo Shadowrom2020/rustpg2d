@@ -505,6 +505,9 @@ pub struct GroundRenderer {
     water_jobs: Vec<WaterJob>,
     /// A field asked for is waited for instead of drawing without it meanwhile (pictures of a map).
     water_wait: bool,
+    /// Fields are kept with what they are made of, so that a change of the ground mends them
+    /// ([`GroundRenderer::mend_water`]: the editor's map view).
+    water_mend: bool,
 }
 
 /// What a [`GroundRenderer`] holds (bytes).
@@ -518,12 +521,13 @@ pub struct GroundHeld {
 /// Water fields kept beside the map's own.
 const KEEP_WATER: usize = 2;
 
-/// What a water field is made of: the map, its ground's edits and the kinds of its cell values, the
-/// places of its decorations.
+/// What a water field is made of: the map, the kinds of its cell values, its ground (which one and
+/// its last edit: [`crate::ground::Ground::edition`]), the places of its decorations.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct WaterKey {
     map: String,
-    ground: u64,
+    kinds: u64,
+    ground: (u64, u64),
     decor: u64,
 }
 
@@ -532,7 +536,8 @@ const MENDING: u64 = 0;
 
 /// A map's water field made ([`GroundRenderer::water_field`]): what it was made of, the field on the
 /// card (None: the map has no water), and what mends it when the map's decorations move (kept once
-/// they did: [`super::water::Made::restand`]).
+/// they did: [`super::water::Made::restand`]) or its ground changes (kept with what it was made of
+/// when the renderer mends: [`super::water::Made::regrid`]).
 struct Water {
     key: WaterKey,
     field: Option<std::rc::Rc<super::water::Field>>,
@@ -540,45 +545,46 @@ struct Water {
 }
 
 /// A water field being made on a thread: what it is made of, its coarse field once that arrived,
-/// the field it mends (none: made anew), whether what mends it is to be kept, when it started.
+/// the field it mends (none: made anew), whether what mends it is to be kept, how it is made (the
+/// `water_ready` line's `kind=`), when it started.
 struct WaterJob {
     key: WaterKey,
     rx: std::sync::mpsc::Receiver<WaterOut>,
     coarse: Option<std::rc::Rc<super::water::Field>>,
     base: Option<std::rc::Rc<super::water::Field>>,
     keep: bool,
+    kind: &'static str,
     started: f64,
 }
 
 /// What a water job sends: the coarse field first (a large map), then the field (None: no water),
-/// or the field mended and its pages that changed; `Again`: it couldn't be mended.
+/// or the field mended and its pages that changed (round decorations that moved), or the field
+/// mended for its ground and what changed; `Again`: it couldn't be mended.
 enum WaterOut {
     Coarse(super::water::Made),
     Done(Option<super::water::Made>),
     Mended(Box<super::water::Made>, Vec<u32>),
+    Regridded(Box<super::water::Made>, super::water::Mended),
     Again,
 }
 
-/// What the water field of `map` is made of (the map, its ground's edits, the kinds of its cell
-/// values; the places of its decorations), as a key.
+/// What the water field of `map` is made of (the map, the kinds of its cell values, its ground's
+/// edition; the places of its decorations), as a key: the ground's part a comparison, the
+/// decorations' a fast hash of their places (a map's decorations have no edition of their own).
 fn water_key(map: &Map, kinds: &super::water::Kinds) -> WaterKey {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    (&map.name, map.width, map.height, &kinds.water[..], &kinds.deck[..], &kinds.bed[..]).hash(&mut h);
-    let (cw, ch) = map.ground.chunks_size();
-    for cy in 0..ch {
-        for cx in 0..cw {
-            map.ground.rev(cx, cy).hash(&mut h);
-        }
+    // (FNV-1a over words.)
+    let mix = |h: u64, v: u64| (h ^ v).wrapping_mul(0x0000_0100_0000_01b3);
+    let mut k = 0xcbf2_9ce4_8422_2325u64;
+    for i in 0..256 {
+        k = mix(k, kinds.water[i] as u64 | (kinds.deck[i] as u64) << 1 | (kinds.bed[i] as u64) << 2);
     }
-    let ground = h.finish();
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    for d in &map.decor {
-        (d.x, d.y).hash(&mut h);
+    let mut d = mix(0xcbf2_9ce4_8422_2325u64, map.decor.len() as u64);
+    for p in &map.decor {
+        d = mix(d, (p.x as u32 as u64) << 32 | p.y as u32 as u64);
     }
     // (Never the key of a field being mended.)
-    let decor = h.finish().max(MENDING + 1);
-    WaterKey { map: map.name.clone(), ground, decor }
+    let decor = d.max(MENDING + 1);
+    WaterKey { map: map.name.clone(), kinds: k, ground: map.ground.edition(), decor }
 }
 
 /// The largest texture side a water field may take: the device's, at most 8,192.
@@ -922,7 +928,9 @@ impl GroundRenderer {
         if map.name.is_empty() {
             return self.water.as_ref().and_then(|w| w.field.clone());
         }
+        let t = crate::perf::span("water_key");
         let key = water_key(map, &kinds);
+        drop(t);
         loop {
             self.poll_water(self.water_wait.then_some(key.map.as_str()));
             if self.water.as_ref().is_some_and(|w| w.key == key) {
@@ -957,19 +965,37 @@ impl GroundRenderer {
         self.water_wait = true;
     }
 
+    /// Water fields are made to be mended as the ground is painted (the editor's map view): kept
+    /// with what they are made of (the ground's copy), so that a change of the ground makes only the
+    /// blocks it reaches again, beside the frame ([`super::water::Made::regrid`]), and the card takes
+    /// only the pages that changed.
+    pub fn mend_water(&mut self) {
+        self.water_mend = true;
+    }
+
     /// Starts making the water field of `map` (its key `key`) on a thread: mended when only its
-    /// decorations moved and the field drawn keeps what mends it, else made anew (keeping what mends
-    /// it when the decorations moved).
+    /// decorations moved and the field drawn keeps what mends it, mended for its ground when that
+    /// changed and the field keeps what it was made of ([`GroundRenderer::mend_water`]), else made
+    /// anew (keeping what mends it when the decorations moved, or when the renderer mends).
     fn start_water(&mut self, map: &Map, kinds: &super::water::Kinds, key: WaterKey) {
         let (tx, rx) = std::sync::mpsc::channel();
-        let same_ground = self.water.as_ref().is_some_and(|w| w.key.map == key.map && w.key.ground == key.ground);
+        let this = |w: &Water| w.key.map == key.map && w.key.kinds == key.kinds;
+        let same_ground = self.water.as_ref().is_some_and(|w| this(w) && w.key.ground == key.ground);
+        let same_line = self.water.as_ref().is_some_and(|w| this(w) && w.key.ground.0 == key.ground.0);
         let mut base = None;
         let keep = same_ground || self.water.as_ref().is_some_and(|w| w.key.map == key.map && w.made.is_some());
-        let spawned = match self.water.as_mut().filter(|w| same_ground && w.made.is_some() && w.field.is_some()) {
-            Some(w) => {
+        let mendable = |w: &Water| w.field.is_some() && w.made.as_ref().is_some_and(|m| m.ground().is_some());
+        let mut kind = "made";
+        // (What changed of the ground since the field drawn was made: a comparison a chunk.)
+        let t = crate::perf::span("water_changes");
+        let changes = self.water.as_ref().filter(|w| !same_ground && same_line && mendable(w)).and_then(|w| map.ground.changes_since(w.made.as_ref()?.ground()?));
+        drop(t);
+        let spawned = match self.water.as_mut() {
+            Some(w) if same_ground && w.made.is_some() && w.field.is_some() => {
                 // (Its key no longer says what it shows: it is being mended.)
                 w.key.decor = MENDING;
                 base = w.field.clone();
+                kind = "decor";
                 let mut made = w.made.take().expect("what mends it");
                 let decor = super::water::decor_of(map);
                 std::thread::Builder::new().name("rustpg-water".into()).spawn(move || {
@@ -980,11 +1006,29 @@ impl GroundRenderer {
                     let _ = tx.send(out);
                 })
             }
-            None => {
+            Some(w) if changes.is_some() => {
+                let mut made = w.made.take().expect("what mends it");
+                let (changes, edit) = changes.expect("the ground's changes");
+                let decor = super::water::decor_of(map);
+                w.key.decor = MENDING;
+                base = w.field.clone();
+                kind = "ground";
+                std::thread::Builder::new().name("rustpg-water".into()).spawn(move || {
+                    let out = match made.regrid(changes, edit, &decor) {
+                        Some(m) if m.dry => WaterOut::Done(None),
+                        Some(m) => WaterOut::Regridded(made, m),
+                        // (No room for the pages it needs: made anew of the ground as it is now.)
+                        None => WaterOut::Done(made.take_inputs().and_then(super::water::build_to_mend)),
+                    };
+                    let _ = tx.send(out);
+                })
+            }
+            _ => {
                 let t = crate::perf::span("water_inputs");
                 let inputs = super::water::Inputs::of(map, kinds, texture_side());
                 drop(t);
                 let (gw, gh) = map.ground.size();
+                let mend = self.water_mend;
                 std::thread::Builder::new().name("rustpg-water".into()).spawn(move || {
                     if let Some(f) = super::water::coarse(gw, gh) {
                         if let Some(m) = super::water::build_fitting(&inputs, f) {
@@ -993,12 +1037,13 @@ impl GroundRenderer {
                             }
                         }
                     }
-                    let _ = tx.send(WaterOut::Done(super::water::build_fitting(&inputs, 1)));
+                    let made = if mend { super::water::build_to_mend(inputs) } else { super::water::build_fitting(&inputs, 1) };
+                    let _ = tx.send(WaterOut::Done(made));
                 })
             }
         };
         if spawned.is_ok() {
-            self.water_jobs.push(WaterJob { key, rx, coarse: None, base, keep, started: get_time() });
+            self.water_jobs.push(WaterJob { key, rx, coarse: None, base, keep: keep || self.water_mend, kind, started: get_time() });
         }
     }
 
@@ -1011,6 +1056,7 @@ impl GroundRenderer {
             let blocking = wait.is_some_and(|m| m == self.water_jobs[i].key.map);
             let job = &mut self.water_jobs[i];
             let out = if blocking { job.rx.recv().map_err(|_| std::sync::mpsc::TryRecvError::Disconnected) } else { job.rx.try_recv() };
+            let mut mended = String::new();
             let made = match out {
                 Ok(WaterOut::Coarse(m)) => {
                     let _t = crate::perf::span("water_upload");
@@ -1025,6 +1071,9 @@ impl GroundRenderer {
                 }
                 Ok(WaterOut::Done(m)) => {
                     let _t = crate::perf::span("water_upload");
+                    if job.kind == "ground" {
+                        mended = " anew".into();
+                    }
                     // (After a coarse one that may have been drawn its banks fade in; waited for, as a
                     // picture or the game's start waits, they show at once.)
                     let after_coarse = job.coarse.is_some() && !blocking;
@@ -1042,7 +1091,14 @@ impl GroundRenderer {
                     if let Some(f) = &job.base {
                         f.patch(&m, &pages);
                     }
+                    mended = format!(" blocks=0 pages={}", pages.len());
                     Some(Water { key: job.key.clone(), field: job.base.clone(), made: Some(m) })
+                }
+                Ok(WaterOut::Regridded(m, what)) => {
+                    let _t = crate::perf::span("water_upload");
+                    let field = job.base.as_ref().map(|f| std::rc::Rc::new(super::water::Field::mended(f, &m, &what)));
+                    mended = format!(" blocks={} pages={}{}", what.blocks, what.pages.len(), if what.table { " table" } else { "" });
+                    Some(Water { key: job.key.clone(), field, made: Some(m) })
                 }
                 // (Made anew next.)
                 Ok(WaterOut::Again) | Err(_) => None,
@@ -1050,7 +1106,7 @@ impl GroundRenderer {
             let job = self.water_jobs.remove(i);
             if crate::perf::on() {
                 let what = made.as_ref().and_then(|w| w.field.as_ref()).map_or(String::from("none"), |f| format!("{}x{} px={}", f.size.x, f.size.y, f.px));
-                crate::perf::step("map", "water_ready", (get_time() - job.started) * 1000.0, &format!("map={} mended={} field={what}", job.key.map, job.base.is_some()));
+                crate::perf::step("map", "water_ready", (get_time() - job.started) * 1000.0, &format!("map={} mended={} kind={}{mended} field={what}", job.key.map, job.base.is_some(), job.kind));
             }
             let Some(made) = made else {
                 // (Its decorations' key no longer matches: made anew when it is drawn next.)

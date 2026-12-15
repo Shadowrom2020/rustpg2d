@@ -1319,6 +1319,24 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   at the start; the minimap round the hero after 1 frame instead of 11. A save loaded no longer makes its map's water
   field a second time under no name. `RUSTPG_PERF` says the minimap's steps (`map step=minimap_ahead`,
   `minimap_made`, `minimap_shown`, `minimap_whole`; chapter 17).
+- **Painting the ground in the editor mends the water block by block:** the map view keeps its water field with a copy
+  of the ground it was made of; a stroke makes again only the islands of the field's blocks it reaches (a water body's
+  flow needs the whole body: a stroke at a river's bank makes that river again, nothing else), beside the frame, and
+  only the pages that changed go to the graphics card (the same texture); a stroke far from any water makes nothing
+  again. Undo and redo mend the same way. Whether the ground changed is now one comparison a frame (the ground has an
+  edition: which ground it is and its last edit), where every chunk was hashed every frame. The field drawn is the
+  one made whole, a texel for a texel (tests). Measured on 2026-12-15 on the Wilds (debug, NVIDIA): a stroke at the
+  bank of its largest island (1,065 of 18,163 blocks) 80 to 116 ms on the thread and 2 to 6 ms in the frame, where it
+  was 857 to 983 ms on the thread and 27 to 28 ms in two frames (the ground copied, 1.6 to 1.9 ms; the whole field,
+  36 MB, sent to the card, 25 to 26 ms); a stroke far from the water 14 to 25 ms, nothing sent; the field's key
+  0.11 to 0.15 ms a frame, was 0.8 to 0.96. One water body is still made whole: on a 1,024 tile map of sea a stroke
+  in the sea 1.2 s on the thread (making that field whole 4.8 s) and 38 to 48 ms in the frame. The game is as
+  before. The editor also makes the 3D scene's pipelines while it starts, as the game does: its first map tab no
+  longer makes seven of them in its first frame (840 ms with a cold driver cache: that frame 1.8 to 1.9 s, now 1.0 to
+  1.1), nor the water's reflections three (19 ms). `RUSTPG_PERF` says how a field was made (`map step=water_ready …
+  kind=made|decor|ground blocks= pages=`), a pass that made pipelines there (`draw step=pipeline_on_the_spot`), when
+  the pipelines made ahead are all made (`load pipelines_ready`), and the editor its parts a second (`editor
+  systems`) and in a slow frame (chapter 17).
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
 - **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or

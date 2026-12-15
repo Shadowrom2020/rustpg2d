@@ -820,10 +820,12 @@ impl GroundRenderer {
         if self.ready.iter().any(|r| r.key == made.key) || self.built.as_ref() == Some(&made.key) {
             return;
         }
+        let watch = crate::perf::Watch::start();
         let atlas = Texture2D::from_mips(&made.atlas, &made.mips);
         atlas.set_filter(FilterMode::Nearest);
         let info = Texture2D::from_rgba8(INFO_W as u16, INFO_ROWS as u16, &made.info);
         info.set_filter(FilterMode::Nearest);
+        crate::perf::step("map", "ground_adopt", watch.total(), &format!("size={}x{}", made.atlas.width, made.atlas.height));
         self.ready.push(Ready { key: made.key, atlas, info, px: made.px, kinds: std::rc::Rc::new(made.kinds), shores: made.shores, overs: made.overs, measures: made.measures });
         // (The newest kept: what a change made ahead is about to draw.)
         while self.ready.len() > KEEP_ATLASES {
@@ -914,6 +916,11 @@ impl GroundRenderer {
         if !kinds.water.iter().any(|w| *w) {
             self.keep_water();
             return None;
+        }
+        // (A map without a name is the one being left while a save loads, its name cleared so it is
+        // entered again: its field is the one it had, not made again under no name.)
+        if map.name.is_empty() {
+            return self.water.as_ref().and_then(|w| w.field.clone());
         }
         let key = water_key(map, &kinds);
         loop {
@@ -1116,14 +1123,15 @@ impl GroundRenderer {
 
     /// Starts making the water field of `map` ahead, on a thread (the map about to be entered: the
     /// frame it is entered then only takes it, [`GroundRenderer::water_drawable`] tells when it
-    /// can be drawn), once its materials' atlas is on the card. True when one was started.
+    /// can be drawn); its materials' atlas need not be on the card (its kinds come from the
+    /// definitions, [`atlas_kinds`]). True when one was started.
     pub fn prepare_water(&mut self, map: &Map, db: &Database, generation: u64) -> bool {
         let key = atlas_key(&map.materials, db, generation);
         let kinds = match (&self.built, &self.kinds) {
             (Some(b), Some(k)) if *b == key => k.clone(),
             _ => match self.ready.iter().find(|r| r.key == key) {
                 Some(r) => r.kinds.clone(),
-                None => return false,
+                None => std::rc::Rc::new(atlas_kinds(&map.materials, &db.materials)),
             },
         };
         if map.ground.is_empty() || !kinds.water.iter().any(|w| *w) {
@@ -1293,21 +1301,8 @@ pub struct AtlasMade {
 /// [`GroundRenderer::adopt`]. (On the village's 25 materials, an 8192 x 3072 atlas, the mipmaps
 /// alone took 170 ms of a debug build's first frame.)
 pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade {
-    let n = map_materials.len().min(MAX_MATERIALS);
     let fallback = super::placeholder(64, 64);
-    let defs: Vec<Option<MaterialDef>> = map_materials.iter().map(|id| inputs.defs.iter().find(|d| d.id == *id).cloned()).collect();
-    let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map_materials[k]))).collect();
-    // The beds the water looks name that the map doesn't use: in the table after its own.
-    let mut ids: Vec<String> = map_materials.iter().take(n).cloned().collect();
-    for k in 0..n {
-        let bed = materials[k].water.as_ref().map(|w| w.bed.clone()).unwrap_or_default();
-        if !bed.is_empty() && !ids.contains(&bed) && ids.len() < 2 * MAX_MATERIALS {
-            if let Some(d) = inputs.defs.iter().find(|d| d.id == bed) {
-                ids.push(bed);
-                materials.push(d.clone());
-            }
-        }
-    }
+    let Table { n, defs, materials, ids } = table(map_materials, &inputs.defs);
     // The pictures the game let go of, read again for this atlas alone.
     let t0 = crate::sys::now_secs();
     let want: Vec<&String> = materials.iter().enumerate().flat_map(|(k, def)| [&ids[k], &def.id]).collect();
@@ -1317,6 +1312,8 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
     if !images.is_empty() || !extras.is_empty() {
         crate::perf::step("map", "ground_read", (crate::sys::now_secs() - t0) * 1000.0, &format!("n={}", images.len() + extras.len()));
     }
+    // (`RUSTPG_PERF`: the build's laps, `ground_pack`, `ground_copy`, `ground_mips`.)
+    let mut watch = crate::perf::Watch::start();
     let image = |id: &String| inputs.images.get(id).or_else(|| images.get(id));
     // The pictures: each material's texture (its frames side by side), then the second
     // textures and detail pictures that are loaded (`owner`: whose, and which of the two).
@@ -1384,6 +1381,7 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
         pictures[k].0 = std::borrow::Cow::Owned(pictures[k].0.half());
         halved[k] += 1;
     };
+    watch.step("map", "ground_pack", &format!("pictures={} halved={}", pictures.len(), halved.iter().sum::<u32>()));
     let mut atlas = Image::gen_image_color(aw as u16, ah as u16, Color::new(0.0, 0.0, 0.0, 0.0));
     let mut info = vec![0u8; (INFO_W * INFO_ROWS * 4) as usize];
     let mut put = |v: usize, row: u32, px: [u8; 4]| {
@@ -1403,6 +1401,7 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             }
         }
     }
+    watch.step("map", "ground_copy", &format!("size={aw}x{ah}"));
     let place = |slot: &Slot| [(slot.at.0 / SLOT_UNIT) as u8, (slot.at.1 / SLOT_UNIT) as u8, (slot.w / 8) as u8, (slot.h / 8) as u8];
     for (k, def) in materials.iter().enumerate() {
         let (slot, v) = (&slots[k], k + 1);
@@ -1444,13 +1443,7 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             put(v, 12, [w.deep[0], w.deep[1], w.deep[2], (w.flow.clamp(0.0, 63.75) * 4.0).round() as u8]);
         }
     }
-    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
-    for (k, def) in materials.iter().enumerate().take(n) {
-        kinds.water[k + 1] = def.water.is_some();
-        kinds.deck[k + 1] = def.lies_over;
-        let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
-        kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);
-    }
+    let kinds = kinds_of(&materials, &ids, n);
 
     for (i, &(k, row)) in owner.iter().enumerate() {
         put(k + 1, row, place(&slots[materials.len() + i]));
@@ -1462,9 +1455,62 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
         shores[k + 1] = if def.water.is_some() { 0 } else { def.shore_cells() };
         overs[k + 1] = def.lies_over;
     }
-    let mips = atlas.mip_chain(LEVELS).split_off(1);
+    watch.lap();
+    // (Not the chain: its first level would be a copy of the atlas.)
+    let mips = atlas.mips(LEVELS);
+    watch.step("map", "ground_mips", &format!("levels={}", mips.len()));
     let key = (map_materials.to_vec(), defs, inputs.generation, inputs.plan);
     AtlasMade { key, measures, atlas, mips, info, px: vec2(aw as f32, ah as f32), kinds, shores, overs }
+}
+
+/// The materials of an atlas's table: the map's own (`n` of them, its first [`MAX_MATERIALS`]; a
+/// fresh stand-in for one without a definition), then the beds their water looks name that the map
+/// doesn't use; `defs` the map's own definitions as they were found (the atlas's key), `ids` the
+/// table's ids.
+struct Table {
+    n: usize,
+    defs: Vec<Option<MaterialDef>>,
+    materials: Vec<MaterialDef>,
+    ids: Vec<String>,
+}
+
+fn table(map_materials: &[String], all: &[MaterialDef]) -> Table {
+    let n = map_materials.len().min(MAX_MATERIALS);
+    let defs: Vec<Option<MaterialDef>> = map_materials.iter().map(|id| all.iter().find(|d| d.id == *id).cloned()).collect();
+    let mut materials: Vec<MaterialDef> = (0..n).map(|k| defs[k].clone().unwrap_or_else(|| MaterialDef::fresh(&map_materials[k]))).collect();
+    // The beds the water looks name that the map doesn't use: in the table after its own.
+    let mut ids: Vec<String> = map_materials.iter().take(n).cloned().collect();
+    for k in 0..n {
+        let bed = materials[k].water.as_ref().map(|w| w.bed.clone()).unwrap_or_default();
+        if !bed.is_empty() && !ids.contains(&bed) && ids.len() < 2 * MAX_MATERIALS {
+            if let Some(d) = all.iter().find(|d| d.id == bed) {
+                ids.push(bed);
+                materials.push(d.clone());
+            }
+        }
+    }
+    Table { n, defs, materials, ids }
+}
+
+/// What the water field reads of the cell values of a table's materials ([`table`]): which are water,
+/// which lie over it, the bed each water names.
+fn kinds_of(materials: &[MaterialDef], ids: &[String], n: usize) -> super::water::Kinds {
+    let mut kinds = super::water::Kinds { water: [false; 256], deck: [false; 256], bed: [0; 256] };
+    for (k, def) in materials.iter().enumerate().take(n) {
+        kinds.water[k + 1] = def.water.is_some();
+        kinds.deck[k + 1] = def.lies_over;
+        let bed = def.water.as_ref().map_or("", |w| w.bed.as_str());
+        kinds.bed[k + 1] = ids.iter().position(|i| i == bed).filter(|_| !bed.is_empty()).map_or(0, |p| (p + 1) as u8);
+    }
+    kinds
+}
+
+/// The water field's kinds of the cell values of map materials `map_materials` (as the atlas of
+/// them has them, [`build_atlas`]), from the definitions alone: the field of a map about to be
+/// entered is begun before its atlas is made.
+pub fn atlas_kinds(map_materials: &[String], all: &[MaterialDef]) -> super::water::Kinds {
+    let t = table(map_materials, all);
+    kinds_of(&t.materials, &t.ids, t.n)
 }
 
 /// The top levels a picture whose frames are `w` x `h` pixels leaves out of the `k` the texture
@@ -1660,6 +1706,28 @@ mod tests {
         // (Something was copied in: not two empty atlases alike.)
         assert!(a.atlas.bytes.iter().any(|&b| b != 0));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The water's kinds made from the definitions alone (a map change starts its water field before
+    /// its atlas) are the atlas's: water with a bed the map uses and one it doesn't, a deck, a
+    /// material without a definition, the bed of one the map lists twice.
+    #[test]
+    fn the_water_kinds_without_the_atlas_are_the_atlas_s() {
+        let water = |bed: &str| Some(crate::ground::WaterLook { bed: bed.into(), ..Default::default() });
+        let defs = vec![
+            MaterialDef { water: water("sand"), ..MaterialDef::fresh("pond") },
+            MaterialDef { water: water("mud"), ..MaterialDef::fresh("river") },
+            MaterialDef { lies_over: true, ..MaterialDef::fresh("planks") },
+            MaterialDef::fresh("sand"),
+            MaterialDef::fresh("mud"),
+            MaterialDef { water: water(""), ..MaterialDef::fresh("sea") },
+        ];
+        let inputs = AtlasInputs { images: HashMap::new(), extras: HashMap::new(), files: Default::default(), defs: defs.clone(), limit: 8192, generation: 1, plan: super::super::detail::Plan::FULL };
+        for map in [vec!["grass", "pond", "planks", "sand"], vec!["river", "sea", "unknown", "river"], vec![]] {
+            let map: Vec<String> = map.into_iter().map(String::from).collect();
+            let (a, b) = (build_atlas(&map, &inputs).kinds, atlas_kinds(&map, &defs));
+            assert!(a.water == b.water && a.deck == b.deck && a.bed == b.bed, "{map:?}");
+        }
     }
 
     /// The atlas made at a texture detail that leaves top levels out is the whole atlas's lower

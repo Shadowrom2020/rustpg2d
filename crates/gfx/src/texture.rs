@@ -211,23 +211,50 @@ impl Image {
     /// after the first; no further than 1 x 1): what [`Texture2D::from_mips`] uploads. CPU work only,
     /// for any thread.
     pub fn mip_chain(&self, levels: u32) -> Vec<Image> {
-        let n = self.mip_chain_len(levels);
         let mut chain = vec![self.clone()];
-        for _ in 1..n {
-            let next = chain[chain.len() - 1].half();
-            chain.push(next);
-        }
+        chain.extend(self.mips(levels));
         chain
+    }
+
+    /// [`Image::mip_chain`] without its first level (the picture itself, not copied): the further
+    /// levels [`Texture2D::from_mips`] takes beside it.
+    pub fn mips(&self, levels: u32) -> Vec<Image> {
+        let n = self.mip_chain_len(levels) as usize;
+        let mut out: Vec<Image> = Vec::with_capacity(n.saturating_sub(1));
+        for _ in 1..n {
+            let next = out.last().unwrap_or(self).half();
+            out.push(next);
+        }
+        out
     }
 
     /// The picture at half its size (rounded down, as a texture's next mipmap level), each pixel
     /// the mean of the two by two it covers, colours weighed by their alpha (a clear pixel's
-    /// colour doesn't darken its neighbours).
+    /// colour doesn't darken its neighbours). A large picture is halved in bands of rows on
+    /// threads side by side (each band reads only its own rows: the same bytes).
     pub fn half(&self) -> Image {
         let (w, h) = (self.width as usize, self.height as usize);
         let (hw, hh) = ((w / 2).max(1), (h / 2).max(1));
         let mut bytes = vec![0u8; hw * hh * 4];
-        for y in 0..hh {
+        let threads = if hw * hh >= HALF_ON_THREADS_FROM { std::thread::available_parallelism().map_or(1, |n| n.get()).saturating_sub(1).clamp(1, 8) } else { 1 };
+        if threads <= 1 {
+            self.half_rows(&mut bytes, 0, hw);
+        } else {
+            let rows = hh.div_ceil(threads);
+            std::thread::scope(|s| {
+                for (k, band) in bytes.chunks_mut(rows * hw * 4).enumerate() {
+                    s.spawn(move || self.half_rows(band, k * rows, hw));
+                }
+            });
+        }
+        Image { bytes, width: hw as u16, height: hh as u16 }
+    }
+
+    /// The rows of [`Image::half`] from row `y0` on into `out` (whole rows of `hw` pixels).
+    fn half_rows(&self, out: &mut [u8], y0: usize, hw: usize) {
+        let (w, h) = (self.width as usize, self.height as usize);
+        for (r, row) in out.chunks_mut(hw * 4).enumerate() {
+            let y = y0 + r;
             for x in 0..hw {
                 let (mut rgb, mut a, mut plain, mut n) = ([0u32; 3], 0u32, [0u32; 3], 0u32);
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
@@ -240,14 +267,13 @@ impl Image {
                     a += p[3] as u32;
                     n += 1;
                 }
-                let o = (y * hw + x) * 4;
+                let o = x * 4;
                 for c in 0..3 {
-                    bytes[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
+                    row[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
                 }
-                bytes[o + 3] = (a / n) as u8;
+                row[o + 3] = (a / n) as u8;
             }
         }
-        Image { bytes, width: hw as u16, height: hh as u16 }
     }
 
     /// Writes the picture as a PNG file, **bottom row first**: right for [`get_screen_data`], whose
@@ -263,6 +289,10 @@ impl Image {
         }
     }
 }
+
+/// Pixels of a half picture from which [`Image::half`] works on threads side by side (below, starting
+/// them costs more than they save).
+const HALF_ON_THREADS_FROM: usize = 256 * 256;
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
@@ -409,8 +439,7 @@ impl Texture2D {
     /// filtered texture then blends the levels nearest the size it is drawn at instead of skipping
     /// pixels (no shimmer). A third more memory; [`Texture2D::update`] only changes the first level.
     pub fn from_image_mipmapped(image: &Image, levels: u32) -> Texture2D {
-        let chain = image.mip_chain(levels);
-        Texture2D::from_mips(image, &chain[1..])
+        Texture2D::from_mips(image, &image.mips(levels))
     }
 
     /// A texture filtered linearly whose first level is `first` and whose further levels are
@@ -838,6 +867,69 @@ mod tests {
         assert_eq!(chain[0].bytes, img.bytes);
         for k in 1..chain.len() {
             assert_eq!(chain[k].bytes, chain[k - 1].half().bytes);
+        }
+    }
+
+    /// Halving as it is defined, one pixel after the other on one thread (as it was before bands).
+    fn half_plainly(img: &Image) -> Image {
+        let (w, h) = (img.width as usize, img.height as usize);
+        let (hw, hh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut bytes = vec![0u8; hw * hh * 4];
+        for y in 0..hh {
+            for x in 0..hw {
+                let (mut rgb, mut a, mut plain, mut n) = ([0u32; 3], 0u32, [0u32; 3], 0u32);
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let (sx, sy) = ((x * 2 + dx).min(w - 1), (y * 2 + dy).min(h - 1));
+                    let p = &img.bytes[(sy * w + sx) * 4..(sy * w + sx) * 4 + 4];
+                    for c in 0..3 {
+                        rgb[c] += p[c] as u32 * p[3] as u32;
+                        plain[c] += p[c] as u32;
+                    }
+                    a += p[3] as u32;
+                    n += 1;
+                }
+                let o = (y * hw + x) * 4;
+                for c in 0..3 {
+                    bytes[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
+                }
+                bytes[o + 3] = (a / n) as u8;
+            }
+        }
+        Image { bytes, width: hw as u16, height: hh as u16 }
+    }
+
+    /// Halving in bands on threads gives the plain halving's bytes, and `mips` the chain's levels
+    /// after the first, over sizes small and large, odd ones, one pixel wide or tall, clear parts.
+    #[test]
+    fn mips_by_bands_are_the_plain_chain() {
+        let mut seed = 777u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            seed >> 8
+        };
+        let mut sizes: Vec<(u16, u16)> = vec![(1, 1), (1, 7), (9, 1), (2, 2), (3, 5), (1, 1200), (1300, 1), (513, 512), (1031, 777), (2048, 600)];
+        for _ in 0..6 {
+            sizes.push((1 + (next() % 1400) as u16, 1 + (next() % 900) as u16));
+        }
+        for (w, h) in sizes {
+            let bytes: Vec<u8> = (0..w as usize * h as usize).flat_map(|i| {
+                let v = next();
+                // (A third clear, some of those with colour left in them.)
+                let a = if v % 3 == 0 { 0 } else { (v >> 4) as u8 };
+                [(v >> 8) as u8, (v >> 12) as u8, (v >> 16) as u8, if i % 17 == 0 { 255 } else { a }]
+            }).collect();
+            let img = Image { bytes, width: w, height: h };
+            let plain = half_plainly(&img);
+            let half = img.half();
+            assert_eq!((half.width, half.height), (plain.width, plain.height), "{w}x{h}");
+            assert!(half.bytes == plain.bytes, "{w}x{h}: half differs");
+            let chain = img.mip_chain(4);
+            let mips = img.mips(4);
+            assert_eq!(mips.len() + 1, chain.len(), "{w}x{h}");
+            for (k, m) in mips.iter().enumerate() {
+                let want = if k == 0 { plain.clone() } else { half_plainly(&mips[k - 1]) };
+                assert!(m.bytes == chain[k + 1].bytes && m.bytes == want.bytes, "{w}x{h}: level {} differs", k + 1);
+            }
         }
     }
 

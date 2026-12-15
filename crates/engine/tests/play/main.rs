@@ -49,6 +49,7 @@ mod lit_windows;
 mod loading_sign;
 mod long_fight;
 mod map_key;
+mod minimap;
 mod mirrored_door;
 mod on_top;
 mod own_language;

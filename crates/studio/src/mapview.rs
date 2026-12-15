@@ -455,6 +455,9 @@ fn behaviour_words(b: &rustpg_engine::defs::Behavior) -> String {
     }
 }
 
+/// The Place tool's word on a prop that hangs on walls (`build::hangs_on_wall`).
+const WALL_HINT: &str = "Click a wall piece or a house's south or east wall, or the floor in front of it: it goes on the wall's face, in the middle of a piece, where clicked along a house (R: a north wall or a west wall, where a corner has both).";
+
 /// The quarter turn after `turn` for what is about to be placed: a window that hangs on walls
 /// goes from a north wall's (facing south) to a west wall's (facing east) and back.
 fn next_turn(ws: &Workspace, place: Option<&(RefKind, String)>, turn: u8) -> u8 {
@@ -1158,14 +1161,17 @@ impl MapView {
                         self.place_turn = next_turn(p.ws, self.place.as_ref(), self.place_turn);
                     }
                     if def.is_some_and(build::hangs_on_wall) {
-                        ui.weak("Click a wall piece, or the floor in front of it: it goes on the wall's face, in the middle of the piece (R: a north wall or a west wall, where a corner has both).");
+                        ui.weak(WALL_HINT);
                     }
-                    if def.is_some_and(|d| d.snap > 0) {
+                    if def.is_some_and(|d| d.snap > 0 && !build::hangs_on_wall(d)) {
                         ui.weak("Drag for a row of them.");
                     }
                 }
                 RefKind::Prop => {
                     ui.weak("An object: it does something (events, states, things in it) or is a thing to use (Interactive when placed), so it is placed with a name to give and events of its own.");
+                    if p.ws.project.db.prop(&id).is_some_and(build::hangs_on_wall) {
+                        ui.weak(WALL_HINT);
+                    }
                 }
                 RefKind::Scatter => {
                     let ts = p.ws.ts();
@@ -2340,8 +2346,7 @@ impl MapView {
                 RefKind::Prop if !p.ws.prop_acts(id) => p.ws.place_scenery(id, world, None, false, 0).map(|d| self.sel = vec![Selection::Scenery(d)]),
                 _ => match entity_kind(kind) {
                     Some(ek) => {
-                        let feet = p.ws.snap_feet(ek, id, world, mods.shift);
-                        p.ws.place_entity(ek, id, feet).map(|uid| self.sel = vec![Selection::Entity(uid)])
+                        p.ws.place_entity_at(ek, id, world, mods.shift, 0).map(|uid| self.sel = vec![Selection::Entity(uid)])
                     }
                     None => Err(format!("a {} isn't placed on a map", kind.name())),
                 },
@@ -2821,8 +2826,8 @@ impl MapView {
             }
             _ => match entity_kind(kind) {
                 Some(ek) => {
-                    let feet = p.ws.snap_feet(ek, &id, world, self.shift);
-                    p.ws.place_entity(ek, &id, feet).map(|uid| self.sel = vec![Selection::Entity(uid)])
+                    // (A wall torch onto the wall there, turned to its face.)
+                    p.ws.place_entity_at(ek, &id, world, self.shift, self.place_turn).map(|uid| self.sel = vec![Selection::Entity(uid)])
                 }
                 None => Err(format!("a {} isn't placed on a map", kind.name())),
             },
@@ -3560,8 +3565,12 @@ impl MapView {
                         }
                         Some((kind, def)) => {
                             if let Some(ek) = entity_kind(*kind) {
-                                let feet = ws.snap_feet(ek, def, w, self.shift);
-                                scene.standing(feet, || scene.draw_def(ek, def, feet, ghost));
+                                // (A wall torch on the wall under the pointer, turned to its face.)
+                                let (feet, facing) = ws.entity_place(ek, def, w, self.shift, self.place_turn);
+                                match (facing, scene.db.prop(def)) {
+                                    (Some(f), Some(p)) => scene.standing(feet, || scene.assets.draw_prop(scene.db, p, 0, f, 0, feet, false, ghost)),
+                                    _ => scene.standing(feet, || scene.draw_def(ek, def, feet, ghost)),
+                                };
                                 draw_circle_lines(feet.x, feet.y, 3.0 * px, 1.5 * px, YELLOW);
                             }
                         }

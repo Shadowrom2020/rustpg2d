@@ -950,8 +950,33 @@ impl Workspace {
         rustpg_engine::grid::snap_feet(world, self.def_tiles_wide(kind, def), self.ts())
     }
 
+    /// Where something of `def` put down at `world` (the pointer) stands, and how it faces when
+    /// that is decided here: a prop that hangs on walls (`build::hangs_on_wall`: a wall torch) on
+    /// the wall there, turned to its face (`Workspace::wall_mount`, `turn` deciding at a corner),
+    /// unless `free`; anything else as [`Self::snap_feet`] says.
+    pub fn entity_place(&self, kind: EntityKind, def: &str, world: Vec2, free: bool, turn: u8) -> (Vec2, Option<rustpg_engine::entity::Facing>) {
+        if !free && kind == EntityKind::Prop {
+            if let Some((feet, t, _)) = self.project.db.prop(def).filter(|p| crate::build::hangs_on_wall(p)).and_then(|p| self.wall_mount(p, world, turn)) {
+                return (feet, Some(rustpg_engine::decor::turn_facing(t)));
+            }
+        }
+        (self.snap_feet(kind, def, world, free), None)
+    }
+
+    /// Puts `def` down at `world` (the pointer) where [`Self::entity_place`] says, facing so.
+    /// Returns its number on the map.
+    pub fn place_entity_at(&mut self, kind: EntityKind, def: &str, world: Vec2, free: bool, turn: u8) -> Result<u32, String> {
+        let (feet, facing) = self.entity_place(kind, def, world, free, turn);
+        self.place_entity_facing(kind, def, feet, facing)
+    }
+
     /// Places a `def` with its feet at `feet` (world pixels). Returns its number on the map.
     pub fn place_entity(&mut self, kind: EntityKind, def: &str, feet: Vec2) -> Result<u32, String> {
+        self.place_entity_facing(kind, def, feet, None)
+    }
+
+    /// [`Self::place_entity`] facing `facing` (`None`: its own way).
+    pub fn place_entity_facing(&mut self, kind: EntityKind, def: &str, feet: Vec2, facing: Option<rustpg_engine::entity::Facing>) -> Result<u32, String> {
         if !self.project.db.has(kind_ref(kind), def) {
             return Err(format!("there is no {} \"{def}\"", kind_ref(kind).name()));
         }
@@ -963,7 +988,10 @@ impl Workspace {
         }
         let before = Objects::of(&doc.map);
         let uid = doc.map.alloc_uid();
-        let e = EntityInstance::new(uid, kind, def, feet.x, feet.y);
+        let mut e = EntityInstance::new(uid, kind, def, feet.x, feet.y);
+        if let Some(f) = facing {
+            e.facing = f;
+        }
         doc.map.entities.push(e);
         doc.record_objects(before, "place");
         self.begin_unnamed(&format!("Place {label}"));
@@ -1514,9 +1542,15 @@ impl Workspace {
             // (Looked for from the middle of the floor tile in front of it.)
             let turn = if d.turn() == 3 { 0 } else { 3 };
             let (ts, [w, depth]) = (self.ts(), p.hitbox);
-            let front = if d.turn() == 3 { vec2(d.x as f32 + depth / 2.0 + ts / 2.0, d.y as f32 - w / 2.0) } else { vec2(d.x as f32, d.y as f32 + ts / 2.0) };
+            // (A house's corner: from the tile inside its wall instead.)
+            let (front, inside) = if d.turn() == 3 {
+                let y = d.y as f32 - w / 2.0;
+                (vec2(d.x as f32 + depth / 2.0 + ts / 2.0, y), vec2(d.x as f32 + depth / 2.0 - ts / 2.0, y))
+            } else {
+                (vec2(d.x as f32, d.y as f32 + ts / 2.0), vec2(d.x as f32, d.y as f32 - ts / 2.0))
+            };
             new.set_turn(turn);
-            if let Some((feet, t, _)) = self.wall_mount(p, front, turn).filter(|m| m.1 == turn) {
+            if let Some((feet, t, _)) = [front, inside].into_iter().find_map(|at| self.wall_mount(p, at, turn).filter(|m| m.1 == turn)) {
                 (new.x, new.y) = (feet.x.round() as i32, feet.y.round() as i32);
                 new.set_turn(t);
             }

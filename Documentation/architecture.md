@@ -190,9 +190,11 @@ in `Map.decor`'s state bits (the placed byte kept in `Loaded.hours` and put back
 goes into the cache), and the lights of such scenery are kept apart from `tile_lights` and taken
 again only when a shown state changed. The editor's `Scene.hour` (the map view's hour while its
 light is on) shows the same; `Workspace::prop_acts` doesn't count states with hours, so a window
-stays scenery. Windows hang on walls by the editor's placing alone (`build::hangs_on_wall`,
+stays scenery. Windows, torches and shop signs hang on walls by the editor's placing alone (`build::hangs_on_wall`,
 `Workspace::wall_mount`, `build::mount_on`): their feet on the piece's foot (facing south) or 6 px
-west of its east face (turned east), the hitbox 40 × 12 so it is ordered as a box either way. The runtime indexes decorations by chunk (`DecorIndex`), draws the
+west of its east face (turned east), the hitbox 40 × 12 (a window; 32 × 12 a torch or a sign) so it is ordered as a box either way.
+Without a wall piece there, `Workspace::house_mount` puts them on a house's south or east face the same way, at the
+clicked place along it (a building with walls that isn't round; placed things through `Workspace::entity_place`). The runtime indexes decorations by chunk (`DecorIndex`), draws the
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of

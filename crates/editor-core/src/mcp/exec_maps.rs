@@ -599,6 +599,12 @@ impl Workspace {
             return Err(format!("\"{}\" is not a {} definition.{}", p.def, p.kind.to_lowercase(), suggestions(&p.def, ids.iter().map(String::as_str))));
         }
         let ts = self.ts();
+        let facing = p.facing.as_deref().map(parse_facing).transpose()?;
+        // (A prop that hangs on walls, a wall torch, goes onto the wall at its tile, turned to its face.)
+        let mount = match self.entity_place(kind, &p.def, gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), false, if facing == Some(Facing::Right) { 3 } else { 0 }) {
+            (feet, Some(f)) => Some((feet, f)),
+            _ => None,
+        };
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         if !doc.map.in_bounds(p.x, p.y) {
             return Err(format!("{},{} is outside the map ({}x{})", p.x, p.y, doc.map.width, doc.map.height));
@@ -608,13 +614,16 @@ impl Workspace {
         // Like the editor: a prop an even number of tiles wide stands on a tile edge, covering
         // tiles x and x + 1; everything else on the centre of tile x.
         let wide = self.def_tiles_wide(kind, &p.def);
-        let spot = rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts);
+        let spot = match mount {
+            Some((feet, _)) => feet,
+            None => rustpg_engine::grid::snap_feet(gfx::math::vec2((p.x as f32 + 0.5) * ts, (p.y as f32 + 0.5) * ts), wide, ts),
+        };
         let mut e = EntityInstance::new(uid, kind, &p.def, spot.x, spot.y);
         if let Some(n) = &p.name {
             e.name = n.clone();
         }
-        if let Some(f) = &p.facing {
-            e.facing = parse_facing(f)?;
+        if let Some(f) = mount.map(|m| m.1).or(facing) {
+            e.facing = f;
         }
         if let Some(s) = &p.state {
             e.state = s.clone();
@@ -630,7 +639,9 @@ impl Workspace {
         doc.map.entities.push(e.clone());
         doc.record_objects(before, "mcp-entity");
         let name = doc.map.name.clone();
-        let edge = if wide.is_multiple_of(2) { format!(" ({wide} tiles wide: it stands on the edge between tiles {} and {}, so tile_x reads {})", p.x, p.x + 1, p.x + 1) } else { String::new() };
+        let edge = if let Some((_, f)) = mount {
+            format!(" (on the wall there: its {} face)", if f == Facing::Right { "east" } else { "south" })
+        } else if wide.is_multiple_of(2) { format!(" ({wide} tiles wide: it stands on the edge between tiles {} and {}, so tile_x reads {})", p.x, p.x + 1, p.x + 1) } else { String::new() };
         let mut msg = format!("Placed {} \"{}\" on \"{name}\" at {},{}{edge} with uid {uid}.\n{}", p.kind.to_lowercase(), p.def, p.x, p.y, json(&patch::entity_json(&e, ts)));
         for w in warnings {
             msg += &format!("\nWarning: {w}");

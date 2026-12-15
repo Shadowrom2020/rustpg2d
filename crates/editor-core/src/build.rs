@@ -604,7 +604,9 @@ impl Workspace {
     /// is on its tile or on the floor tile south of it, a north-to-south piece when it is on its
     /// tile or on the floor tile east of it. A piece on the clicked tile goes before one beside
     /// it; where both ways are (a room's corner) `turn` decides: facing east (3) the
-    /// north-to-south one, else the other; then the nearest. `None`: no wall piece there.
+    /// north-to-south one, else the other; then the nearest. Without a wall piece there, a
+    /// house's south or east wall ([`Self::house_mount`]; the index is then the house's). `None`:
+    /// no wall there.
     pub fn wall_mount(&self, prop: &PropDef, world: Vec2, turn: u8) -> Option<(Vec2, u8, usize)> {
         let doc = self.doc.as_ref()?;
         let db = &self.project.db;
@@ -636,6 +638,56 @@ impl Workspace {
                 let rank = (!own, north_south != want_ns, world.distance(vec2(r.x + r.w / 2.0, r.y + r.h / 2.0)));
                 if best.as_ref().is_none_or(|b| rank.partial_cmp(&b.0) == Some(std::cmp::Ordering::Less)) {
                     let (feet, t) = mount_on(prop, r, north_south);
+                    best = Some((rank, feet, t, i));
+                }
+            }
+        }
+        best.map(|(_, feet, t, i)| (feet, t, i)).or_else(|| self.house_mount(prop, world, turn))
+    }
+
+    /// [`Self::wall_mount`] on a house (a building with straight walls: `is_house`, not round)
+    /// when no wall piece is there: the house's south face when `world` is on the row of tiles
+    /// inside its south wall or on the row in front of it, its east face likewise (the two faces
+    /// the view shows). Along the wall it goes to the clicked place on the prop's grid (*Snap to*,
+    /// else a tile), its hitbox kept within the wall's length; a face where another house is
+    /// joined on (in front of it) holds nothing. A clicked place inside the house goes before one
+    /// in front; at a corner `turn` decides (facing east, 3: the east face); then the nearest.
+    /// The index is the house's in the map's scenery.
+    pub fn house_mount(&self, prop: &PropDef, world: Vec2, turn: u8) -> Option<(Vec2, u8, usize)> {
+        let doc = self.doc.as_ref()?;
+        let db = &self.project.db;
+        let ts = self.ts();
+        let [w, d] = prop.hitbox;
+        let grid = if prop.snap > 0 { prop.snap as f32 } else { ts };
+        let houses: Vec<(usize, Rect)> = doc
+            .map
+            .decor
+            .iter()
+            .enumerate()
+            .filter_map(|(i, dd)| {
+                let p = doc.map.decor_defs.get(dd.def as usize).and_then(|id| db.prop(id))?;
+                p.building.as_ref().is_some_and(|b| b.walls && !b.round).then(|| (i, decor_rect(p, dd)))
+            })
+            .collect();
+        // (Its rank: not inside the house, not the way `turn` asks, how far from the face.)
+        type Rank = (bool, bool, f32);
+        let mut best: Option<(Rank, Vec2, u8, usize)> = None;
+        for &(i, r) in &houses {
+            for north_south in [false, true] {
+                // The face's line, and the clicked place across it and along it.
+                let (face, across, along, lo, len) = if north_south { (r.x + r.w, world.x, world.y, r.y, r.h) } else { (r.y + r.h, world.y, world.x, r.x, r.w) };
+                if len < w || across < face - ts || across >= face + ts || along < lo || along >= lo + len {
+                    continue;
+                }
+                let mid = ((along / grid).floor() * grid + grid / 2.0).clamp(lo + w / 2.0, lo + len - w / 2.0);
+                // (Just in front of the face: a house joined on there hides it.)
+                let front = if north_south { vec2(face + 1.0, mid) } else { vec2(mid, face + 1.0) };
+                if houses.iter().any(|&(k, o)| k != i && o.contains(front)) {
+                    continue;
+                }
+                let rank = (across >= face, north_south != (turn == 3), (across - face).abs());
+                if best.as_ref().is_none_or(|b| rank.partial_cmp(&b.0) == Some(std::cmp::Ordering::Less)) {
+                    let (feet, t) = if north_south { (vec2(face - d / 2.0, mid + w / 2.0), 3) } else { (vec2(mid, face), 0) };
                     best = Some((rank, feet, t, i));
                 }
             }
@@ -1957,6 +2009,103 @@ mod tests {
         let e = ws.place_scenery("window", at(3.5, 2.5), None, false, 0).unwrap();
         let e = ws.turn_scenery(e).unwrap();
         assert_eq!((e.x, e.y, e.turn()), (112, 64, 3));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A prop that hangs on walls (a sign, a torch) goes onto a house's south or east wall where
+    /// it is clicked along it, turned to the face; a wall piece there goes first; a round house,
+    /// a roof alone and a wall hidden by a house joined on hold nothing. Scenery, placed things
+    /// (the Place tool, `map.place`) and the agents' `place_entity` all go there.
+    #[test]
+    fn wall_hung_props_go_onto_a_houses_south_and_east_walls() {
+        let dir = std::env::temp_dir().join(format!("rustpg-build-house-mount-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let house = PropDef { hitbox: [160.0, 128.0], building: Some(BuildingShape::default()), ..PropDef::fresh("cottage") };
+        let tower = PropDef { hitbox: [96.0, 96.0], building: Some(BuildingShape { round: true, ..Default::default() }), ..PropDef::fresh("tower") };
+        let roof = PropDef { hitbox: [96.0, 96.0], building: Some(BuildingShape { walls: false, ..Default::default() }), ..PropDef::fresh("roof") };
+        let wall = PropDef { block: 48.0, hitbox: [32.0, 8.0], snap: 32, ..PropDef::fresh("wall") };
+        let sign = PropDef { solid: false, hitbox: [32.0, 12.0], snap: 32, model: "sign_3d".into(), ..PropDef::fresh("sign") };
+        let banner = PropDef { solid: false, hitbox: [48.0, 12.0], snap: 32, model: "banner_3d".into(), ..PropDef::fresh("banner") };
+        // (A torch acts: it is a placed thing, not scenery.)
+        let torch = PropDef { solid: false, interactive: true, hitbox: [32.0, 12.0], snap: 32, model: "torch_3d".into(), ..PropDef::fresh("torch") };
+        assert!(is_house(&house) && hangs_on_wall(&sign) && hangs_on_wall(&banner) && hangs_on_wall(&torch));
+        ws.project.db.props.extend([house, tower, roof, wall, sign, banner, torch]);
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        let map = ws.project.config.start_map.clone();
+        ws.open_map(&map);
+        // The cottage on tiles 2 to 6 across and 2 to 5 down: its south wall on y 192, its east
+        // wall on x 224. The tower and the roof alone further south.
+        let put = |ws: &mut Workspace, id: &str, x: i32, y: i32| {
+            let doc = ws.doc.as_mut().unwrap();
+            let def = doc.map.decor_slot(id);
+            doc.map.decor.push(Decor { def, x, y, flip: false, state: 0, layer: DecorLayer::Sorted });
+            doc.map.decor.len() - 1
+        };
+        let cottage = put(&mut ws, "cottage", 144, 192);
+        put(&mut ws, "tower", 112, 416);
+        put(&mut ws, "roof", 272, 416);
+        let at = |x: f32, y: f32| vec2(x * 32.0, y * 32.0);
+        let spot = |ws: &Workspace, id: &str, x: f32, y: f32, turn: u8| {
+            let p = ws.project.db.prop(id).unwrap().clone();
+            ws.wall_mount(&p, at(x, y), turn).map(|(f, t, i)| (f.x, f.y, t, i))
+        };
+        // The south wall: from the tile in front of it or the row inside it, where clicked along
+        // it (the tile's middle), its back on the wall (feet on the wall's line), facing south.
+        assert_eq!(spot(&ws, "sign", 4.5, 6.5, 0), Some((144.0, 192.0, 0, cottage)));
+        assert_eq!(spot(&ws, "sign", 3.2, 5.5, 3), Some((112.0, 192.0, 0, cottage)));
+        // The whole of a wider one stays on the wall: at its west end it moves in.
+        assert_eq!(spot(&ws, "banner", 2.1, 6.5, 0), Some((88.0, 192.0, 0, cottage)));
+        // The east wall: turned to face east, its back on the wall (feet 6 px west of it), where
+        // clicked along it.
+        assert_eq!(spot(&ws, "sign", 7.5, 3.5, 0), Some((218.0, 128.0, 3, cottage)));
+        assert_eq!(spot(&ws, "sign", 6.5, 4.2, 0), Some((218.0, 160.0, 3, cottage)));
+        // The corner's tile has both: the turn picks.
+        assert_eq!(spot(&ws, "sign", 6.5, 5.5, 0), Some((208.0, 192.0, 0, cottage)));
+        assert_eq!(spot(&ws, "sign", 6.5, 5.5, 3), Some((218.0, 192.0, 3, cottage)));
+        // Not the north or west wall, not beyond the corner, not away from the house.
+        for (x, y) in [(4.5, 1.5), (1.5, 4.5), (7.5, 6.5), (4.5, 8.5), (4.5, 3.5)] {
+            assert_eq!(spot(&ws, "sign", x, y, 0), None, "{x}, {y}");
+        }
+        // Not on a round tower nor on a roof alone.
+        for (x, y) in [(3.5, 13.5), (3.5, 12.5), (5.5, 11.5), (8.5, 13.5), (9.5, 12.5), (10.5, 11.5)] {
+            assert_eq!(spot(&ws, "sign", x, y, 0), None, "{x}, {y}");
+        }
+        // Scenery put down there; one step, taken away by undo.
+        let d = ws.place_scenery("sign", at(4.5, 6.5), None, false, 0).unwrap();
+        assert_eq!((d.x, d.y, d.turn()), (144, 192, 0));
+        ws.history_frame(None);
+        let d = ws.place_scenery("sign", at(7.5, 3.5), None, false, 0).unwrap();
+        assert_eq!((d.x, d.y, d.turn()), (218, 128, 3));
+        ws.history_frame(None);
+        let n = ws.doc.as_ref().unwrap().map.decor.len();
+        ws.undo();
+        assert_eq!(ws.doc.as_ref().unwrap().map.decor.len(), n - 1);
+        // Turned at the corner: from the south wall to the east wall and back.
+        let c = ws.place_scenery("sign", at(6.5, 6.5), None, false, 0).unwrap();
+        assert_eq!((c.x, c.y, c.turn()), (208, 192, 0));
+        let c = ws.turn_scenery(c).unwrap();
+        assert_eq!((c.x, c.y, c.turn()), (218, 192, 3));
+        let c = ws.turn_scenery(c).unwrap();
+        assert_eq!((c.x, c.y, c.turn()), (208, 192, 0));
+        // A torch (a placed thing) on the east wall, facing east: by the Place tool and by `map.place`.
+        let uid = ws.place_entity_at(EntityKind::Prop, "torch", at(7.5, 4.5), false, 0).unwrap();
+        let e = ws.doc.as_ref().unwrap().map.entity(uid).unwrap().clone();
+        assert_eq!((e.x, e.y, e.facing), (218.0, 160.0, Facing::Right));
+        ws.run_line("map.place prop torch 4 6").unwrap();
+        let e = ws.doc.as_ref().unwrap().map.entities.last().unwrap().clone();
+        assert_eq!((e.x, e.y, e.facing), (144.0, 192.0, Facing::Down));
+        // Free (Shift): where the pointer is, as before.
+        let uid = ws.place_entity_at(EntityKind::Prop, "torch", at(7.5, 4.5), true, 0).unwrap();
+        assert_eq!(ws.doc.as_ref().unwrap().map.entity(uid).map(|e| (e.x, e.y)), Some((240.0, 144.0)));
+        // A wall piece in front of the south wall goes first.
+        put(&mut ws, "wall", 144, 224);
+        assert_eq!(spot(&ws, "sign", 4.5, 6.5, 0).map(|s| (s.0, s.1, s.2)), Some((144.0, 224.0, 0)));
+        // A house joined on at the east wall hides it: nothing goes there.
+        put(&mut ws, "cottage", 304, 192);
+        assert_eq!(spot(&ws, "sign", 6.5, 3.5, 0), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

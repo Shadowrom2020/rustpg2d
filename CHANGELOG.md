@@ -1113,6 +1113,15 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 ### The editor
 
 #### Editor
+- **Torches and signs hang on houses:** a prop that hangs on walls (the *Wall Torch*, the shop signs, the windows put on
+  walls) goes onto a house's south or east wall (the two the view shows) with one click of the **Place** tool on the
+  tile in front of the wall or on the house's row just inside it: its back on the wall, turned to come out of it (an
+  east wall turns it to face east), at the clicked tile along the wall and always within the wall's length. Before,
+  only wall pieces took them, and a sign on an east wall stayed a gap away from it. A wall piece under the click goes
+  first, at a house's corner **R** picks the wall; round towers, a roof alone and a wall hidden by a house joined on
+  take nothing, nor do a house's west and north walls. Placed things that hang on walls (a torch that can be put
+  out) are put on the wall too, facing it, as are the agents' `place_objects` and `place_entity` and the command
+  `map.place` (`Workspace::house_mount`, `Workspace::entity_place`). Editor only, no file format change.
 - **Thin walls in the editor as in the game:** with *Blocked tiles* on, a thin wall or fence along a tile's side is a
   thick orange line on that side, and its tile counts as walked; the agents' `get_map` no longer marks such a tile `#`
   and lists the cut edges after the collision grid (`cut edges …: row 5: S 2-6; E 4`); the schedule check walks round
@@ -1424,8 +1433,11 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat painted
   slabs standing on the ground along the wall. They are models of a wall plate, an arm out of the wall, hangers and
   a board with the emblem on both faces, at a right angle to the wall and above a figure's head
-  (`scripts/art/props/hanging_signs.py`; the starter library has the same models and pictures). A sign placed
-  on the tile in front of a south wall hangs on it; an east or west wall still needs its place set by hand.
+  (`scripts/art/props/hanging_signs.py`; the starter library has the same models and pictures). They hang on walls
+  as the wall torch does (hitbox 32 x 12, *Snap to* 32, the plate's back on the hitbox's front edge): one click in
+  front of a house's south or east wall, or of a wall piece, hangs a sign on it, turned to come out of it (below,
+  *The editor*). The village's four signs, the harbour's and those of the structures `tavern_front`, `bakery_front`
+  and `smithy_stone` hang where they did (their places moved by the new hitbox, uids kept).
 
 #### Weak spots, third round
 - **A visitor looks as at home:** a figure's colours made ready on the loading thread (`Models::texture_jobs`) left

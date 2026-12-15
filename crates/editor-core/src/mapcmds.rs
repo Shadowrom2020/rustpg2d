@@ -220,8 +220,7 @@ pub(crate) fn place(ws: &mut Workspace, a: &[String]) -> Out {
         }
         _ => {
             let ek = entity_kind(kind).ok_or_else(|| format!("a {} isn't placed on a map (scatter: map.scatter)", kind.name()))?;
-            let feet = ws.snap_feet(ek, &id, world, false);
-            let uid = ws.place_entity(ek, &id, feet)?;
+            let uid = ws.place_entity_at(ek, &id, world, false, 0)?;
             select(ws, Some(Selection::Entity(uid)));
             Ok(format!("{} (e{uid})", ws.status.0))
         }

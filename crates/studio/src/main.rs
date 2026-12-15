@@ -191,6 +191,7 @@ impl Studio {
     fn new(cc: &eframe::CreationContext<'_>, project_dir: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
+        thumbs::set_window(&cc.egui_ctx);
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
         if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = rs.adapter.get_info();
@@ -201,7 +202,7 @@ impl Studio {
         let mut watch = rustpg_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
         watch.step("editor", "project_open", &format!("maps={} models={} items={}", shell.ws.maps.len(), shell.ws.project.db.models.len(), shell.ws.project.db.items.len()));
-        rustpg_engine::perf::memory("project_open");
+        shell.ws.perf_memory("project_open");
         shell.ws.looking_at = "the overview".into();
         shell.started();
         let script = Script::from_env();
@@ -1019,6 +1020,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
         Some(project) => match Workspace::open_path(project.clone(), gpu) {
             Ok(ws) => {
                 rustpg_engine::perf::step("editor", "project_open", rustpg_engine::perf::since_start_ms(), "headless");
+                ws.perf_memory("project_open");
                 ws
             }
             Err(e) => {

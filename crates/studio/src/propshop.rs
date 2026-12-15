@@ -70,7 +70,7 @@ impl Handle {
 pub struct PropStage {
     screen: Option<gfx::Screen>,
     input: Input,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
     light_pass: Option<LightPass>,
     /// The state shown (0 = the first) and the way the prop is turned.
     pub state: usize,
@@ -834,8 +834,8 @@ impl PropStage {
         (self.rect, self.look, self.ppp) = (rect, Some(look), ppp);
         ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(32, 34, 40));
         self.draw(ui.ctx(), ws, rs, &def, id, look, size);
-        if let Some((tex, _)) = self.texture {
-            ui.painter().image(tex, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        if let Some((tex, _)) = &self.texture {
+            ui.painter().image(tex.id, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         }
         let painter = ui.painter_at(rect);
         let on_window = |w: Vec2| {
@@ -1078,13 +1078,13 @@ impl PropStage {
         // egui shows the picture; a new size is a new texture.
         if let Some(screen) = &self.screen {
             let view = screen.texture().view();
-            match self.texture {
-                Some((_, was)) if was == size => {}
-                Some((tex, _)) => {
-                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, tex);
-                    self.texture = Some((tex, size));
+            match &mut self.texture {
+                Some((_, was)) if *was == size => {}
+                Some((tex, was)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, tex.id);
+                    *was = size;
                 }
-                None => self.texture = Some((rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear), size)),
+                None => self.texture = Some((crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear), size)),
             }
         }
     }

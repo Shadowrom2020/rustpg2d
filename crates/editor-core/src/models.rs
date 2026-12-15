@@ -323,7 +323,7 @@ impl Workspace {
         self.save_defs();
         self.reload_assets();
         let Some(rig) = rig else { return Ok(format!("{id} has no rig template now")) };
-        let view = self.assets.models.rig_view(id).ok_or_else(|| self.assets.models.errors.iter().find(|e| e.contains(&format!("model {id}:"))).cloned().unwrap_or_else(|| format!("{id} didn't load")))?;
+        let view = self.assets.models.rig_view(id).ok_or_else(|| self.assets.models.error_of(id).unwrap_or_else(|| format!("{id} didn't load")))?;
         let h = (view.hi.y - view.lo.y).max(1e-5);
         let list: Vec<String> = view.joints.iter().map(|(n, p, _)| {
             let q = (*p - view.lo) / h;

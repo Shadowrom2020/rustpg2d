@@ -239,8 +239,16 @@ short plan (CLAUDE.md, *Content first*).
     where it took 561 to 654 ms (its buildings and ground pictures are made during the fade; the forest 224 to 231
     against 193 to 242 ms). *An idea it leaves:* most of those 700 ms are the ground atlas; a map's atlas kept on disk
     or built smaller (item 4) would shorten every map change.
-  - [ ] *3 The editor's memory* (`feature/editor-lazy-models`): a model loaded when it is first shown (5 GB with the
-    example open, every one of 1,666 models loaded at once); what a closed project leaves behind in the process.
+  - [x] *3 The editor's memory* (`feature/editor-memory`, 2026-12-15; planned in `target/editor-memory-study/plan.md`):
+    the editor loads a model when it is first shown (a map tab asks for what its map shows before drawing, cards ask
+    beside the window, a workshop loads its one; `RUSTPG_MODELS=all` is the old way for one release), the problems
+    check reads clip names from the files' headers instead of loading every model, *Check every 3D model*
+    (`check.models`, agents' `problems {models: true}`) loads each once and keeps nothing, and a closed project gives
+    back its pictures, the scene's caches and its memory. The example, debug, RSS: open 5,055 to 793 MB (in 0.7 s, was
+    2.4 s), with the village's map tab 5,215 to 1,414 MB, with the Play tab 5,708 to 1,803 MB, after closing 6,052 to
+    669 MB; the Problems list and the kept pictures are the same. *Open (Known gaps):* models are let go only when the
+    project closes, not with a tab; a switch holds the old and new sheets together for a moment (about 0.9 GB); some
+    clip warnings show only once a model is loaded; the dialog preview may show a stale picture after its look changes.
   - [ ] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
     then the level loaded chosen from the window and the view, with the player's option.
     *Studied on 2026-12-15* (`target/texture-detail-study/plan.md`; from the view's maths and every model, sheet and
@@ -260,6 +268,19 @@ short plan (CLAUDE.md, *Content first*).
   - [ ] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
     and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
     else a measured session shows on the main thread.
+    *Studied on 2026-12-15* (`target/big-map-study/plan.md`; from the code, nothing run or measured): a map change
+    is a chain of one step a frame (map read, the atlas thread, adopt, the water field, the models asked, pictures,
+    uploads), though neither the water nor the models wait for the atlas's picture: `arrival_ready` is a sum that could
+    be nearer the longest of them. The atlas build reads about 30 pictures again, copies 100 MB on one thread, and
+    `Image::mip_chain` first clones those 100 MB. The "overlays" are no map-wide build; their 66 to 76 ms are likely
+    pose pictures of decorations drawn above everything, made in the first frame (to be confirmed by one `[perf]`
+    line). The minimap's picture is a 4096 px target drawn in bands on the card (64 MB on the Wilds), its inputs made
+    on the main thread. A ground stroke makes the water field again because its key hashes every chunk; a mend needs
+    the flow of a whole water body, the hard part. Order: sub-spans to measure; the arrival's order; `mip_chain` without
+    the clone and in parallel; the first frame's pictures made in the black; the minimap's inputs on a thread; the
+    water's key by revision counters; the mirror's pipelines warmed (the 434 ms frames); the ground mend last.
+    **For the user to decide (not built until then):** the minimap drawn round the hero first (a tree may show half
+    drawn at a band's edge for a few frames); a ground atlas kept on disk in a cache folder of the game's own.
   - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
   - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones

@@ -54,7 +54,7 @@ impl Workspace {
         let Some(def) = db.model(id) else { return Checked { error: Some(format!("there is no model \"{id}\"")), ..Default::default() } };
         let models = &self.assets.models;
         let (Some(lines), Some(info)) = (models.check(db, id), models.info(id)) else {
-            let why = models.errors.iter().find(|e| e.starts_with(&format!("model {id}:"))).cloned().unwrap_or_else(|| format!("{} isn't loaded", def.file));
+            let why = models.error_of(id).unwrap_or_else(|| format!("{} isn't loaded", def.file));
             return Checked { error: Some(why), ..Default::default() };
         };
         let piece = def.part.is_some();
@@ -70,10 +70,32 @@ impl Workspace {
         Checked { error: None, lines, clips: info.clips, rigged: info.rigged, piece, missing }
     }
 
+    /// Every 3D model and item model of the project read from its files once, side by side, and
+    /// let go of at once (`Models::check_all`; one loaded already is taken as it is): what doesn't
+    /// load, a line each, or that all do. The editor loads a model when it is first shown, so a
+    /// broken one is otherwise found where it shows.
+    pub fn check_models(&mut self) -> String {
+        let root = self.project.root.clone();
+        let read = |rel: &str| rustpg_engine::sys::read(&root.join(rel));
+        let stamp = |rel: &str| rustpg_engine::render::shared::stamp(&root.join(rel));
+        let failed = rustpg_engine::render::model::Models::check_all(&self.project.db, &read, &stamp, rustpg_engine::render::loading::threads_now());
+        // (What was read and let go of goes back to the system.)
+        rustpg_engine::sys::give_back_memory();
+        let n = self.project.db.models.len();
+        let said = if failed.is_empty() { format!("All {} and the items' models load", crate::words::count_of(n, "3D model")) } else { format!("{} of {} and the items' models don't load:\n{}", failed.len(), crate::words::count_of(n, "3D model"), failed.join("\n")) };
+        self.set_status(said.lines().next().unwrap_or_default().to_string());
+        said
+    }
+
     /// The models a model without a skeleton can take one from: the rig templates (`rig_…`),
     /// then the figures players can be. Id and name.
     pub fn rig_templates(&self) -> Vec<(String, String)> {
         let db = &self.project.db;
+        // (Whether each has a skeleton is known from it loaded: those not loaded yet side by side.)
+        let candidates: Vec<rustpg_engine::render::model::Need> = db.models.iter().filter(|m| m.part.is_none() && m.rig.is_none() && (m.id.starts_with("rig_") || m.playable)).map(|m| rustpg_engine::render::model::Need::Model(m.id.clone())).collect();
+        if !self.assets.models.all_loaded(&candidates) {
+            self.assets.models.need(&candidates);
+        }
         let usable = |m: &&ModelDef| m.part.is_none() && m.rig.is_none() && self.assets.models.info(&m.id).is_none_or(|i| i.rigged);
         let named = |m: &ModelDef| (m.id.clone(), if m.name.is_empty() { m.id.clone() } else { m.name.clone() });
         let mut out: Vec<(String, String)> = db.models.iter().filter(|m| m.id.starts_with("rig_")).filter(usable).map(named).collect();
@@ -215,6 +237,12 @@ impl Workspace {
     /// clips changed and taken back): what changed is taken without reading files.
     pub(crate) fn sync_models(&mut self) {
         for d in &self.project.db.models {
+            // (One not loaded yet only learns its definition: it loads with it when it is shown.
+            // Asking it here would load every model of the project.)
+            if !self.assets.models.is_loaded(&d.id) {
+                self.assets.models.set_def(d);
+                continue;
+            }
             let Some(was) = self.assets.models.def(&d.id).cloned() else { continue };
             self.assets.models.set_def(d);
             if self.assets.models.def(&d.id) != Some(&was) {
@@ -404,6 +432,40 @@ mod tests {
         few.reindex();
         let project = &ws.project;
         ws.assets.models = rustpg_engine::render::model::Models::load(&few, &|rel| std::fs::read(project.path(rel)));
+    }
+
+    /// Models loaded when first shown (the editor's): the project check, an undo and the sizes of
+    /// the other models load none of them; a model that doesn't load says why when it is looked
+    /// at, and the check of every model finds it without keeping any.
+    #[test]
+    fn models_loaded_when_shown_are_checked_without_loading_them() {
+        let (mut ws, dir) = scratch("ondemand", &[]);
+        let troll = ws.project.db.model("troll").unwrap().file.clone();
+        std::fs::write(dir.join(&troll), b"not a model").unwrap();
+        let root = dir.clone();
+        let read: rustpg_engine::render::model::Reader = std::sync::Arc::new(move |rel: &str| std::fs::read(root.join(rel)));
+        ws.assets.models = rustpg_engine::render::model::Models::on_demand(&ws.project.db, read, std::sync::Arc::new(|_| None));
+        // A clip mapped that the hero's files don't have: warned about from the files themselves.
+        let hero = ws.project.db.models.iter().position(|m| m.id == "hero").unwrap();
+        ws.project.db.models[hero].clips[0].clip = "No_such_clip".into();
+        ws.refresh_problems();
+        let anim = ws.project.db.models[hero].clips[0].anim.clone();
+        assert!(ws.problems.list.iter().any(|p| p.text == format!("its animation {anim} plays the clip No_such_clip, which none of its files has")), "{:?}", ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>());
+        assert_eq!(ws.problems.list.iter().filter(|p| p.text.contains("which none of its files has")).count(), 1, "the example's other models have their clips");
+        ws.sync_models();
+        assert!(ws.assets.models.loaded_needs().is_empty(), "nothing loaded for the check or the undo");
+        // Shown: the same warning from the loaded model's own clips.
+        assert!(ws.assets.models.has("hero"));
+        ws.refresh_problems();
+        assert_eq!(ws.problems.list.iter().filter(|p| p.text.contains("which none of its files has")).count(), 1);
+        // One that doesn't load: why, when it is looked at; the check of all of them finds it.
+        let c = ws.model_checked("troll");
+        assert!(c.error.as_deref().is_some_and(|e| e.starts_with("model troll:")), "{c:?}");
+        let said = ws.check_models();
+        // (The ogre is drawn from the troll's file.)
+        assert!(said.lines().any(|l| l.starts_with("model troll:")) && !said.contains("model hero:") && said.contains("don't load"), "{said}");
+        assert_eq!(ws.assets.models.loaded_needs(), [rustpg_engine::render::model::Need::Model("hero".into())], "the check keeps none of them");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

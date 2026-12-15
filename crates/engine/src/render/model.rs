@@ -850,6 +850,10 @@ enum Made {
     Building(std::sync::Arc<Core>, Option<Levels>),
 }
 
+/// The definitions of the models loading on demand, shared with the loading threads: a load takes
+/// the list as it is when it begins, an edit puts a new one in.
+type Defs = std::sync::Arc<std::sync::Mutex<std::sync::Arc<Vec<ModelDef>>>>;
+
 /// Reads a project file (a path relative to the project) on any thread.
 pub type Reader = std::sync::Arc<dyn Fn(&str) -> std::io::Result<Vec<u8>> + Send + Sync>;
 /// A project file's [`super::shared::Stamp`] (None: never shared).
@@ -892,6 +896,12 @@ pub struct Models {
     /// Loading the rest beside the frame was stopped (the models held more than the budget:
     /// [`Models::take_arrived`], [`Models::let_go`]).
     rest_stopped: std::cell::Cell<bool>,
+    /// The rest of the project's models are loaded beside the frame ([`Models::lazy`], the game);
+    /// false: only what is asked for ([`Models::on_demand`], the editor).
+    loads_the_rest: bool,
+    /// The definitions models loading on demand are read with, which an edited definition of one
+    /// not loaded yet changes ([`Models::set_def`]); by id, its place among them.
+    defs: Option<(Defs, HashMap<String, usize>)>,
     /// [`LET_GO_ABOVE_MB`] unless set ([`Models::set_let_go_above`]).
     let_go_above: Option<f64>,
     /// The models' pictures that nothing reads again once their texture is made are let go of
@@ -967,12 +977,22 @@ impl Models {
     /// thread). The building props' models are built only when asked for (a map that shows them,
     /// [`Models::need`] / [`Models::need_beside`]), never beside the frame for nothing ([`BuildingKit`]).
     pub fn lazy(db: &Database, read: Reader, stamp: Stamper, first: &[Need]) -> Models {
-        Models::lazy_with(db, read, stamp, first, !super::shared::enabled())
+        Models::lazy_with(db, read, stamp, first, !super::shared::enabled(), true)
     }
 
-    /// [`Models::lazy`], letting go of the pictures nothing reads again when `lets_go_of_pictures`.
-    fn lazy_with(db: &Database, read: Reader, stamp: Stamper, first: &[Need], lets_go_of_pictures: bool) -> Models {
-        let mut m = Models { lets_go_of_pictures, ..Models::default() };
+    /// The models of `db` loaded when they are asked for (the editor): the mannequin at once, any
+    /// other model or item model when a question about it is asked ([`Models::get`], on the
+    /// asking thread), what a map or a picture names side by side ([`Models::need`]) or beside the
+    /// frame ([`Models::need_beside`]); nothing is loaded for nothing. Their pictures are kept (the
+    /// editor reads them).
+    pub fn on_demand(db: &Database, read: Reader, stamp: Stamper) -> Models {
+        Models::lazy_with(db, read, stamp, &[], false, false)
+    }
+
+    /// [`Models::lazy`], letting go of the pictures nothing reads again when `lets_go_of_pictures`,
+    /// the rest loaded beside the frame when `the_rest`.
+    fn lazy_with(db: &Database, read: Reader, stamp: Stamper, first: &[Need], lets_go_of_pictures: bool, the_rest: bool) -> Models {
+        let mut m = Models { lets_go_of_pictures, loads_the_rest: the_rest, ..Models::default() };
         let mut watch = crate::perf::Watch::start();
         m.add_mannequin(db);
         for d in &db.models {
@@ -993,17 +1013,26 @@ impl Models {
                 m.items.entry(f.clone()).or_default();
             }
         }
-        let defs = std::sync::Arc::new(db.models.clone());
+        let defs: Defs = std::sync::Arc::new(std::sync::Mutex::new(std::sync::Arc::new(db.models.clone())));
+        m.defs = Some((defs.clone(), db.models.iter().enumerate().map(|(k, d)| (d.id.clone(), k)).collect()));
         let (r, s) = (read.clone(), stamp.clone());
         let work: super::loading::Work<Need, (Made, f64)> = std::sync::Arc::new(move |n: &Need| match n {
             Need::Model(id) if buildings.builds(id) => buildings.build(id),
-            n => make(n, &defs, &*r, &*s),
+            n => {
+                // (The definitions as they are now: one edited before it loads loads as edited. Not
+                // locked while it loads: an edit doesn't wait for it.)
+                let now = lock(&defs).clone();
+                make(n, &now, &*r, &*s)
+            }
         });
         let loader = super::loading::Loader::new(work);
-        // (The rest in the definitions' order, after what is needed first.)
-        loader.queue(db.models.iter().map(|d| Need::Model(d.id.clone())).filter(|n| !first.contains(n)).chain(files.into_iter().filter(|n| !first.contains(n))));
+        if the_rest {
+            // (The rest in the definitions' order, after what is needed first.)
+            loader.queue(db.models.iter().map(|d| Need::Model(d.id.clone())).filter(|n| !first.contains(n)).chain(files.into_iter().filter(|n| !first.contains(n))));
+        }
         m.loader = Some(loader);
-        let mut times = m.need_timed(first);
+        // (Loading on demand without a first map: nothing to wait for.)
+        let mut times = if first.is_empty() && !the_rest { Vec::new() } else { m.need_timed(first) };
         if crate::perf::on() {
             watch.step("load", "models", &format!("n={} loaded={} first={} later={}", db.models.len(), m.loaded_count(), first.len(), m.loading()));
             say_slowest(&mut times);
@@ -1208,6 +1237,44 @@ impl Models {
         self.later.borrow().clone()
     }
 
+    /// Why model `id` didn't load (as said when it was loaded, at once or later on demand); None
+    /// when it loaded or wasn't asked for yet.
+    pub fn error_of(&self, id: &str) -> Option<String> {
+        let head = format!("model {id}:");
+        self.errors.iter().find(|e| e.starts_with(&head)).cloned().or_else(|| self.later.borrow().iter().find(|e| e.starts_with(&head)).cloned())
+    }
+
+    /// What is loaded now of the project's models and item models (not the mannequin, not the
+    /// buildings, which are built from the definitions): what a set loaded again for the same
+    /// project asks for first ([`Models::need`]), to keep what was shown.
+    pub fn loaded_needs(&self) -> Vec<Need> {
+        let mut out: Vec<Need> = self.loaded.iter().filter(|(id, s)| id.as_str() != MANNEQUIN && crate::building::prop_of(id).is_none() && s.get().is_some_and(Option::is_some)).map(|(id, _)| Need::Model(id.clone())).collect();
+        out.extend(self.items.iter().filter(|(_, s)| s.get().is_some_and(Option::is_some)).map(|(f, _)| Need::Item(f.clone())));
+        out.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
+        out
+    }
+
+    /// Every model and item model of `db` read from its files once, `threads` side by side, and let
+    /// go of at once (at most `threads` held at a time; one this process holds already is taken
+    /// as it is: [`super::shared`]): what didn't load, said as loading says it (`model ID: …`,
+    /// `item model ID (FILE): …`). The editor's check of every model, which it doesn't load to
+    /// show.
+    pub fn check_all(db: &Database, read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync), stamp: &(dyn Fn(&str) -> Option<super::shared::Stamp> + Sync), threads: usize) -> Vec<String> {
+        let mut needs: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
+        needs.extend(item_files(db));
+        // (What was made is dropped in the thread that made it: only the error comes back.)
+        let failed = super::loading::run_side_by_side(&needs, threads.max(1), &|n| make(n, &db.models, read, stamp).err());
+        let mut out = Vec::new();
+        for (n, e) in needs.iter().zip(failed) {
+            let Some(e) = e else { continue };
+            match n {
+                Need::Model(id) => out.push(format!("model {id}: {e}")),
+                Need::Item(file) => out.extend(db.items.iter().filter(|it| it.model.as_ref().is_some_and(|m| &m.file == file)).map(|it| format!("item model {} ({file}): {e}", it.id))),
+            }
+        }
+        out
+    }
+
     /// The built-in mannequin (characters without a model are drawn as it), unless the project
     /// has its own.
     fn add_mannequin(&mut self, db: &Database) {
@@ -1285,7 +1352,24 @@ impl Models {
 
     fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
         match r {
-            Ok((Made::Model(core), _)) => Some(Loaded::with_picture(core, self.lets_go_of_pictures)),
+            Ok((Made::Model(core), _)) => {
+                let mut l = Loaded::with_picture(core, self.lets_go_of_pictures);
+                // A definition edited while it was being read ([`Models::set_def`]): taken as an
+                // edit of a loaded one is, or read again when its files changed.
+                if let Some(now) = self.def_now(id).filter(|d| l.def != effective(d, l.fitted.as_deref())) {
+                    match redefine(&mut l, &now) {
+                        Ok(pieces) => self.cache.borrow_mut().forget(|k| pieces.unwrap_or(false) || k.model == id),
+                        Err(()) => {
+                            // (Read again with the definition as it is now: taken as it comes.)
+                            return match self.loader.as_ref()?.take(&Need::Model(id.to_string())) {
+                                Ok((Made::Model(core), _)) => Some(Loaded::with_picture(core, self.lets_go_of_pictures)),
+                                r => self.made_model(id, r),
+                            };
+                        }
+                    }
+                }
+                Some(l)
+            }
             Ok((Made::Building(core, levels), _)) => {
                 let l = Loaded::with_picture(core, self.lets_go_of_pictures);
                 *l.levels.borrow_mut() = levels;
@@ -1310,6 +1394,13 @@ impl Models {
                 None
             }
         }
+    }
+
+    /// Model `id`'s definition as models loading on demand read it now (None: loaded at once, or
+    /// not one of the project's).
+    fn def_now(&self, id: &str) -> Option<ModelDef> {
+        let (defs, at) = self.defs.as_ref()?;
+        lock(defs).get(*at.get(id)?).cloned()
     }
 
     /// Loaded model `id` (loaded now when it is the project's and hasn't arrived yet).
@@ -1359,7 +1450,7 @@ impl Models {
         // a map about to be entered asked for still comes): until the next map is entered nothing
         // would stop it, and from a small map it read every model of the project (the example's
         // 1.1 GB, once the buildings no longer filled the budget at the start).
-        if !self.rest_stopped.get() && self.held_bytes() as f64 / (1024.0 * 1024.0) > self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
+        if self.loads_the_rest && !self.rest_stopped.get() && self.held_bytes() as f64 / (1024.0 * 1024.0) > self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
             self.rest_stopped.set(true);
             loader.forget_waiting();
             let asked: Vec<Need> = self.beside.borrow().iter().filter(|n| self.slot_empty(n)).cloned().collect();
@@ -2379,38 +2470,36 @@ impl Models {
     }
 
     /// Takes an edited definition (height, clips, colour features…) without reading the files
-    /// again; its poses render anew. False when the model isn't loaded (a new file: reload).
+    /// again; its poses render anew. A model loading on demand that isn't loaded yet is read with
+    /// it when it is asked for ([`Models::on_demand`]). False when it can't be taken so: the files
+    /// changed, the model failed or is new, or models loaded at once haven't it (reload).
     pub fn set_def(&mut self, def: &ModelDef) -> bool {
-        let Some(l) = self.loaded.get_mut(&def.id).and_then(|s| s.get_mut()).and_then(Option::as_mut) else { return false };
-        if l.def == effective(def, l.fitted.as_deref()) {
-            return true;
-        }
-        let masks = |d: &ModelDef| d.features.iter().map(|f| (f.name.clone(), f.mask.clone())).filter(|(_, m)| !m.is_empty()).collect::<Vec<_>>();
-        if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || l.def.texture != def.texture || masks(&l.def) != masks(def) {
-            return false;
-        }
-        if l.def.rig != def.rig {
-            // A new fit of the same template is computed from the kept parts; anything else reads
-            // the files again.
-            let (Some(f), Some(rig)) = (&l.fitted, &def.rig) else { return false };
-            if l.def.rig.as_ref().map(|r| &r.template) != Some(&rig.template) {
-                return false;
+        // (The definitions loading reads from follow every edit: one let go of or still being
+        // read takes it too.)
+        let known = match &self.defs {
+            Some((defs, at)) => match at.get(&def.id) {
+                Some(&k) => {
+                    let mut d = lock(defs);
+                    if d.get(k) != Some(def) {
+                        std::sync::Arc::make_mut(&mut *d)[k] = def.clone();
+                    }
+                    true
+                }
+                None => false,
+            },
+            None => false,
+        };
+        let Some(slot) = self.loaded.get_mut(&def.id) else { return false };
+        let Some(l) = slot.get_mut() else { return known };
+        let Some(l) = l.as_mut() else { return false };
+        match redefine(l, def) {
+            Ok(None) => true,
+            Ok(Some(pieces)) => {
+                self.cache.borrow_mut().forget(|k| pieces || k.model == def.id);
+                true
             }
-            match f.base.fit_rig(&f.template, rig.turn, &def.nudges()) {
-                Ok(m) => l.model = m,
-                Err(_) => return false,
-            }
-            l.long = long_body(&l.model);
+            Err(()) => false,
         }
-        l.height = standing(def, &l.model);
-        (l.frame, l.ppu, l.target_y) = layout(def, l.height);
-        l.shape = shape_of(def, &l.model);
-        // A piece shows on other models' poses, and a body's own pieces are part of its poses.
-        let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
-        l.def = effective(def, l.fitted.as_deref());
-        l.textures.borrow_mut().clear();
-        self.cache.borrow_mut().forget(|k| pieces || k.model == def.id);
-        true
     }
 
     /// The picture of a pose ([`Models::picture`]: None for a live one), the pose's place in it
@@ -2501,6 +2590,41 @@ impl Models {
     pub fn def(&self, id: &str) -> Option<&ModelDef> {
         self.get(id).map(|l| &l.def)
     }
+}
+
+/// Loaded model `l` takes edited definition `def` without its files read again ([`Models::set_def`]):
+/// Ok(None) when nothing changed, Ok(Some(pieces)) when it did (`pieces`: other models' poses
+/// show it, or its own pieces changed: every pose renders anew, else only its own), Err when the
+/// files must be read again (another file, clip files, texture, masks or rig template).
+fn redefine(l: &mut Loaded, def: &ModelDef) -> Result<Option<bool>, ()> {
+    if l.def == effective(def, l.fitted.as_deref()) {
+        return Ok(None);
+    }
+    let masks = |d: &ModelDef| d.features.iter().map(|f| (f.name.clone(), f.mask.clone())).filter(|(_, m)| !m.is_empty()).collect::<Vec<_>>();
+    if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || l.def.texture != def.texture || masks(&l.def) != masks(def) {
+        return Err(());
+    }
+    if l.def.rig != def.rig {
+        // A new fit of the same template is computed from the kept parts; anything else reads
+        // the files again.
+        let (Some(f), Some(rig)) = (&l.fitted, &def.rig) else { return Err(()) };
+        if l.def.rig.as_ref().map(|r| &r.template) != Some(&rig.template) {
+            return Err(());
+        }
+        match f.base.fit_rig(&f.template, rig.turn, &def.nudges()) {
+            Ok(m) => l.model = m,
+            Err(_) => return Err(()),
+        }
+        l.long = long_body(&l.model);
+    }
+    l.height = standing(def, &l.model);
+    (l.frame, l.ppu, l.target_y) = layout(def, l.height);
+    l.shape = shape_of(def, &l.model);
+    // A piece shows on other models' poses, and a body's own pieces are part of its poses.
+    let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
+    l.def = effective(def, l.fitted.as_deref());
+    l.textures.borrow_mut().clear();
+    Ok(Some(pieces))
 }
 
 fn hash<T: Hash>(v: &T) -> u64 {
@@ -3838,6 +3962,85 @@ mod tests {
         assert_eq!(at_once.errors.iter().filter(|e| e.starts_with("model broken:")).count(), 1);
     }
 
+    /// The editor's models: only what is asked for is read (nothing beside the frame for
+    /// nothing), a failure is told by the model's id, an edited definition of a model not loaded
+    /// yet is what it loads with, and every model can be checked without keeping it.
+    #[test]
+    fn models_loaded_when_asked_read_only_that_and_follow_edits() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        for id in ["a", "broken", "c", "d"] {
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new(id, &format!("models/{id}.glb")) });
+        }
+        db.reindex();
+        let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let (r, bytes) = (reads.clone(), glb.clone());
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            r.lock().unwrap().push(p.to_string());
+            if p.contains("broken") { Ok(b"not a model".to_vec()) } else { Ok(bytes.clone()) }
+        });
+        let mut m = Models::on_demand(&db, read, std::sync::Arc::new(|_| None));
+        let read_now = || reads.lock().unwrap().clone();
+        assert!(read_now().is_empty() && m.loading() == 0, "nothing read for nothing: {:?}", read_now());
+        assert_eq!(m.loaded_count(), 1, "the mannequin only");
+        // Asked for: that one, nothing beside the frame afterwards.
+        m.need(&[Need::Model("a".into())]);
+        assert!(m.is_loaded("a") && m.loading() == 0);
+        assert_eq!(read_now(), ["models/a.glb"]);
+        // A failure: said by its id; none for one that loaded or wasn't asked for.
+        assert!(!m.has("broken"));
+        assert!(m.error_of("broken").is_some_and(|e| e.starts_with("model broken:")), "{:?}", m.later_errors());
+        assert_eq!((m.error_of("a"), m.error_of("c")), (None, None));
+        // An edit of one not loaded yet: taken, and it loads as edited.
+        let taller = ModelDef { height: 80.0, ..db.model("c").unwrap().clone() };
+        assert!(m.set_def(&taller), "taken without reading anything");
+        assert!(!read_now().contains(&"models/c.glb".to_string()));
+        assert_eq!(m.def("c").map(|d| d.height), Some(80.0));
+        // One loaded takes an edit in place, another file is read again (false: reload).
+        assert!(m.set_def(&ModelDef { height: 60.0, ..taller.clone() }));
+        assert_eq!(m.def("c").map(|d| d.height), Some(60.0));
+        assert!(!m.set_def(&ModelDef { file: "models/d.glb".into(), ..taller }));
+        assert_eq!(m.loaded_needs(), [Need::Model("a".into()), Need::Model("c".into())]);
+        // Every model checked: read once more each, the broken one told, none of them kept.
+        let held = m.loaded_count();
+        let reader = |p: &str| if p.contains("broken") { Ok(b"not a model".to_vec()) } else { Ok(glb.clone()) };
+        let failed = Models::check_all(&db, &reader, &|_| None, 2);
+        assert_eq!(failed.len(), 1);
+        assert!(failed[0].starts_with("model broken:"), "{failed:?}");
+        assert_eq!(m.loaded_count(), held);
+    }
+
+    /// A definition edited while its model is being read beside the frame: the model arrives
+    /// as edited.
+    #[test]
+    fn a_model_edited_while_it_was_read_arrives_as_edited() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        db.models.push(ModelDef { height: 40.0, ..ModelDef::new("slow", "models/slow.glb") });
+        db.reindex();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let (began_tx, began_rx) = std::sync::mpsc::channel::<()>();
+        let (go, began) = (std::sync::Mutex::new(go_rx), std::sync::Mutex::new(began_tx));
+        let read: Reader = std::sync::Arc::new(move |_: &str| {
+            // (Read with the definition as it was, held until the test has edited it.)
+            let _ = began.lock().unwrap().send(());
+            let _ = go.lock().unwrap().recv_timeout(std::time::Duration::from_secs(20));
+            Ok(glb.clone())
+        });
+        let mut m = Models::on_demand(&db, read, std::sync::Arc::new(|_| None));
+        m.need_beside(&[Need::Model("slow".into())], 1);
+        began_rx.recv_timeout(std::time::Duration::from_secs(20)).expect("a worker reads it");
+        let start = std::time::Instant::now();
+        assert!(m.set_def(&ModelDef { height: 90.0, ..db.model("slow").unwrap().clone() }));
+        go_tx.send(()).unwrap();
+        while m.loading() > 0 && start.elapsed().as_secs() < 20 {
+            std::thread::yield_now();
+        }
+        m.begin_frame();
+        assert!(m.is_loaded("slow"));
+        assert_eq!(m.def("slow").map(|d| d.height), Some(90.0), "the edit made while it was read");
+    }
+
     /// Above the budget, entering a map lets go of the models neither it nor the map before
     /// needs; the map before keeps its own, one let go of is read again when a map asks for it,
     /// and nothing more is loaded beside the frame. Below it nothing goes.
@@ -4015,7 +4218,7 @@ mod tests {
             assert!(m.still_texture("plain").is_some() && picture(&m, "plain").is_none());
 
             // Shared with an editor (its play-test): nothing goes.
-            let kept = Models::lazy_with(&db, read, std::sync::Arc::new(|_| None), &all, false);
+            let kept = Models::lazy_with(&db, read, std::sync::Arc::new(|_| None), &all, false, true);
             for id in ["plain", "one", "two", "body"] {
                 kept.still_texture(id).expect("its texture");
                 assert!(picture(&kept, id).is_some(), "{id} kept");

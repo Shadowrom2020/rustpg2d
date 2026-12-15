@@ -654,6 +654,9 @@ pub struct ProblemsParams {
     pub severity: Option<String>,
     /// Only one area: "project", "definitions", "maps", "scripts" or "translations"; default: all.
     pub area: Option<String>,
+    /// Also read every 3D model's and item model's files once and say which don't load (slower: the
+    /// editor loads a model when it is first shown, so a broken one is otherwise found where it shows).
+    pub models: Option<bool>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]

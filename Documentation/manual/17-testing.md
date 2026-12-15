@@ -341,8 +341,11 @@ change), `map_ink_screen` (the map screen's picture, made when it opens or its z
 grade's copy of the screen sends it), `draw_grade` (the colour grade and vignette), `draw_hud`.
 
 The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`
-lines for the project's pictures and models), `editor first_map_tab` (the first map drawn in a
-tab) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
+lines for the project's pictures; its 3D models are read when first shown: `models needed=N` lines),
+`editor first_map_tab` (the first map drawn in a tab), `mem` and `held` lines (with
+`textures=N textures_gpu_mb=N`: every texture alive on the graphics card) at `project_open`,
+`first_map_tab`, `play_game_made` and `project_closed` (a project closed, or left for another;
+`RUSTPG_MODELS=all` makes it read every model when a project opens, as before 0.42) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
 (`play step=frame0` …). A frame of the window over its sixtieth of a second says `editor frame
 slow ms=N script_ms=N agents_ms=N ui_ms=N looking=TAB` (the script's words, the agents' tool
 calls, drawing), each line of an editor script `editor word=WORD ms=N`, and each write of an

@@ -541,7 +541,7 @@ impl Workspace {
         let zoom = p.zoom.unwrap_or(2).clamp(1, 4);
         let ground = gfx::color::Color::from_rgba(74, 112, 62, 255);
         let (img, cell) = self.assets.models.sheet(db, &look, &gear, &anims, &facings, moments, ground).ok_or_else(|| {
-            let err = self.assets.models.errors.iter().find(|e| e.contains(&format!("model {}:", look.model))).cloned();
+            let err = self.assets.models.error_of(&look.model);
             err.unwrap_or_else(|| format!("{} isn't loaded, or the sheet would be larger than 8192 pixels (fewer animations or moments)", look.model))
         })?;
         let (w, h) = (img.width() as u32, img.height() as u32);
@@ -573,7 +573,7 @@ impl Workspace {
         let db = &self.project.db;
         let d = db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, db.models.iter().map(|m| m.id.as_str()))))?;
         let Some(lines) = self.assets.models.check(db, &d.id) else {
-            let err = self.assets.models.errors.iter().find(|e| e.contains(&format!("model {}:", d.id))).cloned();
+            let err = self.assets.models.error_of(&d.id);
             return Err(err.unwrap_or_else(|| format!("{} isn't loaded (its file {})", d.id, d.file)));
         };
         let problems = lines.iter().filter(|l| l.starts_with('!')).count();
@@ -586,7 +586,7 @@ impl Workspace {
         self.mcp_need_project()?;
         let d = self.project.db.model(&p.model).ok_or_else(|| format!("no model \"{}\"{}", p.model, suggestions(&p.model, self.project.db.models.iter().map(|m| m.id.as_str()))))?.clone();
         let Some(i) = self.assets.models.info(&d.id) else {
-            let err = self.assets.models.errors.iter().find(|e| e.contains(&format!("model {}:", d.id))).cloned();
+            let err = self.assets.models.error_of(&d.id);
             return Err(err.unwrap_or_else(|| format!("{} isn't loaded (its file {})", d.id, d.file)));
         };
         let mut out = vec![
@@ -1214,12 +1214,13 @@ impl Workspace {
             None => None,
         };
         self.refresh_problems();
+        let models = if p.models == Some(true) { format!("\n\n{}", self.check_models()) } else { String::new() };
         let list: Vec<String> = self.problems.list.iter().filter(|x| severity.is_none_or(|s| s == x.severity) && area.is_none_or(|a| a == x.area)).map(|x| format!("- {} [{}]", x.line(), x.target.describe())).collect();
         let (errors, warnings) = self.problems.counts();
         if list.is_empty() {
-            return text(format!("No problems found{} ({errors} error(s), {warnings} warning(s) in the whole project).", if severity.is_some() || area.is_some() { " with these filters" } else { "" }));
+            return text(format!("No problems found{} ({errors} error(s), {warnings} warning(s) in the whole project).{models}", if severity.is_some() || area.is_some() { " with these filters" } else { "" }));
         }
-        text(format!("{} problem(s) ({errors} error(s), {warnings} warning(s) in the whole project):\n{}", list.len(), list.join("\n")))
+        text(format!("{} problem(s) ({errors} error(s), {warnings} warning(s) in the whole project):\n{}{models}", list.len(), list.join("\n")))
     }
 
     pub(crate) fn mcp_check_script(&mut self, p: CheckScriptParams) -> Result<Reply, String> {

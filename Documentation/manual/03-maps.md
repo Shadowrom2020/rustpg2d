@@ -313,6 +313,10 @@ clicked tile along the wall; move it along the wall until it is clear of the win
 angle to its wall, so the view shows one of its faces at a slant either way: on a south wall the face looking east,
 on an east wall the face looking south, both with the emblem. A placed sign is selected by the ground under it or
 in the Outliner, not by its board.
+E or a click on a shop sign (starter library content, no engine feature) says the name written on it: the placed sign's
+*Text* in the Inspector (the *Tavern Sign* of the example's village says *The Copper Kettle*, the one at the dock tavern
+*The Drowned Anchor*), so a creator who places a sign gives it a name without scripting; the definition's one *Interact*
+event runs `read_placed_text()`, as the *Sign* and the notice board do. A sign with no text says nothing.
 **Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
 *Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
 *Three candles on a table*, a *Fireplace*, a *Brazier*, a *Wall lantern* (its panes go dark) or a *Candle ledge*

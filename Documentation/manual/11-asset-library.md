@@ -55,7 +55,9 @@ pixels a world pixel, as large in the world as before; the props that were such 
 (its knob red when off, green when on), ropes, tombstones and grave crosses, the doors, the cave
 entrance, the dungeon torch) are **3D models made from those pictures**, painted with them as the view saw them, their icons rendered
 from the models (the wooden, arched and dungeon doors and the cave entrance lie flat on the floor
-at exits, as decorations in the *Flat* layer: since 0.40 their models lie there on their backs); the
+at exits, as decorations in the *Flat* layer: since 0.40 their models lie there on their backs; the signpost, the
+lever, the dungeon torch, the candle stands, the broken pot and the four doors are modelled as real volumes since
+0.42, with a thickness, by `scripts/art/props/solids.py`); the
 rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
 the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
 scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the

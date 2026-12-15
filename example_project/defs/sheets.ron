@@ -2051,15 +2051,15 @@
     (
         id: "tombstone_picture",
         image: "sprites/prop_pictures/tombstone.png",
-        frame_w: 42,
-        frame_h: 60,
+        frame_w: 38,
+        frame_h: 65,
         scale: 2,
     ),
     (
         id: "grave_cross_picture",
         image: "sprites/prop_pictures/grave_cross.png",
-        frame_w: 44,
-        frame_h: 58,
+        frame_w: 36,
+        frame_h: 66,
         scale: 2,
     ),
     (

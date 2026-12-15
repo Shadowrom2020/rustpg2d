@@ -150,10 +150,26 @@ runners for every platform and the example project, for:
 |---|---|---|
 | **Windows** 10 / 11, 64-bit | `rustpg-X.Y.Z-windows-x86_64.zip` | Unzip, start `rustpg-editor.exe`. Not code-signed: SmartScreen needs *More info › Run anyway* once. |
 | **macOS** 11 or newer, Apple Silicon and Intel | `rustpg-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
-| **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg-X.Y.Z-x86_64.AppImage` or `rustpg-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg-X.Y.Z.flatpak`. |
+| **Linux** x86_64, glibc >= 2.34 (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg-X.Y.Z-x86_64.AppImage` or `rustpg-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg-X.Y.Z.flatpak`. |
 
 All of them need a graphics driver with Vulkan on Windows and Linux, Metal on macOS (a virtual machine
 needs 3D acceleration; DirectX 12 alone is not enough since 0.42). R(ust)PG is for the desktop: there is no web version of the editor or of exported games.
+
+### What your machine needs
+
+Measured with the example game (0.42.0, its largest map, a 1920 x 1080 window); a bigger game of
+your own needs more.
+
+| | A game made with R(ust)PG | The editor |
+|---|---|---|
+| **Processor** | 64-bit x86 (Intel or AMD), or Apple Silicon on macOS | the same |
+| **Memory** | 4 GB (the example uses about 1.1 GB) | 8 GB (about 2.7 GB with a large map open) |
+| **Graphics** | a card or a processor's built-in graphics with a Vulkan driver (Metal on macOS) and 1 GB of video memory (the example's textures take about 470 MB at 1080p, 640 MB at 1440p and above) | the same, 2 GB of video memory |
+| **System** | Windows 10 / 11, macOS 11 or newer, or Linux with glibc >= 2.34 (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and everything later) | the same |
+
+A software renderer (no graphics driver, or a virtual machine without 3D acceleration) is refused
+with a message. On a card short of memory, the player's option *Texture detail* (*Half*, *Quarter*)
+makes the textures smaller.
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download

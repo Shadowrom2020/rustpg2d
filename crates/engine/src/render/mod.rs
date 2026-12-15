@@ -708,14 +708,13 @@ impl Assets {
     }
 
     /// Draws prop `p` in state `state` facing `facing` (props that turn: a 3D model) standing at
-    /// `feet` (the hitbox's bottom middle), mirrored when `flip`; `frame` frames further into its
-    /// sheet (pictures). A model stands on the middle of its hitbox: drawn through an upright
+    /// `feet` (the hitbox's bottom middle), mirrored when `flip`. A model stands on the middle of its hitbox: drawn through an upright
     /// camera at `feet`, that ground offset goes where the isometric view shows it; drawn while the
     /// flats are ([`scene3d::flats_begin`]: the map's *Flat* layer, flat props) it lies there
     /// ([`scene3d::lying`]). False when
     /// nothing could be drawn (a model not rendered yet, a missing sheet).
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
+    pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, tint: Color) -> bool {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
@@ -741,11 +740,7 @@ impl Assets {
         }
         let sp = p.state_look(state).0;
         let feet = Vec2::from(p.picture_feet(feet.into(), flip));
-        if frame == 0 {
-            self.draw_sprite_flipped(sp, feet, tint, flip)
-        } else {
-            self.draw_sprite_flipped(&SpriteRef { frame: sp.frame + frame, ..sp.clone() }, feet, tint, flip)
-        }
+        self.draw_sprite_flipped(sp, feet, tint, flip)
     }
 
     /// Draws sector `k` of round room `p` (a decoration standing at `feet`, turned `facing`,
@@ -1020,12 +1015,11 @@ impl Assets {
         scene3d::leaf_point(&self.models, self.generation, &model, feet + vec2(0.0, -half), model::facing_yaw(facing), false, feet, depth, Self::DOOR_HANDLE)
     }
 
-    /// How much of `body` (0 to 1) prop `p` (state `state`, facing `facing`, `frame` frames into
-    /// its sheet) standing at `feet`, mirrored when `flip`, covers in the three-dimensional drawing:
+    /// How much of `body` (0 to 1) prop `p` (state `state`, facing `facing`) standing at `feet`, mirrored when `flip`, covers in the three-dimensional drawing:
     /// what of its model's triangles or of its picture's drawn pixels is nearer the camera than the
     /// figure's front ([`scene3d::model_cover`], [`scene3d::card_cover`]).
     #[allow(clippy::too_many_arguments)]
-    pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, body: &scene3d::Body) -> f32 {
+    pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, body: &scene3d::Body) -> f32 {
         let model = p.model_at(state);
         if !model.is_empty() && self.models.has(&model) {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
@@ -1034,7 +1028,7 @@ impl Assets {
         let sp = p.state_look(state).0;
         let Some(s) = self.sheets.get(&sp.sheet) else { return 0.0 };
         let (w, h) = sp.cells();
-        let src = s.region(sp.frame + frame, w, h);
+        let src = s.region(sp.frame, w, h);
         let size = s.world_of(src);
         // (As [`Self::draw_sprite_flipped`] places it.)
         let at = Vec2::from(p.picture_feet(feet.into(), flip));

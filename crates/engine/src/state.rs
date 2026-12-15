@@ -126,7 +126,6 @@ impl Equipment {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct EntityState {
     pub active: bool,
-    pub frame: u32,
     pub x: f32,
     pub y: f32,
     pub facing: Facing,
@@ -136,7 +135,7 @@ pub struct EntityState {
     /// Its lock has been opened.
     #[serde(default)]
     pub unlocked: bool,
-    /// Current state of a prop (None in saves from before named states: `frame` is used).
+    /// Current state of a prop (None: the one it was placed in).
     #[serde(default)]
     pub state: Option<String>,
     /// Where a patrolling character is on its route.
@@ -192,11 +191,10 @@ pub struct PatrolState {
     pub route: Option<crate::entity::PatrolRoute>,
 }
 
-/// The save game layout this version writes (`WorldState::version`): 2 since 0.28 (the SRD
-/// rules). Older layouts aren't brought up to date any more: a save of 0.27 or older loads with
-/// what its fields say (no ability scores of its own: 10 each); every field a save lacks has a
-/// default.
-pub const SAVE_VERSION: u32 = 2;
+/// The save game layout this version writes (`WorldState::version`): 3 since 0.41.0. A save of
+/// an older layout (or none) is refused with `project::MADE_BEFORE_041`; every field a save of
+/// this layout lacks has a default.
+pub const SAVE_VERSION: u32 = 3;
 
 fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
     s.serialize_u32(SAVE_VERSION)
@@ -225,8 +223,8 @@ pub struct HeroShape {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WorldState {
-    /// [`SAVE_VERSION`] of the program that wrote the save (0: before 0.12, or a save written by
-    /// hand without it); written as the current one.
+    /// [`SAVE_VERSION`] of the program that wrote the save (0: none written, a save of before
+    /// 0.12); written as the current one.
     #[serde(default, serialize_with = "save_version")]
     pub version: u32,
     pub flags: BTreeSet<String>,
@@ -1285,19 +1283,6 @@ impl WorldState {
         self.dropped.get(map).and_then(|v| v.iter().find(|p| p.uid == uid)).map_or(0, |p| p.spent)
     }
 
-    /// Saves from 0.0.5 numbered dropped piles from 0x4000_0000, the range of spawned
-    /// characters: give such piles uids in the current range.
-    pub fn renumber_old_drops(&mut self) {
-        let mut next = self.next_drop;
-        for p in self.dropped.values_mut().flatten() {
-            if p.uid < DROPPED_UID_BASE {
-                p.uid = DROPPED_UID_BASE + next;
-                next += 1;
-            }
-        }
-        self.next_drop = next;
-    }
-
     /// Saves a piece of furniture placed on `map`; returns its uid.
     pub fn add_furniture(&mut self, map: &str, prop: &str, item: &str, x: f32, y: f32) -> u32 {
         let uid = FURNITURE_UID_BASE + self.next_furniture;
@@ -1425,7 +1410,18 @@ impl WorldState {
     pub fn to_ron(&self) -> anyhow::Result<String> {
         crate::project::ron_text(self)
     }
+    /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.41.0) is
+    /// refused with `project::MADE_BEFORE_041`.
     pub fn from_ron(s: &str) -> anyhow::Result<Self> {
+        /// The one field that says which layout it is (the rest is not read: an old save may not fit).
+        #[derive(Deserialize)]
+        struct Stamp {
+            #[serde(default)]
+            version: u32,
+        }
+        if ron::from_str::<Stamp>(s).is_ok_and(|st| st.version < SAVE_VERSION) {
+            anyhow::bail!(crate::project::MADE_BEFORE_041);
+        }
         let mut w: WorldState = ron::from_str(s)?;
         let extra = w.dialog_log.len().saturating_sub(DIALOG_LOG_MAX);
         w.dialog_log.drain(..extra);
@@ -1436,11 +1432,30 @@ impl WorldState {
 #[cfg(test)]
 mod tests {
 
-    /// A save from before world maps (0.38) loads with nothing known and no journey; one written
-    /// in the middle of a journey loads with it.
+    /// The smallest save this version reads (`tests/fixtures/saves/minimal.ron`: its layout and
+    /// only the fields without a default) loads with everything else from the defaults; written
+    /// again and read back it is the same save.
+    #[test]
+    fn minimal_save_loads_with_defaults() {
+        let s = include_str!("../tests/fixtures/saves/minimal.ron");
+        let w = WorldState::from_ron(s).unwrap();
+        assert_eq!((w.version, w.current_map.as_str(), w.player_pos), (SAVE_VERSION, "village", (100.0, 200.0)));
+        assert_eq!(w.hour, crate::project::default_start_hour());
+        assert!(w.player_hp.is_none() && w.quests.is_empty() && w.companions.is_empty());
+        let text = w.to_ron().unwrap();
+        assert!(text.contains(&format!("version: {SAVE_VERSION}")));
+        assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
+        // Without the layout's number, or with an older one: a save of before 0.41.0, refused.
+        for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,")] {
+            assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+        }
+    }
+
+    /// A save without world places loads with nothing known and no journey; one written in the
+    /// middle of a journey loads with it.
     #[test]
     fn world_places_and_journeys_are_saved() {
-        let old = WorldState::from_ron(include_str!("../tests/fixtures/saves/save-0.36.1-alpha.1.ron")).unwrap();
+        let old = WorldState::from_ron(&WorldState::default().to_ron().unwrap()).unwrap();
         assert!(old.known_places.is_empty() && old.world_place.is_none() && old.journey.is_none());
         let mut w = WorldState::default();
         assert!(w.know_place("region", "harbour") && !w.know_place("region", "harbour"));
@@ -1452,7 +1467,7 @@ mod tests {
         assert!(w.knows_place(&def, "harbour") && !w.knows_place(&def, "mine") && !w.knows_place(&def, "nowhere"));
     }
 
-    /// A save of 0.38's parts 1 and 2 (in the middle of a journey on foot) loads without vehicles;
+    /// A save without vehicles (in the middle of a journey on foot) loads without them;
     /// one with vehicles owned and a journey by boat keeps them.
     #[test]
     fn vehicles_owned_and_the_journeys_vehicle_are_saved() {
@@ -1557,11 +1572,6 @@ mod tests {
         w.set_dropped_count("village", a, 0);
         w.set_dropped_count("village", b, 0);
         assert!(!w.dropped.contains_key("village"));
-        // Piles of old saves move out of the spawned characters' uid range.
-        let mut old = WorldState::default();
-        old.dropped.insert("m".into(), vec![DroppedItem { uid: 0x4000_0000, item: "coin".into(), count: 1, spent: 0, x: 0.0, y: 0.0, loot_at: None }]);
-        old.renumber_old_drops();
-        assert_eq!((old.dropped["m"][0].uid, old.next_drop), (DROPPED_UID_BASE, 1));
         // Piles survive a save / load round trip.
         w.add_dropped("forest", "coin", 7, 1.0, 2.0, 16.0);
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
@@ -1624,7 +1634,7 @@ mod tests {
         let b = w.add_furniture("home", "chair", "chair_item", 80.0, 80.0);
         assert!(a >= FURNITURE_UID_BASE && b == a + 1 && b < DROPPED_UID_BASE);
         // Its saved state and contents go with it when it is picked up.
-        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, frame: 0, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None });
+        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None });
         w.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
         assert_eq!(w.remove_furniture("home", a).map(|f| f.prop), Some("chest".to_string()));
         assert!(!w.entities["home"].contains_key(&a) && !w.containers["home"].contains_key(&a));
@@ -1645,10 +1655,10 @@ mod tests {
         assert_eq!(w.item_count("sword"), 2);
         assert_eq!(w.take_item("sword", 2), 2);
         assert!(w.equipment.weapon.is_none() && w.inventory.is_empty());
-        // A save without `equipment` (and with the `equipped` weapon of 0.11, skipped) loads.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, equipped: "bow")"#).unwrap();
+        // A save without `equipment` loads with nothing equipped.
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
         assert!(old.equipment.weapon.is_none() && old.inventory.count("bow") == 1);
-        // Saves from before experience and levels start at level 1 without XP.
+        // Saves without experience and levels start at level 1 without XP.
         assert_eq!((old.xp, old.player_level()), (0, 1));
         assert!(old.effects.is_empty() && old.bestiary.is_empty() && old.dialog_log.is_empty());
         let mut w = WorldState { xp: 250, level: 3, ..Default::default() };
@@ -1659,13 +1669,6 @@ mod tests {
         let w = WorldState { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() };
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
-        // A save of 0.37 with the minimap hidden by the engine's key still loads (0.38: the
-        // minimap plugin's key hides it with a flag; the save shows it again).
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, minimap_hidden: true)"#).unwrap();
-        assert!(!old.flag("minimap_hidden"));
-        // A save of 0.31 and older with its quick bar still loads (the quick bar is gone).
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, quickbar: ["potion", "", "spell:cure-wounds"])"#).unwrap();
-        assert_eq!(old.current_map, "m");
     }
 
     #[test]
@@ -1736,18 +1739,17 @@ mod tests {
         w.set_entity_state(
             "village",
             7,
-            EntityState { active: false, frame: 1, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()) },
+            EntityState { active: false, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()) },
         );
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert!(back.flag("a"));
         assert_eq!(back.var("x"), -4);
-        assert_eq!(back.entity_state("village", 7).unwrap().frame, 1);
         assert_eq!(back.entity_state("village", 7).unwrap().carrying.as_deref(), Some("crate"));
     }
 
     #[test]
     fn entity_states_of_old_saves_follow_their_schedule() {
-        let old: EntityState = ron::from_str("(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down)").unwrap();
+        let old: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
         assert!(!old.schedule_off);
         let off = EntityState { schedule_off: true, ..old.clone() };
         let text = ron::to_string(&off).unwrap();
@@ -1819,7 +1821,7 @@ mod day_tests {
         assert!(!ron.contains("day:"), "{ron}");
         let old = WorldState::from_ron(&ron).unwrap();
         assert_eq!((old.day, old.hour), (0, 22.5));
-        let st: EntityState = ron::from_str("(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down)").unwrap();
+        let st: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
         assert_eq!(st.changed_at, None);
         let mut w = old;
         w.advance_hours(3.0);

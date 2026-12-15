@@ -353,8 +353,6 @@ impl Game {
                 | Action::Quest { .. }
                 | Action::ApplyEffect { .. }
                 | Action::CureEffect { .. }
-                | Action::GiveSkillPoints { .. }
-                | Action::AddMana { .. }
                 | Action::SetActive { .. }
                 | Action::SetState { .. }
                 | Action::SetLocked { .. }

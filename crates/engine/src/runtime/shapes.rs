@@ -206,7 +206,7 @@ impl Game {
             let e = &self.loaded.entities[i];
             (e.uid, e.body.pos, e.body.facing)
         };
-        let mut new = self.new_rt_entity(EntityKind::Character, form, uid, "", pos, facing, true, 0);
+        let mut new = self.new_rt_entity(EntityKind::Character, form, uid, "", pos, facing, true);
         let old = &mut self.loaded.entities[i];
         // (It stays who it is: its side, its party link, its conditions.)
         new.hostile = old.hostile;
@@ -417,7 +417,7 @@ impl Game {
             let uid = self.next_spawn_uid;
             self.next_spawn_uid += 1;
             let pos = feet_spot(t, ts);
-            let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true, 0);
+            let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
             e.summon = Some(Summoned { source: source.to_string(), left: seconds });
             e.hostile = hostile;
             if !party {

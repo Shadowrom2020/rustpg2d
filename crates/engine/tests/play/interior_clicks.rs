@@ -22,7 +22,7 @@ use crate::common::{example_copy, field, frames, until, Scratch};
 fn save_px(root: &Path, name: &str, map: &str, feet: (i32, i32), facing: &str) -> String {
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let state = format!(
-        "(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}.0, {}.0), player_facing: {facing}, hour: 12.0)",
+        "(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}.0, {}.0), player_facing: {facing}, hour: 12.0)",
         feet.0, feet.1
     );
     std::fs::write(root.join("saves").join(format!("{name}.ron")), state).unwrap();

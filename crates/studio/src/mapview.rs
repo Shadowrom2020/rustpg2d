@@ -3557,7 +3557,7 @@ impl MapView {
                                     draw_line(a.x, a.y, b.x, b.y, 3.0 * px, YELLOW);
                                 }
                                 let facing = rustpg_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
-                                let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, 0, at, false, ghost);
+                                let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, at, false, ghost);
                                 // (On a pier or a bridge: standing on its top, as it will be drawn.)
                                 let on = if def.walk_on.is_some() { 0.0 } else { ws.doc.as_ref().map_or(0.0, |d| scene.decks(&d.map).height_at(rustpg_engine::decks::prop_middle(def, at, facing, false))) };
                                 if def.flat {
@@ -3573,7 +3573,7 @@ impl MapView {
                                 // (A wall torch on the wall under the pointer, turned to its face.)
                                 let (feet, facing) = ws.entity_place(ek, def, w, self.shift, self.place_turn);
                                 match (facing, scene.db.prop(def)) {
-                                    (Some(f), Some(p)) => scene.standing(feet, || scene.assets.draw_prop(scene.db, p, 0, f, 0, feet, false, ghost)),
+                                    (Some(f), Some(p)) => scene.standing(feet, || scene.assets.draw_prop(scene.db, p, 0, f, feet, false, ghost)),
                                     _ => scene.standing(feet, || scene.draw_def(ek, def, feet, ghost)),
                                 };
                                 draw_circle_lines(feet.x, feet.y, 3.0 * px, 1.5 * px, YELLOW);

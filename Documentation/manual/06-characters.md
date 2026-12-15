@@ -1010,11 +1010,7 @@ and frail (+2 DEX, -2 CON), orcs strong (+2 STR, +2 CON), trolls slow (25 ft) an
 (+4 STR, +4 CON) with a **Thick Hide** trait (armor class 12 + DEX without armor); all three see
 in the dark (60 ft). (A troll hero stays Medium in the rules: a Large one would take 2 x 2 tiles in
 fights and squeeze through every door.) This is what a hero of the race gets; the world's goblins, orcs and trolls
-fight with their own [stat blocks](#stat-blocks). Races of 0.35 and older also had an extra max
-HP, a speed in percent and a defense: 0.36 no longer reads them. A race's old speed becomes its
-walking speed when it has none of its own (`+10 %` = 35 ft, `-15 %` = 25 ft, to the nearest 5 ft),
-and the editor writes it so when it saves the races; the extra HP and the defense are gone (give
-the race ability increases, *HP per level* or a trait instead).
+fight with their own [stat blocks](#stat-blocks).
 
 The player's race is kept in the save game, with what the creator made of it: scores,
 proficiencies, languages, resistances and choices. The player character's own race (*Race* in its

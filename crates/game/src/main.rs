@@ -129,9 +129,9 @@ fn window_conf() -> gfx::conf::Conf {
         .unwrap_or_else(|| "R(ust)PG".to_owned());
     // The window icon: the player character, else R(ust)PG's emblem. The project read here
     // is handed to `main` (it used to be loaded twice).
-    // (A project of a version before 0.35 is refused in `game_main`, not read here.)
+    // (A project of a version before 0.41.0 is refused in `game_main`, not read here.)
     let mut watch = rustpg_engine::perf::Watch::start();
-    let project = if rustpg_engine::project::made_before_035(&root) { None } else { Project::load(&root).ok() };
+    let project = if rustpg_engine::project::made_before_041(&root) { None } else { Project::load(&root).ok() };
     if let Some(p) = &project {
         watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.sheets.len()));
     }
@@ -177,7 +177,7 @@ async fn game_main() {
         gfx::time::set_fixed_step(Some(step));
     }
     let project = parse_args().and_then(|(root, start)| {
-        rustpg_engine::project::refuse_before_035(&root)?;
+        rustpg_engine::project::refuse_older(&root)?;
         let p = match preloaded(&root) {
             Some(p) => p,
             None => {

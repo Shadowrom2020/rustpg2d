@@ -291,7 +291,7 @@ impl Game {
             let facing = Facing::from_vec((hero.0 - t.0) as f32, (hero.1 - t.1) as f32).unwrap_or(Facing::Down);
             let uid = self.next_spawn_uid;
             self.next_spawn_uid += 1;
-            let mut e = self.new_rt_entity(EntityKind::Character, def, uid, "", pos, facing, true, 0);
+            let mut e = self.new_rt_entity(EntityKind::Character, def, uid, "", pos, facing, true);
             e.spawned_by = Some(ROAD_FOES);
             e.hostile = true;
             self.loaded.entities.push(e);

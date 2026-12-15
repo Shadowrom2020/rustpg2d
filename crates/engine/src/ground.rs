@@ -25,10 +25,8 @@ pub const MAX_MATERIALS: usize = 64;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Edge {
-    /// A wide, soft fade into the neighbour, wandering with noise (natural ground). (0.36's
-    /// *Crisp*, a hard edge at the art's pixel size, is read as this.)
+    /// A wide, soft fade into the neighbour, wandering with noise (natural ground).
     #[default]
-    #[serde(alias = "Crisp")]
     Soft,
     /// Exactly along the 8 px cells: straight lines and square corners (floors, carpets, plazas,
     /// tiles); a rim is a border just outside them.

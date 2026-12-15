@@ -19,7 +19,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Entities and the world",
-        "SetActive SetState SetLocked SetFrame Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick SetTime SetWeather SetSpawners DefeatEnemies PlayerLight LightAt",
+        "SetActive SetState SetLocked Teleport OpenWorldMap GiveVehicle TakeVehicle Move Face Place Equip Unequip GiveItemTo TakeItemFrom Patrol Schedule Companion CompanionOrder OpenCompanion ChangeShape RushTo OpenShop ShopStock OpenCrafting Lockpick SetTime SetWeather SetSpawners DefeatEnemies PlayerLight LightAt",
     ),
     (
         "Cut-scenes and effects",

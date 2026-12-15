@@ -1,6 +1,5 @@
 //! The starter asset library: not built into the editor, but a pack of its own
-//! (`rustpg2d.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`; 0.35's
-//! `.r2dlib` file is read as that pack too).
+//! (`rustpg2d.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`).
 //!
 //! Where it comes from, in this order:
 //! 1. `RUSTPG_STARTER_PACK=<file>` (tests; `installed` = only the installed pack, to test
@@ -10,13 +9,15 @@
 //! 4. a development build: the folder in the source tree it was built from, when it is there.
 //!
 //! A new asset library is filled with it once, as an install of the pack ([`open_library`]);
-//! a library an editor before 0.36 filled is recognised as having it installed. From then on
+//! a library an editor before 0.41.0 filled is offered it whole, as a pack not installed. From then on
 //! its new and changed assets come only as the pack's update, which the creator sees first:
 //! the Library tab's packs (`crates/studio/src/packspage.rs`) offer it, and the editor says
 //! once when it has a newer one ([`news`]). Without one installed the Library tab offers *Take
 //! the one this editor has* ([`current`]) or *Download it* ([`fetch`]: the pack of the editor's
 //! own version from its release, checked against its `SHA256SUMS`); a starter library file
 //! picked with *From a file…* is read as a pack too.
+
+use std::collections::BTreeSet;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -30,10 +31,8 @@ use rustpg_engine::project::Project;
 const SOURCE_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_library");
 /// Its history beside it.
 const SOURCE_HISTORY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_history.ron");
-/// The installed pack's file name (one pack: installing replaces it), 0.39's (`.r2dpack`) and 0.35's.
+/// The installed pack's file name (one pack: installing replaces it).
 const INSTALLED: &str = "starter-library.rpgpack";
-const INSTALLED_039: &str = "starter-library.r2dpack";
-const INSTALLED_035: &str = "starter-library.r2dlib";
 /// Where releases are downloaded from (`RUSTPG_STARTER_URL` replaces it, without the trailing
 /// `/v<version>`… : the folder that holds `SHA256SUMS` and the pack).
 const RELEASES: &str = "https://github.com/Shadowrom2020/rustpg2d/releases/download";
@@ -93,12 +92,12 @@ pub fn install_dir() -> PathBuf {
     lib.parent().map_or_else(|| PathBuf::from("starter"), |p| p.join("starter"))
 }
 
-/// The installed starter file: this version's name, else 0.35's.
+/// The installed starter file.
 fn installed_path() -> Option<PathBuf> {
-    [INSTALLED, INSTALLED_039, INSTALLED_035].iter().map(|n| install_dir().join(n)).find(|p| p.is_file())
+    Some(install_dir().join(INSTALLED)).filter(|p| p.is_file())
 }
 
-/// The starter pack in the file at `path` (a pack, or 0.35's starter library file).
+/// The starter pack in the file at `path`.
 fn read_pack(path: &Path) -> Result<Pack> {
     let bytes = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
     let pack = Pack::from_bytes(&bytes).with_context(|| format!("reading {}", path.display()))?;
@@ -206,9 +205,11 @@ pub fn status() -> String {
 
 /// Opens the asset library at `dir`. A new one is filled with the starter library: the pack is
 /// installed into it, as any pack is (listed, *came with the editor*, updated like the others).
-/// A library an editor before 0.36 filled is recorded as having the starter pack installed,
-/// without its assets being touched. Nothing else comes into a library by itself. (The
-/// starter's own source folder, opened as the library in repository mode, is left alone.)
+/// A library an editor before 0.41.0 filled (no engine version in its `project.ron`) is offered
+/// the starter library whole: its record of the starter is taken out (its assets stay), so the
+/// Library tab offers the pack as not installed, and that is said once ([`news`]). Nothing else
+/// comes into a library by itself. (The starter's own source folder, opened as the library in
+/// repository mode, is left alone.)
 pub fn open_library(dir: &Path) -> Result<Project> {
     let starter = !crate::repo_mode::is_starter_source(dir);
     open_library_with(dir, &|| if starter { current() } else { None })
@@ -217,6 +218,7 @@ pub fn open_library(dir: &Path) -> Result<Project> {
 /// [`open_library`] with the starter library `starter` gives (asked only when it is needed).
 pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Starter>>) -> Result<Project> {
     let new = !dir.join("project.ron").exists();
+    let older = !new && rustpg_engine::project::made_before_041(dir);
     let mut lib = library::open_library(dir)?;
     if new {
         if let Some(s) = starter() {
@@ -225,12 +227,13 @@ pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Sta
                 Err(e) => eprintln!("[starter] filling the new asset library with the starter library: {e}"),
             }
         }
-    } else if crate::packs::starter_unrecorded(dir) {
-        if let Some(s) = starter() {
-            if let Err(e) = crate::packs::record_starter(&lib, &s.pack) {
-                eprintln!("[starter] recording the starter library as a pack: {e}");
-            }
+    } else if older {
+        match crate::packs::forget_starter(dir) {
+            Ok(had) => eprintln!("[starter] the asset library {} was filled by a version before 0.41.0{}: the starter library is offered whole", dir.display(), if had { " (its starter record taken out)" } else { "" }),
+            Err(e) => eprintln!("[starter] {e}"),
         }
+        lib.save_config()?;
+        OLDER.lock().unwrap_or_else(|e| e.into_inner()).insert(dir.to_path_buf());
     }
     Ok(lib)
 }
@@ -242,7 +245,19 @@ pub fn news(dir: &Path) -> Option<String> {
         return None;
     }
     let (_, version) = found()?;
-    crate::packs::starter_news(dir, &version)
+    older_news(dir, &version).or_else(|| crate::packs::starter_news(dir, &version))
+}
+
+/// The libraries [`open_library`] found filled by a version before 0.41.0 and not told of yet.
+static OLDER: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// What is said once about a library of a version before 0.41.0 that was just opened (the
+/// starter library `version` is offered to it whole); `None` otherwise.
+pub(crate) fn older_news(dir: &Path, version: &str) -> Option<String> {
+    if !OLDER.lock().unwrap_or_else(|e| e.into_inner()).remove(dir) {
+        return None;
+    }
+    Some(format!("Your asset library was filled by a version of R(ust)PG before 0.41.0. The Library tab (Packs and sources) offers this editor's starter library {version} whole: your own assets stay, and starter assets you changed are replaced only if you choose so."))
 }
 
 /// The official source of packs: the index the release of this editor's version publishes

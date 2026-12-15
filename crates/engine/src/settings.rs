@@ -249,10 +249,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn accessibility_options_are_off_in_older_files() {
-        // A settings file from before the Accessibility page: everything off, normal text.
-        let old: Settings = ron::from_str("(zoom: 1.5, text_speed: 2.0)").unwrap();
-        // (The zoom of 0.36 is gone: such a file shows the normal view.)
+    fn accessibility_options_are_off_unless_written() {
+        // A settings file without the Accessibility page's options: everything off, normal text.
+        let old: Settings = ron::from_str("(text_speed: 2.0)").unwrap();
         assert_eq!(old.view_size, ViewSize::Normal);
         assert_eq!((old.text_size, old.captions, old.high_contrast, old.hold_repeat), (0, false, false, false));
         assert_eq!(old.text_scale(), 1.0);
@@ -261,52 +260,6 @@ mod tests {
         assert_eq!((back.text_scale(), back.captions), (1.5, true));
         // Out of range: normal.
         assert_eq!(Settings { text_size: 9, ..Settings::default() }.text_scale(), 1.0);
-    }
-
-    /// A settings file of 0.36 with a gamepad's buttons and their style (the game is played with
-    /// mouse and keyboard only since 0.40): it loads with its keys, and is written again without them.
-    #[test]
-    fn a_file_with_gamepad_entries_loads_and_loses_them() {
-        let old = r#"(
-    fullscreen: false,
-    zoom: 1.5,
-    show_fps: true,
-    master_volume: 0.9,
-    music_volume: 0.8,
-    effects_volume: 1.0,
-    ambience_volume: 0.7,
-    text_speed: 2.0,
-    screen_effects: true,
-    damage_numbers: true,
-    quest_markers: true,
-    keys: {
-        "attack": ["z"],
-    },
-    pad: {
-        "attack": ["y"],
-        "journal": ["lb"],
-    },
-    plugin_keys: {
-        "minimap/toggle": "alt+n",
-    },
-    pad_style: "playstation",
-    language: Some("de"),
-    text_size: 1,
-    captions: false,
-    high_contrast: false,
-    hold_repeat: false,
-    auto_reactions: false,
-)"#;
-        let s: Settings = ron::from_str(old).unwrap();
-        assert_eq!((s.show_fps, s.text_speed, s.text_size, s.language.as_deref()), (true, 2.0, 1, Some("de")));
-        assert_eq!(s.keys.get("attack"), Some(&vec!["z".to_string()]));
-        assert_eq!(s.plugin_keys.get("minimap/toggle").map(String::as_str), Some("alt+n"));
-        let path = std::env::temp_dir().join(format!("rustpg_settings_pad_{}/settings.ron", std::process::id()));
-        crate::project::write_ron(&path, &s).unwrap();
-        let written = std::fs::read_to_string(&path).unwrap();
-        assert!(!written.contains("pad") && written.contains("\"attack\""), "{written}");
-        assert_eq!(ron::from_str::<Settings>(&written).unwrap(), s);
-        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
     #[test]

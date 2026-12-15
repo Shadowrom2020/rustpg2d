@@ -2,7 +2,7 @@
 //! heal while companions are on the map: a short pause with a "Heal whom?" bar listing the
 //! player and the companions (Left / Right and E, a click on a character or its HUD row; Esc
 //! cancels and nothing is spent). Also the companions' rows under the player's HUD panel and
-//! healing characters by name (`Action::HealCharacter`, `heal_npc`).
+//! healing characters by name (`Action::HealCharacter`, `heal_character`).
 
 use gfx::prelude::*;
 

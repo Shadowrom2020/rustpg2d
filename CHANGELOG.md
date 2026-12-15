@@ -1672,6 +1672,34 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   sword at the hip and a backpack, nothing in its hands; in bed only what it wears.
 
 ### Breaking
+- **Everything made before 0.41.0 is refused** (the maintainer's decision of 2026-12-15, before the SRD 5.2 work), with one
+  message, in the game and in the editor: "This was made with a version of R(ust)PG before 0.41.0, which this version can no
+  longer read." (in every built-in language where the game shows it). How a file says its version:
+  - `project.ron` carries `engine_version` (the engine that wrote it: projects and asset libraries are stamped when saved);
+    a project without it is older. The 0.35 bridge (projects older than 0.35 refused with their own message, 16 px and tile
+    projects) is gone with it.
+  - Save games have `version: 3`, maps format 4 (the stored layout is unchanged), packs format 2; a lower number is refused.
+  - 0.35's shared files (`.r2dpack` asset packages, `.r2dplugin` plugin files, the `.r2dlib` starter library file) are no
+    packs any more and are refused; the project file and pack extensions `.r2dproject`, `.r2dpack` and the work folder
+    `.r2dwork` of before 0.40 are not recognised.
+  - The readers of 0.35 to 0.40 files are gone: 0.35's race speeds in percent, the sheet kinds of the old layered figures (`Hair`, `Beard`,
+    `Outfit`… were read as `Sprite`) and of the soft ground edge (`Crisp`), 0.27's condition and effect names in scripts (`"poison"`, `"stun"`…: the
+    SRD conditions' ids only), dropped items numbered the
+    old way in saves. `rules_version` is no field of `project.ron` any more.
+- **An asset library of an editor before 0.41.0** opens as before, but its record of the starter library is taken out and the
+  Library tab offers the starter library whole (*Packs and sources*: shown as not installed; installing it asks what to do with
+  starter assets of the same id: the creator's own assets stay, changed starter assets are replaced only if chosen); the editor
+  says so once. The asset-by-asset update of older starter versions is gone, and `assets/starter_history.ron` starts again from
+  today's set (it knows the versions shipped from 0.41.0 on).
+- **Script functions removed** (deprecated since the SRD rules; `script_api::REMOVED` names the replacement in the script check
+  and in the game's error line): `set_skill(skill, level)` (use `set_proficient(skill, on)`), `cure(effect)` and
+  `cure(target, effect)` (`remove_condition(target, condition)`), `has_effect(effect)` (`has_condition(condition)`),
+  `heal_npc(name, amount)` (`heal_character(target, amount)`) and `set_frame(target, frame)` (`set_state(target, state)`).
+- **Actions removed:** *Give skill points* and *Add mana* (they did nothing since the SRD rules) and *Set frame*. Removing them
+  shifts the index of every action after them; the example's and the starter library's maps and structures were written again.
+- **Frame offsets of props are gone:** a prop shows its states only (`PropDef.states`, *Set state*, a lock's *To state*).
+  Gone: a container's `open_frame`, the lock's `OnUnlock::Open { frame }`, the placed thing's `frame` (`EntityInstance.frame`
+  and the save's `EntityState.frame`); the example's and the starter's chests lost their `open_frame: 0`.
 - **Figures:** the kit's files of the nine playable races (the humans', dwarves', elves', gnomes', half-elves', halflings',
   tieflings' and dragonborn's bodies, `kit_<outfit>_<race>_<build>`, their hair, beards, headwear and tailed cloaks) are gone from
   the starter library and the example; a project's own definition naming one must name the new base-mesh pieces

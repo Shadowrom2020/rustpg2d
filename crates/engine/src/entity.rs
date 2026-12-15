@@ -81,9 +81,6 @@ pub struct EntityInstance {
     /// Inactive entities are hidden and not interactable (e.g. spawned later by an event).
     #[serde(default = "yes")]
     pub active: bool,
-    /// A prop's frame offset from before named states (0 = none; `state` names what it shows).
-    #[serde(default)]
-    pub frame: u32,
     /// State a prop starts in ("" = its definition's default state).
     #[serde(default)]
     pub state: String,
@@ -354,7 +351,6 @@ impl EntityInstance {
             y,
             facing: Facing::Down,
             active: true,
-            frame: 0,
             state: String::new(),
             count: 1,
             triggers: Vec::new(),

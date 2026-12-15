@@ -644,7 +644,7 @@ impl Game {
         }
         if input::act_pressed(Act::QuickLoad) {
             if let Err(e) = self.load_game("quick") {
-                self.ui.toast(format!("Load failed: {e}"));
+                self.ui.toast(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string())));
             }
             return true;
         }

@@ -222,8 +222,8 @@ cargo test --workspace                       # every test, the 77 play tests too
   loading is a **Breaking:** line in the CHANGELOG. What costs nothing is still done: append new
   enum variants at the end, and give new fields `#[serde(default)]`. From 1.0.0 on every
   format change comes with a migration. `crates/engine/tests/fixtures/`
-  holds files that the tests load; they are changed or removed only with the maintainer's word. Projects older than 0.35 are refused with a message (0.35 converts them); the
-  fixtures are 0.35's files and an old `project.ron` for that refusal.
+  holds files that the tests load; they are changed or removed only with the maintainer's word. Everything a
+  version before 0.41.0 wrote (projects, maps, saves, packs) is refused with one message naming 0.41.0.
 - A tile is always 32 world pixels (`project::TILE_SIZE`); the screen shows it at the view's scale, which follows
   the window's size (0.37: no longer a fixed number of screen pixels).
 - Features are verified end to end with scripted runs: `RUSTPG_AUTOPLAY` for the game and

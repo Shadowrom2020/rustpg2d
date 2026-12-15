@@ -8,7 +8,7 @@
 //!
 //! ```text
 //! pack.ron                 the manifest (PackManifest)
-//! assets/manifest.ron      the definitions and script functions (as 0.35's asset packages)
+//! assets/manifest.ron      the definitions and script functions
 //! assets/files/…           their files, by their place in a project
 //! plugins/<id>/…           plugin folders
 //! previews/…               pictures for the library's cards
@@ -20,11 +20,8 @@
 //! ([`starter_from_dir`], id [`STARTER_ID`], tagged [`STARTER_TAG`]; the release's
 //! `rustpg-starter-library-X.Y.Z.rpgpack`, [`starter_file_name`]).
 //!
-//! The three file kinds of 0.35 are still read ([`Pack::from_bytes`] tells them apart): an
-//! asset package (`.rpgpack` with `manifest.ron` at its top), a plugin file (`.r2dplugin`) and
-//! the starter library file (`.r2dlib`). Each comes back as a pack with a manifest made up
-//! from what the file says about itself, marked [`PackManifest::legacy`]. Nothing writes them
-//! any more.
+//! Packs of an older format (before 0.41.0) and the shared files of 0.35 are not read: they
+//! are refused with `project::MADE_BEFORE_041`.
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
@@ -37,9 +34,10 @@ use crate::library::Bundle;
 /// The file extension of packs.
 pub const EXT: &str = "rpgpack";
 
-/// The version of the pack format itself (what the zip holds and how). A reader refuses packs
-/// of a newer format instead of half-reading them.
-pub const FORMAT: u32 = 1;
+/// The version of the pack format itself (what the zip holds and how): 2 since 0.41.0. A reader
+/// refuses packs of a newer format instead of half-reading them, and those of an older one
+/// (`project::MADE_BEFORE_041`).
+pub const FORMAT: u32 = 2;
 
 /// The id of the starter library as a pack.
 pub const STARTER_ID: &str = "rustpg2d.starter";
@@ -49,7 +47,7 @@ pub const INDEX_FILE: &str = "index.ron";
 
 /// The tag of the starter library's pack.
 pub const STARTER_TAG: &str = "starter";
-/// The tag of a pack that is one plugin (what a plugin file of 0.35 was).
+/// The tag of a pack that is one plugin.
 pub const PLUGIN_TAG: &str = "plugin";
 /// The tag of a starter asset whose look is a stand-in, replaced in a later release (the
 /// Library tab marks it).
@@ -96,7 +94,7 @@ pub fn starter_from_dir(dir: &std::path::Path, history: &std::path::Path, versio
         bail!("{} is no library folder (no project.ron)", dir.display());
     }
     let history = std::fs::read_to_string(history).with_context(|| format!("reading {}", history.display()))?;
-    Pack::starter(&files, history, version, false)
+    Pack::starter(&files, history, version)
 }
 
 /// Another pack this one needs.
@@ -143,10 +141,6 @@ pub struct PackManifest {
     /// Its preview pictures, by their names under `previews/`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub previews: Vec<String>,
-    /// Read from a file of 0.35 (an asset package, a plugin file, the starter library file):
-    /// the manifest was made up from what that file says.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub legacy: bool,
 }
 
 /// Whether `id` can be a pack's id.
@@ -206,6 +200,9 @@ impl PackManifest {
         if self.format > FORMAT {
             bail!("{} is a pack of a newer R(ust)PG (pack format {}, this one reads {FORMAT})", self.title, self.format);
         }
+        if self.format < FORMAT {
+            bail!("{}: {}", self.title, crate::project::MADE_BEFORE_041);
+        }
         let ours = env!("CARGO_PKG_VERSION").split('-').next().unwrap_or_default();
         if !self.engine.is_empty() && compare_versions(ours, &self.engine) == std::cmp::Ordering::Less {
             bail!("{} needs R(ust)PG {} or newer (this is {ours})", self.title, self.engine);
@@ -240,34 +237,24 @@ pub struct Pack {
     pub history: Option<String>,
 }
 
-/// What kind of file some bytes are.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FileKind {
-    Pack,
-    /// 0.35: an asset package, a plugin file, the starter library file.
-    OldPackage,
-    OldPlugin,
-    OldStarter,
-}
-
-/// Tells a pack from the file kinds of 0.35 by what is inside (not by its name).
-pub fn kind_of(bytes: &[u8]) -> Result<FileKind> {
-    if let Ok(mut za) = zip::ZipArchive::new(Cursor::new(bytes)) {
-        if za.by_name("pack.ron").is_ok() {
-            return Ok(FileKind::Pack);
+/// Whether some bytes are a pack (a zip with `pack.ron`), by what is inside (not by its name);
+/// else why not.
+pub fn check_is_pack(bytes: &[u8]) -> Result<()> {
+    let Ok(mut za) = zip::ZipArchive::new(Cursor::new(bytes)) else {
+        // (0.35's plugin files: the `data.pack` format.)
+        if crate::pack::read_all(bytes).is_ok() {
+            bail!(crate::project::MADE_BEFORE_041);
         }
-        if za.by_name("starter.ron").is_ok() {
-            return Ok(FileKind::OldStarter);
-        }
-        if za.by_name("manifest.ron").is_ok() {
-            return Ok(FileKind::OldPackage);
-        }
-        bail!("this zip is no pack (it has no pack.ron)");
+        bail!("this is no pack")
+    };
+    if za.by_name("pack.ron").is_ok() {
+        return Ok(());
     }
-    if crate::plugins::unpack(bytes).is_ok() {
-        return Ok(FileKind::OldPlugin);
+    // (0.35's asset packages and starter library files: zips without a pack.ron.)
+    if za.by_name("manifest.ron").is_ok() || za.by_name("starter.ron").is_ok() {
+        bail!(crate::project::MADE_BEFORE_041);
     }
-    bail!("this is no pack, asset package, plugin or starter library file")
+    bail!("this zip is no pack (it has no pack.ron)")
 }
 
 fn read_text(za: &mut zip::ZipArchive<Cursor<&[u8]>>, name: &str) -> Result<Option<String>> {
@@ -306,7 +293,6 @@ impl Pack {
         }
         let mut manifest = self.manifest.clone();
         manifest.format = FORMAT;
-        manifest.legacy = false;
         manifest.previews = self.previews.iter().map(|(n, _)| n.clone()).collect();
         let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -340,43 +326,22 @@ impl Pack {
         Ok(zw.finish()?.into_inner())
     }
 
-    /// Only the manifest of a pack file or a file of 0.35 (for a pack: without unpacking it).
+    /// Only the manifest of a pack file (without unpacking it).
     pub fn manifest_of(bytes: &[u8]) -> Result<PackManifest> {
-        match kind_of(bytes)? {
-            FileKind::Pack => {
-                let mut za = zip::ZipArchive::new(Cursor::new(bytes))?;
-                let text = read_text(&mut za, "pack.ron")?.context("the pack has no pack.ron")?;
-                ron::from_str(&text).context("reading pack.ron")
-            }
-            _ => Ok(Pack::from_bytes(bytes)?.manifest),
-        }
+        check_is_pack(bytes)?;
+        let mut za = zip::ZipArchive::new(Cursor::new(bytes))?;
+        let text = read_text(&mut za, "pack.ron")?.context("the pack has no pack.ron")?;
+        ron::from_str(&text).context("reading pack.ron")
     }
 
-    /// Reads a pack, or one of the three file kinds of 0.35 as a pack.
+    /// Reads a pack.
     pub fn from_bytes(bytes: &[u8]) -> Result<Pack> {
-        match kind_of(bytes)? {
-            FileKind::Pack => Pack::read(bytes),
-            FileKind::OldPackage => {
-                let assets = Bundle::from_pack(bytes)?;
-                let title = if assets.name.trim().is_empty() { "Asset package".to_string() } else { assets.name.clone() };
-                Ok(Pack { manifest: PackManifest { version: "0".into(), legacy: true, ..PackManifest::new(&title) }, assets, ..Default::default() })
-            }
-            FileKind::OldPlugin => {
-                let (id, def, files) = crate::plugins::unpack(bytes)?;
-                let mut pack = Pack::of_plugin(&id, &def, files);
-                pack.manifest.legacy = true;
-                Ok(pack)
-            }
-            FileKind::OldStarter => {
-                let starter = crate::starter_pack::StarterPack::from_bytes(bytes)?;
-                starter.check_format()?;
-                Pack::starter(&starter.files, starter.history, &starter.version, true)
-            }
-        }
+        check_is_pack(bytes)?;
+        Pack::read(bytes)
     }
 
     /// A plugin folder's files (`id`, its `plugin.ron` read as `def`) as a pack of its own: what
-    /// a plugin is shared as (0.35 wrote a `.r2dplugin` file).
+    /// a plugin is shared as.
     pub fn of_plugin(id: &str, def: &crate::plugins::PluginDef, files: Vec<(String, Vec<u8>)>) -> Pack {
         let version = if def.version.trim().is_empty() { "0".to_string() } else { def.version.trim().to_string() };
         let manifest = PackManifest {
@@ -394,8 +359,7 @@ impl Pack {
 
     /// The files of a starter library folder (paths relative to it) with its history as the
     /// starter pack of `version`: its assets, its plugins (`plugins/<id>/…`), its history.
-    /// `legacy`: read from 0.35's starter library file.
-    fn starter(files: &[(String, Vec<u8>)], history: String, version: &str, legacy: bool) -> Result<Pack> {
+    fn starter(files: &[(String, Vec<u8>)], history: String, version: &str) -> Result<Pack> {
         let refs: Vec<(&str, &[u8])> = files.iter().map(|(p, b)| (p.as_str(), b.as_slice())).collect();
         let assets = Bundle::from_files(&refs)?;
         // (Its plugins lie in the library's `plugins/` folder.)
@@ -415,7 +379,6 @@ impl Pack {
             description: "Characters, props, items, ground, sounds and music to start from: the assets that come with R(ust)PG. The ground, buildings, interiors and nature are drawn in the new look; the characters, creatures and people, held and worn items, many props, the item, spell and status icons and the effects are placeholders (tagged placeholder), replaced in a later release.".into(),
             tags: vec![STARTER_TAG.into()],
             asset_tags: files.iter().find(|(p, _)| p == ASSET_TAGS_FILE).map(|(_, b)| asset_tags_of(&String::from_utf8_lossy(b))).unwrap_or_default(),
-            legacy,
             ..Default::default()
         };
         Ok(Pack { manifest, assets, plugins: plugins.into_iter().map(|(id, files)| PackedPlugin { id, files }).collect(), previews: Vec::new(), history: Some(history).filter(|h| !h.trim().is_empty()) })
@@ -608,7 +571,7 @@ mod tests {
         let pack = sample();
         assert_eq!((pack.manifest.id.as_str(), pack.manifest.version.as_str(), pack.manifest.file_name().as_str()), ("annas-moon-charms", "1.0", "annas-moon-charms-1.0.rpgpack"));
         let bytes = pack.to_bytes().unwrap();
-        assert_eq!(kind_of(&bytes).unwrap(), FileKind::Pack);
+        check_is_pack(&bytes).unwrap();
         // Its manifest alone, then everything.
         let m = Pack::manifest_of(&bytes).unwrap();
         assert_eq!((m.title.as_str(), m.licence.as_str(), m.previews.as_slice(), m.format), ("Anna's Moon Charms", "CC BY 4.0", &["card.png".to_string()][..], FORMAT));
@@ -644,48 +607,37 @@ mod tests {
         let mut broken = sample();
         broken.assets.files.clear();
         assert!(Pack::from_bytes(&broken.to_bytes().unwrap()).unwrap_err().chain().any(|e| e.to_string().contains("missing sprites/charms.png")));
-        assert!(kind_of(b"hello").is_err() && Pack::from_bytes(&[]).is_err());
+        assert!(check_is_pack(b"hello").is_err() && Pack::from_bytes(&[]).is_err());
+    }
+
+    /// A pack of the format before 0.41.0, and a zip as 0.35 shared assets in (`manifest.ron`
+    /// at its top, no `pack.ron`), are refused with the one message.
+    #[test]
+    fn packs_of_before_0_41_are_refused() {
+        let mut old = sample();
+        old.manifest.format = FORMAT - 1;
+        assert!(old.manifest.fits().unwrap_err().to_string().contains(crate::project::MADE_BEFORE_041));
+        let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        zw.start_file("manifest.ron", zip::write::SimpleFileOptions::default()).unwrap();
+        zw.write_all(sample().assets.manifest_text().unwrap().as_bytes()).unwrap();
+        let bytes = zw.finish().unwrap().into_inner();
+        assert_eq!(Pack::from_bytes(&bytes).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+        assert_eq!(Pack::manifest_of(&bytes).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
     }
 
     #[test]
-    fn the_file_kinds_of_before_are_read_as_packs() {
-        // An asset package of 0.35: its assets, under a manifest made up from its name.
-        let old = sample().assets.to_pack().unwrap();
-        assert_eq!(kind_of(&old).unwrap(), FileKind::OldPackage);
-        let pack = Pack::from_bytes(&old).unwrap();
-        assert!(pack.manifest.legacy && pack.manifest.id == "sample" && pack.manifest.version == "0");
-        assert!(pack.assets.db.item("moon_charm").is_some() && pack.assets.scripts.contains_key("moon_glow") && pack.plugins.is_empty());
-        // A plugin file: the plugin, with what its own definition says.
-        let plugin = crate::pack::write(&sample().plugins[0].files.iter().map(|(f, b)| (format!("night_sky/{f}"), b.clone())).collect::<Vec<_>>()).unwrap();
-        assert_eq!(kind_of(&plugin).unwrap(), FileKind::OldPlugin);
-        let pack = Pack::from_bytes(&plugin).unwrap();
-        assert_eq!((pack.manifest.id.as_str(), pack.manifest.title.as_str(), pack.manifest.version.as_str(), pack.manifest.author.as_str()), ("plugin.night_sky", "Night sky", "1.2", "Anna"));
-        assert_eq!(pack.plugins, sample().plugins);
-        // Written again, both are packs of now.
-        let again = Pack::from_bytes(&pack.to_bytes().unwrap()).unwrap();
-        assert!(!again.manifest.legacy && again.plugins == pack.plugins);
-    }
-
-    #[test]
-    fn the_starter_library_file_is_the_starter_pack() {
+    fn the_starter_library_folder_is_the_starter_pack() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        // 0.35's starter library file, read as the starter pack.
-        let starter = crate::starter_pack::StarterPack::from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.36.0").unwrap();
-        let bytes = starter.to_bytes().unwrap();
-        assert_eq!(kind_of(&bytes).unwrap(), FileKind::OldStarter);
-        let old = Pack::from_bytes(&bytes).unwrap();
-        assert_eq!((old.manifest.id.as_str(), old.manifest.version.as_str(), old.manifest.legacy), (STARTER_ID, "0.36.0", true));
-        assert!(old.assets.db.character("hero").is_some() && old.assets.db.props.len() > 100 && old.history.is_some());
-        assert!(old.plugins.iter().all(|p| p.files.iter().any(|(f, _)| f == crate::plugins::PLUGIN_FILE)));
-        // The starter library of now is written as a pack, and holds the same.
         let pack = starter_from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.36.0").unwrap();
+        assert!(pack.assets.db.character("hero").is_some() && pack.assets.db.props.len() > 100 && pack.history.is_some());
+        assert!(pack.plugins.iter().all(|p| p.files.iter().any(|(f, _)| f == crate::plugins::PLUGIN_FILE)));
         let written = pack.to_bytes().unwrap();
-        assert_eq!(kind_of(&written).unwrap(), FileKind::Pack);
+        check_is_pack(&written).unwrap();
         let m = Pack::manifest_of(&written).unwrap();
-        assert_eq!((m.id.as_str(), m.version.as_str(), m.legacy, m.tags.as_slice()), (STARTER_ID, "0.36.0", false, &[STARTER_TAG.to_string()][..]));
+        assert_eq!((m.id.as_str(), m.version.as_str(), m.tags.as_slice()), (STARTER_ID, "0.36.0", &[STARTER_TAG.to_string()][..]));
         let back = Pack::from_bytes(&written).unwrap();
-        assert!(back.assets.db == old.assets.db && back.assets.files == old.assets.files && back.assets.scripts == old.assets.scripts);
-        assert_eq!((back.plugins, back.history), (old.plugins, old.history));
+        assert!(back.assets.db == pack.assets.db && back.assets.files == pack.assets.files && back.assets.scripts == pack.assets.scripts);
+        assert_eq!((back.plugins, back.history), (pack.plugins, pack.history));
         assert_eq!(starter_file_name("0.36.0"), "rustpg-starter-library-0.36.0.rpgpack");
     }
 
@@ -711,7 +663,7 @@ mod tests {
         let pack = Pack::of_plugin("night_sky", &def, sample().plugins[0].files.clone());
         assert_eq!((pack.manifest.id.as_str(), pack.manifest.title.as_str(), pack.manifest.version.as_str(), pack.manifest.tags.as_slice()), ("plugin.night_sky", "Night sky", "1.2", &[PLUGIN_TAG.to_string()][..]));
         let bytes = pack.to_bytes().unwrap();
-        assert_eq!(kind_of(&bytes).unwrap(), FileKind::Pack);
+        check_is_pack(&bytes).unwrap();
         let back = Pack::from_bytes(&bytes).unwrap();
         assert_eq!(back.plugins, pack.plugins);
         assert!(back.code().iter().any(|c| c.starts_with("plugin night_sky")));

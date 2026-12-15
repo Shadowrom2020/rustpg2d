@@ -82,7 +82,7 @@ impl Game {
 
     /// The entity of corpse `c` (`placed`: the placed character it was, for its own look).
     fn corpse_entity(&self, c: &Corpse, placed: Option<&EntityInstance>) -> RtEntity {
-        let mut rt = self.new_rt_entity(EntityKind::Character, &c.def, c.uid, &c.name, vec2(c.x, c.y), c.facing, false, 0);
+        let mut rt = self.new_rt_entity(EntityKind::Character, &c.def, c.uid, &c.name, vec2(c.x, c.y), c.facing, false);
         if let Some(a) = placed.and_then(|p| p.appearance.as_ref()) {
             rt.appearance = Appearance { size: rt.appearance.size, ..a.clone() };
         }

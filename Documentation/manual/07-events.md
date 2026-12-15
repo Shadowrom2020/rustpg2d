@@ -299,7 +299,8 @@ across map changes and in save games.
 - **Roll dice**: rolls an expression (`2d6+STR`, `1d20`, `8d6`; `STR` to `CHA` = the hero's
   modifier, `PROF` = the proficiency bonus) into a variable.
 - **Set proficiency**: makes the hero proficient in a skill, tool or saving throw, or takes it
-  away. Until 0.27 *Set skill level*; *Give skill points (unused)* does nothing since then.
+  away. (*Give skill points* and *Add mana*, which did nothing since the SRD rules, are gone
+  since 0.42, as is *Set frame*, a prop's frame offset: props switch states with *Set state*.)
 - **Apply condition**: a [condition](09-gameplay.md#conditions-and-damage) on the player or a
   character (poisoned, prone, exhaustion with its levels…) for some seconds (0 = until removed),
   with an optional **saving throw** that keeps it off (ability and DC) and **every round** damage

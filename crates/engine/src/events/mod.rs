@@ -557,8 +557,6 @@ pub enum Action {
     Teleport { map: String, spawn: String },
     /// Show/hide an entity (hidden entities don't collide or interact). Persisted.
     SetActive { target: TargetName, active: bool },
-    /// Change a prop's frame offset (e.g. open a chest). Persisted.
-    SetFrame { target: TargetName, frame: u32 },
     /// Walk an entity by a tile offset; blocks until it arrives.
     Move { target: TargetName, dx: i32, dy: i32 },
     Face { target: TargetName, facing: Facing },
@@ -606,15 +604,11 @@ pub enum Action {
     },
     /// Sets the time of day (hours, 0..24).
     SetTime { hour: f32 },
-    /// Until 0.27: skill points. Does nothing since the SRD rules (no template).
-    GiveSkillPoints { amount: i32 },
     /// Makes the hero proficient in a skill, tool or saving throw (`level` > 0) or takes the
     /// proficiency away (0). Until 0.27 a skill tree's level.
     SetSkill { skill: String, level: u32 },
     /// Teaches a spell.
     LearnSpell { spell: String },
-    /// Until 0.29: mana (negative = drain). Does nothing since spells use slots (no template).
-    AddMana { amount: i32 },
     /// Damages every character within `radius` tiles of the player (spell effects).
     DamageAround {
         damage: i32,
@@ -1238,7 +1232,6 @@ impl Action {
             Action::SetVar { .. } => "Set variable",
             Action::Teleport { .. } => "Teleport",
             Action::SetActive { .. } => "Set active",
-            Action::SetFrame { .. } => "Set frame",
             Action::Move { .. } => "Move",
             Action::Face { .. } => "Face",
             Action::Wait { .. } => "Wait",
@@ -1254,10 +1247,8 @@ impl Action {
             Action::Quest { .. } => "Quest",
             Action::Patrol { .. } => "Patrol",
             Action::SetTime { .. } => "Set time of day",
-            Action::GiveSkillPoints { .. } => "Give skill points (unused)",
             Action::SetSkill { .. } => "Set proficiency",
             Action::LearnSpell { .. } => "Learn spell",
-            Action::AddMana { .. } => "Add mana",
             Action::DamageAround { .. } => "Damage around player",
             Action::PlayerLight { .. } => "Light around player",
             Action::Aim { .. } => "Aim (then run script)",
@@ -1361,7 +1352,6 @@ impl Action {
             Action::SetVar { name: s(), op: VarOp::Set, value: 0 },
             Action::Teleport { map: s(), spawn: s() },
             Action::SetActive { target: "self".into(), active: false },
-            Action::SetFrame { target: "self".into(), frame: 1 },
             Action::Move { target: "self".into(), dx: 0, dy: 1 },
             Action::Face { target: "self".into(), facing: Facing::Down },
             Action::Wait { seconds: 0.5 },

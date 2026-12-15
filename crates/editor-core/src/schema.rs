@@ -739,13 +739,13 @@ pub fn entity_sections(kind: &str) -> Sections {
         // A prop whose definition's event reads what it says where it stands (`self_text()`: a
         // sign, a notice board): its text first.
         "Prop that says something" => &[
-            ("Placed here", "text name facing active ~frame"),
+            ("Placed here", "text name facing active"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             ("", "uid kind def x y state count patrol schedule shop appearance equipment inventory portrait activity faction stats behavior carrying"),
         ],
         "Prop" => &[
-            ("Placed here", "name facing active ~frame ~text"),
+            ("Placed here", "name facing active ~text"),
             ("Its own, instead of the definition's", "container lock loot light"),
             ("Events", "triggers"),
             // (Its state: picked among the definition's states above the form.)
@@ -756,9 +756,9 @@ pub fn entity_sections(kind: &str) -> Sections {
             ("Daily life", "patrol schedule activity carrying"),
             ("Their own, instead of the definition's", "behavior appearance equipment inventory portrait shop loot stats light"),
             ("Events", "triggers"),
-            ("", "uid kind def x y count state frame container lock text"),
+            ("", "uid kind def x y count state container lock text"),
         ],
-        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state frame container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text carrying")],
+        _ => &[("Placed here", "name count active light"), ("Events", "triggers"), ("", "uid kind def x y facing state container lock loot patrol schedule shop appearance equipment inventory portrait activity faction stats behavior text carrying")],
     }
 }
 
@@ -905,9 +905,9 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
     ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
-    ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd ~rules_version"),
+    ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
     ("Title & menus", "The title screen, the pause menu, the action bar.", "title menu action_bar"),
@@ -1116,6 +1116,11 @@ const REFERENCES: &[(&str, &[RefKind])] = {
 /// which no picker can know from the field alone.
 #[cfg(test)]
 const BY_CONTEXT: &[&str] = &["Value.Text"];
+
+/// Texts the engine writes itself whatever they held (the engine's version stamp): every probe
+/// would see them change.
+#[cfg(test)]
+const WRITTEN_BY_THE_ENGINE: &[&str] = &["ProjectConfig.engine_version"];
 
 /// Names a project makes up as it goes, which a text field takes one of: the form offers the
 /// ones in use, and a new one is typed.
@@ -2092,7 +2097,7 @@ mod tests {
             });
         }
         let mut problems = Vec::new();
-        for site in seen.iter().filter(|s| !BY_CONTEXT.contains(&s.as_str())) {
+        for site in seen.iter().filter(|s| !BY_CONTEXT.contains(&s.as_str()) && !WRITTEN_BY_THE_ENGINE.contains(&s.as_str())) {
             let table: BTreeSet<RefKind> = REFERENCES.iter().find(|(s, _)| s == site).map(|(_, k)| k.iter().copied().collect()).unwrap_or_default();
             let renames = found.get(site).cloned().unwrap_or_default();
             if renames != table {

@@ -26,14 +26,6 @@ pub use dice::{Expr, Mode};
 pub use rules::{ATTRIBUTION, ATTRIBUTION_FILE};
 pub use statblock::{npc_template, npc_templates, DamagePart, FeatureKind, HitRider, Regeneration, Size, Speeds, StatAction, StatAttack, StatBlock, StatFeature, StatLegendary, StatSpell, StatSpellcasting};
 
-/// The rules' conversion version of projects made by this editor (`ProjectConfig::rules_version`);
-/// projects below it are refused ([`crate::project::made_before_035`]): 0.35 converted them. 1 = the skill tree became SRD proficiencies (0.28); 2 = the
-/// status effects became conditions, and those without one (haste, strength, weakness,
-/// shield) were taken out (0.28); 3 = spells became the SRD's (slots instead of mana: their
-/// old effects as spell parts, 0.30); 4 = weapons and armor became the SRD's (categories,
-/// properties, the armor table: 0.31).
-pub const RULES_VERSION: u32 = 4;
-
 /// Settings of the rules (`project.ron` `rules`): what a new game's hero starts with until the
 /// character creator sets it.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

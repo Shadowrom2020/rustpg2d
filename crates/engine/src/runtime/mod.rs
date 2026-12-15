@@ -314,8 +314,6 @@ struct RtEntity {
     /// schedules only show / hide characters that aren't hidden (they move in and out of sight
     /// with `away`); `active` is what is drawn now.
     hidden: bool,
-    /// Legacy frame offset added to the state's sprite (SetFrame action).
-    frame: u32,
     /// Current state of a prop (index into its definition's states; 0 = default).
     state: usize,
     /// `state` is the one the clock shows (`hours.rs`), not one an event or a script set.
@@ -1489,7 +1487,6 @@ impl Game {
         pos: Vec2,
         facing: Facing,
         active: bool,
-        frame: u32,
     ) -> RtEntity {
         let ts = self.ts();
         let low = kind == EntityKind::Prop && self.project.db.prop(def).is_some_and(|d| d.low);
@@ -1523,7 +1520,6 @@ impl Game {
             home: pos,
             active,
             hidden: false,
-            frame,
             solid,
             low,
             flat,
@@ -1609,7 +1605,6 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.state = idx;
         e.by_hour = false;
-        e.frame = 0;
         e.solid = solid;
         e.changed_at = Some(now);
         self.persist(i);
@@ -1629,7 +1624,7 @@ impl Game {
         part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
         for p in self.world.dropped.get(&map.name).into_iter().flatten() {
-            let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true, 0);
+            let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true);
             rt.count = p.count;
             out.push(rt);
         }
@@ -1654,7 +1649,6 @@ impl Game {
             pos,
             st.map_or(e.facing, |s| s.facing),
             st.map_or(e.active, |s| s.active),
-            st.map_or(e.frame, |s| s.frame),
         );
         rt.count = count;
         // Placed inactive (or switched off and saved so): hidden until *Set active* shows it.
@@ -1717,19 +1711,10 @@ impl Game {
         rt.unlocked = st.is_some_and(|s| s.unlocked);
         rt.obj_hp = st.and_then(|s| s.hp);
         if let Some(d) = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten() {
-            // Saved state; saves from before named states store a frame offset.
-            let name = match st {
-                Some(s) => match &s.state {
-                    Some(n) => Some(n.clone()),
-                    None => d.state_of_offset(s.frame),
-                },
-                None => Some(e.state.clone()),
-            };
-            if let Some(idx) = name.and_then(|n| d.state_index(&n)) {
+            // The saved state, else the one it was placed in.
+            let name = st.and_then(|s| s.state.clone()).unwrap_or_else(|| e.state.clone());
+            if let Some(idx) = d.state_index(&name) {
                 rt.state = idx;
-                if st.is_none_or(|s| s.state.is_some() || d.state_of_offset(s.frame).is_some()) {
-                    rt.frame = 0;
-                }
                 rt.solid = d.state_look(idx).1;
             }
         }
@@ -1898,7 +1883,6 @@ impl Game {
         self.note_inside_ways();
         self.follow_the_hour();
         self.rebuild_occupancy();
-        self.restore_unlocked();
         // Quest objects show only once their quest is under way; offers and the markers' routes
         // are found again for this map.
         self.apply_quest_objects();
@@ -2282,7 +2266,7 @@ impl Game {
         let d = &m.decor[i];
         let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return false };
         let tint = Color { a: self.cover_alpha.get(), ..WHITE };
-        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), 0, vec2(d.x as f32, d.y as f32), d.flip, tint)
+        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip, tint)
     }
 
     /// Draws decoration `i` as it stands in the world: [`Game::draw_decor`], a building with its
@@ -2772,7 +2756,7 @@ impl Game {
         let facing = Facing::from_vec((hero.0 - tile.0) as f32, (hero.1 - tile.1) as f32).unwrap_or(Facing::Down);
         let uid = self.next_spawn_uid;
         self.next_spawn_uid += 1;
-        let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true, 0);
+        let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true);
         self.loaded.entities.push(e);
         // (Pushed in by more than a tile: the occupancy grid learns of it now.)
         self.occupy(self.loaded.entities.len() - 1);
@@ -2914,7 +2898,6 @@ impl Game {
             // Indoors at a schedule stop is not inactive (the schedule brings it out again);
             // a hidden character stays hidden wherever its schedule is.
             active: (e.active || e.away) && !e.hidden && !e.knocked_out,
-            frame: e.frame,
             x: e.body.pos.x,
             y: e.body.pos.y,
             facing: e.body.facing,
@@ -3234,7 +3217,7 @@ impl Game {
         }
         if input::act_pressed(Act::QuickLoad) {
             if let Err(e) = self.load_game("quick") {
-                self.ui.toast(format!("Load failed: {e}"));
+                self.ui.toast(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string())));
             }
         }
 
@@ -4035,11 +4018,10 @@ impl Game {
     /// Applies project rules (inventory size, stack limits) to the world state, e.g. after loading.
     fn prepare_world(&mut self) {
         self.world.coins = self.coin_kinds();
-        // (Coins in an older save's bag go into the purse.)
+        // (Coins in the bag go into the purse.)
         self.world.bank_coins();
         // (The race's parent may have changed since the save: a race became a subrace.)
         self.world.player_race_parent = self.project.db.race(&self.world.player_race).map(|r| r.parent.clone()).unwrap_or_default();
-        self.world.renumber_old_drops();
         self.init_skills(self.world.play_time == 0.0 && self.world.current_map.is_empty());
         // Games started without the creator (or saved before it existed) get the default name.
         if self.world.player_name.trim().is_empty() {
@@ -5248,14 +5230,14 @@ impl Game {
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
         for (drawn, _, _) in items {
             let Some(id) = key(*drawn) else { continue };
-            let (prop, state, facing, feet, flip, frame) = match *drawn {
+            let (prop, state, facing, feet, flip) = match *drawn {
                 Drawn::Decor(i) => {
                     let d = &self.loaded.map.decor[i];
-                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip, 0)
+                    (self.loaded.map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)), d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32), d.flip)
                 }
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
-                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false, e.frame)
+                    (db.prop(&e.def), e.state, e.body.facing, e.body.pos, false)
                 }
                 _ => continue,
             };
@@ -5268,7 +5250,7 @@ impl Game {
             let r = on_screen(feet, self.assets.prop_drawn_rect(p, state, facing, feet, flip, ts));
             let r = if lift > 0.0 { Rect { y: r.y - lift * render::iso::HEIGHT * u, ..r } } else { r };
             let lowered = |b: &render::scene3d::Body| render::scene3d::Body { lift: b.lift - lift, pose: b.pose.map(|(lo, hi)| (lo - Vec3::Y * lift, hi - Vec3::Y * lift)), ..*b };
-            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, frame, feet, flip, &lowered(body)) > 0.15);
+            let covers = watched.iter().zip(&bodies).any(|((b, ..), body)| (body.pose.is_some() || r.overlaps(b)) && self.assets.prop_cover(p, state, facing, feet, flip, &lowered(body)) > 0.15);
             want.insert(id, covers);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;
@@ -5325,7 +5307,7 @@ impl Game {
         let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.frame, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
+                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
                 if ok {
                     self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.windows_strength(lights::WindowsOf::Entity(e.uid)), self.cover_alpha.get());
                 }
@@ -5770,8 +5752,6 @@ impl ActionHost for Game {
                 self.world.hour = hour.rem_euclid(24.0);
                 Step::Continue
             }
-            // Skill points are gone with the skill tree (0.28).
-            Action::GiveSkillPoints { .. } => Step::Continue,
             Action::SetSkill { skill, level } => {
                 self.world.set_proficient(skill, *level > 0);
                 Step::Continue
@@ -5780,8 +5760,6 @@ impl ActionHost for Game {
                 self.learn_spell(spell);
                 Step::Continue
             }
-            // Mana went with the SRD's spell slots (0.30).
-            Action::AddMana { .. } => Step::Continue,
             Action::DamageAround { damage, radius, damage_type } => {
                 self.damage_around(*damage, *radius, false, *damage_type);
                 Step::Continue
@@ -6062,13 +6040,6 @@ impl ActionHost for Game {
                 match self.entity_index(target, ctx.owner) {
                     Some(i) if self.try_open_shop(i, false) => {}
                     _ => eprintln!("[events] Open shop: '{target}' is not a merchant on this map"),
-                }
-                Step::Continue
-            }
-            Action::SetFrame { target, frame } => {
-                if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.loaded.entities[i].frame = *frame;
-                    self.persist(i);
                 }
                 Step::Continue
             }

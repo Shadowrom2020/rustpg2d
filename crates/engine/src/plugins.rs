@@ -14,9 +14,7 @@
 //! (`Settings::plugin_keys`) override them; a pressed key calls its script function.
 //! The editor never merges them into the project's files: they stay in their folder, and
 //! replacing the folder updates a plugin. Shared as a pack (`crate::packs`, [`pack`]: a
-//! `.rpgpack` whose manifest is the plugin's, tagged `plugin`), or inside any pack; 0.35's
-//! `.r2dplugin` files (the `data.pack` format with the folder's files under `<id>/`) are still
-//! read ([`from_file`]).
+//! `.rpgpack` whose manifest is the plugin's, tagged `plugin`), or inside any pack ([`from_file`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -33,8 +31,6 @@ use crate::script_ui::HudElement;
 pub const PLUGINS_DIR: &str = "plugins";
 /// A plugin's description, in its folder.
 pub const PLUGIN_FILE: &str = "plugin.ron";
-/// The extension of 0.35's plugin files (read, no longer written: plugins are shared as packs).
-pub const EXTENSION: &str = "r2dplugin";
 
 /// What a parameter holds; the editor shows the matching field.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -541,7 +537,7 @@ pub fn pack(root: &Path, id: &str) -> Result<Vec<u8>> {
     crate::packs::Pack::of_plugin(id, &def, crate::pack::read_dir_files(&dir)?).to_bytes()
 }
 
-/// The plugins of a file someone shared: a pack (each plugin it holds), or a plugin file of 0.35.
+/// The plugins of a file someone shared: a pack (each plugin it holds).
 /// Each with its id, its definition and its files (relative to its folder).
 pub fn from_file(bytes: &[u8]) -> Result<Vec<(String, PluginDef, Files)>> {
     let pack = crate::packs::Pack::from_bytes(bytes)?;
@@ -560,26 +556,6 @@ pub fn from_file(bytes: &[u8]) -> Result<Vec<(String, PluginDef, Files)>> {
 
 /// Files with their paths relative to a folder.
 pub type Files = Vec<(String, Vec<u8>)>;
-
-/// A plugin's id, definition and files (relative to its folder) from a `.r2dplugin`.
-pub fn unpack(bytes: &[u8]) -> Result<(String, PluginDef, Files)> {
-    let files = crate::pack::read_all(bytes).context("not a plugin file")?;
-    let id = files.iter().find_map(|(p, _)| p.strip_suffix(&format!("/{PLUGIN_FILE}")).filter(|id| !id.contains('/')).map(str::to_string)).context("the file holds no plugin.ron")?;
-    if !valid_id(&id) {
-        bail!("'{id}' is no plugin id");
-    }
-    let mut out = Vec::new();
-    for (p, b) in files {
-        let Some(rel) = p.strip_prefix(&format!("{id}/")) else { bail!("{p} is outside the plugin's folder") };
-        if !crate::project::safe_rel(rel) {
-            bail!("unsafe path in the plugin: {p}");
-        }
-        out.push((rel.to_string(), b));
-    }
-    let def_text = out.iter().find(|(p, _)| p == PLUGIN_FILE).map(|(_, b)| String::from_utf8_lossy(b).into_owned()).unwrap_or_default();
-    let def: PluginDef = ron::from_str(&def_text).context("reading its plugin.ron")?;
-    Ok((id, def, out))
-}
 
 /// What installing a plugin did.
 #[derive(Debug, PartialEq)]
@@ -711,12 +687,11 @@ mod tests {
         std::fs::write(plugin_dir(&src, "test").join("defs/sounds.ron"), r#"[(id: "ding", file: "sounds/ding.wav")]"#).unwrap();
         // Shared as a pack, it comes back as it was.
         let bytes = pack(&src, "test").unwrap();
-        assert_eq!(crate::packs::kind_of(&bytes).unwrap(), crate::packs::FileKind::Pack);
+        crate::packs::check_is_pack(&bytes).unwrap();
         let [(id, back, files)]: [(String, PluginDef, Files); 1] = from_file(&bytes).unwrap().try_into().unwrap();
-        // (A plugin file of 0.35 is read the same way.)
+        // (A plugin file of 0.35 is refused with the one message.)
         let old: Vec<(String, Vec<u8>)> = files.iter().map(|(f, b)| (format!("test/{f}"), b.clone())).collect();
-        let (old_id, old_def, _) = from_file(&crate::pack::write(&old).unwrap()).unwrap().remove(0);
-        assert_eq!((old_id.as_str(), &old_def), ("test", &def));
+        assert_eq!(from_file(&crate::pack::write(&old).unwrap()).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
         assert_eq!((id.as_str(), &back), ("test", &def));
         assert!(files.iter().any(|(p, _)| p == "scripts/test.rhai"));
         let proj_root = root.join("proj");

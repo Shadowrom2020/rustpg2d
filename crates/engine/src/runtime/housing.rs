@@ -59,14 +59,14 @@ impl Game {
         let tile = self.tile_of(self.player.pos + vec2(dx, dy) * ts * 0.9);
         let mut pos = self.tile_spot(tile);
         // Furniture wider (or deeper) than a tile reaches away from the player, not over them.
-        let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true, 0));
+        let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true));
         pos += match self.player.facing {
             Facing::Right => vec2((r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Left => vec2(-(r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Down => vec2(0.0, (r.h - ts).max(0.0)),
             Facing::Up => Vec2::ZERO,
         };
-        let rt = self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true, 0);
+        let rt = self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true);
         if !self.room_for(&rt) {
             self.ui.toast("There's no room there.".into());
             return true;

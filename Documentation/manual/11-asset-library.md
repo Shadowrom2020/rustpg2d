@@ -89,9 +89,13 @@ you look at first.
 ### Updating the library
 
 The starter library is a **pack** like any other ([Packs](#packs)). When the editor filled your
-library from it (a new library, or a library an editor before 0.36 filled: it is recognised as it is,
-nothing in it is touched), it is listed there as the installed *Starter asset library*, *came with the
-editor*. When the editor carries a newer one, it **says so once** (a line in the status bar and a
+library from it, it is listed there as the installed *Starter asset library*, *came with the
+editor*. A library an editor before 0.41.0 filled is offered the starter library **whole** instead:
+the editor says so once when it opens it (*Your asset library was filled by a version of R(ust)PG
+before 0.41.0…*), takes the starter out of its list of packs (nothing else in it is touched) and the
+Library tab offers it as a pack that isn't installed (*Take the one this editor has*): what the library
+lacks comes in, your own assets stay, and starter assets you changed are replaced only if you choose
+so (*Replace* for assets under the same id; *Keep*, the default, leaves them). When the editor carries a newer one, it **says so once** (a line in the status bar and a
 toast, not a window: *This editor has the starter library X; your asset library has Y…*), and
 **Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
 the one this editor has*, or *Download it*: the file of this editor's version, checked against the
@@ -116,14 +120,13 @@ project* on the same side then lists the project's assets that are older than th
 updates them, as one step (what you changed in the project stays unless ticked).
 
 How it tells your edits from older versions: the library keeps what each version of a pack shipped
-(`packs/<id>/history.ron`; for the starter library the editor knows every version it ever shipped,
-`assets/starter_history.ron`); an asset that matches one of them was never changed by
+(`packs/<id>/history.ron`; for the starter library the editor knows every version it shipped since
+0.41.0, `assets/starter_history.ron`); an asset that matches one of them was never changed by
 you.
 
 The library lives in `~/.local/share/rustpg/library` (Windows: `%LOCALAPPDATA%\rustpg\library`;
 macOS: `~/Library/Application Support/rustpg/library`). `RUSTPG_LIBRARY` moves it. An installed
-starter library file is `starter/starter-library.rpgpack` beside it (0.35's
-`starter/starter-library.r2dlib` is read too).
+starter library file is `starter/starter-library.rpgpack` beside it.
 
 ## Placeholders
 
@@ -284,9 +287,9 @@ An asset taken from a pack remembers it, and the Publishing page lists the packs
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
 
 There is one file kind: a plugin shared on its own and the starter library are packs too (the
-release's `rustpg-starter-library-X.Y.Z.rpgpack`). The files of 0.35, asset packages
-(`.rpgpack`), plugin files (`.r2dplugin`) and starter library files (`.r2dlib`), are read as packs;
-nothing writes them any more.
+release's `rustpg-starter-library-X.Y.Z.rpgpack`). Packs written before 0.41.0 (pack format 1, and
+0.35's asset packages, `.r2dplugin` plugin files and `.r2dlib` starter library files) are refused
+with one message ([Older projects](01-getting-started.md#older-projects)).
 
 ## Plugins
 

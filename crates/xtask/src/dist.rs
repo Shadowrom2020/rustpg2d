@@ -6,7 +6,7 @@
 //!   carries it there with its file modes);
 //! - `rustpg-starter-library-X.Y.Z.rpgpack`: the starter asset library as a pack
 //!   (`engine::packs::starter_from_dir`, id `rustpg2d.starter`), which the editors download or
-//!   load from a file (0.35 wrote it as a `.r2dlib` file of its own);
+//!   load from a file;
 //! - `index.ron`: the index of a source of packs (`engine::packs::SourceIndex`) naming the starter
 //!   library with its size and SHA-256: the release's download folder is the editors' official
 //!   source (`editor_core::packs::official_source`);

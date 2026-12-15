@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runtime smoke test: the game and the editor really run on a scratch copy of the example project
 # (CI's "Runtime smoke" job; runs the same way on a developer machine). It checks `status` fields
-# of scripted runs: title screen, a map with the player, the clock, loading a save game of 0.35,
+# of scripted runs: title screen, a map with the player, the clock, loading a save game of this version,
 # quick-saving, a map change with its autosave, a turn-based fight, how long loading the example
 # takes (RUSTPG_PERF), a small game built from an empty project through the agent server of the
 # editor without a window and played, and that server's other tools walked on it
@@ -89,20 +89,20 @@ else
   failed=$((failed + 1))
 fi
 
-# The fixture save (written by the 0.35 game) loads, moved to the village's east edge (the hero is put
+# The fixture save (a quick save of this version's game) loads, moved to the village's east edge (the hero is put
 # there by editing the file: its flags and items stay); the hero steps over the edge (a map change with
 # its autosave); quick-saving (F5) writes the file again. One start of the game for the three.
 # (The waits are long for a software renderer at a few frames a second: with the old ones, 1.5 s after
 # the load and 3 s after the step, the hero had not reached the forest there, 2026-12-14.)
 mkdir -p "$WORK/proj/saves"
-sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2556.0, 1008.0)/' "$FIXTURES/saves/save-0.35.0.ron" > "$WORK/proj/saves/quick.ron"
+sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2556.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
 touch -d "2000-01-01" "$WORK/proj/saves/quick.ron"
 rm -f "$WORK/proj/saves/autosave.ron"
 line=$(game "wait 1; press f9; wait 6; status; hold right 1.5; wait 8; status; press f5; wait 1; quit" --no-title --map house --spawn start)
-expect "a save game of 0.35 loads" "$(status 1)" "map=village" "fixture_flag" '"potion": 2'
+expect "a save game loads" "$(status 1)" "map=village" "fixture_flag" '"potion": 2'
 expect "a map change with its autosave" "$(status 2)" "map=forest" "autosave=saved"
 if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
-if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-0.35.0.ron" ] && grep -q "version: 2" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
+if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-current.ron" ] && grep -q "version: 3" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
 
 # A turn-based fight: the giant rat asleep north of Whisperwood's path (10,15) notices the hero beside it and one starts; the AI plays the
 # enemy's turn (without pauses) until it is the player's turn again, and the player's attack is a roll.

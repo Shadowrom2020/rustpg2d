@@ -1,11 +1,11 @@
-//! Binary map format, version 3 (R(ust)PG 0.21, painted maps): `MAGIC | version (u32 LE) |
+//! Binary map format, version 4 (R(ust)PG 0.41.0; the layout of version 3, painted maps of
+//! 0.21, unchanged): `MAGIC | version (u32 LE) |
 //! lz4(postcard(Core3))`, where `Core3` holds the painted ground (`materials`, `ground`), the
 //! decorations (`decor_defs`, `decor`) and the collision in compact binary form, and everything
 //! else (entities, zones, links, triggers, properties) as a RON string ([`Meta`]). RON is
 //! self-describing, so new optional fields can be added to [`Meta`] without breaking existing maps.
 //!
-//! Versions 1 and 2 (tile maps, before 0.21) are refused, with the message that the project needs
-//! R(ust)PG 0.35 first.
+//! Older versions (maps written before 0.41.0) are refused with `project::MADE_BEFORE_041`.
 
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
@@ -16,7 +16,7 @@ use crate::entity::EntityInstance;
 use crate::events::Trigger;
 
 const MAGIC: &[u8; 6] = b"R2DMAP";
-pub const FORMAT_VERSION: u32 = 3;
+pub const FORMAT_VERSION: u32 = 4;
 
 #[derive(Serialize)]
 struct CoreRef<'a> {
@@ -31,8 +31,8 @@ struct CoreRef<'a> {
     decor: &'a [crate::decor::Decor],
 }
 
-/// Version 3: the painted ground and decorations instead of tile layers (postcard: fields by
-/// position).
+/// The painted ground and decorations (postcard: fields by position; the layout of version 3,
+/// frozen).
 #[derive(Deserialize)]
 struct Core3 {
     name: String,
@@ -224,7 +224,7 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
     let version = u32::from_le_bytes(bytes[6..10].try_into().unwrap());
     match version {
         FORMAT_VERSION => {}
-        1 | 2 => bail!("a tile map (before 0.21): {}", crate::project::MADE_BEFORE_035),
+        v if v < FORMAT_VERSION => bail!(crate::project::MADE_BEFORE_041),
         v => bail!("unsupported map format version {v} (newest supported: {FORMAT_VERSION})"),
     }
     let claimed = u32::from_le_bytes(bytes[10..14].try_into().unwrap());
@@ -298,15 +298,20 @@ mod tests {
     use crate::entity::EntityKind;
     use crate::map::CollisionOverride;
 
-    /// Tile maps (versions 1 and 2, before 0.21) are refused with the message that names 0.35.
+    /// Maps of the formats before 0.41.0 (1 and 2: tile maps; 3: the same layout as now) are
+    /// refused with the one message; a newer one says so.
     #[test]
-    fn tile_maps_are_refused() {
+    fn maps_of_before_0_41_are_refused() {
         let good = encode(&Map::new("m", 8, 8)).unwrap();
-        for v in [1u32, 2] {
+        assert_eq!(u32::from_le_bytes(good[6..10].try_into().unwrap()), FORMAT_VERSION);
+        for v in [1u32, 2, 3] {
             let mut old = good.clone();
             old[6..10].copy_from_slice(&v.to_le_bytes());
-            assert!(decode(&old).unwrap_err().to_string().contains(crate::project::MADE_BEFORE_035));
+            assert_eq!(decode(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
         }
+        let mut newer = good.clone();
+        newer[6..10].copy_from_slice(&(FORMAT_VERSION + 1).to_le_bytes());
+        assert!(decode(&newer).unwrap_err().to_string().contains("newest supported"));
     }
 
     #[test]

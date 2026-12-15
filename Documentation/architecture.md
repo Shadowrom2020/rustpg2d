@@ -118,8 +118,8 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
 
 ## 2. Data model
 
-**Project** = a folder: `project.ron` (`ProjectConfig`: name, player, inventory size, magic, the
-SRD `rules` and `rules_version`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `sprites/`, `materials/`, `tilesets/` (pictures of converted tiles),
+**Project** = a folder: `project.ron` (`ProjectConfig`: the `engine_version` that wrote it, name,
+player, inventory size, magic, the SRD `rules`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `sprites/`, `materials/`, `tilesets/` (pictures of converted tiles),
 `sounds/`, `scripts/*.rhai`, `lang/<code>.ron`, the editor's own `editor/meta.ron` (§5) and the
 ignored `saves/`. `Project::load` reads it
 all into `Database` (`defs.rs`), one `Vec` per kind, referenced by string ids everywhere
@@ -200,16 +200,21 @@ tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC`
 a postcard `Core3` (name, size, collision, a RON string `Meta` with everything else, the materials,
 the ground and the decorations).
 
-**Older projects.** Projects older than 0.35 (tilesets, maps of format versions 1 and 2, 16 px tiles, a rules
-version below 4) are refused with a message naming 0.35 (`project::made_before_035`, `refuse_before_035`;
-`io` refuses maps of versions 1 and 2 when it loads them), and so are packages and libraries of
-tiles or 16 px art. The bridge is `v0.35.0-alpha.1` (0.35.0 stays an alpha; no final is cut): an
-older project is opened and saved there first, which keeps every converter out of this code. The
-check can't see everything: a project of 0.31 to 0.34 looks like a 0.35 one and loads like one.
-0.35 projects need no conversion: what 0.36 reshaped loads through serde defaults
-(`editor/meta.ron`, `LightSpec.offset`, `PropDef.picture_offset`) or is read and dropped (`held`,
-`carry`, `body`, `pieces`, `turns`, `anim`, a spell's `effect`, the races' `max_hp` / `speed` /
-`defense`: an old speed in percent becomes `walk_ft`, `races::adopt_old_speeds`).
+**Older files.** Everything a version before 0.41.0 wrote is unsupported (the maintainer's decision of
+2026-12-15, before the SRD 5.2 work): every file says which version wrote it, and an older one is
+refused with one message, `project::MADE_BEFORE_041`. `project.ron` carries `engine_version` (the
+engine's `CARGO_PKG_VERSION`, written by `ProjectConfig`'s serializer whatever the field holds);
+a project or library without it is older (`project::made_before_041`, `refuse_older`: the game, the
+editor's `Workspace::new` and its folder conversion). Save games have `SAVE_VERSION` 3, maps
+`map::io::FORMAT_VERSION` 4 (the stored layout of version 3, `Core3`, is unchanged: only the number was
+raised), packs `packs::FORMAT` 2; a lower number is refused (`WorldState::from_ron`, `io::decode`,
+`PackManifest::fits`), and so are 0.35's shared files (`packs::check_is_pack`). There is no
+converter and no bridge any more (0.35 was one until 0.41): the readers of 0.35 to 0.40 files went
+with it (16 px and tile packages, frame offsets of props, 0.35's race speeds, serde aliases of old
+names, 0.27's effect names in scripts). An asset library of an older editor is the one exception:
+it is read, its starter record taken out, and the starter library offered whole (below).
+Unknown fields are still ignored when a file is read (no `deny_unknown_fields`), and fields this
+version's writer leaves out when they hold their default keep `serde(default)`.
 
 **Save games** (`state.rs`): `WorldState` as RON in `saves/<slot>.ron` (plus `autosave`): flags,
 variables, inventory, equipment, quests, shops, containers, per-map entity states, dropped items,
@@ -226,20 +231,22 @@ players' settings folders are named by it.
 `~/.local/share/rustpg/library` (`RUSTPG_LIBRARY` overrides). The editor's starter set is the
 committed folder `assets/starter_library/`. Releases publish it as a pack,
 `rustpg-starter-library-X.Y.Z.rpgpack` (`packs::starter_from_dir`: id `rustpg2d.starter`, its
-plugins and `history.ron`; written by `xtask dist` with the `index.ron` that offers it; 0.35's
-`.r2dlib`, `starter_pack.rs`, is still read as that pack). `crates/editor-core/src/starter.rs` finds
+plugins and `history.ron`; written by `xtask dist` with the `index.ron` that offers it).
+`crates/editor-core/src/starter.rs` finds
 it (`RUSTPG_STARTER_PACK`, the checkout's folder, an installed file beside the library, a
 development build's source folder; the Library tab downloads it from the release, checked against
 its `SHA256SUMS`). A new library is filled once by installing it as a pack; nothing comes into a
 library by itself afterwards (`library::open_library` only opens or makes an empty one), so what
 an editor carries never changes a library behind the creator's back. A library
-an editor before 0.36 filled (its `starter.stamp`) is recorded as having the starter pack installed
-(`packs::record_starter`), and the editor says once when it has a newer starter (`starter::news`).
+an editor before 0.41.0 filled (no `engine_version` in its `project.ron`) has the starter taken out of
+its `packs.ron` (`packs::forget_starter`, its assets stay) and is stamped: the Library tab then offers
+the starter whole, as a pack not installed (an install asks what to do with assets of the same id), and
+the editor says so once (`starter::news`, which also says once when it has a newer starter).
 New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
-function any starter set shipped, written by `cargo run -p rustpg-editor-core --example
-starter_history` from git: the current branch's history and the release tags, never other
-branches' unmerged work; a test keeps it current), replaces untouched assets, asks about edited
+function a starter set shipped since 0.41.0: `cargo run -p rustpg-editor-core --example
+starter_history` adds the working tree's set to it, `--reset` started it again from 0.41.0's state on
+2026-12-15; a test keeps it current), replaces untouched assets, asks about edited
 and retired ones, and backs the library folder up first. An item's own 3D model is one of the
 item's files (`starter_update::own_files`), and a file missing from a library counts as untouched,
 so the next update brings it back.
@@ -248,8 +255,8 @@ so the next update brings it back.
 of `pack.ron` (`PackManifest`: id, title, author, version, licence, what it needs), `assets/` (a
 `Bundle`: definitions, their files and script functions), `plugins/<id>/`, `previews/` and an
 optional `history.ron`; a plugin shared alone (`Pack::of_plugin`) and the starter library are packs
-too, and `Pack::from_bytes` also reads 0.35's asset packages, plugin files (`.r2dplugin`) and the
-starter library file (`.r2dlib`) as packs (`PackManifest::legacy`); nothing writes those any more.
+too. Packs of format 1 (before 0.41.0) and 0.35's asset packages, plugin files (`.r2dplugin`) and
+starter library files (`.r2dlib`) are refused with the one message.
 The Library tab reads, compares and installs a pack on a thread (`editor-core/src/packjob.rs`, as
 `exportjob.rs` exports: a copy of the library, the changed one handed back). A source (a web
 address or a folder) offers packs through a `SourceIndex` with each pack's size and SHA-256. The
@@ -257,8 +264,7 @@ editor's side is editor-core's `packs.rs`: installing into the library (record `
 ids kept, replaced or copied), updating a pack asset by asset over `starter_update::plan` /
 `apply` (the starter library is the pack `rustpg2d.starter`), sharing a selection, reading sources.
 One format for everything shared means one way to look at, install, update and credit it; the
-extension stays `.rpgpack` for the new format and 0.35's asset packages alike, the file itself
-says which it is (`packs::kind_of`). Sources need no accounts and no server of ours: an `index.ron`
+file itself says whether it is a pack (`packs::check_is_pack`), not its name. Sources need no accounts and no server of ours: an `index.ron`
 on any static web space (a GitHub release, pages) or in a folder. An editor's official source
 (`packs::official_source`) is the release folder of its own version, not "latest", so the starter
 it is offered is the one made for it (releases before 0.36.0-alpha.1 have no index). *Share…*
@@ -324,7 +330,7 @@ reprs. Races carry their SRD data (`races.rs`: a subrace's `parent`, `RaceDef::m
 and resistances) and backgrounds are a definition kind of their own (`backgrounds.rs`); editor-core's
 `srd_import.rs` (run by its `srd_import` example) writes both from a pinned checkout of
 5e-database; the creator (`runtime/creator.rs`) has a second page for scores, choices and the
-background; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused: 0.35 converts it.
+background; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
 
 Levels and the hero's hit points are SRD too (`progression.rs`): the XP table, `max_hp(level, CON,
 rolls, per_level)`. `WorldState::hp_rolls` keeps what each level's hit die gave (missing = the
@@ -370,7 +376,7 @@ HP, Relentless Rage, then `after_damage`: Dark One's Blessing, Retaliation), `wh
 Survivor) and the AI's `ai_class_step`.
 
 Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fields and its
-mechanics as `SpellPart`s; projects below `srd::RULES_VERSION` are refused (0.35 converts them). A class's `Spellcasting` says how it has its spells; slots
+mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots
 come from its level table (`spellcasting.spell_slots_level_N`), spent ones live in
 `WorldState::slots_spent` / `Companion::slots_spent` (rests reset them), known spells in
 `WorldState::spells` / `Companion::spells`, prepared ones in `prepared` (empty = the first ones it
@@ -743,8 +749,7 @@ camera action's zoom and photo mode's multiply that. A world pixel is therefore 
 everything drawn in the world is filtered (no pixel grid). The world pixel stayed the unit of
 positions, hitboxes, building measures, light offsets and the script API (0.37 had planned tiles or
 feet): counting in another unit would change every stored number of maps, definitions and saves,
-and 0.35's files in `crates/engine/tests/fixtures/` would load with wrong sizes (a proposal in the
-roadmap's *Backlog*). `Game::view` (an `iso::View`: target,
+and files of earlier versions would load with wrong sizes (a proposal in the roadmap's *Backlog*). `Game::view` (an `iso::View`: target,
 zoom, window size; kept for the frame in `frame_view`, so mouse picking between frames sees what
 is on the screen) gives two kinds of camera:
 
@@ -1877,7 +1882,7 @@ the technical name is `rustpg`, the display names R(ust)PG and R(ust)PG Studio; 
 read), log prefixes, test homes, packages and application ids are renamed; what lies under the old name is taken over as a copy
 (`paths::own_folder`: `<config|data|cache>/rustpg2d` into `rustpg` once, the old folder untouched, a failed copy leaving an empty folder;
 the folders of `rust2d` are never read), project files are written `.rpgproject` and packs `.rpgpack` (the `.r2dproject` and `.r2dpack` of
-before open as they did), the starter library's pack id stays `rustpg2d.starter` (stored in libraries). The web game left on 2026-12-10 by the
+before opened as they did until 0.42 refused everything before 0.41.0), the starter library's pack id stays `rustpg2d.starter` (stored in libraries). The web game left on 2026-12-10 by the
 user's word, every Rust change it needed approved ("do them all" for what it had held back, *Known gaps*); the desktop downloads go to itch.io.
 
 *The world's people.* The user, 2026-12-08: "the smith brom isn't hitting the ambos correctly. We should look at the animations and behavior
@@ -1995,8 +2000,8 @@ map worked on, the asset library's state, the problems, search and usages, Gener
 the agent server, the file watcher, and what the window tells agents (`looking_at`, `asking`).
 `Workspace::open_path(path, Gpu)` opens a project file or folder (below). `Gpu::Yes` loads the
 textures and models (`Assets`), which needs gfx set up on the thread; `Gpu::No` (tests, the
-headless agent server without a graphics device) loads no pictures and draws nothing. Projects older than 0.35 (16 px tiles,
-tile maps, an older rules version) are refused with a message naming 0.35.
+headless agent server without a graphics device) loads no pictures and draws nothing. Projects without the engine's version stamp
+(before 0.41.0) are refused with one message naming 0.41.0.
 
 **Commands** (`commands.rs`). Every operation that can be done by name is one `Command` of the
 list `COMMANDS`: an id (`group.name`: `file.save_all`, `edit.rename`, `defs.make`, `map.new`,
@@ -2093,7 +2098,7 @@ lent to definition tabs and to the map Inspector: `mapview::Parts.library`); a p
 **Events** are shown by the event sheet (`sheet.rs`), which reads the values as the files hold
 them (JSON, as the forms do): one piece of code for every place a list of events can be, and a
 kind the summaries don't know still gets a line. Its palette offers what the engine's templates
-offer (*Give skill points*, *End cut-scene*, *Add mana* are kept by old data but not offered). A
+offer (*End cut-scene* is kept by old data but not offered). A
 conversation is how the sheet shows talk, not a view of its own: lines and questions are the
 *Say* / *Choice* actions they were, and a branch is an *If* that asks for one answer. Rows are
 chosen within one list, and a drag between lists moves within the outermost list shown, so an
@@ -2341,9 +2346,10 @@ their tests. Its code is in git history (`git show v0.35.0-alpha.1:crates/editor
 Until 1.0.0 compatibility is not kept (the maintainer's decision of 2026-12-01: ROADMAP.md,
 *Compatibility until 1.0.0*): a feature is built the simplest way, and what stops loading is a
 **Breaking:** line in the CHANGELOG; what costs nothing (the rules below) is still done, and from
-1.0.0 on every format change comes with a migration. The one break in force: projects older than
-0.35 are refused with a message naming 0.35 (§2, *Older projects*), and save games of 0.35 load
-where their fields allow it, which is not promised. What the rules mean per format:
+1.0.0 on every format change comes with a migration. The break in force: everything a version
+before 0.41.0 wrote (projects, maps, saves, packs, libraries' starter records) is refused with one
+message, `project::MADE_BEFORE_041` (§2, *Older files*; decided on 2026-12-15). What the rules mean
+per format:
 
 - **RON structs** (definitions, map `Meta`, saves, settings, project): new fields get
   `#[serde(default)]` (or `default = "fn"`); never rename a field without an alias; variants of
@@ -2359,23 +2365,21 @@ where their fields allow it, which is not promised. What the rules mean per form
   the format (and the keystream, pinned by a test) must not change without a new magic and a
   reader for the old one.
 - **Packs** (`.rpgpack`, `packs.rs`): `packs::FORMAT` is the version of the pack format itself; a
-  reader refuses packs of a newer format instead of half-reading them. 0.35's asset packages,
-  plugin files and starter library files are still read as packs (fixtures in
-  `crates/engine/tests/fixtures/packs/`, written in 0.35's formats by `make_packs.py`).
-  `starter_pack::FORMAT`, 0.35's starter file's, stays as it is, so a 0.35 editor refuses the new
-  file plainly instead of half-reading it.
+  reader refuses packs of a newer format instead of half-reading them, and of an older one (below
+  2, before 0.41.0) with the one message; 0.35's asset packages, plugin files and starter library
+  files are refused with it too (`packs::check_is_pack`).
 - **Saves**: `WorldState` fields all default; unknown fields are ignored, so a newer save loads in
-  an older game minus what it does not know. `SAVE_VERSION` (2 since 0.28) is written into every
-  save; nothing is migrated by it any more (a save below 2, of 0.27 or older, loads with what its
-  fields say). Prop frame offsets of saves from before named states are still read as the state
-  showing that frame (`PropDef::state_of_offset`). Saves made by the games of 0.35, 0.36.0 and
-  0.36.1 are fixtures (`compat.rs`, `saves_of_the_releases_since_0_35_load`); `tests/play/
+  an older game minus what it does not know. `SAVE_VERSION` (3 since 0.42) is written into every
+  save; a save without it or below it is refused with the one message (`WorldState::from_ron`).
+  `state::tests::minimal_save_loads_with_defaults` loads the smallest save
+  (`tests/fixtures/saves/minimal.ron`) with every other field defaulted; `tests/play/
   save_round_trip.rs` plays the example a while, saves, loads and saves again and wants the same
   file (it found a save during the load's fade writing no map), and `tests/play/bad_data.rs`
   starts the example spoiled a little differently each seeded round (definitions, fields, ids and
   files broken or missing) and plays every map without a panic (0.36.2).
 - **Libraries**: a library takes nothing by itself; a changed starter set reaches it only as the
-  starter pack's update, asset by asset, which the creator looks at first (§2, *Asset library*).
+  starter pack's update, asset by asset, which the creator looks at first (§2, *Asset library*); a
+  library of an editor before 0.41.0 is offered the starter whole instead.
   Regenerate `starter_history.ron` whenever the starter set changes (the test says so); it keeps
   the fingerprints of versions this code can no longer read.
 - **Script API**: functions are never removed or change meaning within a major version; a new one
@@ -2392,7 +2396,7 @@ where their fields allow it, which is not promised. What the rules mean per form
 | `RUSTPG_STUDIO_SCRIPT="…"` | the editor's real window: clicks, typing and keys through egui's input, the map view by tiles, forms' fields, pages and workshops, any editor command, `status`, `shot` | the same; CLAUDE.md lists the words |
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
-| `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
+| `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
 | `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build on Linux or macOS (bash, curl, Python 3). The Windows zip has none since 0.42.0 (Vulkan only; GitHub's Windows runners have no Vulkan device): it runs under Proton by hand (`Documentation/dev/hand-tests.md`) |
 | `RUSTPG_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
@@ -3200,9 +3204,8 @@ leaves this list.
   begins in a torn-off window;
 - the Generate art page with a real Meshy job (key, balance, Meshy's progress; agents'
   `generate_art` ran real jobs in 0.36.1) and the figure-sheet job;
-- a real user's existing library updated through the starter pack (a library as 0.35 filled it,
-  from git history with its `starter.stamp`, was: recorded as the starter, told once, updated
-  asset by asset with the creator's changed potion kept, a new project made from it; 2026-12-06);
+- a real user's existing library, filled by an editor before 0.41.0, offered the starter pack whole
+  (on a scratch library made the old way: 2026-12-15);
 - since 0.36.1: the items on the ground and their frame times on Windows and macOS (in a release
   build on Linux, 2026-12-06: 80 different items on the village's square drawn as their lying
   models; the first second there made 141 poses instead of 62, its slowest frame 189 to 276 ms

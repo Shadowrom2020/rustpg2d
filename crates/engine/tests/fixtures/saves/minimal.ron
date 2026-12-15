@@ -1,6 +1,7 @@
-// A save with only the fields that have no default (the oldest layout): everything else must
-// come from the defaults.
+// A save of this version's layout with only the fields that have no default: everything else
+// must come from the defaults.
 (
+    version: 3,
     flags: [],
     vars: {},
     inventory: (slots: []),

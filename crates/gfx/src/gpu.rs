@@ -178,6 +178,42 @@ async fn any_adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'
     }
 }
 
+/// Picks among `adapters` as [`adapter`] does, for an embedder that is handed the list (the editor's
+/// eframe: `WgpuSetupCreateNew::native_adapter_selector`): one that can draw on `surface`, a graphics
+/// card before a software renderer (a discrete card first), a software one only when
+/// [`software_allowed`], and none that [`lacks`] what the engine needs. The error is the game's own.
+pub fn choose(adapters: &[wgpu::Adapter], surface: Option<&wgpu::Surface<'_>>) -> Result<wgpu::Adapter, String> {
+    let kinds: Vec<(wgpu::DeviceType, bool)> = adapters.iter().map(|a| (a.get_info().device_type, surface.is_none_or(|s| a.is_surface_supported(s)))).collect();
+    let best = match best_of(&kinds, software_allowed()) {
+        Ok(k) => &adapters[k],
+        Err(None) => return Err(Error::Gpu(format!("no graphics driver to draw with was found ({}). Details: no adapter can draw in the window", driver_needed())).to_string()),
+        Err(Some(k)) => return Err(Error::Gpu(format!("only a software renderer was found ({}); a graphics driver is needed", adapters[k].get_info().name)).to_string()),
+    };
+    match lacks(best) {
+        Some(why) => Err(Error::Gpu(why).to_string()),
+        None => Ok(best.clone()),
+    }
+}
+
+/// Which of the adapters (its kind, whether it can draw on the surface) [`choose`] takes: a discrete
+/// card before an integrated one, a virtual one, any other, and a software renderer last and only
+/// when `software` is allowed. `Err(Some(k))`: only software renderer `k` was there; `Err(None)`: none.
+fn best_of(kinds: &[(wgpu::DeviceType, bool)], software: bool) -> Result<usize, Option<usize>> {
+    let rank = |t: wgpu::DeviceType| match t {
+        wgpu::DeviceType::DiscreteGpu => 0,
+        wgpu::DeviceType::IntegratedGpu => 1,
+        wgpu::DeviceType::VirtualGpu => 2,
+        wgpu::DeviceType::Other => 3,
+        wgpu::DeviceType::Cpu => 4,
+    };
+    let best = kinds.iter().enumerate().filter(|(_, (_, fits))| *fits).min_by_key(|(_, (t, _))| rank(*t)).map(|(k, (t, _))| (k, *t));
+    match best {
+        None => Err(None),
+        Some((k, wgpu::DeviceType::Cpu)) if !software => Err(Some(k)),
+        Some((k, _)) => Ok(k),
+    }
+}
+
 /// A device without a window, for drawing off screen.
 pub fn headless_device() -> Result<(wgpu::Device, wgpu::Queue), Error> {
     headless_parts().map(|(_, _, device, queue)| (device, queue))
@@ -201,4 +237,26 @@ pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, 
         }
         Ok((instance, adapter, device, queue))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::best_of;
+    use wgpu::DeviceType::{Cpu, DiscreteGpu, IntegratedGpu};
+
+    /// The editor's window takes a card before a software renderer whatever the driver lists first,
+    /// and a software renderer only when it is allowed.
+    #[test]
+    fn a_card_goes_before_a_software_renderer() {
+        assert_eq!(best_of(&[(Cpu, true), (IntegratedGpu, true), (DiscreteGpu, true)], false), Ok(2));
+        assert_eq!(best_of(&[(Cpu, true), (IntegratedGpu, true)], false), Ok(1));
+        // A card that can't draw in the window is no choice.
+        assert_eq!(best_of(&[(DiscreteGpu, false), (IntegratedGpu, true)], false), Ok(1));
+        assert_eq!(best_of(&[(Cpu, true)], false), Err(Some(0)));
+        assert_eq!(best_of(&[(DiscreteGpu, false), (Cpu, true)], false), Err(Some(1)));
+        assert_eq!(best_of(&[(Cpu, true)], true), Ok(0));
+        assert_eq!(best_of(&[(Cpu, true), (DiscreteGpu, true)], true), Ok(1));
+        assert_eq!(best_of(&[], true), Err(None));
+        assert_eq!(best_of(&[(DiscreteGpu, false)], true), Err(None));
+    }
 }

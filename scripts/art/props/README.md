@@ -70,3 +70,17 @@ and write the starter history.
   `scripts/art/kit/wares.py` lays out a ware, raised to the tavern table's top (18 px), the flames' material given
   an `emissiveFactor` (the wax a faint one); it prints the model definitions (height 32, stand 64, as the
   wares'). Needs numpy.
+- `python3 scripts/art/props/solids.py OUT_DIR [MODEL...]`: the 3D models of eight props that were the old picture pushed
+  out into a slab by `painted.py` (`flat`): `signpost_3d`, `lever_3d` / `lever_on_3d`, `dungeon_torch_3d`,
+  `candle_stand_3d` / `candle_stand_out_3d`, `pot_broken_3d` (the pot's *broken* state; the whole pot, `pot_3d`, is turned
+  by `painted.py`) and `wooden_door_3d`, `blue_door_3d`, `arched_door_3d`, `dungeon_door_3d`, as real volumes of voxels
+  written with the figure kit's mesh writer (needs numpy; the same bytes each run): a post with three arrow boards; a lever
+  with a stone base, plate, pivot and a handle with a red knob (off) or a green one (on) leaning the other way; a wall plate
+  with an arm, two rings and a torch with a flame (the flame's colours glow: `emissiveFactor`); a brass stand with four arms
+  and five candles (the out one without flames); the pot's foot and jagged wall with shards; doors with a frame, a recessed
+  leaf of planks, iron bands, hinges and a ring on both faces. 350 to 800 triangles each, 4 to 13 plain colours (the
+  palette texture). The doors lie on their backs where the maps put them in the *Flat* layer (`scene3d::lying`: on the
+  thinnest side, front up, pressed to under a pixel), so the wooden door's front is +z and the others' +x as the old slabs'
+  were. It prints each model's triangles and the `height` for its definition and writes `report.json` with the heights.
+  Their pictures are `assets.render_prop ID` (run in the editor's window), then `library_send` with `replace` and
+  `replace_dependencies`.

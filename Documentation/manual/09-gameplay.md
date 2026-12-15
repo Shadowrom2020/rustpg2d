@@ -1384,7 +1384,7 @@ E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
-and `long_rest()`; enemies due to respawn return, scheduled villagers are at their new places,
+and `long_rest()`; enemies whose respawn time (minutes of the game's clock) has passed by then return, scheduled villagers are at their new places,
 crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
 The hero is told how long they slept ("You slept 8 hours.", then "You feel rested."). The rules'
 limit holds as for any long rest: a second sleep within the day still passes its 8 hours but gives
@@ -1464,18 +1464,19 @@ signpost offers the other signposts the player has found, each with the hours th
 Set it up as content, no events needed:
 
 1. Place a *Signpost* prop named `signpost_ID` and a *Spawn* zone of the same name beside it (where
-   travellers arrive), and a *Trigger* zone of 11 × 11 tiles centred on the signpost whose *Enter* trigger (*once*)
-   runs the script function `signpost_seen()`: walking into it marks the signpost found.
+   travellers arrive), and a *Trigger* zone of 11 × 11 tiles centred on the signpost with one *Enter* event (*once*):
+   condition *Flag* `signpost_found_ID` **not** set, actions *Set flag* `signpost_found_ID` and *Bark* (target
+   `player`, "A signpost! I can travel from here now."). Walking into the zone marks the signpost found. The zone
+   knows its signpost by the flag's name; no script and no tile is involved.
 2. List it in the script function `signposts()` (the starter library adds it to
    `scripts/library.rhai` with the prop): an `id`, its `name` (in `text("…")`, so it is
-   translated), its `map`, the tile `x` / `y` of the prop (only `signpost_seen()` reads it), the spawn
-   `arrive_at` and `hours`, how far along the roads it lies (a trip takes the difference, at least one hour).
+   translated), its `map`, the spawn `arrive_at` and `hours`, how far along the roads it lies (a trip takes the
+   difference, at least one hour).
 
 The prop's own *Interact* trigger runs `signpost_menu()`; it finds the signpost that was used by the
 prop's name on the map (`self_name()`: `signpost_` and the `id`), so moving a signpost does not break
-using it, and placed signposts need no triggers of their own (`signpost_seen()` takes the nearest
-signpost on the map by the listed tile, as a zone has no name to ask for). In the example there are
-signposts in the village square, the Whisperwood clearing, at the old mine and in the Wilds.
+using it, and placed signposts need no triggers of their own. In the example there are
+signposts in the village square, the Whisperwood clearing, at the old mine and in the Wilds (two).
 
 ## World maps and travel
 

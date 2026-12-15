@@ -299,25 +299,23 @@ fn is_raining() {
 
 // ---- Fast travel by signposts ------------------------------------------------------------
 // The Signpost prop's Interact trigger runs signpost_menu(). Coming near a signpost (a Trigger
-// zone around it runs signpost_seen()) or touching it marks it found;
-// it offers the other signposts found so far, and travelling takes hours on the clock (the
+// zone around it: its Enter event sets the flag signpost_found_<id> and the player says so) or touching it
+// marks it found; it offers the other signposts found so far, and travelling takes hours on the clock (the
 // difference of their `hours` along the roads, at least one). No travel at night (21:00-5:00).
-// Every signpost of the game, one entry each: its id, its tile (x, y: where the prop stands; only
-// signpost_seen reads it, within 9 tiles), its name, its map, the spawn point travellers arrive at
-// (`arrive_at`) and the clock hours along the roads.
-// Using a sign needs no tile: the prop tells its own name (`self_name()`: the name placed on the map,
-// "signpost_" + the id), so moving a sign cannot make E say "The arrows point down the roads" again
-// (it did when the village's sign stood three tiles from where the table said). A Trigger zone has no
-// name a script can ask for, so signpost_seen (the zones' "Enter") still looks for the nearest sign by
-// the table's tile. A new signpost: place the prop named "signpost_<id>", a spawn "signpost_<id>" and
-// a zone around it (Trigger, Enter, run signpost_seen) on its map, and add its line here.
+// Every signpost of the game, one entry each: its id, its name, its map, the spawn point travellers
+// arrive at (`arrive_at`) and the clock hours along the roads.
+// Nothing here knows a tile: using a sign needs none (the prop tells its own name, `self_name()`: the name
+// placed on the map, "signpost_" + the id) and neither does finding one (its zone's event names the flag).
+// A new signpost: place the prop named "signpost_<id>", a spawn "signpost_<id>" and a Trigger zone round
+// it (Enter, once: if not the flag signpost_found_<id>, set it and bark "A signpost! I can travel from here
+// now."), and add its line here.
 fn signposts() {
     [
-        #{ id: "square", x: 36.0, y: 20.0, name: text("Village square"), map: "village", arrive_at: "signpost_square", hours: 0 },
-        #{ id: "whisperwood", x: 46.0, y: 25.0, name: text("Whisperwood clearing"), map: "forest", arrive_at: "signpost_whisperwood", hours: 2 },
-        #{ id: "mine", x: 33.0, y: 7.0, name: text("The old mine"), map: "forest", arrive_at: "signpost_mine", hours: 3 },
-        #{ id: "wilds", x: 5.0, y: 505.0, name: text("The Wilds"), map: "wilds", arrive_at: "signpost_wilds", hours: 5 },
-        #{ id: "wilds_camp", x: 510.0, y: 511.0, name: text("The Wilds, the old camp"), map: "wilds", arrive_at: "signpost_wilds_camp", hours: 6 },
+        #{ id: "square", name: text("Village square"), map: "village", arrive_at: "signpost_square", hours: 0 },
+        #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", arrive_at: "signpost_whisperwood", hours: 2 },
+        #{ id: "mine", name: text("The old mine"), map: "forest", arrive_at: "signpost_mine", hours: 3 },
+        #{ id: "wilds", name: text("The Wilds"), map: "wilds", arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "wilds_camp", name: text("The Wilds, the old camp"), map: "wilds", arrive_at: "signpost_wilds_camp", hours: 6 },
     ]
 }
 
@@ -339,30 +337,6 @@ fn signpost_index(name) {
 // The signpost being used (its index in signposts()), -1 if none.
 fn signpost_here() {
     signpost_index(self_name())
-}
-
-// Coming near a signpost (the Trigger zone around it runs this on Enter) marks the nearest one on the
-// map found, so fast travel offers it without the player touching it.
-fn signpost_seen() {
-    let list = signposts();
-    let i = -1;
-    let best_d = 9.0;
-    for n in 0..list.len() {
-        let s = list[n];
-        if s.map == current_map() {
-            let dx = player_x() - (s.x + 0.5);
-            let dy = player_y() - (s.y + 1.0);
-            let d = (dx * dx + dy * dy).sqrt();
-            if d < best_d {
-                i = n;
-                best_d = d;
-            }
-        }
-    }
-    if i >= 0 && !flag("signpost_found_" + list[i].id) {
-        set_flag("signpost_found_" + list[i].id, true);
-        bark("player", "A signpost! I can travel from here now.");
-    }
 }
 
 fn signpost_hours(a, b) {

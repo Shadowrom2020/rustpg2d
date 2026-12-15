@@ -74,8 +74,19 @@ pub enum Respawn {
     Never,
     /// The full group is back every time the map is entered.
     OnEnter,
-    /// Each defeated one returns after `seconds` (and the group is full on map enter).
-    After { seconds: f32 },
+    /// Each defeated one returns `minutes` later by the game's clock (and the group is full on
+    /// map enter). Time slept, rested or travelled counts; a paused game doesn't. Nobody comes
+    /// back while a fight runs on the map: who is due appears when it is over.
+    After {
+        /// Minutes of the game's clock (not real time) until a defeated one is back: 60 = an hour.
+        #[serde(default = "an_hour")]
+        minutes: f32,
+    },
+}
+
+/// `Respawn::After`'s minutes when a file leaves them out (and a new zone's).
+fn an_hour() -> f32 {
+    60.0
 }
 
 impl Respawn {

@@ -12,7 +12,7 @@ pub const ROUND_SECONDS: f32 = 6.0;
 
 /// The world's time while a fight runs: its clock stands still, however long a turn is thought
 /// about, and goes on by [`ROUND_SECONDS`] when a round ends. What runs on outside the fight
-/// (characters not in it walking their schedules and patrols, timers, spawners) gets those six
+/// (characters not in it walking their schedules and patrols, timers) gets those six
 /// seconds too, played out over the next moments as it would play them ([`RoundClock::take`]):
 /// a walk can't jump.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

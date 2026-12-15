@@ -293,3 +293,31 @@ fn the_examples_schedules_can_be_walked() {
     let lines: Vec<String> = issues.iter().map(|i| format!("{} on {} (#{}): {}", i.who, i.map, i.uid, i.text)).collect();
     assert!(lines.is_empty(), "{} stops to mend:\n{}", lines.len(), lines.join("\n"));
 }
+
+/// A creature fitted to a rig template lies on the ground when it has fallen: the last frame of
+/// every template's `Die` clip (the pose a corpse holds) comes down to the ground. (The *four legs*
+/// template's lifted the hips instead until 0.42: rats' and wolves' corpses floated.)
+#[test]
+fn the_rig_templates_die_onto_the_ground() {
+    let dir = repo().join("assets/starter_library/models");
+    let mut seen = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if !name.starts_with("rig_") || !name.ends_with(".glb") {
+            continue;
+        }
+        let model = rustpg_engine::model::Model::load(&std::fs::read(&path).unwrap()).unwrap();
+        let Some(die) = model.clip("Die") else { continue };
+        let mut points = Vec::new();
+        model.skin(&model.pose(None, 0.0), &mut points);
+        let (ground, top) = points.iter().fold((f32::MAX, f32::MIN), |(lo, hi), (p, _)| (lo.min(p.y), hi.max(p.y)));
+        model.skin(&model.pose(Some(die), die.duration - 1e-3), &mut points);
+        let lowest = points.iter().fold(f32::MAX, |lo, (p, _)| lo.min(p.y));
+        let off = (lowest - ground) / (top - ground);
+        println!("{name}: dead, its lowest point {off:.3} of its height above the ground");
+        assert!(off < 0.1, "{name}: a fallen body floats {off:.3} of its height above the ground");
+        seen += 1;
+    }
+    assert!(seen >= 5, "the rig templates: {seen}");
+}

@@ -161,9 +161,11 @@ respawn mode:
 |---|---|
 | **Never** | Defeated characters stay dead, also in save games. |
 | **Every time the map is entered** | The group is complete again whenever the player comes back. |
-| **After N seconds** | Defeated characters return after a while. |
+| **After time** | Each defeated character returns *Minutes* later by the game's clock (60 = an hour of game time), however that time passes: walking around, sleeping, resting, travelling, a fight's rounds. A paused game doesn't count. |
 
-Characters appear on random walkable tiles inside the zone, never right next to the player. Their
+Characters appear on random walkable tiles inside the zone, never right next to the player, and
+never while a fight is running on the map: who is due comes back once the fight is over. Waiting
+returns are not saved: a saved game loaded, or the map entered again, has the group complete. Their
 *Defeated* triggers come from the character's definition. A spawner can have its own **loot table**
 (*Loot of spawned characters*), which every character it spawns uses instead of its own.
 
@@ -175,7 +177,7 @@ on a map (not by a spawner) stay dead once defeated.
 
 An **Encounter** zone spawns a group of monsters when the map is entered, on random walkable tiles
 inside it (never right next to the player), and respawns them like a spawner (*Never*, *Each time
-the map is entered*, *After a delay*). It lists **monsters** with counts and has a **difficulty**:
+the map is entered*, *After time* in minutes of the game's clock). It lists **monsters** with counts and has a **difficulty**:
 
 - **Fixed group:** the listed monsters, as many as listed (2 wolves and a giant rat).
 - **Easy, Medium, Hard, Deadly:** the list is a pool, and the counts are at most how many of each.

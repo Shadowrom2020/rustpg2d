@@ -816,6 +816,8 @@ pub struct Game {
     /// Where the last click landed (marker, age).
     click_marker: Option<(Vec2, f32)>,
     spawners: Vec<SpawnerRt>,
+    /// The clock (`WorldState::total_hours`) when the spawners last counted down.
+    spawner_clock: f64,
     next_spawn_uid: u32,
     mouse: mouse::MouseState,
     inv: inventory_ui::InvUi,
@@ -1198,6 +1200,7 @@ impl Game {
             bump: None,
             click_marker: None,
             spawners: Vec::new(),
+            spawner_clock: 0.0,
             next_spawn_uid: spawner::SPAWN_UID_BASE,
             mouse: Default::default(),
             inv: Default::default(),
@@ -3093,9 +3096,9 @@ impl Game {
         // The world outside a fight runs on the fight's clock while one runs: what the rounds'
         // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
         // frame's time. (Animations, the fight's own walks and the windows run on the frame's.)
-        // A fight just over: what its last rounds gave and wasn't played yet, timers and spawners
-        // take at once (they have no picture to jump); the characters walk on from where they
-        // stand.
+        // A fight just over: what its last rounds gave and wasn't played yet, timers take at once
+        // (they have no picture to jump); the characters walk on from where they stand. (Spawners
+        // count by the clock itself: `update_spawners`.)
         let (wdt, caught_up) = if self.fight.is_some() { (self.round_clock.take(dt), 0.0) } else { (dt, std::mem::take(&mut self.round_clock.owed)) };
         self.update_timers(wdt + caught_up);
         self.show_new_rolls();
@@ -3356,7 +3359,7 @@ impl Game {
         if !frozen {
             let _t = crate::perf::span("spawners");
             self.update_projectiles(dt);
-            self.update_spawners(wdt + caught_up);
+            self.update_spawners();
         }
         // Effects and timed lights also play on during cut-scenes (they are part of the show).
         if !frozen || self.cutscene_active() {

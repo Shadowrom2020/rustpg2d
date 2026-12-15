@@ -10,9 +10,7 @@ straightened by a quad transform) and put into a frame of oak painted here; ever
 The whole model is one 256 x 256 texture (the board's face, the oak of its edges, the iron).
 
 Units: world pixels (a tile is 32; the glb is written in tiles as `painted.py` writes it). The model's origin is
-where the prop's hitbox has its middle (the prop's `hitbox` is 20 x 6, `snap` stays 0: the entity stands where its
-building's south wall is, with its feet on the wall's face); the wall is WALL px south of the origin (the old
-signs' `back=4.5` stood there too), the arm runs south from it (`facing: Down`: the engine turns the model by the
+where the prop's hitbox has its middle (the prop's `hitbox` is 20 x 36, `snap` 0: the Place tool puts the feet in the middle of the clicked tile, 16 px south of a building's wall, so the origin is 18 px north of them, 2 px inside the wall); the wall is WALL px south of the origin , the arm runs south from it (`facing: Down`: the engine turns the model by the
 entity's facing, so a sign on an east face uses `Right`...), and the whole model hangs in the air: the board's
 lower edge is BOARD_LOW px above the ground, at a figure's head (41 px: the hero's hair just touches it), the arm is just under the eaves (the
 walls are 64 px high; the roof's overhang hides the arm's root from the view). The model definition's `height` is the model's own height in pixels (its top minus its
@@ -38,7 +36,7 @@ import painted  # noqa: E402  (beside this script: the glb writer and the mesh)
 PICTURES = os.path.join(HERE, "pictures")
 
 # ---- the sizes (world pixels)
-WALL = 4.0  # the wall's face, south of the origin
+WALL = 2.0  # the wall's face, south of the origin (the hitbox is 36 deep: the origin is 18 north of the feet, the feet 16 south of the wall: a click on the tile in front of the wall)
 PLATE = (4.5, 10.0, 1.4)  # the plate on the wall: width (x), height, thickness
 ARM_T = 2.2  # the arm's thickness (square)
 ARM_LEN = 22.0  # from the wall

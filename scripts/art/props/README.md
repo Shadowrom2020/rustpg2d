@@ -15,7 +15,7 @@ and write the starter history.
   at a right angle to the wall, the shop's emblem on both faces (cut from `pictures/sign_*.png` and
   straightened). The model hangs in the air (a 16 x 15.5 px board, its lowest point 39 px: a figure's hair, 41 px, just touches it; the walls are
   64 px high and the roof's overhang hides the arm's root); it prints each model's `height` for the
-  model definition (the mesh's own extent). The props keep their 20 x 6 hitbox and their places.
+  model definition (the mesh's own extent). The props' hitbox is 20 x 36: the origin is the hitbox's middle, 18 px north of the feet, and the wall is 2 px south of it, so a click on the tile in front of a building's wall (the Place tool puts the feet in the tile's middle, 16 px from the wall) hangs the sign on that wall. Their pictures (`sprites/prop_pictures/sign_*.png`) are rendered from the models by `assets.render_prop`.
   (`painted.py` no longer makes them.)
 - `python3 scripts/art/props/windows.py OUT_DIR`: the 3D models of the windows put on walls (*Window*,
   *Leaded window*, *Stained-glass window*, *Shuttered window*: `window_<look>_3d.glb`, facing south;

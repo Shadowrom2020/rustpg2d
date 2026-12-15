@@ -122,10 +122,6 @@ fn is_one(v: &f32) -> bool {
     *v == 1.0
 }
 
-fn is_zero_i(v: &i32) -> bool {
-    *v == 0
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceDef {
@@ -158,16 +154,16 @@ pub struct RaceDef {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub ability_bonuses: BTreeMap<String, i32>,
     /// Walking speed in feet (0 = 30, the SRD's usual): the player's speed is `walk_ft / 30`.
-    #[serde(default, skip_serializing_if = "is_zero_u")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub walk_ft: u32,
     /// The SRD size category: "Medium", "Small" ("" = Medium).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub size_category: String,
     /// Darkvision in feet (0 = none): the hero sees dim and dark places brighter.
-    #[serde(default, skip_serializing_if = "is_zero_u")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub darkvision_ft: u32,
     /// Extra hit points per level (a hill dwarf's Dwarven Toughness: 1).
-    #[serde(default, skip_serializing_if = "is_zero_i")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub hp_per_level: i32,
     /// Languages a hero of the race speaks (`common`, `dwarvish`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -184,10 +180,6 @@ pub struct RaceDef {
     /// The race's default colours in the creator: colour feature -> RGB (a tiefling's red skin).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub colors: BTreeMap<String, [u8; 3]>,
-}
-
-fn is_zero_u(v: &u32) -> bool {
-    *v == 0
 }
 
 impl Default for RaceDef {

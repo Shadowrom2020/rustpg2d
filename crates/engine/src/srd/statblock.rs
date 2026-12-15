@@ -50,7 +50,7 @@ pub struct StatBlock {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub attacks: Vec<StatAttack>,
     /// How many attacks its Attack action makes (Multiattack; 0 = one).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub multiattack: u32,
     /// Its size (scales the look; fights: one tile for everyone until 0.32).
     #[serde(skip_serializing_if = "Size::is_medium")]
@@ -79,10 +79,10 @@ pub struct StatBlock {
     /// round.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub legendary: Vec<StatLegendary>,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub legendary_points: u32,
     /// Legendary Resistance: failed saves it turns into successes, a day.
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub legendary_resistance: u32,
     /// Regeneration: hit points at the start of its turn.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,7 +107,7 @@ pub struct StatAction {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub around: bool,
     /// The range to its target or its point (cones and lines start at the creature).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub range_ft: u32,
     pub save: super::Ability,
     pub dc: i32,
@@ -121,13 +121,13 @@ pub struct StatAction {
     /// A condition on a failed save, for some rounds (0 = until it ends).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<super::Condition>,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub rounds: u32,
     /// *Recharge 5-6*: 5 (a d6 at the start of its turns brings it back); 0 = none.
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub recharge: u32,
     /// Uses a day (0 = unlimited unless it recharges).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub per_day: u32,
     /// Only a legendary action (a dragon's wing attack), not one of its turn's actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -176,7 +176,7 @@ pub struct Regeneration {
 #[serde(default)]
 pub struct StatSpellcasting {
     /// Its spellcaster level (a cantrip's damage grows with it).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub level: u32,
     pub ability: super::Ability,
     pub dc: i32,
@@ -206,7 +206,7 @@ pub struct StatSpell {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub innate: bool,
     /// Innate uses a day (0 = at will).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub per_day: u32,
 }
 
@@ -263,13 +263,13 @@ impl Size {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Speeds {
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub fly: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub swim: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub climb: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub burrow: u32,
 }
 
@@ -311,10 +311,6 @@ pub struct StatFeature {
     pub text: String,
 }
 
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
-}
-
 /// An attack of a stat block: "Scimitar: +5 to hit, reach 5 ft., 1d6+3 slashing".
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -328,12 +324,12 @@ pub struct StatAttack {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<super::DamageType>,
     /// Melee reach in feet (0 = no melee).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub reach_ft: u32,
     /// Ranged: the normal and the long range in feet (0 = no ranged attack).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub range_ft: u32,
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub long_ft: u32,
     /// The damage with both hands on the weapon (a versatile spear's "or 1d8 + 1 if used with
     /// two hands"); "" = none. Used while the character's left hand is free.
@@ -371,13 +367,13 @@ pub struct HitRider {
     /// The save that keeps it off (`None` = it happens on every hit).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save: Option<super::Ability>,
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub dc: i32,
     /// The condition a failed save (or the hit) gives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<super::Condition>,
     /// How long it lasts in rounds (0 = until it ends: escaped, a save, removed).
-    #[serde(skip_serializing_if = "is_zero_u32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub rounds: u32,
     /// Damage on a failed save ("" = none).
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -388,16 +384,12 @@ pub struct HitRider {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub half: bool,
     /// A grapple's or restraint's escape DC (0 = none).
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub escape_dc: i32,
     /// A disease a failed save (or the hit, without a save) gives the hero (`defs/diseases.ron`;
     /// "" = none): a diseased rat's bite.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub disease: String,
-}
-
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
 }
 
 impl Default for StatBlock {

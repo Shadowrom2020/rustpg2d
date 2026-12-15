@@ -1175,16 +1175,12 @@ pub struct FxSprite {
     /// The color of that light (default: a warm fire glow).
     pub glow: [u8; 3],
     /// *Effect*: shakes the screen this many seconds when it starts (0 = no shake).
-    #[serde(skip_serializing_if = "is_zero_f32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub shake: f32,
     /// A named animation of the sheet (`SheetDef::tags`): replaces `first` / `last` / `fps`
     /// when the game plays it ("" = use them as they are).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tag: String,
-}
-
-fn is_zero_f32(v: &f32) -> bool {
-    *v == 0.0
 }
 
 impl Default for FxSprite {

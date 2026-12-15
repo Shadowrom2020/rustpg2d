@@ -61,7 +61,7 @@ pub struct NineSlice {
     /// Sprite sheet id.
     pub sheet: String,
     /// Frame of the sheet.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub frame: u32,
     /// Corner size in the picture's pixels.
     #[serde(default = "four")]
@@ -98,9 +98,6 @@ fn four() -> u32 {
 }
 fn two() -> f32 {
     2.0
-}
-fn is_zero(v: &u32) -> bool {
-    *v == 0
 }
 
 /// The colours of texts in windows and menus. Empty = built-in.

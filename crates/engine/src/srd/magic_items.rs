@@ -77,15 +77,15 @@ pub struct ItemSpell {
     /// Charges a cast spends (0 = free: at will).
     pub charges: u32,
     /// The slot level it is cast at (0 = the spell's own level).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub slot: u32,
     /// One more charge raises the slot level by one (Wand of Magic Missiles), up to this slot
     /// (0 = not).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub upcast_to: u32,
     /// Its save DC and attack bonus come from the item (DC; the attack bonus is DC - 8); 0 = the
     /// user's own spellcasting.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub dc: u32,
 }
 
@@ -102,14 +102,14 @@ pub struct MagicItem {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub attune_by: Vec<String>,
     /// +N: a weapon's or ammunition's attack and damage rolls, armor's or a shield's AC.
-    #[serde(skip_serializing_if = "is_zero_i")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub bonus: i32,
     /// What it does while worn or held (and attuned when it needs it): the class features'
     /// vocabulary (AC and save bonuses, resistances, ability scores, speed…).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<FeatureEffect>,
     /// Its charges (0 = none).
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub charges: u32,
     /// The charges it regains at dawn: dice (`1d6+1`), `all`, or "" = none.
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -124,20 +124,8 @@ pub struct MagicItem {
     /// 2d4+2, a `Buff`, a `Condition`), for `use_seconds` (0 = instant parts only).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub use_parts: Vec<SpellPart>,
-    #[serde(skip_serializing_if = "is_zero_f")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub use_seconds: f32,
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
-}
-
-fn is_zero_i(n: &i32) -> bool {
-    *n == 0
-}
-
-fn is_zero_f(n: &f32) -> bool {
-    *n == 0.0
 }
 
 impl MagicItem {

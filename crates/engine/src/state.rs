@@ -334,7 +334,7 @@ pub struct WorldState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub upkeep_day: Option<u32>,
     /// What the party paid for its vehicles' upkeep so far, in copper pieces.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub upkeep_paid: u32,
     /// Maps the player owns (`set_home`): furniture can be placed there.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -458,7 +458,7 @@ pub struct WorldState {
     pub coins: Vec<(String, u32)>,
     /// The hero's purse in copper pieces (shown on the character sheet). Coins reaching the bag
     /// are added to it ([`WorldState::bank_coins`]); until 0.32 the coins were bag items.
-    #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub money: u32,
     /// The hero's conditions (poisoned, prone, exhaustion…) and ongoing damage or healing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -549,9 +549,9 @@ pub struct Companion {
     /// hero's; `None` = its definition's class at its level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
-    #[serde(default, skip_serializing_if = "is_zero_u64")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub xp: u64,
-    #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hp_rolls: Vec<i32>,
@@ -582,13 +582,13 @@ pub struct Companion {
 pub struct HeroOwn {
     /// Added to the maximum hit points the hit die, level and CON give: the stat block's hit
     /// points at the start minus what the rules gave then, so later levels add to the set value.
-    #[serde(skip_serializing_if = "is_zero_i32")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub max_hp: i32,
     /// The walking speed in feet instead of the race's (0 = the race's).
-    #[serde(skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub walk_ft: u32,
     /// Darkvision in feet (the best of this, the race's and items').
-    #[serde(skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub darkvision_ft: u32,
     /// Special senses as a stat block writes them ("blindsight 10 ft., tremorsense 30 ft.").
     #[serde(skip_serializing_if = "String::is_empty")]
@@ -611,24 +611,12 @@ impl HeroOwn {
     }
 }
 
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
-}
-
 fn slots_unspent(s: &[u32; 9]) -> bool {
     s.iter().all(|n| *n == 0)
 }
 
 fn is_default_survival(s: &crate::srd::survival::Survival) -> bool {
     *s == crate::srd::survival::Survival::default()
-}
-
-fn is_zero_u64(n: &u64) -> bool {
-    *n == 0
-}
-
-fn is_zero_u32_ref(n: &u32) -> bool {
-    *n == 0
 }
 
 /// A level-up whose choices wait for the level-up window.
@@ -743,7 +731,7 @@ pub struct DroppedItem {
     pub item: String,
     pub count: u32,
     /// A magic item's used charges (such a pile is never joined with another one).
-    #[serde(default, skip_serializing_if = "is_zero_u32_ref")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub spent: u32,
     /// Feet position in pixels.
     pub x: f32,
@@ -818,10 +806,6 @@ pub struct KnockedOut {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     pub def: String,
-}
-
-fn is_zero_u32(v: &u32) -> bool {
-    *v == 0
 }
 
 impl WorldState {

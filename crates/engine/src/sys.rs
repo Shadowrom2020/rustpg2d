@@ -13,12 +13,29 @@ use std::path::{Path, PathBuf};
 /// Serves a game pack's files under `root` (the game's data folder, e.g. `<game>/data`, which
 /// needn't exist): reads, `exists` and `files_in` below it come from the pack. Once per run.
 pub fn mount_pack(root: PathBuf, pack: crate::pack::Pack) {
-    let _ = imp::PACK.set((root, pack));
+    let _ = PACK.set((root, pack));
+}
+
+/// A mounted game pack and the folder its files stand for ([`mount_pack`]).
+static PACK: std::sync::OnceLock<(PathBuf, crate::pack::Pack)> = std::sync::OnceLock::new();
+
+/// The mounted pack and `path`'s name in it, if `path` lies below the pack's folder.
+fn in_pack(path: &Path) -> Option<(&'static crate::pack::Pack, String)> {
+    let (root, pack) = PACK.get()?;
+    let rel = path.strip_prefix(root).ok()?;
+    let key = rel.components().filter_map(|c| match c {
+        std::path::Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
+        _ => None,
+    }).collect::<Vec<_>>().join("/");
+    Some((pack, key))
 }
 
 /// Reads a whole file.
 pub fn read(path: &Path) -> io::Result<Vec<u8>> {
-    imp::read(path)
+    if let Some(r) = in_pack(path).and_then(|(p, k)| p.read(&k)) {
+        return r;
+    }
+    std::fs::read(path)
 }
 
 /// Reads a whole file as UTF-8 text.
@@ -28,7 +45,24 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
 
 /// Writes a file, creating its folder if needed.
 pub fn write(path: &Path, data: &[u8]) -> io::Result<()> {
-    imp::write(path, data)
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Whole file or nothing: written beside the file, then renamed over it, so a crash (or a
+    // full disk) leaves at most a `<name>.tmp`, never a truncated save, map or defs file.
+    let tmp = tmp_path(path);
+    std::fs::write(&tmp, data)?;
+    std::fs::rename(&tmp, path).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+/// `<file>.tmp` next to the file: the real extension stays inside the name, so listings of
+/// `*.ron` / `*.map` (the editor's file watcher, exports) never pick it up.
+fn tmp_path(path: &Path) -> PathBuf {
+    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
+    name.push(".tmp");
+    path.with_file_name(name)
 }
 
 /// Hands a file to the player outside the game's own folders (a photo): written to `path` (its
@@ -43,17 +77,27 @@ pub fn give_player(path: &Path, data: &[u8]) -> io::Result<String> {
 
 /// Whether a file or a folder exists.
 pub fn exists(path: &Path) -> bool {
-    imp::exists(path)
+    in_pack(path).is_some_and(|(p, k)| p.exists(&k)) || path.exists()
 }
 
 /// The files directly in a folder (not its subfolders), in no particular order.
 pub fn files_in(dir: &Path) -> io::Result<Vec<PathBuf>> {
-    imp::files_in(dir)
+    if let Some((pack, key)) = in_pack(dir) {
+        let root = &PACK.get().expect("mounted").0;
+        let mut out: Vec<PathBuf> = pack.files_in(&key).into_iter().map(|k| root.join(k)).collect();
+        // (Files written there since, if the folder exists.)
+        if let Ok(rd) = std::fs::read_dir(dir) {
+            let extra: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && !out.contains(p)).collect();
+            out.extend(extra);
+        }
+        return Ok(out);
+    }
+    Ok(std::fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
 }
 
 /// Deletes a file.
 pub fn remove_file(path: &Path) -> io::Result<()> {
-    imp::remove_file(path)
+    std::fs::remove_file(path)
 }
 
 /// When a file was last changed (seconds since 1970); 0 if unknown.
@@ -63,7 +107,7 @@ pub fn modified_secs(path: &Path) -> u64 {
 
 /// Seconds since 1970 (save dates, achievement times); 0 if the clock is unavailable.
 pub fn unix_now() -> u64 {
-    imp::unix_now()
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
 /// Seconds on a steady clock since the process first asked (`std::time::Instant`): for
@@ -103,79 +147,6 @@ pub fn resident_mb() -> Option<(f64, f64, f64)> {
     #[cfg(not(target_os = "linux"))]
     {
         None
-    }
-}
-
-mod imp {
-    use std::io;
-    use std::path::{Path, PathBuf};
-
-    /// A mounted game pack and the folder its files stand for (`super::mount_pack`).
-    pub(super) static PACK: std::sync::OnceLock<(PathBuf, crate::pack::Pack)> = std::sync::OnceLock::new();
-
-    /// The mounted pack and `path`'s name in it, if `path` lies below the pack's folder.
-    fn in_pack(path: &Path) -> Option<(&'static crate::pack::Pack, String)> {
-        let (root, pack) = PACK.get()?;
-        let rel = path.strip_prefix(root).ok()?;
-        let key = rel.components().filter_map(|c| match c {
-            std::path::Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
-            _ => None,
-        }).collect::<Vec<_>>().join("/");
-        Some((pack, key))
-    }
-
-    pub fn read(path: &Path) -> io::Result<Vec<u8>> {
-        if let Some(r) = in_pack(path).and_then(|(p, k)| p.read(&k)) {
-            return r;
-        }
-        std::fs::read(path)
-    }
-
-    pub fn write(path: &Path, data: &[u8]) -> io::Result<()> {
-        if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-            std::fs::create_dir_all(dir)?;
-        }
-        // Whole file or nothing: written beside the file, then renamed over it, so a crash (or a
-        // full disk) leaves at most a `<name>.tmp`, never a truncated save, map or defs file.
-        let tmp = tmp_path(path);
-        std::fs::write(&tmp, data)?;
-        std::fs::rename(&tmp, path).inspect_err(|_| {
-            let _ = std::fs::remove_file(&tmp);
-        })
-    }
-
-    /// `<file>.tmp` next to the file: the real extension stays inside the name, so listings of
-    /// `*.ron` / `*.map` (the editor's file watcher, exports) never pick it up.
-    fn tmp_path(path: &Path) -> PathBuf {
-        let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-        name.push(".tmp");
-        path.with_file_name(name)
-    }
-
-    pub fn exists(path: &Path) -> bool {
-        in_pack(path).is_some_and(|(p, k)| p.exists(&k)) || path.exists()
-    }
-
-    pub fn files_in(dir: &Path) -> io::Result<Vec<PathBuf>> {
-        if let Some((pack, key)) = in_pack(dir) {
-            let root = &PACK.get().expect("mounted").0;
-            let mut out: Vec<PathBuf> = pack.files_in(&key).into_iter().map(|k| root.join(k)).collect();
-            // (Files written there since, if the folder exists.)
-            if let Ok(rd) = std::fs::read_dir(dir) {
-                let extra: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_file() && !out.contains(p)).collect();
-                out.extend(extra);
-            }
-            return Ok(out);
-        }
-        Ok(std::fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect())
-    }
-
-    pub fn remove_file(path: &Path) -> io::Result<()> {
-        std::fs::remove_file(path)
-    }
-
-    pub fn unix_now() -> u64 {
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
     }
 }
 

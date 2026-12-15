@@ -17,12 +17,8 @@ pub struct ItemStack {
     pub count: u32,
     /// A magic item's charges used (0 = all left): a stack with used charges never merges with
     /// another one.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub spent: u32,
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
 }
 
 impl ItemStack {

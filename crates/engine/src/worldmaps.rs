@@ -474,7 +474,7 @@ pub struct Journey {
     pub hours: f32,
     pub done: f32,
     /// Hours the party waits before it walks on (an event's delay): on the clock, not on the way.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub delay: f32,
     /// Turned back toward the place it started from (an event, a flight): nothing more happens on
     /// the way.
@@ -485,9 +485,9 @@ pub struct Journey {
     /// at hour `leg_from` of the journey, when this way was taken.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub line: Vec<Point>,
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub leg_share: f32,
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub leg_from: f32,
     /// The chances on the way, rolled stretch by stretch.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -501,10 +501,6 @@ pub struct Journey {
     /// The vehicle it is made with (`None`: on foot).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vehicle: Option<crate::vehicles::JourneyVehicle>,
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 fn is_false(v: &bool) -> bool {

@@ -18,7 +18,7 @@ pub struct BackgroundDef {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub proficiencies: Vec<String>,
     /// How many languages of their choice the hero learns.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub language_choices: u32,
     /// Items the hero starts with.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -28,10 +28,6 @@ pub struct BackgroundDef {
     pub feature: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub feature_text: String,
-}
-
-fn is_zero(n: &u32) -> bool {
-    *n == 0
 }
 
 impl BackgroundDef {

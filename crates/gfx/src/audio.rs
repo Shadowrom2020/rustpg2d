@@ -145,9 +145,8 @@ fn decibels(volume: f32) -> Decibels {
     }
 }
 
-/// Decodes a sound file's bytes (WAV or Ogg Vorbis) whole. Ready at once; a future because the
-/// engine awaits it.
-pub async fn load_sound_from_bytes(data: &[u8]) -> Result<Sound, Error> {
+/// Decodes a sound file's bytes (WAV or Ogg Vorbis) whole.
+pub fn load_sound_from_bytes(data: &[u8]) -> Result<Sound, Error> {
     let decoded = StaticSoundData::from_cursor(Cursor::new(data.to_vec())).map_err(|e| Error::File(format!("sound: {e}")))?;
     Ok(add(Data::Decoded(Box::new(decoded))))
 }
@@ -401,20 +400,12 @@ mod tests {
         assert!(stream_sound_from_bytes(b"RIFF\0\0\0\0WAVEnothing here".to_vec()).is_err());
         let wav = tone_wav(4410);
         let streamed = stream_sound_from_bytes(wav.clone()).unwrap();
-        let decoded = poll(load_sound_from_bytes(&wav)).unwrap();
+        let decoded = load_sound_from_bytes(&wav).unwrap();
         let held = sounds_held();
         // (Other tests may hold sounds at the same time: at least these.)
         assert!(held.streamed >= 1 && held.streamed_bytes >= wav.len(), "{held:?}");
         assert!(held.decoded >= 1 && held.decoded_bytes >= 4410 * 8, "{held:?}");
         assert!(!is_playing(&streamed));
         drop((streamed, decoded));
-    }
-
-    fn poll<F: std::future::Future>(f: F) -> F::Output {
-        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
-        match std::pin::pin!(f).poll(&mut cx) {
-            std::task::Poll::Ready(v) => v,
-            std::task::Poll::Pending => panic!("loading a sound completes at once"),
-        }
     }
 }

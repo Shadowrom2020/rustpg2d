@@ -53,7 +53,7 @@ pub struct Cel {
     /// Adds its light to what is under it (fire, magic) instead of covering it.
     pub additive: bool,
     /// A light around it (radius in tiles, 0 = none) of this colour, fading with its opacity.
-    #[serde(skip_serializing_if = "is_zero")]
+    #[serde(skip_serializing_if = "crate::is_zero")]
     pub light: f32,
     pub glow: [u8; 3],
     /// Moves to these values over its time (None = stays).
@@ -183,10 +183,6 @@ impl Default for AnimFlash {
 pub struct AnimSound {
     pub at: f32,
     pub sound: String,
-}
-
-fn is_zero(v: &f32) -> bool {
-    *v == 0.0
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {

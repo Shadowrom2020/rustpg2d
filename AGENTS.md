@@ -155,19 +155,20 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint, test* built (it compiles nothing; it runs after that job, also when a test there failed): the game and the editor on a copy of the example project under Xvfb (four starts of the game, 15 PASS lines: the title and a clean quit; a map, the clock and how long loading takes, one start; an old save loaded, a map change with its autosave and a quick save, one start; a fight; a game built by an agent client through the editor's agent server without a window and that server's other tools walked on it (one editor for both), the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), Windows editor + game (MinGW-w64) | release PRs, manual runs |
-| *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), the smoke run of the AppImage's game and editor under Xvfb (`scripts/ci/package-smoke.sh`, as on Windows and macOS below; plus the editor's home screen, the starter pack and the downloads' contents), downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
-| *Windows* | clippy and tests on `windows-latest` (MSVC) | release PRs, manual runs |
+| *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), the smoke run of the AppImage's game and editor under Xvfb (`scripts/ci/package-smoke.sh`, as on macOS below; plus the editor's home screen, the starter pack and the downloads' contents), downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
+| *Windows* | clippy and tests on `windows-latest` (MSVC; the runner has no Vulkan device, so the tests that draw are skipped) | release PRs, manual runs |
 | *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
-| *Windows package* | the Windows zip unpacked on `windows-latest`: `scripts/ci/package-smoke.sh` runs its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit; WARP (the runner has no graphics card) allowed with `RUSTPG_ALLOW_SOFTWARE=1` | release PRs, manual runs (advisory) |
-| *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then the same smoke run on its game and editor (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
+| *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then `scripts/ci/package-smoke.sh` on its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
 
 A pull request into `master` (a version on `develop`, or an urgent fix) therefore costs one compile-and-test job (about 8 to 14 minutes with a warm
 cache, as fast as the runner is) and the smoke run on its binaries (2 minutes more); the platform and package
-builds happen when a release branch asks to enter `master`, and with them the smoke runs of the
-packages where their players are (*Windows package*, *macOS package*: advisory, not in
-the ruleset, so a runner's hiccup is seen without blocking the release; `scripts/ci/package-smoke.sh`
-runs the same checks on a developer machine: `GAME=… EDITOR=… EXAMPLE=… scripts/ci/package-smoke.sh`).
+builds happen when a release branch asks to enter `master`, and with them the smoke run of the
+macOS app on a Mac (*macOS package*: advisory, not in the ruleset, so a runner's hiccup is seen
+without blocking the release; `scripts/ci/package-smoke.sh` runs the same checks on a developer
+machine: `GAME=… EDITOR=… EXAMPLE=… scripts/ci/package-smoke.sh`). The Windows zip has no smoke
+run in CI since 0.42.0 (the game draws with Vulkan only there, and GitHub's Windows runners have no
+Vulkan device): it is run under Proton by hand (`Documentation/dev/hand-tests.md`).
 To try them earlier, run
 *Actions › CI › Run workflow* on the branch (all platform jobs, about 25 minutes: the release
 builds start without a cache), or *Actions ›

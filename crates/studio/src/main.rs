@@ -1137,6 +1137,9 @@ fn window(args: &[String]) -> eframe::Result {
         // (`gfx::gpu::device_descriptor`), refused with the game's words when the adapter lacks it.
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
             wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(eframe::egui_wgpu::WgpuSetupCreateNew {
+                // The game's backend (`gfx::gpu::backends`: Vulkan, Metal on macOS), not egui-wgpu's
+                // default, which adds OpenGL.
+                instance_descriptor: gfx::gpu::instance_descriptor(),
                 device_descriptor: std::sync::Arc::new(|adapter| {
                     if let Some(why) = gfx::gpu::lacks(adapter) {
                         eprintln!("[editor] {why}");

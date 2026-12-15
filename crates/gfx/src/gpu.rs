@@ -91,14 +91,37 @@ pub fn texture_entries(n: usize) -> Vec<wgpu::BindGroupLayoutEntry> {
     v
 }
 
-/// May a software renderer (llvmpipe, lavapipe, WARP) be used? Players get a message instead; tests
-/// and CI set `RUSTPG_ALLOW_SOFTWARE=1`.
+/// The backend the engine draws with on this platform: Vulkan on Linux and Windows, Metal on macOS
+/// (0.42.0: no DirectX 12, no OpenGL; the Windows game players get is the one tested under Proton).
+/// `WGPU_BACKEND` may narrow it (to none: the game then says that no graphics driver was found), never
+/// widen it.
+pub fn backends() -> wgpu::Backends {
+    let own = if cfg!(target_os = "macos") { wgpu::Backends::METAL } else { wgpu::Backends::VULKAN };
+    wgpu::Backends::from_env().map_or(own, |asked| asked & own)
+}
+
+/// The instance's options: wgpu's (and its environment variables' flags), with [`backends`].
+pub fn instance_descriptor() -> wgpu::InstanceDescriptor {
+    wgpu::InstanceDescriptor { backends: backends(), ..wgpu::InstanceDescriptor::new_without_display_handle_from_env() }
+}
+
+/// What a player is told is needed to draw: a graphics driver with this platform's backend.
+pub fn driver_needed() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "a Metal graphics driver is needed"
+    } else {
+        "a graphics driver with Vulkan is needed"
+    }
+}
+
+/// May a software renderer (llvmpipe, lavapipe, SwiftShader) be used? Players get a message instead;
+/// tests and CI set `RUSTPG_ALLOW_SOFTWARE=1`.
 pub fn software_allowed() -> bool {
     std::env::var("RUSTPG_ALLOW_SOFTWARE").is_ok_and(|v| v != "0" && !v.is_empty())
 }
 
-/// What the engine needs of a device: wgpu's downlevel limits (what every Vulkan, Metal and DirectX 12
-/// driver offers: storage buffers among them, which the scene's bones are read from), with the largest
+/// What the engine needs of a device: wgpu's downlevel limits (what every Vulkan and Metal driver
+/// offers: storage buffers among them, which the scene's bones are read from), with the largest
 /// textures the adapter has. The editor asks eframe for the same device (`studio/src/main.rs`).
 pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     wgpu::DeviceDescriptor {
@@ -120,7 +143,7 @@ pub fn lacks(adapter: &wgpu::Adapter) -> Option<String> {
         missing.push("storage buffers in vertex shaders".into());
     }
     let i = adapter.get_info();
-    (!missing.is_empty()).then(|| format!("the graphics driver ({}, {:?}) can't draw this: it lacks {}; a Vulkan, Metal or DirectX 12 driver is needed", i.name, i.backend, missing.join(", ")))
+    (!missing.is_empty()).then(|| format!("the graphics driver ({}, {:?}) can't draw this: it lacks {}; {}", i.name, i.backend, missing.join(", "), driver_needed()))
 }
 
 /// The device's limits that the engine leans on, in a line (`RUSTPG_GFX_INFO=1`).
@@ -151,7 +174,7 @@ async fn any_adapter(instance: &wgpu::Instance, surface: Option<&wgpu::Surface<'
         Err(e) if software_allowed() => {
             instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::None, force_fallback_adapter: true, compatible_surface: surface, apply_limit_buckets: false }).await.map_err(|e2| Error::Gpu(format!("{e}; {e2}")))
         }
-        Err(e) => Err(Error::Gpu(format!("no graphics driver to draw with was found (Vulkan, Metal or DirectX 12 is needed). Details: {e}"))),
+        Err(e) => Err(Error::Gpu(format!("no graphics driver to draw with was found ({}). Details: {e}", driver_needed()))),
     }
 }
 
@@ -167,7 +190,7 @@ pub fn headless_parts() -> Result<(wgpu::Instance, wgpu::Adapter, wgpu::Device, 
     // threads make their first instance at once, as the tests of one binary do.
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let instance = wgpu::Instance::new(instance_descriptor());
     pollster::block_on(async {
         let adapter = adapter(&instance, None).await?;
         let (device, queue) = adapter.request_device(&device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;

@@ -9,18 +9,22 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 ## Windows with a graphics card
 
-- [ ] **DirectX 12, the game:** the Windows zip unpacked on a machine with a
-  real graphics card; the example from the title screen to the village, a fight, a save and its load.
-  Look for: the same picture as on Linux (lights, shadows, see-through cover, the HUD's fonts), no
-  `[gfx]` warnings in a console run, `RUSTPG_GFX_INFO=1` naming the card and `Dx12`.
-- [ ] **DirectX 12, the editor and its kept pictures:** the editor opening the example's village and
-  its Play tab; `cargo test --workspace` with `RUSTPG_GPU_TESTS=1` on that machine (the kept
-  pictures, `crates/studio/tests/golden/`, `tests/golden/house.png`, compared on DirectX 12).
-  Look for: every `[golden]` line within its tolerance.
+- [ ] **Vulkan, the game under Proton:** the Windows zip (or the example exported for Windows on the
+  Publishing page) run on Linux with Proton (Steam's *Add a non-Steam game*, or `proton run
+  rustpg-game.exe` with a scratch `STEAM_COMPAT_DATA_PATH`), `RUSTPG_GFX_INFO=1` in its environment;
+  the example from the title screen to the village, a fight, a save and its load. Proton runs the
+  game's own Vulkan path, the one Windows players get (0.42.0: the Windows game has no DirectX 12 or
+  OpenGL). Look for: the same picture as on Linux (lights, shadows, see-through cover, the HUD's
+  fonts), no `[gfx]` warnings, the `[gfx]` line naming the card and `Vulkan`.
+- [ ] **Vulkan, the editor under Proton:** `rustpg-editor.exe` from the Windows zip with Proton, the
+  same way: the example's village opened, its Play tab, a map picture. Look for: the `[gfx]` line
+  naming the card and `Vulkan`, the canvas and the Play tab drawn as on Linux. (The kept pictures are
+  compared by `cargo test` on Linux's Vulkan; a Windows build of the tests is not needed.)
 - [ ] **The message boxes:** a project made before 0.35 opened (`crates/engine/tests/fixtures/` has
   one; copy it out) in the game and the editor; the game started with the graphics driver disabled
-  in the Device Manager. Look for: a Windows message box that says what is wrong and what to do, not
-  a console that closes.
+  in the Device Manager (or, under Proton, with `WGPU_BACKEND=dx12`: no backend left). Look for: a
+  Windows message box that says a graphics driver with Vulkan is needed and what to do, not a
+  console that closes.
 - [ ] **File dialogs:** *Open project…*, a form's *Browse…*, *Export game* on the Publishing page,
   *Packs › Share as a pack…*. Look for: the native dialog, the path coming back into the field with
   `~` for the home folder, a path with spaces and non-Latin letters working.

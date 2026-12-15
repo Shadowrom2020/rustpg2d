@@ -317,13 +317,27 @@ short plan (CLAUDE.md, *Content first*).
     the one item that changes pictures. **For the user, none urgent:** the device's limits (`downlevel_defaults`
     against the adapter's own), 32-bit indices for models above 65,535 vertices, the ground's material table as a
     buffer; the frame loop as a future stays.
-  - [ ] *8 Vulkan on Windows, no DirectX* (`feature/vulkan-only`; the user, 2026-12-15: they have no Windows machine,
+  - [x] *8 Vulkan on Windows, no DirectX* (`feature/vulkan-only`; the user, 2026-12-15: they have no Windows machine,
     and Proton runs the Windows game's Vulkan path, so the backend tested is the one players get): Vulkan on Linux and
     Windows, Metal on macOS (agreed: no MoltenVK). wgpu's DirectX 12 backend leaves the build (`crates/gfx`, the
     editor's eframe too); a Windows machine without a Vulkan driver gets the message of no suitable device
     (**Breaking:** in the CHANGELOG). CI: the *Windows package* smoke run is removed whole (it drew on WARP, which is
     DirectX); smoke runs are Linux's. The hand tests' two *DirectX 12* lines become Vulkan lines, checked under Proton.
     The *macOS package* smoke run stays (the user, 2026-12-15).
+    *Done 2026-12-15:* found built in before: DirectX 12 and OpenGL / GLES (wgpu's defaults in `crates/gfx`, and
+    eframe's `wgpu` feature turned on all of egui-wgpu's defaults: every backend, the editor's instance asking for
+    `PRIMARY | GL`), so on Linux and Windows the GL backend could have been taken where Vulkan was missing. Now wgpu
+    without default features (`std`, `parking_lot`, `wgsl`, `vulkan`, `metal`), eframe with `wgpu_no_default_features`
+    (egui-wgpu's macOS resize fix kept as a macOS-only dependency), every instance from `gfx::gpu::instance_descriptor`
+    (`gpu::backends`: Vulkan, Metal on macOS; `WGPU_BACKEND` only narrows). Gone from the Windows binaries: `glow`,
+    `khronos-egl`, `glutin_wgl_sys`, `range-alloc`, wgpu-hal's `dx12` / `gles`, gpu-allocator's `d3d12` and the
+    `windows` crate's Direct3D / DXGI-composition / OpenGL parts. The message (gfx's errors and the Windows message box)
+    says a graphics driver with Vulkan is needed, also when the window's surface is what fails first (no backend at all: found
+    with `WGPU_BACKEND=gl`); it is not translated (English only, as before). CI's *Windows package*
+    job and `package-smoke.sh`'s Git Bash branches are gone; the *Windows* job's drawing tests skip without a device as
+    they did on WARP (software was not allowed there). Left: the editor's tests on Windows still compile DX12 / GLES
+    through egui_kittest's `wgpu` feature (a dev-dependency; their instance is Vulkan's). Open: the Windows build's
+    size and the Proton runs (hand tests).
 
   **Old formats leave before the SRD work** (the user, 2026-12-15: "as SRD 5.2 breaks compatibility anyway. Can't we
   remove some old compatibility code prior to 0.41.0 to make things cleaner?"; decided the same day: everything before

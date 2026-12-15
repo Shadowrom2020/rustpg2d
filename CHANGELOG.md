@@ -1332,6 +1332,19 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   stayed the same; a card that lacks something is refused with a sentence that names it, and `RUSTPG_GFX_INFO=1`
   prints the device's limits (also off screen and in the editor). The large maps' water (the Wilds) is as fine as
   the small maps' (*Water*, above).
+- **Vulkan and Metal only** (the user's decision of 2026-12-15): the game and the editor draw with Vulkan on Linux and
+  Windows and with Metal on macOS, and with nothing else. wgpu's DirectX 12 and OpenGL / GLES backends are no longer
+  built in (the editor's eframe no longer brings them back either), and `WGPU_BACKEND` can narrow the choice but not
+  widen it. Why: the Windows game is tested under Proton, which runs its Vulkan path, so the backend tested is the one
+  players get; and no OpenGL fallback can end on a slow software renderer. A Windows PC without a Vulkan driver gets
+  the message box that a graphics driver with Vulkan is needed (the current driver from the graphics card's maker
+  brings it); the Windows download's README and an exported Windows game's README say so too. Gone from the Windows
+  binaries with them: `glow`, `khronos-egl`, `glutin_wgl_sys` and `range-alloc`, and the Direct3D 12, DXC, FXC,
+  DirectComposition and OpenGL parts of the `windows` crate (on Linux: `glow`, `khronos-egl`).
+- **CI: the *Windows package* smoke run is gone** (it drew on the runner's WARP, which is DirectX 12; GitHub's Windows
+  runners have no Vulkan device). The release's smoke runs are Linux's (*Packages*) and the Mac's (*macOS package*);
+  the Windows zip is run under Proton by hand (`Documentation/dev/hand-tests.md`). The *Windows* job (clippy and
+  tests on `windows-latest`) stays; its tests that draw are skipped there, as on any machine without a graphics device.
 
 #### The engine is renamed R(ust)PG
 - **R(ust)PG, R(ust)PG Studio, `rustpg`:** the world is drawn in three dimensions, so the engine no
@@ -1622,8 +1635,11 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 - **Interiors look different:** a map lit *Indoors* draws its near walls low and is lit by its windows and lamps; the *Door* and
   *Front Door* are models now. Maps left *Always bright*, *Outdoor* or *Dark* look as before. Details under *Interiors*.
 - **Graphics cards:** the game and the editor need a driver that offers wgpu's downlevel limits with storage
-  buffers in the vertex stage (any Vulkan, Metal or DirectX 12 driver; an OpenGL-only driver that lacks them is
-  refused with what it lacks). WebGL 2's least was enough before.
+  buffers in the vertex stage (any Vulkan or Metal driver). WebGL 2's least was enough before.
+- **Windows needs a Vulkan driver; DirectX 12 is gone:** the game, exported Windows games and the editor draw with
+  Vulkan only on Windows (Metal on macOS, Vulkan on Linux as before). A Windows PC whose driver has DirectX 12 but no
+  Vulkan (an old or a basic driver, a virtual machine without 3D acceleration) gets the message that a graphics driver
+  with Vulkan is needed instead of starting. No OpenGL fallback on any system any more. Details under *Desktop only*.
 - **No export for the browser:** games can no longer be exported as a web game (the Publishing page's *Web*, `publish
   web`, `cargo xtask-web` and the `export_web` example are gone); creators use the desktop exports instead (the Linux
   folder, AppImage and Flatpak, the Windows zip, the macOS app), on itch.io as downloads.

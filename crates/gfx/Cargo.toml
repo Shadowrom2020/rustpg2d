@@ -8,7 +8,10 @@ description = "R(ust)PG's platform layer: window, drawing (wgpu), text, input. I
 
 [dependencies]
 # The same wgpu as egui-wgpu / eframe 0.38 uses: the editor hands its device to this crate.
-wgpu = "30"
+# Vulkan (Linux, Windows) and Metal (macOS) only: no DirectX 12 and no OpenGL / GLES backend in the
+# game or the editor (0.42.0: the Windows game players get is the one tested under Proton, and no
+# software OpenGL fallback). wgpu builds each backend only on its own platforms.
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal"] }
 # The window and its events.
 winit = "0.30"
 # Waits for wgpu's answers (the adapter, the device, a shader's errors) where the caller can't.

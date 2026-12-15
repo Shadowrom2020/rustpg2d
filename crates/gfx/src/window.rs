@@ -231,7 +231,9 @@ mod app {
 
     /// The device for the window, its surface set up, and this crate's context on it.
     async fn connect(window: Arc<Window>, instance: wgpu::Instance, c: Conf) -> Result<Shown, Error> {
-        let surface = instance.create_surface(window.clone()).map_err(|e| Error::Gpu(e.to_string()))?;
+        // (Without a Vulkan driver, Metal on macOS, the instance has no backend and the surface is
+        // what fails first: the player is told what is missing, as when no adapter is found.)
+        let surface = instance.create_surface(window.clone()).map_err(|e| Error::Gpu(format!("no graphics driver to draw with was found ({}). Details: {e}", gpu::driver_needed())))?;
         let adapter = gpu::adapter(&instance, Some(&surface)).await?;
         let (device, queue) = adapter.request_device(&gpu::device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;
         let size = window.inner_size();
@@ -346,7 +348,7 @@ mod app {
                     return event_loop.exit();
                 }
             };
-            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(event_loop.owned_display_handle())));
+            let instance = wgpu::Instance::new(crate::gpu::instance_descriptor().with_display_handle(Box::new(event_loop.owned_display_handle())));
             match pollster::block_on(connect(window, instance, self.conf.clone())) {
                 Ok(s) => self.shown = Some(s),
                 Err(e) => {

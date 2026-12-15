@@ -617,8 +617,6 @@ PROPS = {
     "lever": [("", "lever_3d", lambda: flat("lever", 0, 0, 2, parts=[((0, 96), None, 3.0), ((80, 207), None, 14.0)])), ("on", "lever_on_3d", lambda: flat("lever", 0, 1, 2, parts=[((0, 96), None, 3.0), ((80, 207), None, 14.0)]))],
     "bell_rope": [("", "bell_rope_3d", lambda: turned("bell_rope", segments=10))],
     "climbing_rope": [("", "climbing_rope_3d", lambda: turned("climbing_rope", segments=8, scale=2))],
-    "tombstone": [("", "tombstone_3d", lambda: flat("tombstone", 6.0))],
-    "grave_cross": [("", "grave_cross_3d", lambda: flat("grave_cross", 3.0))],
     # (wooden_door, arched_door, dungeon_door and cave_entrance: maps lay them in the Flat layer as exit
     # markers, where since 0.40 their models lie on their backs.)
     "wooden_door": [("", "wooden_door_3d", lambda: flat("wooden_door", 4.0, scale=2, turn=0.0))],

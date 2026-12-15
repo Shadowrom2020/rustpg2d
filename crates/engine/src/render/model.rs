@@ -391,6 +391,13 @@ struct Loaded {
     /// at the start: [`Levels::of`]), taken by the first frame that draws it, which only uploads
     /// it; None: made when first drawn.
     levels: RefCell<Option<Levels>>,
+    /// Its picture when it is held here rather than in the core ([`Loaded::with_picture`]): the
+    /// game's models that draw it unchanged, whose picture goes once its texture is on the card.
+    picture: RefCell<Option<std::sync::Arc<Image>>>,
+    /// Its picture goes once its texture is made ([`Loaded::keep_texture`]): a model without colour
+    /// features has one texture for every look ([`texture_key`]), and nothing else reads the
+    /// picture in the game.
+    lets_go: bool,
 }
 
 impl std::ops::Deref for Loaded {
@@ -414,6 +421,8 @@ struct Core {
     model: Model,
     /// Its picture: one copy in this process for every model that names the same texture file
     /// ([`ModelDef::texture`], [`shared_texture`]), its own when the picture is in its model file.
+    /// (The game takes it out to its [`Loaded`] where it can let go of it: read it through
+    /// [`Loaded::image`].)
     texture: Option<std::sync::Arc<Image>>,
     /// What of it glows ([`Model::emissive`]), in the texture's coordinates.
     emissive: Option<Image>,
@@ -872,6 +881,10 @@ pub struct Models {
     previous: Vec<Need>,
     /// [`LET_GO_ABOVE_MB`] unless set ([`Models::set_let_go_above`]).
     let_go_above: Option<f64>,
+    /// The models' pictures that nothing reads again once their texture is made are let go of
+    /// then ([`Loaded::with_picture`]): the game's own binary, not an editor's play-test (whose
+    /// models are shared with the editor, which reads their pictures).
+    lets_go_of_pictures: bool,
     /// Poses are live everywhere, not only in the scene ([`Models::set_live`]).
     live: std::cell::Cell<bool>,
     /// The frame is (nearly) covered: a figure never seen before past the frame's budget is left
@@ -939,7 +952,12 @@ impl Models {
     /// whatever is asked for before it arrived is loaded when it is asked for. Files are read
     /// through `read` (any thread).
     pub fn lazy(db: &Database, read: Reader, stamp: Stamper, first: &[Need]) -> Models {
-        let mut m = Models::default();
+        Models::lazy_with(db, read, stamp, first, !super::shared::enabled())
+    }
+
+    /// [`Models::lazy`], letting go of the pictures nothing reads again when `lets_go_of_pictures`.
+    fn lazy_with(db: &Database, read: Reader, stamp: Stamper, first: &[Need], lets_go_of_pictures: bool) -> Models {
+        let mut m = Models { lets_go_of_pictures, ..Models::default() };
         let mut watch = crate::perf::Watch::start();
         m.add_mannequin(db);
         for d in &db.models {
@@ -1024,8 +1042,14 @@ impl Models {
 
     /// What the CPU holds of model `l` (an estimate: its mesh, clips and texture's picture).
     fn bytes_of(l: &Loaded) -> usize {
-        // (A picture shared by several models is counted by its share.)
-        l.model.bytes() + l.texture.as_ref().map_or(0, |t| t.bytes.len() / std::sync::Arc::strong_count(t).max(1)) + l.emissive.as_ref().map_or(0, |t| t.bytes.len())
+        l.model.bytes() + Self::picture_bytes(l) + l.emissive.as_ref().map_or(0, |t| t.bytes.len())
+    }
+
+    /// What model `l`'s picture holds in memory (none once it was let go of: [`Loaded::lets_go`]),
+    /// with its mipmaps made ready where it was loaded (a building's, [`Loaded::levels`]).
+    fn picture_bytes(l: &Loaded) -> usize {
+        // (A picture shared by several models is counted by its share; `image` holds one more.)
+        l.image().map_or(0, |t| t.bytes.len() / (std::sync::Arc::strong_count(&t) - 1).max(1)) + l.levels.borrow().as_ref().map_or(0, Levels::bytes)
     }
 
     /// What the CPU holds of every loaded model and item model (a shared picture once).
@@ -1107,22 +1131,28 @@ impl Models {
     }
 
     /// What the loaded models hold, for `RUSTPG_PERF`'s memory lines: `models=N items=N
-    /// cpu_mb=N gpu_mb=N` (their meshes, clips and textures' pictures; the textures made from
-    /// them for drawing; estimates).
+    /// cpu_mb=N pictures_mb=N gpu_mb=N` (their meshes, clips and textures' pictures, of which the
+    /// models' pictures with the mipmaps made ready of them; the textures made from them for
+    /// drawing, as the card holds them; estimates).
     pub fn held(&self) -> String {
-        let (mut models, mut items, mut cpu, mut gpu) = (0, 0, 0usize, 0usize);
+        let (mut models, mut items, mut cpu, mut pictures, mut gpu) = (0, 0, 0usize, 0usize, 0usize);
+        // (On the card as gfx counts it, [`gfx::texture::textures_held`]: every mipmap level and
+        // the glow; a texture two owners hold once.)
+        let mut seen = std::collections::HashSet::new();
+        let mut on_card = |t: &Texture2D| if seen.insert(t.key()) { t.bytes() + t.emissive().map_or(0, Texture2D::bytes) } else { 0 };
         for l in self.loaded.values().filter_map(|s| s.get()).flatten() {
             models += 1;
             cpu += Self::bytes_of(l);
-            gpu += l.textures.borrow().values().map(|t| (t.width() * t.height() * 4.0) as usize).sum::<usize>();
+            pictures += Self::picture_bytes(l);
+            gpu += l.textures.borrow().values().map(&mut on_card).sum::<usize>();
         }
         for m in self.items.values().filter_map(|s| s.get()).flatten() {
             items += 1;
             cpu += Self::item_bytes(m);
-            gpu += m.texture.borrow().as_ref().map_or(0, |t| (t.width() * t.height() * 4.0) as usize);
+            gpu += m.texture.borrow().as_ref().map_or(0, &mut on_card);
         }
         let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
-        format!("models={models} items={items} cpu_mb={:.0} gpu_mb={:.0}", mb(cpu), mb(gpu))
+        format!("models={models} items={items} cpu_mb={:.0} pictures_mb={:.0} gpu_mb={:.0}", mb(cpu), mb(pictures), mb(gpu))
     }
 
     /// Models (and item models) still waiting to be loaded beside the frame.
@@ -1212,7 +1242,7 @@ impl Models {
 
     fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
         match r {
-            Ok((Made::Model(core), _)) => Some(Loaded::of(core)),
+            Ok((Made::Model(core), _)) => Some(Loaded::with_picture(core, self.lets_go_of_pictures)),
             r => {
                 let e = r.err().unwrap_or_else(|| "not a model".into());
                 eprintln!("[models] {id}: {e}");
@@ -1291,7 +1321,7 @@ impl Models {
             Some((core, levels))
         });
         for (core, levels) in cores.into_iter().flatten() {
-            let l = Loaded::of(std::sync::Arc::new(core));
+            let l = Loaded::with_picture(std::sync::Arc::new(core), self.lets_go_of_pictures);
             *l.levels.borrow_mut() = levels;
             self.loaded.insert(l.def.id.clone(), ready(l));
         }
@@ -1612,8 +1642,7 @@ impl Models {
                 if l.textures.borrow().contains_key(key) {
                     return;
                 }
-                let t = made.upload(l.model.wrap);
-                l.textures.borrow_mut().insert(*key, t);
+                l.keep_texture(*key, made.upload(l.model.wrap));
             }
             TextureTarget::Item(file) => {
                 let Some(mesh) = self.item(file) else { return };
@@ -1840,7 +1869,7 @@ impl Models {
         let (v, t) = (m.vertices.len(), m.indices.len() / 3);
         // (The scene's pass draws a mesh whole, however large.)
         out.push(format!("{v} vertices, {t} triangles"));
-        let colors: std::collections::HashSet<[u8; 3]> = l.texture.as_ref().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
+        let colors: std::collections::HashSet<[u8; 3]> = l.image().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
         out.push(match colors.len() {
             0 => "! no texture and no coloured materials".to_string(),
             n if n > 64 && l.def.features.iter().any(|f| f.mask.is_empty() && !f.shades.is_empty()) => format!("! {n} colours in its texture: colour features match exact colours, reduce it to a small palette (32 or fewer)"),
@@ -2088,22 +2117,22 @@ impl Models {
     pub fn still_job(&self, id: &str) -> Option<StillJob> {
         let l = self.get(id)?;
         let look = Appearance { model: id.to_string(), ..Default::default() };
-        let texture = !l.textures.borrow().contains_key(&still_key(&look)) && l.levels.borrow().is_none() && l.texture.is_some() && feature_colors(&l.def, &look, None).is_empty();
-        Some(StillJob { core: l.core.clone(), texture })
+        let picture = (!l.textures.borrow().contains_key(&texture_key(&l.def, &look, None)) && l.levels.borrow().is_none() && feature_colors(&l.def, &look, None).is_empty()).then(|| l.image()).flatten();
+        Some(StillJob { core: l.core.clone(), picture })
     }
 
     /// Model `id`'s still texture from what [`StillJob::make_all`] made on another thread (only
     /// the upload is left), else as [`Models::still_texture`] makes it.
     pub fn adopt_still_texture(&self, id: &str, made: Option<StillTexture>) -> Option<Texture2D> {
         let l = self.get(id)?;
-        let key = still_key(&Appearance { model: id.to_string(), ..Default::default() });
+        let key = texture_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None);
         if let Some(t) = l.textures.borrow().get(&key) {
             return Some(t.clone());
         }
         match made {
             Some(StillTexture { image, levels }) => {
                 let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
-                l.textures.borrow_mut().insert(key, t.clone());
+                l.keep_texture(key, t.clone());
                 Some(t)
             }
             None => self.still_texture(id),
@@ -2216,7 +2245,7 @@ impl Models {
             bones: m.joints.iter().map(|&j| m.nodes[j].name.clone()).collect(),
             clips: m.clips.iter().map(|c| (c.name.clone(), c.duration)).collect(),
             hands: l.hands.iter().all(Option::is_some),
-            texture: l.texture.as_ref().map(|t| (t.width, t.height)),
+            texture: l.image().map(|t| (t.width, t.height)),
             emissive: l.emissive.as_ref().map(|t| (t.width, t.height)),
             rigged: l.fitted.is_none() && m.joints.len() >= 2,
         })
@@ -2228,7 +2257,7 @@ impl Models {
     pub fn texture_heights(&self, id: &str) -> HashMap<[u8; 3], (f32, u32)> {
         let mut out: HashMap<[u8; 3], (f32, u32)> = HashMap::new();
         let Some(l) = self.get(id) else { return out };
-        let (Some(t), m) = (&l.texture, &l.model) else { return out };
+        let (Some(t), m) = (l.image(), &l.model) else { return out };
         let mut pts = Vec::new();
         m.skin(&m.pose(None, 0.0), &mut pts);
         let (lo, hi) = pts.iter().fold((f32::MAX, f32::MIN), |(lo, hi), (p, _)| (lo.min(p.y), hi.max(p.y)));
@@ -2271,8 +2300,8 @@ impl Models {
     }
 
     /// Model `id`'s texture as loaded (downsized), for picking colour features.
-    pub fn texture_image(&self, id: &str) -> Option<&Image> {
-        self.get(id)?.texture.as_deref()
+    pub fn texture_image(&self, id: &str) -> Option<std::sync::Arc<Image>> {
+        self.get(id)?.image()
     }
 
     /// Takes an edited definition (height, clips, colour features…) without reading the files
@@ -2621,6 +2650,11 @@ impl Levels {
         Levels { colour: rest(image), glow: glow.map_or_else(Vec::new, rest) }
     }
 
+    /// What they hold in memory.
+    fn bytes(&self) -> usize {
+        self.colour.iter().chain(&self.glow).map(|i| i.bytes.len()).sum()
+    }
+
     /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels,
     /// wrapping as `wrap` says ([`Model::wrap`]).
     fn upload(&self, image: &Image, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
@@ -2638,7 +2672,31 @@ const MIP_LEVELS: u32 = 6;
 
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None) }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false }
+    }
+
+    /// [`Loaded::of`], its picture let go of once its texture is on the card when `lets_go` (the
+    /// game, [`Models::lets_go_of_pictures`]) and it has no colour features: the picture is taken
+    /// out of the core then, which only this owner holds (a core shared with an editor, or still
+    /// held by a loading thread, keeps its picture).
+    fn with_picture(mut core: std::sync::Arc<Core>, lets_go: bool) -> Loaded {
+        let taken = (lets_go && core.def.features.is_empty()).then(|| std::sync::Arc::get_mut(&mut core).and_then(|c| c.texture.take())).flatten();
+        let lets_go = taken.is_some();
+        Loaded { picture: RefCell::new(taken), lets_go, ..Loaded::of(core) }
+    }
+
+    /// Its picture (None without one, or once it was let go of: [`Loaded::lets_go`]).
+    fn image(&self) -> Option<std::sync::Arc<Image>> {
+        self.picture.borrow().clone().or_else(|| self.core.texture.clone())
+    }
+
+    /// Keeps texture `t` made of its picture for `key` ([`texture_key`]); a model that lets go of
+    /// its picture lets go of it now (its one texture is made: [`Loaded::lets_go`]).
+    fn keep_texture(&self, key: u64, t: Texture2D) {
+        self.textures.borrow_mut().insert(key, t);
+        if self.lets_go {
+            self.picture.borrow_mut().take();
+        }
     }
 }
 
@@ -2772,7 +2830,8 @@ pub struct StillGeometry {
 /// its texture's levels are made there too.
 pub struct StillJob {
     core: std::sync::Arc<Core>,
-    texture: bool,
+    /// Its picture when its texture is made there too.
+    picture: Option<std::sync::Arc<Image>>,
 }
 
 /// A still model's texture made ready on another thread: its picture bled and its levels
@@ -2791,7 +2850,7 @@ impl StillJob {
     /// The still geometry, and its texture made ready when it isn't on the card yet (the CPU work
     /// [`Models::still_texture`] would do: the picture bled, its mipmaps).
     pub fn make_all(&self) -> (StillGeometry, Option<StillTexture>) {
-        let texture = self.texture.then(|| self.core.texture.as_deref().cloned()).flatten().map(|mut image| {
+        let texture = self.picture.as_deref().cloned().map(|mut image| {
             image.bleed(4);
             let levels = Levels::of(&image, self.core.emissive.as_ref());
             StillTexture { image, levels }
@@ -2864,7 +2923,7 @@ impl TextureMade {
 /// make it; None when it is on the card already or only its upload is left (made where the model
 /// was: [`Loaded::levels`]).
 fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<TextureJob> {
-    let key = hash(&(&look.colors, body.map(|b| &b.id)));
+    let key = texture_key(&l.def, look, body);
     if l.textures.borrow().contains_key(&key) {
         return None;
     }
@@ -2876,12 +2935,18 @@ fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if features.is_empty() && tints.is_empty() && l.levels.borrow().is_some() {
         return None;
     }
-    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.texture.as_deref().cloned(), glow: l.emissive.clone(), features, tints })
+    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.image().as_deref().cloned(), glow: l.emissive.clone(), features, tints })
 }
 
-/// The key of a look's texture in [`Loaded::textures`] (as [`texture_for`] keeps it, on no body).
-fn still_key(look: &Appearance) -> u64 {
-    hash(&(&look.colors, None::<&String>))
+/// The key of the texture of a model of `def` in `look` (on `body`, a piece) in [`Loaded::textures`]:
+/// one for every look of a model without colour features, which they all draw unchanged (one
+/// texture on the card, not one per look and body; and its picture can go once that one is made,
+/// [`Loaded::lets_go`]).
+fn texture_key(def: &ModelDef, look: &Appearance, body: Option<&ModelDef>) -> u64 {
+    if def.features.is_empty() {
+        return hash(&(&Appearance::default().colors, None::<&String>));
+    }
+    hash(&(&look.colors, body.map(|b| &b.id)))
 }
 
 /// Model `c` at rest: the first frame of its idle clip, skinned ([`Models::still_mesh`]).
@@ -2957,20 +3022,19 @@ fn masked_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelDe
 /// The texture of `l` in the colours of `look` (its colour features recoloured).
 /// `body`: the model a piece is worn on.
 fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<Texture2D> {
-    let key = hash(&(&look.colors, body.map(|b| &b.id)));
-    debug_assert!(body.is_some() || key == still_key(look));
+    let key = texture_key(&l.def, look, body);
     if let Some(t) = l.textures.borrow().get(&key) {
         return Some(t.clone());
     }
     let features = feature_colors(&l.def, look, body);
     let tints = if l.masks.is_empty() { Vec::new() } else { masked_colors(&l.def, look, body) };
     // (Made ready where the model was: only the upload is left.)
-    if let Some((levels, image)) = (features.is_empty() && tints.is_empty()).then(|| l.levels.borrow_mut().take()).flatten().zip(l.texture.as_ref()) {
-        let t = levels.upload(image, l.emissive.as_ref(), l.model.wrap);
-        l.textures.borrow_mut().insert(key, t.clone());
+    if let Some((levels, image)) = (features.is_empty() && tints.is_empty()).then(|| l.levels.borrow_mut().take()).flatten().zip(l.image()) {
+        let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
+        l.keep_texture(key, t.clone());
         return Some(t);
     }
-    let mut img = l.texture.as_deref().cloned()?;
+    let mut img = l.image().as_deref().cloned()?;
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
@@ -2978,7 +3042,7 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
         tint_masked(&mut img.bytes, &l.masks, &tints);
     }
     let t = model_texture(Some(&img), l.emissive.as_ref(), l.model.wrap);
-    l.textures.borrow_mut().insert(key, t.clone());
+    l.keep_texture(key, t.clone());
     Some(t)
 }
 
@@ -3686,6 +3750,110 @@ mod tests {
         let kept = m.held_bytes();
         assert!(kept > picture, "the one still held holds the whole picture now: {kept}");
         assert!((gone.kept_mb - mb(kept)).abs() < 1e-9 && (gone.mb - mb(held - kept)).abs() < 1e-9 && gone.mb > 0.0, "{gone:?} of {held}, {kept} kept");
+    }
+
+    /// The game lets go of a model's picture once its texture is on the card when nothing will read
+    /// it again: a model without colour features (one texture for every look and body); one with
+    /// colour features keeps it (a look may recolour it any time), and so does every model where
+    /// the pictures are shared with an editor. A picture several models share goes with the last
+    /// of them; a model let go of and needed again has its picture and its texture again; what is
+    /// held is counted as it is. Skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
+    #[test]
+    fn the_game_lets_go_of_a_picture_nothing_reads_again() {
+        let done = std::thread::spawn(|| {
+            if let Err(e) = gfx::init_headless(64, 64) {
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return;
+            }
+            let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+            let png = |side: u32, grey: u8| {
+                let mut png = Vec::new();
+                {
+                    let mut e = png::Encoder::new(&mut png, side, side);
+                    e.set_color(png::ColorType::Rgba);
+                    e.set_depth(png::BitDepth::Eight);
+                    e.write_header().unwrap().write_image_data(&[grey, grey, grey, 255].repeat((side * side) as usize)).unwrap();
+                }
+                png
+            };
+            // (Pictures of their own in this test: another test's of the same bytes would be shared.)
+            let (alone, haired, shared) = (png(256, 31), png(256, 33), png(128, 47));
+            let hair = crate::defs::ColorFeature { name: "hair".into(), shades: vec![[33, 33, 33]], colors: vec![], default: None, mask: String::new() };
+            let mut db = Database::default();
+            db.models.push(ModelDef { texture: "t/alone.png".into(), ..ModelDef::new("plain", "models/plain.glb") });
+            db.models.push(ModelDef { texture: "t/haired.png".into(), features: vec![hair], ..ModelDef::new("haired", "models/haired.glb") });
+            db.models.push(ModelDef { texture: "t/shared.png".into(), ..ModelDef::new("one", "models/one.glb") });
+            db.models.push(ModelDef { texture: "t/shared.png".into(), ..ModelDef::new("two", "models/two.glb") });
+            db.models.push(ModelDef { texture: "t/shared.png".into(), ..ModelDef::new("body", "models/body.glb") });
+            db.reindex();
+            let read: Reader = std::sync::Arc::new(move |p: &str| {
+                Ok(match p {
+                    "t/alone.png" => alone.clone(),
+                    "t/haired.png" => haired.clone(),
+                    "t/shared.png" => shared.clone(),
+                    _ => glb.clone(),
+                })
+            });
+            let all: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
+            // (Held here while they load side by side: two threads meeting at a new picture would
+            // each decode their own.)
+            let once = shared_texture(&read("t/shared.png").unwrap()).unwrap();
+            let mut m = Models::lazy(&db, read.clone(), std::sync::Arc::new(|_| None), &all);
+            assert!(["one", "two", "body"].iter().all(|id| std::sync::Arc::ptr_eq(&m.texture_image(id).unwrap(), &once)));
+            drop(once);
+            assert!(m.lets_go_of_pictures, "the game's models, not shared with an editor");
+            let picture = |m: &Models, id: &str| m.texture_image(id).map(|i| (i.width, i.height));
+
+            // Without colour features: the picture goes with its texture made, which every look and
+            // body then gets.
+            assert_eq!(picture(&m, "plain"), Some((256, 256)));
+            let before = m.held_bytes();
+            let t = m.still_texture("plain").expect("its texture");
+            assert_eq!(picture(&m, "plain"), None, "nothing reads it again");
+            assert!(before - m.held_bytes() >= 256 * 256 * 4, "counted no more: {before} {}", m.held_bytes());
+            let look = Appearance { model: "plain".into(), colors: [("hair".to_string(), [200, 10, 10])].into_iter().collect(), ..Default::default() };
+            let l = m.get("plain").unwrap();
+            assert!(texture_for(l, &look, None) == Some(t.clone()) && texture_for(l, &look, Some(&m.get("body").unwrap().def)) == Some(t.clone()));
+            assert!(texture_job(l, &look, None).is_none() && m.still_job("plain").is_some_and(|j| j.picture.is_none()));
+            assert_eq!(l.textures.borrow().len(), 1);
+            // On the card as gfx counts it: every mipmap level.
+            let gpu = |m: &Models| m.held().split(' ').find_map(|f| f.strip_prefix("gpu_mb=")).unwrap().parse::<f64>().unwrap();
+            assert!(t.bytes() > 256 * 256 * 4 && gpu(&m) >= t.bytes() as f64 / (1024.0 * 1024.0) - 0.5);
+
+            // With colour features: kept, whatever was made of it.
+            m.still_texture("haired").expect("its texture");
+            let red = Appearance { model: "haired".into(), ..look.clone() };
+            let recoloured = texture_for(m.get("haired").unwrap(), &red, None).expect("in a look's colours");
+            assert!(recoloured != m.still_texture("haired").unwrap());
+            assert_eq!(picture(&m, "haired"), Some((256, 256)), "a look may recolour it later");
+
+            // A picture three models share goes with the last of them.
+            let held = std::sync::Arc::downgrade(&m.texture_image("body").unwrap());
+            for id in ["one", "two"] {
+                m.still_texture(id).expect("its texture");
+                assert!(held.upgrade().is_some(), "the body still holds it after {id}");
+            }
+            // (Worn as a piece: on another body, its one texture.)
+            texture_for(m.get("body").unwrap(), &Appearance { model: "body".into(), ..Default::default() }, Some(&m.get("plain").unwrap().def)).expect("worn");
+            assert!(held.upgrade().is_none(), "no one holds the shared picture any more");
+
+            // Let go of and needed again: read again, its picture with it, and drawn again.
+            m.set_let_go_above(0.0);
+            assert!(m.let_go(&db, &[Need::Model("haired".into())]).is_some_and(|g| g.models >= 4));
+            assert!(!m.is_loaded("plain"));
+            m.need(&[Need::Model("plain".into())]);
+            assert_eq!(picture(&m, "plain"), Some((256, 256)), "read again with its picture");
+            assert!(m.still_texture("plain").is_some() && picture(&m, "plain").is_none());
+
+            // Shared with an editor (its play-test): nothing goes.
+            let kept = Models::lazy_with(&db, read, std::sync::Arc::new(|_| None), &all, false);
+            for id in ["plain", "one", "two", "body"] {
+                kept.still_texture(id).expect("its texture");
+                assert!(picture(&kept, id).is_some(), "{id} kept");
+            }
+        });
+        done.join().unwrap();
     }
 
     /// Models the workers had finished before a map's leftovers are let go (at the start: while

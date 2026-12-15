@@ -1453,6 +1453,21 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   311, `materials_mb` 0 instead of 169, the game's memory 1,040 MB instead of 1,532, its peak 1,459 MB instead of
   1,979; the pictures and the map changes' steps on the main thread are as before. `RUSTPG_PERF` says
   `map step=ground_read` when pictures are read again (chapter 17).
+- **The game holds a model's picture only while something reads it:** every loaded model kept its texture's picture in
+  memory beside the texture made of it. A model without colour features draws the same texture in every look and on
+  every body it is worn on, so it now makes it once (where it made one per look and body) and the game's own binary
+  lets go of its picture then, a building's mipmaps made ready at the start with it (`render/model.rs`
+  `Loaded::with_picture`, `texture_key`); a picture several models share goes with the last of them, and a model let
+  go of and needed again is read again from its files, picture included. Models with colour features keep theirs (a
+  look may recolour them at any time: 42 MB in the village), as do the editor and its Play tab. In the village (debug
+  build, against the same build keeping every picture): the models' `cpu_mb` 370 instead of 484 at `game_made`, 287
+  instead of 600 in the harbour after the forest, 291 instead of 595 back in the village; the game's memory 927 MB
+  instead of 1,042 at `game_made`, 1,302 instead of 1,613 back in the village, its peak 1,510 MB instead of 1,781. What
+  stays is mostly the buildings' pictures of the other maps (made with every building at the start, until they are
+  first drawn) and models loaded for a map but not drawn yet (a prop's other states). `RUSTPG_PERF`'s `held` line
+  says `pictures_mb` (the models' pictures and their mipmaps made ready, part of `cpu_mb`, which now counts those
+  mipmaps too), and its `gpu_mb` counts the textures as the card holds them (every mipmap level and the glow, a
+  texture held twice once: 359 MB in the village, where it said 269) (chapter 17).
 - **The smoke run starts one editor less:** `mcp_build WORK PORT walk` walks the agent server's other tools (what
   `mcp_smoke` asks of the example) on the game it has just built, and `scripts/ci/smoke.sh` runs it so; its 15 checks
   stay.

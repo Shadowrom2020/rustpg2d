@@ -1318,7 +1318,15 @@ goes through `Models::get`, which loads one not arrived yet there and then (`Onc
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
 hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
-shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds' headers are
+shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). A model without colour
+features has one texture for every look and every body it is worn on (`texture_key`), so the game's own
+binary (`Models::lazy` without `shared::enabled`) takes its picture out of the `Core` it alone holds into
+its `Loaded` (`Loaded::with_picture`; a core still held elsewhere keeps it) and lets go of it once that
+texture is made (`Loaded::keep_texture`, from `texture_for`, `adopt_texture`, `adopt_still_texture`; a
+building's mipmaps made ready at the start go with it). Everything reads the picture through
+`Loaded::image`; a model let go of is read again from its files, picture included. A model with colour
+features keeps its picture (a look may recolour it at any time), as the editor and its Play tab keep
+every one. The sounds' headers are
 read on a scoped thread beside the pictures and models (`Audio::load`, itself side by side); a sound
 goes to the mixer only when it first plays (§8, *Audio*). `Pack` reads a data.pack's file by seek with its own file
 handle, so workers read packed games too.
@@ -2736,7 +2744,10 @@ once the loaded ones hold more than `LET_GO_ABOVE_MB` (192 MB; `RUSTPG_MODELS_MB
 stops the loading beside the frame: from then on a map's models are read side by side when it is
 entered (`Models::need`), anything else when asked for. The map before keeps its models (a step
 back through a door costs nothing), and below the budget nothing goes, so a game of a few maps
-never reads a model twice. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
+never reads a model twice. The budget counts the CPU side (`Models::held_bytes`): since the game lets
+go of the pictures of models without colour features once their textures are made (0.42, *Loading and
+threads*), the village's models hold 370 MB at `game_made` instead of 484, still above it, so the
+example lets go on every map change as before; it was left at 192 MB. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
 after a let-go (`sys::give_back_memory`) is what makes the resident size fall (without it the tour
 ended at 1,026 MB with 128 MB held). Live poses are bones, kept; pictures of poses stay until
 they take `PICTURES_MB`. Not let go: the sheets' pictures (131 MB on the example,

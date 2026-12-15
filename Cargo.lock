@@ -3619,6 +3619,7 @@ version = "0.38.0-alpha.1"
 dependencies = [
  "anyhow",
  "eframe",
+ "egui-wgpu",
  "egui_dock",
  "egui_kittest",
  "rfd",

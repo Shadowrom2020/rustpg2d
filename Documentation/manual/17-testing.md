@@ -295,7 +295,12 @@ ready), so a scripted run shows the loading sign (`loading_sign=`; since 0.41).
 `RUSTPG_TEXTURE_DETAIL=auto|full|half|quarter` sets the player's *Texture detail* for a run (Options ›
 Graphics; tests and the editor's Play tab draw at *Full* without it; `texture_detail=`; since 0.42); on a fixed
 clock (`RUSTPG_FIXED_STEP`) a ground atlas for another detail is made in the frame, not on a thread, so
-its pictures are the same every run. With
+its pictures are the same every run. `RUSTPG_GFX_INFO=1` makes the game and the editor say what they
+draw with, as `[gfx]` lines on the terminal's error output: the graphics card, the backend (`Vulkan` on
+Linux and Windows, `Metal` on macOS: the only ones since 0.42; `WGPU_BACKEND` can't choose another, a
+name that leaves none gets the message that no graphics driver was found), its type and driver, and the
+device's limits. `RUSTPG_ALLOW_SOFTWARE=1` lets a software renderer (lavapipe, llvmpipe, SwiftShader)
+draw, for tests on a machine without a graphics card; players never get one. With
 `RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script

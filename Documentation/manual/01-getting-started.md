@@ -18,13 +18,13 @@ R(ust)PG draws with the graphics card's own interface, and so do the games you e
 
 | System | It needs |
 |---|---|
-| **Windows** | DirectX 12 (Windows 10 and 11 have it) or a driver with Vulkan |
+| **Windows** | A driver with Vulkan: the current driver from the graphics card's maker (NVIDIA, AMD, Intel) brings it. DirectX 12 alone is not enough (since 0.42) |
 | **macOS** | Metal (every Mac that runs macOS 11 has it) |
 | **Linux** | A driver with Vulkan: Mesa 20 or newer for AMD and Intel graphics, NVIDIA's own driver |
 
 Without one the editor and the game say so instead of starting: a computer that has only a
 software renderer gets that message too, and a driver that lacks something they need (storage
-buffers, which every Vulkan, Metal and DirectX 12 driver has) is named with what it lacks. In a virtual machine, turn on 3D acceleration. To build
+buffers, which every Vulkan and Metal driver has) is named with what it lacks. In a virtual machine, turn on 3D acceleration. To build
 R(ust)PG yourself instead, see *Building from source* in the [README](../../README.md).
 
 ### The starter asset library

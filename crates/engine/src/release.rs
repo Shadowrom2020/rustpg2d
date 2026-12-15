@@ -140,7 +140,7 @@ impl Platform {
         let how = match self {
             Platform::Linux => format!("Run ./{slug} to play (Linux, x86_64).\nThe game data is in {data}; save games are kept in {saves}."),
             Platform::Windows => format!(
-                "Double-click {slug}.exe to play (Windows 10 or newer, 64-bit).\nThe game data is in {data}; save games are kept in {saves}.\nWindows may warn that the publisher is unknown (the game isn't signed): choose \"More info\", then \"Run anyway\"."
+                "Double-click {slug}.exe to play (Windows 10 or newer, 64-bit; a graphics driver with Vulkan: the current driver from the graphics card's maker brings it).\nThe game data is in {data}; save games are kept in {saves}.\nWindows may warn that the publisher is unknown (the game isn't signed): choose \"More info\", then \"Run anyway\"."
             ),
             Platform::MacOS => {
                 let app = app_bundle(name, slug);

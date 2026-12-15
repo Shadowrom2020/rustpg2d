@@ -5,8 +5,9 @@
 //! - a panic, or an error the program can't start with ([`fatal`]), shows a message box instead of
 //!   vanishing silently: a graphics text when no graphics driver to draw with was found
 //!   ([`graphics_failure`]: Windows without a graphics driver, e.g. a virtual machine without 3D
-//!   acceleration, has no DirectX 12 or Vulkan device, and the software renderer isn't used for
-//!   players), else the error.
+//!   acceleration, or one whose driver has no Vulkan, has no device to draw with: the game and
+//!   the editor draw with Vulkan there, and a software renderer isn't used for players), else the
+//!   error.
 //!
 //! Elsewhere [`startup`] does nothing.
 
@@ -45,9 +46,10 @@ pub fn fatal(app: &str, msg: &str) -> ! {
 /// Whether an error says there is nothing to draw with: `gfx`'s adapter errors ("no graphics
 /// driver to draw with was found", "only a software renderer was found …; a graphics driver is
 /// needed"), and wgpu's / eframe's when the editor asks for its device ("No suitable graphics
-/// adapter found", "Adapter selection failed").
+/// adapter found", "Adapter selection failed", and "Failed to create surface for any enabled
+/// backend": the editor's window on a machine without a Vulkan driver, whose instance has no backend).
 pub fn graphics_failure(msg: &str) -> bool {
-    ["graphics driver", "software renderer", "No suitable graphics adapter", "Adapter selection failed"].iter().any(|s| msg.contains(s))
+    ["graphics driver", "software renderer", "No suitable graphics adapter", "Adapter selection failed", "Failed to create surface"].iter().any(|s| msg.contains(s))
 }
 
 
@@ -89,7 +91,7 @@ mod windows {
 
     /// The message box's text for [`super::graphics_failure`].
     pub fn graphics_text(app: &str, msg: &str) -> String {
-        format!("{app} needs a graphics driver with DirectX 12 or Vulkan, and this PC (or virtual machine) has none it can use (a software renderer is too slow to play on). Installing the graphics card's driver (or turning on 3D acceleration in the virtual machine) helps.\n\n({msg})")
+        format!("{app} needs a graphics driver with Vulkan, and this PC (or virtual machine) has none it can use (a software renderer is too slow to play on). Installing the graphics card's current driver from its maker (NVIDIA, AMD or Intel; they all bring Vulkan), or turning on 3D acceleration in the virtual machine, helps.\n\n({msg})")
     }
 
     /// An error box titled R(ust)PG.
@@ -107,9 +109,10 @@ mod tests {
     /// What `gfx` and eframe say when there is nothing to draw with is told apart from other errors.
     #[test]
     fn graphics_failures_are_recognised() {
-        assert!(super::graphics_failure(&gfx::Error::Gpu("no graphics driver to draw with was found (Vulkan, Metal or DirectX 12 is needed). Details: x".into()).to_string()));
+        assert!(super::graphics_failure(&gfx::Error::Gpu("no graphics driver to draw with was found (a graphics driver with Vulkan is needed). Details: x".into()).to_string()));
         assert!(super::graphics_failure(&gfx::Error::Gpu("only a software renderer was found (llvmpipe); a graphics driver is needed".into()).to_string()));
         assert!(super::graphics_failure("wgpu error: No suitable graphics adapter found; vulkan: found no adapters"));
+        assert!(super::graphics_failure("WGPU error: Failed to create surface for any enabled backend: {}"));
         assert!(!super::graphics_failure("This project was made with a version before 0.35."));
     }
 }

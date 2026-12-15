@@ -1,8 +1,9 @@
 # 16. Troubleshooting
 
 **The editor or the game doesn't start, or shows a message about the graphics driver.**
-R(ust)PG needs DirectX 12 or Vulkan on Windows, Vulkan on Linux and Metal on macOS; a software
-renderer alone isn't enough. Update the graphics driver; in a
+R(ust)PG needs Vulkan on Windows and Linux and Metal on macOS (on Windows DirectX 12 alone is not
+enough since 0.42); a software renderer alone isn't enough. Install the graphics card's current
+driver from its maker (NVIDIA, AMD, Intel: it brings Vulkan); in a
 virtual machine, turn on 3D acceleration. See [Getting started](01-getting-started.md#installing).
 
 **Windows says "Windows protected your PC" / macOS says "Apple could not verify…".**

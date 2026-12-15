@@ -278,6 +278,13 @@ crates/engine/src/      library: everything shared by game and editor
                         leaves out), plan / set, next / follow / settle (finer at once, coarser after two seconds or
                         at a map change), option (Full in the editor and tests); used by render/ground.rs build_atlas
                         and render/model.rs Loaded::detail_skip; runtime/menu.rs follow_detail sets it each frame
+  render/sheetdetail.rs the sprite sheets' textures and the texture detail (0.42): sort (which sheets follow the
+                        plan: pictures only props, beds' covers and crops name, 2 texels per world pixel and more;
+                        which the game makes when first drawn: buildings' pictures, pictures of props drawn as
+                        models; through refactor.rs sheets_named), Follows (skip: Plan::standing held to whole
+                        frames), texture_at (a picture made smaller, gfx's Texture2D::from_mips_as standing for its
+                        size), made_now (SheetPicture::texture when first drawn), Assets::follow_sheet_plan (remakes
+                        beside the frame, three a frame to the card; runtime/menu.rs follow_detail each frame)
   render/sketch.rs      the bestiary's ink sketches: make (a pose rendered whole and larger by render/model.rs
                         Models::still: colours, normals, depth; sketch_yaw: animals from the side), ink (the CPU
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit

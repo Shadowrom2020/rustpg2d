@@ -24,6 +24,18 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   `status` says it as `texture_detail=`, `RUSTPG_TEXTURE_DETAIL` sets it for a run, `RUSTPG_PERF` says each change
   (`[perf] detail plan=…`, `detail step=textures|ground_atlas`) and the plan with every `held_more` line (`detail=`);
   autoplay's `detail auto|full|half|quarter` sets it for a run. Its texts are in all nine languages.
+  The painted pictures standing on the map (trees, bushes, rugs, crops: sheets of 2 texels per world pixel and more
+  that only props, beds' covers and crops name) follow it too: their textures are the picture made smaller and stand
+  for its size, so nothing that draws them changed. The game no longer makes textures for sheets it draws only in rare
+  cases: the pictures of buildings' walls, roofs, doors and windows (24 sheets in the example, read from their files
+  by the buildings; their textures were never drawn) and the pictures of props drawn as 3D models are made when
+  something first draws them. Together, the card's textures in the example (*Automatic*, 720p / 1080p / 1440p):
+  village 611 / 655 / 802 MB before, 298 / 341 / 545 after; forest 536 / 570 / 690 before, 222 / 256 / 433 after;
+  harbour 755 / 783 / 892 before, 441 / 469 / 635 after (the sheets 393 MB before, 80 / 80 / 136 after). A ground
+  atlas made for another plan goes to the card in parts over a few frames (at most 24 MB a frame) instead of at once.
+  `texture_detail=` says the sheets (`sheets=N0/N1/N2/N3:later=N`), `RUSTPG_PERF`'s `held` line
+  `sheets_map_gpu_mb=` and `sheets_unmade=`, and `detail step=sheets`, `map step=ground_upload`,
+  `map step=sheet_on_the_spot` the work.
 - **A house's windows follow its lamps inside:** at night a building's windows stay dark outside once the hero has
   left every lamp, candle and hearth inside it out (the map its door leads to), and glow again when a light there is lit;
   a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the

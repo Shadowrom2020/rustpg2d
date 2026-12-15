@@ -2013,6 +2013,14 @@ impl BuildingShape {
     }
 
     /// Every picture it uses (empty ones too): renames and library exports go through them.
+    pub fn pictures(&self) -> Vec<&SpriteRef> {
+        let mut out = vec![&self.wall, &self.roof_picture, &self.gable, &self.base, &self.trim];
+        out.extend(self.openings.iter().map(|o| &o.picture));
+        out.extend(self.chimneys.iter().map(|c| &c.picture));
+        out
+    }
+
+    /// [`BuildingShape::pictures`] to change.
     pub fn pictures_mut(&mut self) -> Vec<&mut SpriteRef> {
         let mut out = vec![&mut self.wall, &mut self.roof_picture, &mut self.gable, &mut self.base, &mut self.trim];
         out.extend(self.openings.iter_mut().map(|o| &mut o.picture));

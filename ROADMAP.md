@@ -438,6 +438,36 @@ short plan (CLAUDE.md, *Content first*).
   - [ ] *New fixtures* after the SRD parts (`feature/fixtures-042`): a project, a map and a save of that state, so a
     format that breaks by accident is still caught.
 
+  **Icons on their definitions, no 2D things left, sprites become textures** (the user, 2026-12-15: "we should remove the
+  icon sheets too. Icons should be stored at the definition of the entry in the database. Items, spells and so on should
+  define the icons in the future. That also takes out complexity. We could reuse the drawing tools to enable creators to
+  design their own icons in the editor"; "every asset that has an icon should define it in their editor"; "we should also
+  replace all items that are still 2d sprites with 3D objects and rename sprites to textures, because that's what they
+  are now"). Decided the same day: in 0.42.0, **before the SRD 5.2 parts** (those add and change many items, spells and
+  feats, which would otherwise get icons the old way). Breaking; after *The removal* above.
+  - *Where it stands:* an icon is a sheet and a frame number (`SpriteRef`); the example's about 330 item and spell icons
+    lie on 17 sheets (`spell_icons` 85, `items` 40, `icons_gear` 36, `icons_weapons` 27 ...), and a creator who wants one
+    new icon first needs room on a sheet. A fired arrow or bolt is its item's icon drawn in flight (the user: "big and
+    chunky"). Some props' models are their old pictures on flat cards (`scripts/art/props/painted.py`: the tombstone and
+    the grave cross, mended on `bugfix/village-fixes`, which also lists the others).
+  - [ ] *An inventory first* (read only, as for the old formats): every definition kind that shows an icon and every
+    place one is named and drawn (items, spells, skills, conditions, feats, class features, achievements, quests, the
+    HUD's marks, shops, the agent server's tools, the library and packs); every sheet with what still reads it once the
+    icons are gone (crops' stages, animated pictures, skins, portraits); every item and prop still drawn as a 2D picture
+    or a flat card; every place the word *sprite* names a texture (the folder `sprites/`, `SheetDef`, `SpriteRef`, fields,
+    script functions, the editor's words, the manual), with an order of work and what it breaks.
+  - [ ] *Icons on their definitions* (`feature/icons-on-definitions`): a definition names its icon as one picture file of
+    its own; no sheet and frame for an icon anywhere ("every asset that has an icon should define it in their editor").
+    The game packs the icons into one texture when a project loads (an inventory costs no more draws than today). The
+    editor: the icon on the definition's tab with *Draw...* (the pixel editor there is), *Browse...* and *From library...*;
+    a new definition starts with a blank icon. The example's and the starter library's sheets cut into single files once,
+    by a script. A weapon's shot gets a flight picture or model of its own (slim arrows and bolts).
+  - [ ] *No 2D things left* (`feature/no-flat-things`): every item and prop still a 2D picture or a flat card becomes a
+    3D model (made by the kit's scripts; a look at each before and after); pictures that really are sheets (crops'
+    stages, animations) are named in the inventory and decided there.
+  - [ ] *Sprites are textures* (`feature/sprites-to-textures`): the rename through formats, folders, code, script API
+    (old names into `script_api::REMOVED`), the editor's words and the manual; last of the three, when nothing else moves.
+
 
   **Threads (work beside the frame).** Only the main thread makes textures; everything before
   that can be prepared on a thread and handed over (`render/loading.rs`, the map ahead of

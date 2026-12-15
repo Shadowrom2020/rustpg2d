@@ -207,8 +207,13 @@ fn spoiled_projects_start_and_play_without_panicking() {
         let mut missed = Vec::new();
         for map in &maps {
             game.transition(map, Arrival::Spawn("start".into()));
-            let mut n = 0;
-            while map_of(&game) != *map && n < 60 {
+            // (At least sixty frames, and as many more as twenty seconds hold: a map's ground atlas is made on a
+            // thread from pictures read again, which takes its own time however fast the frames are, and
+            // longer beside other tests.)
+            // (A garbled map is never entered: no waiting for it.)
+            let (mut n, asked) = (0, std::time::Instant::now());
+            let whole = !spoiled.contains(&format!("map {map} garbled"));
+            while map_of(&game) != *map && (n < 60 || (whole && asked.elapsed().as_secs() < 20)) {
                 frame(&mut game, &mut rng);
                 n += 1;
             }

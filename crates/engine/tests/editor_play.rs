@@ -104,6 +104,10 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     let mut game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
     // (Its sheets' pictures are on the card alone, their sizes kept; the editor keeps them.)
     assert!(game.assets.sheets["pic"].image.is_none() && game.assets.sheets["pic"].width > 0 && a.sheets["pic"].image.is_some());
+    // (A model's picture too, once its texture is made, when nothing reads it again: no colour features.)
+    let hoe = |game: &Game| game.assets.models.texture_image("hoe").map(|i| i.width);
+    assert!(hoe(&game).is_some_and(|w| w > 0) && game.assets.models.still_texture("hoe").is_some());
+    assert_eq!(hoe(&game), None);
     let interact = TriggerOn::Interact;
     assert!(game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(1)));
     run(&mut game);
@@ -160,6 +164,8 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     let game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
     assert!(editor.sheets["pic"].texture == game.assets.sheets["pic"].texture && game.assets.sheets["pic"].image.is_some());
     assert!(editor.models.shares(&game.assets.models, "hoe") && editor.models.shares(&game.assets.models, "mannequin"));
+    // (Every picture kept: the editor reads them.)
+    assert!(game.assets.models.still_texture("hoe").is_some() && game.assets.models.texture_image("hoe").is_some() && editor.models.texture_image("hoe").is_some());
     drop(game);
 
     // A picture painted since, a model's definition changed: read again.

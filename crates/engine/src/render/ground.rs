@@ -1158,23 +1158,53 @@ struct Ready {
 }
 
 /// What an atlas is made from, for any thread: the materials' pictures and their second
-/// textures and detail pictures (shared, not copied), every material's definition, the largest
-/// texture side the device takes, the assets' generation.
+/// textures and detail pictures (shared, not copied) or the files to read those the game let go
+/// of from, every material's definition, the largest texture side the device takes, the assets'
+/// generation.
 #[derive(Clone)]
 pub struct AtlasInputs {
     pub images: HashMap<String, std::sync::Arc<Image>>,
     pub extras: HashMap<String, std::sync::Arc<Image>>,
+    pub files: std::sync::Arc<GroundFiles>,
     pub defs: Vec<MaterialDef>,
     pub limit: u32,
     pub generation: u64,
+}
+
+/// The files of the ground's pictures the game let go of once the first map's atlas was begun
+/// ([`super::Assets::let_go_of_ground_pictures`]): an atlas made later reads those its map needs
+/// again, on its thread, and holds them only while it is made. Pictures that didn't load stay
+/// held (their stand-in), so they are said once.
+#[derive(Debug, Default)]
+pub struct GroundFiles {
+    /// Each material's texture by the material's id.
+    pub materials: HashMap<String, std::path::PathBuf>,
+    /// The second textures and detail pictures by their names in the definitions.
+    pub extras: HashMap<String, std::path::PathBuf>,
 }
 
 impl AtlasInputs {
     /// Those of `assets` and `db` (the main thread: the device is asked its largest texture).
     pub fn of(assets: &super::Assets, db: &Database) -> AtlasInputs {
         let limit = if gfx::ready() { gfx::device().0.limits().max_texture_dimension_2d.clamp(2048, 8192) } else { 8192 };
-        AtlasInputs { images: assets.materials.clone(), extras: assets.ground_pictures.clone(), defs: db.materials.clone(), limit, generation: assets.generation }
+        AtlasInputs { images: assets.materials.clone(), extras: assets.ground_pictures.clone(), files: assets.ground_files.clone(), defs: db.materials.clone(), limit, generation: assets.generation }
     }
+}
+
+/// The pictures of `want` (ids or file names) that `held` lacks and `files` names, read again
+/// beside each other (a picture that doesn't read is said and drawn as the stand-in). (On every
+/// core but one: an atlas is made while the screen fades, a frame then is cheap.)
+fn read_again(want: &[&String], held: &HashMap<String, std::sync::Arc<Image>>, files: &HashMap<String, std::path::PathBuf>) -> HashMap<String, std::sync::Arc<Image>> {
+    let mut todo: Vec<(&String, &std::path::PathBuf)> = want.iter().filter(|k| !held.contains_key(**k)).filter_map(|k| Some((*k, files.get(*k)?))).collect();
+    todo.sort();
+    todo.dedup();
+    let read = super::loading::run_side_by_side(&todo, super::loading::threads_now(), &|(_, path)| {
+        super::decode_file(path).unwrap_or_else(|e| {
+            eprintln!("[assets] {e}");
+            super::placeholder(64, 64)
+        })
+    });
+    todo.into_iter().zip(read).map(|((k, _), img)| (k.clone(), std::sync::Arc::new(img))).collect()
 }
 
 /// An atlas made ahead ([`build_atlas`]): its picture and mipmaps, the material table, its size,
@@ -1210,20 +1240,30 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             }
         }
     }
+    // The pictures the game let go of, read again for this atlas alone.
+    let t0 = crate::sys::now_secs();
+    let want: Vec<&String> = materials.iter().enumerate().flat_map(|(k, def)| [&ids[k], &def.id]).collect();
+    let images = read_again(&want, &inputs.images, &inputs.files.materials);
+    let want: Vec<&String> = materials.iter().flat_map(|def| [&def.second_texture, &def.detail]).filter(|f| !f.is_empty()).collect();
+    let extras = read_again(&want, &inputs.extras, &inputs.files.extras);
+    if !images.is_empty() || !extras.is_empty() {
+        crate::perf::step("map", "ground_read", (crate::sys::now_secs() - t0) * 1000.0, &format!("n={}", images.len() + extras.len()));
+    }
+    let image = |id: &String| inputs.images.get(id).or_else(|| images.get(id));
     // The pictures: each material's texture (its frames side by side), then the second
     // textures and detail pictures that are loaded (`owner`: whose, and which of the two).
     let mut pictures: Vec<(std::borrow::Cow<Image>, u32)> = materials
         .iter()
         .enumerate()
         .map(|(k, def)| {
-            let img = inputs.images.get(&ids[k]).or_else(|| inputs.images.get(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), |i| std::borrow::Cow::Borrowed(&**i));
+            let img = image(&ids[k]).or_else(|| image(&def.id)).map_or(std::borrow::Cow::Borrowed(&fallback), |i| std::borrow::Cow::Borrowed(&**i));
             (img, def.frames.max(1) as u32)
         })
         .collect();
     let mut owner: Vec<(usize, u32)> = Vec::new();
     for (k, def) in materials.iter().enumerate() {
         for (row, file) in [(5, &def.second_texture), (6, &def.detail)] {
-            if let Some(img) = inputs.extras.get(file).filter(|i| !file.is_empty() && i.width >= 8 && i.height >= 8) {
+            if let Some(img) = inputs.extras.get(file).or_else(|| extras.get(file)).filter(|i| !file.is_empty() && i.width >= 8 && i.height >= 8) {
                 pictures.push((std::borrow::Cow::Borrowed(&**img), 1));
                 owner.push((k, row));
             }
@@ -1455,6 +1495,47 @@ mod tests {
             }
         }
         bytes
+    }
+
+    /// The game lets go of the ground's pictures and an atlas made later reads them again: the
+    /// atlas is the one made from the held pictures, byte for byte (the materials of the map, a
+    /// second texture and a detail picture, one with no file: its stand-in).
+    #[test]
+    fn an_atlas_of_pictures_read_again_is_the_held_ones() {
+        let dir = std::env::temp_dir().join(format!("rustpg-atlas-files-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let picture = |name: &str, w: u32, h: u32, seed: u32| {
+            // (Clear pixels too: the reading bleeds colour into them, as the loading does.)
+            let px = (0..w * h).flat_map(|k| [(k * 7 + seed) as u8, (k * 3 + seed * 5) as u8, (k / 5 + seed) as u8, if (k + seed).is_multiple_of(9) { 0 } else { 255 }]).collect();
+            let path = dir.join(name);
+            std::fs::write(&path, crate::imageio::Rgba { w, h, px }.encode().unwrap()).unwrap();
+            path
+        };
+        let defs = vec![
+            MaterialDef { texture: "grass.png".into(), second_texture: "moss.png".into(), detail: "flowers.png".into(), ..MaterialDef::fresh("grass") },
+            MaterialDef { texture: "sand.png".into(), frames: 2, ..MaterialDef::fresh("sand") },
+            MaterialDef { texture: "gone.png".into(), ..MaterialDef::fresh("gone") },
+            MaterialDef { texture: "rock.png".into(), ..MaterialDef::fresh("rock") },
+        ];
+        let files = GroundFiles {
+            materials: [("grass", picture("grass.png", 64, 64, 1)), ("sand", picture("sand.png", 128, 64, 2)), ("rock", picture("rock.png", 32, 32, 3))].into_iter().map(|(k, p)| (k.to_string(), p)).collect(),
+            extras: [("moss.png", picture("moss.png", 32, 32, 4)), ("flowers.png", picture("flowers.png", 16, 16, 5))].into_iter().map(|(k, p)| (k.to_string(), p)).collect(),
+        };
+        let held = |m: &HashMap<String, std::path::PathBuf>| m.iter().map(|(k, p)| (k.clone(), std::sync::Arc::new(super::super::decode_file(p).unwrap()))).collect::<HashMap<_, _>>();
+        // (The one that didn't load is held as its stand-in either way.)
+        let stand_in: HashMap<String, std::sync::Arc<Image>> = [("gone".to_string(), std::sync::Arc::new(super::super::placeholder(64, 64)))].into();
+        let mut images = held(&files.materials);
+        images.extend(stand_in.clone());
+        let eager = AtlasInputs { images, extras: held(&files.extras), files: Default::default(), defs: defs.clone(), limit: 8192, generation: 1 };
+        let read = AtlasInputs { images: stand_in, extras: HashMap::new(), files: std::sync::Arc::new(files), defs, limit: 8192, generation: 1 };
+        let map = ["sand", "grass", "gone"].map(String::from);
+        let (a, b) = (build_atlas(&map, &eager), build_atlas(&map, &read));
+        assert!(a.atlas.bytes == b.atlas.bytes && (a.atlas.width, a.atlas.height) == (b.atlas.width, b.atlas.height));
+        assert!(a.mips.len() == b.mips.len() && a.mips.iter().zip(&b.mips).all(|(x, y)| x.bytes == y.bytes));
+        assert!(a.info == b.info && a.px == b.px && a.key == b.key && a.shores == b.shores && a.overs == b.overs);
+        // (Something was copied in: not two empty atlases alike.)
+        assert!(a.atlas.bytes.iter().any(|&b| b != 0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Every chunk's texture is the one made cell by cell: chunks of one value, painted ones,

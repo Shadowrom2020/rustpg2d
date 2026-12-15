@@ -664,9 +664,9 @@ impl Workspace {
     pub(crate) fn mcp_sheet_colors(&mut self, p: SheetColorsParams) -> Result<Reply, String> {
         self.mcp_need_project()?;
         let d = self.project.db.sheet(&p.sheet).ok_or_else(|| format!("\"{}\" is not a sprite sheet.{}", p.sheet, suggestions(&p.sheet, self.project.db.sheets.iter().map(|t| t.id.as_str()))))?.clone();
-        let tex = self.assets.sheets.get(&d.id).ok_or("its image isn't loaded")?;
+        let image = self.assets.sheets.get(&d.id).and_then(|s| s.image.as_ref()).ok_or("its image isn't loaded")?;
         let mut info: BTreeMap<[u8; 3], u32> = BTreeMap::new();
-        for px in tex.image.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
+        for px in image.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0) {
             *info.entry([px[0], px[1], px[2]]).or_default() += 1;
         }
         let mut list: Vec<_> = info.into_iter().collect();

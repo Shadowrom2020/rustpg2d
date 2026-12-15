@@ -1118,15 +1118,16 @@ pub fn model_cover(models: &model::Models, generation: u64, id: &str, origin: Ve
 /// of `image` (pixels) drawn into `dest` in the coordinates of the upright camera at its anchor
 /// `anchor`, mirrored when `flip`. The share of the body's points before which the picture is
 /// nearer the camera (it stands [`CARD_DEPTH`] nearer than its anchor) and not clear there.
-pub fn card_cover(image: &Image, src: Rect, dest: Rect, anchor: Vec2, flip: bool, body: &Body) -> f32 {
+pub fn card_cover(image: &impl Opaque, src: Rect, dest: Rect, anchor: Vec2, flip: bool, body: &Body) -> f32 {
     let (right, up, back) = camera_axes();
     let a = vec3(anchor.x, 0.0, anchor.y);
     let (au, av, ad) = (a.dot(right), a.dot(up), a.dot(back));
     let points = body.points();
-    let (w, h) = (image.width as f32, image.height as f32);
-    if image.bytes.len() != image.width as usize * image.height as usize * 4 || image.bytes.is_empty() {
+    let (w, h) = image.size();
+    if w == 0 || h == 0 {
         return 0.0;
     }
+    let (w, h) = (w as f32, h as f32);
     let hits = points
         .iter()
         .filter(|p| {
@@ -1141,10 +1142,72 @@ pub fn card_cover(image: &Image, src: Rect, dest: Rect, anchor: Vec2, flip: bool
             }
             let fx = if flip { 1.0 - fx } else { fx };
             let (x, y) = ((src.x + fx * src.w).clamp(0.0, w - 1.0), (src.y + fy * src.h).clamp(0.0, h - 1.0));
-            image.get_pixel(x as u32, y as u32).a > 0.5
+            image.opaque(x as u32, y as u32)
         })
         .count();
     hits as f32 / points.len() as f32
+}
+
+/// What [`card_cover`] asks of a picture: its size and which of its pixels are drawn (alpha over a half).
+pub trait Opaque {
+    /// Width and height in pixels (0 x 0 when there is nothing to ask).
+    fn size(&self) -> (u32, u32);
+    /// Whether pixel (x, y), inside [`Opaque::size`], is drawn.
+    fn opaque(&self, x: u32, y: u32) -> bool;
+}
+
+impl Opaque for Image {
+    fn size(&self) -> (u32, u32) {
+        // (A picture whose bytes don't fit its size has nothing to ask.)
+        if self.bytes.is_empty() || self.bytes.len() != self.width as usize * self.height as usize * 4 {
+            return (0, 0);
+        }
+        (self.width as u32, self.height as u32)
+    }
+    fn opaque(&self, x: u32, y: u32) -> bool {
+        self.get_pixel(x, y).a > 0.5
+    }
+}
+
+/// Which pixels of a picture are drawn, a bit each: all [`card_cover`] asks of it. The game keeps
+/// this in place of the picture of a sheet a prop can show once its texture is on the card (a
+/// 32nd of the picture's bytes).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AlphaMask {
+    width: u32,
+    height: u32,
+    bits: Vec<u64>,
+}
+
+impl AlphaMask {
+    /// The mask of `image` (empty when its bytes don't fit its size).
+    pub fn of(image: &Image) -> AlphaMask {
+        let (width, height) = Opaque::size(image);
+        let n = width as usize * height as usize;
+        let mut bits = vec![0u64; n.div_ceil(64)];
+        for (k, px) in image.bytes.as_chunks::<4>().0.iter().take(n).enumerate() {
+            // (As `Image::get_pixel(..).a > 0.5` says it.)
+            if px[3] as f32 / 255.0 > 0.5 {
+                bits[k / 64] |= 1 << (k % 64);
+            }
+        }
+        AlphaMask { width, height, bits }
+    }
+
+    /// What it holds in memory.
+    pub fn bytes(&self) -> usize {
+        self.bits.len() * 8
+    }
+}
+
+impl Opaque for AlphaMask {
+    fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+    fn opaque(&self, x: u32, y: u32) -> bool {
+        let k = y as usize * self.width as usize + x as usize;
+        self.bits.get(k / 64).is_some_and(|b| b & (1 << (k % 64)) != 0)
+    }
 }
 
 /// A mesh of the scene: a model's, with its texture and how it stands.
@@ -3195,6 +3258,39 @@ mod tests {
         let wall = Image::gen_image_color(32, 64, WHITE);
         let under = Body { pose: Some((vec3(feet.x - 10.0, 0.0, feet.y - 10.0), vec3(feet.x + 2.0, 5.0, feet.y + 2.0))), ..Body::standing(feet, 19.2, 64.0) };
         assert!(card_cover(&wall, src, Rect::new(68.0, 36.0, 64.0, 64.0), anchor, false, &under) > 0.5);
+    }
+
+    /// The game keeps a sheet's mask of drawn pixels instead of its picture: the cover it gives is
+    /// the picture's, everywhere, mirrored or not, the alpha's half included.
+    #[test]
+    fn a_mask_covers_as_its_picture_does() {
+        // 37 x 53 (no multiple of 64 pixels a row): a pattern of alphas round the half.
+        let mut image = Image::gen_image_color(37, 53, Color::new(0.0, 0.0, 0.0, 0.0));
+        for y in 0..53u32 {
+            for x in 0..37u32 {
+                let a = [0u8, 127, 128, 255][((x * 7 + y * 3) % 4) as usize];
+                image.bytes[(y as usize * 37 + x as usize) * 4..][..4].copy_from_slice(&[200, 100, 50, a]);
+            }
+        }
+        let mask = AlphaMask::of(&image);
+        assert_eq!(mask.bytes(), (37 * 53usize).div_ceil(64) * 8);
+        for y in 0..53 {
+            for x in 0..37 {
+                assert_eq!(mask.opaque(x, y), image.opaque(x, y), "({x}, {y})");
+            }
+        }
+        let (anchor, src, dest) = (vec2(100.0, 100.0), Rect::new(3.0, 5.0, 30.0, 44.0), Rect::new(85.0, 56.0, 30.0, 44.0));
+        for dx in -20..20 {
+            for dy in -20..20 {
+                let body = Body::standing(anchor + vec2(dx as f32, dy as f32), 19.2, 48.0);
+                for flip in [false, true] {
+                    assert_eq!(card_cover(&mask, src, dest, anchor, flip, &body), card_cover(&image, src, dest, anchor, flip, &body));
+                }
+            }
+        }
+        // A picture whose bytes don't fit has nothing to ask, as before.
+        let broken = Image { width: 4, height: 4, bytes: vec![255; 8] };
+        assert_eq!((AlphaMask::of(&broken).size(), broken.size()), ((0, 0), (0, 0)));
     }
 
     /// Draws a wall (a block) with an upright card standing behind it and one beside it, through

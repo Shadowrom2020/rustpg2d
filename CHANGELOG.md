@@ -1440,6 +1440,19 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   sound device is opened. The editor's sound previews stream long files too. `RUSTPG_PERF`'s `held_more` lines say
   `streamed=N streamed_mb=N` beside `sounds=N sounds_mb=N`, and a `sound_made` line times each sound's first play
   (chapter 17).
+- **The game holds its sprite sheets and ground pictures once, on the card:** every sheet's picture was kept in memory
+  beside its texture, and every ground material's picture beside the ground's atlas made of them, for the whole session.
+  The game's own binary now lets go of a sheet's picture once its texture is made, keeping its size, a bit a pixel of
+  what is drawn for the sheets props show (the see-through cover asks it every frame) and the pictures of buildings'
+  doors and windows (lit from them at night); *Show image* reads a mipmapped sheet's file again for its smooth copy
+  (`Assets::smooth_copy`; the others draw with their own texture, which is that already). The ground's pictures are let
+  go of once the first map's atlas is begun; an atlas made later reads the pictures its map needs again on its thread,
+  while the screen fades (19 to 22 pictures in 24 to 37 ms in a debug build; the way back takes the atlas kept on the
+  card), and holds them only while it is made. The editor and its Play tab keep everything, as they read the pictures
+  (thumbnails, colours, the pixel editor). In the village at `game_made` (debug build): `sheets_cpu_mb` 11 instead of
+  311, `materials_mb` 0 instead of 169, the game's memory 1,040 MB instead of 1,532, its peak 1,459 MB instead of
+  1,979; the pictures and the map changes' steps on the main thread are as before. `RUSTPG_PERF` says
+  `map step=ground_read` when pictures are read again (chapter 17).
 - **The smoke run starts one editor less:** `mcp_build WORK PORT walk` walks the agent server's other tools (what
   `mcp_smoke` asks of the example) on the game it has just built, and `scripts/ci/smoke.sh` runs it so; its 15 checks
   stay.

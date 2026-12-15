@@ -102,6 +102,8 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     // *Try it*: one event alone.
     let start = || StartOptions { map: Some("m".into()), title: false, silent: true, ..Default::default() };
     let mut game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
+    // (Its sheets' pictures are on the card alone, their sizes kept; the editor keeps them.)
+    assert!(game.assets.sheets["pic"].image.is_none() && game.assets.sheets["pic"].width > 0 && a.sheets["pic"].image.is_some());
     let interact = TriggerOn::Interact;
     assert!(game.raise_one(&interact, EventOwner::Entity(1), EventAt::Own(1)));
     run(&mut game);
@@ -156,7 +158,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     shared::enable();
     let editor = Assets::load(&p);
     let game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
-    assert!(editor.sheets["pic"].texture == game.assets.sheets["pic"].texture);
+    assert!(editor.sheets["pic"].texture == game.assets.sheets["pic"].texture && game.assets.sheets["pic"].image.is_some());
     assert!(editor.models.shares(&game.assets.models, "hoe") && editor.models.shares(&game.assets.models, "mannequin"));
     drop(game);
 
@@ -165,12 +167,12 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     let mut p2 = Project::load(&root).unwrap();
     p2.db.models[0].height += 8.0;
     let fresh = Assets::load(&p2);
-    assert!(fresh.sheets["pic"].texture != editor.sheets["pic"].texture && fresh.sheets["pic"].image.width == 12);
+    assert!(fresh.sheets["pic"].texture != editor.sheets["pic"].texture && fresh.sheets["pic"].image.as_ref().unwrap().width == 12);
     assert!(!fresh.models.shares(&editor.models, "hoe") && fresh.models.shares(&editor.models, "mannequin"));
     // What no one holds any more is gone: nothing is kept for later.
     drop((editor, fresh, a, b));
     let again = Assets::load(&p2);
-    assert_eq!(again.sheets["pic"].image.width, 12);
+    assert_eq!(again.sheets["pic"].image.as_ref().unwrap().width, 12);
 
     // A picture rewritten with the same length and modified time looks unchanged (what the file
     // system's time step can do to the editor's own saves): forgotten, it is read again.
@@ -185,7 +187,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     shared::forget(&file);
     let read = Assets::load(&p2);
     assert!(read.sheets["pic"].texture != again.sheets["pic"].texture);
-    assert_eq!(read.sheets["pic"].image.bytes[..4], [40, 40, 200, 255], "the new pixels");
+    assert_eq!(read.sheets["pic"].image.as_ref().unwrap().bytes[..4], [40, 40, 200, 255], "the new pixels");
     // (Shared again from then on, until the next write.)
     assert!(Assets::load(&p2).sheets["pic"].texture == read.sheets["pic"].texture);
     drop((again, alike, read));

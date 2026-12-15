@@ -758,7 +758,8 @@ in the world, `scene3d::Body`; a body falling or lying, over the visible faces o
 the last frame drew it, `scene3d::drawn_figure`) are covered where one of the model's triangles lies nearer the
 camera (`scene3d::model_cover`, the box first, then the still mesh's triangles in the view's axes)
 or where the upright picture stands nearer (its anchor plus `CARD_DEPTH`, as the scene draws it)
-and is not clear there (`scene3d::card_cover`, the sheet's image in memory); more than 15 % fades
+and is not clear there (`scene3d::card_cover`, the sheet's image in memory, or in the game its
+`scene3d::AlphaMask`: a bit a pixel, alpha over a half); more than 15 % fades
 it. A heap of sacks beside the hero, the air between a fence's rails, a picture's clear margin
 fade nothing; legs behind the rails do (the old drawing's cover, which asked the prism over a
 prop's ground and faded the mill's flour sacks beside the hero, left in 0.39). Walls and counters drawn as blocks are
@@ -1268,11 +1269,21 @@ so a half-lit or faded pane counted twice). Windows glow only on a map with dark
 (`window_light` is 0 where `ambient` is `None`), and the game and the map view's *Light* run the
 light pass whenever there is darkness, so no marked pane goes undrawn. `Assets::load` loads every sheet and material texture up front (materials' average
 colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
-missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
+missing image becomes a checkerboard. The game's own binary (`Assets::load_for_game` with sharing off: the
+editor's Play tab keeps everything, its pictures are the editor's) holds a picture once (0.42, *Pictures held once*):
+once a sheet's texture is made it keeps of its image only its size (`SheetPicture::width` / `height`), a mask of its
+drawn pixels for the sheets props show (`SheetPicture::cover`, made beside the decoding) and the whole image for the
+sheets of buildings' doors and windows (`Assets::lit_sheet` lights them from it at night; small pictures);
+`render::keeps` decides. *Show image* draws a sheet without mipmaps with its own texture and reads a mipmapped one's
+file again for its smooth copy (`Assets::smooth_copy`). The ground materials' pictures are let go of once the first
+map's atlas is begun (`Assets::let_go_of_ground_pictures`; their colours and frames stay, a picture that didn't load
+stays as its stand-in, so it is said once): `AtlasInputs::files` (`ground::GroundFiles`) names their files and
+`ground::build_atlas` reads those its map needs again on its thread (`map step=ground_read`), holding them only while
+it is made; the way back to the map before takes its atlas kept on the card (`KEEP_ATLASES`). The editor (`Assets::load`) reads every 3D model too, side by
 side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on
 demand (*Loading and threads* below). In the editor's process
 (`render::shared::enable`, called by `Workspace` with a graphics device) loaded things are shared:
-a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image) and a model's
+a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image, which the game alone lets go of) and a model's
 `Core` (`Loaded` derefs to an `Arc<Core>`: the mesh, clips, texture, fit; its own pose textures and
 binds stay per owner) are kept in `shared::Cache`s by id with what they were made from (the
 definition, a rig template's, each file's modified time, length and path: `shared::Stamp`) as weak

@@ -321,7 +321,7 @@ impl SheetStage {
     /// The picture's size in its pixels: of the loaded art, else read from the file.
     fn picture_size(&mut self, ws: &Workspace, id: &str, image: &str) -> Option<(u32, u32)> {
         if let Some(s) = ws.assets.sheets.get(id) {
-            return Some((s.image.width as u32, s.image.height as u32));
+            return Some((s.width as u32, s.height as u32));
         }
         if !self.size.as_ref().is_some_and(|(i, ..)| i == image) {
             let size = std::fs::read(ws.project.path(image)).ok().and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).map_or((0, 0), |p| (p.w, p.h));

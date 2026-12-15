@@ -90,3 +90,11 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
   of the thin panels and the grey stone wall, the forest's six added trees, the mine's depths. Look for: anything that reads worse than
   before (muddy, repeating, too bright or too dark); say which map and hour. Mended looks wait here, in `Documentation/architecture.md`
   (§8, *Known gaps*).
+- [ ] **Texture detail (0.42.0), by the user's eye:** the game at the window size you play in (and once full screen), Options ›
+  *Texture detail* on *Automatic* (the default), then on *Full*, on the village, the forest and the harbour: nothing may look softer on
+  *Automatic* than on *Full* (ground, walls of buildings, props, figures up close: the character window, the creator, a dialog's
+  portrait). Then *View size* Closer, a larger window and photo mode zoomed in: textures get finer within a moment, without a hitch.
+  Look for: a blurred wall or prop that stays blurred; a stutter when the window is resized or the option changed.
+- [ ] **The editor loads models as they are shown (0.42.0):** a big project opened, cards of props and characters scrolled, a map tab
+  opened, the Play tab started and closed, the project closed and another opened. Look for: a card or a placed thing that stays empty,
+  a long freeze while scrolling, memory that keeps growing after a project is closed (`RUSTPG_PERF=1` prints `[perf]` lines).

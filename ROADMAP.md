@@ -265,6 +265,15 @@ short plan (CLAUDE.md, *Content first*).
     the creator, the character window and photo mode get full detail when they show; the editor always full; the kept
     picture `house.png` is drawn with *Full*. *To be checked:* 24 sheets (about 46 MB on the card) seem to be named
     only by buildings' shapes, which read them from their files: their textures may never be drawn.
+    *Built on 2026-12-15, all but the painted sheets:* the ground atlas and the models' textures follow the plan
+    (`render/detail.rs`), a finer plan reaches every texture (a picture let go is read again beside the frame), no
+    texture is made in the frame for a plan change, textures of plans left are dropped. The card's textures at
+    720p / 1080p / 1440p: village 969 / 974 / 980 MB before, 630 / 662 / 794 after; forest 1,221 / 1,239 / 1,266
+    before, 752 / 810 / 1,042 after; harbour 1,531 / 1,550 / 1,579 before, 983 / 1,049 / 1,253 after. *Automatic*
+    against *Full* in 21 pictures: at most 11 of 255 apart, no pixel over 16. **Still open:** the painted sheets
+    (about 200 MB more at 720p and 1080p; needs a logical size on textures and touches draw code), buildings' density,
+    the 24 sheets above, the ground atlas uploaded in one frame at a plan change (about 20 ms in a debug build), a
+    window made larger not measured (an off-screen game can't change its size): the user's hand test.
   - [ ] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
     and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
     else a measured session shows on the main thread.
@@ -279,12 +288,26 @@ short plan (CLAUDE.md, *Content first*).
     the flow of a whole water body, the hard part. Order: sub-spans to measure; the arrival's order; `mip_chain` without
     the clone and in parallel; the first frame's pictures made in the black; the minimap's inputs on a thread; the
     water's key by revision counters; the mirror's pipelines warmed (the 434 ms frames); the ground mend last.
-    **For the user to decide (not built until then):** the minimap drawn round the hero first (a tree may show half
-    drawn at a band's edge for a few frames); a ground atlas kept on disk in a cache folder of the game's own.
+    **Agreed by the user on 2026-12-15:** the minimap is drawn round the hero first (a tree may show half drawn at a
+    band's edge for a few frames); a ground atlas may be kept on disk in a cache folder of the game's own (built only if
+    map changes are still slow after the cheaper steps).
   - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
   - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
     noted on the way; no change a player sees.
+    *Inventoried on 2026-12-15* (`target/refactor-study/inventory.md`; read only): 0.41.0 already took out nearly all
+    the browser needed (no target conditions, no web dependency, no CI step left). What remains: `load_sound_from_bytes`
+    is `async` only for the browser's decoder (`poll_now` goes with it); `sys.rs` has a forwarding module and two
+    functions nobody calls; comments that still blame WebGL 2 (`batch.rs`, `ground.rs`), `scene.rs` saying 1,024 bytes
+    where `GLOBALS` is 2,048; about 30 lines of web measurements in `architecture.md`. Small ones: 40 private `is_zero`
+    serde helpers in 25 files (one generic function), `widget_info_named` in four studio files, the Hide check in three
+    places (with the SRD rules part). **Lighter drawing, from the notes:** the grade pass is no longer the software
+    frame's cost (0.6 to 0.8 ms since the 2026-12-09 measurement: the idea is dropped); what costs there is the figures'
+    triangles in up to three passes, so lighter heads and hair need measuring on the software renderer first, and are
+    the one item that changes pictures. **For the user, none urgent:** the device's limits (`downlevel_defaults`
+    against the adapter's own), 32-bit indices for models above 65,535 vertices, the ground's material table as a
+    buffer; the frame loop as a future stays.
+
   **Old formats leave before the SRD work** (the user, 2026-12-15: "as SRD 5.2 breaks compatibility anyway. Can't we
   remove some old compatibility code prior to 0.41.0 to make things cleaner?"; decided the same day: everything before
   0.41.0 is unsupported; 0.35's fixtures are removed; libraries filled by older editors take the new starter pack whole;

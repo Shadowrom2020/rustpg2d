@@ -367,6 +367,38 @@ struct PoseKey {
     turn: i8,
     /// The density, in sixteenths ([`Cell::px`]).
     px: u16,
+    /// Posed in a close view ([`Models::set_close`]) or at which texture detail
+    /// ([`super::detail::Plan`]): textures of another detail, another pose.
+    detail: u64,
+}
+
+thread_local! {
+    /// A close view is being drawn ([`Models::set_close`]).
+    static CLOSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The frame a close view was last drawn in.
+    static CLOSE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The textures made at full detail for close views (model, key): let go of once none showed
+    /// for [`CLOSE_KEEP_FRAMES`].
+    static CLOSE_MADE: RefCell<Vec<(String, u64)>> = const { RefCell::new(Vec::new()) };
+    /// The texture detail the models' textures and poses are made with now ([`Models::follow_plan`]:
+    /// the plan the view asks for, once every texture on the card was made again for it). Kept by
+    /// thread: textures are made on the main thread (a test's models on its own).
+    static APPLIED: std::cell::Cell<super::detail::Plan> = const { std::cell::Cell::new(super::detail::Plan::FULL) };
+    /// A texture was kept with other levels than the detail now wants (made while textures were
+    /// being made again, or by a job asked for before): [`Models::follow_plan`] makes it again.
+    static STALE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The texture detail the models are made with now ([`APPLIED`]).
+fn applied() -> super::detail::Plan {
+    APPLIED.with(|a| a.get())
+}
+
+/// How many frames the full-detail textures of a close view are kept after it was last drawn.
+const CLOSE_KEEP_FRAMES: u64 = 120;
+
+fn close_now() -> bool {
+    CLOSE.with(|c| c.get())
 }
 
 /// A hand bone and the local axes of its thumb side (the grip axis) and of its palm (the side
@@ -398,6 +430,27 @@ struct Loaded {
     /// features has one texture for every look ([`texture_key`]), and nothing else reads the
     /// picture in the game.
     lets_go: bool,
+    /// The largest it is drawn, times its own size (a character's look's size and its race's:
+    /// [`Models::drawn_most`]): its texture keeps the detail that shows.
+    drawn_most: f32,
+    /// How each texture in [`Loaded::textures`] was made (by its key): what makes it again for
+    /// another texture detail ([`Models::follow_plan`]).
+    recipes: RefCell<HashMap<u64, Recipe>>,
+}
+
+/// How a model's texture was made ([`Loaded::recipes`]): the look it shows without its detail
+/// ([`base_key`]), the top levels it leaves out, the largest it is drawn, its colours.
+#[derive(Clone, Debug, Default)]
+struct Recipe {
+    base: u64,
+    skip: u32,
+    drawn: f32,
+    /// The colour features recoloured (each feature's shades and its colour).
+    features: Vec<(Vec<[u8; 3]>, [u8; 3])>,
+    /// The masked colour features tinted (by the mask's name).
+    tints: Vec<(String, [u8; 3])>,
+    /// Made for a close view at full detail (let go of by their own rule, [`CLOSE_KEEP_FRAMES`]).
+    close: bool,
 }
 
 impl std::ops::Deref for Loaded {
@@ -463,6 +516,12 @@ struct Core {
     shape: Vec<(usize, Mat4)>,
     /// Its sway chains ([`ModelDef::sway`], the bones named `Sway…`); None without any.
     rig: Option<super::sway::Rig>,
+    /// Its texture's texels per world pixel where the mesh shows it largest ([`texel_density`],
+    /// at its own size), 0 without a texture or a measure: the levels the view never shows are
+    /// left out of its texture by this ([`super::detail`]).
+    texels: f32,
+    /// Its picture's shorter side (pixels), 0 without one.
+    picture_side: u32,
 }
 
 /// A colour feature's mask at the texture's size (a byte per texel) and the masked part's mean
@@ -910,9 +969,73 @@ pub struct Models {
     lets_go_of_pictures: bool,
     /// Poses are live everywhere, not only in the scene ([`Models::set_live`]).
     live: std::cell::Cell<bool>,
+    /// By model, the largest a character definition draws it, times its own size: its look's size
+    /// and its race's ([`Loaded::drawn_most`]; 1 for the rest).
+    drawn_most: HashMap<String, f32>,
     /// The frame is (nearly) covered: a figure never seen before past the frame's budget is left
     /// out of it ([`Models::set_covered`]).
     covered: std::cell::Cell<bool>,
+    /// The textures being made again on a thread for another texture detail, and that detail
+    /// ([`Models::follow_plan`]).
+    remake: RefCell<Option<Remaking>>,
+    /// Textures made again for the detail of [`Models::remake`]'s, sent to the card a few a frame
+    /// ([`ADOPT_PER_FRAME`]) before the models take it.
+    adopting: RefCell<Option<(super::detail::Plan, Vec<TextureMade>)>>,
+    /// What reads a model again ([`Models::lazy`]'s loader's work): the picture of one that let go
+    /// of it, for a texture of another detail.
+    rework: Option<super::loading::Work<Need, (Made, f64)>>,
+    /// Raised each time the models take another texture detail: the scene's still meshes take
+    /// their textures again ([`Models::detail_stamp`]).
+    detail_stamp: std::cell::Cell<u64>,
+    /// The frame after which the live poses of the detail before go ([`Models::take_plan`]).
+    old_poses_until: std::cell::Cell<Option<u64>>,
+}
+
+/// Frames the live poses of the detail before are kept after another was taken: figures past a
+/// frame's budget of new poses show them meanwhile ([`LIVE_PER_FRAME`]).
+const OLD_POSES_FRAMES: u64 = 30;
+
+/// A texture to make again for another texture detail ([`Models::follow_plan`]): the job, without
+/// its picture, which is taken on the thread: the one the model holds, or read again (the model
+/// let go of it: by its id).
+struct Remake {
+    job: TextureJob,
+    picture: Option<std::sync::Arc<Image>>,
+    reread: Option<String>,
+}
+
+/// Textures made again for another detail sent to the card a frame at most ([`Models::follow_plan`]):
+/// a remake's fifty at once held a frame up for 40 ms, six 11 ms (debug build).
+const ADOPT_PER_FRAME: usize = 3;
+
+/// Makes `jobs` on this thread and up to [`super::loading::THREADS_BESIDE`] more: the pictures let
+/// go of read again through `rework` (each model's once), then the textures made ready.
+/// `stop`: no longer wanted (another detail asked for): what is left is not made.
+fn remade(jobs: Vec<Remake>, rework: Option<super::loading::Work<Need, (Made, f64)>>, stop: &std::sync::atomic::AtomicBool) -> Vec<TextureMade> {
+    let stopped = || stop.load(std::sync::atomic::Ordering::Relaxed);
+    let watch = crate::perf::Watch::start();
+    let mut ids: Vec<String> = jobs.iter().filter_map(|j| j.reread.clone()).collect();
+    ids.sort();
+    ids.dedup();
+    let read = super::loading::run_side_by_side(&ids, super::loading::THREADS_BESIDE, &|id| match rework.as_ref().filter(|_| !stopped()).map(|w| w(&Need::Model(id.clone()))) {
+        Some(Ok((Made::Model(core), _))) => core.texture.clone(),
+        _ => None,
+    });
+    let pictures: HashMap<&String, std::sync::Arc<Image>> = ids.iter().zip(read).filter_map(|(id, p)| Some((id, p?))).collect();
+    let jobs: Vec<std::sync::Mutex<Option<TextureJob>>> = jobs
+        .into_iter()
+        .filter_map(|Remake { mut job, picture, reread }| {
+            let picture = picture.or_else(|| pictures.get(reread.as_ref()?).cloned())?;
+            job.image = Some((*picture).clone());
+            Some(std::sync::Mutex::new(Some(job)))
+        })
+        .collect();
+    let made: Vec<TextureMade> = super::loading::run_side_by_side(&jobs, super::loading::THREADS_BESIDE, &|j| j.lock().ok().and_then(|mut j| j.take()).filter(|_| !stopped()).map(TextureJob::make)).into_iter().flatten().collect();
+    if stopped() {
+        return Vec::new();
+    }
+    crate::perf::step("detail", "textures", watch.total(), &format!("made={} read_again={}", made.len(), ids.len()));
+    made
 }
 
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
@@ -993,6 +1116,12 @@ impl Models {
     /// the rest loaded beside the frame when `the_rest`.
     fn lazy_with(db: &Database, read: Reader, stamp: Stamper, first: &[Need], lets_go_of_pictures: bool, the_rest: bool) -> Models {
         let mut m = Models { lets_go_of_pictures, loads_the_rest: the_rest, ..Models::default() };
+        for c in &db.characters {
+            let a = &c.appearance;
+            let k = db.body_size(&a.model) * a.scale();
+            let most = m.drawn_most.entry(a.model.clone()).or_insert(1.0);
+            *most = most.max(k);
+        }
         let mut watch = crate::perf::Watch::start();
         m.add_mannequin(db);
         for d in &db.models {
@@ -1025,6 +1154,8 @@ impl Models {
                 make(n, &now, &*r, &*s)
             }
         });
+        m.rework = Some(work.clone());
+        APPLIED.with(|a| a.set(super::detail::plan()));
         let loader = super::loading::Loader::new(work);
         if the_rest {
             // (The rest in the definitions' order, after what is needed first.)
@@ -1221,6 +1352,18 @@ impl Models {
         format!("models={models} items={items} cpu_mb={:.0} pictures_mb={:.0} gpu_mb={:.0}", mb(cpu), mb(pictures), mb(gpu))
     }
 
+    /// The loaded models with a texture on the card by the top levels the texture detail leaves out
+    /// of theirs now ([`Loaded::detail_skip`]): `N0/N1/N2/N3`, and how many of their textures were
+    /// made for another detail than the one now (`:other=N`; `status`'s `texture_detail=`).
+    pub fn detail_said(&self) -> String {
+        let (mut n, mut other) = ([0usize; 4], 0);
+        for l in self.loaded.values().filter_map(|s| s.get().and_then(Option::as_ref)).filter(|l| !l.textures.borrow().is_empty()) {
+            n[l.detail_skip(1.0).min(3) as usize] += 1;
+            other += l.recipes.borrow().values().filter(|r| !r.close && r.skip != l.skip_at(applied(), r.drawn)).count();
+        }
+        format!("{}/{}/{}/{}:other={other}", n[0], n[1], n[2], n[3])
+    }
+
     /// Models (and item models) still waiting to be loaded beside the frame.
     pub fn loading(&self) -> usize {
         self.loader.as_ref().map_or(0, |l| l.pending())
@@ -1351,6 +1494,12 @@ impl Models {
     }
 
     fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
+        let mut l = self.made_model_as_is(id, r)?;
+        l.drawn_most = self.drawn_most.get(id).copied().unwrap_or(1.0);
+        Some(l)
+    }
+
+    fn made_model_as_is(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
         match r {
             Ok((Made::Model(core), _)) => {
                 let mut l = Loaded::with_picture(core, self.lets_go_of_pictures);
@@ -1594,7 +1743,7 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap)).clone();
+        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap, 0)).clone();
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
@@ -1739,11 +1888,193 @@ impl Models {
     /// Call once per frame (resets the per-frame render budget).
     pub fn begin_frame(&self) {
         self.take_arrived();
+        self.follow_plan(super::detail::plan());
         let mut c = self.cache.borrow_mut();
         c.frame += 1;
+        // The full-detail textures of close views no longer shown go, with their poses.
+        if c.frame > CLOSE_FRAME.with(|f| f.get()) + CLOSE_KEEP_FRAMES && CLOSE_MADE.with(|m| !m.borrow().is_empty()) {
+            c.forget(|k| k.detail == 1);
+            c.live.retain(|k, _| k.detail != 1);
+            for (id, key) in CLOSE_MADE.with(|m| std::mem::take(&mut *m.borrow_mut())) {
+                let Some(l) = self.loaded_now(&id) else { continue };
+                // (Not one the map view draws at full detail too.)
+                let gone = l.recipes.borrow().get(&key).is_some_and(|r| keyed(r.base, l.skip_at(applied(), r.drawn)) != key);
+                if gone {
+                    l.textures.borrow_mut().remove(&key);
+                    l.recipes.borrow_mut().remove(&key);
+                }
+            }
+        }
+        // The live poses of the detail before go once the new ones are made (with their textures).
+        if self.old_poses_until.get().is_some_and(|f| c.frame > f) {
+            self.old_poses_until.set(None);
+            let now = hash(&applied());
+            c.live.retain(|k, _| k.detail == 1 || k.detail == now);
+        }
         c.renders = 0;
         c.live_now = 0;
         c.live_ms = 0.0;
+    }
+
+    /// Follows texture detail `target` ([`super::detail::plan`], each frame): when it changed, every
+    /// texture on the card that would leave out other levels at `target` is made again beside the
+    /// frame (on a thread; a model that let go of its picture reads it again from its file), the
+    /// textures before drawn meanwhile; once all are there, the models take `target` (their poses
+    /// and still meshes their new textures) and the textures made for the detail before go. On a
+    /// fixed clock ([`super::detail::fixed_clock`]) all of it in this frame.
+    pub fn follow_plan(&self, target: super::detail::Plan) {
+        // Made: sent to the card a few a frame, then taken.
+        let adopting = self.adopting.borrow_mut().take();
+        if let Some((plan, mut made)) = adopting {
+            if plan == target {
+                let _t = crate::perf::span("detail_adopt");
+                let rest = made.split_off(made.len().min(ADOPT_PER_FRAME));
+                self.keep_remade(made);
+                if rest.is_empty() {
+                    self.take_plan(target);
+                } else {
+                    *self.adopting.borrow_mut() = Some((plan, rest));
+                }
+                return;
+            }
+        }
+        let mut remake = self.remake.borrow_mut();
+        if let Some((plan, handle, stop)) = remake.as_ref() {
+            if *plan == target {
+                if !handle.is_finished() {
+                    return;
+                }
+                let Some((_, handle, _)) = remake.take() else { return };
+                drop(remake);
+                *self.adopting.borrow_mut() = Some((target, handle.join().unwrap_or_default()));
+                return;
+            }
+            // (Made for a detail no longer wanted: told to stop, and dropped.)
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            *remake = None;
+        }
+        drop(remake);
+        if applied() == target && !STALE.with(|s| s.replace(false)) {
+            return;
+        }
+        let jobs = self.remake_jobs(target);
+        if jobs.is_empty() {
+            if applied() != target {
+                self.take_plan(target);
+            }
+            return;
+        }
+        let rework = self.rework.clone();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        if super::detail::fixed_clock() {
+            let made = remade(jobs, rework, &stop);
+            self.keep_remade(made);
+            self.take_plan(target);
+            return;
+        }
+        let told = stop.clone();
+        match std::thread::Builder::new().name("rustpg-detail".into()).spawn(move || remade(jobs, rework, &told)) {
+            Ok(h) => *self.remake.borrow_mut() = Some((target, h, stop)),
+            Err(_) => self.take_plan(target),
+        }
+    }
+
+    /// The textures on the card that `target` wants with other levels left out, as jobs (each
+    /// look's once; a picture let go of read again, but not a building's: its texture is whole).
+    fn remake_jobs(&self, target: super::detail::Plan) -> Vec<Remake> {
+        let mut out: Vec<Remake> = Vec::new();
+        for (id, slot) in &self.loaded {
+            let Some(Some(l)) = slot.get() else { continue };
+            let textures = l.textures.borrow();
+            let recipes = l.recipes.borrow();
+            let mut keys = std::collections::HashSet::new();
+            for r in recipes.values().filter(|r| !r.close) {
+                let skip = l.skip_at(target, r.drawn);
+                let key = keyed(r.base, skip);
+                if skip == r.skip || textures.contains_key(&key) || !keys.insert(key) {
+                    continue;
+                }
+                let picture = l.image();
+                if picture.is_none() && (!self.on_demand.contains(id) || crate::building::prop_of(id).is_some()) {
+                    continue;
+                }
+                let tints = r.tints.iter().filter_map(|(n, c)| l.masks.iter().find(|m| m.name == *n).map(|m| (m.clone(), *c))).collect();
+                let recipe = Recipe { skip, close: false, ..r.clone() };
+                let job = TextureJob { target: TextureTarget::Model(id.clone(), key), image: None, glow: l.emissive.clone(), features: r.features.clone(), tints, skip, recipe: Some(recipe) };
+                out.push(Remake { reread: picture.is_none().then(|| id.clone()), job, picture });
+            }
+        }
+        out
+    }
+
+    /// Sends textures made again for another detail to the card (models let go of meanwhile left out).
+    fn keep_remade(&self, made: Vec<TextureMade>) {
+        for t in made {
+            if let TextureTarget::Model(id, key) = &t.target {
+                if let Some(l) = self.loaded_now(id).filter(|l| !l.textures.borrow().contains_key(key)) {
+                    l.keep_texture(*key, t.upload(l.model.wrap), t.recipe.clone().unwrap_or_default());
+                }
+            }
+        }
+    }
+
+    /// The models take texture detail `target`: their poses are made again with it (the textures
+    /// are there), and each texture another of the same look replaces at `target` goes (the close
+    /// views' by their own rule).
+    fn take_plan(&self, target: super::detail::Plan) {
+        APPLIED.with(|a| a.set(target));
+        self.detail_stamp.set(self.detail_stamp.get() + 1);
+        let now = hash(&target);
+        let mut c = self.cache.borrow_mut();
+        // (Live poses of the detail before stay a little: a figure past the frame's budget of new
+        // poses shows one of them meanwhile, its texture with it.)
+        c.forget(|k| k.detail != 1 && k.detail != now);
+        self.old_poses_until.set(Some(c.frame + OLD_POSES_FRAMES));
+        drop(c);
+        for l in self.loaded.values().filter_map(|s| s.get().and_then(Option::as_ref)) {
+            let gone: Vec<u64> = {
+                let textures = l.textures.borrow();
+                let recipes = l.recipes.borrow();
+                recipes.iter().filter(|(_, r)| !r.close).filter(|(_, r)| { let w = l.skip_at(target, r.drawn); w != r.skip && textures.contains_key(&keyed(r.base, w)) }).map(|(k, _)| *k).collect()
+            };
+            for k in gone {
+                l.textures.borrow_mut().remove(&k);
+                l.recipes.borrow_mut().remove(&k);
+            }
+        }
+    }
+
+    /// How many times the models took another texture detail ([`Models::follow_plan`]): the scene's
+    /// still meshes take their textures again when it changed.
+    pub fn detail_stamp(&self) -> u64 {
+        self.detail_stamp.get()
+    }
+
+    /// Whether textures are being made again for another texture detail (tests, `status`).
+    pub fn remaking(&self) -> bool {
+        self.remake.borrow().is_some() || self.adopting.borrow().is_some()
+    }
+
+    /// The texture of model `id`'s still mesh at the detail now when it is on the card (nothing
+    /// made, nothing loaded).
+    pub fn still_texture_now(&self, id: &str) -> Option<Texture2D> {
+        let l = self.loaded_now(id)?;
+        l.textures.borrow().get(&texture_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None, l.detail_skip(1.0))).cloned()
+    }
+
+    /// Model `id` when it is loaded now (never loads it).
+    fn loaded_now(&self, id: &str) -> Option<&Loaded> {
+        self.loaded.get(id)?.get()?.as_ref()
+    }
+
+    /// Poses asked for from now on are of a close view (`on`: the creator's figure, the character
+    /// window's, a dialog's bust): their textures at full detail ([`super::detail`]), made when first
+    /// asked for and let go of a while after no close view showed them; `false` after drawing it.
+    pub fn set_close(&self, on: bool) {
+        CLOSE.with(|c| c.set(on));
+        if on {
+            CLOSE_FRAME.with(|f| f.set(self.cache.borrow().frame));
+        }
     }
 
     /// The pose: live while the scene is collected and everywhere after [`Models::set_live`] (the
@@ -1768,11 +2099,12 @@ impl Models {
         for (look, gear) in looks {
             let a = self.look_of(look);
             let Some(l) = self.get(&a.model) else { continue };
-            if let Some(job) = texture_job(l, &a, None) {
+            let drawn = l.drawn_most.max(a.scale());
+            if let Some(job) = texture_job(l, &a, None, drawn) {
                 add(job);
             }
             for id in parts_of(db, &a.model, &a, gear) {
-                if let Some(job) = self.get(&id).and_then(|p| texture_job(p, &a, Some(&l.def))) {
+                if let Some(job) = self.get(&id).and_then(|p| texture_job(p, &a, Some(&l.def), drawn)) {
                     add(job);
                 }
             }
@@ -1795,7 +2127,7 @@ impl Models {
         if mesh.texture.borrow().is_some() {
             return None;
         }
-        Some(TextureJob { target: TextureTarget::Item(file.to_string()), image: mesh.image.clone(), glow: mesh.glow.clone(), features: Vec::new(), tints: Vec::new() })
+        Some(TextureJob { target: TextureTarget::Item(file.to_string()), image: mesh.image.clone(), glow: mesh.glow.clone(), features: Vec::new(), tints: Vec::new(), skip: 0, recipe: None })
     }
 
     /// Sends a texture [`TextureJob::make`] made to the card, where the first drawing of its figure
@@ -1807,7 +2139,7 @@ impl Models {
                 if l.textures.borrow().contains_key(key) {
                     return;
                 }
-                l.keep_texture(*key, made.upload(l.model.wrap));
+                l.keep_texture(*key, made.upload(l.model.wrap), made.recipe.clone().unwrap_or_default());
             }
             TextureTarget::Item(file) => {
                 let Some(mesh) = self.item(file) else { return };
@@ -2128,7 +2460,7 @@ impl Models {
         let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
         let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
-        let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn }, px: (px * 16.0).round() as u16 };
+        let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn }, px: (px * 16.0).round() as u16, detail: if close_now() { 1 } else { hash(&applied()) } };
         if live {
             let mut c = self.cache.borrow_mut();
             let now = c.frame;
@@ -2273,7 +2605,7 @@ impl Models {
     /// first asked for.
     pub fn still_texture(&self, id: &str) -> Option<Texture2D> {
         let l = self.get(id)?;
-        texture_for(l, &Appearance { model: id.to_string(), ..Default::default() }, None)
+        texture_for(l, &Appearance { model: id.to_string(), ..Default::default() }, None, 1.0)
     }
 
     /// What makes model `id`'s still mesh on any thread ([`StillJob::make`], [`StillJob::make_all`]:
@@ -2282,22 +2614,24 @@ impl Models {
     pub fn still_job(&self, id: &str) -> Option<StillJob> {
         let l = self.get(id)?;
         let look = Appearance { model: id.to_string(), ..Default::default() };
-        let picture = (!l.textures.borrow().contains_key(&texture_key(&l.def, &look, None)) && l.levels.borrow().is_none() && feature_colors(&l.def, &look, None).is_empty()).then(|| l.image()).flatten();
-        Some(StillJob { core: l.core.clone(), picture })
+        let skip = l.detail_skip(1.0);
+        let picture = (!l.textures.borrow().contains_key(&texture_key(&l.def, &look, None, skip)) && l.levels.borrow().is_none() && feature_colors(&l.def, &look, None).is_empty()).then(|| l.image()).flatten();
+        Some(StillJob { core: l.core.clone(), picture, skip })
     }
 
     /// Model `id`'s still texture from what [`StillJob::make_all`] made on another thread (only
     /// the upload is left), else as [`Models::still_texture`] makes it.
     pub fn adopt_still_texture(&self, id: &str, made: Option<StillTexture>) -> Option<Texture2D> {
         let l = self.get(id)?;
-        let key = texture_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None);
+        let skip = made.as_ref().map_or_else(|| l.detail_skip(1.0), |m| m.skip);
+        let key = texture_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None, skip);
         if let Some(t) = l.textures.borrow().get(&key) {
             return Some(t.clone());
         }
         match made {
-            Some(StillTexture { image, levels }) => {
+            Some(StillTexture { image, levels, .. }) => {
                 let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
-                l.keep_texture(key, t.clone());
+                l.keep_texture(key, t.clone(), Recipe { base: base_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None), skip, drawn: 1.0, ..Default::default() });
                 Some(t)
             }
             None => self.still_texture(id),
@@ -2685,7 +3019,11 @@ fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
     let mut core = core_of(def, model, fitted);
     if !def.texture.is_empty() {
         let pic = read(&def.texture).with_context(|| format!("reading {}", def.texture))?;
-        core.texture = Some(shared_texture(&pic).with_context(|| def.texture.clone())?);
+        let t = shared_texture(&pic).with_context(|| def.texture.clone())?;
+        // (Measured against the texture it shows: [`core_of`] had none.)
+        core.texels = texel_density(&core.model, t.width as f32, t.height as f32) * core.height / def.height.max(4.0);
+        core.picture_side = t.width.min(t.height) as u32;
+        core.texture = Some(t);
     }
     (core.masks, core.mask_notes) = feature_masks(def, core.texture.as_deref(), read);
     Ok(core)
@@ -2698,6 +3036,9 @@ fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
 static SHARED_TEXTURES: std::sync::Mutex<Option<TexturesHeld>> = std::sync::Mutex::new(None);
 
 /// [`SHARED_TEXTURES`]: each file's picture by its bytes' hash and length.
+/// A remake of the textures for a plan beside the frame: its plan, its thread and the flag that stops it.
+type Remaking = (super::detail::Plan, std::thread::JoinHandle<Vec<TextureMade>>, std::sync::Arc<std::sync::atomic::AtomicBool>);
+
 type TexturesHeld = HashMap<(u64, u64), std::sync::Weak<Image>>;
 
 /// The picture in texture file `bytes`, decoded once for every model that names a file with these
@@ -2818,6 +3159,8 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let height = standing(def, &model);
     let (frame, ppu, target_y) = layout(def, height);
     let long = long_body(&model);
+    // (Texels per model unit, then per world pixel: drawn `def.height` world pixels tall.)
+    let (texels, picture_side) = model.texture.as_ref().map_or((0.0, 0), |t| (texel_density(&model, t.width as f32, t.height as f32) * height / def.height.max(4.0), t.width.min(t.height) as u32));
     // (The picture is the core's: the mesh keeps none, or every model's texture was held twice.)
     let texture = model.texture.take().map(std::sync::Arc::new);
     let emissive = model.emissive.take();
@@ -2827,35 +3170,88 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let reach = { let (lo, hi) = still.unwrap_or_else(|| model.bounds()); lo.abs().max(hi.abs()).length() };
     let shape = shape_of(def, &model);
     let rig = super::sway::rig_of(&model);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape, rig }
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape, rig, texels, picture_side }
+}
+
+/// How many texels of a `w` x `h` texture a unit of `model`'s surface shows where it shows the
+/// fewest, the lower tenth of its surface by area (a few stretched triangles don't decide; the
+/// mean would hide the parts a texture covers thinly): per triangle the square root of its area
+/// in texels over its area in model units. Triangles whose texture coordinates meet at a point
+/// (a colour picked from a palette strip) show no detail and are left out; 0 when no triangle is
+/// left.
+fn texel_density(model: &Model, w: f32, h: f32) -> f32 {
+    let mut tris: Vec<(f32, f32)> = model
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter_map(|t| {
+            let [a, b, c] = t.map(|i| model.vertices.get(i as usize));
+            let (a, b, c) = (a?, b?, c?);
+            let area = (b.pos - a.pos).cross(c.pos - a.pos).length() * 0.5;
+            let (u, v) = ((b.uv - a.uv) * vec2(w, h), (c.uv - a.uv) * vec2(w, h));
+            let texels = (u.x * v.y - u.y * v.x).abs() * 0.5;
+            (area > 1e-12 && texels >= 0.5).then(|| ((texels / area).sqrt(), area))
+        })
+        .collect();
+    let total: f32 = tris.iter().map(|t| t.1).sum();
+    if tris.is_empty() || total <= 0.0 {
+        return 0.0;
+    }
+    tris.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut seen = 0.0;
+    for (density, area) in &tris {
+        seen += area;
+        if seen >= total * 0.1 {
+            return *density;
+        }
+    }
+    tris[tris.len() - 1].0
 }
 
 /// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
 /// and the emissive's), made on any thread: the first level is the texture itself, its colour
 /// bled into its clear texels already ([`Image::bleed`]).
 struct Levels {
+    /// The first level sent to the card in place of the picture itself when the texture detail
+    /// leaves top levels out ([`super::detail`]): the colour's and the glow's.
+    first: Option<(Image, Option<Image>)>,
     colour: Vec<Image>,
     glow: Vec<Image>,
 }
 
 impl Levels {
-    /// The levels of `image` (bled) and `glow` after their first.
-    fn of(image: &Image, glow: Option<&Image>) -> Levels {
+    /// The levels of `image` (bled) and `glow` after their first, without the `skip` top levels
+    /// (at most all but the last): the texture's first level is then the picture halved `skip`
+    /// times, its levels those of the whole texture below it.
+    fn of(image: &Image, glow: Option<&Image>, skip: u32) -> Levels {
         let rest = |i: &Image| {
             let n = i.mip_chain_len(MIP_LEVELS) as usize;
             std::iter::successors(Some(i.half()), |l| Some(l.half())).take(n - 1).collect::<Vec<_>>()
         };
-        Levels { colour: rest(image), glow: glow.map_or_else(Vec::new, rest) }
+        let (mut colour, mut glow_levels) = (rest(image), glow.map_or_else(Vec::new, rest));
+        let k = (skip as usize).min(colour.len());
+        let first = (k > 0).then(|| {
+            let c = colour.drain(..k).next_back().expect("k levels");
+            let g = glow.map(|g| glow_levels.drain(..k.min(glow_levels.len())).next_back().unwrap_or_else(|| g.clone()));
+            (c, g)
+        });
+        Levels { first, colour, glow: glow_levels }
     }
 
     /// What they hold in memory.
     fn bytes(&self) -> usize {
-        self.colour.iter().chain(&self.glow).map(|i| i.bytes.len()).sum()
+        self.colour.iter().chain(&self.glow).chain(self.first.iter().flat_map(|(c, g)| std::iter::once(c).chain(g))).map(|i| i.bytes.len()).sum()
     }
 
     /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels,
-    /// wrapping as `wrap` says ([`Model::wrap`]).
+    /// wrapping as `wrap` says ([`Model::wrap`]); their first levels in place of the pictures
+    /// when top levels are left out.
     fn upload(&self, image: &Image, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
+        let (image, glow) = match &self.first {
+            Some((c, g)) => (c, g.as_ref()),
+            None => (image, glow),
+        };
         let t = Texture2D::from_mips(image, &self.colour);
         t.set_wrap(wrap.0, wrap.1);
         if let Some(g) = glow {
@@ -2870,7 +3266,7 @@ const MIP_LEVELS: u32 = 6;
 
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
     }
 
     /// [`Loaded::of`], its picture let go of once its texture is on the card when `lets_go` (the
@@ -2888,10 +3284,37 @@ impl Loaded {
         self.picture.borrow().clone().or_else(|| self.core.texture.clone())
     }
 
+    /// The top levels its texture leaves out at the texture detail now ([`super::detail::plan`],
+    /// [`super::detail::Plan::standing`] by its measured [`Core::texels`] at the largest it is
+    /// drawn: `drawn` times its size, a piece its body's, or [`Loaded::drawn_most`]); none in a
+    /// close view ([`Models::set_close`]), without a measure, or with a picture under 256 px; the
+    /// first level kept at least 128 px. (A model with colour features is reduced after its
+    /// colours are changed: they match exact shades.)
+    fn detail_skip(&self, drawn: f32) -> u32 {
+        if close_now() {
+            return 0;
+        }
+        self.skip_at(applied(), drawn)
+    }
+
+    /// [`Loaded::detail_skip`] at texture detail `plan`, outside a close view. (A building's texture
+    /// keeps its detail: its pictures are cut at a density of their own, `building.rs`.)
+    fn skip_at(&self, plan: super::detail::Plan, drawn: f32) -> u32 {
+        if self.texels <= 0.0 || self.picture_side < 256 || crate::building::prop_of(&self.def.id).is_some() {
+            return 0;
+        }
+        let k = plan.standing(self.texels / drawn.max(self.drawn_most).max(1.0));
+        (0..=k).rev().find(|&j| (self.picture_side >> j) >= 128).unwrap_or(0)
+    }
+
     /// Keeps texture `t` made of its picture for `key` ([`texture_key`]); a model that lets go of
     /// its picture lets go of it now (its one texture is made: [`Loaded::lets_go`]).
-    fn keep_texture(&self, key: u64, t: Texture2D) {
+    fn keep_texture(&self, key: u64, t: Texture2D, recipe: Recipe) {
+        if !recipe.close && recipe.skip != self.skip_at(applied(), recipe.drawn) {
+            STALE.with(|s| s.set(true));
+        }
         self.textures.borrow_mut().insert(key, t);
+        self.recipes.borrow_mut().insert(key, recipe);
         if self.lets_go {
             self.picture.borrow_mut().take();
         }
@@ -3001,7 +3424,8 @@ fn building_core(def: &ModelDef, mut model: Model) -> (Core, Option<Levels>) {
         t.bleed(4);
     }
     let core = core_of(def, model, None);
-    let levels = core.texture.as_ref().map(|t| Levels::of(t, core.emissive.as_ref()));
+    // (Buildings keep their detail: their pictures are cut at a density of their own, `building.rs`.)
+    let levels = core.texture.as_ref().map(|t| Levels::of(t, core.emissive.as_ref(), 0));
     (core, levels)
 }
 
@@ -3124,6 +3548,8 @@ pub struct StillJob {
     core: std::sync::Arc<Core>,
     /// Its picture when its texture is made there too.
     picture: Option<std::sync::Arc<Image>>,
+    /// The top levels its texture leaves out ([`Loaded::detail_skip`]).
+    skip: u32,
 }
 
 /// A still model's texture made ready on another thread: its picture bled and its levels
@@ -3131,6 +3557,8 @@ pub struct StillJob {
 pub struct StillTexture {
     image: Image,
     levels: Levels,
+    /// The top levels left out ([`StillJob::skip`]).
+    skip: u32,
 }
 
 impl StillJob {
@@ -3144,8 +3572,8 @@ impl StillJob {
     pub fn make_all(&self) -> (StillGeometry, Option<StillTexture>) {
         let texture = self.picture.as_deref().cloned().map(|mut image| {
             image.bleed(4);
-            let levels = Levels::of(&image, self.core.emissive.as_ref());
-            StillTexture { image, levels }
+            let levels = Levels::of(&image, self.core.emissive.as_ref(), self.skip);
+            StillTexture { image, levels, skip: self.skip }
         });
         (self.make(), texture)
     }
@@ -3169,6 +3597,10 @@ pub struct TextureJob {
     features: Vec<(Vec<[u8; 3]>, [u8; 3])>,
     /// The masked colour features to tint, with their masks ([`tint_masked`]).
     tints: Vec<(FeatureMask, [u8; 3])>,
+    /// The top levels left out ([`Loaded::detail_skip`], asked where the job is made).
+    skip: u32,
+    /// How a model's texture is made ([`Loaded::recipes`]; None: an item's).
+    recipe: Option<Recipe>,
 }
 
 /// A texture made ready ([`TextureJob::make`]) for [`Models::adopt_texture`].
@@ -3177,13 +3609,14 @@ pub struct TextureMade {
     image: Option<Image>,
     levels: Option<Levels>,
     glow: Option<Image>,
+    recipe: Option<Recipe>,
 }
 
 impl TextureJob {
     /// The CPU work of [`texture_for`] (and of an item's first texture): the colours, the picture
     /// bled, its mipmaps.
     pub fn make(self) -> TextureMade {
-        let TextureJob { target, image, glow, features, tints } = self;
+        let TextureJob { target, image, glow, features, tints, skip, recipe } = self;
         let image = image.map(|mut img| {
             if !features.is_empty() {
                 let f: Vec<(&[[u8; 3]], [u8; 3])> = features.iter().map(|(s, c)| (s.as_slice(), *c)).collect();
@@ -3197,8 +3630,8 @@ impl TextureJob {
             img.bleed(4);
             img
         });
-        let levels = image.as_ref().map(|img| Levels::of(img, glow.as_ref()));
-        TextureMade { target, image, levels, glow }
+        let levels = image.as_ref().map(|img| Levels::of(img, glow.as_ref(), skip));
+        TextureMade { target, image, levels, glow, recipe }
     }
 }
 
@@ -3206,7 +3639,7 @@ impl TextureMade {
     fn upload(&self, wrap: (Wrap, Wrap)) -> Texture2D {
         match (&self.image, &self.levels) {
             (Some(img), Some(levels)) => levels.upload(img, self.glow.as_ref(), wrap),
-            _ => model_texture(None, self.glow.as_ref(), wrap),
+            _ => model_texture(None, self.glow.as_ref(), wrap, 0),
         }
     }
 }
@@ -3214,9 +3647,12 @@ impl TextureMade {
 /// The job of `l`'s texture in the colours of `look` (on `body`, a piece), as [`texture_for`] would
 /// make it; None when it is on the card already or only its upload is left (made where the model
 /// was: [`Loaded::levels`]).
-fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<TextureJob> {
-    let key = texture_key(&l.def, look, body);
-    if l.textures.borrow().contains_key(&key) {
+/// `drawn`: the largest the figure is drawn ([`Loaded::detail_skip`]).
+fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>, drawn: f32) -> Option<TextureJob> {
+    let skip = l.detail_skip(drawn);
+    let key = texture_key(&l.def, look, body, skip);
+    // (A picture let go of: its texture stays as it was made.)
+    if l.textures.borrow().contains_key(&key) || l.image().is_none() {
         return None;
     }
     let features: Vec<(Vec<[u8; 3]>, [u8; 3])> = feature_colors(&l.def, look, body).into_iter().map(|(s, c)| (s.to_vec(), c)).collect();
@@ -3227,18 +3663,30 @@ fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if features.is_empty() && tints.is_empty() && l.levels.borrow().is_some() {
         return None;
     }
-    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.image().as_deref().cloned(), glow: l.emissive.clone(), features, tints })
+    let recipe = Recipe { base: base_key(&l.def, look, body), skip, drawn, features: features.clone(), tints: tints.iter().map(|(m, c)| (m.name.clone(), *c)).collect(), close: false };
+    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.image().as_deref().cloned(), glow: l.emissive.clone(), features, tints, skip, recipe: Some(recipe) })
 }
 
 /// The key of the texture of a model of `def` in `look` (on `body`, a piece) in [`Loaded::textures`]:
 /// one for every look of a model without colour features, which they all draw unchanged (one
 /// texture on the card, not one per look and body; and its picture can go once that one is made,
 /// [`Loaded::lets_go`]).
-fn texture_key(def: &ModelDef, look: &Appearance, body: Option<&ModelDef>) -> u64 {
+/// `skip`: the top levels its texture leaves out ([`Loaded::detail_skip`]): another texture.
+fn texture_key(def: &ModelDef, look: &Appearance, body: Option<&ModelDef>, skip: u32) -> u64 {
+    keyed(base_key(def, look, body), skip)
+}
+
+/// [`texture_key`] without the detail: the same for a look's textures of every detail.
+fn base_key(def: &ModelDef, look: &Appearance, body: Option<&ModelDef>) -> u64 {
     if def.features.is_empty() {
         return hash(&(&Appearance::default().colors, None::<&String>));
     }
     hash(&(&look.colors, body.map(|b| &b.id)))
+}
+
+/// The key of the texture of [`base_key`] `base` with `skip` top levels left out.
+fn keyed(base: u64, skip: u32) -> u64 {
+    hash(&(base, skip))
 }
 
 /// Model `c` at rest: the first frame of its idle clip, skinned ([`Models::still_mesh`]).
@@ -3313,17 +3761,36 @@ fn masked_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelDe
 
 /// The texture of `l` in the colours of `look` (its colour features recoloured).
 /// `body`: the model a piece is worn on.
-fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<Texture2D> {
-    let key = texture_key(&l.def, look, body);
+/// `skip`: the top levels it leaves out ([`Loaded::detail_skip`]); a model whose picture was let go
+/// of keeps the texture it has.
+fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>, drawn: f32) -> Option<Texture2D> {
+    let skip = l.detail_skip(drawn);
+    let base = base_key(&l.def, look, body);
+    let key = keyed(base, skip);
     if let Some(t) = l.textures.borrow().get(&key) {
         return Some(t.clone());
     }
+    // (A picture let go of: the texture it has, until one for this detail arrives, read again
+    // beside the frame: [`Models::follow_plan`].)
+    if l.image().is_none() && l.levels.borrow().is_none() {
+        let textures = l.textures.borrow();
+        let recipes = l.recipes.borrow();
+        let same_look = textures.iter().filter(|(k, _)| recipes.get(*k).is_some_and(|r| r.base == base)).min_by_key(|(k, _)| recipes.get(*k).map_or(u32::MAX, |r| r.skip));
+        if let Some((_, t)) = same_look.or_else(|| textures.iter().next()) {
+            return Some(t.clone());
+        }
+    }
+    let close = close_now() && skip == 0 && !l.lets_go;
+    if close {
+        CLOSE_MADE.with(|m| m.borrow_mut().push((l.def.id.clone(), key)));
+    }
     let features = feature_colors(&l.def, look, body);
     let tints = if l.masks.is_empty() { Vec::new() } else { masked_colors(&l.def, look, body) };
-    // (Made ready where the model was: only the upload is left.)
+    let recipe = |skip: u32| Recipe { base, skip, drawn, features: features.iter().map(|(s, c)| (s.to_vec(), *c)).collect(), tints: tints.iter().map(|(n, c)| (n.to_string(), *c)).collect(), close };
+    // (Made ready where the model was: only the upload is left; whole, a building's.)
     if let Some((levels, image)) = (features.is_empty() && tints.is_empty()).then(|| l.levels.borrow_mut().take()).flatten().zip(l.image()) {
         let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
-        l.keep_texture(key, t.clone());
+        l.keep_texture(key, t.clone(), recipe(0));
         return Some(t);
     }
     let mut img = l.image().as_deref().cloned()?;
@@ -3333,8 +3800,8 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
     if !tints.is_empty() {
         tint_masked(&mut img.bytes, &l.masks, &tints);
     }
-    let t = model_texture(Some(&img), l.emissive.as_ref(), l.model.wrap);
-    l.keep_texture(key, t.clone());
+    let t = model_texture(Some(&img), l.emissive.as_ref(), l.model.wrap, skip);
+    l.keep_texture(key, t.clone(), recipe(skip));
     Some(t)
 }
 
@@ -3343,12 +3810,13 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option
 /// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
 /// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way);
 /// `wrap`: how it shows past its edges ([`Model::wrap`]).
-fn model_texture(image: Option<&Image>, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
+/// `skip`: the top levels left out ([`Levels::of`]).
+fn model_texture(image: Option<&Image>, glow: Option<&Image>, wrap: (Wrap, Wrap), skip: u32) -> Texture2D {
     match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
-            Levels::of(&img, glow).upload(&img, glow, wrap)
+            Levels::of(&img, glow, skip).upload(&img, glow, wrap)
         }
         None => {
             let t = Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]);
@@ -3432,7 +3900,8 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         .collect();
     // The same as meshes with their bones (a live pose): the body's joints in the pose.
     let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * sw[j] * *ib).collect();
-    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones, sway: None }];
+    let drawn = l.drawn_most.max(req.look.scale());
+    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None, drawn), bones: body_bones, sway: None }];
     // The pieces it wears, in the body's pose.
     let pieces: Vec<Mesh> = parts
         .iter()
@@ -3444,7 +3913,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
             let sway = p.rig.as_ref().zip(p.def.sway.as_ref()).and_then(|(rig, s)| sway_pose(rig, s, p, l, &sw, &world, turn, yaw, &mut bones)).map(std::rc::Rc::new);
             p.model.skin_mats(&bones, &mut skinned);
             let vertices = skinned.iter().zip(&p.model.vertices).map(|((q, n), v)| Vertex { position: *q, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
-            let texture = texture_for(p, req.look, Some(&l.def));
+            let texture = texture_for(p, req.look, Some(&l.def), drawn);
             live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones, sway });
             Mesh { vertices, indices: p.model.indices.clone(), texture }
         })
@@ -3841,7 +4310,7 @@ fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, 
         })
         .collect();
     let bone = Mat4::from_translation(centre) * face * Mat4::from_scale(Vec3::splat(k)) * Mat4::from_translation(-mid);
-    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre, bone)
+    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None, 1.0) }, centre, bone)
 }
 
 /// An item's model as a mesh in the pose: its hold point at `anchor`, its handle along `to_axis`
@@ -3863,7 +4332,7 @@ fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, 
             Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap)).clone();
+    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap, 0)).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }
@@ -4185,8 +4654,8 @@ mod tests {
             assert!(before - m.held_bytes() >= 256 * 256 * 4, "counted no more: {before} {}", m.held_bytes());
             let look = Appearance { model: "plain".into(), colors: [("hair".to_string(), [200, 10, 10])].into_iter().collect(), ..Default::default() };
             let l = m.get("plain").unwrap();
-            assert!(texture_for(l, &look, None) == Some(t.clone()) && texture_for(l, &look, Some(&m.get("body").unwrap().def)) == Some(t.clone()));
-            assert!(texture_job(l, &look, None).is_none() && m.still_job("plain").is_some_and(|j| j.picture.is_none()));
+            assert!(texture_for(l, &look, None, 1.0) == Some(t.clone()) && texture_for(l, &look, Some(&m.get("body").unwrap().def), 1.0) == Some(t.clone()));
+            assert!(texture_job(l, &look, None, 1.0).is_none() && m.still_job("plain").is_some_and(|j| j.picture.is_none()));
             assert_eq!(l.textures.borrow().len(), 1);
             // On the card as gfx counts it: every mipmap level.
             let gpu = |m: &Models| m.held().split(' ').find_map(|f| f.strip_prefix("gpu_mb=")).unwrap().parse::<f64>().unwrap();
@@ -4195,7 +4664,7 @@ mod tests {
             // With colour features: kept, whatever was made of it.
             m.still_texture("haired").expect("its texture");
             let red = Appearance { model: "haired".into(), ..look.clone() };
-            let recoloured = texture_for(m.get("haired").unwrap(), &red, None).expect("in a look's colours");
+            let recoloured = texture_for(m.get("haired").unwrap(), &red, None, 1.0).expect("in a look's colours");
             assert!(recoloured != m.still_texture("haired").unwrap());
             assert_eq!(picture(&m, "haired"), Some((256, 256)), "a look may recolour it later");
 
@@ -4206,7 +4675,7 @@ mod tests {
                 assert!(held.upgrade().is_some(), "the body still holds it after {id}");
             }
             // (Worn as a piece: on another body, its one texture.)
-            texture_for(m.get("body").unwrap(), &Appearance { model: "body".into(), ..Default::default() }, Some(&m.get("plain").unwrap().def)).expect("worn");
+            texture_for(m.get("body").unwrap(), &Appearance { model: "body".into(), ..Default::default() }, Some(&m.get("plain").unwrap().def), 1.0).expect("worn");
             assert!(held.upgrade().is_none(), "no one holds the shared picture any more");
 
             // Let go of and needed again: read again, its picture with it, and drawn again.
@@ -4585,7 +5054,7 @@ mod tests {
         core.texture = Some(std::sync::Arc::new(Image { bytes: vec![100, 100, 100, 255, 10, 200, 30, 255], width: 2, height: 1 }));
         core.masks = vec![FeatureMask { name: "skin".into(), mask: vec![255, 0].into(), mean: [100.0, 100.0, 100.0] }];
         let l = Loaded::of(std::sync::Arc::new(core));
-        let job = texture_job(&l, &Appearance::default(), None).expect("a job for the masked feature's colour");
+        let job = texture_job(&l, &Appearance::default(), None, 1.0).expect("a job for the masked feature's colour");
         let made = job.make();
         assert_eq!(made.image.unwrap().bytes, vec![200, 100, 50, 255, 10, 200, 30, 255]);
     }
@@ -4731,7 +5200,7 @@ mod tests {
     /// one asked for this frame.
     #[test]
     fn pictures_go_oldest_first_past_their_memory() {
-        let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32 };
+        let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32, detail: 0 };
         // A picture of 1024 x 1024 takes 4 MB.
         let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], grips: [Vec2::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
         let mut c = Cache::default();
@@ -4822,5 +5291,203 @@ mod tests {
         assert_eq!(sheathed(&db, &gear("sword"), "idle"), Some("sword"));
         assert_eq!(sheathed(&db, &gear("sword"), "attack_1h"), None, "attacking: in the hand");
         assert_eq!(sheathed(&db, &gear("spear"), "idle"), None);
+    }
+
+    /// A `.glb` of a square one unit across standing up, mapped over its whole texture (a still
+    /// model whose texels per unit are its picture's side).
+    fn quad_glb() -> Vec<u8> {
+        let (mut bin, mut normals, mut uvs) = (Vec::new(), Vec::new(), Vec::new());
+        for (x, y) in [(-0.5f32, 0.0f32), (0.5, 0.0), (0.5, 1.0), (-0.5, 1.0)] {
+            bin.extend([x, y, 0.0].iter().flat_map(|f| f.to_le_bytes()));
+            normals.extend([0.0f32, 0.0, 1.0].iter().flat_map(|f| f.to_le_bytes()));
+            uvs.extend([x + 0.5, 1.0 - y].iter().flat_map(|f| f.to_le_bytes()));
+        }
+        let indices: Vec<u8> = [0u16, 1, 2, 0, 2, 3].iter().flat_map(|i| i.to_le_bytes()).collect();
+        let (np, nn, nu, ni) = (bin.len(), normals.len(), uvs.len(), indices.len());
+        bin.extend(normals);
+        bin.extend(uvs);
+        bin.extend(indices);
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let mut json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},"indices":3,"material":0}}]}}],"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],"textures":[{{"source":0}}],"images":[{{"uri":"none.png"}}],"buffers":[{{"byteLength":{}}}],"bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{np}}},{{"buffer":0,"byteOffset":{np},"byteLength":{nn}}},{{"buffer":0,"byteOffset":{},"byteLength":{nu}}},{{"buffer":0,"byteOffset":{},"byteLength":{ni}}}],"accessors":[{{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[-0.5,0,0],"max":[0.5,1,0]}},{{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"}},{{"bufferView":2,"componentType":5126,"count":4,"type":"VEC2"}},{{"bufferView":3,"componentType":5123,"count":6,"type":"SCALAR"}}]}}"#,
+            bin.len(),
+            np + nn,
+            np + nn + nu
+        )
+        .into_bytes();
+        while json.len() % 4 != 0 {
+            json.push(b' ');
+        }
+        let mut glb = b"glTF".to_vec();
+        glb.extend(2u32.to_le_bytes());
+        glb.extend(((12 + 8 + json.len() + 8 + bin.len()) as u32).to_le_bytes());
+        glb.extend((json.len() as u32).to_le_bytes());
+        glb.extend(b"JSON");
+        glb.extend(json);
+        glb.extend((bin.len() as u32).to_le_bytes());
+        glb.extend(b"BIN\0");
+        glb.extend(bin);
+        glb
+    }
+
+    /// A finer texture detail reaches a texture whose picture was let go of: the model reads it
+    /// again from its file beside the frame (its loader's work), the coarse texture drawn meanwhile;
+    /// then the texture is the whole picture's first level (read back from the card), the coarse one
+    /// is gone, and a coarser detail again makes the whole picture's level once more. Skipped
+    /// without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
+    #[test]
+    fn a_finer_detail_reads_a_picture_let_go_of_again() {
+        use super::super::detail::Plan;
+        use crate::settings::TextureDetail;
+        let done = std::thread::spawn(|| {
+            if let Err(e) = gfx::init_headless(64, 64) {
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return;
+            }
+            let glb = quad_glb();
+            // (A picture of its own, with detail in every level.)
+            let side = 512u32;
+            let mut px = Vec::with_capacity((side * side * 4) as usize);
+            for k in 0..side * side {
+                let h = k.wrapping_mul(2654435761);
+                px.extend_from_slice(&[(h >> 24) as u8, (h >> 16) as u8, 59, 255]);
+            }
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, side, side);
+                e.set_color(png::ColorType::Rgba);
+                e.set_depth(png::BitDepth::Eight);
+                e.write_header().unwrap().write_image_data(&px).unwrap();
+            }
+            let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let counted = reads.clone();
+            let mut db = Database::default();
+            db.models.push(ModelDef { texture: "t/detail.png".into(), ..ModelDef::new("plain", "models/plain.glb") });
+            db.reindex();
+            let read: Reader = std::sync::Arc::new(move |p: &str| {
+                if p == "t/detail.png" {
+                    counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    return Ok(png.clone());
+                }
+                Ok(glb.clone())
+            });
+            let all = [Need::Model("plain".into())];
+            let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &all);
+            let mut whole = Image { bytes: px.clone(), width: side as u16, height: side as u16 };
+            whole.bleed(4);
+            let levels = Levels::of(&whole, None, 0);
+            let settle = |m: &Models, plan: Plan| {
+                for _ in 0..2000 {
+                    m.follow_plan(plan);
+                    if applied() == plan && !m.remaking() {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                panic!("never took {plan:?}");
+            };
+            // Coarse: the texture leaves out the top levels, its picture goes.
+            let coarse = Plan::of(TextureDetail::Quarter, 1.0);
+            settle(&m, coarse);
+            let l = m.get("plain").unwrap();
+            let skip = l.skip_at(coarse, 1.0);
+            assert!(l.texels > 0.0 && skip >= 1, "the fixture leaves something out: texels {} skip {skip}", l.texels);
+            let t = m.still_texture("plain").expect("its texture");
+            assert_eq!((t.width() as u32, t.get_texture_data().bytes), (side >> skip, levels.colour[skip as usize - 1].bytes.clone()));
+            assert!(m.texture_image("plain").is_none(), "its picture was let go of");
+            let read_before = reads.load(std::sync::atomic::Ordering::Relaxed);
+            // Finer: read again beside the frame, the coarse texture drawn until then.
+            m.follow_plan(Plan::FULL);
+            if m.remaking() {
+                assert_eq!(texture_for(l, &Appearance { model: "plain".into(), ..Default::default() }, None, 1.0), Some(t.clone()), "meanwhile the coarse one");
+            }
+            settle(&m, Plan::FULL);
+            assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), read_before + 1, "read again once");
+            let fine = m.still_texture_now("plain").expect("the finer texture");
+            assert_eq!((fine.width() as u32, fine.levels()), (side, levels.colour.len() as u32 + 1));
+            assert!(fine.get_texture_data().bytes == whole.bytes, "the whole picture's first level");
+            assert_eq!(l.textures.borrow().len(), 1, "the coarse texture went");
+            assert!(m.texture_image("plain").is_none(), "and its picture again");
+            // Coarse again: the whole picture's level once more, the fine one gone.
+            settle(&m, coarse);
+            let again = m.still_texture_now("plain").expect("the coarse texture");
+            assert_eq!(again.get_texture_data().bytes, levels.colour[skip as usize - 1].bytes);
+            assert_eq!(l.textures.borrow().len(), 1);
+        });
+        done.join().unwrap();
+    }
+
+    /// A texture made with top levels left out is the whole one's levels below them: its first
+    /// level the picture halved as often (the same box filter as the whole texture's levels), the
+    /// glow alike, as many levels after it as the whole one has there.
+    #[test]
+    fn a_texture_with_less_detail_is_the_whole_ones_levels() {
+        let mut img = Image::gen_image_color(256, 128, Color::new(0.0, 0.0, 0.0, 1.0));
+        for (k, px) in img.bytes.chunks_mut(4).enumerate() {
+            let k = (k as u32).wrapping_mul(2654435761);
+            px.copy_from_slice(&[(k >> 24) as u8, (k >> 16) as u8, (k >> 8) as u8, 255]);
+        }
+        let glow = img.half();
+        let whole = Levels::of(&img, Some(&glow), 0);
+        assert!(whole.first.is_none() && whole.colour.len() == 5);
+        for skip in 1..=3usize {
+            let less = Levels::of(&img, Some(&glow), skip as u32);
+            let (first, g) = less.first.as_ref().expect("its own first level");
+            assert_eq!(first.bytes, whole.colour[skip - 1].bytes, "{skip}: its first level");
+            assert_eq!(g.as_ref().unwrap().bytes, whole.glow[skip - 1].bytes, "{skip}: the glow's");
+            assert!(less.colour.iter().zip(&whole.colour[skip..]).all(|(a, b)| a.bytes == b.bytes) && less.colour.len() == 5 - skip);
+            assert!(less.bytes() < whole.bytes() + img.bytes.len());
+        }
+        // Never all of them: the last level stays.
+        assert_eq!(Levels::of(&img, None, 9).colour.len(), 0);
+    }
+
+    /// A texture in a look's colours with top levels left out is recoloured first and reduced after:
+    /// its levels are those of the whole recoloured picture (not the art's colours reduced and then
+    /// recoloured, which would miss the shades the box filter blends).
+    #[test]
+    fn a_recoloured_texture_with_less_detail_is_the_recoloured_ones_levels() {
+        let hair = [[120u8, 60, 20], [90, 40, 10]];
+        let mut img = Image::gen_image_color(256, 256, Color::new(0.0, 0.0, 0.0, 1.0));
+        for (k, px) in img.bytes.chunks_mut(4).enumerate() {
+            let c = if (k / 7) % 3 == 0 { hair[k % 2] } else { [(k % 251) as u8, (k / 256 % 253) as u8, 77] };
+            px.copy_from_slice(&[c[0], c[1], c[2], 255]);
+        }
+        let red = [200u8, 10, 10];
+        let mut recoloured = img.clone();
+        crate::render::recolor::recolor(&mut recoloured.bytes, &[(&hair[..], red)]);
+        assert!(recoloured.bytes != img.bytes);
+        recoloured.bleed(4);
+        let whole = Levels::of(&recoloured, None, 0);
+        for skip in 1..=2u32 {
+            let job = TextureJob { target: TextureTarget::Model("m".into(), 0), image: Some(img.clone()), glow: None, features: vec![(hair.to_vec(), red)], tints: Vec::new(), skip, recipe: None };
+            let made = job.make();
+            let levels = made.levels.expect("its levels");
+            let (first, _) = levels.first.as_ref().expect("its own first level");
+            assert_eq!(first.bytes, whole.colour[skip as usize - 1].bytes, "{skip}: the recoloured picture halved");
+            assert!(levels.colour.iter().zip(&whole.colour[skip as usize..]).all(|(a, b)| a.bytes == b.bytes));
+        }
+    }
+
+    /// A model's texels per model unit, from its mesh: a square of 2 x 2 units mapped over a whole
+    /// 64 px texture shows 32 texels a unit; triangles mapped to a point (a palette's colour) are
+    /// left out; a quarter of the surface magnified (the lower tenth by area) decides.
+    #[test]
+    fn a_models_texel_density_is_measured_from_its_mesh() {
+        let v = |x: f32, y: f32, u: f32, w: f32| crate::model::SkinVertex { pos: Vec3::new(x, y, 0.0), normal: Vec3::Z, uv: vec2(u, w), joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: [255; 4] };
+        let square = vec![v(0.0, 0.0, 0.0, 0.0), v(2.0, 0.0, 1.0, 0.0), v(2.0, 2.0, 1.0, 1.0), v(0.0, 2.0, 0.0, 1.0)];
+        let m = Model::still(square.clone(), vec![0, 1, 2, 0, 2, 3], None);
+        assert!((texel_density(&m, 64.0, 64.0) - 32.0).abs() < 1e-3);
+        // A palette strip's point: nothing to measure.
+        let point = vec![v(0.0, 0.0, 0.5, 0.5), v(2.0, 0.0, 0.5, 0.5), v(2.0, 2.0, 0.5, 0.5)];
+        assert_eq!(texel_density(&Model::still(point, vec![0, 1, 2], None), 64.0, 64.0), 0.0);
+        // Beside it a square as large showing only a quarter of the texture across (8 texels a unit).
+        let mut both = square;
+        both.extend([v(4.0, 0.0, 0.0, 0.0), v(6.0, 0.0, 0.25, 0.0), v(6.0, 2.0, 0.25, 0.25), v(4.0, 2.0, 0.0, 0.25)]);
+        let m = Model::still(both, vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], None);
+        assert!((texel_density(&m, 64.0, 64.0) - 8.0).abs() < 1e-3);
     }
 }

@@ -27,6 +27,9 @@ pub struct Settings {
     /// device suits, as [`Settings::shadows`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reflections: Option<bool>,
+    /// How much of the textures' detail goes to the graphics card (`render::detail`): as the view
+    /// shows it, all of it, or less to save memory.
+    pub texture_detail: TextureDetail,
     pub show_fps: bool,
     /// Volumes 0..1.
     pub master_volume: f32,
@@ -73,7 +76,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, reflections: None, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
+        Settings { fullscreen: false, view_size: ViewSize::Normal, interface_size: 0.0, shadows: None, smoothing: None, reflections: None, texture_detail: TextureDetail::Automatic, show_fps: false, master_volume: 1.0, music_volume: 0.8, effects_volume: 1.0, ambience_volume: 0.7, text_speed: 1.0, screen_effects: true, damage_numbers: true, quest_markers: true, keys: Default::default(), plugin_keys: Default::default(), language: None, text_size: 0, captions: false, high_contrast: false, hold_repeat: false, auto_reactions: false }
     }
 }
 
@@ -110,6 +113,60 @@ impl ViewSize {
         }
     }
 }
+/// How much of the textures' detail goes to the graphics card ([`Settings::texture_detail`],
+/// `render::detail`): the mipmap levels finer than the view shows are left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum TextureDetail {
+    /// As much as the window and the view size show: never less than a texel to a screen pixel.
+    #[default]
+    Automatic,
+    /// Every level of every texture (as before 0.42).
+    Full,
+    /// At least one level less where the texture has the detail to spare (half the width).
+    Half,
+    /// At least two levels less where it has (a quarter of the width).
+    Quarter,
+}
+
+impl TextureDetail {
+    pub const ALL: [TextureDetail; 4] = [TextureDetail::Automatic, TextureDetail::Full, TextureDetail::Half, TextureDetail::Quarter];
+
+    /// Its name in the Options menu (English; `Full` is a beard's name too: translated by its own key).
+    pub fn name(self) -> &'static str {
+        match self {
+            TextureDetail::Automatic => "Automatic",
+            TextureDetail::Full => "Full",
+            TextureDetail::Half => "Half",
+            TextureDetail::Quarter => "Quarter",
+        }
+    }
+
+    /// Its word in `status` and `RUSTPG_TEXTURE_DETAIL`.
+    pub fn word(self) -> &'static str {
+        match self {
+            TextureDetail::Automatic => "auto",
+            TextureDetail::Full => "full",
+            TextureDetail::Half => "half",
+            TextureDetail::Quarter => "quarter",
+        }
+    }
+
+    /// The option of a [`TextureDetail::word`] (or its name).
+    pub fn parse(s: &str) -> Option<TextureDetail> {
+        let s = s.trim();
+        TextureDetail::ALL.into_iter().find(|d| d.word().eq_ignore_ascii_case(s) || d.name().eq_ignore_ascii_case(s))
+    }
+
+    /// The top levels skipped at least wherever the texture allows (Half 1, Quarter 2).
+    pub fn floor(self) -> u32 {
+        match self {
+            TextureDetail::Automatic | TextureDetail::Full => 0,
+            TextureDetail::Half => 1,
+            TextureDetail::Quarter => 2,
+        }
+    }
+}
+
 /// The interface sizes offered (Options › Graphics): 0 = by the window's size, then scales.
 pub const INTERFACE_SIZES: [f32; 10] = [0.0, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0];
 
@@ -279,10 +336,14 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("rustpg_settings_{}", std::process::id()));
         std::env::set_var("RUSTPG_SETTINGS_DIR", &dir);
         assert_eq!(Settings::load("My Game"), Settings::default());
-        let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, ..Default::default() };
+        let s = Settings { fullscreen: true, view_size: ViewSize::Wider, music_volume: 0.3, texture_detail: TextureDetail::Half, ..Default::default() };
         let path = s.save("My Game").unwrap();
         assert!(path.ends_with("my-game/settings.ron"));
         assert_eq!(Settings::load("My Game"), s);
+        assert!(std::fs::read_to_string(&path).unwrap().contains("texture_detail: Half"));
+        // Files from before the option: Automatic.
+        assert_eq!(Settings::default().texture_detail, TextureDetail::Automatic);
+        assert_eq!(TextureDetail::ALL.map(|d| TextureDetail::parse(d.word())), TextureDetail::ALL.map(Some));
         // Partial / older files fill in defaults.
         std::fs::write(&path, "(view_size: Closer)").unwrap();
         assert_eq!(Settings::load("My Game"), Settings { view_size: ViewSize::Closer, ..Default::default() });

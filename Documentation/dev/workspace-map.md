@@ -273,6 +273,11 @@ crates/engine/src/      library: everything shared by game and editor
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined
                         as one), place_labels (greedy, leader lines, dropped when crowded), minimap_view (a
                         small map fitted); runtime/parchment.rs draws them
+  render/detail.rs      texture detail follows the view (0.42): Plan (the player's TextureDetail and the view's scale
+                        in steps; ground / standing = the top mipmap levels a ground picture or a model's texture
+                        leaves out), plan / set, next / follow / settle (finer at once, coarser after two seconds or
+                        at a map change), option (Full in the editor and tests); used by render/ground.rs build_atlas
+                        and render/model.rs Loaded::detail_skip; runtime/menu.rs follow_detail sets it each frame
   render/sketch.rs      the bestiary's ink sketches: make (a pose rendered whole and larger by render/model.rs
                         Models::still: colours, normals, depth; sketch_yaw: animals from the side), ink (the CPU
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit

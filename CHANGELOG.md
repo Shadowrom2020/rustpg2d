@@ -11,6 +11,19 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Texture detail follows the view (Options › Graphics › *Texture detail*):** *Automatic* (the default) sends the
+  ground's pictures and the 3D models' textures to the graphics card from the mipmap level the window and the *View
+  size* can show, never with fewer than one texel to a screen pixel, so the world looks as at *Full*; *Full* keeps
+  everything, *Half* and *Quarter* leave out at least one or two levels for cards with little memory. A larger window,
+  *Closer* or photo mode's zoom take finer textures at once, a smaller view coarser ones two seconds later or at the
+  next map change. What another detail needs is made on threads beside the frame while what was there is drawn: the
+  ground's atlas (not at all when it would leave out the same levels), and every model's texture on the card (a model
+  that let go of its picture reads it again from its file), sent to the card three a frame; then the textures made for
+  the detail before go. The dialog's portrait, the creator's and the character window's figure are drawn at full detail while they show. The
+  editor, its Play tab and the tests always draw at full detail. Saved with the other settings (`texture_detail`);
+  `status` says it as `texture_detail=`, `RUSTPG_TEXTURE_DETAIL` sets it for a run, `RUSTPG_PERF` says each change
+  (`[perf] detail plan=…`, `detail step=textures|ground_atlas`) and the plan with every `held_more` line (`detail=`);
+  autoplay's `detail auto|full|half|quarter` sets it for a run. Its texts are in all nine languages.
 - **A house's windows follow its lamps inside:** at night a building's windows stay dark outside once the hero has
   left every lamp, candle and hearth inside it out (the map its door leads to), and glow again when a light there is lit;
   a house never entered glows by the hour as before, and *Windows lit at night* off still keeps one dark. Kept in the
@@ -1408,6 +1421,18 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   empty), so entering the village played it, as on a new game.
 
 #### Memory, and CI's tests
+- **Textures only as fine as the view shows them (*Texture detail*, above):** every texture on the card in the
+  example (`held_more`'s `textures_gpu_mb`, debug build, the village / forest / harbour) at 1280 x 720: 630 / 752 /
+  983 MB instead of 969 / 1,221 / 1,531; at 1920 x 1080: 662 / 810 / 1,049 instead of 974 / 1,239 / 1,550; at
+  2560 x 1440: 794 / 1,042 / 1,253 instead of 980 / 1,266 / 1,579; *Closer* at 1920 x 1080: 758 / 983 / 1,133
+  instead of 952 / 1,213 / 1,470. The models' textures in the village: 192 MB instead of 436 at 720p, 219 at 1080p,
+  250 at 1440p (in the forest 247 instead of 418 at 720p); the ground's atlas 32 MB instead of 128 up to 1080p (the
+  same from 1440p on, where the view shows it whole), and made in 5.5 ms instead of 21.8. A change of plan (the
+  option, photo mode's zoom) remakes the models' textures beside the frame (about 0.4 to 0.7 s for 50 textures, 19 of
+  them read again from their files) and puts three a frame on the card; textures of a plan left behind go (the forest
+  after photo mode's zoom: 679 textures, as without it). The painted sheets (393 MB) are not reduced yet. The pictures
+  are the same as at *Full* (nine scenes at three sizes and at *Closer*): at most 11 of 255 levels apart in any channel; a game switched
+  from *Automatic* to *Full* draws the same picture as one started on *Full*.
 - **A texture file shared by many models is held once:** the figure kit's pieces name a few shared texture files
   (`ModelDef.texture`: 990 of the example's 1,635 models name 75 pictures), and each model decoded and kept its own
   copy. A file with the same bytes is now decoded once in a process and held by every model that names it

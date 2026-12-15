@@ -287,9 +287,12 @@ impl Game {
     /// Draws a character's front idle frame scaled into `dest` (the creator, windows), with what
     /// it holds.
     pub(super) fn draw_character_in(&self, a: &Appearance, gear: &Gear, dest: Rect) {
+        // (A close view: its textures at full detail, `render::detail`.)
+        self.assets.models.set_close(true);
         if let Some(cell) = self.model_cell(a, gear, (Facing::Down, Anim::Idle(0))) {
             self.assets.models.draw_in(&cell, dest, WHITE);
         }
+        self.assets.models.set_close(false);
     }
 
     /// What the player holds (fishing: the rod instead of the weapon; carrying a prop).

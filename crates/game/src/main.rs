@@ -235,6 +235,9 @@ async fn game_main() {
             if let Some(h) = a.advance.take() {
                 game.advance_time(h);
             }
+            if let Some(o) = a.detail.take() {
+                game.settings.texture_detail = o;
+            }
             for line in std::mem::take(&mut a.console) {
                 game.console_command(&line);
             }
@@ -319,6 +322,8 @@ struct Autoplay {
     hour: Option<f32>,
     /// `settime +H`: hours to move the clock on.
     advance: Option<f32>,
+    /// `detail …`: the texture detail to take, applied by the main loop.
+    detail: Option<rustpg_engine::settings::TextureDetail>,
     skill_cmds: Vec<(String, String)>,
     /// `console LINE`: applied by the main loop.
     console: Vec<String>,
@@ -370,7 +375,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -680,6 +685,11 @@ impl Autoplay {
                     "off" => Some(false),
                     _ => None,
                 }),
+                // detail auto|full|half|quarter: the player's texture detail (Options › Graphics, not saved)
+                "detail" => match rustpg_engine::settings::TextureDetail::parse(arg(1)) {
+                    Some(o) => self.detail = Some(o),
+                    None => eprintln!("[autoplay] detail auto|full|half|quarter, not {}", arg(1)),
+                },
                 // settime H: jump to a time of day (hours)
                 // settime H: the hour · settime +H: H hours later (days pass, props regrow)
                 "settime" => match arg(1).strip_prefix('+') {

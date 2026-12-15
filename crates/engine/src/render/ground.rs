@@ -473,6 +473,12 @@ pub struct GroundRenderer {
     noise: Option<Texture2D>,
     /// What the atlas was built from: the map's material list, their definitions, the assets.
     built: Option<AtlasKey>,
+    /// The atlas being made on a thread for another texture detail ([`super::detail`]: the window,
+    /// the view or the option changed), the one before drawn until it is ready.
+    remaking: Option<(AtlasKey, std::thread::JoinHandle<AtlasMade>)>,
+    /// What the drawn atlas's pictures were reduced by ([`Measure`]): another plan that leaves out
+    /// the same levels takes it as it is.
+    measures: Vec<Measure>,
     atlas: Option<(Texture2D, Texture2D, Vec2)>,
     /// Atlases on the card besides the one drawn with: made ahead for a map about to be entered
     /// ([`GroundRenderer::adopt`]), or the one of the map left (the way back).
@@ -730,15 +736,34 @@ impl GroundRenderer {
             return;
         }
         if !self.ready.iter().any(|r| r.key == key) {
-            let _t = crate::perf::span("ground_atlas");
-            let made = build_atlas(&map.materials, &AtlasInputs::of(assets, db));
-            self.adopt(made);
+            // Only the detail changed: made beside the frame, the atlas before drawn meanwhile (its
+            // table holds its own densities, so the ground is only a little softer or finer for a
+            // few frames; a build here took 200 ms of a debug build's frame at each step of photo
+            // mode's zoom).
+            let only_detail = self.atlas.is_some() && self.built.as_ref().is_some_and(|b| (&b.0, &b.1, b.2) == (&key.0, &key.1, key.2));
+            // (A plan that leaves out the same levels of every picture: the same atlas.)
+            if only_detail && self.built.as_ref().is_some_and(|b| skips(&self.measures, b.3) == skips(&self.measures, key.3)) {
+                if let Some(b) = self.built.as_mut() {
+                    b.3 = key.3;
+                }
+                return;
+            }
+            let made = if only_detail { self.remade(map, db, assets, &key) } else { None };
+            match made {
+                Some(made) => self.adopt(made),
+                None if only_detail => return,
+                None => {
+                    let _t = crate::perf::span("ground_atlas");
+                    let made = build_atlas(&map.materials, &AtlasInputs::of(assets, db));
+                    self.adopt(made);
+                }
+            }
         }
         let Some(i) = self.ready.iter().position(|r| r.key == key) else { return };
         let r = self.ready.remove(i);
         // (The atlas left kept for a while: the way back is often the next change.)
         if let (Some((atlas, info, px)), Some(built), Some(kinds)) = (self.atlas.take(), self.built.take(), self.kinds.take()) {
-            self.ready.insert(0, Ready { key: built, atlas, info, px, kinds, shores: self.shores.clone(), overs: self.overs.clone() });
+            self.ready.insert(0, Ready { key: built, atlas, info, px, kinds, shores: self.shores.clone(), overs: self.overs.clone(), measures: std::mem::take(&mut self.measures) });
         }
         self.ready.truncate(KEEP_ATLASES);
         self.kinds = Some(r.kinds);
@@ -750,7 +775,43 @@ impl GroundRenderer {
         self.shores = r.shores;
         self.overs = r.overs;
         self.atlas = Some((r.atlas, r.info, r.px));
+        self.measures = r.measures;
         self.built = Some(key);
+    }
+
+    /// The atlas of `key` made on a thread when it is ready; starts making it (and lets go of one
+    /// being made for another key) when it isn't being made. None meanwhile.
+    /// (A scripted run on a fixed clock, `RUSTPG_FIXED_STEP`, makes it here: its frames don't
+    /// follow the real clock, so a thread's would arrive in another frame each run.)
+    fn remade(&mut self, map: &Map, db: &Database, assets: &super::Assets, key: &AtlasKey) -> Option<AtlasMade> {
+        if super::detail::fixed_clock() {
+            let _t = crate::perf::span("ground_atlas");
+            return Some(build_atlas(&map.materials, &AtlasInputs::of(assets, db)));
+        }
+        if self.remaking.as_ref().is_none_or(|(k, _)| k != key) {
+            let (materials, inputs) = (map.materials.clone(), AtlasInputs::of(assets, db));
+            // (One being made for a plan no longer wanted runs out on its own and is dropped.)
+            self.remaking = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || {
+                let watch = crate::perf::Watch::start();
+                let made = build_atlas(&materials, &inputs);
+                crate::perf::step("detail", "ground_atlas", watch.total(), &format!("plan={}", inputs.plan.said()));
+                made
+            }).ok().map(|h| (key.clone(), h));
+            if self.remaking.is_none() {
+                let _t = crate::perf::span("ground_atlas");
+                return Some(build_atlas(&map.materials, &AtlasInputs::of(assets, db)));
+            }
+            return None;
+        }
+        if !self.remaking.as_ref().is_some_and(|(_, h)| h.is_finished()) {
+            return None;
+        }
+        let (_, h) = self.remaking.take()?;
+        let _t = crate::perf::span("ground_atlas_adopt");
+        match h.join() {
+            Ok(made) => Some(made),
+            Err(_) => Some(build_atlas(&map.materials, &AtlasInputs::of(assets, db))),
+        }
     }
 
     /// Sends an atlas made ahead ([`build_atlas`], on any thread) to the graphics card, for the
@@ -763,7 +824,7 @@ impl GroundRenderer {
         atlas.set_filter(FilterMode::Nearest);
         let info = Texture2D::from_rgba8(INFO_W as u16, INFO_ROWS as u16, &made.info);
         info.set_filter(FilterMode::Nearest);
-        self.ready.push(Ready { key: made.key, atlas, info, px: made.px, kinds: std::rc::Rc::new(made.kinds), shores: made.shores, overs: made.overs });
+        self.ready.push(Ready { key: made.key, atlas, info, px: made.px, kinds: std::rc::Rc::new(made.kinds), shores: made.shores, overs: made.overs, measures: made.measures });
         // (The newest kept: what a change made ahead is about to draw.)
         while self.ready.len() > KEEP_ATLASES {
             self.ready.remove(0);
@@ -1137,10 +1198,12 @@ impl GroundRenderer {
 
 
 /// What an atlas was made of: a map's material list, their definitions, the assets' generation.
-pub type AtlasKey = (Vec<String>, Vec<Option<MaterialDef>>, u64);
+/// What an atlas was made of: the map's materials, their definitions, the assets' generation and
+/// the texture detail it was made with ([`super::detail::plan`]: another plan makes it again).
+pub type AtlasKey = (Vec<String>, Vec<Option<MaterialDef>>, u64, super::detail::Plan);
 
 fn atlas_key(materials: &[String], db: &Database, generation: u64) -> AtlasKey {
-    (materials.to_vec(), materials.iter().map(|id| db.material(id).cloned()).collect(), generation)
+    (materials.to_vec(), materials.iter().map(|id| db.material(id).cloned()).collect(), generation, super::detail::plan())
 }
 
 /// How many atlases are kept on the card besides the one drawn with.
@@ -1149,6 +1212,7 @@ const KEEP_ATLASES: usize = 1;
 /// An atlas on the card, not drawn with now ([`GroundRenderer::adopt`]).
 struct Ready {
     key: AtlasKey,
+    measures: Vec<Measure>,
     atlas: Texture2D,
     info: Texture2D,
     px: Vec2,
@@ -1160,7 +1224,8 @@ struct Ready {
 /// What an atlas is made from, for any thread: the materials' pictures and their second
 /// textures and detail pictures (shared, not copied) or the files to read those the game let go
 /// of from, every material's definition, the largest texture side the device takes, the assets'
-/// generation.
+/// generation, the texture detail ([`super::detail::Plan::ground`]: the top levels the view never
+/// shows are left out).
 #[derive(Clone)]
 pub struct AtlasInputs {
     pub images: HashMap<String, std::sync::Arc<Image>>,
@@ -1169,6 +1234,7 @@ pub struct AtlasInputs {
     pub defs: Vec<MaterialDef>,
     pub limit: u32,
     pub generation: u64,
+    pub plan: super::detail::Plan,
 }
 
 /// The files of the ground's pictures the game let go of once the first map's atlas was begun
@@ -1187,7 +1253,7 @@ impl AtlasInputs {
     /// Those of `assets` and `db` (the main thread: the device is asked its largest texture).
     pub fn of(assets: &super::Assets, db: &Database) -> AtlasInputs {
         let limit = if gfx::ready() { gfx::device().0.limits().max_texture_dimension_2d.clamp(2048, 8192) } else { 8192 };
-        AtlasInputs { images: assets.materials.clone(), extras: assets.ground_pictures.clone(), files: assets.ground_files.clone(), defs: db.materials.clone(), limit, generation: assets.generation }
+        AtlasInputs { images: assets.materials.clone(), extras: assets.ground_pictures.clone(), files: assets.ground_files.clone(), defs: db.materials.clone(), limit, generation: assets.generation, plan: super::detail::plan() }
     }
 }
 
@@ -1211,6 +1277,8 @@ fn read_again(want: &[&String], held: &HashMap<String, std::sync::Arc<Image>>, f
 /// what the water field is made from, the shores and decks the cell textures are made with.
 pub struct AtlasMade {
     key: AtlasKey,
+    /// Each picture's measure, as it was reduced by the plan.
+    measures: Vec<Measure>,
     atlas: Image,
     mips: Vec<Image>,
     info: Vec<u8>,
@@ -1261,6 +1329,9 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
         })
         .collect();
     let mut owner: Vec<(usize, u32)> = Vec::new();
+    let frame_of = |img: &Image, frames: u32| (img.width as u32 / frames.max(1), img.height as u32);
+    // (The main pictures' frames as they are: a second texture's density is measured against its owner's.)
+    let main_frames: Vec<(u32, u32)> = pictures.iter().map(|(img, frames)| frame_of(img, *frames)).collect();
     for (k, def) in materials.iter().enumerate() {
         for (row, file) in [(5, &def.second_texture), (6, &def.detail)] {
             if let Some(img) = inputs.extras.get(file).or_else(|| extras.get(file)).filter(|i| !file.is_empty() && i.width >= 8 && i.height >= 8) {
@@ -1269,11 +1340,33 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             }
         }
     }
+    // The texture detail: each picture without the top levels the ground's shader never picks at
+    // the view's scale now ([`super::detail::Plan::ground`], by its texels per world pixel, as the
+    // shader measures them: a second texture's by its patches' size, a detail picture's by the
+    // tiles it covers); level j of the atlas is then level j + k of the whole one.
+    let mut halved = vec![0u32; pictures.len()];
+    let mut measures = Vec::with_capacity(pictures.len());
+    for (i, (img, frames)) in pictures.iter_mut().enumerate() {
+        let (fw, fh) = frame_of(img, *frames);
+        let density = match i.checked_sub(materials.len()).map(|j| owner[j]) {
+            None => materials[i].texels,
+            Some((k, 5)) => {
+                let (ow, oh) = main_frames[k];
+                materials[k].texels * (fw as f32 / ow.max(1) as f32).max(fh as f32 / oh.max(1) as f32)
+            }
+            Some((k, _)) => fw as f32 / (materials[k].detail_size.clamp(1.0, 255.0).round() * 32.0),
+        };
+        let measure = Measure { density, w: fw, h: fh };
+        let k = measure.skip(inputs.plan);
+        measures.push(measure);
+        for _ in 0..k {
+            *img = std::borrow::Cow::Owned(img.half());
+        }
+        halved[i] = k;
+    }
     // The slots, packed; textures halved (and their density with them) until they fit the
     // device's largest texture.
     let limit = inputs.limit;
-    let mut halved = vec![0u32; pictures.len()];
-    let frame_of = |img: &Image, frames: u32| (img.width as u32 / frames.max(1), img.height as u32);
     let (mut slots, (aw, ah)) = loop {
         let mut slots: Vec<Slot> = pictures.iter().map(|(img, frames)| {
             let (fw, fh) = frame_of(img, *frames);
@@ -1370,8 +1463,39 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
         overs[k + 1] = def.lies_over;
     }
     let mips = atlas.mip_chain(LEVELS).split_off(1);
-    let key = (map_materials.to_vec(), defs, inputs.generation);
-    AtlasMade { key, atlas, mips, info, px: vec2(aw as f32, ah as f32), kinds, shores, overs }
+    let key = (map_materials.to_vec(), defs, inputs.generation, inputs.plan);
+    AtlasMade { key, measures, atlas, mips, info, px: vec2(aw as f32, ah as f32), kinds, shores, overs }
+}
+
+/// The top levels a picture whose frames are `w` x `h` pixels leaves out of the `k` the texture
+/// detail allows: only large pictures (at least 512 px on their shorter side), and only while their
+/// frames stay multiples of 8 px (the atlas's mipmaps halve them three times more) and at least
+/// 128 px.
+/// A picture of the atlas as the texture detail sees it: its texels per world pixel and its frame's size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Measure {
+    density: f32,
+    w: u32,
+    h: u32,
+}
+
+impl Measure {
+    /// The top levels `plan` leaves out of it.
+    fn skip(&self, plan: super::detail::Plan) -> u32 {
+        fit_skip(plan.ground(self.density), self.w, self.h)
+    }
+}
+
+/// The top levels `plan` leaves out of each picture measured.
+fn skips(measures: &[Measure], plan: super::detail::Plan) -> Vec<u32> {
+    measures.iter().map(|m| m.skip(plan)).collect()
+}
+
+fn fit_skip(k: u32, w: u32, h: u32) -> u32 {
+    if w.min(h) < 512 {
+        return 0;
+    }
+    (0..=k).rev().find(|&j| w.is_multiple_of(8 << j) && h.is_multiple_of(8 << j) && (w.min(h) >> j) >= 128).unwrap_or(0)
 }
 
 /// The edit counters of chunk (`cx`, `cy`) and its neighbours, as its cell texture was made with.
@@ -1526,8 +1650,8 @@ mod tests {
         let stand_in: HashMap<String, std::sync::Arc<Image>> = [("gone".to_string(), std::sync::Arc::new(super::super::placeholder(64, 64)))].into();
         let mut images = held(&files.materials);
         images.extend(stand_in.clone());
-        let eager = AtlasInputs { images, extras: held(&files.extras), files: Default::default(), defs: defs.clone(), limit: 8192, generation: 1 };
-        let read = AtlasInputs { images: stand_in, extras: HashMap::new(), files: std::sync::Arc::new(files), defs, limit: 8192, generation: 1 };
+        let eager = AtlasInputs { images, extras: held(&files.extras), files: Default::default(), defs: defs.clone(), limit: 8192, generation: 1, plan: super::super::detail::Plan::FULL };
+        let read = AtlasInputs { images: stand_in, extras: HashMap::new(), files: std::sync::Arc::new(files), defs, limit: 8192, generation: 1, plan: super::super::detail::Plan::FULL };
         let map = ["sand", "grass", "gone"].map(String::from);
         let (a, b) = (build_atlas(&map, &eager), build_atlas(&map, &read));
         assert!(a.atlas.bytes == b.atlas.bytes && (a.atlas.width, a.atlas.height) == (b.atlas.width, b.atlas.height));
@@ -1536,6 +1660,66 @@ mod tests {
         // (Something was copied in: not two empty atlases alike.)
         assert!(a.atlas.bytes.iter().any(|&b| b != 0));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The atlas made at a texture detail that leaves top levels out is the whole atlas's lower
+    /// levels, slot by slot (each material's frames, the second texture's and the detail picture's,
+    /// byte for byte: the same box filter halves both), with its density in the material table
+    /// halved as often; small pictures are kept whole.
+    #[test]
+    fn an_atlas_with_less_detail_is_the_whole_ones_levels() {
+        use super::super::detail::Plan;
+        use crate::settings::TextureDetail;
+        let picture = |w: u16, h: u16, seed: u32| {
+            let mut img = Image::gen_image_color(w, h, Color::new(0.0, 0.0, 0.0, 1.0));
+            for (k, px) in img.bytes.chunks_mut(4).enumerate() {
+                let k = (k as u32).wrapping_mul(2654435761).wrapping_add(seed.wrapping_mul(97));
+                px.copy_from_slice(&[(k >> 24) as u8, (k >> 16) as u8, (k >> 8) as u8, 255]);
+            }
+            std::sync::Arc::new(img)
+        };
+        let defs = vec![
+            MaterialDef { texture: "grass.png".into(), second_texture: "moss.png".into(), detail: "flowers.png".into(), texels: 4.0, detail_size: 4.0, ..MaterialDef::fresh("grass") },
+            MaterialDef { texture: "water.png".into(), frames: 4, texels: 4.0, ..MaterialDef::fresh("water") },
+            MaterialDef { texture: "small.png".into(), texels: 4.0, ..MaterialDef::fresh("small") },
+        ];
+        let images: HashMap<String, std::sync::Arc<Image>> = [("grass", picture(1024, 1024, 1)), ("water", picture(2048, 512, 2)), ("small", picture(320, 296, 3))].into_iter().map(|(k, p)| (k.to_string(), p)).collect();
+        let extras: HashMap<String, std::sync::Arc<Image>> = [("moss.png", picture(1024, 1024, 4)), ("flowers.png", picture(512, 512, 5))].into_iter().map(|(k, p)| (k.to_string(), p)).collect();
+        let inputs = |plan| AtlasInputs { images: images.clone(), extras: extras.clone(), files: Default::default(), defs: defs.clone(), limit: 8192, generation: 1, plan };
+        let map = ["grass", "water", "small"].map(String::from);
+        let full = build_atlas(&map, &inputs(Plan::FULL));
+        // (A 1280 x 720 window: the ground's shader never picks level 0 of 4 texels per world pixel.)
+        let plan = Plan::of(TextureDetail::Automatic, 1.5);
+        assert_eq!(plan.ground(4.0), 1);
+        let less = build_atlas(&map, &inputs(plan));
+        assert!(less.atlas.bytes.len() < full.atlas.bytes.len() / 2, "{:?} of {:?}", (less.atlas.width, less.atlas.height), (full.atlas.width, full.atlas.height));
+        assert_ne!(full.key, less.key);
+        let info = |a: &AtlasMade, v: usize, row: usize| {
+            let i = (row * INFO_W as usize + v) * 4;
+            [a.info[i], a.info[i + 1], a.info[i + 2], a.info[i + 3]]
+        };
+        // The level of `a` (0 = the atlas) and a slot's rectangle in it: x, y, w, h.
+        let level = |a: &AtlasMade, j: usize| if j == 0 { a.atlas.clone() } else { a.mips[j - 1].clone() };
+        let region = |img: &Image, (x, y, w, h): (u32, u32, u32, u32)| -> Vec<u8> {
+            (y..y + h).flat_map(|r| img.bytes[((r * img.width as u32 + x) * 4) as usize..((r * img.width as u32 + x + w) * 4) as usize].to_vec()).collect()
+        };
+        // Where material v's picture of `row` is at level j of `a`: its own picture (row 0: the
+        // square slot of its frames), its second texture (row 5), its detail picture (row 6).
+        let place = |a: &AtlasMade, v: usize, row: usize, j: u32| {
+            let p = info(a, v, row);
+            let (w, h) = if row == 0 { let side = info(a, v, 4)[1] as u32 * 8; (side, side) } else { (p[2] as u32 * 8, p[3] as u32 * 8) };
+            ((p[0] as u32 * 32) >> j, (p[1] as u32 * 32) >> j, w >> j, h >> j)
+        };
+        for (v, row, skipped) in [(1, 0, 1), (1, 5, 1), (1, 6, 1), (2, 0, 1), (3, 0, 0)] {
+            for j in 0..3 - skipped {
+                let (f, l) = (place(&full, v, row, j + skipped), place(&less, v, row, j));
+                assert_eq!((f.2, f.3), (l.2, l.3), "material {v} row {row}: its size at level {j}");
+                assert!(region(&level(&full, (j + skipped) as usize), f) == region(&level(&less, j as usize), l), "material {v} row {row}: level {j} of the smaller atlas is level {} of the whole one", j + skipped);
+            }
+            if row == 0 {
+                assert_eq!(info(&full, v, 4)[0] as u32, (info(&less, v, 4)[0] as u32) << skipped, "{v}: its texels per world pixel");
+            }
+        }
     }
 
     /// Every chunk's texture is the one made cell by cell: chunks of one value, painted ones,

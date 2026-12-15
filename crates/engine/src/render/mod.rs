@@ -7,6 +7,7 @@
 pub mod interior;
 pub mod iso;
 pub mod character;
+pub mod detail;
 pub mod fish;
 pub mod grade;
 pub mod ground;

@@ -665,7 +665,7 @@ impl Game {
             (_, Row::Continue) => match self.menu.saves.first().map(|s| s.slot.clone()) {
                 Some(slot) => match self.load_game(&slot) {
                     Ok(()) => self.close_title(),
-                    Err(e) => self.menu.message = Some(format!("Load failed: {e}")),
+                    Err(e) => self.menu.message = Some(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string()))),
                 },
                 None => self.menu.message = Some("There is no saved game yet.".into()),
             },
@@ -749,7 +749,7 @@ impl Game {
             (_, Row::LastSave) => match self.menu.saves.first().map(|s| s.slot.clone()) {
                 Some(slot) => match self.load_game(&slot) {
                     Ok(()) => self.menu = Menu::default(),
-                    Err(e) => self.menu.message = Some(format!("Load failed: {e}")),
+                    Err(e) => self.menu.message = Some(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string()))),
                 },
                 None => self.menu.message = Some("There is no saved game yet.".into()),
             },
@@ -768,7 +768,7 @@ impl Game {
             (Page::Save, Row::Slot(s)) => self.go(Page::ConfirmOverwrite(s)),
             (Page::Load, Row::Slot(s)) => match self.load_game(&s) {
                 Ok(()) => self.close_title(),
-                Err(e) => self.menu.message = Some(format!("Load failed: {e}")),
+                Err(e) => self.menu.message = Some(format!("Load failed: {}", crate::lang::tr_ui(&e.to_string()))),
             },
             (Page::ConfirmOverwrite(s), Row::Yes) => self.do_save(&s),
             (Page::ConfirmDelete(s), Row::Yes) => {

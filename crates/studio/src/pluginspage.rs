@@ -129,7 +129,7 @@ impl PluginsPage {
         ui.add_space(4.0);
         ui.horizontal_wrapped(|ui| {
             ui.label("Add a plugin");
-            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PluginFile, "From a file…", "A pack with a plugin (.rpgpack, or .r2dpack of before), or a plugin file of 0.35 (.r2dplugin)", || crate::pick::Want::File("Plugins", &["rpgpack", "r2dpack", "r2dplugin"]), None) {
+            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PluginFile, "From a file…", "A pack with a plugin (.rpgpack)", || crate::pick::Want::File("Plugins", &["rpgpack"]), None) {
                 what = Some(Do::File(file));
             }
             ui.weak(if offered.is_empty() { "The asset library has none (a pack brings them: the Library tab)." } else if fresh.is_empty() { "The asset library has no others." } else { "or from the asset library:" });

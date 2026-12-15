@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.41";
+pub const API_VERSION: &str = "0.42";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +143,11 @@ pub const REMOVED: &[(&str, &str, &str)] = &[
     ("add_mana", "0.36", "restore_slots()"),
     ("apply_effect", "0.36", "apply_condition(target, condition, seconds, options)"),
     ("skill", "0.36", "is_proficient(skill)"),
+    ("set_skill", "0.42", "set_proficient(skill, on)"),
+    ("cure", "0.42", "remove_condition(target, condition)"),
+    ("has_effect", "0.42", "has_condition(condition)"),
+    ("heal_npc", "0.42", "heal_character(target, amount)"),
+    ("set_frame", "0.42", "set_state(target, state)"),
 ];
 
 /// The deprecated functions a script calls: (line, 1-based; function; what to use instead).
@@ -259,7 +264,6 @@ pub const API: &[ApiFn] = api! {
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
     "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl or V)";
     "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22) (queued)";
-    [deprecated "set_proficient(skill, on)"] "set_skill"(skill: Skill, level: Num) "Makes the hero proficient in a skill or tool (level above 0) or not (0). Deprecated: use set_proficient (queued)";
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
@@ -333,8 +337,6 @@ pub const API: &[ApiFn] = api! {
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
     [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
-    [deprecated "remove_condition(target, condition)"] "cure"(target: Target, effect: Effect) "Deprecated: use remove_condition. Ends a condition, e.g. cure(\"player\", \"poison\") (queued)";
-    [deprecated "remove_condition(target, \"all\")"] "cure"(target: Target) "Deprecated: use remove_condition. Ends every condition (queued)";
     "defeated_count"(character: Character) -> Num "How many characters of this definition the player has defeated (the bestiary's count), e.g. defeated_count(\"slime\")";
     "shake"(seconds: Num) "Shakes the screen like a hit for a while: earthquakes, explosions (queued)";
     "shake"(seconds: Num, strength: Num) "Shakes the screen; strength 1 = like a hit, 2 = twice as hard (queued)";
@@ -346,7 +348,6 @@ pub const API: &[ApiFn] = api! {
     "hp_of"(target: Target) -> Num "A character's HP right now: \"player\", \"self\" (also SELF), or a name on this map; -1 if there is no such character";
     [since "0.38"] "corpses"() -> List "The corpses lying on this map (defeated characters holding their loot), as uids, the oldest first: for c in corpses() { if loot_left(c) > 0 { ... } }";
     [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
-    [deprecated "has_condition(condition)"] "has_effect"(effect: Effect) -> Bool "Deprecated: use has_condition. Whether the hero has a condition, e.g. has_effect(\"poison\") (= poisoned)";
     "give_xp"(amount: Num) "Gives experience; enough of it raises the level (negative takes it away, the level never drops) (queued)";
     "damage_around"(damage: Num, radius: Num) "Damages every character within radius tiles of the player (queued)";
     [since "0.28"] "damage_around"(damage: Num, radius: Num, damage_type: Text) "Like damage_around(), of a damage type (\"fire\", \"cold\"…; resistances halve it) (queued)";
@@ -455,7 +456,6 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "journey_vehicle"() -> Text "The vehicle the journey under way is made with (its id); \"\" on foot or when the party isn't travelling";
     "set_active"(target: Target, active: Bool) "Shows / hides an entity (queued)";
     "set_state"(target: Target, state: State) "Switches a prop to one of its states (queued)";
-    "set_frame"(target: Target, frame: Num) "Old: sets a prop's frame offset (queued)";
     "move_by"(target: Target, dx: Num, dy: Num) "Moves a character by tiles (queued)";
     "face"(target: Target, direction: Dir) "Turns a character (queued)";
     "wait"(seconds: Num) "Waits before the next queued action";
@@ -494,7 +494,6 @@ pub const API: &[ApiFn] = api! {
     "mood"(target: Target, mood: Text) "A character's portrait shows that mood (its definition's mood portrait) until changed or the event ends; \"\" = its usual one (queued)";
     "open_companion"(target: Target) "Opens a companion's window (its gear and bag next to the player's inventory) once the event is over (queued)";
     "is_staying"(name: Text) -> Bool "Whether a companion was told to wait where it is";
-    [deprecated "heal_character(target, amount)"] "heal_npc"(target: Target, amount: Num) "Heals a character by name (a companion, \"player\"); a negative amount hurts it. Deprecated: use heal_character (queued)";
     [since "0.27"] "heal_character"(target: Target, amount: Num) "Heals a character by name (a companion, any character with HP; \"player\" = the player); a negative amount hurts it (queued)";
     [since "0.27"] "api_version"() -> Text "The script API version of this engine, e.g. \"0.27\" (plugins and scripts can check what they may use)";
     "play_sound"(sound: Sound) "Plays a sound (queued)";
@@ -656,10 +655,13 @@ mod tests {
         assert!(API.iter().filter(|f| !f.since.is_empty()).all(|f| crate::plugins::compare_versions(f.since, API_VERSION) != std::cmp::Ordering::Greater));
     }
 
+    /// Calls of named functions (how deprecated ones are found: none is deprecated now) skip
+    /// comments, strings and longer names.
     #[test]
     fn deprecated_calls_are_found() {
         let src = "fn a() {\n    heal_npc(\"tilda\", 2); // heal_npc(\n    say(\"heal_npc(x)\");\n    my_heal_npc(1);\n}\nfn heal_npc_twice() { heal_character(\"x\", 1) }";
-        assert_eq!(deprecated_calls(src), vec![(2, "heal_npc", "heal_character(target, amount)")]);
+        assert_eq!(calls_of(src, [("heal_npc", "heal_character(target, amount)")].into_iter()), vec![(2, "heal_npc", "heal_character(target, amount)")]);
+        assert!(deprecated_calls(src).is_empty());
     }
 
     #[test]
@@ -670,7 +672,7 @@ mod tests {
             assert!(API.iter().any(|g| g.name == new && g.deprecated.is_none()), "{n} is replaced by {new}, which the table lacks");
         }
         let src = "fn a() {\n    if skill(\"stealth\") > 0 { set_skill(\"x\", 1); }\n    let m = mana(); // apply_effect(\n    my_mana();\n}";
-        assert_eq!(removed_calls(src), vec![(2, "skill", "is_proficient(skill)"), (3, "mana", "slots_left(level)")]);
+        assert_eq!(removed_calls(src), vec![(2, "skill", "is_proficient(skill)"), (2, "set_skill", "set_proficient(skill, on)"), (3, "mana", "slots_left(level)")]);
         // A script's own function of that name is its own.
         assert!(removed_calls("fn mana() { 3 }\nfn b() { mana() }").is_empty());
         assert_eq!(removed_hint("Function not found: mana () (line 3, position 13)"), " (mana() was removed in 0.36: use slots_left(level))");
@@ -714,7 +716,6 @@ mod tests {
             ("quest_active", 0, IdKind::Quest),
             ("quest_done", 0, IdKind::Quest),
             ("set_state", 1, IdKind::State),
-            ("set_skill", 0, IdKind::Skill),
             ("check", 0, IdKind::Skill),
             ("passive", 0, IdKind::Skill),
             ("group_check", 0, IdKind::Skill),

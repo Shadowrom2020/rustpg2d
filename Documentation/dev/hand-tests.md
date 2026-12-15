@@ -20,8 +20,8 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
   same way: the example's village opened, its Play tab, a map picture. Look for: the `[gfx]` line
   naming the card and `Vulkan`, the canvas and the Play tab drawn as on Linux. (The kept pictures are
   compared by `cargo test` on Linux's Vulkan; a Windows build of the tests is not needed.)
-- [ ] **The message boxes:** a project made before 0.35 opened (`crates/engine/tests/fixtures/` has
-  one; copy it out) in the game and the editor; the game started with the graphics driver disabled
+- [ ] **The message boxes:** a project made before 0.41.0 opened (a copy of the example
+  with the `engine_version` line taken out of its `project.ron`) in the game and the editor; the game started with the graphics driver disabled
   in the Device Manager (or, under Proton, with `WGPU_BACKEND=dx12`: no backend left). Look for: a
   Windows message box that says a graphics driver with Vulkan is needed and what to do, not a
   console that closes.

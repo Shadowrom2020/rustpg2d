@@ -162,9 +162,7 @@ fn size_text(bytes: u64) -> String {
 }
 
 fn byline(m: &PackManifest) -> String {
-    // (A starter library the editor filled the library with before it was recorded, of an
-    // earlier version than the editor's: which one isn't known.)
-    let mut parts = vec![if m.version.is_empty() { "an earlier version".to_string() } else { format!("version {}", m.version) }];
+    let mut parts = vec![format!("version {}", m.version)];
     if !m.author.is_empty() {
         parts.push(format!("by {}", m.author));
     }
@@ -275,9 +273,9 @@ impl PacksPage {
         }
     }
 
-    /// Whether a dropped file is one this page takes (a pack, or a file of 0.35).
+    /// Whether a dropped file is one this page takes (a pack).
     pub fn takes(file: &Path) -> bool {
-        file.extension().and_then(|e| e.to_str()).is_some_and(|e| ["rpgpack", "r2dpack", "r2dplugin", "r2dlib"].contains(&e.to_lowercase().as_str()))
+        file.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("rpgpack"))
     }
 
     /// Installs the pack that waits, beside the window.
@@ -421,7 +419,7 @@ impl PacksPage {
         // A pack file from the disk.
         ui.horizontal(|ui| {
             ui.strong("Install a pack");
-            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PackFile, "From a file…", "A pack file (.rpgpack; .r2dpack of before is read too), or an asset package, plugin or starter library file of 0.35", || crate::pick::Want::File("Packs", &["rpgpack", "r2dpack", "r2dplugin", "r2dlib"]), None) {
+            if let Some(file) = crate::pick::browse(ui, crate::pick::Key::PackFile, "From a file…", "A pack file (.rpgpack)", || crate::pick::Want::File("Packs", &["rpgpack"]), None) {
                 self.open_file(ws, &file);
             }
             ui.weak("or drop the file on the window. It is shown first: what it is, what it brings.");
@@ -477,7 +475,7 @@ impl PacksPage {
                     };
                     ui.weak(format!("{}{}{from}", editor_core::words::count_of(p.assets.len(), "asset"), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }));
                     // The starter library: the editor's own newer one is offered as its update.
-                    if let Some((_, version)) = editor_core::starter::found().filter(|(_, v)| p.manifest.id == rustpg_engine::packs::STARTER_ID && (p.manifest.version.is_empty() || rustpg_engine::packs::compare_versions(v, &p.manifest.version) == std::cmp::Ordering::Greater)) {
+                    if let Some((_, version)) = editor_core::starter::found().filter(|(_, v)| p.manifest.id == rustpg_engine::packs::STARTER_ID && rustpg_engine::packs::compare_versions(v, &p.manifest.version) == std::cmp::Ordering::Greater) {
                         if ui.add_enabled(self.job.is_none(), egui::Button::new(format!("Update to {version} (this editor has it)"))).on_hover_text("Shown first, as every update: what it adds and updates; what you changed stays yours unless you tick it").clicked() {
                             starter_update = true;
                         }
@@ -604,9 +602,6 @@ impl PacksPage {
                 ui.horizontal(|ui| picture_row(ui, &pictures, 72.0, &m.title));
             }
             let starter = m.id == rustpg_engine::packs::STARTER_ID;
-            if m.legacy && !starter {
-                ui.weak("A file of R(ust)PG 0.35: it has no pack manifest of its own.");
-            }
             if !m.description.is_empty() {
                 ui.label(&m.description);
             }
@@ -1298,7 +1293,7 @@ mod ui_tests {
             s.page.open_file(&mut s.ws, &dir.join("notes.rpgpack"));
             s.page.wait(&mut s.ws);
         }
-        assert!(h.state().page.said.as_ref().is_some_and(|r| r.is_err()) && PacksPage::takes(Path::new("a.R2DPACK")) && !PacksPage::takes(Path::new("a.png")));
+        assert!(h.state().page.said.as_ref().is_some_and(|r| r.is_err()) && PacksPage::takes(Path::new("a.RPGPACK")) && !PacksPage::takes(Path::new("a.r2dpack")) && !PacksPage::takes(Path::new("a.png")));
         let _ = std::fs::remove_dir_all(dir);
     }
 

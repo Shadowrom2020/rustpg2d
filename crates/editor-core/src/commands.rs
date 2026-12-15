@@ -284,7 +284,7 @@ pub const COMMANDS: &[Command] = &[
         title: "Look at a pack file",
         keys: "",
         params: &["file"],
-        help: "Says what a pack file (or an asset package, plugin or starter library file of 0.35) is and what installing it would do: what is new, the same or different in the asset library, what in it runs, what it needs.",
+        help: "Says what a pack file is and what installing it would do: what is new, the same or different in the asset library, what in it runs, what it needs.",
         changes: false,
         run: |ws, a| {
             let file = arg(a, 0, "file")?;

@@ -68,6 +68,7 @@
         "Saved \"{}\"": "«{}» сохранено",
         "Save failed: {}": "Не удалось сохранить: {}",
         "Load failed: {}": "Не удалось загрузить: {}",
+        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "Это создано версией R(ust)PG до 0.41.0, которую эта версия больше не может прочитать.",
         "There is no saved game yet.": "Сохранённых игр пока нет.",
         "no saved game yet": "нет сохранений",
         "You can't save in the middle of an event.": "Нельзя сохраняться во время события.",

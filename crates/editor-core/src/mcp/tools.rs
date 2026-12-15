@@ -791,7 +791,7 @@ pub struct PackListParams {
 /// Which pack: a file, or a pack a source offers.
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct PackParams {
-    /// A pack file on this computer (`.rpgpack`; `.r2dpack` files of before, asset packages, plugin files `.r2dplugin` and starter library files `.r2dlib` of 0.35 are read as packs too). Give this, or source and pack.
+    /// A pack file on this computer (`.rpgpack`; files of versions before 0.41.0 are refused). Give this, or source and pack.
     pub file: Option<String>,
     /// A source as pack_list lists it: a web address of an index.ron, or a folder with one.
     pub source: Option<String>,

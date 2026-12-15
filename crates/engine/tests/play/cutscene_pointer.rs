@@ -38,7 +38,7 @@ fn a_cut_scene_marks_nothing_under_the_pointer() {
     // A loaded game stands in the village without a cut-scene: the pointer marks again.
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = root.join("saves").join("quick.ron");
-    std::fs::write(&save, "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1296.0, 976.0), player_facing: Up, hour: 12.0)").unwrap();
+    std::fs::write(&save, "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1296.0, 976.0), player_facing: Up, hour: 12.0)").unwrap();
     let mut game = Game::new(Project::load(&root).expect("the example loads"), StartOptions { load: Some(save), title: false, ..Default::default() }).expect("the game starts");
     for k in 0..120 {
         point(k);

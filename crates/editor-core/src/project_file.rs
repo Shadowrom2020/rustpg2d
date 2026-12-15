@@ -22,17 +22,12 @@ use rustpg_engine::pack;
 
 /// A project file's extension.
 pub const EXT: &str = "rpgproject";
-/// The extension before the rename (0.39 and older): such files are still opened (a project file is
-/// told by its content, not its name) and kept under their own name; new ones are written as [`EXT`].
-pub const OLD_EXT: &str = "r2dproject";
 /// The working copy's record (hidden: it never goes into the pack).
 const RECORD: &str = ".rpgwork";
-/// The record's name before the rename; read when there is no [`RECORD`] (working copies taken over).
-const OLD_RECORD: &str = ".r2dwork";
 
-/// Whether `path` is named like a project file, by [`EXT`] or [`OLD_EXT`].
+/// Whether `path` is named like a project file ([`EXT`]).
 pub fn has_project_ext(path: &Path) -> bool {
-    path.extension().is_some_and(|e| e == EXT || e == OLD_EXT)
+    path.extension().is_some_and(|e| e == EXT)
 }
 /// Seconds between checks of the working copy.
 const CHECK_EVERY: f64 = 2.0;
@@ -131,7 +126,7 @@ struct Record {
 
 impl Record {
     fn load(work: &Path) -> Option<Record> {
-        let text = std::fs::read_to_string(work.join(RECORD)).or_else(|_| std::fs::read_to_string(work.join(OLD_RECORD))).ok()?;
+        let text = std::fs::read_to_string(work.join(RECORD)).ok()?;
         ron::from_str(&text).ok()
     }
 
@@ -674,27 +669,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// A project file of 0.39 (`.r2dproject`) opens as any other, is kept under its own name, and a
-    /// working copy's record of that time (`.r2dwork`) is still read; new project files are `.rpgproject`.
+    /// A project file is named `.rpgproject`; a name without it gets it.
     #[test]
-    fn files_of_before_the_rename_still_open_and_new_ones_get_the_new_extension() {
-        let base = scratch("old_ext");
+    fn new_project_files_get_the_extension() {
+        let base = scratch("ext");
         work_in(&base);
-        assert!(has_project_ext(Path::new("a.rpgproject")) && has_project_ext(Path::new("a.r2dproject")) && !has_project_ext(Path::new("a.zip")));
-        // A new file made from a name without an extension is `.rpgproject`.
+        assert!(has_project_ext(Path::new("a.rpgproject")) && !has_project_ext(Path::new("a.r2dproject")) && !has_project_ext(Path::new("a.zip")));
         let made = crate::files::create_project_file(&base.join("Fresh")).unwrap();
         assert_eq!(made, base.join("Fresh.rpgproject"));
-        // The same file under the old extension opens, with a working copy, and keeps its name.
-        let old = base.join("Old.r2dproject");
-        std::fs::copy(&made, &old).unwrap();
-        assert!(is_project_file(&old));
-        let pf = ProjectFile::open(&old).unwrap();
-        assert!(pf.work.join("project.ron").is_file() && pf.path.file_name().unwrap() == "Old.r2dproject");
-        // A record written under the old name is found.
-        let record = std::fs::read_to_string(pf.work.join(RECORD)).unwrap();
-        std::fs::rename(pf.work.join(RECORD), pf.work.join(OLD_RECORD)).unwrap();
-        assert_eq!(Record::load(&pf.work).map(|r| r.file), ron::from_str::<Record>(&record).ok().map(|r| r.file));
-        assert!(Record::load(&pf.work).is_some());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

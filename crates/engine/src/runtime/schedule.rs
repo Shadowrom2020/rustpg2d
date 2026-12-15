@@ -329,7 +329,7 @@ mod tests {
     #[test]
     fn hidden_characters_dont_visit() {
         use crate::state::EntityState;
-        let saved = |active: bool, schedule_off: bool| -> EntityState { ron::from_str(&format!("(active: {active}, frame: 0, x: 0, y: 0, facing: Down, schedule_off: {schedule_off})")).unwrap() };
+        let saved = |active: bool, schedule_off: bool| -> EntityState { ron::from_str(&format!("(active: {active}, x: 0, y: 0, facing: Down, schedule_off: {schedule_off})")).unwrap() };
         assert!(visits(None, true), "placed visible, nothing saved: visits");
         assert!(!visits(None, false), "placed hidden (e.g. healthy Pip before the cure): stays away");
         assert!(visits(Some(&saved(true, false)), false), "shown later by Set active: visits");

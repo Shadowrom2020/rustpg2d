@@ -354,10 +354,8 @@ AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapt
 
 ## Maps from older versions
 
-This editor opens projects of R(ust)PG 0.35 and later. A project of an earlier version (tile maps
-of 0.20 and before, 16 px tiles, the skill tree of 0.27) is refused with a message: open and save it
-with R(ust)PG 0.35 first, which converts it once (tile maps become painted ground and scenery,
-after a backup beside the project).
+Maps are read when R(ust)PG 0.41.0 or later wrote them (map format 4). A map of an earlier version
+is refused with one message, as its project is ([Older projects](01-getting-started.md#older-projects)).
 
 ## Collision
 

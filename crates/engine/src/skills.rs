@@ -709,8 +709,6 @@ mod tests {
         d.area = Some(Area { shape: Shape::Cone, feet: 30 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));
-        // 0.35 wrote `effect: Parts` (its old effects' marker): read and left out.
-        assert!(ron::from_str::<SpellDef>("(id: \"a\", name: \"A\", effect: Parts, level: 2)").unwrap().level == 2);
     }
 
     #[test]

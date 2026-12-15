@@ -5,7 +5,7 @@
 // World state:  flag(n) set_flag(n, b) get_var(n) set_var(n, v) add_var(n, v)
 //               item_count(id) has_item(id) give_item(id, n) take_item(id, n)
 // Queued:       say(text) say(speaker, text) choice(text, [options], var)
-//               teleport(map, spawn) set_active(target, b) set_frame(target, f)
+//               teleport(map, spawn) set_active(target, b)
 //               move_by(target, dx, dy) face(target, "up"|"down"|"left"|"right")
 //               wait(seconds) emit(event) then_call(fn)
 //               heal(n) play_sound(id) play_music(id) set_locked(target, b)

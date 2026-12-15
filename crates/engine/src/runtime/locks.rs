@@ -44,7 +44,7 @@ impl Game {
             return false;
         }
         // Closing a door / gate on somebody is not possible.
-        if matches!(lock.on_unlock, OnUnlock::Open { .. } | OnUnlock::ToState { .. }) && self.closed_solid(i) {
+        if matches!(lock.on_unlock, OnUnlock::ToState { .. }) && self.closed_solid(i) {
             let r = self.loaded.entities[i].body.rect();
             let uid = self.loaded.entities[i].uid;
             let blocked = self.player.rect().overlaps(&r)
@@ -93,22 +93,11 @@ impl Game {
     /// Marks entity `i` locked and undoes the lock's "open" effect (saved).
     pub(super) fn apply_lock(&mut self, i: usize) {
         let uid = self.loaded.entities[i].uid;
-        let inst = self.loaded.map.entity(uid);
-        let closed_frame = inst.map(|e| e.frame);
-        let on = inst.and_then(|e| self.project.db.lock_of(e)).map(|l| l.on_unlock.clone());
-        let solid = self.closed_solid(i);
+        let on = self.loaded.map.entity(uid).and_then(|e| self.project.db.lock_of(e)).map(|l| l.on_unlock.clone());
         let start = self.initial_state(i);
         self.loaded.entities[i].unlocked = false;
-        match on {
-            Some(OnUnlock::Open { .. }) => {
-                let e = &mut self.loaded.entities[i];
-                e.frame = closed_frame.unwrap_or(0);
-                e.solid = solid;
-            }
-            Some(OnUnlock::ToState { .. }) => {
-                self.set_prop_state(i, &start);
-            }
-            _ => {}
+        if let Some(OnUnlock::ToState { .. }) = on {
+            self.set_prop_state(i, &start);
         }
         self.persist(i);
     }
@@ -214,35 +203,12 @@ impl Game {
         match on {
             OnUnlock::Nothing => {}
             OnUnlock::Disappear => e.active = false,
-            OnUnlock::Open { frame } => {
-                e.frame = *frame;
-                e.solid = false;
-            }
             OnUnlock::ToState { state } => {
                 let state = state.clone();
                 self.set_prop_state(i, &state);
             }
         }
         self.persist(i);
-    }
-
-    /// Restores runtime effects of an unlocked lock when a map is loaded.
-    pub(super) fn restore_unlocked(&mut self) {
-        for i in 0..self.loaded.entities.len() {
-            if !self.loaded.entities[i].unlocked {
-                continue;
-            }
-            let uid = self.loaded.entities[i].uid;
-            let open = self
-                .loaded
-                .map
-                .entity(uid)
-                .and_then(|inst| self.project.db.lock_of(inst))
-                .is_some_and(|l| matches!(l.on_unlock, OnUnlock::Open { .. }));
-            if open {
-                self.loaded.entities[i].solid = false;
-            }
-        }
     }
 
     /// A lock picking check: DEX (Thieves' Tools) against `dc`, into the roll log.

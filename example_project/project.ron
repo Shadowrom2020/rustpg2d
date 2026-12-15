@@ -1,5 +1,6 @@
 (
     name: "R(ust)PG example",
+    engine_version: "0.38.0-alpha.1",
     tile_size: 32,
     start_map: "village",
     start_spawn: "start",
@@ -191,7 +192,6 @@
         camp_item: "bedroll",
         upkeep: false,
     ),
-    rules_version: 4,
     progression: (
         enabled: true,
         max_level: 20,

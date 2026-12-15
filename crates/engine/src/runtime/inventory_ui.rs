@@ -318,9 +318,6 @@ impl Game {
             if open.is_some_and(|s| s != self.loaded.entities[i].state) {
                 self.set_prop_state(i, &spec.open_state);
             }
-        } else if spec.open_frame > 0 && self.loaded.entities[i].frame != spec.open_frame {
-            self.loaded.entities[i].frame = spec.open_frame;
-            self.persist(i);
         }
         self.container_inv(uid);
         self.inv.pending_loot = Some(uid);
@@ -1016,7 +1013,7 @@ impl Game {
         let (item, n) = (stack.item.clone(), stack.count);
         let (uid, new) = self.world.add_dropped_at(&map, stack, (pos.x, pos.y), self.ts() * 0.5, loot_at);
         if new {
-            let mut rt = self.new_rt_entity(crate::entity::EntityKind::Item, &item, uid, "", pos, crate::entity::Facing::Down, true, 0);
+            let mut rt = self.new_rt_entity(crate::entity::EntityKind::Item, &item, uid, "", pos, crate::entity::Facing::Down, true);
             rt.count = n;
             self.loaded.entities.push(rt);
         } else if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {

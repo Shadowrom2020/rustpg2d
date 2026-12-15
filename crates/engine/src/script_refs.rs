@@ -736,12 +736,12 @@ fn reward() {
 
     #[test]
     fn removed_and_deprecated_functions_say_what_replaces_them() {
-        let src = "fn a() {\n    set_skill(\"stealth\", 1); if skill(\"stealth\") > 0 { heal_npc(\"x\", 1); }\n}";
+        let src = "fn a() {\n    set_proficient(\"stealth\", true); if skill(\"stealth\") > 0 { heal_npc(\"x\", 1); }\n}";
         let issues = check_script(src, &Database::default(), &[], &HashMap::new());
         let got: Vec<(String, &str, bool)> = issues.iter().map(|i| (i.message.clone(), &src[i.span.0..i.span.1], i.warning)).collect();
         assert!(got.contains(&("skill() was removed in 0.36: use is_proficient(skill)".into(), "skill", false)), "{got:?}");
         let skill = issues.iter().find(|i| i.message.starts_with("skill()")).unwrap();
-        assert_eq!(skill.span.0, src.find(" skill(").unwrap() + 1, "the call, not set_skill");
-        assert!(got.iter().any(|(m, s, w)| m.starts_with("heal_npc() is deprecated") && *s == "heal_npc" && *w));
+        assert_eq!(skill.span.0, src.find(" skill(").unwrap() + 1, "the call");
+        assert!(got.contains(&("heal_npc() was removed in 0.42: use heal_character(target, amount)".into(), "heal_npc", false)), "{got:?}");
     }
 }

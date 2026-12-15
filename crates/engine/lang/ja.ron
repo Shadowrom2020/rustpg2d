@@ -68,6 +68,7 @@
         "Saved \"{}\"": "「{}」にセーブしました",
         "Save failed: {}": "セーブに失敗しました：{}",
         "Load failed: {}": "ロードに失敗しました：{}",
+        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "これは 0.41.0 より前の R(ust)PG で作られたため、このバージョンでは読み込めません。",
         "There is no saved game yet.": "まだセーブデータがありません。",
         "no saved game yet": "セーブデータなし",
         "You can't save in the middle of an event.": "イベント中はセーブできません。",

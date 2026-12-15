@@ -38,7 +38,7 @@ fn the_update_s_indexes_answer_as_a_search_does() {
     // A saved game in the village at noon, loaded (no *Map enter* events: the intro stays away).
     let save = root.join("saves/scaling_test.ron");
     std::fs::create_dir_all(save.parent().unwrap()).unwrap();
-    std::fs::write(&save, "(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1904.0, 991.0), player_facing: Up, hour: 12.0)").unwrap();
+    std::fs::write(&save, "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1904.0, 991.0), player_facing: Up, hour: 12.0)").unwrap();
     let start = StartOptions { load: Some(save), title: false, dev: true, ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
     game.indexes_agree().expect("loaded");

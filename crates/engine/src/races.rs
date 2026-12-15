@@ -311,34 +311,6 @@ impl RaceDef {
     }
 }
 
-/// Races of 0.35 and older had a speed in percent (`speed: 10.0`), extra max HP and a defense,
-/// values from before the SRD rules that only a player of the race got. They are no longer read;
-/// the speed alone has an SRD field: a race without its own `walk_ft` gets the old percent of
-/// 30 ft, to the nearest 5 ft (`speed: 10.0` = 35 ft, `-15.0` = 25 ft). `text` is
-/// `defs/races.ron`; races it doesn't name, or that set `walk_ft`, stay as they are. Returns a
-/// line for each race changed.
-pub fn adopt_old_speeds(races: &mut [RaceDef], text: &str) -> Vec<String> {
-    #[derive(Deserialize)]
-    struct Old {
-        #[serde(default)]
-        id: String,
-        #[serde(default)]
-        speed: f32,
-    }
-    let mut said = Vec::new();
-    if !text.contains("speed:") {
-        return said;
-    }
-    let Ok(raws) = ron::from_str::<Vec<Box<ron::value::RawValue>>>(text) else { return said };
-    for old in raws.iter().filter_map(|r| r.into_rust::<Old>().ok()).filter(|o| o.speed != 0.0) {
-        if let Some(r) = races.iter_mut().find(|r| r.id == old.id && r.walk_ft == 0) {
-            r.walk_ft = ((30.0 * (1.0 + old.speed / 100.0) / 5.0).round() as u32 * 5).max(5);
-            said.push(format!("race {}: its old speed {:+}% is now a walking speed of {} ft", r.id, old.speed, r.walk_ft));
-        }
-    }
-    said
-}
-
 /// What the creator (or a new game without it) makes of a race, base scores, choices and a
 /// background.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -418,25 +390,6 @@ mod tests {
         assert!((r.speed_factor() - 25.0 / 30.0).abs() < 1e-6);
         assert_eq!(r.skill_level("mining"), 1);
         assert_eq!(r.skill_level("cooking"), 0);
-    }
-
-    #[test]
-    fn races_of_0_35_load_and_their_speed_becomes_a_walking_speed() {
-        // 0.35's goblin and troll: max HP, speed in percent and defense of before the SRD rules.
-        let text = r#"[
-            (id: "goblin", name: "Goblin", max_hp: -2, speed: 10.0, faction: "goblins"),
-            (id: "troll", name: "Troll", max_hp: 6, speed: -15.0, defense: 1, size: 1.5, traits: [(id: "t", name: "T", effects: [Speed(feet: 10, unarmored: false)])]),
-            (id: "dwarf", name: "Dwarf", speed: -10.0, walk_ft: 25),
-            (id: "orc", name: "Orc", max_hp: 2),
-        ]"#;
-        let mut races: Vec<RaceDef> = ron::from_str(text).unwrap();
-        assert_eq!(races[1].size, 1.5, "the old fields are skipped, the rest is read");
-        let said = adopt_old_speeds(&mut races, text);
-        assert_eq!(races.iter().map(|r| r.walk_ft).collect::<Vec<_>>(), [35, 25, 25, 0], "the nearest 5 ft; an own walk_ft stays");
-        assert_eq!(said.len(), 2);
-        let saved = ron::to_string(&races).unwrap();
-        assert!(!saved.contains("max_hp") && !saved.contains("defense") && !saved.contains("speed:"), "{saved}");
-        assert!(adopt_old_speeds(&mut races, &saved).is_empty(), "a saved file has nothing left to convert");
     }
 
     #[test]

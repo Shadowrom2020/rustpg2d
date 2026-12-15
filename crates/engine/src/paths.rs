@@ -37,8 +37,6 @@ pub fn under_test() -> Option<PathBuf> {
 
 /// How a test binary's home is named in the temp folder, before its process id.
 const TEST_HOME: &str = "rustpg-under-test-";
-/// The same before the rename (0.39's test binaries left such homes): swept too.
-const OLD_TEST_HOME: &str = "rustpg2d-under-test-";
 
 /// Removes from `temp` the homes of test binaries that run no longer (`rustpg-under-test-PID`):
 /// nothing removes a home when its process ends, and one with a library in it is some 240 MB, so
@@ -50,7 +48,7 @@ fn sweep_test_homes(temp: &std::path::Path, own: u32) {
     let proc = std::path::Path::new("/proc/self").exists();
     for e in entries.flatten() {
         let name = e.file_name();
-        let Some(pid) = name.to_str().and_then(|n| n.strip_prefix(TEST_HOME).or_else(|| n.strip_prefix(OLD_TEST_HOME))).and_then(|p| p.parse::<u32>().ok()) else { continue };
+        let Some(pid) = name.to_str().and_then(|n| n.strip_prefix(TEST_HOME)).and_then(|p| p.parse::<u32>().ok()) else { continue };
         let gone = if proc {
             !std::path::Path::new("/proc").join(pid.to_string()).exists()
         } else {
@@ -227,15 +225,14 @@ mod tests {
         let own = std::process::id();
         // (No process has an id this high: Linux stops at 4,194,304.)
         let ended = temp.join(format!("{TEST_HOME}4999999"));
-        let ended_old = temp.join(format!("{OLD_TEST_HOME}4999998"));
         let mine = temp.join(format!("{TEST_HOME}{own}"));
         let other = temp.join("rustpg-something-else-4999999");
-        for d in [&ended, &ended_old, &mine, &other] {
+        for d in [&ended, &mine, &other] {
             std::fs::create_dir_all(d.join("home")).unwrap();
         }
         sweep_test_homes(&temp, own);
         if Path::new("/proc/self").exists() {
-            assert!(!ended.exists() && !ended_old.exists(), "the home of a process that ended is removed, also one of the name before");
+            assert!(!ended.exists(), "the home of a process that ended is removed");
         }
         assert!(mine.exists(), "this run's own home stays");
         assert!(other.exists(), "only test homes are swept");

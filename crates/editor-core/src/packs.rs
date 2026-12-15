@@ -243,37 +243,22 @@ fn write_record(root: &Path, list: &[Installed]) -> Result<(), String> {
 /// Where the starter library came from when the editor filled the library with it.
 pub const CAME_WITH_EDITOR: &str = "came with the editor";
 
-/// A library an editor before 0.36 filled with the starter library (its assets came by
-/// themselves; `library::OLD_STARTER_STAMP` says so), recorded as the installed starter pack it
-/// is: listed with the others, updated like them. Its assets aren't touched. The version is the
-/// starter's when the library has every asset as that version ships it, else "" (an earlier
-/// one: the update is offered). Returns whether it was recorded now.
-pub fn record_starter(lib_project: &Project, starter: &Pack) -> Result<bool, String> {
-    let (root, lib) = (lib_project.root.as_path(), &lib_project.db);
-    if !root.join(library::OLD_STARTER_STAMP).is_file() || read_record(root).iter().any(|p| p.manifest.id == packs::STARTER_ID) {
+/// Takes the starter pack out of the record of the library at `root` (its assets stay): a
+/// library an editor before 0.41.0 filled is offered the starter library whole, as a pack that
+/// isn't installed (`crate::starter::open_library`). Returns whether it had one recorded.
+pub fn forget_starter(root: &Path) -> Result<bool, String> {
+    let mut list = read_record(root);
+    let before = list.len();
+    list.retain(|p| p.manifest.id != packs::STARTER_ID);
+    if list.len() == before {
         return Ok(false);
     }
-    let bundle = &starter.assets;
-    let mut history = starter.history.as_deref().and_then(|t| StarterHistory::parse(t).ok()).unwrap_or_default();
-    history.merge(&read_history(root, packs::STARTER_ID));
-    let plan = starter_update::plan(lib_project, bundle, &history);
-    let current = plan.added.is_empty() && plan.updated.is_empty();
-    let manifest = PackManifest { version: if current { starter.manifest.version.clone() } else { String::new() }, previews: Vec::new(), ..starter.manifest.clone() };
-    let assets: Vec<(String, String)> = library::all_assets(&bundle.db).into_iter().filter(|(k, id)| lib.has(*k, id)).map(|(k, id)| (k.name().to_string(), id)).collect();
-    history.record(bundle);
-    let dir = root.join("packs").join(packs::STARTER_ID);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-    std::fs::write(history_path(root, packs::STARTER_ID), history.to_ron().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing the starter's history: {e}"))?;
-    let mut list = read_record(root);
-    list.push(Installed { manifest, assets, plugins: starter.plugins.iter().map(|p| p.id.clone()).collect(), source: CAME_WITH_EDITOR.into(), told: String::new() });
     write_record(root, &list)?;
+    let history = history_path(root, packs::STARTER_ID);
+    if history.is_file() {
+        std::fs::remove_file(&history).map_err(|e| format!("removing {}: {e}", history.display()))?;
+    }
     Ok(true)
-}
-
-/// Whether the library at `root` has a starter library of before 0.36 that isn't recorded as
-/// the installed starter pack yet ([`record_starter`] does that).
-pub fn starter_unrecorded(root: &Path) -> bool {
-    root.join(library::OLD_STARTER_STAMP).is_file() && !read_record(root).iter().any(|p| p.manifest.id == packs::STARTER_ID)
 }
 
 /// The line said once (a toast and the status bar, not a window) when the editor has a newer
@@ -283,12 +268,12 @@ pub fn starter_unrecorded(root: &Path) -> bool {
 pub fn starter_news(root: &Path, version: &str) -> Option<String> {
     let mut list = read_record(root);
     let p = list.iter_mut().find(|p| p.manifest.id == packs::STARTER_ID)?;
-    let older = p.manifest.version.is_empty() || packs::compare_versions(version, &p.manifest.version) == std::cmp::Ordering::Greater;
+    let older = packs::compare_versions(version, &p.manifest.version) == std::cmp::Ordering::Greater;
     if !older || p.told == version {
         return None;
     }
     p.told = version.to_string();
-    let had = if p.manifest.version.is_empty() { "an earlier version".to_string() } else { p.manifest.version.clone() };
+    let had = p.manifest.version.clone();
     if let Err(e) = write_record(root, &list) {
         eprintln!("[packs] {e}");
     }
@@ -545,7 +530,6 @@ fn record_installed(root: &Path, pack: &Pack, assets: Vec<(String, String)>, sou
     let plugins = if pack.plugins.is_empty() { String::new() } else { format!(" (plugins: {})", pack.plugins.iter().map(|p| p.id.as_str()).collect::<Vec<_>>().join(", ")) };
     Ok(match was {
         Some(v) if v == manifest.version => format!("Installed {} {} again{plugins}", manifest.title, manifest.version),
-        Some(v) if v.is_empty() => format!("Updated {} to {}{plugins}", manifest.title, manifest.version),
         Some(v) if packs::compare_versions(&manifest.version, &v) == std::cmp::Ordering::Less => format!("Went back with {} from {v} to {}{plugins}", manifest.title, manifest.version),
         Some(v) => format!("Updated {} from {v} to {}{plugins}", manifest.title, manifest.version),
         None => format!("Installed {} {}{plugins}", manifest.title, manifest.version),
@@ -591,7 +575,7 @@ impl Workspace {
         read_record(&root).iter().find(|p| p.manifest.id == id).map(|p| p.manifest.previews.iter().map(|n| dir.join(n)).filter(|f| f.is_file()).collect()).unwrap_or_default()
     }
 
-    /// What `bytes` (a pack, or a file of 0.35) is and what installing it would do.
+    /// What `bytes` (a pack) is and what installing it would do.
     pub fn pack_preview(&mut self, bytes: &[u8]) -> Result<Preview, String> {
         let pack = Pack::from_bytes(bytes).map_err(|e| format!("{e:#}"))?;
         self.library_root()?;
@@ -851,10 +835,10 @@ mod tests {
     use super::*;
 
     /// The starter library fills a new library once, as an install of the pack (listed, *came
-    /// with the editor*); nothing else comes into a library by itself: a library filled before
-    /// 0.36 (its old stamp, no record) is recognised as having it installed without its assets
-    /// being touched, and a newer starter's new assets don't come in until the update is taken.
-    /// A library older than the editor's starter is recorded as an earlier version and told once.
+    /// with the editor*); nothing else comes into a library by itself: a newer starter's new
+    /// assets don't come in until the update is taken. A library an editor before 0.41.0 filled
+    /// (no engine version in its `project.ron`) is offered the starter whole: its record of the
+    /// starter goes, its assets stay, and that is said once.
     #[test]
     fn the_starter_fills_a_new_library_once_and_comes_later_only_as_its_update() {
         use std::sync::Arc;
@@ -881,7 +865,6 @@ mod tests {
         assert_eq!((rec[0].manifest.id.as_str(), rec[0].manifest.version.as_str(), rec[0].source.as_str()), (packs::STARTER_ID, "1.0", CAME_WITH_EDITOR));
         assert!(rec[0].assets.contains(&("item".to_string(), "lamp".to_string())), "{:?}", rec[0].assets);
         assert!(history_path(&lib_dir, packs::STARTER_ID).is_file(), "what it shipped, for its updates");
-        assert!(!lib_dir.join(library::OLD_STARTER_STAMP).exists(), "no stamp any more");
         assert_eq!(starter_news(&lib_dir, "1.0"), None, "nothing to say: it is the editor's");
         // The editor's starter gains a candle: opening the library doesn't bring it.
         ws.make_def(RefKind::Item, "Candle", None).unwrap();
@@ -902,26 +885,31 @@ mod tests {
         assert!(said.starts_with("Updated Starter asset library from 1.0 to 1.1"), "{said}");
         assert!(Project::load(&lib_dir).unwrap().db.item("candle").is_some());
         assert_eq!(read_record(&lib_dir)[0].told, "1.1", "what was told stays told");
-        // A library filled before 0.36 (the old stamp, no record): recognised on open, nothing
-        // else changes; as old as the editor's starter, it is that version.
+        // A library of a version before 0.41.0 (no engine version in its project.ron): its
+        // starter record goes, nothing else changes, and it is said once.
         let old = dir.join("old");
         copy(&lib_dir, &old);
-        std::fs::remove_file(old.join(RECORD)).unwrap();
-        let _ = std::fs::remove_dir_all(old.join("packs"));
-        std::fs::write(old.join(library::OLD_STARTER_STAMP), "12:0123").unwrap();
+        let config = std::fs::read_to_string(old.join("project.ron")).unwrap();
+        let unstamped: String = config.lines().filter(|l| !l.contains("engine_version")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(old.join("project.ron"), &unstamped).unwrap();
+        assert!(rustpg_engine::project::made_before_041(&old));
         let items = std::fs::read(old.join("defs/items.ron")).unwrap();
-        crate::starter::open_library_with(&old, &two).unwrap();
-        assert_eq!(read_record(&old)[0].manifest.version, "1.1");
-        assert_eq!(std::fs::read(old.join("defs/items.ron")).unwrap(), items, "its assets aren't touched");
-        // One older than the editor's: an earlier version, the update offered and told.
-        std::fs::remove_file(old.join(RECORD)).unwrap();
         ws.make_def(RefKind::Item, "Torch", None).unwrap();
         ws.save_defs();
         let three = starter("1.2");
         let lib = crate::starter::open_library_with(&old, &three).unwrap();
-        assert_eq!(read_record(&old)[0].manifest.version, "", "an earlier version than the editor's");
-        assert!(lib.db.item("torch").is_none());
-        assert!(starter_news(&old, "1.2").is_some_and(|n| n.contains("an earlier version")));
+        assert!(read_record(&old).is_empty() && !history_path(&old, packs::STARTER_ID).exists(), "the starter is offered as not installed");
+        assert_eq!(std::fs::read(old.join("defs/items.ron")).unwrap(), items, "its assets aren't touched");
+        assert!(lib.db.item("candle").is_some() && !rustpg_engine::project::made_before_041(&old), "stamped now");
+        assert!(crate::starter::older_news(&old, "1.2").is_some_and(|n| n.contains("before 0.41.0") && n.contains("1.2")));
+        assert_eq!(crate::starter::older_news(&old, "1.2"), None, "said once");
+        // Taken whole: what it doesn't have comes in, the rest stays as it is.
+        let mut lib = lib;
+        let pack = three().unwrap().pack.clone();
+        let preview = preview_of(&lib, &pack);
+        assert!(preview.installed.is_none() && preview.update.is_none() && preview.new.contains(&(RefKind::Item, "torch".to_string())));
+        install_into(&mut lib, &pack, SameId::Keep, CAME_WITH_EDITOR, &|_| Ok(())).unwrap();
+        assert_eq!(read_record(&old)[0].manifest.version, "1.2");
         // A library the starter never filled: no record, and nothing comes into it.
         let other = dir.join("other");
         library::open_library(&other).unwrap();
@@ -986,11 +974,6 @@ mod tests {
         let look = tool(&mut ws, Call::PackLook(PackParams { file: Some(file.clone()), ..Default::default() })).unwrap();
         assert!(look.starts_with("Pack \"Market things\" (id market-things), version 1.2") && look.contains("Author: Anna") && look.contains("Licence: CC BY 4.0"), "{look}");
         assert!(look.contains("The same as the library's (0)") && look.contains("prop chest") && look.contains("item potion"), "{look}");
-        // A pack file of before the rename (`.r2dpack`) is read as well: the file's content tells what it is.
-        let old = out.join("market-things-1.2.r2dpack");
-        std::fs::copy(&file, &old).unwrap();
-        let look_old = tool(&mut ws, Call::PackLook(PackParams { file: Some(old.display().to_string()), ..Default::default() })).unwrap();
-        assert_eq!(look_old, look);
         assert!(tool(&mut ws, Call::PackLook(PackParams { source: Some(out.display().to_string()), ..Default::default() })).unwrap_err().contains("id of a pack"));
         // The folder as a source: added, listed with what it offers; installed from it.
         let added = tool(&mut ws, Call::PackSourceAdd(PackSourceParams { address: out.display().to_string() })).unwrap();

@@ -174,7 +174,7 @@ impl Game {
             let uid = self.next_spawn_uid;
             self.next_spawn_uid += 1;
             let sp = &self.spawners[si];
-            let mut e = self.new_rt_entity(EntityKind::Character, &character, uid, "", pos, Facing::Down, true, 0);
+            let mut e = self.new_rt_entity(EntityKind::Character, &character, uid, "", pos, Facing::Down, true);
             e.spawned_by = Some(sp.zone);
             // The spawner's loot table goes to its characters.
             if let Some(loot) = self.loaded.map.zones.iter().find(|z| z.uid == sp.zone).and_then(|z| z.loot.clone()) {

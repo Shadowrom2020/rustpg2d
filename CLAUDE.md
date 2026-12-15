@@ -213,11 +213,14 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
     (`Core3`: `Ground` / `GroundChunk`, `Decor`)
     is stored by position without defaults and is frozen: a new property goes into `Meta`, or the
     format version is bumped with a reader for the old one.
-  - Projects older than 0.35 are refused (`project::made_before_035`); 0.35 is the bridge that converts them.
+  - Everything before 0.41.0 is refused with one message (`project::MADE_BEFORE_041`, decided 2026-12-15): `project.ron`
+    carries `engine_version` (a project or library without it is older: `project::made_before_041` / `refuse_older`), saves
+    `SAVE_VERSION` 3, maps `map::io::FORMAT_VERSION` 4, packs `packs::FORMAT` 2; a lower number is refused. There is no
+    converter: raise the number when a format breaks, so older files are refused plainly instead of half-read.
   - Save games are `WorldState` RON: every new field needs a serde default.
-  - `crates/engine/tests/fixtures/` holds 0.35's files (the example's defs and village at v0.35.0-alpha.1, a 0.35 quick save)
-    and an older `project.ron` for the refusal; `cargo test -p rustpg-engine --test compat` must keep loading them. When a format
-    changes, add the previous release's file as a fixture (its README says how); never edit one.
+  - `crates/engine/tests/fixtures/` holds the smallest save (`saves/minimal.ron`, every other field defaulted), the
+    smoke run's save (`saves/save-current.ron`) and a two-bone model; its README says what each is for. Never edit one
+    without the user's word.
 - A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
   the player's *View size*). The world is drawn in three dimensions (`render/scene3d.rs`: figures are live
@@ -555,13 +558,12 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   commit it (it is git-ignored).
 - Libraries take nothing by themselves: a new one is filled once by installing the starter pack
   (`editor-core/src/starter.rs` `open_library`, listed as *came with the editor*); a library filled
-  before 0.36 (it has a `starter.stamp`, no record) is recorded as having it, its assets untouched
-  (`packs::record_starter`); the starter's own folder, opened as the library in repository mode,
+  before 0.41.0 (no `engine_version` in its `project.ron`) loses its starter record, its assets untouched
+  (`packs::forget_starter`), and is offered the starter whole (said once: `starter::older_news`); the starter's own folder, opened as the library in repository mode,
   is left alone. Newer starter assets arrive only as the pack's update, which the creator looks at
   first (the Library tab, asset by asset: `packs.rs` `update_in` / `update_pack`; the editor says
   once that it has a newer one: `starter_news`, `packs.ron`'s `told`). The update needs
-  `assets/starter_history.ron` to know every shipped
-  version: after changing the starter library run `cargo run -p rustpg-editor-core --example
+  `assets/starter_history.ron` to know every version shipped since 0.41.0: after changing the starter library run `cargo run -p rustpg-editor-core --example
   starter_history` (the test `starter_history_covers_the_starter` in `editor-core/src/starter.rs` fails until then;
   the starter library's own consistency is `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`).
 - `gfx`'s `Image::export_png` flips vertically (as macroquad's did: right for `get_screen_data`, whose rows come bottom first).
@@ -575,8 +577,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   pack installed in `<library>/../starter/`); `packs starter` shows the starter library this editor
   has as a pack (the Library tab's *Take the one this editor has*), *Download it* fetches the
   release's (`RUSTPG_STARTER_URL=http://127.0.0.1:PORT/<dir with SHA256SUMS and the pack>` for
-  a test). Raise `packs::FORMAT` when the pack format itself changes (readers refuse a newer one);
-  `starter_pack::FORMAT` is 0.35's starter file's and stays (a 0.35 editor refuses the new pack
-  plainly).
+  a test). Raise `packs::FORMAT` when the pack format itself changes (readers refuse a newer one,
+  and an older one with the one message).
 - Interaction: E checks the tile in front of the player (also across a counter / solid
   tile for NPCs); right-click walks there first. Place test players accordingly.

@@ -1418,6 +1418,7 @@ mod tests {
         db.items.push(ItemDef { id: "coin".into(), name: "Coin".into(), icon: SpriteRef::new("items", 0), ..Default::default() });
         let mut cfg = ProjectConfig {
             name: "p".into(),
+            engine_version: String::new(),
             tile_size: 32,
             start_map: "village".into(),
             start_spawn: "s".into(),
@@ -1429,7 +1430,6 @@ mod tests {
         day_minutes: 24.0, start_hour: 8.0,
         skills: Default::default(),
         rules: Default::default(),
-        rules_version: 1,
         progression: Default::default(),
         dialog_portraits: true,
         auto_emotions: true,

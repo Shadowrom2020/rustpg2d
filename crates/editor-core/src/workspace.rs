@@ -209,9 +209,9 @@ impl Workspace {
     }
 
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy
-    /// of). Projects of versions before 0.35 are refused: 0.35 converts them.
+    /// of). Projects of versions before 0.41.0 are refused (`project::refuse_older`).
     pub fn new(root: PathBuf, gpu: Gpu) -> Result<Workspace> {
-        rustpg_engine::project::refuse_before_035(&root)?;
+        rustpg_engine::project::refuse_older(&root)?;
         let (project, warnings) = Project::load_with_warnings(&root)?;
         let mut ws = Workspace::with_project(project, true, gpu);
         ws.note_defs_warnings(warnings);
@@ -245,7 +245,7 @@ impl Workspace {
             let (file, made) = match crate::project_file::converted_name(&path) {
                 f if crate::project_file::is_project_file(&f) => (f, false),
                 _ => {
-                    rustpg_engine::project::refuse_before_035(&path)?;
+                    rustpg_engine::project::refuse_older(&path)?;
                     Project::load_with_warnings(&path)?;
                     ProjectFile::convert_folder(&path)?
                 }

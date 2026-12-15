@@ -460,7 +460,6 @@ fn shrine_blessing() {
 | `player_facing()` | `"up"`, `"down"`, `"left"` or `"right"`. |
 | `heal(amount)` | Restores hit points; a negative amount hurts the player. *(queued)* |
 | `heal_character(name, amount)` | Restores a character's hit points (a companion, any character with HP; `"player"` = the player); a negative amount hurts it. *(queued, since 0.27)* |
-| `heal_npc(name, amount)` | **Deprecated** since 0.27: use `heal_character` (the same; the old name still works). *(queued)* |
 | `current_map()` | Name of the current map. |
 | `set_home(map, owned)` | Makes a map one of the player's homes (`true`) or no longer (`false`): furniture items can be placed there ([Gameplay › Homes and furniture](09-gameplay.md#homes-and-furniture)). Saved with the game. |
 | `is_home(map)` | Whether a map is one of the player's homes. |
@@ -500,7 +499,6 @@ fn shrine_blessing() {
 | `teleport(map, spawn)` | Moves the player to a spawn point on a map (also the current one). *(queued, blocks)* |
 | `set_active(target, active)` | Shows or hides an entity. Hidden entities don't collide or react. Saved. *(queued)* |
 | `set_state(target, state)` | Switches a prop to one of its states (sprite, solid or not). Saved. *(queued)* |
-| `set_frame(target, frame)` | Older way to change a prop's look (frame offset); prefer `set_state`. *(queued)* |
 | `set_locked(target, locked)` | Locks or unlocks a prop without a key (unlocking applies its *on unlock* effect; an unlocked **door** stays closed until someone opens it). Locking closes it. *(queued)* |
 | `is_locked(target)` | Whether a prop on this map (`SELF`, a name) is locked; `false` for props without a lock. |
 | `move_by(target, dx, dy)` | Walks a character by whole tiles. *(queued, blocks until it arrives)* |
@@ -1026,7 +1024,6 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `armor_class()` | The hero's armor class: 10 + the DEX modifier + the worn armor's defense. *(since 0.28)* |
 | `hit_dice()` | The hit dice the hero has left (one per level; resting spends and regains them). *(since 0.28)* |
 | `npc_stat(target, field)` | A value of a character's SRD stat block: `"str"` to `"cha"`, `"ac"`, `"hp"`, `"speed"` and `"darkvision"` (feet) or `"xp"`; target `"self"` (also `SELF`) or a name on this map. `-1` when it has no stat block. *(since 0.28)* |
-| `set_skill(skill, level)` | **Deprecated** since 0.28: use `set_proficient`. Makes the hero proficient (level above 0) or not. *(queued)* |
 
 **Removed in 0.28** with the skill tree: `skill_points()` and `give_skill_points(amount)`. Scripts
 that call them stop with an error at that line (the script check reports it).
@@ -1111,9 +1108,6 @@ running keeps the longer duration; exhaustion adds a level.
 | `level_up_pending()` | Whether level-up choices (the hero's or a party member's) wait for the level-up window. *(since 0.30)* |
 | `set_class(target, class)` | Gives the hero (`"player"`) or a party member on this map a class: its saving throws and proficiencies; the choices of the levels it has open the level-up window (the *Set class* action). *(queued, since 0.30)* |
 | `set_class(target, class, level)` | Like above; a party member also gets this level (it joins at it: its experience and hit points follow). The example's `set_class("finn", "ranger", level())` makes Old Finn a ranger at the hero's level. *(queued, since 0.30)* |
-| `cure(target, effect)` | **Deprecated** since 0.28: use `remove_condition`. *(queued)* |
-| `cure(target)` | **Deprecated** since 0.28: use `remove_condition(target, "all")`. *(queued)* |
-| `has_effect(effect)` | **Deprecated** since 0.28: use `has_condition`. |
 
 ```rust
 fn swamp_gas() {
@@ -1438,7 +1432,13 @@ game's error line, like the script check, says what replaces it. Removed in 0.36
 strength, seconds)` (`apply_condition(target, condition, seconds, options)`: `"poison"` is
 `apply_condition(target, "poisoned", seconds, #{ damage: "1d4", type: "poison" })`, `"stun"` is
 `"stunned"`, `"slow"` is `"restrained"`) and `skill(skill)` (`is_proficient(skill)`, which says
-`true` / `false` instead of `1` / `0`).
+`true` / `false` instead of `1` / `0`). Removed in 0.42: `set_skill(skill, level)` (use
+`set_proficient(skill, on)`), `cure(target, effect)` and `cure(target)` (`remove_condition(target,
+condition)`; `"all"` ends every condition), `has_effect(effect)` (`has_condition(condition)`),
+`heal_npc(name, amount)` (`heal_character(target, amount)`) and `set_frame(target, frame)` (a
+prop's frame offset: `set_state(target, state)`). Since 0.42 the conditions are named only by
+their own names: 0.27's effect names (`"poison"`, `"stun"`, `"slow"`, `"haste"`…) are no longer
+read as conditions.
 
 - **Until 1.0** a function may still change or go away; the CHANGELOG says so in a *Breaking:*
   line.

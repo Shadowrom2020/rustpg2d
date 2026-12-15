@@ -81,7 +81,7 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
     // A save standing on tile (x, y) of a map (loading runs no *Map enter* events), as slot `name`.
     let save_at = |name: &str, map: &str, x: f32, y: f32| {
         let (x, y) = (x * 32.0 + 16.0, y * 32.0 + 16.0);
-        let text = format!("(flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({x:.1}, {y:.1}), player_facing: Up, hour: 12.0)");
+        let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({x:.1}, {y:.1}), player_facing: Up, hour: 12.0)");
         std::fs::write(root.join("saves").join(format!("{name}.ron")), text).unwrap();
     };
 

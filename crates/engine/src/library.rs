@@ -15,7 +15,6 @@
 //! appends them to `scripts/library.rhai` of the target (functions it already has are kept).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
@@ -36,15 +35,6 @@ pub type AssetRef = (RefKind, String);
 /// Asset kinds in dependency order (things later in the list may refer to earlier ones).
 pub const KINDS: [RefKind; 21] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Sheet, RefKind::Animation, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
 
-/// A package's or library's tile size: 32 px (0 = not written). Another one is art of the 16 px
-/// projects, whose conversion 0.35 still had.
-fn tile_size(t: u32) -> Result<u32> {
-    match t {
-        0 | TILE_SIZE => Ok(TILE_SIZE),
-        t => bail!("made with {t} px tiles, before R(ust)PG 0.35: open it with 0.35 first"),
-    }
-}
-
 pub fn kind_label(k: RefKind) -> &'static str {
     k.label()
 }
@@ -54,9 +44,6 @@ struct Manifest {
     version: u32,
     name: String,
     tile_size: u32,
-    /// Tilesets: a package of tiles, from before painted maps (refused: 0.35 converted it).
-    #[serde(default, skip_serializing)]
-    tilesets: Vec<serde::de::IgnoredAny>,
     #[serde(default)]
     sheets: Vec<SheetDef>,
     #[serde(default)]
@@ -561,7 +548,6 @@ impl Bundle {
             version: PACK_VERSION,
             name: self.name.clone(),
             tile_size: self.tile_size,
-            tilesets: Vec::new(),
             sheets: self.db.sheets.clone(),
             sounds: self.db.sounds.clone(),
             items: self.db.items.clone(),
@@ -589,44 +575,6 @@ impl Bundle {
         crate::project::ron_text(&m)
     }
 
-    /// Writes a 0.35 asset package (a zip with `manifest.ron` and `files/…`): what a pack
-    /// ([`crate::packs`]) holds as its assets, without a pack's own manifest.
-    pub fn to_pack(&self) -> Result<Vec<u8>> {
-        let manifest = self.manifest_text()?;
-        let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
-        let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        zw.start_file("manifest.ron", opts)?;
-        zw.write_all(manifest.as_bytes())?;
-        for (rel, bytes) in &self.files {
-            zw.start_file(format!("files/{rel}"), opts)?;
-            zw.write_all(bytes)?;
-        }
-        Ok(zw.finish()?.into_inner())
-    }
-
-    /// Reads a `.rpgpack` package.
-    pub fn from_pack(bytes: &[u8]) -> Result<Bundle> {
-        let mut za = zip::ZipArchive::new(Cursor::new(bytes)).context("not an asset package")?;
-        let mut manifest = String::new();
-        za.by_name("manifest.ron").context("package has no manifest.ron")?.read_to_string(&mut manifest)?;
-        let mut files = BTreeMap::new();
-        for i in 0..za.len() {
-            let mut f = za.by_index(i)?;
-            let name = f.name()?.to_string();
-            let Some(rel) = name.strip_prefix("files/").map(str::to_string) else { continue };
-            if f.is_dir() {
-                continue;
-            }
-            if !safe_rel(&rel) {
-                bail!("unsafe path in package: {rel}");
-            }
-            let mut data = Vec::new();
-            f.read_to_end(&mut data)?;
-            files.insert(rel, data);
-        }
-        Bundle::from_manifest(&manifest, files)
-    }
-
     /// The bundle of a package's `manifest.ron` text and its files (by project-relative path).
     pub fn from_manifest(manifest: &str, files: BTreeMap<String, Vec<u8>>) -> Result<Bundle> {
         let m: Manifest = ron::from_str(manifest).context("parsing manifest.ron")?;
@@ -634,10 +582,7 @@ impl Bundle {
             bail!("package version {} is newer than this editor supports ({PACK_VERSION})", m.version);
         }
         let db = Database { sheets: m.sheets, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, ..Default::default() };
-        if !m.tilesets.is_empty() {
-            bail!("a package of tiles, made before R(ust)PG 0.21: open it with 0.35 first");
-        }
-        let mut b = Bundle { name: m.name, tile_size: tile_size(m.tile_size)?, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
+        let mut b = Bundle { name: m.name, tile_size: TILE_SIZE, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
         b.prune_lang();
         for rel in asset_files(&b.db) {
             if !rel.is_empty() && !b.files.contains_key(&rel) {
@@ -659,9 +604,6 @@ impl Bundle {
         let mut db = crate::project::parse_defs(|n| text(&format!("defs/{n}.ron")))?;
         db.quests.clear();
         db.achievements.clear();
-        if files.iter().any(|(p, _)| *p == "defs/tilesets.ron") {
-            bail!("a library of tiles, made before R(ust)PG 0.21: open it with 0.35 first");
-        }
         let wanted: BTreeSet<String> = files_of(&db).into_iter().collect();
         let mut out = BTreeMap::new();
         for (rel, bytes) in files {
@@ -683,7 +625,7 @@ impl Bundle {
                 scripts.entry(f.name).or_insert(f.text);
             }
         }
-        let mut b = Bundle { name: config.name, tile_size: tile_size(config.tile_size)?, db, files: out, scripts, ..Default::default() };
+        let mut b = Bundle { name: config.name, tile_size: TILE_SIZE, db, files: out, scripts, ..Default::default() };
         // The translations of its texts (`lang/<code>.ron`).
         for (rel, bytes) in files {
             let Some(code) = rel.strip_prefix("lang/").and_then(|r| r.strip_suffix(".ron")).filter(|c| !c.contains('/')) else { continue };
@@ -1122,7 +1064,9 @@ pub type LibraryFiles<'a> = [(&'a str, &'a [u8])];
 
 /// Opens the library at `dir`, creating it (empty) if needed. Nothing comes into it by itself:
 /// the editor installs the starter library into a new one as a pack (`editor_core::starter`),
-/// and every pack's new and changed assets come as an update the creator sees.
+/// and every pack's new and changed assets come as an update the creator sees. A library an
+/// editor before 0.41.0 wrote (`project::made_before_041`) is opened too: the editor offers it
+/// the starter library whole (`editor_core::starter::open_library`).
 pub fn open_library(dir: &Path) -> Result<Project> {
     if !dir.join("project.ron").exists() {
         std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
@@ -1130,16 +1074,8 @@ pub fn open_library(dir: &Path) -> Result<Project> {
         lib.save_config()?;
         lib.save_defs()?;
     }
-    // (A library of a version before 0.35 is refused, as projects are: 0.35 converts it.)
-    crate::project::refuse_before_035(dir).with_context(|| format!("the asset library {}", dir.display()))?;
     Project::load(dir)
 }
-
-/// The mark of a library an editor before 0.36 filled: until then the starter library's new
-/// assets came into a library by themselves whenever the editor's starter set changed, and this
-/// file named the set last applied. Such a library is recognised as having the starter pack
-/// installed (`editor_core::packs::record_starter`); nothing writes the file any more.
-pub const OLD_STARTER_STAMP: &str = "starter.stamp";
 
 /// Adds a bundle to the library and saves it.
 pub fn add_to_library(lib: &mut Project, mut bundle: Bundle) -> Result<MergeReport> {
@@ -1154,11 +1090,9 @@ pub fn add_to_library(lib: &mut Project, mut bundle: Bundle) -> Result<MergeRepo
 mod tests {
     use super::*;
 
-    /// Packages and libraries of 16 px art (before 0.35) are refused; 0 = not written = 32 px.
-    #[test]
-    fn only_32_px_packages_are_read() {
-        assert_eq!((tile_size(0).unwrap(), tile_size(32).unwrap()), (32, 32));
-        assert!(tile_size(16).unwrap_err().to_string().contains("0.35"));
+    /// A bundle written as a pack's `assets/manifest.ron` with its files, and read back.
+    fn through_pack(b: &Bundle) -> Bundle {
+        Bundle::from_manifest(&b.manifest_text().unwrap(), b.files.clone()).unwrap()
     }
 
     fn tmp(name: &str) -> PathBuf {
@@ -1269,7 +1203,7 @@ mod tests {
         assert_eq!(b.lang["de"].iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>(), ["Pointy sticks.=Spitze Stöcke.", "arrows=Pfeile"], "only its own texts");
         assert_eq!(b.lang["fr"].len(), 1);
         // Through a package and a library folder.
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         let files = b.to_files().unwrap();
         assert!(files.iter().any(|(p, _)| p == "lang/de.ron"));
         let b = Bundle::from_files(&borrowed(&files)).unwrap();
@@ -1315,7 +1249,7 @@ mod tests {
         assert_eq!(b.db.items.len(), 2);
         assert_eq!(b.db.sheets.len(), 1);
         assert!(b.files.contains_key("sprites/items.png"));
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         assert_eq!(b.db.items.len(), 2);
 
         // Into an empty project: everything is added.
@@ -1378,7 +1312,7 @@ mod tests {
         assert!(b.db.model("hero_3d").is_some());
         assert!(b.files.contains_key("models/hero.glb") && b.files.contains_key("models/hero_clips.glb"));
         // Through a package and a library folder, into a project.
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         let owned = b.to_files().unwrap();
         let files: Vec<(&str, &[u8])> = owned.iter().map(|(p, d)| (p.as_str(), d.as_slice())).collect();
         let b = Bundle::from_files(&files).unwrap();
@@ -1409,7 +1343,7 @@ mod tests {
         assert!(asset_files(&db).contains(&"models/hair_mask.png".to_string()));
         let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&m)).unwrap();
         assert_eq!(b.files.get("models/hair_mask.png").map(Vec::as_slice), Some(&b"mask"[..]));
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         // Into a project that has another picture by that name: the mask comes in renamed, and the model names it.
         let dest = tmp("masks_dest");
         std::fs::create_dir_all(dest.join("models")).unwrap();
@@ -1432,7 +1366,7 @@ mod tests {
         let r = (RefKind::Recipe, "fletch".to_string());
         let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&r)).unwrap();
         assert!(b.db.item("arrows").is_some() && b.db.item("bow").is_some() && b.db.sheet("items").is_some());
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         assert_eq!(b.db.recipe("fletch"), db.recipe("fletch"));
         // Renaming an item in a project follows into its recipes.
         let mut cfg = ProjectConfig::new("p");
@@ -1466,7 +1400,7 @@ mod tests {
         let chosen: Vec<ScriptFn> = fns.iter().filter(|f| f.name != "shop_talk").cloned().collect();
         let b = Bundle::collect_with_scripts(&db, &root, 32, "x", std::slice::from_ref(&spell), &chosen).unwrap();
         assert!(b.db.sheet("boom").is_some());
-        let b = Bundle::from_pack(&b.to_pack().unwrap()).unwrap();
+        let b = through_pack(&b);
         assert_eq!(b.scripts.keys().collect::<Vec<_>>(), ["cast_fireball", "fireball_at", "helper"]);
 
         // Into a library: appended to scripts/library.rhai, and found again from there.
@@ -1530,7 +1464,6 @@ mod tests {
         // A new library is empty: nothing comes into it by itself (the editor installs the
         // starter library into it as a pack, whose assets come in as add_missing brings them).
         assert!(open_library(&dir).unwrap().db.items.is_empty());
-        assert!(!dir.join(OLD_STARTER_STAMP).exists());
         let fill = |files: &[(String, Vec<u8>)]| -> Project {
             let mut lib = open_library(&dir).unwrap();
             Bundle::from_files(&borrowed(files)).unwrap().add_missing(&mut lib.db, &dir).unwrap();

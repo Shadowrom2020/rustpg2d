@@ -224,10 +224,8 @@ impl ColorFeature {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum SheetKind {
-    /// Anything else: props, items, effects. (Sheets of the characters of earlier versions,
-    /// layered parts and the 0.17 figures, load as plain sprites: characters are 3D models.)
+    /// Anything else: props, items, effects.
     #[default]
-    #[serde(alias = "Hair", alias = "Beard", alias = "Outfit", alias = "Armor", alias = "Held", alias = "Body")]
     Sprite,
     /// Emotion icons shown over characters' heads: every tag (named frame range) is an emotion
     /// (`emote(target, "joy")`, the *Show emotion* action).
@@ -1474,10 +1472,6 @@ pub enum OnUnlock {
     Nothing,
     /// The prop disappears (gates, rubble, ...).
     Disappear,
-    /// From before named states: shows the prop's picture `frame` frames further on and stops
-    /// blocking movement. Files of 0.35 use [`OnUnlock::ToState`]; this stays read (the variants
-    /// are stored by their place in maps) and works as it did.
-    Open { frame: u32 },
     /// Switches the prop to one of its states (sprite + whether it blocks movement).
     ToState { state: String },
 }
@@ -1560,10 +1554,6 @@ pub struct ContainerSpec {
     /// Message shown when the conditions don't hold.
     #[serde(default)]
     pub locked_text: String,
-    /// From before named states: the frame offset shown the first time it is opened (0 = none;
-    /// `open_state` names the state instead).
-    #[serde(default)]
-    pub open_frame: u32,
     /// State the prop switches to the first time it is opened ("" = no change).
     #[serde(default)]
     pub open_state: String,
@@ -1571,7 +1561,7 @@ pub struct ContainerSpec {
 
 impl Default for ContainerSpec {
     fn default() -> Self {
-        ContainerSpec { size: 8, items: vec![], conditions: vec![], locked_text: String::new(), open_frame: 0, open_state: String::new() }
+        ContainerSpec { size: 8, items: vec![], conditions: vec![], locked_text: String::new(), open_state: String::new() }
     }
 }
 
@@ -2490,15 +2480,6 @@ impl PropDef {
             Some(s) => (&s.sprite, s.solid),
             None => (&self.sprite, self.solid),
         }
-    }
-    /// The state a frame offset refers to (if any): saves from before named states kept a
-    /// prop's frame offset instead of its state.
-    pub fn state_of_offset(&self, offset: u32) -> Option<String> {
-        if offset == 0 {
-            return Some(self.default_state.clone());
-        }
-        let sprite = SpriteRef { frame: self.sprite.frame + offset, ..self.sprite.clone() };
-        self.states.iter().find(|s| s.sprite == sprite).map(|s| s.name.clone())
     }
 }
 
@@ -3829,8 +3810,8 @@ mod tests {
 
     #[test]
     fn relockable_locks() {
-        // Locks saved before relocking existed can't be relocked.
-        let old: LockSpec = ron::from_str(r#"(key: "key", on_unlock: Open(frame: 1))"#).unwrap();
+        // A lock that doesn't say it relocks can't be relocked.
+        let old: LockSpec = ron::from_str(r#"(key: "key", on_unlock: ToState(state: "open"))"#).unwrap();
         assert!(old.consume_key && !old.relock && !old.can_relock());
         let gate = LockSpec { relock: true, ..old.clone() };
         assert!(gate.can_relock());
@@ -3839,38 +3820,20 @@ mod tests {
     }
 
     #[test]
-    fn prop_states_and_frame_offsets() {
-        // A gate with a closed and an open state (as 0.35 writes it); a lock of the frame-offset
-        // kind (`Open`, before named states) is read as it is: nothing converts it any more.
+    fn prop_states() {
+        // A gate with a closed and an open state, its lock switching it to the open one.
         let gate: PropDef = ron::from_str(
             r#"(id: "gate", name: "Gate", sprite: (sheet: "props", frame: 3), solid: true, default_state: "closed",
                 states: [(name: "open", sprite: (sheet: "props", frame: 15), solid: false)],
-                lock: Some((key: "key", on_unlock: Open(frame: 12))))"#,
+                lock: Some((key: "key", on_unlock: ToState(state: "open"))))"#,
         )
         .unwrap();
         assert_eq!(gate.state_names(), vec!["closed", "open"]);
-        assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::Open { frame: 12 });
+        assert_eq!(gate.lock.as_ref().unwrap().on_unlock, OnUnlock::ToState { state: "open".into() });
         let (sprite, solid) = gate.state_look(1);
         assert_eq!((sprite.frame, solid), (15, false));
         assert!(gate.state_look(0).1);
         assert_eq!(gate.state_index(""), Some(0));
-        // A save from before named states names a frame offset: the state that shows it.
-        assert_eq!(gate.state_of_offset(12).as_deref(), Some("open"));
-        assert_eq!(gate.state_of_offset(0).as_deref(), Some("closed"));
-        assert_eq!(gate.state_of_offset(5), None);
-    }
-
-    /// Fields of earlier versions that are gone (pictures in the hand, a carried prop's marks,
-    /// four pictures of a prop, an animated picture, wall sets, a figure's `body`) are skipped
-    /// when old files are read.
-    #[test]
-    fn removed_fields_are_skipped_in_old_files() {
-        let i: ItemDef = ron::from_str(r#"(id: "i", name: "I", icon: (sheet: "s", frame: 1), held: Some((sprite: (sheet: "held", frame: 0), grip: (0.5, 0.6), points: -90.0, scale: 1.25)))"#).unwrap();
-        assert_eq!(i, ItemDef { id: "i".into(), name: "I".into(), icon: SpriteRef::new("s", 1), ..Default::default() });
-        let p: PropDef = ron::from_str(r#"(id: "p", name: "P", sprite: (sheet: "s", frame: 3), carry: Some((grip: (0.5, 0.6))), pieces: ["a", "b"], anim: Some((frames: [3, 40], fps: 2.0)), turns: [(sheet: "w", frame: 0)])"#).unwrap();
-        assert_eq!(p, PropDef { id: "p".into(), name: "P".into(), sprite: SpriteRef::new("s", 3), ..Default::default() });
-        let a: Appearance = ron::from_str(r#"(model: "hero", body: "farmer_m")"#).unwrap();
-        assert_eq!(a, Appearance { model: "hero".into(), ..Default::default() });
     }
 }
 
@@ -3943,7 +3906,7 @@ mod crop_tests {
         assert!(it.crop.is_none());
         let p: PropDef = ron::from_str(r#"(id: "soil", name: "Soil", sprite: (sheet: "props", frame: 0))"#).unwrap();
         assert!(!p.plot);
-        let st: crate::state::EntityState = ron::from_str(r#"(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
+        let st: crate::state::EntityState = ron::from_str(r#"(active: true, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
         assert_eq!(st.planted.unwrap().bonus, 0.0);
     }
 }

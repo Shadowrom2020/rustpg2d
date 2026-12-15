@@ -100,20 +100,14 @@ impl Condition {
         }
     }
 
-    /// A condition by id or name; 0.27's effect names read as their nearest condition (`poison`,
-    /// `stun`, `slow`), the others as `Any` (`None` = nothing known by that name).
+    /// A condition by id or name; `any`, `all` and "" are `Any` (`None` = nothing known by that
+    /// name).
     pub fn parse(s: &str) -> Option<Condition> {
         let s = s.trim().to_ascii_lowercase();
         if let Some(c) = Condition::ALL.into_iter().find(|c| c.id() == s) {
             return Some(c);
         }
-        match s.as_str() {
-            "poison" => Some(Condition::Poisoned),
-            "stun" => Some(Condition::Stunned),
-            "slow" => Some(Condition::Restrained),
-            "any" | "all" | "" | "burn" | "regen" | "haste" | "strength" | "weakness" | "shield" => Some(Condition::Any),
-            _ => None,
-        }
+        matches!(s.as_str(), "any" | "all" | "").then_some(Condition::Any)
     }
 
     /// The badge over heads and on the HUD, in English (`ActiveCondition::badge_in` says it in the
@@ -241,7 +235,7 @@ impl ConditionSpec {
         ConditionSpec::new(condition, if condition == Condition::Exhaustion { 0.0 } else { 6.0 })
     }
 
-    /// Nothing happens when it is applied (an old haste or strength effect).
+    /// Nothing happens when it is applied (no condition, no damage, no buff).
     pub fn is_nothing(&self) -> bool {
         self.condition.is_none_or(|c| c == Condition::Any) && self.ongoing.is_none() && self.buff.is_none()
     }

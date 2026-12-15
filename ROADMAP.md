@@ -428,13 +428,33 @@ short plan (CLAUDE.md, *Content first*).
     naming 0.41.0 (the map's stored data unchanged); an older library is offered the new starter pack whole (own assets
     kept, edited starter assets replaced only after asking); the starter history reset to today's set; the no-op actions
     `GiveSkillPoints` and `AddMana` removed; `tile_size` stays a fixed field; the `minimal.ron` save test stays.
-  - [ ] *The removal* (`feature/no-old-formats`): the 0.35 bridge (`made_before_035` becomes one plain refusal of
+  - [x] *The removal* (`feature/no-old-formats`, 2026-12-15): the 0.35 bridge (`made_before_035` becomes one plain refusal of
     anything older than 0.41.0), the readers and defaults kept for 0.35 to 0.40 files, old shared files read as packs,
     the starter history's asset by asset update for libraries older than this version, the deprecated script names
     (their replacements named by `script_api::REMOVED`), `split_label` and the like; `crates/engine/tests/fixtures/` of
     0.35 and 0.27 removed with their tests and the smoke run's old save (a save made by this version in its place). A
     **Breaking:** line each. *Kept:* the take-over of the `rustpg2d` folders (`paths::own_folder`: the user's own
     library and settings), the table of removed script functions.
+    **Done:** `project.ron` carries `engine_version` (written by the serializer: `project::ENGINE_VERSION`; its presence is
+    the stamp, since the workspace's version is still 0.38.0-alpha.1 until the release), saves are `version: 3`, maps
+    format 4 (layout unchanged), packs format 2; anything without or below is refused with `project::MADE_BEFORE_041`
+    (in the nine languages where the game shows a refused save). Rust: about 1,320 lines out, 390 in (of the out about
+    260 tests: `tests/compat.rs`, the 0.35 project test of `editor-core/tests/workspace.rs`, the old-kinds tests of
+    packs, settings, races, defs, render); fixtures 33 files out (93,000 lines with the 0.35 village), one save of this
+    version in (`saves/save-current.ron`, the smoke run's); `assets/starter_history.ron` from 107,000 to 60,000 lines
+    (today's 4,301 definitions; the example now records the working tree only, `--reset` starts it again). Gone: the
+    0.35 converter's checks (16 px, tilesets, `rules_version`, 0.35's race speeds), `.r2dproject` / `.r2dpack` /
+    `.r2dwork` / `.r2dlib` / `.r2dplugin`, `PackManifest::legacy`, `Bundle::to_pack` / `from_pack`, the 0.35 starter
+    file reader, `packs::record_starter` and the `starter.stamp` recognition (an older library: `packs::forget_starter`,
+    `starter::older_news`, the Library tab offers the starter whole), the five script names (`set_frame` with them),
+    *Set frame* / *Give skill points* / *Add mana*, `open_frame` / `OnUnlock::Open` / `EntityInstance.frame` /
+    `EntityState.frame`, 0.27's condition names, serde aliases of old sheet kinds and `Crisp`, the drops' renumbering.
+    The example's 30 maps, both `project.ron`, `props.ron` and `structures.ron` were written again by a one-off
+    converter on the engine (run once, not kept). **Kept, and why:** `split_label` (the built-in languages still have
+    padded keys and the companions' window builds padded lines), `Condition::is_nothing`, the clothing clause of
+    `dress_player` (play-tests started with `--map`), the hit-die filler, the lenient reading of `settings.ron` (it has
+    no version), `EntityState.state` as an Option (None = as placed), `API_VERSION` 0.41 (the removed functions say
+    0.42).
   - [ ] *New fixtures* after the SRD parts (`feature/fixtures-042`): a project, a map and a save of that state, so a
     format that breaks by accident is still caught.
 

@@ -549,7 +549,8 @@ The pages of the *Game* group of the Project browser, each a section here.
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **The game's name** `name` | Game | a text |  |
-| **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Projects saved with another size are of versions before 0.35 and refused (made_before_035). Default: 32. |
+| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.38.0-alpha.1". |
+| **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Default: 32. |
 | **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
 | **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |
 | **Credits** `credits` | Game | a text | The text of the Credits page (menus with a Credits entry); translated like dialogs. |
@@ -561,7 +562,6 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **The player's portrait** `player_portrait` | Hero & party | a SpriteRef | The player's portrait in dialogs (empty = the player character's, else the head and shoulders of the player's model). |
 | **Magic** `skills` | Rules | a SkillSettings | Magic (off by default; the name is from when this held the skill tree's settings too). Default: {"magic":false}. |
 | **The SRD's options** `rules` | Rules | a RulesSettings | The SRD 5.1 rules: what a new hero starts with, check results on screen. Default: {"abilities":[15,14,13,12,10,8],"proficiencies":[],"show_checks":true,"food_water":false,"forced_march":false,"encumbrance":"Plain","camp_item":"bedroll","upkeep":false}. |
-| **Rules version** `rules_version` | Rules *(advanced)* | a whole number | Which conversion to the SRD rules the project has had (crate::srd::RULES_VERSION); a lower one (0 = 0.27 or older) is a project of 0.30 or older, refused (made_before_035). Default: 0. |
 | **The SRD's content in the game** `srd` | Rules | true or false | *Uses SRD 5.1 content* (races, backgrounds, stat blocks of the SRD): the Credits page shows the SRD's attribution (srd::ATTRIBUTION), srd_attribution() returns it, and Problems stops asking for it. |
 | **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |
 | **The game starts at (hour)** `start_hour` | World | a number in h, 0 to 24 | Time of day a new game starts at (hours, 0..24). Default: 8.0. |

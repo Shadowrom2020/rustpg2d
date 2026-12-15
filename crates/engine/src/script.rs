@@ -968,10 +968,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         target: t.into(),
         active: a
     })));
-    engine.register_fn("set_frame", with!(ctx, |c, t: &str, f: i64| c.actions.push(Action::SetFrame {
-        target: t.into(),
-        frame: f.max(0) as u32
-    })));
     engine.register_fn("player_name", with!(ctx, |c| c.world.player_name.clone()));
     engine.register_fn("hour", with!(ctx, |c| c.world.hour as f64));
     // The SRD rules: dice, abilities, checks (they roll at once, into the roll log).
@@ -1151,14 +1147,6 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("combat_round", with!(ctx, |c| c.player.combat_round as i64));
     engine.register_fn("long_rest", with!(ctx, |c| c.actions.push(Action::LongRest { hours: 8.0 })));
     engine.register_fn("long_rest", with!(ctx, |c, h: Dynamic| c.actions.push(Action::LongRest { hours: num(&h).max(0.0) })));
-    engine.register_fn("cure", with!(ctx, |c, t: &str, kind: &str| {
-        if let Some(k) = condition(kind) {
-            c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
-        }
-    }));
-    engine.register_fn("cure", with!(ctx, |c, t: &str| c.actions.push(Action::CureEffect { target: t.into(), kind: None })));
-    engine.register_fn("has_effect", with!(ctx, |c, kind: &str| condition(kind).is_some_and(|k| crate::srd::conditions::has(&c.world.effects, k))));
-    engine.register_fn("set_skill", with!(ctx, |c, id: &str, l: i64| c.actions.push(Action::SetSkill { skill: id.into(), level: l.max(0) as u32 })));
     engine.register_fn("learn_spell", with!(ctx, |c, id: &str| c.actions.push(Action::LearnSpell { spell: id.into() })));
     // (Numbers may be integers or floats in any mix.)
     engine.register_fn("damage_around", with!(ctx, |c, d: Dynamic, r: Dynamic| c.actions.push(Action::DamageAround { damage: num(&d).round() as i32, radius: num(&r), damage_type: None })));
@@ -1409,9 +1397,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("emit", with!(ctx, |c, n: &str| c.actions.push(Action::Emit { name: n.into() })));
     engine.register_fn("heal", with!(ctx, |c, n: i64| c.actions.push(Action::Heal { amount: n as i32 })));
     // A character ("player" works too): companions, friendly characters, enemies (negative hurts).
-    // (heal_npc is the old name of heal_character: deprecated in 0.27, still works.)
     engine.register_fn("heal_character", with!(ctx, |c, t: &str, n: i64| c.actions.push(Action::HealCharacter { target: t.into(), amount: n as i32 })));
-    engine.register_fn("heal_npc", with!(ctx, |c, t: &str, n: i64| c.actions.push(Action::HealCharacter { target: t.into(), amount: n as i32 })));
     engine.register_fn("api_version", || crate::script_api::API_VERSION.to_string());
     engine.register_fn("set_locked", with!(ctx, |c, t: &str, locked: bool| c.actions.push(Action::SetLocked {
         target: t.into(),

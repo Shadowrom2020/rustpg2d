@@ -39,9 +39,6 @@ fn preview_text(p: &Preview) -> String {
     if !p.missing.is_empty() {
         out.push(format!("Missing in the library (install them first): {}", p.missing.iter().map(|n| n.id.as_str()).collect::<Vec<_>>().join(", ")));
     }
-    if m.legacy {
-        out.push("A file of 0.35, read as a pack (its manifest is made up from what the file says).".into());
-    }
     out.push(format!("Holds: {}", if p.holds.is_empty() { "nothing".to_string() } else { p.holds.join(", ") }));
     out.push(format!("Runs: {}", if p.code.is_empty() { "nothing (pictures and data only)".to_string() } else { p.code.join(", ") }));
     out.push(format!("New to the library ({}): {}", p.new.len(), assets_text(&p.new)));

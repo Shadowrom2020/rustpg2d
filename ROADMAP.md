@@ -227,11 +227,36 @@ short plan (CLAUDE.md, *Content first*).
     now waits by time for a map to be entered (its sixty frames were too few once, beside other tests).
     *A new idea it found:* the buildings of every map are built when the game starts, with their pictures and mipmaps,
     and never let go: about 220 MB in the example. Built when their map is entered, that goes.
-  - [ ] *2b Buildings built with their map* (`feature/buildings-on-demand`): see the idea above.
+  - [x] *2b Buildings built with their map* (`feature/buildings-on-demand`, 2026-12-15): a building is a model needed
+    like any other (built on the loading threads when a map that shows it is about to be entered, let go with a left
+    map's models; a test compares it with the one built at once: vertices, picture and mipmaps the same; the editor
+    still builds all). Loading the rest beside the frame now stops past the budget by itself (the buildings had filled
+    it at once and hidden that a start in a small map would load every model: 1.1 GB). Debug, the village at the start:
+    models' CPU side 370 to 191 MB, the peak 1,421 to 1,198 MB. **The day's memory work together, release build, two
+    runs each** (this morning's build with the frame cap against this one; harbour, forest, village): RSS at `game_made`
+    1,664 to 1,687 MB down to 735 to 809 MB; in the village after two maps 2,211 to 2,238 down to 1,484 to 1,494 MB; the
+    peak 2,329 to 2,342 down to 1,551 to 1,593 MB. *The price:* entering the village takes 699 to 710 ms to be ready
+    where it took 561 to 654 ms (its buildings and ground pictures are made during the fade; the forest 224 to 231
+    against 193 to 242 ms). *An idea it leaves:* most of those 700 ms are the ground atlas; a map's atlas kept on disk
+    or built smaller (item 4) would shorten every map change.
   - [ ] *3 The editor's memory* (`feature/editor-lazy-models`): a model loaded when it is first shown (5 GB with the
     example open, every one of 1,666 models loaded at once); what a closed project leaves behind in the process.
   - [ ] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
     then the level loaded chosen from the window and the view, with the player's option.
+    *Studied on 2026-12-15* (`target/texture-detail-study/plan.md`; from the view's maths and every model, sheet and
+    material of the example, nothing run, MB computed from sizes): on the map a figure's 1024 px picture has 8.7 texels
+    to a screen pixel at 720p, 5.8 at 1080p, 4.4 at 1440p (its top levels are never seen; only the dialog's bust needs
+    the top one, from 1440p on); kit pieces 6.9 / 4.6 / 3.4; props' models about 3 / 2 / 1.5; painted sheets and the
+    ground 3.8 and 2.7 / 2.5 and 1.8 / 1.9 and 1.3. **4K needs no more than 1440p** (the view stops growing there and
+    shows more world). Keeping at least one texel a screen pixel would take about 725 MB of the card's 927 MB at 720p,
+    530 MB at 1080p, 200 MB from 1440p on. Order: the numbers by kind, the ground atlas (it halves pictures already),
+    models without colour features, models with them (reduced after recolouring: the colours are matched exactly), the
+    painted sheets (the largest, touches draw code), buildings' density, then resize with hysteresis.
+    **Defaults taken until the user says otherwise:** *Texture detail* in the options is *Automatic* (never fewer than
+    one texel a screen pixel on the map, so nothing should be seen), with *Full*, *Half*, *Quarter*; the dialog's bust,
+    the creator, the character window and photo mode get full detail when they show; the editor always full; the kept
+    picture `house.png` is drawn with *Full*. *To be checked:* 24 sheets (about 46 MB on the card) seem to be named
+    only by buildings' shapes, which read them from their files: their textures may never be drawn.
   - [ ] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
     and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
     else a measured session shows on the main thread.

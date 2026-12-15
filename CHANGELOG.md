@@ -1468,6 +1468,24 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   says `pictures_mb` (the models' pictures and their mipmaps made ready, part of `cpu_mb`, which now counts those
   mipmaps too), and its `gpu_mb` counts the textures as the card holds them (every mipmap level and the glow, a
   texture held twice once: 359 MB in the village, where it said 269) (chapter 17).
+- **Buildings are built with their map:** the game built the models of all the project's building props at the start
+  (the example's 31, each 6 to 7.5 MB of picture and its mipmaps) and held them for the whole session, most of them for
+  maps the player was not on. A building is now built when a map that shows it is needed, like any model: the first
+  map's side by side with its other models, another map's on the loading threads while the screen fades out to it, so
+  it is there for the map's first frame; it is let go of with a left map's models and built again when needed again,
+  exactly as before (a test compares meshes, pictures and mipmaps with the buildings built at once, houses that join
+  whichever comes first; `render/model.rs` `BuildingKit`). The sheets read for them are held only while they are being
+  built. The editor still builds every building when it opens a project. Since the buildings no longer filled the
+  models' budget at the start, loading the rest of the models beside the frame now also stops once they hold more
+  than it (a game started in a house read all 1,635 of the example's models, 1.1 GB, before the next map). Measured
+  in a debug build off screen, before and after: starting in the village, the models' and buildings' steps 177 + 0 ms
+  instead of 96 + 259 (`buildings n=31 built=10`), the models' `cpu_mb` at `game_made` 191 instead of 370
+  (`pictures_mb` 131 instead of 308), the game's memory 845 MB instead of 939 and its peak 1,198 MB instead of 1,421;
+  starting in the harbour, 109 MB instead of 224 (memory 705 MB instead of 848, peak 1,097 instead of 1,268), in the
+  forest after it 166 instead of 280. Entering the village from the forest or a house is made ready during the fade in
+  950 ms instead of 690 to 750 (its ten buildings built then), still before the fade's end, with no longer frames than
+  before. `RUSTPG_PERF`'s `load step=buildings` says `n=` and `built=`, and a `models rest_stopped` line says when
+  loading beside the frame stops (chapter 17).
 - **The smoke run starts one editor less:** `mcp_build WORK PORT walk` walks the agent server's other tools (what
   `mcp_smoke` asks of the example) on the game it has just built, and `scripts/ci/smoke.sh` runs it so; its 15 checks
   stay.

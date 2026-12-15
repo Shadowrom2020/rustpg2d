@@ -48,14 +48,9 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
     // The buildings' sheets decoded side by side first (painted walls and roofs are large files).
     let mut files: Vec<String> = Vec::new();
     for shape in db.props.iter().filter_map(|p| p.building.as_ref()) {
-        let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
-        for sp in pictures.filter(|sp| !sp.is_empty()) {
-            if let Some(def) = db.sheets.iter().find(|d| d.id == sp.sheet).filter(|d| !files.contains(&d.image)) {
-                files.push(def.image.clone());
-            }
-        }
+        sheet_files(db, shape, &mut files);
     }
-    let decoded = crate::render::loading::run_side_by_side(&files, crate::render::loading::threads_now(), &|f: &String| read(f).ok().and_then(|b| Image::from_file_with_format(&b, None).ok()));
+    let decoded = crate::render::loading::run_side_by_side(&files, crate::render::loading::threads_now(), &|f: &String| decode_sheet(read, f));
     let sheets: RefCell<HashMap<String, Option<Image>>> = RefCell::new(files.into_iter().zip(decoded).collect());
     // Each picture cut out and brought to the atlas's density once, for all the buildings showing it.
     type Cut = HashMap<(String, u32, u32, u32), Option<Picture>>;
@@ -66,31 +61,54 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
             return p.clone();
         }
         let p = (|| {
-        let def = db.sheets.iter().find(|s| s.id == sp.sheet)?;
-        let mut cache = sheets.borrow_mut();
-        let img = cache.entry(def.image.clone()).or_insert_with(|| read(&def.image).ok().and_then(|b| Image::from_file_with_format(&b, None).ok())).as_ref()?;
-        let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
-        let cols = (img.width as u32 / fw).max(1);
-        let (cw, ch) = (sp.w.max(1), sp.h.max(1));
-        let (x0, y0) = ((sp.frame % cols) * fw, (sp.frame / cols) * fh);
-        let (w, h) = (cw * fw, ch * fh);
-        if x0 + w > img.width as u32 || y0 + h > img.height as u32 {
-            return None;
-        }
-        // (Row by row: the painted pictures are large.)
-        let (iw, w4) = (img.width as usize, w as usize * 4);
-        let mut bytes = Vec::with_capacity(w4 * h as usize);
-        for y in y0 as usize..(y0 + h) as usize {
-            let at = (y * iw + x0 as usize) * 4;
-            bytes.extend_from_slice(&img.bytes[at..at + w4]);
-        }
-        let out = Image { bytes, width: w as u16, height: h as u16 };
-        let scale = def.scale.max(1) as f32;
-        Some(at_density((out, vec2(w as f32 / scale, h as f32 / scale))))
+            let def = db.sheets.iter().find(|s| s.id == sp.sheet)?;
+            let mut cache = sheets.borrow_mut();
+            let img = cache.entry(def.image.clone()).or_insert_with(|| decode_sheet(read, &def.image)).as_ref()?;
+            cut_picture(def, img, sp)
         })();
         cut.borrow_mut().insert(key, p.clone());
         p
     }
+}
+
+/// The sheet picture in file `file` (relative to the project) decoded, read through `read`; None
+/// when it can't be read.
+pub(crate) fn decode_sheet(read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync), file: &str) -> Option<Image> {
+    read(file).ok().and_then(|b| Image::from_file_with_format(&b, None).ok())
+}
+
+/// The sheets building `shape` shows pictures of (their files, once each; [`picture_reader`]
+/// decodes them first).
+pub(crate) fn sheet_files(db: &Database, shape: &BuildingShape, files: &mut Vec<String>) {
+    let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
+    for sp in pictures.filter(|sp| !sp.is_empty()) {
+        if let Some(def) = db.sheets.iter().find(|d| d.id == sp.sheet).filter(|d| !files.contains(&d.image)) {
+            files.push(def.image.clone());
+        }
+    }
+}
+
+/// Sprite `sp`'s picture cut out of `img`, the decoded picture of its sheet `def`, and brought
+/// to the atlas's density; None when it lies outside the picture.
+pub(crate) fn cut_picture(def: &crate::defs::SheetDef, img: &Image, sp: &SpriteRef) -> Option<Picture> {
+    let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
+    let cols = (img.width as u32 / fw).max(1);
+    let (cw, ch) = (sp.w.max(1), sp.h.max(1));
+    let (x0, y0) = ((sp.frame % cols) * fw, (sp.frame / cols) * fh);
+    let (w, h) = (cw * fw, ch * fh);
+    if x0 + w > img.width as u32 || y0 + h > img.height as u32 {
+        return None;
+    }
+    // (Row by row: the painted pictures are large.)
+    let (iw, w4) = (img.width as usize, w as usize * 4);
+    let mut bytes = Vec::with_capacity(w4 * h as usize);
+    for y in y0 as usize..(y0 + h) as usize {
+        let at = (y * iw + x0 as usize) * 4;
+        bytes.extend_from_slice(&img.bytes[at..at + w4]);
+    }
+    let out = Image { bytes, width: w as u16, height: h as u16 };
+    let scale = def.scale.max(1) as f32;
+    Some(at_density((out, vec2(w as f32 / scale, h as f32 / scale))))
 }
 
 /// `picture` with at most [`DENSITY`] pixels a world pixel: a finer one halved until it has.

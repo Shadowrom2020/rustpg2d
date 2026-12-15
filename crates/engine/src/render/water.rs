@@ -67,7 +67,7 @@ fn smoothstep(a: f32, b: f32, x: f32) -> f32 {
 /// What [`build`] needs to know of each cell value (1.. = the map's materials, then the beds the
 /// renderer added): whether it is water, whether it lies over the water (a deck), and the cell value
 /// of the bed its water look names (0: the nearest ground at the bank).
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Kinds {
     pub water: [bool; 256],
     pub deck: [bool; 256],
@@ -76,7 +76,7 @@ pub struct Kinds {
 
 /// What a map's field is made of, for any thread: its ground, where its decorations stand (world
 /// pixels), the kinds of its cell values, the largest texture side the device takes.
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub ground: std::sync::Arc<Ground>,
     pub decor: Vec<(i32, i32)>,
@@ -309,12 +309,283 @@ pub struct Made {
     wet: Vec<[u16; BLOCK]>,
     /// The decorations standing in the water (world pixels), in order.
     standing: Vec<(i32, i32)>,
+    /// By block: whether it holds water or a deck (the field's blocks are these and the ring round
+    /// them).
+    core: Vec<bool>,
+    /// What it was made of, kept to mend it as its ground changes ([`Made::regrid`]; [`build_to_mend`]).
+    inputs: Option<Box<Inputs>>,
+}
+
+/// What [`Made::regrid`] changed: the pages to send to the card again, whether the table of the
+/// blocks' pages changed (to send again too), how many blocks were made again; `dry`: no water is
+/// left (no field is drawn).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mended {
+    pub pages: Vec<u32>,
+    pub table: bool,
+    pub blocks: usize,
+    pub dry: bool,
 }
 
 impl Made {
-    /// About what it holds in memory (bytes; `RUSTPG_PERF`'s memory lines).
+    /// About what it holds in memory (bytes; `RUSTPG_PERF`'s memory lines): its texture's bytes, its
+    /// tables, what it was made of when that is kept.
     pub fn bytes(&self) -> usize {
-        self.bytes.len() + self.page.len() * 4 + self.wet_of.len() * 4 + self.wet.len() * std::mem::size_of::<[u16; BLOCK]>() + self.standing.len() * 8
+        let kept = self.inputs.as_ref().map_or(0, |i| i.ground.bytes() + i.decor.len() * 8);
+        self.bytes.len() + self.page.len() * 4 + self.wet_of.len() * 4 + self.wet.len() * std::mem::size_of::<[u16; BLOCK]>() + self.standing.len() * 8 + self.core.len() + kept
+    }
+
+    /// The ground it was made of, when that is kept to mend it ([`build_to_mend`]).
+    pub fn ground(&self) -> Option<&Ground> {
+        self.inputs.as_ref().map(|i| &*i.ground)
+    }
+
+    /// What it was made of, taken out of it (to make it anew).
+    pub fn take_inputs(&mut self) -> Option<Inputs> {
+        self.inputs.take().map(|b| *b)
+    }
+
+    /// Every texel of the field, row by row (both halves: [`Made::texel`]).
+    pub fn texels(&self) -> Vec<[u8; 8]> {
+        (0..self.h).flat_map(|y| (0..self.w).map(move |x| (x, y))).map(|(x, y)| self.texel(x, y)).collect()
+    }
+
+    /// How many pages its texture has room for (the dry one too).
+    fn capacity(&self) -> usize {
+        self.cols * ((self.tex_h - self.bh) / PAGE)
+    }
+
+    /// Block `b`'s place in the table: page `p`.
+    fn set_table(&mut self, b: usize, p: u32) {
+        let (bx, by) = (b % self.bw, b / self.bw);
+        let i = (by * self.tex_w + bx) * 4;
+        self.bytes[i..i + 4].copy_from_slice(&[(p & 255) as u8, (p >> 8) as u8, 0, 255]);
+    }
+
+    /// Writes page `p` whole: the texels `look` gives from (`x0`, `y0`) on, both halves.
+    fn write_page(&mut self, p: u32, x0: i64, y0: i64, look: &dyn Fn(i64, i64) -> [u8; 8]) {
+        let (ox, oy) = self.page_at(p);
+        let tex_w = self.tex_w;
+        for y in 0..PAGE {
+            for x in 0..PAGE {
+                let t = look(x0 + x as i64, y0 + y as i64);
+                let l = ((oy + y) * tex_w + ox + x) * 4;
+                self.bytes[l..l + 4].copy_from_slice(&t[..4]);
+                self.bytes[l + PAGE * 4..l + PAGE * 4 + 4].copy_from_slice(&t[4..]);
+            }
+        }
+    }
+
+    /// Block `b`'s texels as the field holds them now (those past the map's edge dry).
+    fn block_texels(&self, b: usize) -> Vec<[u8; 8]> {
+        let (x0, y0) = ((b % self.bw) * BLOCK, (b / self.bw) * BLOCK);
+        (0..BB).map(|i| self.texel(x0 + i % BLOCK, y0 + i / BLOCK)).collect()
+    }
+
+    /// Block `b`'s water texels: none, or `bits` (a row's bits a number).
+    fn set_wet(&mut self, b: usize, bits: [u16; BLOCK]) {
+        let k = self.wet_of[b];
+        match (k, bits.iter().any(|r| *r != 0)) {
+            (NONE, false) => {}
+            (_, false) => self.wet_of[b] = NONE,
+            (NONE, true) => {
+                self.wet_of[b] = self.wet.len() as u32;
+                self.wet.push(bits);
+            }
+            (k, true) => self.wet[k as usize] = bits,
+        }
+    }
+
+    /// The water's texels of its blocks without those let go of (a block that lost its water leaves
+    /// its bits behind until then).
+    fn compact_wet(&mut self) {
+        let live = self.wet_of.iter().filter(|k| **k != NONE).count();
+        if self.wet.len() <= 2 * live + 64 {
+            return;
+        }
+        let mut wet = Vec::with_capacity(live);
+        for k in self.wet_of.iter_mut().filter(|k| **k != NONE) {
+            wet.push(self.wet[*k as usize]);
+            *k = wet.len() as u32 - 1;
+        }
+        self.wet = wet;
+    }
+
+    /// Mends the field kept with what it was made of ([`build_to_mend`]) for its ground's chunks
+    /// that changed (`changes`, `edit`: [`Ground::changes_since`]) and its decorations now at `decor`
+    /// (world pixels): what it holds is then what [`build`] makes of the ground and decorations as
+    /// they are now, a texel for a texel. The blocks a change reaches are made again with the whole
+    /// islands of blocks they belong to (blocks joined by their sides: the numbers of a water body,
+    /// its flow's way and the ground seen through it, come from the whole of it, and no texel's
+    /// numbers depend on another island's), the rest stays; blocks that come to need a page take a
+    /// free one, those that no longer need theirs give it back. A change that reaches no block of the
+    /// field nor its ring makes nothing again. None when it can't be mended (nothing kept, or its
+    /// texture has no room for the pages wanted): make it anew of what it holds then
+    /// ([`Made::take_inputs`]: the changes are in it).
+    pub fn regrid(&mut self, changes: Vec<crate::ground::ChunkChange>, edit: u64, decor: &[(i32, i32)]) -> Option<Mended> {
+        let mut inputs = self.inputs.take()?;
+        let out = self.regrid_with(&mut inputs, changes, edit, decor);
+        inputs.decor = decor.to_vec();
+        self.inputs = Some(inputs);
+        out
+    }
+
+    fn regrid_with(&mut self, inp: &mut Inputs, changes: Vec<crate::ground::ChunkChange>, edit: u64, decor: &[(i32, i32)]) -> Option<Mended> {
+        let Inputs { ground, kinds, .. } = inp;
+        let g = std::sync::Arc::make_mut(ground);
+        let s = Sampling::of(g, self.f)?;
+        let (bw, bh) = (self.bw, self.bh);
+        if (s.w, s.h, s.bw, s.bh) != (self.w, self.h, bw, bh) {
+            return None;
+        }
+        // The blocks the changed chunks reach and their values before the changes.
+        let mut reached = std::collections::BTreeSet::new();
+        for c in &changes {
+            let xs = texel_range(&s.sx, c.cx * CHUNK_CELLS, (c.cx + 1) * CHUNK_CELLS);
+            let ys = texel_range(&s.sy, c.cy * CHUNK_CELLS, (c.cy + 1) * CHUNK_CELLS);
+            if xs.is_empty() || ys.is_empty() {
+                continue;
+            }
+            for by in ys.start / BLOCK..=(ys.end - 1) / BLOCK {
+                for bx in xs.start / BLOCK..=(xs.end - 1) / BLOCK {
+                    reached.insert(by * bw + bx);
+                }
+            }
+        }
+        let before: Vec<(usize, Vec<u8>)> = reached.iter().map(|&b| (b, s.block_vals(g, b))).collect();
+        g.take_changes(changes, edit);
+        let g = &*g;
+        // Those whose values changed; which blocks hold water or a deck now.
+        let counts = |v: u8| kinds.water[v as usize] || kinds.deck[v as usize];
+        let was = ring(&self.core, bw, bh);
+        let mut dirty = vec![false; bw * bh];
+        for (b, old) in before {
+            let now = s.block_vals(g, b);
+            if now != old {
+                dirty[b] = true;
+                self.core[b] = now.iter().any(|&v| counts(v));
+            }
+        }
+        let wanted = ring(&self.core, bw, bh);
+        let sides = |b: usize| {
+            let (x, y) = (b % bw, b / bw);
+            [(x > 0).then(|| b - 1), (x + 1 < bw).then(|| b + 1), (y > 0).then(|| b - bw), (y + 1 < bh).then(|| b + bw)]
+        };
+        // The islands to make again: those holding a changed block, or beside a block that joined or
+        // left the field (it joined or split islands).
+        let mut remake = vec![false; bw * bh];
+        let mut stack = Vec::new();
+        for b in 0..bw * bh {
+            if !wanted[b] || remake[b] || !(dirty[b] || was[b] != wanted[b] || sides(b).into_iter().flatten().any(|o| was[o] != wanted[o])) {
+                continue;
+            }
+            remake[b] = true;
+            stack.push(b);
+            while let Some(c) = stack.pop() {
+                for o in sides(c).into_iter().flatten() {
+                    if wanted[o] && !remake[o] {
+                        remake[o] = true;
+                        stack.push(o);
+                    }
+                }
+            }
+        }
+        let left: Vec<usize> = (0..bw * bh).filter(|&b| was[b] && !wanted[b]).collect();
+        let blocks = remake.iter().filter(|r| **r).count();
+        let mut out = Mended { blocks, ..Default::default() };
+        let mut pages = std::collections::BTreeSet::new();
+        if blocks > 0 || !left.is_empty() {
+            let grid = Grid::new(self.w, self.h, bw, bh, &remake);
+            let (tex, wet, _) = texels(g, kinds, decor, &s, &grid, false)?;
+            // The texels of every block round what changed, as they are to be.
+            let mut near = vec![false; bw * bh];
+            for b in (0..bw * bh).filter(|&b| remake[b]).chain(left.iter().copied()) {
+                let (x, y) = (b % bw, b / bw);
+                for ny in y.saturating_sub(1)..(y + 2).min(bh) {
+                    for nx in x.saturating_sub(1)..(x + 2).min(bw) {
+                        near[ny * bw + nx] = true;
+                    }
+                }
+            }
+            let mut own: std::collections::HashMap<usize, Vec<[u8; 8]>> = std::collections::HashMap::new();
+            for (k, &(bx, by)) in grid.at.iter().enumerate() {
+                own.insert(by * bw + bx, tex[k * BB..(k + 1) * BB].to_vec());
+                self.set_wet(by * bw + bx, bits_of(&wet[k * BB..(k + 1) * BB]));
+            }
+            for &b in &left {
+                self.set_wet(b, [0; BLOCK]);
+            }
+            let near: Vec<usize> = (0..bw * bh).filter(|&b| near[b]).collect();
+            for &b in &near {
+                own.entry(b).or_insert_with(|| if wanted[b] { self.block_texels(b) } else { vec![DRY; BB] });
+            }
+            let (w, h) = (self.w, self.h);
+            let look = |x: i64, y: i64| {
+                let (x, y) = (x.clamp(0, w as i64 - 1) as usize, y.clamp(0, h as i64 - 1) as usize);
+                match own.get(&((y / BLOCK) * bw + x / BLOCK)) {
+                    Some(t) => t[(y % BLOCK) * BLOCK + x % BLOCK],
+                    None => self.texel(x, y),
+                }
+            };
+            // Which of them need a page of their own now; the texels of the pages to write whole
+            // (of the blocks made again, and of those given a page now).
+            let need: Vec<(usize, bool)> = near.iter().map(|&b| (b, wanted[b] && needs_page(b % bw, b / bw, &look))).collect();
+            let whole: Vec<(usize, Vec<[u8; 8]>)> = need
+                .iter()
+                .filter(|&&(b, need)| need && (remake[b] || self.page[b] == 0))
+                .map(|&(b, _)| {
+                    let (x0, y0) = ((b % bw * BLOCK) as i64 - 1, (b / bw * BLOCK) as i64 - 1);
+                    (b, (0..PAGE * PAGE).map(|k| look(x0 + (k % PAGE) as i64, y0 + (k / PAGE) as i64)).collect())
+                })
+                .collect();
+            let mut fresh = Vec::new();
+            for &(b, need) in &need {
+                match (self.page[b], need) {
+                    (0, true) => fresh.push(b),
+                    (p, false) if p != 0 => {
+                        self.page[b] = 0;
+                        self.set_table(b, 0);
+                        out.table = true;
+                    }
+                    _ => {}
+                }
+            }
+            if !fresh.is_empty() {
+                let room = self.capacity();
+                let mut used = vec![false; room];
+                used[0] = true;
+                for &p in &self.page {
+                    if let Some(u) = used.get_mut(p as usize) {
+                        *u = true;
+                    }
+                }
+                let mut free = (1..room).filter(|&p| !used[p]);
+                for &b in &fresh {
+                    let p = free.next()? as u32;
+                    self.page[b] = p;
+                    self.set_table(b, p);
+                    out.table = true;
+                }
+            }
+            for (b, texels) in whole {
+                let p = self.page[b];
+                let (x0, y0) = ((b % bw * BLOCK) as i64 - 1, (b / bw * BLOCK) as i64 - 1);
+                self.write_page(p, x0, y0, &|x, y| texels[(y - y0) as usize * PAGE + (x - x0) as usize]);
+                pages.insert(p);
+            }
+            for &b in &near {
+                if self.page[b] != 0 && self.border(b % bw, b / bw) {
+                    pages.insert(self.page[b]);
+                }
+            }
+            self.compact_wet();
+        }
+        // What stands in the water: mended round what came, went or moved.
+        pages.extend(self.restand(decor)?);
+        pages.remove(&0);
+        out.pages = pages.into_iter().collect();
+        out.dry = self.wet_of.iter().all(|k| *k == NONE);
+        Some(out)
     }
 
     /// Where page `p` lies in the texture (its corner, texels).
@@ -561,42 +832,76 @@ fn sample(t: usize, f: u32, len: u32) -> u32 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooLarge;
 
-/// The water field of `inp`'s ground ([`Made`]) at `f` cells a texel, None without water; Err when
-/// its texture would be larger than [`FIELD_BYTES`] or the device's largest side. Decorations
-/// standing in the water part it (foam round them, the flow goes past). Made by blocks: only the
-/// blocks with water or a deck and the ring round them, every number as one made over the whole map
-/// (a texel's distances reach no further than the ring, or are the same beyond it as a byte keeps
-/// them; the walks through the water go in the map's order).
-pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
-    let (g, kinds) = (&*inp.ground, &inp.kinds);
-    let (gw, gh) = g.size();
-    if gw == 0 || gh == 0 {
-        return Ok(None);
+/// How a field samples its ground: `f` cells a texel, its texels and blocks across and down, world
+/// pixels a texel, and by texel column and by texel row the cell it takes its value of.
+struct Sampling {
+    f: u32,
+    w: usize,
+    h: usize,
+    bw: usize,
+    bh: usize,
+    px: f32,
+    sx: Vec<u32>,
+    sy: Vec<u32>,
+}
+
+impl Sampling {
+    /// Of ground `g` at `f` cells a texel; None without cells.
+    fn of(g: &Ground, f: u32) -> Option<Sampling> {
+        let (gw, gh) = g.size();
+        if gw == 0 || gh == 0 {
+            return None;
+        }
+        let f = f.max(1);
+        let (w, h) = (gw.div_ceil(f) as usize, gh.div_ceil(f) as usize);
+        let sx = (0..w).map(|t| sample(t, f, gw)).collect();
+        let sy = (0..h).map(|t| sample(t, f, gh)).collect();
+        Some(Sampling { f, w, h, bw: w.div_ceil(BLOCK), bh: h.div_ceil(BLOCK), px: (CELL * f) as f32, sx, sy })
     }
-    let f = f.max(1);
-    let (w, h) = (gw.div_ceil(f) as usize, gh.div_ceil(f) as usize);
-    let px = (CELL * f) as f32;
-    let (bw, bh) = (w.div_ceil(BLOCK), h.div_ceil(BLOCK));
+
+    /// The value texel (`x`, `y`) takes of `g`.
+    #[inline]
+    fn val(&self, g: &Ground, x: usize, y: usize) -> u8 {
+        g.get(self.sx[x] as i32, self.sy[y] as i32)
+    }
+
+    /// The values block `b`'s texels inside the map take of `g`, row by row.
+    fn block_vals(&self, g: &Ground, b: usize) -> Vec<u8> {
+        let (bx, by) = (b % self.bw, b / self.bw);
+        let (x0, y0) = (bx * BLOCK, by * BLOCK);
+        let (x1, y1) = ((x0 + BLOCK).min(self.w), (y0 + BLOCK).min(self.h));
+        (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).map(|(x, y)| self.val(g, x, y)).collect()
+    }
+}
+
+/// The texels (along a side whose texels take their values of `cells`) taking their values of cells
+/// `lo..hi`.
+fn texel_range(cells: &[u32], lo: u32, hi: u32) -> std::ops::Range<usize> {
+    cells.partition_point(|&c| c < lo)..cells.partition_point(|&c| c < hi)
+}
+
+/// By block of the field `s` samples: whether it holds water or a deck (the ground's chunks of one
+/// value that is neither are passed by).
+fn core_blocks(g: &Ground, kinds: &Kinds, s: &Sampling) -> Vec<bool> {
     let counts = |v: u8| kinds.water[v as usize] || kinds.deck[v as usize];
-    // The blocks with water or a deck: the ground's chunks of one value that is neither are passed by.
-    let sx: Vec<u32> = (0..w).map(|t| sample(t, f, gw)).collect();
+    let (w, h, bw, bh) = (s.w, s.h, s.bw, s.bh);
     let mut spans: Vec<(usize, usize)> = Vec::new();
     let (cw, _) = g.chunks_size();
-    for c in 0..cw as usize {
-        let (lo, hi) = (c as u32 * CHUNK_CELLS, (c as u32 + 1) * CHUNK_CELLS);
-        let a = sx.partition_point(|&x| x < lo);
-        let b = sx.partition_point(|&x| x < hi);
-        spans.push((a, b));
+    for c in 0..cw {
+        spans.push({
+            let r = texel_range(&s.sx, c * CHUNK_CELLS, (c + 1) * CHUNK_CELLS);
+            (r.start, r.end)
+        });
     }
     // (Four bands of block rows side by side.)
     let band = bh.div_ceil(4).max(1);
-    let mut wanted = vec![false; bw * bh];
-    std::thread::scope(|s| {
-        for (k, part) in wanted.chunks_mut(band * bw).enumerate() {
-            let (sx, spans) = (&sx, &spans);
-            s.spawn(move || {
+    let mut core = vec![false; bw * bh];
+    std::thread::scope(|sc| {
+        for (k, part) in core.chunks_mut(band * bw).enumerate() {
+            let spans = &spans;
+            sc.spawn(move || {
                 for ty in k * band * BLOCK..((k + 1) * band * BLOCK).min(h) {
-                    let cy = sample(ty, f, gh);
+                    let cy = s.sy[ty];
                     for (c, &(a, b)) in spans.iter().enumerate() {
                         if a >= b {
                             continue;
@@ -606,7 +911,7 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
                             None => continue,
                             _ => {}
                         }
-                        for (tx, &x) in sx.iter().enumerate().take(b).skip(a) {
+                        for (tx, &x) in s.sx.iter().enumerate().take(b).skip(a) {
                             if counts(g.get(x as i32, cy as i32)) {
                                 part[(ty / BLOCK - k * band) * bw + tx / BLOCK] = true;
                             }
@@ -616,8 +921,13 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
             });
         }
     });
-    // And the ring round them.
-    let core = wanted.clone();
+    let _ = w;
+    core
+}
+
+/// The blocks a field is made over: the `core` ones (`bw` x `bh`) and the ring of blocks round them.
+fn ring(core: &[bool], bw: usize, bh: usize) -> Vec<bool> {
+    let mut wanted = core.to_vec();
     for by in 0..bh {
         for bx in 0..bw {
             if core[by * bw + bx] {
@@ -629,18 +939,30 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
             }
         }
     }
-    let grid = Grid::new(w, h, bw, bh, &wanted);
+    wanted
+}
+
+/// What [`texels`] makes: each texel's numbers, which texels hold water, the decorations that stand in it.
+type Texels = (Vec<[u8; 8]>, Vec<bool>, Vec<(i32, i32)>);
+
+/// The texels of the field `s` samples of `g` over `grid` (eight bytes each, as the pages hold them),
+/// whether each holds water (or a deck over it), and the decorations of `decor` standing in its water
+/// (in order). The numbers of a texel depend on the blocks of its grid joined to its own block by
+/// sides alone (the runs, the neighbours, the walks), so a grid of some of a field's islands of
+/// blocks makes those as the whole field does ([`Made::regrid`]). None when `need_water` and no
+/// texel holds water.
+fn texels(g: &Ground, kinds: &Kinds, decor: &[(i32, i32)], s: &Sampling, grid: &Grid, need_water: bool) -> Option<Texels> {
+    let px = s.px;
     let n = grid.len();
     let mut val = vec![0u8; n];
     for &(y, x0, x1) in &grid.rows {
-        let cy = sample(y, f, gh) as i32;
         for x in x0..x1 {
-            val[grid.on(true, y, x)] = g.get(sx[x] as i32, cy);
+            val[grid.on(true, y, x)] = s.val(g, x, y);
         }
     }
     let water: Vec<bool> = val.iter().map(|&v| kinds.water[v as usize]).collect();
-    if !water.iter().any(|w| *w) {
-        return Ok(None);
+    if need_water && !water.iter().any(|w| *w) {
+        return None;
     }
     // The water and the decks joined to it; each texel's water material (a deck's: the nearest
     // water's).
@@ -662,7 +984,7 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
     let mut standing = Vec::new();
     let r = (STANDING / px).max(0.5);
     let reach = r.ceil() as i64;
-    for &(dx, dy) in &inp.decor {
+    for &(dx, dy) in decor {
         let (cx, cy) = (dx as f32 / px, dy as f32 / px);
         let (ix, iy) = (cx.floor() as i64, cy.floor() as i64);
         if !grid.idx(ix, iy).is_some_and(|i| wet[i]) {
@@ -680,17 +1002,17 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
         }
     }
     standing.sort_unstable();
-    let (bank, dob) = std::thread::scope(|s| {
-        let dob = s.spawn(|| signed(&grid, &open, px));
-        (signed(&grid, &wet, px), dob.join().expect("the distances"))
+    let (bank, dob) = std::thread::scope(|sc| {
+        let dob = sc.spawn(|| signed(grid, &open, px));
+        (signed(grid, &wet, px), dob.join().expect("the distances"))
     });
     drop(open);
     // The water's half width round each texel: the largest bank distance within four tiles.
     let rr = (128.0 / px).ceil() as usize;
     // (Made beside the direction.)
-    let (half, mut t, bed) = std::thread::scope(|s| {
-        let half = s.spawn(|| max_along(&grid, &max_along(&grid, &bank, rr, true), rr, false));
-        let bed = s.spawn(|| beds(&grid, &wet, &val));
+    let (half, mut t, bed) = std::thread::scope(|sc| {
+        let half = sc.spawn(|| max_along(grid, &max_along(grid, &bank, rr, true), rr, false));
+        let bed = sc.spawn(|| beds(grid, &wet, &val));
 
         // The direction along the water: square to the bank distance's slope, its orientation averaged
         // round each texel (a structure tensor: the slopes from both banks agree there, so the middle
@@ -814,18 +1136,34 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
         tx[7] = if own != 0 { own } else { bed[i] };
     }
     drop((bank, dob, half, t, bed, mat, val));
+    Some((texels, wet, standing))
+}
+
+/// The water field of `inp`'s ground ([`Made`]) at `f` cells a texel, None without water; Err when
+/// its texture would be larger than [`FIELD_BYTES`] or the device's largest side. Decorations
+/// standing in the water part it (foam round them, the flow goes past). Made by blocks: only the
+/// blocks with water or a deck and the ring round them, every number as one made over the whole map
+/// (a texel's distances reach no further than the ring, or are the same beyond it as a byte keeps
+/// them; the walks through the water go in the map's order).
+pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
+    build_with(inp, f, false)
+}
+
+/// [`build`], with `spare`: room for about an eighth more pages in its texture when they fit (a field
+/// kept to be mended: [`Made::regrid`] puts the pages of blocks that come to need one there).
+fn build_with(inp: &Inputs, f: u32, spare: bool) -> Result<Option<Made>, TooLarge> {
+    let (g, kinds) = (&*inp.ground, &inp.kinds);
+    let Some(s) = Sampling::of(g, f) else { return Ok(None) };
+    let core = core_blocks(g, kinds, &s);
+    let wanted = ring(&core, s.bw, s.bh);
+    let grid = Grid::new(s.w, s.h, s.bw, s.bh, &wanted);
+    let Some((texels, wet, standing)) = texels(g, kinds, &inp.decor, &s, &grid, true) else { return Ok(None) };
+    let (w, h, bw, bh) = (s.w, s.h, s.bw, s.bh);
     // The water's texels by block.
     let mut wet_of = vec![NONE; bw * bh];
     let mut wet_bits: Vec<[u16; BLOCK]> = Vec::new();
-    for (s, &(bx, by)) in grid.at.iter().enumerate() {
-        let mut bits = [0u16; BLOCK];
-        for (ly, row) in bits.iter_mut().enumerate() {
-            for lx in 0..BLOCK {
-                if wet[s * BB + ly * BLOCK + lx] {
-                    *row |= 1 << lx;
-                }
-            }
-        }
+    for (k, &(bx, by)) in grid.at.iter().enumerate() {
+        let bits = bits_of(&wet[k * BB..(k + 1) * BB]);
         if bits.iter().any(|b| *b != 0) {
             wet_of[by * bw + bx] = wet_bits.len() as u32;
             wet_bits.push(bits);
@@ -841,73 +1179,93 @@ pub fn build(inp: &Inputs, f: u32) -> Result<Option<Made>, TooLarge> {
     let mut page = vec![0u32; bw * bh];
     let mut count = 1u32;
     for &(bx, by) in &grid.at {
-        let (x0, y0) = ((bx * BLOCK) as i64 - 1, (by * BLOCK) as i64 - 1);
-        if (0..PAGE as i64).any(|y| (0..PAGE as i64).any(|x| look(x0 + x, y0 + y) != DRY)) {
+        if needs_page(bx, by, &look) {
             page[by * bw + bx] = count;
             count += 1;
         }
     }
     // The texture: the table, then the pages in rows, as square as the device lets it be.
-    let limit = (inp.side as usize).max(2 * PAGE);
-    let area = count as usize * 2 * PAGE * PAGE + bw * bh;
-    let mut cols = ((area as f64).sqrt() / (2 * PAGE) as f64).ceil().max(1.0) as usize;
-    cols = cols.min(limit / (2 * PAGE));
-    let mut tex_h = bh + (count as usize).div_ceil(cols) * PAGE;
-    if tex_h > limit {
-        cols = limit / (2 * PAGE);
-        tex_h = bh + (count as usize).div_ceil(cols) * PAGE;
-    }
-    let tex_w = (cols * 2 * PAGE).max(bw);
-    if tex_w > limit || tex_h > limit || tex_w * tex_h * 4 > FIELD_BYTES {
-        return Err(TooLarge);
-    }
-    let mut bytes = vec![0u8; tex_w * tex_h * 4];
-    let mut made = Made { f, px, w, h, bw, bh, tex_w, tex_h, cols, bytes: Vec::new(), page, wet_of, wet: wet_bits, standing };
-    for (b, &p) in made.page.iter().enumerate() {
-        let (bx, by) = (b % bw, b / bw);
-        let i = (by * tex_w + bx) * 4;
-        bytes[i..i + 4].copy_from_slice(&[(p & 255) as u8, (p >> 8) as u8, 0, 255]);
-    }
-    let (ox, oy) = made.page_at(0);
-    for y in 0..PAGE {
-        for x in 0..2 * PAGE {
-            let l = ((oy + y) * tex_w + ox + x) * 4;
-            let half = if x < PAGE { &DRY[..4] } else { &DRY[4..] };
-            bytes[l..l + 4].copy_from_slice(half);
-        }
-    }
-    let mut fill = |p: u32, x0: i64, y0: i64| {
-        let (ox, oy) = made.page_at(p);
-        for y in 0..PAGE {
-            for x in 0..PAGE {
-                let t = look(x0 + x as i64, y0 + y as i64);
-                let l = ((oy + y) * tex_w + ox + x) * 4;
-                bytes[l..l + 4].copy_from_slice(&t[..4]);
-                bytes[l + PAGE * 4..l + PAGE * 4 + 4].copy_from_slice(&t[4..]);
-            }
-        }
+    let more = if spare { (count as usize / 8).max(64) } else { 0 };
+    let (cols, tex_w, tex_h) = match layout(count as usize + more, bw, bh, inp.side) {
+        Some(l) => l,
+        None if spare => layout(count as usize, bw, bh, inp.side).ok_or(TooLarge)?,
+        None => return Err(TooLarge),
     };
+    let mut made = Made { f: s.f, px: s.px, w, h, bw, bh, tex_w, tex_h, cols, bytes: vec![0u8; tex_w * tex_h * 4], page, wet_of, wet: wet_bits, standing, core, inputs: None };
+    for b in 0..bw * bh {
+        made.set_table(b, made.page[b]);
+    }
+    made.write_page(0, 0, 0, &|_, _| DRY);
     for &(bx, by) in &grid.at {
         let p = made.page[by * bw + bx];
         if p != 0 {
-            fill(p, (bx * BLOCK) as i64 - 1, (by * BLOCK) as i64 - 1);
+            made.write_page(p, (bx * BLOCK) as i64 - 1, (by * BLOCK) as i64 - 1, &look);
         }
     }
-    made.bytes = bytes;
     Ok(Some(made))
+}
+
+/// A block's water texels (`wet`: its texels in order) as a row's bits a number.
+fn bits_of(wet: &[bool]) -> [u16; BLOCK] {
+    let mut bits = [0u16; BLOCK];
+    for (ly, row) in bits.iter_mut().enumerate() {
+        for lx in 0..BLOCK {
+            if wet[ly * BLOCK + lx] {
+                *row |= 1 << lx;
+            }
+        }
+    }
+    bits
+}
+
+/// Whether block (`bx`, `by`) needs a page of its own: a texel of its page (its own and its
+/// neighbours' round them, as `look` gives them) isn't dry.
+fn needs_page(bx: usize, by: usize, look: &dyn Fn(i64, i64) -> [u8; 8]) -> bool {
+    let (x0, y0) = ((bx * BLOCK) as i64 - 1, (by * BLOCK) as i64 - 1);
+    (0..PAGE as i64).any(|y| (0..PAGE as i64).any(|x| look(x0 + x, y0 + y) != DRY))
+}
+
+/// The texture of a field with `pages` pages and `bw` x `bh` blocks (the table's texels): its pages a
+/// row, its width and height; None when it would be larger than [`FIELD_BYTES`] or than the device's
+/// largest side `side`.
+fn layout(pages: usize, bw: usize, bh: usize, side: u32) -> Option<(usize, usize, usize)> {
+    let limit = (side as usize).max(2 * PAGE);
+    let area = pages * 2 * PAGE * PAGE + bw * bh;
+    let mut cols = ((area as f64).sqrt() / (2 * PAGE) as f64).ceil().max(1.0) as usize;
+    cols = cols.min(limit / (2 * PAGE));
+    let mut tex_h = bh + pages.div_ceil(cols) * PAGE;
+    if tex_h > limit {
+        cols = limit / (2 * PAGE);
+        tex_h = bh + pages.div_ceil(cols) * PAGE;
+    }
+    let tex_w = (cols * 2 * PAGE).max(bw);
+    (tex_w <= limit && tex_h <= limit && tex_w * tex_h * 4 <= FIELD_BYTES).then_some((cols, tex_w, tex_h))
 }
 
 /// The field of `inp` at the finest detail that fits ([`FIELD_BYTES`]), starting at `f` cells a
 /// texel; None without water.
 pub fn build_fitting(inp: &Inputs, f: u32) -> Option<Made> {
+    fitting(inp, f, false)
+}
+
+/// [`build_fitting`], with `spare`: room for more pages when they fit ([`build_with`]).
+fn fitting(inp: &Inputs, f: u32, spare: bool) -> Option<Made> {
     let mut f = f.max(1);
     loop {
-        match build(inp, f) {
+        match build_with(inp, f, spare) {
             Ok(m) => return m,
             Err(TooLarge) if f < 64 => f *= 2,
             Err(TooLarge) => return None,
         }
     }
+}
+
+/// The field of `inp` made to be mended as its ground changes ([`Made::regrid`]): at the finest
+/// detail that fits from a texel a cell, with room for more pages, keeping `inp`.
+pub fn build_to_mend(inp: Inputs) -> Option<Made> {
+    let mut m = fitting(&inp, 1, true)?;
+    m.inputs = Some(Box::new(inp));
+    Some(m)
 }
 
 /// Cells a texel of the coarse field of a ground `gw` x `gh` cells, made first while the detailed
@@ -970,6 +1328,57 @@ impl Field {
             let img = Image { bytes, width: (2 * PAGE) as u16, height: PAGE as u16 };
             self.texture.update_part(&img, x as i32, y as i32, (2 * PAGE) as i32, PAGE as i32);
         }
+    }
+
+    /// The field `made` mended of `base`'s ([`Made::regrid`], which said what changed: `m`) on
+    /// `base`'s texture: the pages and the table that changed sent to the card again, what the
+    /// frame asks of the field taken anew. Its banks show as `base`'s did.
+    pub fn mended(base: &Field, made: &Made, m: &Mended) -> Field {
+        base.patch(made, &m.pages);
+        if m.table {
+            let mut bytes = Vec::with_capacity(made.bw * made.bh * 4);
+            for y in 0..made.bh {
+                let s = y * made.tex_w * 4;
+                bytes.extend_from_slice(&made.bytes[s..s + made.bw * 4]);
+            }
+            let img = Image { bytes, width: made.bw as u16, height: made.bh as u16 };
+            base.texture.update_part(&img, 0, 0, made.bw as i32, made.bh as i32);
+        }
+        Field {
+            texture: base.texture.clone(),
+            px: made.px,
+            size: vec2(made.w as f32, made.h as f32),
+            layout: vec2(made.cols as f32, made.bh as f32),
+            wet_of: made.wet_of.clone(),
+            wet: made.wet.clone(),
+            bw: made.bw,
+            detail_from: base.detail_from,
+        }
+    }
+
+    /// Every texel of the field as the card holds it (read back: slow; for tests), row by row, both
+    /// halves ([`Made::texel`]): what the shader finds through the table and the pages.
+    pub fn texels_on_card(&self) -> Vec<[u8; 8]> {
+        let img = self.texture.get_texture_data();
+        let tex_w = img.width as usize;
+        let b = &img.bytes;
+        let (w, h) = (self.size.x as usize, self.size.y as usize);
+        let (cols, bh) = (self.layout.x as usize, self.layout.y as usize);
+        let at = |x: usize, y: usize| {
+            let l = (y * tex_w + x) * 4;
+            [b[l], b[l + 1], b[l + 2], b[l + 3]]
+        };
+        let mut out = Vec::with_capacity(w * h);
+        for y in 0..h {
+            for x in 0..w {
+                let t = at(x / BLOCK, y / BLOCK);
+                let p = t[0] as usize | (t[1] as usize) << 8;
+                let (ox, oy) = ((p % cols) * 2 * PAGE, bh + (p / cols) * PAGE);
+                let (l, r) = (at(ox + 1 + x % BLOCK, oy + 1 + y % BLOCK), at(ox + PAGE + 1 + x % BLOCK, oy + 1 + y % BLOCK));
+                out.push([l[0], l[1], l[2], l[3], r[0], r[1], r[2], r[3]]);
+            }
+        }
+        out
     }
 
     fn wet_at(&self, x: usize, y: usize) -> bool {
@@ -1890,6 +2299,164 @@ mod tests {
         }
     }
 
+    /// A field made to be mended at `f` cells a texel (`spare`: with room for more pages).
+    fn to_mend(m: &Map, k: &Kinds, f: u32, spare: bool) -> Made {
+        let inp = Inputs::of(m, k, 8192);
+        let mut made = build_with(&inp, f, spare).expect("it fits").expect("water");
+        made.inputs = Some(Box::new(inp));
+        made
+    }
+
+    /// `got` holds what a field made anew of `m` holds: every texel, the water, what stands in it,
+    /// which blocks share the dry page; its pages show their neighbours round them, the dry page is
+    /// dry.
+    fn as_made_anew(got: &Made, m: &Map, k: &Kinds, what: &str) {
+        let want = build(&Inputs::of(m, k, 8192), got.f).expect("it fits").expect("water");
+        assert_eq!((got.w, got.h, got.bw, got.bh), (want.w, want.h, want.bw, want.bh), "{what}");
+        for y in 0..got.h {
+            for x in 0..got.w {
+                assert_eq!(got.texel(x, y), want.texel(x, y), "{what}: texel {x},{y}");
+                assert_eq!(got.wet(x as i64, y as i64), want.wet(x as i64, y as i64), "{what}: water at {x},{y}");
+            }
+        }
+        assert_eq!(got.standing, want.standing, "{what}: what stands in the water");
+        assert_eq!(got.core, want.core, "{what}: the blocks with water");
+        let mut pages = got.clone();
+        for by in 0..got.bh {
+            for bx in 0..got.bw {
+                let b = by * got.bw + bx;
+                assert_eq!(got.page[b] == 0, want.page[b] == 0, "{what}: block {bx},{by}'s page");
+                if got.page[b] != 0 {
+                    assert!(!pages.border(bx, by), "{what}: block {bx},{by}'s page shows its neighbours");
+                }
+            }
+        }
+        let p0 = got.page_bytes(0).2;
+        assert!(p0.chunks(4).enumerate().all(|(i, t)| t == if i % (2 * PAGE) < PAGE { &DRY[..4] } else { &DRY[4..] }), "{what}: the dry page");
+    }
+
+    /// Mends `field` for what changed of `m`'s ground and decorations; checks that the pages and the
+    /// table it says changed are all that changed of its texture. False when it couldn't be mended
+    /// (it is made anew then, with room for more pages).
+    fn regrid_checked(field: &mut Made, m: &Map, what: &str) -> Option<Mended> {
+        let before = field.bytes.clone();
+        let (changes, edit) = m.ground.changes_since(field.ground().expect("its ground")).expect("a copy");
+        let Some(out) = field.regrid(changes, edit, &decor_of(m)) else {
+            let inp = field.take_inputs().expect("what it was made of");
+            assert_eq!(*inp.ground, m.ground, "{what}: the changes are in what it was made of");
+            *field = build_to_mend(inp).expect("water");
+            return None;
+        };
+        let (tw, bh) = (field.tex_w, field.bh);
+        let table = |b: &[u8]| (0..bh).flat_map(|y| b[y * tw * 4..y * tw * 4 + field.bw * 4].to_vec()).collect::<Vec<u8>>();
+        assert_eq!(table(&before) != table(&field.bytes), out.table, "{what}: the table changed as it says");
+        for p in 1..field.capacity() as u32 {
+            let (ox, oy) = field.page_at(p);
+            let differs = (oy..oy + PAGE).any(|y| before[(y * tw + ox) * 4..(y * tw + ox + 2 * PAGE) * 4] != field.bytes[(y * tw + ox) * 4..(y * tw + ox + 2 * PAGE) * 4]);
+            assert!(!differs || out.pages.contains(&p), "{what}: page {p} changed and wasn't said");
+        }
+        Some(out)
+    }
+
+    /// The ground painted a stroke at a time (water at a bank, ground into the water, a new pond, a
+    /// deck, a stroke across chunks, a lake let go of, a stroke far from any water, strokes undone,
+    /// decorations moved with a stroke): the field mended block by block holds what a field made
+    /// anew holds, a texel for a texel, at a texel a cell and coarser, with room for more pages and
+    /// without (then it is made anew when its texture is full); the card is sent every page that
+    /// changed. A stroke that reaches no water nor its ring makes nothing again.
+    /// A named stroke: it paints a map and gives what undoes it.
+    type Stroke = (&'static str, Box<dyn Fn(&mut Map) -> Vec<(i32, i32, u8)>>);
+
+    #[test]
+    fn regrid_is_making_anew() {
+        let strokes: Vec<Stroke> = vec![
+            ("water at a bank", Box::new(|m: &mut Map| m.ground.paint_circle((300.0, 120.0), 24.0, 2))),
+            ("ground into the water", Box::new(|m: &mut Map| m.ground.paint_circle((150.0, 100.0), 30.0, 1))),
+            ("a new pond", Box::new(|m: &mut Map| m.ground.paint_rect((800.0, 100.0), (900.0, 160.0), 2))),
+            ("a deck", Box::new(|m: &mut Map| m.ground.paint_rect((640.0, 300.0), (700.0, 330.0), 3))),
+            ("across chunks", Box::new(|m: &mut Map| m.ground.paint_line((900.0, 530.0), (1150.0, 540.0), 30.0, 1))),
+            ("a lake let go of", Box::new(|m: &mut Map| m.ground.paint_rect((200.0, 200.0), (1500.0, 1300.0), 1))),
+            ("water joining two", Box::new(|m: &mut Map| m.ground.paint_line((300.0, 120.0), (620.0, 120.0), 20.0, 4))),
+        ];
+        let mut remade = 0;
+        for (n, (base, k)) in shapes().into_iter().enumerate() {
+            for (f, spare) in [(1, true), (1, false), (2, true)] {
+                let mut m = base.clone();
+                let mut field = to_mend(&m, &k, f, spare);
+                let mut undo = Vec::new();
+                for (name, stroke) in &strokes {
+                    let what = format!("{} at {f}, spare {spare}: {name}", m.name);
+                    let old = stroke(&mut m);
+                    undo.push(old);
+                    if regrid_checked(&mut field, &m, &what).is_none() {
+                        remade += 1;
+                    }
+                    as_made_anew(&field, &m, &k, &what);
+                }
+                // A decoration in the water moves with a stroke beside it.
+                decor(&mut m, 620, 300);
+                m.decor[0].x += 24;
+                m.ground.paint_circle((600.0, 260.0), 12.0, 1);
+                regrid_checked(&mut field, &m, "decorations and a stroke");
+                as_made_anew(&field, &m, &k, &format!("{} at {f}: decorations and a stroke", m.name));
+                // Undone, stroke by stroke (the cells set back as the editor's undo sets them).
+                while let Some(old) = undo.pop() {
+                    for (x, y, v) in old {
+                        m.ground.set(x, y, v);
+                    }
+                    let what = format!("{} at {f}, spare {spare}: undone to {}", m.name, undo.len());
+                    regrid_checked(&mut field, &m, &what);
+                    as_made_anew(&field, &m, &k, &what);
+                }
+                if n == 0 && f == 1 {
+                    // Far from the water and its ring: nothing made again, nothing sent.
+                    let far = m.ground.paint_circle((1000.0, 120.0), 16.0, 5);
+                    assert!(!far.is_empty());
+                    let out = regrid_checked(&mut field, &m, "far").expect("mended");
+                    assert_eq!((out.blocks, out.pages.len(), out.table), (0, 0, false), "a stroke far from the water");
+                    as_made_anew(&field, &m, &k, "far");
+                }
+            }
+        }
+        assert!(remade > 0, "a full texture was made anew at least once");
+        // Strokes anywhere, of any value (water, ground, deck, none), some with a decoration placed.
+        let mut seed = 7u64;
+        let mut next = move |n: u32| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((seed >> 33) % n as u64) as u32
+        };
+        for (base, k) in shapes() {
+            for (f, spare) in [(1, true), (3, false)] {
+                let mut m = base.clone();
+                let mut field = to_mend(&m, &k, f, spare);
+                let (w, h) = (m.width * 32, m.height * 32);
+                for step in 0..30 {
+                    let (x, y) = (next(w) as f32, next(h) as f32);
+                    let v = [0, 1, 2, 3, 4, 5][next(6) as usize];
+                    match next(3) {
+                        0 => m.ground.paint_circle((x, y), 8.0 + next(120) as f32, v),
+                        1 => m.ground.paint_rect((x, y), (x + next(400) as f32, y + next(60) as f32), v),
+                        _ => m.ground.paint_line((x, y), (next(w) as f32, next(h) as f32), 8.0 + next(40) as f32, v),
+                    };
+                    if next(4) == 0 {
+                        decor(&mut m, next(w) as i32, next(h) as i32);
+                    }
+                    let what = format!("{} at {f}: random stroke {step}", m.name);
+                    if build(&Inputs::of(&m, &k, 8192), f).expect("it fits").is_none() {
+                        // (No water left: the renderer draws none and makes the next field anew.)
+                        let (changes, edit) = m.ground.changes_since(field.ground().expect("its ground")).expect("a copy");
+                        assert!(field.regrid(changes, edit, &decor_of(&m)).is_none_or(|o| o.dry), "{what}: no water left");
+                        m.ground.paint_rect((40.0, 40.0), (100.0, 100.0), 2);
+                        field = to_mend(&m, &k, f, spare);
+                        continue;
+                    }
+                    regrid_checked(&mut field, &m, &what);
+                    as_made_anew(&field, &m, &k, &what);
+                }
+            }
+        }
+    }
+
     /// A field whose texture would be larger than the device takes is made coarser.
     #[test]
     fn a_field_too_large_is_made_coarser() {
@@ -1942,3 +2509,4 @@ mod tests {
         }
     }
 }
+

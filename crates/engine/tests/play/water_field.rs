@@ -111,6 +111,65 @@ fn the_water_field_is_made_beside_the_frames() {
     assert!(detailed.detail_from.is_finite(), "the detailed one fades its banks in");
 }
 
+/// The first texel where two fields' texels on the card differ (None: they are equal).
+fn first_difference(a: &[[u8; 8]], b: &[[u8; 8]], w: usize) -> Option<(usize, usize, [u8; 8], [u8; 8])> {
+    if a.len() != b.len() {
+        return Some((usize::MAX, usize::MAX, [0; 8], [0; 8]));
+    }
+    a.iter().zip(b).position(|(x, y)| x != y).map(|i| (i % w, i / w, a[i], b[i]))
+}
+
+/// The editor's map view mends its water field as the ground is painted
+/// (`GroundRenderer::mend_water`): water at the lake's bank, ground into it, the river cut, a stroke
+/// far from any water, each undone as the editor's undo does it (the cells set back): every time the
+/// field on the card holds what a field made anew holds, a texel for a texel, and it stays the same
+/// texture on the card (the pages that changed sent again, not a new texture).
+#[test]
+fn a_ground_stroke_mends_the_field_on_the_card() {
+    if !crate::common::start("water_field::a_ground_stroke_mends_the_field_on_the_card", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let (mut map, db) = lake();
+    let assets = Assets::empty(32.0);
+    let mut renderer = GroundRenderer::new();
+    renderer.mend_water();
+    let _ = drawn(&mut renderer, &map, &db, &assets);
+    renderer.water_finish("lake");
+    let first = drawn(&mut renderer, &map, &db, &assets).expect("the lake's field");
+    assert_eq!(first.px, 8.0);
+    let texture = first.texture.key();
+    type Stroke<'a> = (&'a str, &'a dyn Fn(&mut Map) -> Vec<(i32, i32, u8)>);
+    let strokes: [Stroke; 4] = [
+        ("water at the bank", &|m| m.ground.paint_circle((3000.0, 3500.0), 60.0, 2)),
+        ("ground into the lake", &|m| m.ground.paint_circle((4500.0, 4000.0), 80.0, 1)),
+        ("the river cut", &|m| m.ground.paint_rect((9000.0, 3900.0), (9100.0, 4200.0), 1)),
+        ("far from any water", &|m| m.ground.paint_circle((12000.0, 1000.0), 50.0, 0)),
+    ];
+    let check = |renderer: &mut GroundRenderer, map: &Map, what: &str| {
+        let _ = drawn(renderer, map, &db, &assets);
+        renderer.water_finish("lake");
+        let got = drawn(renderer, map, &db, &assets).expect("a field");
+        assert_eq!(renderer.water_said("lake"), "8", "{what}");
+        assert_eq!(got.texture.key(), texture, "{what}: the same texture on the card, mended");
+        let mut fresh = GroundRenderer::new();
+        fresh.wait_for_water();
+        let want = drawn(&mut fresh, map, &db, &assets).expect("a field made anew");
+        let difference = first_difference(&got.texels_on_card(), &want.texels_on_card(), got.size.x as usize);
+        assert!(difference.is_none(), "{what}: the field on the card differs from one made anew at {difference:?}");
+    };
+    let mut undo = Vec::new();
+    for (what, stroke) in strokes {
+        undo.push((what, stroke(&mut map)));
+        check(&mut renderer, &map, what);
+    }
+    while let Some((what, cells)) = undo.pop() {
+        for (x, y, v) in cells {
+            map.ground.set(x, y, v);
+        }
+        check(&mut renderer, &map, &format!("{what} undone"));
+    }
+}
+
 /// A map about to be entered (`Game::prepare_arrival`) starts its water field before its ground's
 /// atlas is made (what the field reads of its materials comes from their definitions): the field
 /// made then is the one the map is drawn with once its atlas is there, not made again.

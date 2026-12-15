@@ -296,7 +296,7 @@ short plan (CLAUDE.md, *Content first*).
     (and *Wider* at 720p) would, and a finer plan would then have to build every building of the map again from its
     files (their pictures are let go of once built). **Still open:** buildings for *Half* / *Quarter* (above), a
     window made larger (the user's hand test).
-  - [ ] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
+  - [x] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
     and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
     else a measured session shows on the main thread.
     *Studied on 2026-12-15* (`target/big-map-study/plan.md`; from the code, nothing run or measured): a map change
@@ -321,8 +321,28 @@ short plan (CLAUDE.md, *Content first*).
     `arrival_ready`, release, median of 3: village 849 to 308 ms, harbour 847 to 324, Wilds 303 to 200, forest after
     the Wilds 109 to 71; the Wilds' first frame after a change 100-115 to 23-24 ms; its minimap shows after 1 frame
     (was 11; whole after 11 as before); 12 MB more held on the Wilds. Pictures as before (the minimap's dumps 0
-    pixels apart). **Still open:** the editor's ground mend block by block (step 8), `water_key` by revision
-    counters (9), the mirror's pipelines warmed (10); the atlas on disk (11) is not needed at these numbers.
+    pixels apart). Left then: the editor's ground mend block by block (step 8), `water_key` by revision counters (9),
+    the mirror's pipelines warmed (10); the atlas on disk (11) is not needed at these numbers.
+    *Steps 8 to 10 built on 2026-12-15* (`feature/big-map-editor`; debug, NVIDIA, the Wilds, strokes by the editor's
+    script). (9) The ground has an edition (which ground, its last edit; a chunk its own): the key is one comparison,
+    `water_key` 0.8-0.96 ms a frame to 0.11-0.15 (what is left is the decorations' hash). (8) The map view keeps its
+    field with a copy of the ground (synced by the chunks' editions, so no 16.7 MB copy in the frame: `water_inputs`
+    1.6-1.9 ms gone) and pages to spare; a stroke makes again the *islands* of the field's blocks it reaches (every
+    number of a texel depends only on its own island: distances, the bed's and deck's searches, the flow, the sums), on
+    the thread, and sends only the changed pages and the table. Chosen because it is exact by construction (the same
+    code makes the texels) and needs no second algorithm; tests: `render::water::tests::regrid_is_making_anew`
+    (named and 30 random strokes per shape, decor and undo, against a field made whole) and the play test
+    `water_field::a_ground_stroke_mends_the_field_on_the_card` (four strokes and their undo, the texture read back
+    from the card). Stroke at the bank of the Wilds' largest island (1,065 of 18,163 blocks): 857-983 ms on the thread
+    and 25-26 ms of upload to 79-116 ms and 2-6 ms; a grass stroke far from water: a whole build (857 ms) to nothing
+    made (14-25 ms, 0 pages); undo and redo the same. Limit: one water body is made whole, so on a 1,024 tile map of
+    sea (no bigger map can be made) a stroke in the sea costs 1.2 s on the thread (a whole build 4.8 s) and 38-48 ms of
+    upload; the editor stays responsive. (10) The game's 434 ms frame did not come back: on NVIDIA and on the Intel
+    iGPU, also on two cores, with a cold driver cache, `load pipelines_ready` came in the first frame (29 made, 0 on the
+    spot) and no pass made a pipeline on the spot; nothing built for the game. The editor made no pipelines ahead: its
+    first map tab made seven (840 ms) and the mirror three (19 ms) in its first frame (1.8-1.9 s); now warmed at start,
+    that frame is 1.0-1.1 s with none. New `[perf]`: `load pipelines_ready`, `draw step=pipeline_on_the_spot`,
+    `water_ready … kind= blocks= pages=`, `editor systems`. `stress.py`'s map (200 x 200, no water) has no field.
   - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
   - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones

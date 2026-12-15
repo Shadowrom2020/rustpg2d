@@ -172,6 +172,9 @@ struct Studio {
     frames: u32,
     fps_time: f64,
     fps: f32,
+    /// `RUSTPG_PERF`: frames and seconds since the last `editor systems` line.
+    perf_frames: u32,
+    perf_time: f64,
     /// The window was told to close (once).
     closing: bool,
     /// Agents' asks for a picture of the window, back with the picture (it arrives a frame later).
@@ -193,6 +196,9 @@ impl Studio {
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
         thumbs::set_window(&cc.egui_ctx);
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        // The 3D scene's pipelines (the map view's, its water's reflections) made on threads while
+        // the project loads, not in the first frames that show a map.
+        rustpg_engine::render::scene3d::prepare_pipelines();
         if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = rs.adapter.get_info();
             eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); the editor's window", i.name, i.backend, i.device_type, i.driver, i.driver_info);
@@ -210,7 +216,7 @@ impl Studio {
         if !script.cmds.is_empty() {
             labels::start(&cc.egui_ctx);
         }
-        Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
+        Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, perf_frames: 0, perf_time: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
     }
 
     fn run_script(&mut self, ctx: &egui::Context, dt: f32) {
@@ -918,6 +924,7 @@ impl eframe::App for Studio {
             self.frames = 0;
             self.fps_time = 0.0;
         }
+        let systems = if rustpg_engine::perf::on() { rustpg_engine::perf::systems_now() } else { Vec::new() };
         let began = std::time::Instant::now();
         self.run_script(&ctx, dt);
         let script_ms = began.elapsed().as_secs_f64() * 1000.0;
@@ -932,7 +939,19 @@ impl eframe::App for Studio {
         // (`RUSTPG_PERF`: a frame over its budget says where its time went.)
         let ms = began.elapsed().as_secs_f64() * 1000.0;
         if ms > 1000.0 / 60.0 && rustpg_engine::perf::on() {
-            rustpg_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_")));
+            rustpg_engine::perf::say(&format!("editor frame slow ms={ms:.1} script_ms={script_ms:.1} agents_ms={agents_ms:.1} ui_ms={:.1} looking={} {}", ms - script_ms - agents_ms, self.shell.ws.looking_at.replace(' ', "_"), rustpg_engine::perf::systems_since(&systems, 1.0)));
+        }
+        // (`RUSTPG_PERF`: once a second, where the frames' time went, system by system.)
+        if rustpg_engine::perf::on() {
+            self.perf_frames += 1;
+            self.perf_time += dt as f64;
+            if self.perf_time >= 1.0 {
+                let systems = rustpg_engine::perf::systems_report(self.perf_frames);
+                if !systems.is_empty() {
+                    rustpg_engine::perf::say(&format!("editor systems {systems}"));
+                }
+                (self.perf_frames, self.perf_time) = (0, 0.0);
+            }
         }
         // (What the editor copies is what a script's Ctrl+V pastes.)
         if let Some(text) = ctx.output(|o| o.commands.iter().rev().find_map(|c| if let egui::OutputCommand::CopyText(t) = c { Some(t.clone()) } else { None })) {
@@ -1002,6 +1021,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     let gpu = match gfx::init_headless(64, 64) {
         Ok(()) => {
             eprintln!("[studio] pictures: drawn without a window, on a graphics device of their own");
+            rustpg_engine::render::scene3d::prepare_pipelines();
             Gpu::Yes
         }
         Err(e) => {
@@ -1254,7 +1274,7 @@ mod tests {
         let ws = editor_core::Workspace::new(dir, editor_core::Gpu::No).unwrap();
         let shell = shell::Shell::around(ws, Default::default());
         let script = Script { cmds: VecDeque::new(), wait: 0.0, input: VecDeque::new(), pointer: egui::Pos2::ZERO, settled: 0, clipboard: String::new(), drives: false };
-        let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
+        let mut studio = Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, perf_frames: 0, perf_time: 0.0, closing: false, window_shots: std::sync::mpsc::channel() };
         let ctx = egui::Context::default();
         let words = script_words();
         for w in ["status", "publish", "project", "mapclick", "pixels", "graph", "leave", "testsetup"] {

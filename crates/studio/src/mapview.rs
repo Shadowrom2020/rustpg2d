@@ -365,7 +365,12 @@ impl Default for MapView {
             sel: Vec::new(),
             tool: Tool::Select,
             opts: ViewOpts::default(),
-            ground: GroundRenderer::new(),
+            ground: {
+                // (Painting the ground mends the water field block by block, beside the frame.)
+                let mut g = GroundRenderer::new();
+                g.mend_water();
+                g
+            },
             light_pass: None,
             weather_fx: WeatherFx::default(),
             drag: None,

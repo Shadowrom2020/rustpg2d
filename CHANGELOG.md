@@ -1482,6 +1482,19 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   height instead of lowering them (the hips bone's own up axis points down: `scripts/art/rigs/templates.py` wrote the
   drop with the wrong sign); its `Die` now ends with the hips at 0.24, the body lying on its side on the ground
   (`rig_quadruped.glb` in the example and the starter library, only that clip's hips track changed).
+- **The village's signpost offers the trip again:** pressing E at it only said "The arrows point down the roads". The
+  script found the signpost the player stands at by a table of tiles (`signposts()` in `scripts/main.rhai`), and the
+  village's sign had been moved to 36, 20 while the table still said 37, 17 (the starter library's table was staler:
+  the mine and the Wilds' signs, the camp's missing). Using a signpost now tells it by the prop's own name on the map
+  (`self_name()`: `signpost_` + the id), so a moved sign cannot break it; `signpost_seen()` (the zones' *Enter*, a
+  zone has no name to ask for) still takes the nearest sign by the table's tile, now correct. The manual's *Fast
+  travel by signposts* says so; the library's functions were sent again.
+- **The graveyard's tombstones and grave crosses are solid models:** they were the old painted pictures on flat cards
+  (a sliver from two of the four facings). `scripts/art/props/graves.py` makes them from voxels: a tombstone with a
+  plinth, a rounded slab 4.5 px thick, an engraved cross on both faces and moss; a wooden grave cross, bound with a rope,
+  on a stepped mound. Same size and places as before (the models' heights are 31.0 and 32.5 px); the props' pictures
+  were rendered again from them.
+
 - **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat painted
   slabs standing on the ground along the wall. They are models of a wall plate, an arm out of the wall, hangers and
   a board with the emblem on both faces, at a right angle to the wall and above a figure's head

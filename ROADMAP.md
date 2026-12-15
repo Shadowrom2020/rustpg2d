@@ -465,6 +465,14 @@ short plan (CLAUDE.md, *Content first*).
   - [ ] *No 2D things left* (`feature/no-flat-things`): every item and prop still a 2D picture or a flat card becomes a
     3D model (made by the kit's scripts; a look at each before and after); pictures that really are sheets (crops'
     stages, animations) are named in the inventory and decided there.
+  - [ ] *A prop with a model has no picture of its own* (with *No 2D things left*; the user, 2026-12-15: "the trees look
+    great. I don't want to change them. But there are still so many tree sprites in the example project"): every prop
+    drawn as a model still names a sheet as its `sprite` (the example: 205 `*_picture` and about 45 `*_painted` sheets
+    of its 439, the trees' 40 among them: the old painted pictures, kept as the editor's thumbnail and as what is drawn
+    when a model fails to load). The thumbnail becomes the editor's own picture of the model, a model that fails says so
+    and draws a plain stand-in, and these sheets and their files leave the example and the starter library (they are
+    the 263 sheets whose textures item 4 makes only when first drawn: that question goes away with them). A sheet that
+    holds several frames is a **sprite sheet** (the user's word for it); everything else is a texture.
   - [ ] *Sprites are textures* (`feature/sprites-to-textures`): the rename through formats, folders, code, script API
     (old names into `script_api::REMOVED`), the editor's words and the manual; last of the three, when nothing else moves.
 

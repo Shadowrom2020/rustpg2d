@@ -64,7 +64,7 @@ runs:
         export RUSTPG_MUTE=1 RUSTPG_ALLOW_SOFTWARE=1 RUSTPG_SETTINGS_DIR="$RUNNER_TEMP/settings" XDG_DATA_HOME="$RUNNER_TEMP/data" HOME="$RUNNER_TEMP/home"
         export RUSTPG_EDITOR_CONFIG="$RUNNER_TEMP/editor-config" RUSTPG_LIBRARY="$RUNNER_TEMP/library" RUSTPG_REPO=0
         mkdir -p "$HOME"
-        # The game and the editor from the AppImage as on Windows and macOS (ci.yml): the game's
+        # The game and the editor from the AppImage as on macOS (ci.yml): the game's
         # title and a map with its picture, the editor's agent server drawing a map off screen, its
         # window opening a map (scripts/ci/package-smoke.sh, logs in $RUNNER_TEMP/rustpg-package-smoke).
         GAME="$RUNNER_TEMP/squashfs-root/usr/bin/rustpg-game" EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg/example_project" \

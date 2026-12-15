@@ -69,7 +69,8 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
 - **xtask:** **zip** and the packaging crate (feature `dist`).
   **packaging:** **backhand 0.25** (the AppImage's squashfs).
 - Targets: Linux (AppImage, Flatpak), Windows (MinGW cross-build), macOS (universal app, signed
-  ad hoc). Desktop only: the web game (`wasm32-unknown-unknown`, WebGL 2) left on 2026-12-10
+  ad hoc). Backends: Vulkan on Linux and Windows, Metal on macOS (0.42.0: no DirectX 12, no OpenGL;
+  §3, *The backends*). Desktop only: the web game (`wasm32-unknown-unknown`, WebGL 2) left on 2026-12-10
   (the user's decision: every feature that touched the graphics card or threads needed a second,
   reduced path for the browser).
 
@@ -478,13 +479,27 @@ editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own 
 (tests, `model_sheet`), or by the window. The device asks for wgpu's downlevel limits
 (`gpu::device_descriptor`: `Limits::downlevel_defaults` with the adapter's largest textures; since
 2026-12-10, WebGL 2's until the web game left): four bind groups, 16 sampled textures and 16 KiB of
-uniforms a binding a stage, storage buffers, which every Vulkan, Metal and DirectX 12 driver offers.
+uniforms a binding a stage, storage buffers, which every Vulkan and Metal driver offers.
 The editor asks eframe for the same device (`studio/src/main.rs` `window`: its `wgpu_options` call
 `device_descriptor`), so what the engine draws there needs nothing more. An adapter that lacks any of
 it, or storage buffers in the vertex stage (the figures' bones, §4), is refused with a sentence that names
-what it lacks (`gpu::lacks`); a software adapter (llvmpipe, lavapipe, WARP) too unless
+what it lacks (`gpu::lacks`); a software adapter (llvmpipe, lavapipe, SwiftShader) too unless
 `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI). `RUSTPG_GFX_INFO=1` prints the adapter, its backend, the
 surface's formats and the device's limits (also off screen and in the editor).
+
+**The backends** (0.42.0, `gpu::backends`): Vulkan on Linux and Windows, Metal on macOS, and nothing
+else. wgpu is built without its DirectX 12 and OpenGL / GLES backends (`crates/gfx/Cargo.toml`: no
+default features; the editor's eframe takes `wgpu_no_default_features`, since its `wgpu` feature turns
+on egui-wgpu's defaults, which are every backend), and every instance is made with
+`gpu::instance_descriptor` (the window's, `headless_parts`', and the editor's eframe setup), whose
+backends are the platform's own; `WGPU_BACKEND` may narrow them (to none: the message that no
+graphics driver was found), never widen them. Why: the maintainer has no Windows machine and tests the
+Windows game under Proton, which runs its Vulkan path, so the backend tested is the one players get;
+an OpenGL fallback would have been the software Mesa path players are never to get. A Windows
+machine without a Vulkan driver gets the message box of `engine/src/desktop.rs` (a graphics driver
+with Vulkan is needed). Left in: the editor's *tests* on Windows still compile DirectX 12 and GLES
+(egui_kittest's `wgpu` feature names them; a dev-dependency, never in a shipped binary), and their
+instance is Vulkan's all the same.
 
 **The end** (`gfx::close`). The device is destroyed while the process is still whole: the window's
 `run` and `run_headless` drop the program's future (the game, and with it its textures), then the
@@ -2324,11 +2339,11 @@ where their fields allow it, which is not promised. What the rules mean per form
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
-| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build (bash, curl, Python 3) |
+| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build on Linux or macOS (bash, curl, Python 3). The Windows zip has none since 0.42.0 (Vulkan only; GitHub's Windows runners have no Vulkan device): it runs under Proton by hand (`Documentation/dev/hand-tests.md`) |
 | `RUSTPG_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
 | `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
-| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
+| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the macOS app's smoke run on a Mac (*macOS package*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
 
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
@@ -3108,10 +3123,12 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
 leaves this list.
-- a real Windows machine with a graphics card (DirectX 12): the game and the editor ran under
-  Wine, in CI's build and test jobs, and (from 0.36.2's release pull request on) as packaged on
-  a Windows runner's WARP and a Mac runner's paravirtual Metal (`package-smoke.sh`); no kept picture was compared on DirectX 12 or Metal (those CI jobs have no
-  adapter that may draw and skip them); exports for Windows and macOS from the Publishing page, an
+- a real Windows machine with a graphics card: the game and the editor ran under Wine (on Wine's
+  Vulkan, 2026-12-09), in CI's build and test jobs, and from 0.36.2's release pull request until
+  0.42.0 as packaged on a Windows runner's WARP (DirectX 12; that job left with DirectX 12 in 0.42.0:
+  the Windows game draws with Vulkan only and is run under Proton by hand) and on a Mac runner's
+  paravirtual Metal (`package-smoke.sh`); no kept picture was compared on Metal or on Windows (those
+  CI jobs have no adapter that may draw and skip them); exports for Windows and macOS from the Publishing page, an
   exported `.app` run on a Mac, the Windows message boxes (a refused project, a missing graphics
   driver), file dialogs, `create_project`'s paths and the CJK font search on Windows and macOS;
 - sound by ear: every check ran muted or into a null device
@@ -3136,9 +3153,11 @@ leaves this list.
 - since 0.41: the interiors' frame times on a software renderer, and a frame time of the *Indoors* light against the sun's before it (none was
   recorded: about 1 ms a frame on the card); the figures' frame times on a software renderer (the container is needed);
 - since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
-  DirectX 12 or on a Mac: the Windows and macOS package jobs run on release pull requests only, and
-  the test Mac was not used. (It ran on the Windows binaries under Wine, on Wine's Vulkan, on
-  lavapipe and in a browser on SwiftShader on 2026-12-09: below.)
+  a Mac: the macOS package job runs on release pull requests only, and the test Mac was not used.
+  (It ran on the Windows binaries under Wine, on Wine's Vulkan, on lavapipe and in a browser on
+  SwiftShader on 2026-12-09: below. DirectX 12, never checked, is gone since 0.42.0.)
+- since 0.42.0: a Windows machine without a Vulkan driver (the message box was read in the code, not
+  seen), and the Windows game under Proton (`Documentation/dev/hand-tests.md`, the user's);
 
 Checked on 2026-12-09 (the runs *Never run on the 3D scene* named, `feature/weak-spots-runs`; release
 builds of `develop` at the low-poly kit, on the RTX 4060 desktop, scratch homes, settings, libraries

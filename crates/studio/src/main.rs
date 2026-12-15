@@ -1134,15 +1134,17 @@ fn window(args: &[String]) -> eframe::Result {
         viewport: egui::ViewportBuilder::default().with_title("R(ust)PG Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
         // The device the engine draws with (`gfx::init`): asked for as the game asks for its own
-        // (`gfx::gpu::device_descriptor`), refused with the game's words when the adapter lacks it.
+        // (`gfx::gpu::device_descriptor`), refused with the game's words when the adapter lacks it (`gfx::gpu::choose`).
         wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
             wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(eframe::egui_wgpu::WgpuSetupCreateNew {
-                device_descriptor: std::sync::Arc::new(|adapter| {
-                    if let Some(why) = gfx::gpu::lacks(adapter) {
-                        eprintln!("[editor] {why}");
-                    }
-                    gfx::gpu::device_descriptor(adapter)
-                }),
+                // The game's backend (`gfx::gpu::backends`: Vulkan, Metal on macOS), not egui-wgpu's
+                // default, which adds OpenGL.
+                instance_descriptor: gfx::gpu::instance_descriptor(),
+                // The game's choice of adapter too (`gfx::gpu::choose`): a software renderer only with
+                // `RUSTPG_ALLOW_SOFTWARE=1`, and none that lacks what the engine needs; egui-wgpu's own
+                // choice takes whatever the driver lists first.
+                native_adapter_selector: Some(std::sync::Arc::new(gfx::gpu::choose)),
+                device_descriptor: std::sync::Arc::new(gfx::gpu::device_descriptor),
                 ..eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle()
             }),
             ..Default::default()

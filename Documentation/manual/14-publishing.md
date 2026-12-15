@@ -104,8 +104,9 @@ suits all (one that isn't square is centred on a square with see-through sides).
 Players unzip the folder and double-click `<game-name>.exe` (Windows 10 / 11, 64-bit). Save games go
 to `%APPDATA%\<game-name>\saves`. The game isn't code-signed, so Windows SmartScreen shows "Windows
 protected your PC" the first time: *More info*, *Run anyway* (the README in the bundle says so).
-Without DirectX 12 or Vulkan (a virtual machine without 3D
-acceleration) the game says so in a message box.
+The game draws with Vulkan, which the current driver from the graphics card's maker (NVIDIA, AMD,
+Intel) brings; without one (an old driver, a virtual machine without 3D acceleration) the game says
+so in a message box. DirectX 12 alone is not enough (since 0.42).
 
 ## macOS
 

@@ -346,8 +346,8 @@ fn windows_readme(version: &str) -> String {
 
 Start {EDITOR}.exe: its home screen opens the example game or one of your own projects.
 F5 in the editor plays the game in a tab; it can also run in a window of its own
-(rustpg-game.exe). Both need a graphics driver with DirectX 12 or Vulkan (in a virtual
-machine: turn on 3D acceleration).
+(rustpg-game.exe). Both need a graphics driver with Vulkan (the current driver from
+the graphics card's maker brings it; in a virtual machine: turn on 3D acceleration).
 
 R(ust)PG isn't code-signed: the first start shows \"Windows protected your PC\". Choose
 \"More info\", then \"Run anyway\".

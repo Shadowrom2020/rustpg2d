@@ -458,10 +458,12 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   types through egui's AccessKit tree (`get_by_label`, `query_all_by_label`, `type_text`); every
   control has a name (`labelled_by`, or `widget_info` as `Named` in `pluginspage.rs` does), and
   `pick::answer_next` answers a file dialog. Add a test there for new UI behaviour.
-- **The release's own packages** are run by CI on their platforms (release pull requests and
-  manual runs: *Packages* on Linux, *Windows package*, *macOS package*; AGENTS.md)
+- **The release's own packages** are run by CI on Linux and macOS (release pull requests and
+  manual runs: *Packages* on Linux, *macOS package*; AGENTS.md)
   with `scripts/ci/package-smoke.sh` (the game's title and a map with its picture, the editor's
-  agent server drawing a map off screen and its window opening one). By hand only what CI doesn't run: games exported for
+  agent server drawing a map off screen and its window opening one). The Windows zip is not (since
+  0.42.0 the game and the editor draw with Vulkan only on Windows, and GitHub's Windows runners have
+  no Vulkan device): it is run under Proton (`Documentation/dev/hand-tests.md`). By hand only what CI doesn't run: the Windows zip, games exported for
   Windows and macOS (below), the editor's own exports on those platforms, a real graphics card.
   The script runs locally on any package or build: `GAME=… EDITOR=… EXAMPLE=… WORK=<scratch>
   scripts/ci/package-smoke.sh`.
@@ -474,8 +476,9 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 - **Windows builds:** cross-compile in a throwaway container (`rust:1-bookworm` +
   `gcc-mingw-w64-x86-64` + `rustup target add x86_64-pc-windows-gnu`; scratch `CARGO_HOME` /
   `CARGO_TARGET_DIR`, `--user $(id -u)`), never on the host. Run the exes with Wine and a scratch
-  `WINEPREFIX`; on this machine Wine's EGL fails on the NVIDIA GPU, so use `env -u WAYLAND_DISPLAY
-  __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json LIBGL_ALWAYS_SOFTWARE=1`.
+  `WINEPREFIX` (or Proton, as the user does); the Windows game draws with Vulkan only (0.42.0: no
+  DirectX 12, no OpenGL), through Wine's own Vulkan. (The old hint for Wine's EGL on the NVIDIA GPU,
+  `__EGL_VENDOR_LIBRARY_FILENAMES=…50_mesa.json LIBGL_ALWAYS_SOFTWARE=1`, was for the OpenGL path, which is gone.)
   Paths for the game under Wine: `Z:/…` (shots, project folders).
 - **macOS:** the universal runner and editor can only be built on a Mac (README, *Building on macOS*);
   the Linux editor finds the runner as `target/release/rustpg-game-macos`, `cargo xtask-dist`

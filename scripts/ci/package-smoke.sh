@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Smoke run of a release's packages: the game and the editor as they were packaged really start on
-# this machine, a map draws and `status` prints. One script for the three platforms of CI's
-# release checks (bash: Linux, macOS, and Git Bash on Windows):
+# this machine, a map draws and `status` prints. One script for the two platforms of CI's release
+# checks (bash: Linux and macOS):
 #   - Packages (Linux): the binaries out of the AppImage, under Xvfb (.github/actions/packages);
-#   - Windows package: the Windows zip unpacked on windows-latest (ci.yml);
 #   - macOS package: the signed app on macos-latest (ci.yml).
+# (The Windows zip has no run here since 0.42.0: its game draws with Vulkan only, which GitHub's
+# Windows runners lack; it is run under Proton by hand, Documentation/dev/hand-tests.md.)
 # What it checks (sections, CHECKS="game editor", default both):
 #   game    the title screen (`status`: menu=title) and a clean exit (code 0); a map entered
 #           (--no-title --map house: map=house, hp=Some(), its picture (`shot`) not one colour;
@@ -12,8 +13,8 @@
 #           of the village drawn off screen (screenshot_map) not one colour; the editor's window
 #           (RUSTPG_STUDIO_SCRIPT) opening the village: status focus=map:village, its picture not
 #           one colour, a clean exit.
-# Every run has a time limit (LIMIT seconds): a window that hangs (on Windows a panic waits in a
-# message box) fails instead of holding the runner.
+# Every run has a time limit (LIMIT seconds): a window that hangs fails instead of holding the
+# runner.
 #
 #   GAME=<game binary> EDITOR=<editor binary> EXAMPLE=<example_project> scripts/ci/package-smoke.sh
 #   WORK=<dir> (logs and pictures kept there), PORT (the agent server's, default 7745), LIMIT
@@ -21,7 +22,7 @@
 # Needs curl and Python 3 (reads the pictures; standard library only). Prints PASS / FAIL lines as
 # smoke.sh does and exits with 1 when a check failed.
 # Without a graphics card set RUSTPG_ALLOW_SOFTWARE=1 (a software renderer is refused otherwise:
-# players get a message, never a slow game): Xvfb on Linux (set here), WARP on Windows' runners.
+# players get a message, never a slow game): Xvfb on Linux (set here, lavapipe).
 # (Written for bash 3.2 too, macOS's own: an empty array is expanded as ${X[@]+"${X[@]}"}.)
 set -uo pipefail
 GAME=${GAME:-}
@@ -31,13 +32,6 @@ CHECKS=${CHECKS:-game editor}
 PORT=${PORT:-7745}
 LIMIT=${LIMIT:-240}
 WORK=${WORK:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rustpg-package-smoke}
-
-win=
-case "$(uname -s)" in MINGW* | MSYS* | CYGWIN*) win=1 ;; esac
-# A path as the programs take it: on Windows D:/a/... (both Git Bash and the programs read it);
-# no automatic conversion of arguments that look like paths.
-native() { if [ -n "$win" ]; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
-if [ -n "$win" ]; then export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'; fi
 
 failed=0
 fail() {
@@ -55,8 +49,7 @@ done
 
 rm -rf "$WORK"
 mkdir -p "$WORK"
-WORK=$(native "$(cd "$WORK" && pwd)")
-EXAMPLE=$(native "$EXAMPLE")
+WORK=$(cd "$WORK" && pwd)
 mkdir -p "$WORK/home" "$WORK/settings" "$WORK/cfg" "$WORK/lib"
 cp -R "$EXAMPLE" "$WORK/proj"
 rm -rf "$WORK/proj/saves"
@@ -107,11 +100,11 @@ print('%dx%d, %d colours, the commonest on %.1f %% of the pixels' % (w, h, len(c
 sys.exit(0 if len(colours) >= 8 and top <= 0.97 else 1)
 EOF
 # Scratch settings, editor configuration and asset library; RUSTPG_REPO=0: never the repository's
-# example or starter library. HOME too where the programs read it (not on Windows).
+# example or starter library. HOME too.
 export RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR=$WORK/settings RUSTPG_EDITOR_CONFIG=$WORK/cfg RUSTPG_LIBRARY=$WORK/lib RUSTPG_REPO=0 RUSTPG_FOLDER_PROJECTS=1
 # What the game draws with ([gfx] line in the logs).
 export RUSTPG_GFX_INFO=1
-[ -z "$win" ] && export HOME=$WORK/home XDG_CONFIG_HOME=$WORK/home/.config XDG_DATA_HOME=$WORK/home/.local/share XDG_CACHE_HOME=$WORK/home/.cache
+export HOME=$WORK/home XDG_CONFIG_HOME=$WORK/home/.config XDG_DATA_HOME=$WORK/home/.local/share XDG_CACHE_HOME=$WORK/home/.cache
 
 X=()
 if [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xvfb-run > /dev/null; then
@@ -122,13 +115,13 @@ fi
 echo "package smoke on $(uname -s) $(uname -m): checks [$CHECKS], work in $WORK${RUSTPG_ALLOW_SOFTWARE:+, software renderers allowed}"
 
 # limit SECS COMMAND...: runs COMMAND, stopped after SECS (exit code 124 or above 128): GNU timeout
-# on Linux and in Git Bash, Perl's alarm on macOS (no timeout there), else a watchdog.
+# on Linux, Perl's alarm on macOS (no timeout there), else a watchdog.
 limit() {
   local secs=$1 pid dog code
   shift
   if timeout --version > /dev/null 2>&1; then
     timeout -k 10 "$secs" "$@"
-  elif [ -z "$win" ] && command -v perl > /dev/null; then
+  elif command -v perl > /dev/null; then
     # (The command in a process group of its own, stopped whole at the limit or when this is
     # stopped: what it started can't keep the output's pipe open.)
     perl -e '$s = shift @ARGV; $pid = fork; die "fork: $!\n" unless defined $pid;
@@ -181,7 +174,6 @@ if want game; then
   if [ -z "$GAME" ]; then
     fail "the game: no GAME given"
   else
-    GAME=$(native "$GAME")
     # game LOG SCRIPT ARGS...: runs the game on the scratch copy; its output (and "[exit] CODE") to LOG.
     game() {
       local log=$1 script=$2
@@ -207,7 +199,6 @@ if want editor; then
   if [ -z "$EDITOR" ]; then
     fail "the editor: no EDITOR given"
   else
-    EDITOR=$(native "$EDITOR")
     # The agent server without a window, on a copy of its own.
     cp -R "$WORK/proj" "$WORK/agent-proj"
     limit "$LIMIT" "$EDITOR" --headless "$WORK/agent-proj" --mcp "$PORT" --seconds $((LIMIT - 20)) > "$WORK/editor-agent.log" 2>&1 &
@@ -256,7 +247,7 @@ EOF
     grep -m1 '^\[studio\] pictures' "$WORK/editor-agent.log"
 
     # The editor's window: the scratch project, the village's map, a picture of the window.
-    # (The picture is taken with the next frame, which a software renderer may need seconds for: Windows' runner once quit before it.)
+    # (The picture is taken with the next frame, which a software renderer may need seconds for: a runner once quit before it.)
     (RUSTPG_STUDIO_SCRIPT="wait 3; map.open village; wait 2; status; shot $WORK/editor-window.png; wait 10; quit" limit "$LIMIT" ${X[@]+"${X[@]}"} "$EDITOR" "$WORK/proj" 2>&1; echo "[exit] $?") | tr -d '\r' > "$WORK/editor-window.log"
     expect "the editor's window opens a map" "$(grep '^\[status\]' "$WORK/editor-window.log" | tail -1)" "focus=map:village" "map=village" || tail -20 "$WORK/editor-window.log"
     picture "the editor's window" "$WORK/editor-window.png"

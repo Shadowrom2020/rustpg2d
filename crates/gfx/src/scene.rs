@@ -171,7 +171,8 @@ pub fn end_capture() -> Vec<Captured> {
     get_context().gl.capture.take().map(|c| c.out).unwrap_or_default()
 }
 
-/// Is the device a software renderer (llvmpipe, lavapipe, WARP, SwiftShader)?
+/// Is the device a software renderer (llvmpipe, lavapipe, SwiftShader; "Microsoft Basic Render" is
+/// Windows' own, which a Vulkan layer over Direct3D may still name)?
 pub fn software_adapter() -> bool {
     let info = get_context().gpu.device.adapter_info();
     let name = info.name.to_lowercase();

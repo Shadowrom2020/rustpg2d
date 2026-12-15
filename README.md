@@ -152,8 +152,8 @@ runners for every platform and the example project, for:
 | **macOS** 11 or newer, Apple Silicon and Intel | `rustpg-X.Y.Z-macos.zip` | Unzip, drag *R(ust)PG* into *Applications*. Not notarized: the first start needs *System Settings › Privacy & Security › Open Anyway*. |
 | **Linux** x86_64, glibc 2.34+ (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and later) | `rustpg-X.Y.Z-x86_64.AppImage` or `rustpg-X.Y.Z.flatpak` | `chmod +x` the AppImage and start it, or `flatpak install --user rustpg-X.Y.Z.flatpak`. |
 
-All of them need a graphics driver with DirectX 12 or Vulkan on Windows, Vulkan on Linux, Metal on macOS (a virtual machine
-needs 3D acceleration). R(ust)PG is for the desktop: there is no web version of the editor or of exported games.
+All of them need a graphics driver with Vulkan on Windows and Linux, Metal on macOS (a virtual machine
+needs 3D acceleration; DirectX 12 alone is not enough since 0.42). R(ust)PG is for the desktop: there is no web version of the editor or of exported games.
 
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download

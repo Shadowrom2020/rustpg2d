@@ -187,10 +187,12 @@ def quadruped(out_dir):
     def die(t):
         # The legs give, it rolls onto its side and lies still (the game holds the last frame):
         # head and tail limp, the legs drawn in a little. The roll is about the hips' bone (it runs
-        # forward), the drop brings a body of a rat's or a wolf's build down onto the ground.
+        # forward), the drop brings a body of a rat's or a wolf's build down onto the ground. (This
+        # hips bone's own Z points down, unlike the other templates': its drop is +Z. Written as -Z
+        # until 0.42 it lifted the body 0.38 above its standing height, a corpse floating.)
         give = curve(t, [(0, 0), (0.3, 1), (1, 1)])
         roll = curve(t, [(0, 0), (0.2, 0.08), (0.62, 1.0), (0.72, 0.93), (0.82, 1.0), (1, 1)])
-        p = P(Hips=((0, 86 * roll, 0), (0, 0, -0.1 * give - 0.28 * roll)), Spine=((4 * roll, 0, 0),), Neck=((16 * roll, 0, 6 * roll),), Head=((12 * roll, 0, 0),),
+        p = P(Hips=((0, 86 * roll, 0), (0, 0, 0.1 * give + 0.28 * roll)), Spine=((4 * roll, 0, 0),), Neck=((16 * roll, 0, 6 * roll),), Head=((12 * roll, 0, 0),),
               Tail=((10 * roll, 0, 12 * roll),), TailTip=((8 * roll, 0, 10 * roll),))
         for side in ("L", "R"):
             p[f"FrontLeg_{side}"] = ((-14 * give, 0, 0), (0, 0, 0), (1, 1, 1))

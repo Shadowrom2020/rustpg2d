@@ -54,6 +54,7 @@ mod mirrored_door;
 mod on_top;
 mod own_language;
 mod plugin_keys;
+mod respawn;
 mod round_buildings;
 mod roadside;
 mod save_round_trip;

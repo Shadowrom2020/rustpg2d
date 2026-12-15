@@ -292,7 +292,7 @@ def build(a, work, rng, say):
     # Two spawners of wolves (they come back after a while).
     wolf = "wolf" if "wolf" in chars else folk[0]
     for k, (x, y) in enumerate([(30, 170), (170, 30)]):
-        srv.call("add_zone", {"map": start, "name": f"wolves_{k}", "kind": {"Spawner": {"character": wolf, "count": 4, "respawn": {"After": {"seconds": 60.0}}}}, "x": x, "y": y, "w": 6, "h": 6})
+        srv.call("add_zone", {"map": start, "name": f"wolves_{k}", "kind": {"Spawner": {"character": wolf, "count": 4, "respawn": {"After": {"minutes": 60.0}}}}, "x": x, "y": y, "w": 6, "h": 6})
     # The map change's target, and the fight of 30.
     srv.call("create_map", {"name": "outskirts", "width": 40, "height": 40, "fill": "grass"})
     srv.call("add_zone", {"map": "outskirts", "name": "start", "kind": "Spawn", "x": 20, "y": 20, "w": 1, "h": 1})

@@ -1462,17 +1462,18 @@ signpost offers the other signposts the player has found, each with the hours th
 
 Set it up as content, no events needed:
 
-1. Place a *Signpost* prop and a *Spawn* zone on the tile in front of it (where travellers arrive),
-   and a *Trigger* zone of 11 × 11 tiles centred on the signpost whose *Enter* trigger (*once*)
+1. Place a *Signpost* prop named `signpost_ID` and a *Spawn* zone of the same name beside it (where
+   travellers arrive), and a *Trigger* zone of 11 × 11 tiles centred on the signpost whose *Enter* trigger (*once*)
    runs the script function `signpost_seen()`: walking into it marks the signpost found.
 2. List it in the script function `signposts()` (the starter library adds it to
    `scripts/library.rhai` with the prop): an `id`, its `name` (in `text("…")`, so it is
-   translated), its `map`, the tile `x` / `y` of the prop, the spawn `arrive_at` and `hours`, how far
-   along the roads it lies (a trip takes the difference, at least one hour).
+   translated), its `map`, the tile `x` / `y` of the prop (only `signpost_seen()` reads it), the spawn
+   `arrive_at` and `hours`, how far along the roads it lies (a trip takes the difference, at least one hour).
 
-The prop's own *Interact* trigger runs `signpost_menu()`; it finds the signpost the player stands
-at by map and position, so placed signposts need no triggers of their own (`signpost_seen()` too
-takes the nearest signpost on the map). In the example there are
+The prop's own *Interact* trigger runs `signpost_menu()`; it finds the signpost that was used by the
+prop's name on the map (`self_name()`: `signpost_` and the `id`), so moving a signpost does not break
+using it, and placed signposts need no triggers of their own (`signpost_seen()` takes the nearest
+signpost on the map by the listed tile, as a zone has no name to ask for). In the example there are
 signposts in the village square, the Whisperwood clearing, at the old mine and in the Wilds.
 
 ## World maps and travel

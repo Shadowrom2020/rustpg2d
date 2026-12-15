@@ -32947,13 +32947,13 @@
         id: "tombstone_3d",
         name: "Tombstone (3D)",
         file: "models/tombstone_3d.glb",
-        height: 31.2,
+        height: 31.0,
     ),
     (
         id: "grave_cross_3d",
         name: "Grave Cross (3D)",
         file: "models/grave_cross_3d.glb",
-        height: 32.3,
+        height: 32.5,
     ),
     (
         id: "wooden_door_3d",

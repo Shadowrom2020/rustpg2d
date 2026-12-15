@@ -9,6 +9,12 @@ and write the starter history.
 - `python3 scripts/art/props/stairs.py OUT_DIR`: the 3D models of *Stairs up* and *Stairs down*
   (`stairs_up_3d.glb`, `stairs_down_3d.glb`), voxels written with the figure kit's mesh writer
   (`scripts/art/kit/kitlib.py`; needs numpy).
+- `python3 scripts/art/props/graves.py OUT_DIR`: the 3D models of the graveyard's *Tombstone* and *Grave Cross*
+  (`tombstone_3d.glb`, `grave_cross_3d.glb`) as real volumes, voxels (64 to a tile) written with the figure kit's mesh
+  writer (needs numpy): a tombstone with a plinth, a rounded slab of a real thickness, an engraved cross on both faces and
+  moss; a wooden cross bound with a rope on a stepped mound of earth. About 600 to 700 triangles, nine to ten plain colours
+  (the palette texture). It prints the models' heights for their definitions (31.0 and 32.5). (`painted.py` no longer makes
+  them: it put the old picture on a flat card.) Their pictures are `assets.render_prop tombstone` / `grave_cross`.
 - `python3 scripts/art/props/hanging_signs.py OUT_DIR [tavern|bakery|smithy|apothecary]`: the 3D models of
   the village's four shop signs (`sign_<shop>_3d.glb`) as real hanging signs: a wall plate, an iron arm
   that comes out of the wall (`facing: Down`: south), a brace, two hangers and a board with a thickness

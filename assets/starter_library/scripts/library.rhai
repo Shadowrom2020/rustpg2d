@@ -27,24 +27,9 @@ fn restock_from_activity(owner, item, per_day, max) {
     }
 }
 
-// The signpost the player stands at (its index in signposts()), -1 if none is near.
+// The signpost being used (its index in signposts()), -1 if none.
 fn signpost_here() {
-    let list = signposts();
-    let best = -1;
-    let best_d = 3.0;
-    for i in 0..list.len() {
-        let s = list[i];
-        if s.map == current_map() {
-            let dx = player_x() - (s.x + 0.5);
-            let dy = player_y() - (s.y + 1.0);
-            let d = (dx * dx + dy * dy).sqrt();
-            if d < best_d {
-                best = i;
-                best_d = d;
-            }
-        }
-    }
-    best
+    signpost_index(self_name())
 }
 
 // Coming near a signpost (the Trigger zone around it runs this on Enter) marks the nearest one
@@ -140,14 +125,22 @@ fn signpost_travel() {
 // zone around it runs signpost_seen()) or touching it marks it found;
 // it offers the other signposts found so far, and travelling takes hours on the clock (the
 // difference of their `hours` along the roads, at least one). No travel at night (21:00-5:00).
-// Every signpost of the game, one entry each: its name, map, tile (where the prop stands) and
-// the spawn point travellers arrive at (`arrive_at`).
+// Every signpost of the game, one entry each: its id, its tile (x, y: where the prop stands; only
+// signpost_seen reads it, within 9 tiles), its name, its map, the spawn point travellers arrive at
+// (`arrive_at`) and the clock hours along the roads.
+// Using a sign needs no tile: the prop tells its own name (`self_name()`: the name placed on the map,
+// "signpost_" + the id), so moving a sign cannot make E say "The arrows point down the roads" again
+// (it did when the village's sign stood three tiles from where the table said). A Trigger zone has no
+// name a script can ask for, so signpost_seen (the zones' "Enter") still looks for the nearest sign by
+// the table's tile. A new signpost: place the prop named "signpost_<id>", a spawn "signpost_<id>" and
+// a zone around it (Trigger, Enter, run signpost_seen) on its map, and add its line here.
 fn signposts() {
     [
-        #{ id: "square", name: text("Village square"), map: "village", x: 37.0, y: 17.0, arrive_at: "signpost_square", hours: 0 },
-        #{ id: "whisperwood", name: text("Whisperwood clearing"), map: "forest", x: 46.0, y: 25.0, arrive_at: "signpost_whisperwood", hours: 2 },
-        #{ id: "mine", name: text("The old mine"), map: "forest", x: 49.0, y: 8.0, arrive_at: "signpost_mine", hours: 3 },
-        #{ id: "wilds", name: text("The Wilds"), map: "wilds", x: 510.0, y: 511.0, arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "square", x: 36.0, y: 20.0, name: text("Village square"), map: "village", arrive_at: "signpost_square", hours: 0 },
+        #{ id: "whisperwood", x: 46.0, y: 25.0, name: text("Whisperwood clearing"), map: "forest", arrive_at: "signpost_whisperwood", hours: 2 },
+        #{ id: "mine", x: 33.0, y: 7.0, name: text("The old mine"), map: "forest", arrive_at: "signpost_mine", hours: 3 },
+        #{ id: "wilds", x: 5.0, y: 505.0, name: text("The Wilds"), map: "wilds", arrive_at: "signpost_wilds", hours: 5 },
+        #{ id: "wilds_camp", x: 510.0, y: 511.0, name: text("The Wilds, the old camp"), map: "wilds", arrive_at: "signpost_wilds_camp", hours: 6 },
     ]
 }
 
@@ -310,4 +303,19 @@ fn read_placed_text() {
     if t != "" {
         say(t);
     }
+}
+
+// The index in signposts() of the signpost whose prop is called `name` on this map ("signpost_" + its
+// id), -1 if none.
+fn signpost_index(name) {
+    if name.starts_with("signpost_") {
+        name = name.sub_string(9);
+    }
+    let list = signposts();
+    for i in 0..list.len() {
+        if list[i].id == name && list[i].map == current_map() {
+            return i;
+        }
+    }
+    -1
 }

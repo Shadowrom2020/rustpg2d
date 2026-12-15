@@ -387,9 +387,9 @@ struct Loaded {
     textures: RefCell<HashMap<u64, Texture2D>>,
     /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
     binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
-    /// Its texture made ready for the card where the model was made (a building's, side by side
-    /// at the start: [`Levels::of`]), taken by the first frame that draws it, which only uploads
-    /// it; None: made when first drawn.
+    /// Its texture made ready for the card where the model was made (a building's, where it was
+    /// built: [`Levels::of`]), taken by the first frame that draws it, which only uploads it; None:
+    /// made when first drawn.
     levels: RefCell<Option<Levels>>,
     /// Its picture when it is held here rather than in the core ([`Loaded::with_picture`]): the
     /// game's models that draw it unchanged, whose picture goes once its texture is on the card.
@@ -846,6 +846,8 @@ pub enum Need {
 enum Made {
     Model(std::sync::Arc<Core>),
     Item(std::sync::Arc<ItemCore>),
+    /// A building prop's model ([`BuildingKit`]) with its texture's levels made ready ([`Loaded::levels`]).
+    Building(std::sync::Arc<Core>, Option<Levels>),
 }
 
 /// Reads a project file (a path relative to the project) on any thread.
@@ -874,11 +876,22 @@ pub struct Models {
     pub errors: Vec<String>,
     /// Errors of models loaded later on demand (said when they were loaded).
     later: RefCell<Vec<String>>,
-    /// The models loading on demand can read again (the project's: not the mannequin, nor the
-    /// buildings made at the start): those [`Models::let_go`] may let go of.
+    /// The models loading on demand can read or build again (the project's and its buildings':
+    /// not the mannequin): those [`Models::let_go`] may let go of.
     on_demand: std::collections::HashSet<String>,
+    /// What builds the building props' models when they are needed ([`Models::lazy`]); None: they
+    /// were built at once ([`Models::load_shared`]).
+    buildings: Option<std::sync::Arc<BuildingKit>>,
+    /// The buildings asked for beside the frame and not in their places yet: the pictures read for
+    /// them are kept until they all are ([`Models::building_arrived`]).
+    building_waits: RefCell<std::collections::HashSet<String>>,
     /// What the map before the current one needed ([`Models::let_go`] keeps it).
     previous: Vec<Need>,
+    /// What a map about to be entered asked for last ([`Models::need_beside`]).
+    beside: RefCell<Vec<Need>>,
+    /// Loading the rest beside the frame was stopped (the models held more than the budget:
+    /// [`Models::take_arrived`], [`Models::let_go`]).
+    rest_stopped: std::cell::Cell<bool>,
     /// [`LET_GO_ABOVE_MB`] unless set ([`Models::set_let_go_above`]).
     let_go_above: Option<f64>,
     /// The models' pictures that nothing reads again once their texture is made are let go of
@@ -893,7 +906,8 @@ pub struct Models {
 }
 
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
-/// map lets go of the models neither it nor the map before needs ([`Models::let_go`]). Two of
+/// map lets go of the models neither it nor the map before needs ([`Models::let_go`]), and loading
+/// the rest beside the frame stops ([`Models::take_arrived`]). Two of
 /// the example's maps need 22 to 67 MB, the stress project's 200 x 200 map 98; every model and
 /// item model of the example holds 267 MB, of the stress project 296. `RUSTPG_MODELS_MB` sets it
 /// for a run (measuring, tests).
@@ -947,10 +961,11 @@ impl Models {
         m
     }
 
-    /// The models of `db` loaded on demand (the game): the mannequin and the buildings at once,
-    /// then what `first` names (the first map's needs) side by side, the rest beside the frame;
-    /// whatever is asked for before it arrived is loaded when it is asked for. Files are read
-    /// through `read` (any thread).
+    /// The models of `db` loaded on demand (the game): the mannequin at once, then what `first`
+    /// names (the first map's needs) side by side, the rest beside the frame; whatever is asked
+    /// for before it arrived is loaded when it is asked for. Files are read through `read` (any
+    /// thread). The building props' models are built only when asked for (a map that shows them,
+    /// [`Models::need`] / [`Models::need_beside`]), never beside the frame for nothing ([`BuildingKit`]).
     pub fn lazy(db: &Database, read: Reader, stamp: Stamper, first: &[Need]) -> Models {
         Models::lazy_with(db, read, stamp, first, !super::shared::enabled())
     }
@@ -964,6 +979,13 @@ impl Models {
             m.loaded.entry(d.id.clone()).or_default();
         }
         m.on_demand = db.models.iter().map(|d| d.id.clone()).collect();
+        let buildings = BuildingKit::of(db, read.clone());
+        for id in buildings.ids() {
+            m.loaded.entry(id.clone()).or_default();
+            m.on_demand.insert(id);
+        }
+        let buildings = std::sync::Arc::new(buildings);
+        m.buildings = Some(buildings.clone());
         m.let_go_above = std::env::var("RUSTPG_MODELS_MB").ok().and_then(|v| v.parse().ok());
         let files = item_files(db);
         for n in &files {
@@ -973,7 +995,10 @@ impl Models {
         }
         let defs = std::sync::Arc::new(db.models.clone());
         let (r, s) = (read.clone(), stamp.clone());
-        let work: super::loading::Work<Need, (Made, f64)> = std::sync::Arc::new(move |n: &Need| make(n, &defs, &*r, &*s));
+        let work: super::loading::Work<Need, (Made, f64)> = std::sync::Arc::new(move |n: &Need| match n {
+            Need::Model(id) if buildings.builds(id) => buildings.build(id),
+            n => make(n, &defs, &*r, &*s),
+        });
         let loader = super::loading::Loader::new(work);
         // (The rest in the definitions' order, after what is needed first.)
         loader.queue(db.models.iter().map(|d| Need::Model(d.id.clone())).filter(|n| !first.contains(n)).chain(files.into_iter().filter(|n| !first.contains(n))));
@@ -983,8 +1008,10 @@ impl Models {
             watch.step("load", "models", &format!("n={} loaded={} first={} later={}", db.models.len(), m.loaded_count(), first.len(), m.loading()));
             say_slowest(&mut times);
         }
-        m.add_buildings(db, &crate::building::picture_reader(db, &*read));
-        watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
+        // (The first map's buildings were built with its models, side by side: the others when
+        // a map that shows them is about to be entered.)
+        let ids = m.buildings.as_ref().map_or_else(Vec::new, |b| b.ids());
+        watch.step("load", "buildings", &format!("n={} built={}", ids.len(), ids.iter().filter(|id| m.is_loaded(id)).count()));
         m
     }
 
@@ -1018,10 +1045,14 @@ impl Models {
     /// fade-out); [`Models::all_loaded`] tells when it has arrived.
     pub fn need_beside(&self, needs: &[Need], threads: usize) {
         let Some(loader) = &self.loader else { return };
+        *self.beside.borrow_mut() = needs.to_vec();
         let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
         if missing.is_empty() {
             return;
         }
+        let mut waits = self.building_waits.borrow_mut();
+        waits.extend(missing.iter().filter_map(|n| if let Need::Model(id) = n { self.buildings.as_ref().filter(|b| b.builds(id)).map(|_| id.clone()) } else { None }));
+        drop(waits);
         loader.queue_first(&missing);
         loader.background(threads);
     }
@@ -1097,6 +1128,12 @@ impl Models {
             return None;
         }
         loader.forget_waiting();
+        self.rest_stopped.set(true);
+        // (A building still being built arrives all the same; the pictures read for those let go.)
+        self.building_waits.get_mut().clear();
+        if let Some(b) = &self.buildings {
+            b.forget();
+        }
         let keep: std::collections::HashSet<&Need> = now.iter().chain(&previous).collect();
         let mut gone = LetGo::default();
         for (id, slot) in &mut self.loaded {
@@ -1199,6 +1236,11 @@ impl Models {
             (Need::Model(id), Ok((Made::Model(core), _))) => {
                 self.loaded.insert(id.clone(), ready(Loaded::of(core)));
             }
+            (Need::Model(id), Ok((Made::Building(core, levels), _))) => {
+                let l = Loaded::of(core);
+                *l.levels.borrow_mut() = levels;
+                self.loaded.insert(id.clone(), ready(l));
+            }
             (Need::Item(file), Ok((Made::Item(core), _))) => {
                 self.items.insert(file.clone(), ready(ItemMesh { core, texture: RefCell::new(None) }));
             }
@@ -1231,6 +1273,7 @@ impl Models {
                 if let Some(slot) = self.loaded.get(id).filter(|s| s.get().is_none()) {
                     let _ = slot.set(self.made_model(id, r));
                 }
+                self.building_arrived(id);
             }
             Need::Item(file) => {
                 if let Some(slot) = self.items.get(file).filter(|s| s.get().is_none()) {
@@ -1243,6 +1286,11 @@ impl Models {
     fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
         match r {
             Ok((Made::Model(core), _)) => Some(Loaded::with_picture(core, self.lets_go_of_pictures)),
+            Ok((Made::Building(core, levels), _)) => {
+                let l = Loaded::with_picture(core, self.lets_go_of_pictures);
+                *l.levels.borrow_mut() = levels;
+                Some(l)
+            }
             r => {
                 let e = r.err().unwrap_or_else(|| "not a model".into());
                 eprintln!("[models] {id}: {e}");
@@ -1269,9 +1317,22 @@ impl Models {
         let slot = self.loaded.get(id)?;
         slot.get_or_init(|| {
             let loader = self.loader.as_ref()?;
-            self.made_model(id, loader.take(&Need::Model(id.to_string())))
+            let made = self.made_model(id, loader.take(&Need::Model(id.to_string())));
+            self.building_arrived(id);
+            made
         })
         .as_ref()
+    }
+
+    /// Building `id` (or any other model: nothing) is in its place: once every building asked
+    /// for is, the pictures read for them are let go of ([`BuildingKit::forget`]).
+    fn building_arrived(&self, id: &str) {
+        let Some(b) = self.buildings.as_ref().filter(|b| b.builds(id)) else { return };
+        let mut waits = self.building_waits.borrow_mut();
+        waits.remove(id);
+        if waits.is_empty() {
+            b.forget();
+        }
     }
 
     /// Item model `file` (loaded now when it hasn't arrived yet).
@@ -1287,8 +1348,28 @@ impl Models {
     /// Takes what loading beside the frame finished.
     fn take_arrived(&self) {
         let Some(loader) = &self.loader else { return };
-        for (n, r) in loader.drain() {
+        let arrived = loader.drain();
+        if arrived.is_empty() {
+            return;
+        }
+        for (n, r) in arrived {
             self.install(&n, r);
+        }
+        // Loading the rest beside the frame stops once the models hold more than the budget (what
+        // a map about to be entered asked for still comes): until the next map is entered nothing
+        // would stop it, and from a small map it read every model of the project (the example's
+        // 1.1 GB, once the buildings no longer filled the budget at the start).
+        if !self.rest_stopped.get() && self.held_bytes() as f64 / (1024.0 * 1024.0) > self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
+            self.rest_stopped.set(true);
+            loader.forget_waiting();
+            let asked: Vec<Need> = self.beside.borrow().iter().filter(|n| self.slot_empty(n)).cloned().collect();
+            if !asked.is_empty() {
+                loader.queue_first(&asked);
+                loader.background(super::loading::THREADS_BESIDE);
+            }
+            if crate::perf::on() {
+                crate::perf::say(&format!("models rest_stopped held_mb={:.0} asked={}", self.held_bytes() as f64 / (1024.0 * 1024.0), asked.len()));
+            }
         }
     }
     /// Builds the models of the building props of `db` ([`crate::building`]), their pictures read
@@ -1310,15 +1391,8 @@ impl Models {
             })
             .collect();
         let cores = super::loading::run_side_by_side(&built, super::loading::threads_now(), &|b| {
-            let (def, mut model) = b.lock().ok()?.take()?;
-            // (Its texture bled here, as the card's first level: every other use of it reads only
-            // its drawn texels.)
-            if let Some(t) = model.texture.as_mut() {
-                t.bleed(4);
-            }
-            let core = core_of(&def, model, None);
-            let levels = core.texture.as_ref().map(|t| Levels::of(t, core.emissive.as_ref()));
-            Some((core, levels))
+            let (def, model) = b.lock().ok()?.take()?;
+            Some(building_core(&def, model))
         });
         for (core, levels) in cores.into_iter().flatten() {
             let l = Loaded::with_picture(std::sync::Arc::new(core), self.lets_go_of_pictures);
@@ -2793,6 +2867,100 @@ fn building_def(id: &str, name: &str, height: f32) -> ModelDef {
     ModelDef { name: name.to_string(), height, stand: height / crate::project::TILE_SIZE as f32, ..ModelDef::new(id, "") }
 }
 
+/// A built building's model (`model`, [`crate::building::build_joined`]) made a model of `def`, with its
+/// texture made ready for the card ([`Levels`]: a building's texture is large, and the first frame
+/// showing it only uploads it).
+fn building_core(def: &ModelDef, mut model: Model) -> (Core, Option<Levels>) {
+    // (Its texture bled here, as the card's first level: every other use of it reads only its
+    // drawn texels.)
+    if let Some(t) = model.texture.as_mut() {
+        t.bleed(4);
+    }
+    let core = core_of(def, model, None);
+    let levels = core.texture.as_ref().map(|t| Levels::of(t, core.emissive.as_ref()));
+    (core, levels)
+}
+
+/// A sprite's picture on a sheet, as [`BuildingKit`] keeps it: the sheet, frame and size in frames.
+type CutKey = (String, u32, u32, u32);
+/// A value made once by whoever asks first, the others waiting for it (on any thread).
+type Once<T> = std::sync::Arc<std::sync::OnceLock<T>>;
+
+/// Builds the building props' models one by one on any thread (the game: when a map that shows
+/// them is needed, [`Models::lazy`]), each exactly the model [`Models::add_buildings`] makes: how a
+/// building looks depends only on the definitions (its shape, those of the buildings it joins:
+/// [`neighbours`]) and the sheets' pictures. The sheets decoded and the pictures cut from them
+/// are kept while buildings are being built (those of a map share their walls and roofs) and let
+/// go of once those asked for are all in ([`BuildingKit::forget`]).
+struct BuildingKit {
+    /// The building props and the sheets their pictures are on.
+    db: Database,
+    read: Reader,
+    sheets: std::sync::Mutex<HashMap<String, Once<Option<std::sync::Arc<Image>>>>>,
+    cuts: std::sync::Mutex<HashMap<CutKey, Once<Option<crate::building::Picture>>>>,
+}
+
+impl BuildingKit {
+    fn of(db: &Database, read: Reader) -> BuildingKit {
+        let props: Vec<crate::defs::PropDef> = db.props.iter().filter(|p| p.building.is_some()).cloned().collect();
+        let mut files = Vec::new();
+        for shape in props.iter().filter_map(|p| p.building.as_ref()) {
+            crate::building::sheet_files(db, shape, &mut files);
+        }
+        let sheets = db.sheets.iter().filter(|s| files.contains(&s.image)).cloned().collect();
+        BuildingKit { db: Database { props, sheets, ..Database::default() }, read, sheets: Default::default(), cuts: Default::default() }
+    }
+
+    /// The model ids of the buildings it builds (the props' without a model of their own, as
+    /// [`Models::add_buildings`]), in the props' order.
+    fn ids(&self) -> Vec<String> {
+        self.db.props.iter().filter(|p| p.model.is_empty()).map(|p| crate::building::model_id(&p.id)).collect()
+    }
+
+    /// Whether model `id` is one of the buildings it builds.
+    fn builds(&self, id: &str) -> bool {
+        crate::building::prop_of(id).and_then(|p| self.db.prop(p)).is_some_and(|p| p.model.is_empty())
+    }
+
+    /// Building model `id` built (as [`make`] makes a model), how long it took (ms).
+    fn build(&self, id: &str) -> Result<(Made, f64), String> {
+        let t0 = crate::sys::now_secs();
+        let p = crate::building::prop_of(id).and_then(|p| self.db.prop(p)).filter(|p| p.model.is_empty()).ok_or("no such building")?;
+        let shape = p.building.as_ref().ok_or("no such building")?;
+        let built = crate::building::build_joined(shape, p.hitbox, &|sp| self.picture(sp), &neighbours(&self.db, None));
+        let (core, levels) = building_core(&building_def(id, &p.name, built.height), built.model);
+        Ok((Made::Building(std::sync::Arc::new(core), levels), (crate::sys::now_secs() - t0) * 1000.0))
+    }
+
+    /// Sprite `sp`'s picture, as [`crate::building::picture_reader`] reads it: cut once.
+    fn picture(&self, sp: &crate::defs::SpriteRef) -> Option<crate::building::Picture> {
+        let cell = lock(&self.cuts).entry((sp.sheet.clone(), sp.frame, sp.w, sp.h)).or_default().clone();
+        cell.get_or_init(|| {
+            let def = self.db.sheets.iter().find(|s| s.id == sp.sheet)?;
+            crate::building::cut_picture(def, &*self.sheet(&def.image)?, sp)
+        })
+        .clone()
+    }
+
+    /// The picture of sheet file `file` decoded (once).
+    fn sheet(&self, file: &str) -> Option<std::sync::Arc<Image>> {
+        let cell = lock(&self.sheets).entry(file.to_string()).or_default().clone();
+        cell.get_or_init(|| crate::building::decode_sheet(&*self.read, file).map(std::sync::Arc::new)).clone()
+    }
+
+    /// Lets go of the sheets and pictures read so far (a building still being built holds those it
+    /// reads until it is done).
+    fn forget(&self) {
+        lock(&self.sheets).clear();
+        lock(&self.cuts).clear();
+    }
+}
+
+/// `m` locked, also when a thread panicked holding it (what it guards is whole either way).
+fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Building props' shapes and footprints by id, `changed` instead of its copy in `db`.
 fn neighbours<'a>(db: &'a Database, changed: Option<&'a crate::defs::PropDef>) -> impl Fn(&str) -> Option<(crate::defs::BuildingShape, [f32; 2])> + 'a {
     move |id: &str| {
@@ -3856,6 +4024,92 @@ mod tests {
         done.join().unwrap();
     }
 
+    /// The game's buildings are built when a map that shows them is needed, not at the start; each
+    /// is exactly the model building them all at once makes (the editor's), also two houses that
+    /// join whichever is asked for first; let go of and needed again, it is built again; the sheets
+    /// read for them are let go of once those asked for are all in.
+    #[test]
+    fn buildings_are_built_when_a_map_needs_them_as_they_are_built_at_once() {
+        use crate::defs::{BuildingShape, Join, PropDef, Ridge, SheetDef, SpriteRef};
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 64, 64);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            let bytes: Vec<u8> = (0..64 * 64).flat_map(|i: u32| [(i % 64 * 4) as u8, (i / 64 * 4) as u8, (i * 7 % 251) as u8, 255]).collect();
+            e.write_header().unwrap().write_image_data(&bytes).unwrap();
+        }
+        let mut db = Database::default();
+        db.sheets.push(SheetDef { id: "walls".into(), image: "sprites/walls.png".into(), ..Default::default() });
+        let shape = |joins: Vec<Join>, ridge: Ridge| BuildingShape { wall: SpriteRef::new("walls", 0), roof_picture: SpriteRef::new("walls", 1), gable: SpriteRef::new("walls", 2), joins, ridge, ..Default::default() };
+        let prop = |id: &str, shape: BuildingShape, hitbox: [f32; 2]| PropDef { building: Some(shape), hitbox, ..PropDef::fresh(id) };
+        // A hall and a wing south of its east end (their roofs run into each other), a cottage alone.
+        db.props.push(prop("hall", shape(vec![Join { prop: "wing".into(), at: [96.0, 160.0] }], Ridge::Auto), [224.0, 160.0]));
+        db.props.push(prop("wing", shape(vec![Join { prop: "hall".into(), at: [-96.0, -160.0] }], Ridge::NorthSouth), [128.0, 160.0]));
+        db.props.push(prop("cottage", shape(Vec::new(), Ridge::Auto), [96.0, 96.0]));
+        db.reindex();
+        let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let r = reads.clone();
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            r.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if p == "sprites/walls.png" {
+                Ok(png.clone())
+            } else {
+                Err(std::io::Error::new(std::io::ErrorKind::NotFound, p))
+            }
+        });
+        let at_once = Models::load(&db, &|p| read(p));
+        let [hall, wing, cottage] = ["hall", "wing", "cottage"].map(crate::building::model_id);
+        let same = |m: &Models, id: &str| {
+            let (a, b) = (m.get(id).expect("built"), at_once.get(id).expect("built at once"));
+            assert!(a.model.vertices == b.model.vertices && a.model.indices == b.model.indices && a.model.parts == b.model.parts, "{id}: its mesh");
+            assert!(a.def.height == b.def.height && a.def.stand == b.def.stand && a.def.name == b.def.name, "{id}: its size");
+            let (pa, pb) = (a.image().expect("its picture"), b.image().expect("its picture"));
+            assert!((pa.width, pa.height) == (pb.width, pb.height) && pa.bytes == pb.bytes, "{id}: its picture");
+            let (la, lb) = (a.levels.borrow(), b.levels.borrow());
+            let levels = |l: &Levels| l.colour.iter().chain(&l.glow).map(|i| (i.width, i.height, i.bytes.clone())).collect::<Vec<_>>();
+            assert!(la.as_ref().map(levels) == lb.as_ref().map(levels) && la.is_some(), "{id}: its texture's levels");
+        };
+        let need = |id: &str| Need::Model(id.to_string());
+        reads.store(0, std::sync::atomic::Ordering::SeqCst);
+        let mut m = Models::lazy(&db, read.clone(), std::sync::Arc::new(|_| None), &[]);
+        assert!(m.lets_go_of_pictures);
+        assert!([&hall, &wing, &cottage].iter().all(|id| !m.is_loaded(id)), "nothing built before a map shows it");
+        assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 0, "no sheet read for them");
+        // The wing first, then the hall beside the frame: each as built at once, joined.
+        m.need(&[need(&wing)]);
+        assert!(m.is_loaded(&wing) && !m.is_loaded(&hall) && !m.is_loaded(&cottage));
+        same(&m, &wing);
+        m.need_beside(&[need(&hall)], 2);
+        for _ in 0..3000 {
+            m.begin_frame();
+            if m.all_loaded(&[need(&hall)]) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(m.is_loaded(&hall) && !m.is_loaded(&cottage));
+        same(&m, &hall);
+        let kit = m.buildings.clone().unwrap();
+        assert!(lock(&kit.sheets).is_empty() && lock(&kit.cuts).is_empty() && m.building_waits.borrow().is_empty(), "the sheets read for them let go of");
+        // Counted as any model is.
+        assert!(m.held().starts_with("models=3 ") && m.held_bytes() > 0, "{}", m.held());
+        // Let go of with a map left, built again when needed again; asked for by anything else, built then.
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[]).expect("let go of");
+        assert!(gone.models >= 2 && !m.is_loaded(&hall) && !m.is_loaded(&wing), "{gone:?}");
+        m.need(&[need(&hall)]);
+        same(&m, &hall);
+        assert!(m.has(&cottage));
+        same(&m, &cottage);
+        // The hall first this time, the first map's: built at the start, the wing the same after it.
+        let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[need(&hall)]);
+        assert!(m.is_loaded(&hall) && !m.is_loaded(&wing));
+        same(&m, &hall);
+        m.need(&[need(&wing)]);
+        same(&m, &wing);
+    }
+
     /// Models the workers had finished before a map's leftovers are let go (at the start: while
     /// the sheets and sounds were read) are let go with them, not put in their places by the
     /// next frame.
@@ -3887,6 +4141,48 @@ mod tests {
         assert_eq!((gone.models, gone.items), (2, 0), "{gone:?}");
         m.begin_frame();
         assert_eq!(ids.map(|id| m.is_loaded(id)), [true, true, false, false], "what is shown stays, nothing arrives afterwards");
+    }
+
+    /// Loading the rest beside the frame stops once the models hold more than the budget, before
+    /// any map is entered again; what a map about to be entered asked for still comes.
+    #[test]
+    fn loading_beside_the_frame_stops_past_the_budget() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let ids = ["a", "b", "c", "d", "e"];
+        let mut db = Database::default();
+        for id in ids {
+            db.models.push(ModelDef::new(id, &format!("models/{id}.glb")));
+        }
+        db.reindex();
+        // (The rest slow to read: still waiting when the first of them arrives.)
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            if ["models/b.glb", "models/c.glb", "models/d.glb"].contains(&p) {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
+            Ok(glb.clone())
+        });
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
+        m.set_let_go_above(0.0);
+        m.need_beside(&[model("e")], 1);
+        for _ in 0..3000 {
+            m.begin_frame();
+            if m.is_loaded("e") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(m.rest_stopped.get());
+        for _ in 0..3000 {
+            m.begin_frame();
+            if m.loading() == 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        m.begin_frame();
+        assert!(m.is_loaded("a") && m.is_loaded("e"), "the first map's and what the next one asked for");
+        assert!(!m.is_loaded("d"), "the rest no longer loaded beside the frame");
     }
 
     /// Items lying on the ground, made from the example's kit models (no graphics device needed

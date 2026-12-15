@@ -1311,19 +1311,31 @@ made, the asker waits for that worker; a failure is handed over like a result an
 `Game::new` reads the first map before the pictures, `runtime/needs.rs` lists what it shows (its
 characters' models with their pieces and held or worn items, its props in every state, the items
 on it, its scenery, the player), and `Assets::load_for_game` decodes the sheets and materials side
-by side and makes `Models::lazy`: the mannequin and the buildings at once, the first map's needs
-side by side, every other model and item model queued beside the frame (`Models::begin_frame`
-takes what arrived). Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
+by side and makes `Models::lazy`: the mannequin at once, the first map's needs side by side (its
+buildings among them), every other model and item model queued beside the frame (`Models::begin_frame`
+takes what arrived). The building props' models are never queued beside the frame: a `BuildingKit`
+(the building props, the sheets their pictures are on, the loader's reader) builds one on the
+loading threads when a map that shows it is needed (`Need::Model("@building:…")` from `needs.rs`, by
+`need` / `need_beside` / `get` like any model), exactly the model `add_buildings` makes at once: a
+building depends only on the definitions (its shape, the shapes of the buildings it joins, read from
+the props, not from built models) and the sheets' pictures. The sheets it decodes and the pictures it
+cuts are kept while the buildings asked for are being built (a map's houses share walls and roofs)
+and let go of once they are all in (`Models::building_arrived`); a building is let go of with a left
+map's models and built again when needed again. The editor (`Models::load_shared`) still builds
+every building at once with `add_buildings`, and builds one again when its definition changes. Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
 goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
 hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
-shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). A model without colour
+shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*); loading beside the
+frame also stops as soon as what arrived holds more than that, a map about to be entered still
+getting what it asked for (`Models::take_arrived`: with the buildings no longer all built at the
+start, a game starting in a small map read every model of the project before the next map). A model without colour
 features has one texture for every look and every body it is worn on (`texture_key`), so the game's own
 binary (`Models::lazy` without `shared::enabled`) takes its picture out of the `Core` it alone holds into
 its `Loaded` (`Loaded::with_picture`; a core still held elsewhere keeps it) and lets go of it once that
 texture is made (`Loaded::keep_texture`, from `texture_for`, `adopt_texture`, `adopt_still_texture`; a
-building's mipmaps made ready at the start go with it). Everything reads the picture through
+building's mipmaps made ready where it was built go with it). Everything reads the picture through
 `Loaded::image`; a model let go of is read again from its files, picture included. A model with colour
 features keeps its picture (a look may recolour it at any time), as the editor and its Play tab keep
 every one. The sounds' headers are
@@ -1368,7 +1380,7 @@ triangles clipped to each slice. A pose's frame is the model's standard frame gr
 sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the standard frame inside
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
-**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). It wraps as the glTF sampler of its first textured material says (`Model::wrap`, `model::texture_wrap`, gfx's `Wrap` and a sampler per wrap), but only along an axis whose texture coordinates leave 0..1: a model made against the clamping the engine did before keeps it (0.41). For buildings that work is done at the start instead (0.40, *The weak spots that remain*): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`) side by side on the loading threads; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (a first cold run 385; these with the change's first version, which held the full levels), and on a busier machine 332 to 338 before against 210 to 211 with the version kept; the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) were still made when first drawn; since 0.41 those of the props and decorations in and round the view are made while a map is entered (*The first frame*, below), the rest when first drawn: their levels would be held as long as a model is, for every model loaded.
+**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). It wraps as the glTF sampler of its first textured material says (`Model::wrap`, `model::texture_wrap`, gfx's `Wrap` and a sampler per wrap), but only along an axis whose texture coordinates leave 0..1: a model made against the clamping the engine did before keeps it (0.41). For buildings that work is done where they are built instead (0.40, *The weak spots that remain*; the game builds a building when a map that shows it is needed since 0.42, the editor all at the start): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`, `building_core`) side by side on the loading threads, `BuildingKit::build` the same for one building on a loading thread; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (a first cold run 385; these with the change's first version, which held the full levels), and on a busier machine 332 to 338 before against 210 to 211 with the version kept; the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) were still made when first drawn; since 0.41 those of the props and decorations in and round the view are made while a map is entered (*The first frame*, below), the rest when first drawn: their levels would be held as long as a model is, for every model loaded.
 **The first frame** (0.41). What only the first drawing of a game or of a map used to make is made
 before it, behind the loading or the fade, so no frame after either is longer than an ordinary
 one by more than a few milliseconds (measured in §8, *Measured baselines*). While the game is made
@@ -1510,7 +1522,8 @@ masked feature over its swatch, outfits with the skin under them dropped, one cl
 `Model` (`Model::still`: one joint, no clips; units are tiles, x east, y up, z south, the origin in
 the footprint's middle) from the hitbox, walls, roof planes, door and window quads and chimney
 boxes, each face cut along its picture's size (`clip`, Sutherland-Hodgman) so every piece maps
-onto one cell of a packed texture atlas; `Models::load` registers it as `@building:<prop>`
+onto one cell of a packed texture atlas; `Models::load` registers it as `@building:<prop>` (the game
+builds it when a map that shows it is needed, `BuildingKit`)
 (`PropDef::model_at` names it), and the editor builds one again when its definition changes
 (editor-core's `Workspace::sync_buildings` calls `Assets::rebuild_building`, pictures from the
 loaded sheets, which rebuilds the buildings joined to it too). A shape without `walls` is a roof alone.

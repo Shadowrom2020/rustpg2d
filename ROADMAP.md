@@ -343,8 +343,26 @@ short plan (CLAUDE.md, *Content first*).
     first map tab made seven (840 ms) and the mirror three (19 ms) in its first frame (1.8-1.9 s); now warmed at start,
     that frame is 1.0-1.1 s with none. New `[perf]`: `load pipelines_ready`, `draw step=pipeline_on_the_spot`,
     `water_ready … kind= blocks= pages=`, `editor systems`. `stress.py`'s map (200 x 200, no water) has no field.
-  - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
+  - [x] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
+    *Closed by measurement on 2026-12-15* (the maintainer's session: release build of `develop` at `91e3c178`, llvmpipe of
+    Mesa 26.3.1 in a container on 6 cores, 1280 x 720 off screen, `RUSTPG_PERF=1`). A software frame is `draw_submit` (the
+    rasteriser) almost alone: 24 ms in the village's start view (9 figures, 617 bones, 182,833 triangles), 20-34 ms in the
+    village's corner (2 figures, 70,593 triangles), 14-21 ms in the forest (2 figures, 117,570 triangles). Seven more
+    figures and 112,000 more triangles cost about 4 ms: the figures' triangles are not what a software frame costs, so
+    **lighter head and hair meshes are not built** (they were the one change that would have touched the look). The grade
+    pass: 1.2-1.9 ms in the village (7.4 ms in the forest's average), dropped as the notes already said. The wind: `sway`
+    0.06 ms for 72 calls, nothing to gain. **Seen, not explained:** on the software renderer about half the frames take
+    55-89 ms in `draw_submit` instead of 14-34 ms, in the village and the forest alike, whatever the figures; it concerns
+    only tests and CI (players' machines are refused a software renderer): a known gap (`Documentation/architecture.md`).
+    *On the same branch, item 4's dialog bust:* *Automatic* against *Full* in the village's intro showed the guard's bust
+    in the dialog up to 56 of 255 apart (187 pixels): its model (`demo_guard`, whole, no colour features) had let go of
+    its picture once its map texture was made, so the close view drew the map's texture. A close view now asks for the
+    full texture of such a model: the picture is read again beside the frame (in the frame on a fixed clock) and the
+    texture let go of 120 frames after no close view showed the model (`render/model.rs`, `Models::close_textures`). The
+    bust is now the same as at *Full* (0 apart), the rest of the pictures as before, *Full* unchanged; about 5 MB more on
+    the card while such a bust shows, nothing at rest. The HUD's busts (the companions' rows, 28 px) and the hero's portrait
+    were already the same as at *Full*.
   - [x] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
     noted on the way; no change a player sees.
     *Inventoried on 2026-12-15* (`target/refactor-study/inventory.md`; read only): 0.41.0 already took out nearly all

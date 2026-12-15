@@ -1557,8 +1557,12 @@ impl Models {
         let slot = self.loaded.get(id)?;
         slot.get_or_init(|| {
             let loader = self.loader.as_ref()?;
+            // (`RUSTPG_PERF`: what a frame waited for here, a model asked for that hadn't arrived.)
+            let _t = crate::perf::span("model_on_the_spot");
+            let watch = crate::perf::Watch::start();
             let made = self.made_model(id, loader.take(&Need::Model(id.to_string())));
             self.building_arrived(id);
+            crate::perf::step("map", "model_on_the_spot", watch.total(), &format!("id={id}"));
             made
         })
         .as_ref()

@@ -826,17 +826,23 @@ main thread chooses, and touches nothing of the `Game` meanwhile:
 | Writing a save game (its RON serialised on the main thread), its thumbnail (the screen read back on the main thread, made small and encoded beside it), photo mode's PNG (encoded and written beside it) | `runtime/writer.rs`: one writer thread, made with the first job, doing the jobs in the order given; each file written whole (`sys::write`: beside it, then renamed) | what failed (a toast) and where a photo went, taken at the start of `update`; loading a save, listing and deleting saves, `status`'s `autosave=` and the end of the game (`Game::finish_writes`, the writer's `Drop`) wait for the jobs handed over, so a game closed right after a save has it whole, and one killed meanwhile has the old file or the new one; `Game::save_game` (the API, tests) returns once its file is written, the player's saves (`save_beside`) don't wait |
 | Reading the next map and making its tile grids (`ground::TileGrids`: the collision layer and the painted ground's blocked tiles) | `runtime/mapread.rs`: a thread started when the fade-out begins | at the black point (`Game::take_map`), waiting only for what is left |
 | Making the 3D scene's pipelines (each kind of draw, for the smoothing chosen and without it, the shadow passes) | `gfx::scene::prepare` (two `gfx-pipelines` threads, started by `Game::prepare_drawing` at the start of `Game::new`; a wgpu device makes pipelines on any thread) | kept by the pass's shader (`gfx::scene::Shader`), which every `Scene` of that WGSL shares; a frame that needs one being made waits for that thread, one not begun is made there |
-| The ground's atlas of a map's materials (the pictures packed, their mipmaps) | `render::ground::build_atlas` on a thread: beside the loading of the sheets and models (`Game::new`, once the materials are decoded) and during a map change's fade-out (`runtime/arrival.rs`) | `GroundRenderer::adopt` sends it to the card (`Texture2D::from_mips`) |
+| The ground's atlas of a map's materials (the pictures packed, their mipmaps: `Image::mips`, each level halved in bands of rows on threads side by side, `Image::half`) | `render::ground::build_atlas` on a thread: beside the loading of the sheets and models (`Game::new`, once the materials are decoded) and during a map change's fade-out (`runtime/arrival.rs`) | `GroundRenderer::adopt` sends it to the card (`Texture2D::from_mips`) |
 | A map change's still models round the arrival (posed, skinned, their textures bled with their mipmaps) | `runtime/arrival.rs`: a `rustpg-arrival` thread during the fade-out, once the loader brought the map's models | a few milliseconds' worth a frame to the card (`scene3d::adopt_model`) |
+| A map change's recoloured textures of its figures and their items (`Models::texture_jobs`) | `runtime/arrival.rs`: a `rustpg-arrival-textures` thread during the fade-out, the jobs side by side on it (`loading::run_side_by_side`, cores but one, at most eight; 0.42) | adopted a few milliseconds a frame |
+| The minimap's picture of the map about to be shown: its decorations' signs sorted and thinned, the masks of every band of its ground (`runtime/minipre.rs`, 0.42) | a `rustpg-minimap` thread on a copy of the map's ground and decorations and plain tables of the definitions, started at the start and in a map change's fade-out (`Game::start_minimap_pre`, which also makes the picture on the card) | it is also given the props the map places as they will stand (`build_placed`'s way) and merges and thins them in, with the walls' joins: when the props placed on entering are those, the map's first frame takes its list as it is; else it merges the props placed now into the decorations' (`mapdraw::merge_things`; thinned again only when a placed one is a tree) |
 | Loading: pictures and the first map's models side by side, the other models beside the frame, sounds beside the models (*Rendering and assets*) | `render/loading.rs` (`Loader`, `THREADS_BESIDE`), `Audio::load` | whole pictures and models, taken by the main thread, which alone makes textures |
 | The editor: packing the project file, the export, packs, the clean-up's look through the project | `project_file.rs`, `exportjob.rs`, `packjob.rs`, `cleanup.rs` (`CleanupScan`: on copies of the settings and definitions) | polled by the window; a script or an agent waits |
 | The agent server | a tokio thread (`mcp/server.rs`) | tool calls run on the main thread between frames |
 
 **Spread over frames instead:** GPU work, which belongs to the thread that owns the device. The
-minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change
-(`parchment.rs`, `ink_picture_step`: a band's paper and ground ink, then the props whose feet lie
-in the band before, so what reaches into the next band is drawn over its ground), and shows once it
-is whole; the map screen (M) draws its own at once when it opens or its zoom changes. The screen's read-back for a
+minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change,
+those nearest the hero first (`parchment.rs`, `ink_picture_step`, 0.42): a band is whole once its
+paper and ground ink and its neighbours' are drawn and then every thing that may reach into it, in
+their order by the feet, clipped to the band's rows, so each pixel ends as when the bands were drawn
+from the top (a band's ground, then the things of the band above: test `tests/play/minimap.rs`). It
+shows once the bands it shows round the hero are whole (a band's edge may show for some frames while
+the rest fills in), and is kept once all are; the map screen (M) draws its own at once when it opens
+or its zoom changes. The screen's read-back for a
 thumbnail stays on the main thread (the first read-back of a program, which sets up the memory
 it is read into, is done while the game is made, `warm_read_back`, where no frame waits for it).
 
@@ -1443,7 +1449,17 @@ real one. A map change does the same during its fade-out, a step a frame (`Game:
 the map read beside the frame, its atlas on a thread, its models asked of the loader first, then
 the still meshes round the arrival on a thread and sent to the card a few milliseconds a frame,
 the recoloured textures of the figures it places and of the items they hold made on a thread too,
-`Models::texture_jobs`, and adopted a few milliseconds a frame, its water field); what is left of
+`Models::texture_jobs`, side by side on that thread since 0.42, and adopted a few milliseconds a
+frame, its water field, its minimap's picture begun: `runtime/minipre.rs`). The map's models are
+those of what it places, the creatures its spawners and encounters can place included
+(`needs::Needs::map`, 0.42; the editor's list of a map's needs leaves those out). Only what needs
+another part waits for it: the models and the water field are begun in the step after the map is
+taken, beside the atlas (0.42: the field's kinds of the materials come from their definitions,
+`ground::atlas_kinds`, the same as the atlas's), and the arrival is ready once all of them are,
+the atlas on the card included. `RUSTPG_PERF` says each stage as it is reached (`map
+step=arrival_stage`); measured on 2026-12-15 (release, NVIDIA) the textures' thread was the longest
+part into the village and the harbour (about 0.5 s of the 0.75 with its jobs one after the other;
+side by side the arrival takes about 0.3 s), the atlas into the forest and the Wilds. What is left of
 them when the map is entered is made side by side in `prepare_view` (`Game::figures_ready`). While
 the fade covers the screen (`COVERED`, 90 % black) a frame makes live poses only for 4 ms
 (`Models::set_covered`: a figure not posed yet shows its fallback for a frame or two behind the

@@ -326,6 +326,14 @@ measured or printed without it.
 | `poses live=N live_made=N live_kb=N pictures=N pictures_mb=N dropped=N` | once the poses settled: the live poses of 3D models kept (their bones skinned on the graphics card each frame), how many were made in all, what their bones take; the still pictures of poses kept (windows, portraits), what they take and how many were let go of to stay under 96 MB |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
 | `map step=ground_read ms=N n=N` | the ground's pictures a map's atlas needs read again from their files, on the thread that makes the atlas while the screen fades (the game holds none of them once the first map's atlas is begun): how many, how long |
+| `map step=ground_pack ms=N pictures=N halved=N`, `map step=ground_copy ms=N size=WxH`, `map step=ground_mips ms=N levels=N` | the rest of making a ground atlas, on its thread (at the start, during a map change's fade-out, for another texture detail): the pictures measured and packed (`halved=`: the levels the texture detail and the card's largest texture left out, together), the pictures copied into the atlas, its mipmaps |
+| `map step=ground_adopt ms=N size=WxH` | a ground atlas sent to the graphics card, every level (on the main thread: at the start, in a fade-out frame) |
+| `map step=arrival_stage ms=N map=NAME stage=STAGE` | a map change's preparation during the fade-out (`Game::prepare_arrival`), each stage once, `ms=` since the fade began: `read` (the map read beside the frame was taken and its atlas begun; `read_atlas_kept`: none needed), `minimap` (its minimap's picture begun: its picture on the card, what it shows made on a thread), `water` (its water field begun), `models_asked`, `models_loaded`, `atlas` (its atlas on the card), `stills_made` and `textures_made` (the threads making the still meshes round the arrival and the figures' textures are done), `uploaded` (all of them sent to the card), `water_drawable` (something of its water can be drawn; said when the step gets there, so it can come later than the field); `arrival_ready` follows when all are |
+| `map step=model_on_the_spot ms=N id=ID` | a 3D model a frame needed that hadn't arrived yet, loaded there and then (the frame waited for it; the creatures a map's spawners and encounters place are on the map's list since 0.42); `model_on_the_spot` in the `systems` line too |
+| `map step=minimap_ahead ms=N map=NAME` | the HUD minimap's picture of a map about to be shown begun (at the start, in a map change's fade-out): its picture on the card made, what it shows given to a thread |
+| `map step=minimap_made ms=N map=NAME things=N bands=N` | that thread done: the decorations' signs sorted and thinned, the ground's masks of every band (`bands=`; 0 when the ground shows nothing) |
+| `map step=minimap_shown ms=0 map=NAME frames=N` | the minimap shows on the map: the bands round the hero are whole, `frames=` after its picture was begun (the bands nearest the hero are drawn first) |
+| `map step=minimap_whole ms=0 map=NAME frames=N bands=N` | the minimap's picture whole, `frames=` after it was begun |
 | `map first_second map=NAME frames=N worst_ms=N made=N` | the first second on a map: its frames, the slowest of them, the poses made |
 | `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |
 | `save step=beside_KIND ms=N` (`file`, `thumbnail`, `photo`) | the writer beside the game: a save's file written, a thumbnail made small, encoded and written, a photo encoded and written (no frame waits for these) |
@@ -342,9 +350,18 @@ The parts: `occupancy` (who stands where), `entities` (characters moving; inside
 waits for them), `events`, `quests`, `player`,
 `combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing:
 `draw_minimap_picture` (a minimap's picture of the map, made a few bands a frame after a map
-change), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
+change, those round the hero first; inside it `minimap_begin` (a new picture begun:
+`minimap_target` its picture on the card, `minimap_things` the decorations', props' and walls'
+signs and the ground's kinds, inside it `minimap_merge` (the props placed now merged in) and
+`minimap_walls` (the walls' joins); most of these made in the fade-out since 0.42,
+`minimap_ahead`),
+`minimap_bands` (the bands drawn: `minimap_symbols` the signs' picture, made once,
+`minimap_masks` and `minimap_masks_upload` a band's masks of the ground and their textures) and
+`minimap_fog`; the map screen's picture has the same parts inside `map_ink_screen`), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
 `draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
-(characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays`,
+(characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays` (inside it `overlay_combat`, `overlay_emotes`,
+`overlay_activities` (gathering and work), `overlay_fx` (effects and animations), `overlay_mouse` (the pointer's
+marks, padlocks, traps), `overlay_decor` (the decorations drawn over everything) and `overlay_parallax`),
 `draw_lights`, `draw_weather`, `draw_submit` (the world's drawing sent to the graphics card, with
 `RUSTPG_PERF` alone: on a software renderer most of a frame's time; without the report the colour
 grade's copy of the screen sends it), `draw_grade` (the colour grade and vignette), `draw_hud`.

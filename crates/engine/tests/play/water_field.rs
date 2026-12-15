@@ -111,6 +111,29 @@ fn the_water_field_is_made_beside_the_frames() {
     assert!(detailed.detail_from.is_finite(), "the detailed one fades its banks in");
 }
 
+/// A map about to be entered (`Game::prepare_arrival`) starts its water field before its ground's
+/// atlas is made (what the field reads of its materials comes from their definitions): the field
+/// made then is the one the map is drawn with once its atlas is there, not made again.
+#[test]
+fn the_water_field_starts_before_the_atlas() {
+    if !crate::common::start("water_field::the_water_field_starts_before_the_atlas", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let (map, db) = lake();
+    let assets = Assets::empty(32.0);
+    let mut renderer = GroundRenderer::new();
+    assert!(renderer.wants(&map, &db, assets.generation), "no atlas yet");
+    assert!(renderer.prepare_water(&map, &db, assets.generation), "the field is begun without the atlas");
+    assert!(renderer.wants(&map, &db, assets.generation), "and no atlas was made for it");
+    renderer.water_finish("lake");
+    assert_eq!(renderer.water_said("lake"), "8");
+    // The first frame makes the atlas; its kinds are the field's: the field is drawn, nothing made anew.
+    let first = drawn(&mut renderer, &map, &db, &assets).expect("the field made ahead");
+    assert_eq!(renderer.water_said("lake"), "8", "the field was not made again for the atlas's kinds");
+    let second = drawn(&mut renderer, &map, &db, &assets).expect("the field");
+    assert!(Rc::ptr_eq(&first, &second) && first.px == 8.0);
+}
+
 /// The status line's field.
 fn field(game: &Game, name: &str) -> String {
     let status = game.status();

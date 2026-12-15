@@ -64,6 +64,7 @@ mod parchment;
 mod photo;
 mod writer;
 mod mapread;
+mod minipre;
 pub mod input;
 pub mod hints;
 pub mod skin;
@@ -1342,6 +1343,10 @@ impl Game {
         // loading.)
         let name = game.loaded.map.name.clone();
         game.ground_draw.water_finish(&name);
+        // (Its minimap's picture begun beside the loading: the map out of the game for a moment.)
+        let map = std::mem::replace(&mut game.loaded.map, Map::new("", 1, 1));
+        game.start_minimap_pre(&map);
+        game.loaded.map = map;
         // (At the start the let-go is done at once: nothing is loaded yet that it could let go of,
         // while in the first update it would let go of the models that arrived beside the frame.)
         if std::mem::take(&mut game.let_go_due) {
@@ -5002,24 +5007,39 @@ impl Game {
         let t = crate::perf::span("draw_overlays");
         self.cover_alpha.set(1.0);
         set_camera(&cam);
+        // (Its parts timed one by one: `RUSTPG_PERF`'s `overlay_*`.)
+        let part = crate::perf::span("overlay_combat");
         self.draw_combat_world();
         self.draw_areas();
         self.draw_detected();
         self.draw_fight_world();
+        drop(part);
+        let part = crate::perf::span("overlay_emotes");
         self.draw_emotes();
+        drop(part);
+        let part = crate::perf::span("overlay_activities");
         self.draw_gather();
         self.draw_activities();
+        drop(part);
+        let part = crate::perf::span("overlay_fx");
         self.draw_fx();
         self.draw_animations();
+        drop(part);
         if !self.on_title() {
+            let part = crate::perf::span("overlay_mouse");
             self.draw_mouse_world();
             self.draw_padlocks();
             self.draw_traps();
+            drop(part);
         }
 
+        let part = crate::perf::span("overlay_decor");
         self.draw_decor_layer(crate::decor::DecorLayer::Above, view);
+        drop(part);
         // Parallax layers over the map (cloud shadows, mist), lit like the rest of the scene.
+        let part = crate::perf::span("overlay_parallax");
         render::parallax::draw(&self.assets, &m.parallax, true, view, get_time() as f32);
+        drop(part);
 
         drop(t);
         let t = crate::perf::span("draw_lights");

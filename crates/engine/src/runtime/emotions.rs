@@ -160,11 +160,14 @@ impl Game {
         let night = self.world.hour >= 21.0 || self.world.hour < 6.0;
         let sleepy = if self.project.config.auto_emotions && night { self.find_emotion("sleepy") } else { None };
         for e in self.loaded.entities.iter().filter(|e| e.active) {
-            let h = if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
+            // (The figure's height only where something is drawn: asking it of every one loaded the
+            // models of figures not yet drawn there and then.)
+            let h = || if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
             if let Some(m) = &e.emote {
-                draw(m, e.body.pos, h);
+                draw(m, e.body.pos, h());
             } else if let (Some((sheet, first, last, fps)), Some(seat)) = (&sleepy, &e.npc_seat) {
                 if seat.lying() {
+                    let h = h();
                     let m = Emote { name: "sleepy".into(), sheet: sheet.clone(), first: *first, last: *last, fps: *fps, t: gfx::time::get_time() as f32 + e.uid as f32, seconds: None };
                     draw(&m, e.body.pos + vec2(0.0, -4.0 * u), h * 0.6);
                 }

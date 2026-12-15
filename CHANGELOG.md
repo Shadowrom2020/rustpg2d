@@ -1285,6 +1285,31 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   minimap fade out with the screen and come back with the next map's fade-in; the black (with its sign) shows
   nothing else, and the minimap never the map being left. Fades a script makes over the screen, cut-scenes and
   `hide_ui()` are as before.
+- **The ground's atlas is made faster beside a map change:** its mipmaps are no longer made from a copy of the whole
+  atlas, and each level is halved in bands of rows on threads side by side (the same bytes); the texture detail's
+  halving of large pictures goes the same way. The next map's water field is begun beside its atlas instead of after
+  it. Measured on 2026-12-15 (NVIDIA, the fade-out's thread): the mipmaps 17 to 39 ms and now 3 to 5 in a release build,
+  41 to 45 and 11 to 16 in a debug build; the packing with the detail's halving 28 to 61 and 9 to 13 (release); the
+  atlas on the card 85 to 128 ms after the fade began and 53 to 111 (release, into the village, harbour, Wilds and
+  forest), 135 to 187 and 76 to 168 (debug). The arrival into the village and the harbour is as long as before (its
+  figures' textures take most of it); into the forest after the Wilds 169 ms and 100 (debug). Pictures are the same,
+  pixel for pixel. `RUSTPG_PERF` says the atlas's laps (`map step=ground_pack`, `ground_copy`, `ground_mips`,
+  `ground_adopt`), each stage of a map change's preparation (`map step=arrival_stage`), a model a frame had to load
+  there and then (`map step=model_on_the_spot`) and the parts of `draw_overlays` and `draw_minimap_picture` in the
+  `systems` lines (chapter 17).
+- **A map change gets ready sooner and its first frame is shorter:** the textures of the figures and items a map
+  shows are made side by side during the fade-out (on all cores but one, at most eight); the creatures a map's spawners
+  and encounters can place are loaded with its models (none is loaded in a frame any more: on the Wilds ten models
+  more, 12 MB in main memory and 4 MB of pictures); the minimap's picture of the next map is begun in the fade-out, its
+  signs and its ground's masks made on a thread, and its bands round the hero are drawn first (it shows on the first
+  frame, a band's edge may show for some frames while the rest fills in; the finished picture is the same, pixel for
+  pixel). Measured on 2026-12-15 (NVIDIA, median of three runs, release and debug builds): the arrival into the
+  village 849 ms and now 308 (944 and 398 in debug), the harbour 847 and 324 (957 and 457), the Wilds 303 and 200
+  (406 and 296), the forest after the Wilds 109 and 71 (126 and 77); the first frame on the Wilds after a change
+  100 to 115 ms and now 23 to 24 (124 to 127 and 33); the minimap's picture begun there 27 to 30 ms and now under 0.1
+  at the start; the minimap round the hero after 1 frame instead of 11. A save loaded no longer makes its map's water
+  field a second time under no name. `RUSTPG_PERF` says the minimap's steps (`map step=minimap_ahead`,
+  `minimap_made`, `minimap_shown`, `minimap_whole`; chapter 17).
 - `scripts/perf/measure.sh` gives every run a scratch home (a cold driver cache, as at a first start), library and
   editor config.
 - **No crash when the game or the editor quits:** on NVIDIA's driver a quit could end in a segmentation fault or

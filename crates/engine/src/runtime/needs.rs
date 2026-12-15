@@ -61,6 +61,7 @@ impl Needs {
     /// What map `map` shows: its characters, props, items and scenery.
     pub(crate) fn map(&mut self, db: &Database, map: &Map) {
         self.map_with(db, map, false);
+        self.spawned(db, map);
     }
 
     /// [`Needs::map`]; `inactive_too`: also what its inactive things show (the editor draws them).
@@ -82,6 +83,29 @@ impl Needs {
         }
         for p in &map.decor_defs {
             self.prop(db, p);
+        }
+    }
+
+    /// The creatures the spawners and encounters of map `map` can place when it is entered (in the
+    /// game; not on the map itself: a frame that met one first loaded it there and then).
+    fn spawned(&mut self, db: &Database, map: &Map) {
+        for z in &map.zones {
+            match &z.kind {
+                crate::map::ZoneKind::Spawner { character, .. } => self.character(db, character),
+                crate::map::ZoneKind::Encounter { monsters, .. } => {
+                    for m in monsters {
+                        self.character(db, &m.character);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// A character of definition `id` as its definition shows it.
+    fn character(&mut self, db: &Database, id: &str) {
+        if let Some(d) = db.character(id) {
+            self.look(db, &d.appearance, &d.equipment);
         }
     }
 

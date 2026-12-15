@@ -291,6 +291,16 @@ short plan (CLAUDE.md, *Content first*).
     **Agreed by the user on 2026-12-15:** the minimap is drawn round the hero first (a tree may show half drawn at a
     band's edge for a few frames); a ground atlas may be kept on disk in a cache folder of the game's own (built only if
     map changes are still slow after the cheaper steps).
+    *Built on 2026-12-15, all but the editor's part* (measured first: the plan's guesses were partly wrong). The
+    atlas's levels without the 100 MB copy and in row bands on threads (`ground_mips` 17-39 ms to 3-5 ms, release);
+    the water field begun beside the atlas; the arrival's figure textures made side by side; the creatures a map's
+    spawner and encounter zones place loaded in the fade (they were loaded in the first frame: the 34-44 ms of
+    overlays); the minimap's things and masks made on a thread in the fade and its bands drawn round the hero first.
+    `arrival_ready`, release, median of 3: village 849 to 308 ms, harbour 847 to 324, Wilds 303 to 200, forest after
+    the Wilds 109 to 71; the Wilds' first frame after a change 100-115 to 23-24 ms; its minimap shows after 1 frame
+    (was 11; whole after 11 as before); 12 MB more held on the Wilds. Pictures as before (the minimap's dumps 0
+    pixels apart). **Still open:** the editor's ground mend block by block (step 8), `water_key` by revision
+    counters (9), the mirror's pipelines warmed (10); the atlas on disk (11) is not needed at these numbers.
   - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
   - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
@@ -307,6 +317,13 @@ short plan (CLAUDE.md, *Content first*).
     the one item that changes pictures. **For the user, none urgent:** the device's limits (`downlevel_defaults`
     against the adapter's own), 32-bit indices for models above 65,535 vertices, the ground's material table as a
     buffer; the frame loop as a future stays.
+  - [ ] *8 Vulkan on Windows, no DirectX* (`feature/vulkan-only`; the user, 2026-12-15: they have no Windows machine,
+    and Proton runs the Windows game's Vulkan path, so the backend tested is the one players get): Vulkan on Linux and
+    Windows, Metal on macOS (agreed: no MoltenVK). wgpu's DirectX 12 backend leaves the build (`crates/gfx`, the
+    editor's eframe too); a Windows machine without a Vulkan driver gets the message of no suitable device
+    (**Breaking:** in the CHANGELOG). CI: the *Windows package* smoke run is removed whole (it drew on WARP, which is
+    DirectX); smoke runs are Linux's. The hand tests' two *DirectX 12* lines become Vulkan lines, checked under Proton.
+    The *macOS package* smoke run stays (the user, 2026-12-15).
 
   **Old formats leave before the SRD work** (the user, 2026-12-15: "as SRD 5.2 breaks compatibility anyway. Can't we
   remove some old compatibility code prior to 0.41.0 to make things cleaner?"; decided the same day: everything before
@@ -1013,6 +1030,12 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   **Verify.** The checklist above, recorded in the release pull request.
 
 ## Backlog (unscheduled ideas)
+
+- **Higher walls** (the user, 2026-12-15, seen with the hanging shop signs: "we should make the walls a bit higher
+  in a future update to make buildings look a bit more realistic overall"): a building's walls are 64 px (two
+  tiles) and a figure 41 px, so a door's head, a window and the eave crowd each other and only 18 px lie between
+  a head and the eave. Raise the building default; look study first (doors, windows, roofs' pitch, what a taller
+  house hides behind it, the cut-away in front of the hero, interiors' low walls), then the example's structures.
 
 - **The rest of the new look** (set aside on 2026-12-01 after the look study, until their source
   and cost are settled; the voxel and pixel art stays as placeholders meanwhile): realistic

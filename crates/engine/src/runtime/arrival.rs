@@ -41,6 +41,8 @@ pub(super) struct ArrivalPrep {
     atlas: Option<std::thread::JoinHandle<render::ground::AtlasMade>>,
     /// Its water field was made (or it has none).
     water: bool,
+    /// The minimap's picture of it was begun beside the frame (`minipre.rs`).
+    minimap: bool,
     /// The models it needs, asked of the loader (None: not yet).
     needs: Option<Vec<Need>>,
     /// The still meshes being made on a thread, and those made, waiting for the card.
@@ -58,6 +60,20 @@ pub(super) struct ArrivalPrep {
     /// the card.
     texturing: Option<std::thread::JoinHandle<Vec<render::model::TextureMade>>>,
     textures: Vec<render::model::TextureMade>,
+    /// The stages said (`[perf] map step=arrival_stage`), each once.
+    said: Vec<&'static str>,
+}
+
+impl ArrivalPrep {
+    /// `[perf] map step=arrival_stage ms=SINCE_STARTED map=M stage=NAME`: when each part of the arrival
+    /// was reached (the map taken, its atlas on the card, its water started, its models asked and
+    /// arrived, the stills and textures made and sent), once each.
+    fn stage(&mut self, name: &'static str) {
+        if crate::perf::on() && !self.said.contains(&name) {
+            self.said.push(name);
+            crate::perf::step("map", "arrival_stage", (crate::sys::now_secs() - self.started) * 1000.0, &format!("map={} stage={name}", self.map));
+        }
+    }
 }
 
 impl Game {
@@ -119,6 +135,7 @@ impl Game {
                     self.map_grids = Some((prep.map.clone(), grids));
                     self.cache.push_front(map);
                     self.start_atlas(prep);
+                    prep.stage(if prep.atlas.is_some() { "read" } else { "read_atlas_kept" });
                 }
                 // (Read again at the black point, which says why it can't be.)
                 Some(Err(_)) | None => prep.done = true,
@@ -129,22 +146,36 @@ impl Game {
             if let Some(made) = prep.atlas.take().and_then(|t| t.join().ok()) {
                 self.ground_draw.adopt(made);
             }
+            prep.stage("atlas");
             return;
         }
-        let Some(map) = self.cache.iter().find(|m| m.name == prep.map) else {
+        let Some(i) = self.cache.iter().position(|m| m.name == prep.map) else {
             // (Not read beside the frame: it is read at the black point.)
             if !self.map_read.as_ref().is_some_and(|r| r.name() == prep.map) {
                 prep.done = true;
             }
             return;
         };
-        // Its water field, once its atlas is on the card: made on a thread of its own (the arrival is
-        // ready once something of it can be drawn: a large map's coarse field, the detailed one coming
-        // after the map shows).
-        let atlas_coming = prep.atlas.is_some();
-        if !prep.water && !atlas_coming {
+        // Its minimap's picture begun: the target on the card, what it shows made on a thread
+        // (`minipre::start`; the map out of the cache for a moment, as the start borrows the game).
+        if !prep.minimap {
+            prep.minimap = true;
+            if let Some(m) = self.cache.remove(i) {
+                self.start_minimap_pre(&m);
+                self.cache.insert(i, m);
+            }
+            prep.stage("minimap");
+            return;
+        }
+        let Some(map) = self.cache.get(i) else { return };
+        // Its water field, made on a thread of its own beside its atlas (what it reads of the
+        // materials comes from their definitions: `ground::atlas_kinds`); the arrival is ready once
+        // something of it can be drawn: a large map's coarse field, the detailed one coming after the
+        // map shows.
+        if !prep.water {
             prep.water = true;
             self.ground_draw.prepare_water(map, &self.project.db, self.assets.generation);
+            prep.stage("water");
         }
         let Some(needs) = &prep.needs else {
             // Its models first of everything loading beside the frame.
@@ -156,6 +187,7 @@ impl Game {
             let list = n.into_list();
             self.assets.models.need_beside(&list, LOADING_THREADS);
             prep.needs = Some(list);
+            prep.stage("models_asked");
             return;
         };
         if !prep.stills && prep.making.is_none() && prep.made.is_empty() {
@@ -165,9 +197,18 @@ impl Game {
             prep.stills = true;
             // The textures its figures and items make when first drawn, on a thread of their own.
             let items: Vec<String> = needs.iter().filter_map(|n| if let Need::Item(f) = n { Some(f.clone()) } else { None }).collect();
+            prep.stage("models_loaded");
             let tex = self.assets.models.texture_jobs(&self.project.db, &self.figure_looks(map), &items);
             if !tex.is_empty() {
-                prep.texturing = std::thread::Builder::new().name("rustpg-arrival-textures".into()).spawn(move || tex.into_iter().map(|j| j.make()).collect()).ok();
+                // (Side by side on it: on cores but one, at most eight; the textures in the jobs' order.)
+                let jobs: Vec<std::sync::Mutex<Option<render::model::TextureJob>>> = tex.into_iter().map(|j| std::sync::Mutex::new(Some(j))).collect();
+                prep.texturing = std::thread::Builder::new()
+                    .name("rustpg-arrival-textures".into())
+                    .spawn(move || {
+                        let made = render::loading::run_side_by_side(&jobs, render::loading::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
+                        made.into_iter().flatten().collect()
+                    })
+                    .ok();
             }
             let ts = self.ts();
             let at = arrival_point(map, prep.arrival.as_ref(), ts, false);
@@ -193,9 +234,11 @@ impl Game {
         if prep.making.as_ref().is_some_and(|t| t.is_finished()) {
             prep.made = prep.making.take().and_then(|t| t.join().ok()).unwrap_or_default();
             prep.made.reverse();
+            prep.stage("stills_made");
         }
         if prep.texturing.as_ref().is_some_and(|t| t.is_finished()) {
             prep.textures = prep.texturing.take().and_then(|t| t.join().ok()).unwrap_or_default();
+            prep.stage("textures_made");
         }
         // A few milliseconds' worth to the card a frame.
         let t0 = crate::sys::now_secs();
@@ -209,9 +252,16 @@ impl Game {
                 break;
             }
         }
-        // (Done once the water can be drawn too: its atlas may still be on its way, its field being made
-        // on its thread; a large map's detailed field may come after.)
-        if prep.stills && prep.made.is_empty() && prep.making.is_none() && prep.textures.is_empty() && prep.texturing.is_none() && prep.water && self.ground_draw.water_drawable(&prep.map) {
+        if prep.stills && prep.made.is_empty() && prep.making.is_none() && prep.textures.is_empty() && prep.texturing.is_none() {
+            prep.stage("uploaded");
+        }
+        // (Done once the water can be drawn too, its field being made on its thread (a large map's
+        // detailed field may come after), and the atlas is on the card.)
+        let water = prep.water && self.ground_draw.water_drawable(&prep.map);
+        if water {
+            prep.stage("water_drawable");
+        }
+        if prep.stills && prep.made.is_empty() && prep.making.is_none() && prep.textures.is_empty() && prep.texturing.is_none() && water && prep.atlas.is_none() {
             prep.done = true;
         }
     }

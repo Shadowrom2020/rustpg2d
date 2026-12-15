@@ -42,7 +42,7 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 ## Sound by ear
 
-- [ ] **Streamed music and ambience (0.42.0):** music and ambience are streamed from their files since 0.42.0, short
+- [x] (2026-12-15, 0.42.0, the user on Linux) **Streamed music and ambience (0.42.0):** music and ambience are streamed from their files since 0.42.0, short
   effects decoded when they first play. Listen in the village, the forest and a fight: the music's loop point without
   a gap or click, a crossfade between two maps' music, the birds' loop (it repeats a part in the middle of its file), a
   fanfare over the music, the first footstep and the first click without a stutter; then in an exported game.
@@ -90,7 +90,7 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
   of the thin panels and the grey stone wall, the forest's six added trees, the mine's depths. Look for: anything that reads worse than
   before (muddy, repeating, too bright or too dark); say which map and hour. Mended looks wait here, in `Documentation/architecture.md`
   (§8, *Known gaps*).
-- [ ] **Texture detail (0.42.0), by the user's eye:** the game at the window size you play in (and once full screen), Options ›
+- [x] (2026-12-15, 0.42.0, the user: the Linux release build, and the example exported for Windows run under Proton) **Texture detail (0.42.0), by the user's eye:** the game at the window size you play in (and once full screen), Options ›
   *Texture detail* on *Automatic* (the default), then on *Full*, on the village, the forest and the harbour: nothing may look softer on
   *Automatic* than on *Full* (ground, walls of buildings, props, figures up close: the character window, the creator, a dialog's
   portrait). Then *View size* Closer, a larger window and photo mode zoomed in: textures get finer within a moment, without a hitch.

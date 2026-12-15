@@ -80,7 +80,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("read_script", Own("reads: a script file")),
     ("write_script", Own("a script file written and checked (the script's tab)")),
     ("check_script", Own("reads: the script check")),
-    ("problems", Commands(&["check.problems"])),
+    ("problems", Commands(&["check.problems", "check.models"])),
     ("scripting_api", Own("reads: the script API table")),
     ("translation_template", Own("langs.rs (the Languages page's Add)")),
     ("read_translation", Own("reads: a translation file")),

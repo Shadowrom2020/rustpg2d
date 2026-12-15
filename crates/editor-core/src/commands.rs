@@ -633,6 +633,18 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "check.models",
+        title: "Check every 3D model",
+        keys: "",
+        params: &[],
+        help: "Reads every 3D model's and item model's files once and says which don't load (the editor loads a model when it is first shown, so a broken one is otherwise found where it shows). Each is let go of at once.",
+        changes: false,
+        run: |ws, _| {
+            need_project(ws)?;
+            Ok(ws.check_models())
+        },
+    },
+    Command {
         id: "assets.library",
         title: "Asset library",
         keys: "Ctrl+L",

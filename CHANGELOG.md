@@ -1475,7 +1475,8 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   it is there for the map's first frame; it is let go of with a left map's models and built again when needed again,
   exactly as before (a test compares meshes, pictures and mipmaps with the buildings built at once, houses that join
   whichever comes first; `render/model.rs` `BuildingKit`). The sheets read for them are held only while they are being
-  built. The editor still builds every building when it opens a project. Since the buildings no longer filled the
+  built. (The editor built every building when it opened a project until it loaded its models when they are
+  first shown, below.) Since the buildings no longer filled the
   models' budget at the start, loading the rest of the models beside the frame now also stops once they hold more
   than it (a game started in a house read all 1,635 of the example's models, 1.1 GB, before the next map). Measured
   in a debug build off screen, before and after: starting in the village, the models' and buildings' steps 177 + 0 ms
@@ -1511,6 +1512,36 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   `sheets_gpu_mb`, where `sheets_mb` was both), and the three lines come once more (`at=loaded`) when the models loaded
   beside the frame are all in. In the village (debug build) the sounds hold 189 MB, the ground's atlases 128 MB on the
   card and the fonts' atlases about 60 MB (chapter 17, *Measuring loading and frames*).
+- **The editor loads a 3D model when it is first shown:** opening a project loaded every model and item model of it
+  (the example's 1,635 and 225, 2.8 GB of meshes, clips and pictures) and held them as long as it was open. It now loads
+  the models a map tab shows side by side before the map's first frame (`runtime::needs::map_needs`, the game's list
+  with the inactive things the editor draws), those a character's card shows beside the window, the card drawn a frame
+  or two later (`Thumbs::figure`, `Models::need_beside`), and any other one when a workshop, a form or an agent's tool
+  asks about it (`render/model.rs` `Models::on_demand`, `Assets::load_on_demand`); buildings are built when shown, as in
+  the game. The art loaded again (an import, an undo, a file changed outside) loads the models that were loaded at once
+  again, reading only the files that changed. A definition edited before its model was loaded is what it loads with
+  (also one edited while it was being read). What asked about every model no longer does: the project check reads the
+  clips of the models not loaded from their files' JSON alone (`model::clip_names_in_file`, read again when a file
+  changed; also without a graphics device now), and an undo tells only the loaded models their definitions. Which models
+  don't load is said when they are first shown (the model's tab, the agents' `model_*` tools: `Models::error_of`), and
+  the new command `check.models` (*Check every 3D model*; the agents' `problems` with `models: true`) reads every one
+  once and lets go of it; the editor's "N asset errors" at the start counts the pictures only. Measured on the example
+  in the window of a debug build (`RUSTPG_PERF=1`, resident memory), before and after: the project open 5,055 MB and
+  793 MB (its step 2.4 s and 0.7 s), the village's tab open 5,215 MB and 1,414 MB (139 models read for it in 0.15 s),
+  the Play tab's game made 5,708 MB and 1,803 MB (peak 5,842 and 2,265), the example opened again 5,339 MB and
+  1,066 MB; the project check takes as long as before (0.46 s), `check.models` 1.3 s. `RUSTPG_MODELS=all` loads every
+  model at once as before, for this release (CLAUDE.md, chapter 17).
+- **A closed project leaves nothing behind:** closing a project or opening another dropped the project's data but kept
+  what the window had had egui show of it (every picture of an asset, the map tabs', the prop workshop's, the title and
+  dialog previews' pictures: `thumbs::Registered`, `Thumbs` give them back when dropped), the dialog box preview's game,
+  the quest designers by quest id (a quest of the same id in the next project opened the old one's designer), the 3D
+  scene's meshes and the Play tab's fonts and skin (`runtime::release_graphics` on a project change: as when the editor
+  started), and glibc kept the memory freed (`sys::give_back_memory`). After closing the example with a map tab and the
+  Play tab open: 760 MB and 4 textures (3 MB) instead of 6,052 MB and 54 textures (118 MB).
+- **`RUSTPG_PERF` in the editor says what it holds:** beside its `mem` lines (`project_open`, `first_map_tab`,
+  `play_game_made`, and new `project_closed`; `project_open` again for a project opened in the window) a `held` line
+  says what its pictures and models hold and every texture alive on the card (`textures=N textures_gpu_mb=N`), as the
+  game's do (chapter 17).
 
 #### Fixes
 - **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn

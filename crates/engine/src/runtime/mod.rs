@@ -41,7 +41,7 @@ mod progression;
 mod factions;
 mod hooks;
 mod races;
-mod needs;
+pub mod needs;
 mod arrival;
 mod loadsign;
 mod paperdoll;

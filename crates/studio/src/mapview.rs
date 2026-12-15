@@ -266,7 +266,7 @@ pub struct MapView {
     screen: Option<gfx::Screen>,
     size: (u32, u32),
     input: Input,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
     /// The world point in the middle and the zoom; `None` until the view was shown once.
     cam: Option<(Vec2, f32)>,
     pub sel: Vec<Selection>,
@@ -2190,16 +2190,17 @@ impl MapView {
         // egui shows the picture; a new size is a new texture.
         if let (Some(rs), Some(screen)) = (p.rs, &self.screen) {
             let view = screen.texture().view();
-            let id = match self.texture {
-                Some((id, at)) if at == size => id,
-                Some((id, _)) => {
-                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, id);
-                    self.texture = Some((id, size));
-                    id
+            let id = match &mut self.texture {
+                Some((t, at)) if *at == size => t.id,
+                Some((t, at)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, t.id);
+                    *at = size;
+                    t.id
                 }
                 None => {
-                    let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear);
-                    self.texture = Some((id, size));
+                    let t = crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear);
+                    let id = t.id;
+                    self.texture = Some((t, size));
                     id
                 }
             };
@@ -3163,6 +3164,12 @@ impl MapView {
         // (The map is taken out while it is drawn: its overview is refreshed on the way.)
         let current = ws.doc.as_ref().is_some_and(|d| d.map.name == name);
         let Some(mut doc) = (if current { ws.doc.take() } else { ws.parked.remove(name) }) else { return };
+        // The models the map shows, loaded side by side before it is drawn (the editor loads a
+        // model when it is first shown: one by one as the drawing asks would take longer).
+        let needs = rustpg_engine::runtime::needs::map_needs(&ws.project.db, &doc.map, true);
+        if !ws.assets.models.all_loaded(&needs) {
+            ws.assets.models.need(&needs);
+        }
         if doc.overview.decor_stale {
             doc.overview.refresh_decor(&doc.map, &ws.assets, &ws.project.db);
         }
@@ -3184,7 +3191,7 @@ impl MapView {
         self.draw_ms = started.elapsed().as_secs_f32() * 1000.0;
         if rustpg_engine::perf::first("editor first_map_tab") {
             rustpg_engine::perf::say(&format!("editor first_map_tab ms={:.1} took_ms={:.1} map={name}", rustpg_engine::perf::since_start_ms(), self.draw_ms));
-            rustpg_engine::perf::memory("first_map_tab");
+            ws.perf_memory("first_map_tab");
         }
     }
 
@@ -4420,6 +4427,49 @@ mod ui_tests {
         let kept = crate::golden::compare("map_house", &shot, crate::golden::Tolerance { channel: 24, percent: 0.5 });
         let _ = std::fs::remove_dir_all(dir);
         kept.unwrap();
+    }
+
+    /// The editor loads a model when it is first shown: a project opened holds none, a map drawn
+    /// those it shows (side by side before its first frame), another map adds its own; the art
+    /// loaded again keeps them, reading again only a file that changed. Needs a graphics adapter.
+    #[test]
+    fn a_map_tab_loads_what_its_map_shows_and_a_reload_keeps_it() {
+        use rustpg_engine::render::model::Need;
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-needs", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        assert!(ws.assets.models.loaded_needs().is_empty(), "nothing loaded for nothing");
+        let shot = |ws: &mut Workspace, map: &str| {
+            ws.open_map(map);
+            let (w, h) = ws.doc.as_ref().map(|d| (d.map.width, d.map.height)).unwrap();
+            MapView::shot(ws, &editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(0.5), grid: None, collision: None, zones: None, text: String::new() }).unwrap();
+            rustpg_engine::runtime::needs::map_needs(&ws.project.db, &ws.doc.as_ref().unwrap().map, true)
+        };
+        let house = shot(&mut ws, "house");
+        let loaded = ws.assets.models.loaded_needs();
+        assert!(ws.assets.models.all_loaded(&house) && !loaded.is_empty());
+        assert!(loaded.iter().all(|n| house.contains(n)), "only what the house shows: {:?}", loaded.iter().filter(|n| !house.contains(n)).collect::<Vec<_>>());
+        let village = shot(&mut ws, "village");
+        let both = ws.assets.models.loaded_needs();
+        assert!(both.len() > loaded.len() && both.iter().all(|n| house.contains(n) || village.contains(n)));
+        // A model's file written anew (as an import does): read again; the rest kept as it was.
+        let id = loaded.iter().find_map(|n| if let Need::Model(id) = n { Some(id.clone()) } else { None }).unwrap();
+        let file = ws.project.db.model(&id).unwrap().file.clone();
+        let other = ws.project.db.models.iter().find(|m| m.file != file && m.part.is_none() && m.clip_files.is_empty() && m.shared_clips.is_empty() && m.texture.is_empty()).unwrap().file.clone();
+        let was = ws.assets.models.info(&id).unwrap().vertices;
+        std::fs::copy(dir.join(&other), dir.join(&file)).unwrap();
+        rustpg_engine::render::shared::forget(&dir.join(&file));
+        ws.reload_assets();
+        assert_eq!(ws.assets.models.loaded_needs(), both, "what was shown is still loaded");
+        assert!(ws.assets.models.is_loaded(&id) && ws.assets.models.info(&id).unwrap().vertices != was, "{id} read again from {other}");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// A click on what hangs above everyone (a window's glow on Tilda's shop, as older projects

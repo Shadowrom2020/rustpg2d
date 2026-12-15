@@ -337,6 +337,29 @@ impl Assets {
         Assets::load_with(project, false, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))), &mut |_| {})
     }
 
+    /// [`Assets::load`] with the 3D models loaded when they are first asked for (the editor:
+    /// [`model::Models::on_demand`]), what `first` names side by side at once (a set loaded again
+    /// asks for what the one before had loaded). The pictures are loaded and kept as by
+    /// [`Assets::load`].
+    pub fn load_on_demand(project: &Project, first: &[model::Need]) -> Assets {
+        let root = project.root.clone();
+        let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
+        let root = project.root.clone();
+        let stamp: model::Stamper = std::sync::Arc::new(move |rel: &str| shared::stamp(&root.join(rel)));
+        Assets::load_with(
+            project,
+            false,
+            || {
+                let m = model::Models::on_demand(&project.db, read, stamp);
+                if !first.is_empty() {
+                    m.need(first);
+                }
+                m
+            },
+            &mut |_| {},
+        )
+    }
+
     /// [`Assets::load`] for the game: 3D models on demand ([`model::Models::lazy`]), what `first`
     /// names (the first map's needs) before the game starts, the rest beside the frame.
     pub fn load_for_game(project: &Project, first: &[model::Need]) -> Assets {

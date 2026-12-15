@@ -78,7 +78,7 @@ pub struct TitlePreview {
     game: Option<Game>,
     screen: Option<gfx::Screen>,
     input: Option<Input>,
-    texture: Option<egui::TextureId>,
+    texture: Option<crate::thumbs::Registered>,
     debounce: Debounce,
     /// The settings the running preview was made from or last handed.
     handed: Option<rustpg_engine::project::ProjectConfig>,
@@ -181,14 +181,7 @@ impl TitlePreview {
         gfx::with_screen(screen, input, || game.frame());
         input.end_frame();
         let view = screen.texture().view();
-        let id = match self.texture {
-            Some(id) => id,
-            None => {
-                let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear);
-                self.texture = Some(id);
-                id
-            }
-        };
+        let id = self.texture.get_or_insert_with(|| crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear)).id;
         ui.painter().rect_filled(rect, 0.0, egui::Color32::from_gray(27));
         ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
         ui.ctx().request_repaint();

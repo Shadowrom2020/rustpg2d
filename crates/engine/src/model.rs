@@ -1251,6 +1251,23 @@ pub fn clip_names(glb: &[u8]) -> Result<Vec<String>> {
     Ok(g.document.animations().enumerate().map(|(k, a)| a.name().map_or_else(|| format!("clip{k}"), str::to_string)).collect())
 }
 
+/// The names of the clips in the model file at `path`, as [`clip_names`] reads them, from its
+/// JSON part alone: its meshes and pictures aren't read (the editor's check of the models it
+/// hasn't loaded). A clip whose tracks move none of a model's bones is named here though the
+/// loaded model leaves it out.
+pub fn clip_names_in_file(path: &std::path::Path) -> Result<Vec<String>> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path)?;
+    let mut head = [0u8; 20];
+    if f.read_exact(&mut head).is_err() || &head[0..4] != b"glTF" || &head[16..20] != b"JSON" {
+        return clip_names(&std::fs::read(path)?);
+    }
+    let mut json = vec![0; u32::from_le_bytes([head[12], head[13], head[14], head[15]]) as usize];
+    f.read_exact(&mut json)?;
+    let root = gltf::json::Root::from_slice(&json).context("not a glTF binary")?;
+    Ok(root.animations.iter().enumerate().map(|(k, a)| a.name.clone().unwrap_or_else(|| format!("clip{k}"))).collect())
+}
+
 /// A smaller copy of a model file: textures downsized to [`TEXTURE_MAX`] (as they are when
 /// loaded, in full colour), stored as PNG; without `keep_mesh` (a
 /// file used only for its clips) also without meshes, skins and materials. Data nothing uses any
@@ -2180,6 +2197,23 @@ mod tests {
         let lo = out.iter().fold(Vec3::splat(f32::MAX), |lo, (p, _)| lo.min(*p));
         let hi = out.iter().fold(Vec3::splat(f32::MIN), |hi, (p, _)| hi.max(*p));
         assert!(lo.y.abs() < 1e-4 && (lo.x + hi.x).abs() < 1e-4 && (lo.z + hi.z).abs() < 1e-4, "{lo:?} .. {hi:?}");
+    }
+
+    #[test]
+    fn a_files_clips_are_named_from_its_json_alone() {
+        let glb = fixture();
+        let dir = std::env::temp_dir().join(format!("rustpg-clip-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (file, clips) = (dir.join("m.glb"), dir.join("clips.glb"));
+        std::fs::write(&file, &glb).unwrap();
+        std::fs::write(&clips, compact(&glb, false).unwrap()).unwrap();
+        for f in [&file, &clips] {
+            assert_eq!(clip_names_in_file(f).unwrap(), clip_names(&std::fs::read(f).unwrap()).unwrap());
+        }
+        assert_eq!(clip_names_in_file(&file).unwrap(), Model::load(&glb).unwrap().clips.iter().map(|c| c.name.clone()).collect::<Vec<_>>());
+        std::fs::write(&file, b"not a model").unwrap();
+        assert!(clip_names_in_file(&file).is_err() && clip_names_in_file(&dir.join("gone.glb")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

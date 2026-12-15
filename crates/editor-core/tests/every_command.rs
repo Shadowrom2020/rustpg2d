@@ -110,6 +110,7 @@ const UNCHANGED: &[(&str, &str)] = &[
     ("settings.find", "settings.find music"),
     ("find.usages", "find.usages item {item}"),
     ("check.problems", "check.problems"),
+    ("check.models", "check.models"),
     ("assets.library", "assets.library"),
     ("assets.reload", "assets.reload"),
     ("assets.cleanup", "assets.cleanup"),

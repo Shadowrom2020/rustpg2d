@@ -198,12 +198,14 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
         drop(s);
         for _ in 0..more {
             let inner = self.inner.clone();
+            WORKING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             let spawned = std::thread::Builder::new().name("rustpg-loading".into()).spawn(move || {
                 loop {
                     let mut s = inner.lock();
                     let next = if s.stop { None } else { s.todo.pop_front() };
                     let Some(k) = next else {
                         s.workers -= 1;
+                        WORKING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
                         return;
                     };
                     s.busy.insert(k.clone());
@@ -222,6 +224,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
             if spawned.is_err() {
                 // (No thread: what waits is made when asked for.)
                 self.inner.lock().workers -= 1;
+                WORKING.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
             }
         }
     }
@@ -233,6 +236,16 @@ impl<K, V> Drop for Loader<K, V> {
         s.stop = true;
         s.todo.clear();
     }
+}
+
+/// Workers beside the frame running now, of every queue in the process.
+static WORKING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How many workers beside the frame are running now, of every queue in the process (tests wait
+/// for what the window asked for beside its frames: what they made is handed over in the next
+/// frame).
+pub fn working() -> usize {
+    WORKING.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 /// Threads for loading at once (what a map needs before its first frame): the cores less one

@@ -275,7 +275,13 @@ pub struct Problems {
     pub unfolded: BTreeSet<String>,
     /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
     pub check_memo: crate::projectcheck::CheckMemo,
+    /// The clips in each model's files, for the models not loaded (`Workspace::problem_clips`).
+    clips: HashMap<String, ClipsRead>,
 }
+
+/// A model's files as they were read for their clips (their modified times and lengths), and the
+/// clips' names (None: a file couldn't be read).
+type ClipsRead = (Vec<(u128, u64)>, Option<Vec<String>>);
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
 /// many of each are hidden).
@@ -637,6 +643,37 @@ impl Workspace {
         out
     }
 
+    /// The clips of the models not loaded, for the check of their animations: read from their
+    /// files' JSON alone (`model::clip_names_in_file`: no mesh or picture), again only when a file
+    /// changed. A loaded model is checked against its own clips (what plays) instead; loading
+    /// every model to check it is what the editor doesn't do.
+    fn problem_clips(&mut self) {
+        let mut kept = std::mem::take(&mut self.problems.clips);
+        let root = &self.project.root;
+        let stamp = |f: &str| std::fs::metadata(root.join(f)).ok().map_or((0, 0), |m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()), m.len()));
+        for m in self.project.db.models.iter().filter(|m| m.rig.is_none() && !m.clips.is_empty() && !self.assets.models.is_loaded(&m.id)) {
+            let files: Vec<&String> = std::iter::once(&m.file).chain(&m.clip_files).chain(&m.shared_clips).collect();
+            let stamps: Vec<(u128, u64)> = files.iter().map(|f| stamp(f)).collect();
+            let read = match kept.remove(&m.id) {
+                Some(r) if r.0 == stamps => r,
+                _ => {
+                    let names: Option<Vec<String>> = files.iter().map(|f| rustpg_engine::model::clip_names_in_file(&root.join(f)).ok()).collect::<Option<Vec<_>>>().map(|n| n.concat());
+                    (stamps, names)
+                }
+            };
+            self.problems.clips.insert(m.id.clone(), read);
+        }
+    }
+
+    /// The clips model `id`'s files have: a loaded model's own, else what [`Workspace::problem_clips`]
+    /// read (None: not known, a file couldn't be read).
+    fn clips_of(&self, id: &str) -> Option<Vec<String>> {
+        if self.assets.models.is_loaded(id) {
+            return self.assets.models.info(id).map(|i| i.clips.into_iter().map(|c| c.0).collect());
+        }
+        self.problems.clips.get(id).and_then(|r| r.1.clone())
+    }
+
     /// Reads the maps whose files changed since the last check.
     fn problem_maps(&mut self) {
         let names: BTreeSet<String> = self.maps.iter().cloned().collect();
@@ -665,6 +702,7 @@ impl Workspace {
         // noticed now, not a change since the check.
         self.history_frame(None);
         self.problem_maps();
+        self.problem_clips();
         let mut out = Vec::new();
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
@@ -772,8 +810,8 @@ impl Workspace {
                         }
                     }
                     // Mapped clips its files don't have (a clip file removed, a clip renamed).
-                    if let Some(info) = self.assets.models.info(&id).filter(|_| m.rig.is_none()) {
-                        for c in m.clips.iter().filter(|c| !info.clips.iter().any(|(n, _)| *n == c.clip)) {
+                    if let Some(clips) = self.clips_of(&id).filter(|_| m.rig.is_none()) {
+                        for c in m.clips.iter().filter(|c| !clips.contains(&c.clip)) {
                             out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("its animation {} plays the clip {}, which none of its files has", c.anim, c.clip), target: target.clone() });
                         }
                     }

@@ -60,7 +60,12 @@ impl Needs {
 
     /// What map `map` shows: its characters, props, items and scenery.
     pub(crate) fn map(&mut self, db: &Database, map: &Map) {
-        for e in map.entities.iter().filter(|e| e.active) {
+        self.map_with(db, map, false);
+    }
+
+    /// [`Needs::map`]; `inactive_too`: also what its inactive things show (the editor draws them).
+    fn map_with(&mut self, db: &Database, map: &Map, inactive_too: bool) {
+        for e in map.entities.iter().filter(|e| e.active || inactive_too) {
             match e.kind {
                 EntityKind::Character => {
                     if let Some(d) = db.character(&e.def) {
@@ -83,6 +88,33 @@ impl Needs {
     pub(crate) fn into_list(self) -> Vec<Need> {
         self.list
     }
+}
+
+/// The 3D models (and item models) map `map` shows, in the order it lists them: its characters
+/// with the pieces they wear and the items they hold, its props in every state, its items and
+/// scenery; `inactive_too`: also its inactive things (the editor shows them). What an editor asks
+/// for before drawing a map ([`crate::render::model::Models::need`]); the game's list for a map it
+/// enters, without the party.
+pub fn map_needs(db: &Database, map: &Map, inactive_too: bool) -> Vec<Need> {
+    let mut needs = Needs::default();
+    needs.map_with(db, map, inactive_too);
+    needs.into_list()
+}
+
+/// The 3D models (and item models) a figure of look `a` shows with `gear`: its model, the pieces
+/// it wears, the items it holds and wears, a prop it carries (a picture of it asks for them first).
+pub fn look_needs(db: &Database, a: &Appearance, gear: &Gear) -> Vec<Need> {
+    let mut needs = Needs::default();
+    needs.model(&a.model);
+    for p in parts_of(db, &a.model, a, gear) {
+        needs.model(&p);
+    }
+    for i in gear.weapon.iter().chain(&gear.offhand).chain(&gear.back).chain(&gear.worn) {
+        needs.item(db, i);
+    }
+    // (A prop carried in the arms.)
+    needs.prop(db, &gear.carrying);
+    needs.into_list()
 }
 
 impl super::Game {
@@ -154,5 +186,13 @@ mod tests {
         let model = |s: &str| Need::Model(s.into());
         let item = |s: &str| Need::Item(s.into());
         assert_eq!(list, vec![model("body"), item("models/sword.glb"), model("chest_closed"), model("chest_open"), item("models/coin.glb")]);
+        // The editor's: the same, and what inactive things show too (it draws them).
+        db.items.push(ItemDef { model: Some(ItemModel::new("models/lamp.glb")), ..ItemDef::fresh("lamp") });
+        map.entities.push(EntityInstance { active: false, ..at(EntityKind::Item, "lamp") });
+        assert_eq!(map_needs(&db, &map, false), list);
+        assert_eq!(map_needs(&db, &map, true), [list.clone(), vec![item("models/lamp.glb")]].concat());
+        // A figure's picture: its model and what it holds.
+        let gear = Gear { weapon: Some("sword".into()), ..Gear::default() };
+        assert_eq!(look_needs(&db, &db.character("guard").unwrap().appearance, &gear), vec![model("body"), item("models/sword.glb")]);
     }
 }

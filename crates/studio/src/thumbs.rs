@@ -14,6 +14,14 @@ use rustpg_engine::entity::Facing;
 use rustpg_engine::refactor::RefKind;
 use rustpg_engine::render::model::{Gear, PoseReq};
 
+/// The editor's window ([`set_window`]): pictures waiting for their models ask it to draw again.
+static WINDOW: std::sync::OnceLock<egui::Context> = std::sync::OnceLock::new();
+
+/// The window pictures of assets are shown in (once, when it opens).
+pub fn set_window(ctx: &egui::Context) {
+    let _ = WINDOW.set(ctx.clone());
+}
+
 /// The density large previews of poses are rendered at ([`Thumbs::pose`]: the character's and
 /// item's workshops), screen pixels per world pixel.
 const PREVIEW_DETAIL: f32 = 5.0;
@@ -56,11 +64,38 @@ pub struct SheetFrames {
     pub columns: u32,
 }
 
+/// egui's renderer (the window's), which textures are registered with and given back to.
+type Renderer = std::sync::Arc<egui::mutex::RwLock<eframe::egui_wgpu::Renderer>>;
+
+/// A texture registered with egui's renderer, given back when it is dropped: what a map tab, a
+/// workshop or a preview showed goes with it (a project closed drops them all). Never dropped
+/// while the renderer is locked on this thread.
+pub struct Registered {
+    pub id: egui::TextureId,
+    renderer: Renderer,
+}
+
+impl Registered {
+    pub fn new(rs: &RenderState, view: &eframe::wgpu::TextureView, filter: eframe::wgpu::FilterMode) -> Registered {
+        let id = rs.renderer.write().register_native_texture(&rs.device, view, filter);
+        Registered { id, renderer: rs.renderer.clone() }
+    }
+}
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        self.renderer.write().free_texture(&self.id);
+    }
+}
+
 /// The engine's textures as egui knows them. Textures that weren't shown for a while are given
-/// back (a page of the model atlas that was thrown away, a reloaded sheet).
+/// back (a page of the model atlas that was thrown away, a reloaded sheet), and all of them when
+/// it is dropped (the project closed).
 #[derive(Default)]
 pub struct Thumbs {
     shown: HashMap<usize, (Texture2D, egui::TextureId, u64)>,
+    /// The renderer they were registered with (the first time one was shown).
+    renderer: Option<Renderer>,
     /// Ground materials are pictures in memory: their textures, made when first shown.
     materials: HashMap<String, Texture2D>,
     /// Sheets as egui blends them (colours multiplied by their alpha), by the sheet's texture:
@@ -118,6 +153,7 @@ impl Thumbs {
 
     fn id(&mut self, rs: &RenderState, texture: &Texture2D, smooth: bool) -> egui::TextureId {
         let frame = self.frame;
+        self.renderer.get_or_insert_with(|| rs.renderer.clone());
         let entry = self.shown.entry(texture.key()).or_insert_with(|| {
             let filter = if smooth { eframe::wgpu::FilterMode::Linear } else { eframe::wgpu::FilterMode::Nearest };
             (texture.clone(), rs.renderer.write().register_native_texture(&rs.device, texture.view(), filter), frame)
@@ -160,8 +196,19 @@ impl Thumbs {
     }
 
     /// A figure standing still, facing the viewer, as the game draws it.
+    /// The models it shows are asked for beside the window first (a list of cards doesn't wait for
+    /// all of them): `None` until they have arrived.
     pub fn figure(&mut self, ws: &Workspace, rs: &RenderState, look: &Appearance) -> Option<Thumb> {
         let models = &ws.assets.models;
+        let needs = rustpg_engine::runtime::needs::look_needs(&ws.project.db, look, &Gear::default());
+        if !models.all_loaded(&needs) {
+            models.need_beside(&needs, rustpg_engine::render::loading::THREADS_BESIDE);
+            // (Drawn again soon: what arrived is taken in the next frame's `begin_frame`.)
+            if let Some(ctx) = WINDOW.get() {
+                ctx.request_repaint_after(std::time::Duration::from_millis(30));
+            }
+            return None;
+        }
         let look = models.look_of(look);
         let req = PoseReq { look: &look, gear: &Gear::default(), anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
         let cell = models.pose(&ws.project.db, &req)?;
@@ -216,6 +263,11 @@ impl Thumbs {
             let look = crate::scene::Look { center, zoom, screen: screen_size };
             // (What stands on it rises above its ground: the ground a little lower in the picture.)
             let look = crate::scene::Look { center: center - look.pan(vec2(0.0, ts * zoom * 0.6)), ..look };
+            // (Its models side by side first, as a map's.)
+            let needs = rustpg_engine::runtime::needs::map_needs(&ws.project.db, &map, true);
+            if !ws.assets.models.all_loaded(&needs) {
+                ws.assets.models.need(&needs);
+            }
             let scene = crate::scene::Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness, whole_walls: false };
             let mut screen = self.structures.remove(id).map_or_else(|| gfx::Screen::new(screen_size.x as u32, screen_size.y as u32, 1.0), |(_, s)| s);
             let mut input = gfx::input::Input::default();
@@ -258,6 +310,17 @@ impl Thumbs {
             RefKind::Material => self.material(ws, rs, id),
             RefKind::Structure => self.structure(ws, rs, id),
             _ => None,
+        }
+    }
+}
+
+impl Drop for Thumbs {
+    fn drop(&mut self) {
+        if let (Some(r), false) = (&self.renderer, self.shown.is_empty()) {
+            let mut renderer = r.write();
+            for (_, (_, id, _)) in self.shown.drain() {
+                renderer.free_texture(&id);
+            }
         }
     }
 }
@@ -361,4 +424,47 @@ pub fn card(ui: &mut egui::Ui, name: &str, id: &str, selected: bool, mark: Optio
     let pos = egui::pos2(rect.center().x - galley.size().x.min(rect.width() - 8.0) / 2.0, rect.max.y - 22.0);
     ui.painter().with_clip_rect(egui::Rect::from_min_max(egui::pos2(rect.min.x + 4.0, rect.max.y - 24.0), egui::pos2(rect.max.x - 4.0, rect.max.y - 8.0))).galley(pos, galley, ui.visuals().text_color());
     response.on_hover_text(if name == id { name.to_string() } else { format!("{name}  ({id})") })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui_wgpu::{self, wgpu};
+    use std::sync::Arc;
+
+    /// egui's renderer on a graphics device of the test's own, as the window's (`None`: no adapter,
+    /// skipped unless `RUSTPG_GPU_TESTS=1`).
+    fn render_state() -> Option<RenderState> {
+        let (instance, adapter, device, queue) = match gfx::gpu::headless_parts() {
+            Ok(parts) => parts,
+            Err(e) => {
+                assert!(!crate::golden::gpu_required(), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return None;
+            }
+        };
+        gfx::init(device.clone(), queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        let format = wgpu::TextureFormat::Rgba8Unorm;
+        let renderer = egui_wgpu::Renderer::new(&device, format, egui_wgpu::RendererOptions::PREDICTABLE);
+        Some(RenderState { adapter: adapter.clone(), available_adapters: vec![adapter], instance, device, queue, target_format: format, renderer: Arc::new(egui::mutex::RwLock::new(renderer)) })
+    }
+
+    #[test]
+    fn what_the_window_had_egui_show_is_given_back_with_it() {
+        let Some(rs) = render_state() else { return };
+        let known = |id: &egui::TextureId| rs.renderer.read().texture(id).is_some();
+        let (a, b) = (Texture2D::from_rgba8(4, 4, &[255; 64]), Texture2D::from_rgba8(8, 8, &[128; 256]));
+        // Pictures of assets: given back when the window's parts are dropped (a project closed).
+        let mut thumbs = Thumbs::default();
+        let ids = [thumbs.id(&rs, &a, true), thumbs.id(&rs, &b, false)];
+        assert!(ids.iter().all(known));
+        drop(thumbs);
+        assert!(!ids.iter().any(known), "the pictures of assets were given back");
+        // A map tab's, a workshop's, a preview's picture.
+        let r = Registered::new(&rs, a.view(), wgpu::FilterMode::Linear);
+        let id = r.id;
+        assert!(known(&id));
+        drop(r);
+        assert!(!known(&id), "a map tab's picture was given back");
+    }
 }

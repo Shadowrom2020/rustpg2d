@@ -1321,8 +1321,22 @@ building depends only on the definitions (its shape, the shapes of the buildings
 the props, not from built models) and the sheets' pictures. The sheets it decodes and the pictures it
 cuts are kept while the buildings asked for are being built (a map's houses share walls and roofs)
 and let go of once they are all in (`Models::building_arrived`); a building is let go of with a left
-map's models and built again when needed again. The editor (`Models::load_shared`) still builds
-every building at once with `add_buildings`, and builds one again when its definition changes. Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
+map's models and built again when needed again. The editor loads a model when it is first shown
+(`Assets::load_on_demand`, `Models::on_demand`: nothing queued beside the frame, buildings built by the
+kit as in the game): a map tab asks for its map's needs side by side before its first frame
+(`needs::map_needs` with the inactive things the editor draws too), a character's card for its look's
+(`needs::look_needs`) beside the window (`need_beside`, the card drawn when they arrived:
+`thumbs::Thumbs::figure`, which asks for a repaint), every other question loads its model through
+`get`. The definitions are the editor's to change (`Models::set_def`): a model not loaded yet is
+loaded with the definition of the moment it is read, one edited while a worker read it is made over
+when it arrives (`made_model`). Loading the art again (`Workspace::reload_assets`) loads the models
+that were loaded (`Models::loaded_needs`) at once again, the shared cache (`render::shared`) giving
+back those whose files did not change. What asked every model before asks without loading them: the
+project check reads the animations of a model not loaded from its file's JSON chunk
+(`model::clip_names_in_file`, cached by the file's stamp in `Problems`), `Models::error_of` says a
+model's load error only once it was tried, and `Models::check_all` (`check.models`) reads every
+model on the loading threads and keeps nothing. `RUSTPG_MODELS=all` loads everything at once
+(`Assets::load`, `Models::load_shared`) as before. Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…) Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
 goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
@@ -2878,6 +2892,14 @@ still so in the code or the content on 2026-12-06; read again line by line again
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
+- The editor's memory (0.42, models loaded when first shown): opening another project still makes the
+  new one's pictures before the old one is dropped (`Shell::open_now`, so a project that fails to open
+  leaves the old one open): the switch's peak holds both projects' sheets and materials (about 0.9 GB for
+  the example), no longer their models. A model once loaded stays loaded while the project is open:
+  closing a map tab or a workshop lets go of nothing. The project check's clip warnings for models not
+  loaded read the file's animation names only, so a clip a model's rig can't play is said once it is
+  loaded. The dialog box preview makes a new game when the look changes but keeps the picture it
+  registered with egui until the project closes (a stale preview possible in between).
 - Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
   from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
   renderers) is left out on a deck rather than drawn on the water under it, and

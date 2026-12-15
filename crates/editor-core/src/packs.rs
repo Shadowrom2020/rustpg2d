@@ -794,7 +794,7 @@ impl Workspace {
         let sprite = |sp: &rustpg_engine::defs::SpriteRef| -> Option<Vec<u8>> {
             let sheet = self.assets.sheets.get(&sp.sheet)?;
             let (w, h) = sp.cells();
-            of_image(&sheet.image, sheet.region(sp.frame, w, h))
+            of_image(sheet.image.as_ref()?, sheet.region(sp.frame, w, h))
         };
         let mut out = Vec::new();
         for (kind, id) in assets {

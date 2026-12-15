@@ -24,8 +24,8 @@ pub(super) struct ImageView {
     scale: f32,
     /// The picture's size in pixels.
     size: Vec2,
-    /// A smooth (linear filtered) copy for drawing it scaled down; the sheet's own texture is
-    /// pixel-sharp.
+    /// A smooth copy (filtered linearly, no mipmaps) for drawing it scaled down, when the sheet's
+    /// own texture isn't that ([`crate::render::Assets::smooth_copy`]).
     smooth: Option<Texture2D>,
     /// Screen pixels scrolled down from the top; direction +1 down / -1 up; rest at an end.
     offset: f32,
@@ -60,9 +60,8 @@ impl Game {
             eprintln!("[game] Show image: there is no sprite sheet '{sheet}'");
             return false;
         };
-        let size = vec2(tex.image.width() as f32, tex.image.height() as f32);
-        let smooth = Texture2D::from_image(&tex.image);
-        smooth.set_filter(FilterMode::Linear);
+        let size = vec2(tex.width as f32, tex.height as f32);
+        let smooth = self.assets.smooth_copy(sheet);
         self.image = Some(ImageView {
             sheet: sheet.to_string(),
             wait,
@@ -70,7 +69,7 @@ impl Game {
             speed: if speed > 0.0 { speed } else { crate::events::image_speed() },
             scale: if scale > 0.0 { scale } else { 1.0 },
             size,
-            smooth: Some(smooth),
+            smooth,
             offset: 0.0,
             dir: 1.0,
             rest: END_PAUSE,

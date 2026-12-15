@@ -129,6 +129,7 @@ impl Thumbs {
     /// A sprite: its cells of its sheet.
     pub fn sprite(&mut self, ws: &Workspace, rs: &RenderState, sprite: &SpriteRef) -> Option<Thumb> {
         let sheet = ws.assets.sheets.get(&sprite.sheet)?;
+        let image = sheet.image.as_ref()?;
         let (w, h) = sprite.cells();
         let src = sheet.region(sprite.frame, w, h);
         let (tw, th) = (sheet.texture.width(), sheet.texture.height());
@@ -140,12 +141,12 @@ impl Thumbs {
             .sheets
             .entry(sheet.texture.key())
             .or_insert_with(|| {
-                let mut bytes = sheet.image.bytes.clone();
+                let mut bytes = image.bytes.clone();
                 for px in bytes.as_chunks_mut::<4>().0 {
                     let a = px[3] as u32;
                     *px = [(px[0] as u32 * a / 255) as u8, (px[1] as u32 * a / 255) as u8, (px[2] as u32 * a / 255) as u8, px[3]];
                 }
-                Texture2D::from_rgba8(sheet.image.width, sheet.image.height, &bytes)
+                Texture2D::from_rgba8(image.width, image.height, &bytes)
             })
             .clone();
         // Pixel art stays crisp; big painted pictures are shown smaller than they are: smoothed.

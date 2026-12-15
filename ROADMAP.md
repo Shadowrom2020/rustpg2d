@@ -209,9 +209,17 @@ short plan (CLAUDE.md, *Content first*).
     during the run), and in three of four runs of the suite one or two tests stopped with "wgpu error: Out of Memory"
     (each passes alone; nothing of the sounds: a game's card side is about 1.8 GB). Until item 2's shared textures bring
     that down, the local checks run three at once (`RUSTPG_PLAY_TESTS=3`).
-  - [ ] *2 Pictures held once* (`feature/texture-copies`): the CPU copy of a sheet or a model's texture dropped after it
-    is on the card where nothing reads it again (311 MB of sheets, part of the models' 431 MB); one texture on the card
-    for the models that share a picture and draw it unchanged.
+  - [ ] *2 Pictures held once.* **Sheets and ground materials done** (`feature/texture-copies`, 2026-12-15; the plan from
+    a study of every reader, `target/texture-copies-study/plan.md`): the game keeps of a sheet only what it reads again
+    (the whole picture of the 12 door and window sheets, a 1-bit mask where a prop shows it, else its size:
+    `render::keeps`), and a ground material's picture only while a map's atlas is built from it (read again on the atlas
+    thread, 24 to 37 ms there, nothing on the main thread); the editor and its Play tab keep theirs. Village at
+    `game_made`, debug: `sheets_cpu_mb` 311 to 11, `materials_mb` 169 to 0, RSS 1,532 to 1,048 MB. The card's side is
+    unchanged (927 MB of textures). *Measured and not built:* one texture on the card for models sharing a picture
+    unchanged would save 41 MB at the start, 59 MB after a second map (117 textures, 105 distinct). *Found:*
+    `Models::held`'s `gpu_mb` says 269 MB where the textures with mipmaps and glow are 359 MB.
+    **Next** (`feature/model-texture-copies`): of the models' `cpu_mb` 431, 373 MB are textures and 57 MB meshes and
+    clips; 119 of the 163 loaded models have no colour features, their pictures 331 MB: dropped once on the card.
   - [ ] *3 The editor's memory* (`feature/editor-lazy-models`): a model loaded when it is first shown (5 GB with the
     example open, every one of 1,666 models loaded at once); what a closed project leaves behind in the process.
   - [ ] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
@@ -601,6 +609,18 @@ short plan (CLAUDE.md, *Content first*).
     - [ ] *1 Rules of play* (`feature/srd52-rules`; engine): exhaustion as minus 2 a level on d20 tests and minus 5 ft,
       death at 6; surprise as disadvantage on initiative; grapple and shove by saving throw; a long rest gives back all
       hit dice; Hide against DC 15; one spell with a slot a turn; the actions' new names; heroic inspiration.
+      *Planned from the code on 2026-12-15* (`target/srd52-study/plan-rules-of-play.md`, read only, nothing run; each
+      rule with the document's text by heading, today's code by file and line, the smallest change, the content that
+      depends on it). Its order, each step green: one spell with a slot a turn (nothing limits it today), all hit dice
+      on a long rest, the actions' names, Hide against DC 15 (the code is in three places), surprise as disadvantage on
+      initiative, grapple and shove by saving throw, exhaustion (2 a level on d20 tests, 5 ft a level), heroic
+      inspiration (the large one). With them: stunned no longer stops movement, the grappled's disadvantage,
+      incapacitated and invisible on initiative, Dodge, knocking out, thirst and hunger's thresholds. Found on the way:
+      `set_exhaustion`, disease symptoms and Frenzy give exhaustion without the death check at level 6; the built-in
+      rules texts (`srd/rules.ron`) are 5.1's and need 5.2.1's wording.
+      **For the user to decide (defaults taken until then):** (a) how heroic inspiration is spent: default, by itself
+      on the hero's first failed d20 test, with an option *Keep it* that lets the player arm it in a fight's class
+      window; (b) Influence and Study as actions of their own: default no (the game has no attitude model for them).
     - [ ] *2 Feats* (`feature/srd52-feats`; engine: a kind of definition with its form, schema, references and agent
       tools; content: the document's feats, the fighting styles as feats, the epic boons).
     - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the

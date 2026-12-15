@@ -380,6 +380,14 @@ thread_local! {
     /// The textures made at full detail for close views (model, key): let go of once none showed
     /// for [`CLOSE_KEEP_FRAMES`].
     static CLOSE_MADE: RefCell<Vec<(String, u64)>> = const { RefCell::new(Vec::new()) };
+    /// Full-detail textures a close view asked for of models that let go of their pictures (model,
+    /// key, how to make it): their pictures are read again beside the frame ([`Models::close_textures`]),
+    /// the texture the map view has drawn meanwhile.
+    static CLOSE_WANTED: RefCell<Vec<(String, u64, Recipe)>> = const { RefCell::new(Vec::new()) };
+    /// The textures made of them (model, key, the frame a close view last showed the model): each
+    /// goes [`CLOSE_KEEP_FRAMES`] after that, whatever other close views show (the HUD's portrait
+    /// of the hero is one in every frame).
+    static CLOSE_REREAD: RefCell<Vec<(String, u64, u64)>> = const { RefCell::new(Vec::new()) };
     /// The texture detail the models' textures and poses are made with now ([`Models::follow_plan`]:
     /// the plan the view asks for, once every texture on the card was made again for it). Kept by
     /// thread: textures are made on the main thread (a test's models on its own).
@@ -989,6 +997,9 @@ pub struct Models {
     detail_stamp: std::cell::Cell<u64>,
     /// The frame after which the live poses of the detail before go ([`Models::take_plan`]).
     old_poses_until: std::cell::Cell<Option<u64>>,
+    /// The full-detail textures of close views being made on a thread for models that let go of
+    /// their pictures ([`Models::close_textures`]).
+    close_remake: RefCell<Option<std::thread::JoinHandle<Vec<TextureMade>>>>,
 }
 
 /// Frames the live poses of the detail before are kept after another was taken: figures past a
@@ -1893,6 +1904,8 @@ impl Models {
     pub fn begin_frame(&self) {
         self.take_arrived();
         self.follow_plan(super::detail::plan());
+        self.close_textures();
+        self.let_go_of_close_rereads();
         let mut c = self.cache.borrow_mut();
         c.frame += 1;
         // The full-detail textures of close views no longer shown go, with their poses.
@@ -2009,6 +2022,87 @@ impl Models {
             }
         }
         out
+    }
+
+    /// The full-detail textures close views asked for of models that let go of their pictures
+    /// ([`CLOSE_WANTED`]): the pictures read again and the textures made beside the frame (on a
+    /// thread; on a fixed clock in this frame, [`super::detail::fixed_clock`]), as a change of plan
+    /// makes them ([`remade`]); once on the card the close views' poses are made again with them,
+    /// and each goes once no close view showed its model for [`CLOSE_KEEP_FRAMES`]
+    /// ([`Models::let_go_of_close_rereads`]). (A dialog's bust of a whole model without colour
+    /// features, e.g. the example's guard: about 5 MB on the card while it shows.)
+    fn close_textures(&self) {
+        let running = self.close_remake.borrow().as_ref().map(|h| h.is_finished());
+        let made = match running {
+            Some(false) => return,
+            Some(true) => self.close_remake.borrow_mut().take().and_then(|h| h.join().ok()).unwrap_or_default(),
+            None => {
+                let wanted = CLOSE_WANTED.with(|w| std::mem::take(&mut *w.borrow_mut()));
+                let mut jobs: Vec<Remake> = Vec::new();
+                for (id, key, recipe) in wanted {
+                    let Some(l) = self.loaded_now(&id).filter(|l| self.on_demand.contains(&id) && l.image().is_none() && !l.textures.borrow().contains_key(&key)) else { continue };
+                    if jobs.iter().any(|j| j.job.target == TextureTarget::Model(id.clone(), key)) {
+                        continue;
+                    }
+                    let job = TextureJob { target: TextureTarget::Model(id.clone(), key), image: None, glow: l.emissive.clone(), features: Vec::new(), tints: Vec::new(), skip: 0, recipe: Some(recipe) };
+                    jobs.push(Remake { job, picture: None, reread: Some(id) });
+                }
+                if jobs.is_empty() || self.rework.is_none() {
+                    return;
+                }
+                let rework = self.rework.clone();
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                if !super::detail::fixed_clock() {
+                    if let Ok(h) = std::thread::Builder::new().name("rustpg-close".into()).spawn(move || remade(jobs, rework, &stop)) {
+                        *self.close_remake.borrow_mut() = Some(h);
+                    }
+                    return;
+                }
+                remade(jobs, rework, &stop)
+            }
+        };
+        if made.is_empty() {
+            return;
+        }
+        let frame = self.cache.borrow().frame;
+        for t in &made {
+            if let TextureTarget::Model(id, key) = &t.target {
+                CLOSE_REREAD.with(|m| m.borrow_mut().push((id.clone(), *key, frame)));
+            }
+        }
+        self.keep_remade(made);
+        self.forget_close_poses();
+    }
+
+    /// The textures [`Models::close_textures`] made that no close view showed for
+    /// [`CLOSE_KEEP_FRAMES`] go (not one the map view draws at this detail too).
+    fn let_go_of_close_rereads(&self) {
+        let frame = self.cache.borrow().frame;
+        let gone: Vec<(String, u64)> = CLOSE_REREAD.with(|m| {
+            let mut m = m.borrow_mut();
+            let gone = m.iter().filter(|(_, _, seen)| frame > seen + CLOSE_KEEP_FRAMES).map(|(id, key, _)| (id.clone(), *key)).collect();
+            m.retain(|(_, _, seen)| frame <= seen + CLOSE_KEEP_FRAMES);
+            gone
+        });
+        if gone.is_empty() {
+            return;
+        }
+        for (id, key) in gone {
+            let Some(l) = self.loaded_now(&id) else { continue };
+            if l.recipes.borrow().get(&key).is_some_and(|r| r.close && keyed(r.base, l.skip_at(applied(), r.drawn)) != key) {
+                l.textures.borrow_mut().remove(&key);
+                l.recipes.borrow_mut().remove(&key);
+            }
+        }
+        self.forget_close_poses();
+    }
+
+    /// The close views' poses go (they hold the textures they were made with): made again when next
+    /// asked for.
+    fn forget_close_poses(&self) {
+        let mut c = self.cache.borrow_mut();
+        c.forget(|k| k.detail == 1);
+        c.live.retain(|k, _| k.detail != 1);
     }
 
     /// Sends textures made again for another detail to the card (models let go of meanwhile left out).
@@ -2465,6 +2559,11 @@ impl Models {
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
         let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
         let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn }, px: (px * 16.0).round() as u16, detail: if close_now() { 1 } else { hash(&applied()) } };
+        if close_now() {
+            // (A close view shows these models now: their textures read again for it stay.)
+            let now = self.cache.borrow().frame;
+            CLOSE_REREAD.with(|m| m.borrow_mut().iter_mut().filter(|(id, _, _)| *id == req.look.model || part_ids.contains(id)).for_each(|(_, _, seen)| *seen = now));
+        }
         if live {
             let mut c = self.cache.borrow_mut();
             let now = c.frame;
@@ -3781,6 +3880,11 @@ fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>, drawn: f3
         let recipes = l.recipes.borrow();
         let same_look = textures.iter().filter(|(k, _)| recipes.get(*k).is_some_and(|r| r.base == base)).min_by_key(|(k, _)| recipes.get(*k).map_or(u32::MAX, |r| r.skip));
         if let Some((_, t)) = same_look.or_else(|| textures.iter().next()) {
+            // (A close view wants it whole: asked for beside the frame, [`Models::close_textures`].)
+            if close_now() && skip == 0 && l.lets_go && same_look.is_some_and(|(k, _)| recipes.get(k).is_some_and(|r| r.skip > 0)) {
+                let recipe = Recipe { base, skip: 0, drawn, close: true, ..Default::default() };
+                CLOSE_WANTED.with(|w| w.borrow_mut().push((l.def.id.clone(), key, recipe)));
+            }
             return Some(t.clone());
         }
     }
@@ -5351,37 +5455,8 @@ mod tests {
                 eprintln!("skipped (no graphics adapter): {e}");
                 return;
             }
-            let glb = quad_glb();
-            // (A picture of its own, with detail in every level.)
-            let side = 512u32;
-            let mut px = Vec::with_capacity((side * side * 4) as usize);
-            for k in 0..side * side {
-                let h = k.wrapping_mul(2654435761);
-                px.extend_from_slice(&[(h >> 24) as u8, (h >> 16) as u8, 59, 255]);
-            }
-            let mut png = Vec::new();
-            {
-                let mut e = png::Encoder::new(&mut png, side, side);
-                e.set_color(png::ColorType::Rgba);
-                e.set_depth(png::BitDepth::Eight);
-                e.write_header().unwrap().write_image_data(&px).unwrap();
-            }
-            let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-            let counted = reads.clone();
-            let mut db = Database::default();
-            db.models.push(ModelDef { texture: "t/detail.png".into(), ..ModelDef::new("plain", "models/plain.glb") });
-            db.reindex();
-            let read: Reader = std::sync::Arc::new(move |p: &str| {
-                if p == "t/detail.png" {
-                    counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    return Ok(png.clone());
-                }
-                Ok(glb.clone())
-            });
-            let all = [Need::Model("plain".into())];
-            let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &all);
-            let mut whole = Image { bytes: px.clone(), width: side as u16, height: side as u16 };
-            whole.bleed(4);
+            let (m, whole, reads) = let_go_fixture();
+            let side = whole.width as u32;
             let levels = Levels::of(&whole, None, 0);
             let settle = |m: &Models, plan: Plan| {
                 for _ in 0..2000 {
@@ -5420,6 +5495,107 @@ mod tests {
             let again = m.still_texture_now("plain").expect("the coarse texture");
             assert_eq!(again.get_texture_data().bytes, levels.colour[skip as usize - 1].bytes);
             assert_eq!(l.textures.borrow().len(), 1);
+        });
+        done.join().unwrap();
+    }
+
+    /// A game's models of one model `plain` whose picture (512 px, with detail in every level) is let
+    /// go of once its texture is made, the picture as its texture's first level is (bled), and how
+    /// often the picture was read.
+    fn let_go_fixture() -> (Models, Image, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        let glb = quad_glb();
+        let side = 512u32;
+        let mut px = Vec::with_capacity((side * side * 4) as usize);
+        for k in 0..side * side {
+            let h = k.wrapping_mul(2654435761);
+            px.extend_from_slice(&[(h >> 24) as u8, (h >> 16) as u8, 59, 255]);
+        }
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, side, side);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            e.write_header().unwrap().write_image_data(&px).unwrap();
+        }
+        let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = reads.clone();
+        let mut db = Database::default();
+        db.models.push(ModelDef { texture: "t/detail.png".into(), ..ModelDef::new("plain", "models/plain.glb") });
+        db.reindex();
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            if p == "t/detail.png" {
+                counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                return Ok(png.clone());
+            }
+            Ok(glb.clone())
+        });
+        let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[Need::Model("plain".into())]);
+        let mut whole = Image { bytes: px, width: side as u16, height: side as u16 };
+        whole.bleed(4);
+        (m, whole, reads)
+    }
+
+    /// A close view (the dialog's bust) of a model that let go of its picture draws the map's coarse
+    /// texture and asks for the whole one: the picture is read again beside the frame, the whole
+    /// texture kept beside the coarse one while a close view shows the model, and let go of
+    /// [`CLOSE_KEEP_FRAMES`] after the last (the coarse one stays). Skipped without a graphics
+    /// adapter, unless `RUSTPG_GPU_TESTS=1`.
+    #[test]
+    fn a_close_view_reads_a_picture_let_go_of_again() {
+        use super::super::detail::Plan;
+        use crate::settings::TextureDetail;
+        let done = std::thread::spawn(|| {
+            if let Err(e) = gfx::init_headless(64, 64) {
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return;
+            }
+            let (m, whole, reads) = let_go_fixture();
+            let coarse = Plan::of(TextureDetail::Quarter, 1.0);
+            for _ in 0..2000 {
+                m.follow_plan(coarse);
+                if applied() == coarse && !m.remaking() {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            let l = m.get("plain").unwrap();
+            let look = Appearance { model: "plain".into(), ..Default::default() };
+            let t = texture_for(l, &look, None, 1.0).expect("the map's texture");
+            assert!(t.width() < whole.width as f32 && m.texture_image("plain").is_none(), "coarse, its picture let go of");
+            let read_before = reads.load(std::sync::atomic::Ordering::Relaxed);
+            // The close view: the coarse texture now, the whole one asked for.
+            m.set_close(true);
+            assert_eq!(texture_for(l, &look, None, 1.0), Some(t.clone()), "meanwhile the coarse one");
+            m.set_close(false);
+            let next_frame = || {
+                m.cache.borrow_mut().frame += 1;
+                m.close_textures();
+                m.let_go_of_close_rereads();
+            };
+            let whole_key = keyed(base_key(&l.def, &look, None), 0);
+            for _ in 0..2000 {
+                next_frame();
+                if l.textures.borrow().contains_key(&whole_key) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), read_before + 1, "read again once");
+            let fine = l.textures.borrow().get(&whole_key).cloned().expect("the whole texture");
+            assert!(fine.width() as u16 == whole.width && fine.get_texture_data().bytes == whole.bytes, "the whole picture's first level");
+            assert_eq!(l.textures.borrow().len(), 2, "beside the map's");
+            m.set_close(true);
+            assert_eq!(texture_for(l, &look, None, 1.0), Some(fine.clone()), "the close view's now");
+            m.set_close(false);
+            assert_eq!(texture_for(l, &look, None, 1.0), Some(t.clone()), "the map's as before");
+            // No close view shows it: it goes, the map's stays.
+            for _ in 0..=CLOSE_KEEP_FRAMES + 1 {
+                next_frame();
+            }
+            assert!(!l.textures.borrow().contains_key(&whole_key) && l.textures.borrow().len() == 1, "the whole one went");
+            assert_eq!(texture_for(l, &look, None, 1.0), Some(t), "the map's stays");
+            assert!(m.texture_image("plain").is_none(), "nothing held of the picture");
         });
         done.join().unwrap();
     }

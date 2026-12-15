@@ -19,7 +19,10 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
   next map change. What another detail needs is made on threads beside the frame while what was there is drawn: the
   ground's atlas (not at all when it would leave out the same levels), and every model's texture on the card (a model
   that let go of its picture reads it again from its file), sent to the card three a frame; then the textures made for
-  the detail before go. The dialog's portrait, the creator's and the character window's figure are drawn at full detail while they show. The
+  the detail before go. The dialog's portrait, the creator's and the character window's figure are drawn at full detail while they show,
+  also of a whole model without colour features that let go of its picture once its map texture was made (the example's guard's bust in
+  the village's intro was up to 56 of 255 levels softer than at *Full*): its picture is read again beside the frame while the close view
+  shows, its full texture (about 5 MB on the card for the guard) let go of two seconds after no close view showed the model. The
   editor, its Play tab and the tests always draw at full detail. Saved with the other settings (`texture_detail`);
   `status` says it as `texture_detail=`, `RUSTPG_TEXTURE_DETAIL` sets it for a run, `RUSTPG_PERF` says each change
   (`[perf] detail plan=…`, `detail step=textures|ground_atlas`) and the plan with every `held_more` line (`detail=`);

@@ -1260,7 +1260,11 @@ upright footprint √2 larger than the ground's (`Plan::standing`); recoloured l
 after (`TextureJob::make`, `Levels::of` with a first level of its own). The plan is part of the atlas's key, of a
 texture's key and of a pose's, so another plan makes them again. Close views draw at full detail while they show
 (`Models::set_close`: the dialog's bust of 72 points and more, the creator's figure, the paper doll); their textures
-go 120 frames after the last. `Game::follow_detail` takes a finer plan at once and a coarser one after two seconds
+go 120 frames after the last. A model that let go of its picture (no colour features, `Loaded::lets_go`) has only its
+map texture then: the close view draws that one, asks for the full one (`CLOSE_WANTED`), and `Models::close_textures`
+reads the picture again beside the frame as a plan change does (in the frame on a fixed clock); such a texture goes
+120 frames after no close view showed its model (`CLOSE_REREAD`: the hero's HUD portrait, a close view in every frame,
+would keep it otherwise). `Game::follow_detail` takes a finer plan at once and a coarser one after two seconds
 (`detail::next`) or at a map change (`settle_detail`). An atlas whose only change is the plan is made on a thread
 (`GroundRenderer::remade`) while the one before is drawn, and not at all when the plan leaves out the same levels of
 every picture (`Measure`, `skips`: the key only takes the new plan). The models follow the plan the same way
@@ -2700,8 +2704,12 @@ The square's scene: 92 solids of 24 models, 57 blocks, 339 cards, 10 figures (1,
 draws, 377,000 triangles (the figures 320,000 of them), 14 to 17 MB of meshes on the card, 48 MB of
 the scene's own pictures; its live poses after 20 s: 692 made, 7.6 MB of bones, no picture of a
 pose. On a card the scene costs nothing against 0.38's drawing; a software renderer pays for the
-figures' triangles (the maintainer accepted it on 2026-12-06; lighter figure meshes are a proposal in
-the roadmap).
+figures' triangles (the maintainer accepted it on 2026-12-06; lighter figure meshes were a proposal in
+the roadmap). Measured on 2026-12-15 (release, llvmpipe of Mesa 26.3.1 on 6 cores, 1280 x 720 off screen) a software frame is the
+rasteriser's `draw_submit` almost alone, and the figures are not what it costs: the village's start view (9 figures, 182,833 triangles)
+24 ms, its corner (2 figures, 70,593 triangles) 20 to 34 ms, the forest (2 figures, 117,570 triangles) 14 to 21 ms. So the lighter
+heads and hair were not built; the grade pass (1.2 to 1.9 ms in the village) and the wind (0.06 ms) gave nothing to gain either
+(*Known gaps*, also for the half of the frames that take 55 to 89 ms there).
 
 **The smooth renderer** (0.37, taken 2026-12-02 with `scripts/perf/measure.sh`, three runs each, the
 medians; debug builds on the RTX 4060, load averages about 3; *before* = master's binary of the same
@@ -3108,8 +3116,8 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   square takes 829 ms there (394 ms on the NVIDIA card). The figures' triangles
   are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
   and their hair were what was left to lighten. The figures have been made from the user's base meshes since
-  (0.41's *Figures from meshes*) and were not measured on a software renderer again (that needs the
-  container); a lighter mesh is a proposal waiting for the user, on 0.42.0's list (ROADMAP, *Lighter drawing*): the kit's second, lighter
+  (0.41's *Figures from meshes*). The lighter mesh was a proposal on 0.42.0's list (ROADMAP, *Lighter drawing*), **not built**
+  after the measuring of 2026-12-15 below: the kit's second, lighter
   mesh (smoothing writes a mesh of about an eighth, some 4,000 triangles, into the same `.glb`: one rig, the weights carried over;
   `model::compact` keeps both, an imported model gets one on import or none), drawn when a figure stands under about 48 pixels high, always on a
   software adapter and at the Options' lowest quality. To be measured, not promised: lavapipe's frame near 0.38's, on a card nothing a player
@@ -3117,6 +3125,16 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   after the low-poly kit (debug build, NVIDIA, vsync off, three runs each): the village square's scene went from 246,148 to 216,707 triangles
   (8 figures) and its frame from 1.1 to 1.2 ms to 1.0 ms; the bodies and outfits halved (an outfit about 8,000 triangles instead of 16,000),
   but the playable heads and their hair (the Meshy busts, 7,000 to 11,000 each) carried most of a figure then.
+  **Measured again on 2026-12-15** (release build of `develop` at `91e3c178`, llvmpipe of Mesa 26.3.1 in a container on 6 cores, 1280 x 720 off
+  screen, `RUSTPG_PERF=1`): a software frame is `draw_submit`, the rasteriser, almost alone: 24 ms in the village's start view (9 figures,
+  617 bones, 182,833 triangles), 20 to 34 ms in the village's corner (2 figures, 70,593 triangles), 14 to 21 ms in the forest (2 figures,
+  117,570 triangles). Seven more figures and 112,000 more triangles cost about 4 ms: the figures' triangles are not what a software frame
+  costs, so lighter heads and hair are not built (the one change that would have touched the look). The grade pass took 1.2 to 1.9 ms in the
+  village (7.4 ms in the forest's average) and stays dropped as an idea; the wind (`sway`) 0.06 ms for 72 calls, nothing to gain. Half the
+  frames are much slower for a reason not found (below).
+- Seen on a software renderer and not explained (2026-12-15, the measuring above): about half the frames take 55 to 89 ms in `draw_submit`
+  instead of 14 to 34 ms, in the village and the forest alike, whatever the figures. It concerns only tests and CI (players' machines are
+  refused a software renderer).
 - The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
   from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
   axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
@@ -3194,7 +3212,7 @@ leaves this list.
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
 - since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
 - since 0.41: the interiors' frame times on a software renderer, and a frame time of the *Indoors* light against the sun's before it (none was
-  recorded: about 1 ms a frame on the card); the figures' frame times on a software renderer (the container is needed);
+  recorded: about 1 ms a frame on the card) (the figures' frame times on a software renderer were measured on 2026-12-15, *Known gaps*);
 - since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
   a Mac: the macOS package job runs on release pull requests only, and the test Mac was not used.
   (It ran on the Windows binaries under Wine, on Wine's Vulkan, and on lavapipe on 2026-12-09:

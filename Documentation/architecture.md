@@ -1252,8 +1252,31 @@ same look replaces go, and `detail_stamp` tells the scene's still meshes to take
 with other levels than the plan wants (made by a job asked for before) marks the models stale and is made again the
 same way. A remake no longer wanted is told to stop. On a fixed clock (`detail::fixed_clock`, `RUSTPG_FIXED_STEP`)
 both are made in the frame, for pictures that are the same every run. The editor, its Play tab (`shared::enabled`)
-and tests use `Plan::FULL`. Not reduced: sheets (UI, fonts, icons, portraits, doors and windows, the painted props
-of 8x), building atlases, item models.
+and tests use `Plan::FULL`. An atlas made for another plan goes to the card a part a frame (`ground.rs` `Upload`, at
+most 24 MB a frame; the whole village's at full detail took 16 ms of a debug build's frame, now six frames of about
+2 ms), the one before drawn until all of it is there; on a fixed clock in the frame, as before.
+
+*The sprite sheets* (`render/sheetdetail.rs`): gfx's `Texture2D` has a logical size (`from_mips_as`): a texture made
+smaller than its picture says the picture's size in `width()` / `height()`, so every source rectangle, the cards'
+texture coordinates and the sizes draw code counts with stay in the picture's pixels (`reduction()` says by how much;
+the sheets' half-texel inset follows it, `inset_for_sheet`). At load `sheetdetail::sort` reads what names each sheet
+(`refactor::sheets_named`, the renaming pass collecting, on a copy of the definitions with the props' pictures, beds'
+covers, crops and buildings' pictures taken out): a sheet only props' pictures, covers and crops name, of 2 texels per
+world pixel or more, follows the plan (`Follows::skip` = `Plan::standing` of its scale, held to levels that keep its
+frames on whole texels; padded to whole texels first with clear pixels of the edge's colour; its mipmaps are the
+whole texture's from the first kept on, no further, or the sun's shadow of a tree, alpha-tested, loses its gaps). A
+sheet only buildings' pictures (read from their files by `building.rs`) and the pictures of prop states drawn as 3D
+models name gets no texture at load (`SheetPicture::texture` is a `OnceLock`): it is made when something first draws
+it, in that frame (`made_now`, `map step=sheet_on_the_spot`: a model that failed to load, a script showing it).
+Anything else naming a sheet (windows, the skin, portraits, icons, the title) keeps it whole; *Show image* shows a
+reduced sheet from its smooth copy, whole. `Assets::follow_sheet_plan` (from `follow_detail` each frame) makes the
+textures that leave out other levels at a new plan on a thread (from the picture in memory or its file), sends three
+a frame to the card in place of the ones before (`Arc::get_mut` on the picture: the game's are its own); a finer plan
+reaches every texture made. In the example 263 of 439 sheets wait (the 24 sheets only buildings name among them,
+46 MB, never drawn: their textures were never sampled), 42 follow the plan. Not reduced: building atlases (their
+`DENSITY` of 4 is 1.8 / 1.3 / 0.9 texels a screen pixel at 720p / 1080p / 1440p, so *Automatic* can't leave a level
+out; *Half* and *Quarter* could, but a finer plan would then have to build every building of the map again from its
+files), item models, the interface's sheets.
 
 **Maps on parchment** (0.37, `runtime/parchment.rs` over `mapdraw.rs`): the map screen and the
 minimap are no picture of the game's drawing any more but a drawing made from the map's data, north
@@ -2957,15 +2980,14 @@ still so in the code or the content on 2026-12-06; read again line by line again
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
-- Texture detail (0.42, `render/detail.rs`): a ground atlas for another plan is uploaded in one frame when it
-  arrives (about 20 ms of a debug build's frame for the village's at full detail), and the atlases made for plans
-  photo mode's zoom passed through run to their end on their threads (only the last is taken). With the sun's
+- Texture detail (0.42, `render/detail.rs`): the atlases made for plans photo mode's zoom passed through run to their
+  end on their threads (only the last is taken). With the sun's
   shadows, a picture taken after a change of plan may show an animated figure's shadow at another moment (a texture
   swapped redraws the shadow map, which only bones moving redraws every third frame): seen in photo mode's zoom,
   0.2 % of its pixels; without shadows it equals *Full*. Not measured with a window made larger (an off-screen game
-  can't change its size; the option and photo mode's zoom take the same way). The painted sheets of 8x and 4x
-  (393 MB in the example, the trees and roofs) are not reduced: their draw calls give source rectangles in the full
-  picture's pixels. On a fixed clock (`RUSTPG_FIXED_STEP`, the scripted runs' pictures) a remake runs in the frame,
+  can't change its size; the option and photo mode's zoom take the same way). Buildings' atlases are not reduced
+  (73 MB in the village, 159 MB in the harbour at 720p: see above); a sheet the game makes when first drawn costs that
+  frame its decoding (none seen in the village, the forest and the harbour). On a fixed clock (`RUSTPG_FIXED_STEP`, the scripted runs' pictures) a remake runs in the frame,
   so a scripted arrival in the forest says about 0.8 s (0.3 s on the real clock).
 - The editor's memory (0.42, models loaded when first shown): opening another project still makes the
   new one's pictures before the old one is dropped (`Shell::open_now`, so a project that fails to open

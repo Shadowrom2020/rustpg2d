@@ -168,14 +168,14 @@ impl Thumbs {
         let image = sheet.image.as_ref()?;
         let (w, h) = sprite.cells();
         let src = sheet.region(sprite.frame, w, h);
-        let (tw, th) = (sheet.texture.width(), sheet.texture.height());
+        let (tw, th) = (sheet.texture().width(), sheet.texture().height());
         if src.w <= 0.0 || src.h <= 0.0 || src.x + src.w > tw + 0.5 || src.y + src.h > th + 0.5 {
             return None;
         }
         let uv = egui::Rect::from_min_max(egui::pos2(src.x / tw, src.y / th), egui::pos2((src.x + src.w) / tw, (src.y + src.h) / th));
         let texture = self
             .sheets
-            .entry(sheet.texture.key())
+            .entry(sheet.texture().key())
             .or_insert_with(|| {
                 let mut bytes = image.bytes.clone();
                 for px in bytes.as_chunks_mut::<4>().0 {

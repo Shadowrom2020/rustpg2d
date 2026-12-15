@@ -1211,6 +1211,7 @@ impl Opaque for AlphaMask {
 }
 
 /// A mesh of the scene: a model's, with its texture and how it stands.
+#[derive(Clone)]
 struct Entry {
     mesh: Rc<SceneMesh>,
     triangles: u64,
@@ -1245,6 +1246,8 @@ struct State {
     /// Models' meshes by id (None: no mesh), for the assets' generation.
     meshes: HashMap<String, Option<Rc<Entry>>>,
     generation: u64,
+    /// The models' texture detail the meshes' textures were taken at ([`model::Models::detail_stamp`]).
+    detail: u64,
     /// A unit box per block picture (texture, its source rectangle).
     boxes: HashMap<(usize, [i32; 4]), Rc<SceneMesh>>,
     card_quad: Rc<SceneMesh>,
@@ -1393,6 +1396,7 @@ impl State {
             shadow_frame: 0,
             shadow_draws: 0,
             shadow_since: 0,
+            detail: 0,
         })
     }
 
@@ -1559,6 +1563,16 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             st.boxes.clear();
             st.figure_meshes.clear();
             st.generation = assets.generation;
+        }
+        // The models took another texture detail: each mesh its texture at it (made already).
+        if st.detail != assets.models.detail_stamp() {
+            st.detail = assets.models.detail_stamp();
+            for (id, entry) in st.meshes.iter_mut() {
+                let Some(e) = entry else { continue };
+                if let Some(t) = assets.models.still_texture_now(id).filter(|t| e.texture.as_ref() != Some(t)) {
+                    *e = Rc::new(Entry { texture: Some(t), ..(**e).clone() });
+                }
+            }
         }
         let opts = options();
         // (Nothing sways in the wind inside a building.)

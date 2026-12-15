@@ -1022,6 +1022,14 @@ impl Game {
         }
         // (`RUSTPG_PERF`: each step of making the game said.)
         let mut watch = crate::perf::Watch::start();
+        // The textures' detail as the window and the player's options ask (`render::detail`): what
+        // is loaded now is made with it.
+        {
+            let settings = crate::settings::Settings::load(&project.config.name);
+            let dpi = dpi_scale().max(0.1);
+            let scale = render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) * settings.view_size.factor();
+            render::detail::set(render::detail::wanted(&settings, scale));
+        }
         // The scene's pipelines are made beside the loading (the driver compiles them).
         Self::prepare_drawing(&project);
         // The enabled plugins join the project for this game (hooks, menus, definitions).
@@ -2917,6 +2925,7 @@ impl Game {
     /// Runs one frame: update and draw.
     pub fn frame(&mut self) {
         let real = get_frame_time();
+        self.follow_detail();
         let systems = if crate::perf::on() { crate::perf::systems_now() } else { Vec::new() };
         let t0 = get_time();
         self.step(real);
@@ -2995,7 +3004,7 @@ impl Game {
         let g = self.ground_draw.held();
         let (textures, textures_gpu) = gfx::texture::textures_held();
         format!(
-            "map_mb={:.1} map_runtime_mb={:.1} occupancy_mb={:.1} maps_kept={} maps_kept_mb={:.1} ground_gpu_mb={:.1} water_cpu_mb={:.1} water_gpu_mb={:.1} mapscreen_gpu_mb={:.1} {} {} textures={textures} textures_gpu_mb={:.1}",
+            "map_mb={:.1} map_runtime_mb={:.1} occupancy_mb={:.1} maps_kept={} maps_kept_mb={:.1} ground_gpu_mb={:.1} water_cpu_mb={:.1} water_gpu_mb={:.1} mapscreen_gpu_mb={:.1} {} {} textures={textures} textures_gpu_mb={:.1} detail={}",
             mb(l.map.held_bytes()),
             mb(l.runtime_bytes()),
             mb(l.occupancy.bytes()),
@@ -3007,7 +3016,8 @@ impl Game {
             mb(self.worldmap.gpu_bytes()),
             text::held(),
             self.audio.held(),
-            mb(textures_gpu)
+            mb(textures_gpu),
+            render::detail::plan().said()
         )
     }
 

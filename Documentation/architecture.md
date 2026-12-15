@@ -1200,6 +1200,38 @@ kept the screen's size) and draws it back through a grade (a gentle S-curve, war
 shadows, 6 % more colour, a vignette of 20 % at the corners), before saves' thumbnails, photos and
 the HUD; the editor's map view is not graded.
 
+**Texture detail follows the view** (0.42, `render/detail.rs`): the game keeps on the card only the mipmap levels
+the map view can show. A `detail::Plan` is the player's *Texture detail* (`settings::TextureDetail`) and the view's
+scale in physical screen pixels per world pixel (`iso::normal_scale` × *View size* × the camera's zoom, photo mode's
+zoom; in eighth octaves rounded up, with 2 % to spare). The ground's atlas (`build_atlas`) halves each picture as
+often as `Plan::ground` says, from its density (`MaterialDef::texels`, the second texture's and the detail
+picture's derived), the levels its shader would never pick (it rounds `log2(density / scale)`: halving the picture
+and its density in the info table gives the same pixels; whole frames only, `fit_skip`). A model's texture
+(`Loaded::detail_skip`) leaves out the levels a figure never needs for one texel per screen pixel where it stands
+largest: its density is measured from its mesh (`texel_density`: per triangle, the lower tenth by area, palette points
+left out) per world pixel at its height and the largest scale a character draws it at (`Models::drawn_most`), the
+upright footprint √2 larger than the ground's (`Plan::standing`); recoloured looks are recoloured first and reduced
+after (`TextureJob::make`, `Levels::of` with a first level of its own). The plan is part of the atlas's key, of a
+texture's key and of a pose's, so another plan makes them again. Close views draw at full detail while they show
+(`Models::set_close`: the dialog's bust of 72 points and more, the creator's figure, the paper doll); their textures
+go 120 frames after the last. `Game::follow_detail` takes a finer plan at once and a coarser one after two seconds
+(`detail::next`) or at a map change (`settle_detail`). An atlas whose only change is the plan is made on a thread
+(`GroundRenderer::remade`) while the one before is drawn, and not at all when the plan leaves out the same levels of
+every picture (`Measure`, `skips`: the key only takes the new plan). The models follow the plan the same way
+(`Models::follow_plan`, each frame from `begin_frame`): they draw with the plan they last *took* (`APPLIED`, by
+thread), and every texture on the card keeps how it was made (`Loaded::recipes`: its look without the detail
+(`base_key`), the levels left out, the size drawn, its colours), so a new plan lists the textures it wants with other
+levels (`remake_jobs`), makes them on a thread (`remade`: a picture let go of is read again through the loader's own
+work, `Models::rework`, the model's file as `Need::Model` reads it), sends them to the card three a frame
+(`ADOPT_PER_FRAME`) and only then takes the plan (`take_plan`): poses of the plan before are forgotten (live ones 30
+frames later: a figure past the frame's budget of new poses shows one of them meanwhile), the textures another of the
+same look replaces go, and `detail_stamp` tells the scene's still meshes to take their new textures. A texture kept
+with other levels than the plan wants (made by a job asked for before) marks the models stale and is made again the
+same way. A remake no longer wanted is told to stop. On a fixed clock (`detail::fixed_clock`, `RUSTPG_FIXED_STEP`)
+both are made in the frame, for pictures that are the same every run. The editor, its Play tab (`shared::enabled`)
+and tests use `Plan::FULL`. Not reduced: sheets (UI, fonts, icons, portraits, doors and windows, the painted props
+of 8x), building atlases, item models.
+
 **Maps on parchment** (0.37, `runtime/parchment.rs` over `mapdraw.rs`): the map screen and the
 minimap are no picture of the game's drawing any more but a drawing made from the map's data, north
 up, from straight above, into a render target at twice the pixels per tile it is shown at (lines
@@ -2892,6 +2924,16 @@ still so in the code or the content on 2026-12-06; read again line by line again
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
+- Texture detail (0.42, `render/detail.rs`): a ground atlas for another plan is uploaded in one frame when it
+  arrives (about 20 ms of a debug build's frame for the village's at full detail), and the atlases made for plans
+  photo mode's zoom passed through run to their end on their threads (only the last is taken). With the sun's
+  shadows, a picture taken after a change of plan may show an animated figure's shadow at another moment (a texture
+  swapped redraws the shadow map, which only bones moving redraws every third frame): seen in photo mode's zoom,
+  0.2 % of its pixels; without shadows it equals *Full*. Not measured with a window made larger (an off-screen game
+  can't change its size; the option and photo mode's zoom take the same way). The painted sheets of 8x and 4x
+  (393 MB in the example, the trees and roofs) are not reduced: their draw calls give source rectangles in the full
+  picture's pixels. On a fixed clock (`RUSTPG_FIXED_STEP`, the scripted runs' pictures) a remake runs in the frame,
+  so a scripted arrival in the forest says about 0.8 s (0.3 s on the real clock).
 - The editor's memory (0.42, models loaded when first shown): opening another project still makes the
   new one's pictures before the old one is dropped (`Shell::open_now`, so a project that fails to open
   leaves the old one open): the switch's peak holds both projects' sheets and materials (about 0.9 GB for

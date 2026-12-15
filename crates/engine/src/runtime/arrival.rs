@@ -69,6 +69,8 @@ impl Game {
             return;
         }
         let mut prep = ArrivalPrep { map: name.to_string(), arrival: Some(arrival.clone()), started: crate::sys::now_secs(), ..Default::default() };
+        // (A coarser plan waiting for the view to settle is taken now: the map ahead is made with it.)
+        self.settle_detail();
         self.start_atlas(&mut prep);
         self.arrival_prep = Some(prep);
     }

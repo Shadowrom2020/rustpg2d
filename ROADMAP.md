@@ -196,8 +196,19 @@ short plan (CLAUDE.md, *Content first*).
   The performance items, in this order (largest known gain and smallest risk first):
   - [x] *0 Frames off screen capped, models read ahead let go, the memory lines, one editor less in the smoke run*
     (`feature/memory-042`, 2026-12-15).
-  - [ ] *1 Sounds* (`feature/lazy-sounds`): 189 MB of decoded sounds held from the start; decoded when first played
-    (short ones) or streamed (music, ambience), with no hitch when one first plays.
+  - [x] *1 Sounds* (`feature/lazy-sounds`, 2026-12-15): at the start only each file's headers are read; a short WAV is
+    decoded when it first plays (0.01 to 0.34 ms for the example's), every Ogg and any WAV above 256 KiB is streamed
+    from its bytes (opening one 0.5 to 1.7 ms; decoding one whole took 2 to 57 ms), a streamed sound no longer heard is
+    let go; a streamed loop gives the mixer the same frames as a decoded one (a test compares them). Decoded sounds
+    189 MB to under 1 MB, streamed 0.5 to 5 MB; RSS at `game_made` 180 to 230 MB lower, the `sounds` loading step 129 to
+    185 ms down to 4 to 13 ms; muted, nothing is decoded and no device is opened. Also mended: gapless loops were never
+    prepared inside an exported game's `data.pack`. *Not heard by anyone yet:* measured on ALSA's null device
+    (`Documentation/dev/hand-tests.md`, *Sound by ear*, has its line). *An idea it leaves:* the gapless loops prepared at
+    the start for the five ambiences (13 to 16 MB) could go, since the mixer loops any length.
+    *Seen in its checks:* four play tests at once fill this machine's 8 GB card to 7.2 GB (measured with `nvidia-smi`
+    during the run), and in three of four runs of the suite one or two tests stopped with "wgpu error: Out of Memory"
+    (each passes alone; nothing of the sounds: a game's card side is about 1.8 GB). Until item 2's shared textures bring
+    that down, the local checks run three at once (`RUSTPG_PLAY_TESTS=3`).
   - [ ] *2 Pictures held once* (`feature/texture-copies`): the CPU copy of a sheet or a model's texture dropped after it
     is on the card where nothing reads it again (311 MB of sheets, part of the models' 431 MB); one texture on the card
     for the models that share a picture and draw it unchanged.
@@ -212,6 +223,35 @@ short plan (CLAUDE.md, *Content first*).
     meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
   - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
     noted on the way; no change a player sees.
+  **Old formats leave before the SRD work** (the user, 2026-12-15: "as SRD 5.2 breaks compatibility anyway. Can't we
+  remove some old compatibility code prior to 0.41.0 to make things cleaner?"; decided the same day: everything before
+  0.41.0 is unsupported; 0.35's fixtures are removed; libraries filled by older editors take the new starter pack whole;
+  the six deprecated script functions go). Between the performance items and the SRD parts:
+  - [x] *An inventory* (2026-12-15, read only, from the code, nothing run; `target/compat-study/inventory.md`, not in
+    git: areas A to K with file and line, an order of removal, what was not looked at). Its main finding: **no file says
+    which version wrote it** (`project.ron` has no stamp, a save's version is never checked, the map format is 3 since
+    0.21), so the one plain refusal needs a stamp first. Roughly 900 lines of code and 600 of tests can go, the fixtures
+    (36 files, 2.5 MB) and `assets/starter_history.ron` (107,000 lines). The deprecated script names are four in five
+    rows (`set_skill`, `cure` twice, `has_effect`, `heal_npc`), not six; content uses none.
+  - **Decided with it** (the user, 2026-12-15): frame offsets on props are removed whole (`open_frame`, the *Set frame*
+    action, `OnUnlock::Open`, `EntityInstance.frame`: props have states; the example's and the starter's ten
+    `open_frame: 0` go); the pre-SRD character fields (`max_hp`, `damage`, `weapon`, `defense`, `touch_effect`,
+    `windup`) are removed, "every character has a stat block now" (with the SRD parts: every character of the example
+    and the library gets one first). Defaults told to the user and not objected to: the engine's version written into
+    `project.ron`, the save, map and pack format numbers raised by one and anything without them refused with one message
+    naming 0.41.0 (the map's stored data unchanged); an older library is offered the new starter pack whole (own assets
+    kept, edited starter assets replaced only after asking); the starter history reset to today's set; the no-op actions
+    `GiveSkillPoints` and `AddMana` removed; `tile_size` stays a fixed field; the `minimal.ron` save test stays.
+  - [ ] *The removal* (`feature/no-old-formats`): the 0.35 bridge (`made_before_035` becomes one plain refusal of
+    anything older than 0.41.0), the readers and defaults kept for 0.35 to 0.40 files, old shared files read as packs,
+    the starter history's asset by asset update for libraries older than this version, the deprecated script names
+    (their replacements named by `script_api::REMOVED`), `split_label` and the like; `crates/engine/tests/fixtures/` of
+    0.35 and 0.27 removed with their tests and the smoke run's old save (a save made by this version in its place). A
+    **Breaking:** line each. *Kept:* the take-over of the `rustpg2d` folders (`paths::own_folder`: the user's own
+    library and settings), the table of removed script functions.
+  - [ ] *New fixtures* after the SRD parts (`feature/fixtures-042`): a project, a map and a save of that state, so a
+    format that breaks by accident is still caught.
+
 
   **Threads (work beside the frame).** Only the main thread makes textures; everything before
   that can be prepared on a thread and handed over (`render/loading.rs`, the map ahead of

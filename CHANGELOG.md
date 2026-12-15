@@ -1426,6 +1426,20 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   places by the first frame, after the first map's leftovers had been let go, and stayed (half the example's models at
   the start). `Models::let_go` takes them first: the village starts with 163 models and 431 MB of them instead of 346
   and 694 MB.
+- **Sounds are decoded when they first play, music and ambience streamed:** every sound file was decoded when the game
+  started and held for the whole session (the example: 53 sounds, 189 MB, most of it music that may never play).
+  Starting now reads only each file's headers (its format and length; a broken one is still said at once, one
+  damaged past its headers the first time it plays), in 4 to 13 ms instead of 130 to 185 ms. A short WAV is decoded
+  the first time it plays (0.02 to 0.09 ms for the example's effects in the game, a debug build); Ogg Vorbis files and
+  WAV files over 256 KiB are streamed by kira from their bytes (1.1 to 1.7 ms for the first play of a track, where
+  decoding one whole took 20 to 57 ms), their loops repeating to the frame as before (a test reads the mixer's output
+  and compares). A streamed sound no longer heard and not the music or an ambience loop is let go again. In the
+  village (debug build): at `game_made` 1 sound and 0.5 MB instead of 53 and 189 MB, at `loaded` 3.7 MB instead of
+  201 MB, entering the forest 4.6 MB instead of 201 MB; the game's memory 1,536 to 1,568 MB instead of 1,720 to 1,793
+  at `game_made`, its peak 1,974 to 2,029 MB instead of 2,177 to 2,276. With `RUSTPG_MUTE=1` nothing is decoded and no
+  sound device is opened. The editor's sound previews stream long files too. `RUSTPG_PERF`'s `held_more` lines say
+  `streamed=N streamed_mb=N` beside `sounds=N sounds_mb=N`, and a `sound_made` line times each sound's first play
+  (chapter 17).
 - **The smoke run starts one editor less:** `mcp_build WORK PORT walk` walks the agent server's other tools (what
   `mcp_smoke` asks of the example) on the game it has just built, and `scripts/ci/smoke.sh` runs it so; its 15 checks
   stay.

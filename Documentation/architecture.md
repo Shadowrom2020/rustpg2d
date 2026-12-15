@@ -576,9 +576,13 @@ size into an atlas texture, laid out as macroquad laid them out. The built-in fo
 fonts. The engine's text layer (`runtime/text.rs`, `fonts.rs`) sits on top of it (§8).
 
 **Sound** (`audio.rs`) is kira's mixer behind macroquad's mixer's API, which the engine's
-`audio.rs` was written for: a `Sound` is decoded whole (`StaticSoundData`: WAV, Ogg Vorbis),
-`play_sound` starts it once or looped (kira's loop region) at a volume (turned into decibels), and
-`stop_sound` / `set_sound_volume` reach every playing of it. There is no pitch and no pan. The
+`audio.rs` was written for: a `Sound` is decoded whole (`load_sound_from_bytes`, kira's
+`StaticSoundData`: WAV, Ogg Vorbis) or streamed from its file's bytes (0.42: `stream_sound_from_bytes`,
+kira's `StreamingSoundData` over a cursor, made again for every playing: each playing decodes on a
+thread of its own a little ahead of what is heard; its loop region repeats to the frame, as a test
+reading the mixer's output through a backend of its own shows), `play_sound` starts it once or looped
+(kira's loop region) at a volume (turned into decibels), and `stop_sound` / `set_sound_volume` reach
+every playing of it; `sounds_held` sizes both kinds, `is_playing` tells whether one is heard. There is no pitch and no pan. The
 device opens with the first sound loaded; one that can't be opened, or panics while opening, means
 silence. The engine's side is unchanged (§8, *Audio*).
 
@@ -1303,8 +1307,9 @@ goes through `Models::get`, which loads one not arrived yet there and then (`Onc
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
 hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
-shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds are decoded on
-a scoped thread beside the pictures and models (`Audio::load`, itself side by side). `Pack` reads a data.pack's file by seek with its own file
+shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds' headers are
+read on a scoped thread beside the pictures and models (`Audio::load`, itself side by side); a sound
+goes to the mixer only when it first plays (§8, *Audio*). `Pack` reads a data.pack's file by seek with its own file
 handle, so workers read packed games too.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
@@ -2324,7 +2329,16 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   whose update runs before the menus. A button pushes `Action::RunScript` and steps the action
   runner once, so a function that reopens the window refreshes it at once.
 - Audio (`audio.rs`) works over gfx's sound functions (§3), which know only volume and looping, as
-  macroquad's mixer did: *Play sound*'s pitch and pan are rendered into stereo variants
+  macroquad's mixer did. Loading reads only each file's headers (`check_format`, `header_frames`: its
+  format and length; one that can't be read is an error then, `Audio::errors`); a sound is handed to the
+  mixer the first time it plays (`Audio::sound`, kept in `made`): a WAV up to `STREAM_WAV_BYTES` (256 KiB)
+  is decoded whole there and then (0.01 to 0.34 ms for the example's effects in a debug build), every Ogg
+  Vorbis file and longer WAV is streamed (opening it takes 0.5 to 0.8 ms; decoding an Ogg whole took 2 to
+  57 ms), so the first play never waits for a decode and nothing is decoded beside the frame. A file
+  damaged past its headers is said the first time it plays (`Made::Broken`). Streamed sounds no longer
+  heard that aren't the music, an ambience loop, the music effect or the preview are let go once a second
+  (`let_go`, from `tick_music`); sounds decoded whole stay. Muted (`RUSTPG_MUTE`) nothing reaches the
+  mixer and no sound device is opened. The rest: *Play sound*'s pitch and pan are rendered into stereo variants
   (`pitch_pan`) cached by id, pitch and pan; music is prepared for gapless loops by `loop_ready`
   (resampled to 44.1 kHz and stretched to whole mixer buffers of `MIX_BUFFER_FRAMES`), a
   preparation made for quad-snd's gap at the loop point that still runs on kira; *Play music*'s
@@ -2839,7 +2853,8 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
-  time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
+  time a play-test waits. (Since 0.42 loading reads only the sounds' headers: 4 ms for the example's
+  53; see *Audio* above.) Buildings are meshes of the scene since 0.39, made by every game from
   their definitions (their textures' levels made side by side at the start, `Levels`), not shared
   either.
 - A project's own fonts carry no language: in a game offering two CJK languages (Japanese and

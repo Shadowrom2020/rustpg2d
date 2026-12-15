@@ -1084,7 +1084,10 @@ one in the depth order is pushed toward the camera just far enough to be in fron
 is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a material with
 `MaterialDef.water`) is drawn by depth instead of by its picture. A field of the map's water (a
 texel a ground cell, 8 px, on every map, since 0.41) is made on a thread beside the frames
-(`GroundRenderer::water_field`, keyed by the chunks' revisions and the decorations' places; the
+(`GroundRenderer::water_field`, keyed by the ground's edition and a hash of the decorations' places
+(0.42: `Ground::edition` is which ground it is, a number a ground gets when it is made or read and its
+copies keep, and its last edit, a number no other edit of any ground in the program gets; so whether
+the ground changed is one comparison a frame, where the key hashed every chunk's counter before); the
 arrival starts it during the fade-out, `Game::prepare_drawing` waits until something of it can be
 drawn, `GroundRenderer::water_drawable`; the game's first map and the pictures of a map wait for the
 detailed one). It is kept by blocks of 16 x 16 texels: only the
@@ -1103,7 +1106,30 @@ globals' field flag). The two fields are never blended as pictures: that would b
 scene's eight texture slots are all used. Meanwhile the last field of the same map stays. When only the
 decorations change (the editor's map edits; in the game they don't change), the field keeps its
 numbers and only the blocks within reach of what moved are made again on the thread
-(`Made::restand`; a test: mended equals made anew), then their pages alone go to the card. The
+(`Made::restand`; a test: mended equals made anew), then their pages alone go to the card. When the
+ground changes in the editor (its map view calls `GroundRenderer::mend_water`: the field is kept with
+a copy of the ground it was made of, `water::build_to_mend`, with room for an eighth more pages), the
+frame asks the map's ground for the chunks whose last edit differs from the copy's
+(`Ground::changes_since`, a comparison a chunk) and hands them to the thread, which mends the field
+(`Made::regrid`, 0.42): it takes the changes into its copy, finds the blocks whose sampled values
+changed, and makes again, with the same code as a whole field, every *island* of blocks they belong to
+(the field's blocks joined by their sides). An island is the unit because the numbers of a texel
+depend only on its own island (the distance runs, the neighbours, the walks through the water that
+give a water body its flow's way and the ground seen through it never cross a block outside the
+field), and the flow of a water body needs the whole body: so a stroke at a river's bank makes that
+river's island again, and nothing else; a stroke that reaches no block of the field nor its ring makes
+nothing again. The blocks round what changed take or give back their pages (a free one from the room
+left; none left: the field is made anew of the copy, on the thread), their borders are refreshed, what
+stands in the water is mended as above, and only the pages and the table that changed go to the card
+(`Field::mended`, the same texture). Undo sets the cells back through the same edits, so it mends the
+same way. Tests: `regrid_is_making_anew` (strokes, undo, random strokes: mended equals made anew a texel
+for a texel, the pages it says changed are all that changed) and the play test
+`a_ground_stroke_mends_the_field_on_the_card` (the field read back from the card). Measured on
+2026-12-15 (debug, NVIDIA, the Wilds: 65,528 decorations, 18,163 blocks in 125 islands, the largest
+1,065): a stroke at the largest island's bank 80 to 116 ms on the thread and 2 to 6 ms of upload in the
+frame (was 857 to 983 ms and 25 ms, plus 1.6 to 1.9 ms copying the ground in the frame), a stroke far
+from the water 14 ms and nothing sent; the key 0.11 ms a frame (the decorations' hash; was 0.8 to 0.96
+ms). In the game the ground doesn't change and the field is made whole as before. The
 numbers: the signed
 distance to the bank and to what stands in the water (exact Euclidean distance transforms,
 `ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
@@ -1474,7 +1500,12 @@ the editor's previews) show the standard frame at their size, held items reachin
 before it, behind the loading or the fade, so no frame after either is longer than an ordinary
 one by more than a few milliseconds (measured in §8, *Measured baselines*). While the game is made
 (`Game::new`): the scene's pipelines on two threads from its first line (`Game::prepare_drawing`;
-a cold driver cache took 300 to 600 ms for the terrain's alone, in the first frame), the first
+a cold driver cache took 300 to 600 ms for the terrain's alone, in the first frame; the water's
+reflections draw with the one-sample ones, made there too: measured on 2026-12-15 with a cold cache,
+NVIDIA and Mesa's Intel driver, on 28 cores and on two, the 29 pipelines were made before the
+first frame and no frame of the village's first 40 s made one, `load pipelines_ready`,
+`draw step=pipeline_on_the_spot`; the editor makes them the same way when it starts since 0.42, where
+its first map tab made seven on the spot, 840 ms, and its first reflections three, 19 ms), the first
 map's ground atlas on a thread beside the sheets and models (`Assets::load_for_game_with` calls
 back once the materials are decoded); entering a map (`enter_map`, `Game::prepare_view` in
 `runtime/arrival.rs`) makes the ground in view (its atlas when none was made ahead, the chunks'

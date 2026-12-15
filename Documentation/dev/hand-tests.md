@@ -99,6 +99,7 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
   *Automatic* than on *Full* (ground, walls of buildings, props, figures up close: the character window, the creator, a dialog's
   portrait). Then *View size* Closer, a larger window and photo mode zoomed in: textures get finer within a moment, without a hitch.
   Look for: a blurred wall or prop that stays blurred; a stutter when the window is resized or the option changed.
+- [ ] **Sheets that get their texture when first drawn (0.42.0), the user's decision:** since the painted sheets follow *Texture detail*, 263 sheets of the example (buildings' pictures, pictures of props drawn as 3D models) have no texture until something draws them (`texture_detail=…:later=N`, `[perf] map step=sheet_on_the_spot`); about 300 MB less on the card. Play the village, the forest and the harbour and watch for a frame that waits when a picture first shows (a script's *Show image* of such a sheet, a prop whose model failed to load). Keep it, or have these sheets made at load again.
 - [ ] **The editor loads models as they are shown (0.42.0):** a big project opened, cards of props and characters scrolled, a map tab
   opened, the Play tab started and closed, the project closed and another opened. Look for: a card or a placed thing that stays empty,
   a long freeze while scrolling, memory that keeps growing after a project is closed (`RUSTPG_PERF=1` prints `[perf]` lines).

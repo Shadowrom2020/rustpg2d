@@ -919,6 +919,16 @@ pub fn adopt_model(models: &model::Models, generation: u64, (id, g, texture): Mo
     });
 }
 
+/// `RUSTPG_PERF`: says `draw step=pipeline_on_the_spot ms=N pass=PASS n=N` when the pass drawn since
+/// `before` (the count of pipelines made on the spot then, and the time) had to make or wait for
+/// pipelines of its own.
+fn on_the_spot(pass: &str, before: (usize, f64)) {
+    let n = gfx::scene::made_on_the_spot() - before.0;
+    if n > 0 && crate::perf::on() {
+        crate::perf::step("draw", "pipeline_on_the_spot", (crate::sys::now_secs() - before.1) * 1000.0, &format!("pass={pass} n={n}"));
+    }
+}
+
 /// Makes the scene's pipelines ahead (`gfx::scene::prepare`: on threads beside the loading): those of the smoothing chosen now
 /// and the one-sample ones (the shadow map, the water's reflections, figures drawn as pictures).
 /// Nothing without drawing set up.
@@ -2014,11 +2024,13 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
             mg.indoor = [0.0; 4];
             mg.water = water_rows(super::water::Pass::Mirror);
             let mdraws: Vec<SceneDraw> = draws.iter().filter(|d| matches!(d.kind, Kind::Solid | Kind::Card | Kind::FadedDepth | Kind::Faded)).map(|d| SceneDraw { mesh: d.mesh, texture: d.texture, instances: d.instances.clone(), kind: d.kind, casts: false, part: d.part.clone() }).collect();
+            let spot = (gfx::scene::made_on_the_spot(), crate::sys::now_secs());
             let picture = st.mirror.as_mut().map(|m| {
                 let refs: Vec<&Texture2D> = extras.iter().collect();
                 let frame = SceneFrame { width: mw, height: mh, smoothing: Smoothing::None, shadow_size: 0, shadow_redraw: false, shadow_views: &[], globals: &mg.bytes(), instances: &instances, bones: &bones, draws: &mdraws, extras: &refs };
                 m.draw(&frame).picture
             });
+            on_the_spot("mirror", spot);
             if let Some(p) = picture {
                 extras[5] = p;
                 globals.water = water_rows(super::water::Pass::Mirrored);
@@ -2039,7 +2051,9 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let half = opts.shadow_size as f32 / 2.0;
         let views: Vec<gfx::scene::ShadowView> = view_bytes.iter().enumerate().map(|(k, b)| gfx::scene::ShadowView { globals: b, viewport: [k as f32 * half, 0.0, half, half] }).collect();
         let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows || lit_inside { opts.shadow_size } else { 0 }, shadow_redraw: redraw, shadow_views: &views, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
+        let spot = (gfx::scene::made_on_the_spot(), crate::sys::now_secs());
         let pictures = st.scene.draw(&frame);
+        on_the_spot("main", spot);
         stats.shadow_drawn = pictures.shadow_drawn;
         st.shadow_draws += pictures.shadow_drawn as u64;
         drop(draws);

@@ -42,6 +42,10 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 ## Sound by ear
 
+- [ ] **Streamed music and ambience (0.42.0):** music and ambience are streamed from their files since 0.42.0, short
+  effects decoded when they first play. Listen in the village, the forest and a fight: the music's loop point without
+  a gap or click, a crossfade between two maps' music, the birds' loop (it repeats a part in the middle of its file), a
+  fanfare over the music, the first footstep and the first click without a stutter; then in an exported game.
 - [ ] **The desktop:** the example played with sound: the title music and its loop point, footsteps
   on grass, wood and stone, a fight's sounds, rain, the tavern's ambience fading in and out at its
   zone, a dialog's voice blips. In the editor: a sound's tab (*Play*, *Loop*), the animation stage's

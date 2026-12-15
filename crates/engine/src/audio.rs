@@ -2,14 +2,22 @@
 //! `gfx::audio`). A file is checked before it reaches the decoder, and a file in another format is
 //! reported by name (Opus, FLAC, MP3) so the creator knows what to convert.
 //!
-//! **Gapless music.** Music is decoded here (`loop_ready`): resampled to 44.1 kHz and stretched to
-//! a whole number of 4096-frame buffers (tracks under 30 s are repeated first, so the stretch stays
-//! below 0.32 %, about 5 cents), then handed to the mixer as a WAV. That shape was needed by
-//! macroquad's mixer (quad-snd), which left a short silence where a loop of another length
-//! wrapped (see `rain_samples`); kira loops any length, and the prepared loops play the same.
-//! Long sound files are prepared in a background thread when the project loads; any other sound
-//! is prepared the first time it is played as music.
+//! **When sounds are decoded.** Loading the project reads only each file's headers (its format and
+//! length: a broken file is said then); a sound goes to the mixer the first time it plays. Short
+//! WAV files are decoded whole then (well under a millisecond each); Ogg Vorbis files and long
+//! WAV files (music, ambience) are streamed: only their bytes are held and kira decodes them a
+//! little ahead of what is heard, a loop repeating to the frame as a decoded one does. A streamed
+//! sound that no longer plays and isn't the music or an ambience loop is let go again.
+//!
+//! **Gapless music.** Music loops are prepared here (`loop_ready`): resampled to 44.1 kHz and
+//! stretched to a whole number of 4096-frame buffers (tracks under 30 s are repeated first, so the
+//! stretch stays below 0.32 %, about 5 cents), then handed to the mixer as a WAV. That shape was
+//! needed by macroquad's mixer (quad-snd), which left a short silence where a loop of another
+//! length wrapped (see `rain_samples`); kira loops any length, and the prepared loops play the
+//! same. Long sound files are prepared in a background thread when the project loads; any other
+//! sound is prepared the first time it is played as music.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
@@ -17,7 +25,7 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
-use gfx::audio::{load_sound_from_bytes, play_sound, set_loop_region, set_sound_volume, stop_sound, PlaySoundParams, Sound};
+use gfx::audio::{load_sound_from_bytes, play_sound, set_loop_region, set_sound_volume, stop_sound, stream_sound_from_bytes, PlaySoundParams, Sound};
 
 use crate::project::Project;
 
@@ -30,19 +38,39 @@ fn poll_now<F: Future>(f: F) -> Option<F::Output> {
     }
 }
 
-/// One sound file decoded to be listened to (an editor's preview of a sound, without loading
-/// every sound of the project): the sound and its length in seconds (0 when the file doesn't
-/// say). The error says what is wrong with the file.
+/// WAV files longer than this are streamed, not decoded whole (about three seconds of 16-bit
+/// stereo; decoding one this long takes about half a millisecond).
+const STREAM_WAV_BYTES: usize = 256 * 1024;
+
+/// Whether a sound file's bytes are streamed rather than decoded whole: every Ogg Vorbis file
+/// (decoding one takes 2 ms for a fanfare to 55 ms for a long track, opening its stream well
+/// under one) and long WAV files.
+fn streamed(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"OggS") || bytes.len() > STREAM_WAV_BYTES
+}
+
+/// A sound file's bytes handed to the mixer: streamed or decoded whole ([`streamed`]). The
+/// error says what is wrong with the file.
+fn to_mixer(bytes: Vec<u8>) -> Result<Sound, String> {
+    check_format(&bytes)?;
+    // (The decoders panic on some malformed files; don't take the game down.)
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if streamed(&bytes) {
+            stream_sound_from_bytes(bytes).map_err(|e| e.to_string())
+        } else {
+            poll_now(load_sound_from_bytes(&bytes)).ok_or("loading did not complete".to_string())?.map_err(|e| e.to_string())
+        }
+    }))
+    .map_err(|_| "could not be decoded".to_string())?
+}
+
+/// One sound file made ready to be listened to (an editor's preview of a sound, without loading
+/// every sound of the project): the sound (streamed when it is long) and its length in seconds
+/// (0 when the file doesn't say). The error says what is wrong with the file.
 pub fn load_one(path: &std::path::Path) -> Result<(Sound, f32), String> {
     let bytes = crate::sys::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    check_format(&bytes)?;
-    // (The decoder panics on some malformed files.)
-    let sound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| poll_now(load_sound_from_bytes(&bytes))))
-        .map_err(|_| "could not be decoded".to_string())?
-        .ok_or("loading did not complete".to_string())?
-        .map_err(|e| e.to_string())?;
     let seconds = header_frames(&bytes).map_or(0.0, |(rate, _, frames)| if rate == 0 { 0.0 } else { frames as f32 / rate as f32 });
-    Ok((sound, seconds))
+    Ok((to_mixer(bytes)?, seconds))
 }
 
 /// Checks that the bytes are a format the mixer decodes (WAV or Ogg Vorbis); the error names
@@ -83,19 +111,39 @@ type Prepared = Arc<Mutex<HashMap<String, Result<Vec<u8>, String>>>>;
 enum Loop {
     /// Its length is whole mixer buffers already: it loops cleanly as it is.
     Whole,
-    /// Its gapless version (resampled, stretched).
+    /// Its gapless version (resampled, stretched; streamed from its WAV bytes).
     Stretched(Sound),
     /// No gapless loop could be made: plays as it is.
     Plain,
 }
 
+/// A sound file of the project, its headers checked when the project loaded.
+struct SoundFile {
+    path: PathBuf,
+    /// Its own volume (0..1).
+    volume: f32,
+    /// Streamed rather than decoded whole ([`streamed`]): let go again when no longer heard.
+    streamed: bool,
+}
+
+/// A sound as the mixer has it, made the first time it plays.
+enum Made {
+    Ready(Sound),
+    /// It couldn't be made (said once, in `errors`): it stays silent.
+    Broken,
+}
+
 /// Seconds a music track takes to fade out or in ([`Audio::fade_music_to`]).
 pub const MUSIC_FADE: f32 = 0.8;
 
+/// Seconds between two looks for streamed sounds no longer heard ([`Audio::let_go`]).
+const LET_GO_EVERY: f32 = 1.0;
+
 pub struct Audio {
-    sounds: HashMap<String, (Sound, f32)>,
-    /// Sound files by id (music is decoded again for its gapless loop).
-    files: HashMap<String, PathBuf>,
+    /// The project's sound files by id (only those whose headers could be read).
+    files: HashMap<String, SoundFile>,
+    /// The sounds handed to the mixer so far, by id.
+    made: RefCell<HashMap<String, Made>>,
     /// Gapless loops of sounds played as music, made on first use.
     loops: HashMap<String, Loop>,
     prepared: Prepared,
@@ -107,7 +155,9 @@ pub struct Audio {
     preview: Option<String>,
     /// The part each sound's loops repeat ([`crate::defs::SoundDef::loop_region`]), by id.
     regions: HashMap<String, (f64, Option<f64>)>,
-    pub errors: Vec<String>,
+    /// What is wrong with sound files: said when the project loads (a file whose headers can't be
+    /// read) or the first time one plays (one that can't be decoded), each once.
+    errors: RefCell<Vec<String>>,
     pub enabled: bool,
     /// Player options (0..1): effects and music volume, master already applied.
     effects: f32,
@@ -121,9 +171,9 @@ pub struct Audio {
     /// Player option (0..1): environmental sounds (rain), master applied.
     ambience: f32,
     /// The last sound effects started (also while muted): `status()` for automated tests.
-    recent: std::cell::RefCell<std::collections::VecDeque<String>>,
+    recent: RefCell<std::collections::VecDeque<String>>,
     /// Sound effects started since the game last asked ([`Audio::take_heard`]: its captions).
-    heard: std::cell::RefCell<Vec<String>>,
+    heard: RefCell<Vec<String>>,
     /// Pitched / panned versions of sounds (`play_with`), by `id@pitch/pan`; `None`: couldn't
     /// be made, the sound plays as it is.
     variants: HashMap<String, Option<Sound>>,
@@ -135,32 +185,36 @@ pub struct Audio {
     effect: Option<(String, f32)>,
     /// How loud the music is under music effects (0..1).
     duck: f32,
-    /// Lengths of sounds in seconds (music effects), read once.
+    /// Lengths of sounds in seconds (music effects), read with the headers.
     lengths: HashMap<String, f32>,
+    /// Seconds since streamed sounds no longer heard were last let go.
+    since_let_go: f32,
 }
 
 impl Audio {
-    /// What the sounds hold, for `RUSTPG_PERF`'s memory lines: `sounds=N sounds_mb=N
-    /// music_prepared_mb=N` (the sounds the mixer has decoded: every sound, the gapless loops, the
-    /// pitched and panned variants, the rain; and the gapless loops prepared beside the game as
-    /// WAV bytes, waiting to be handed to the mixer).
+    /// What the sounds hold, for `RUSTPG_PERF`'s memory lines: `sounds=N sounds_mb=N streamed=N
+    /// streamed_mb=N music_prepared_mb=N` (the sounds the mixer has: those played so far, the
+    /// gapless loops, the pitched and panned variants, the rain; the samples of those decoded
+    /// whole; how many of them are streamed and their files' bytes; and the gapless loops
+    /// prepared beside the game as WAV bytes, waiting to be handed to the mixer).
     pub fn held(&self) -> String {
-        let (sounds, decoded) = gfx::audio::sounds_held();
+        let h = gfx::audio::sounds_held();
         let prepared: usize = self.prepared.lock().map_or(0, |p| p.values().map(|r| r.as_ref().map_or(0, Vec::len)).sum());
-        format!("sounds={sounds} sounds_mb={:.1} music_prepared_mb={:.1}", crate::perf::mb(decoded), crate::perf::mb(prepared))
+        let mb = crate::perf::mb;
+        format!("sounds={} sounds_mb={:.1} streamed={} streamed_mb={:.1} music_prepared_mb={:.1}", h.decoded + h.streamed, mb(h.decoded_bytes), h.streamed, mb(h.streamed_bytes), mb(prepared))
     }
 
     /// No sounds and muted: for an editor without a window (its UI tests).
     pub fn silent() -> Audio {
         Audio {
-            sounds: HashMap::new(),
             files: HashMap::new(),
+            made: RefCell::default(),
             loops: HashMap::new(),
             prepared: Prepared::default(),
             music: None,
             preview: None,
             regions: HashMap::new(),
-            errors: Vec::new(),
+            errors: RefCell::default(),
             enabled: false,
             effects: 1.0,
             music_vol: 1.0,
@@ -178,85 +232,122 @@ impl Audio {
             effect: None,
             duck: 1.0,
             lengths: HashMap::new(),
+            since_let_go: 0.0,
         }
     }
 
-    /// Loads all sounds of the project (without a sound device they load and stay silent).
+    /// Reads the headers of all sounds of the project: nothing is decoded yet, each sound goes to
+    /// the mixer the first time it plays (without a sound device they stay silent; muted
+    /// (`RUSTPG_MUTE`), nothing goes to the mixer at all).
     pub fn load(project: &Project) -> Audio {
-        let mut sounds = HashMap::new();
-        let mut errors = Vec::new();
-        let decode = |def: &crate::defs::SoundDef| -> Result<Sound, String> {
-            crate::sys::read(&project.path(&def.file)).map_err(|e| e.to_string()).and_then(|bytes| {
-                check_format(&bytes)?;
-                // The decoder panics on some malformed files; don't take the game down.
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| poll_now(load_sound_from_bytes(&bytes))))
-                    .map_err(|_| "could not decode".to_string())?
-                    .ok_or("loading did not complete".to_string())?
-                    .map_err(|e| e.to_string())
-            })
-        };
-        // Decoded side by side, as many at once as there are cores (the game starts them beside its
-        // pictures and models, `Game::new`).
+        let mut a = Audio::silent();
+        a.enabled = std::env::var_os("RUSTPG_MUTE").is_none();
+        // (Read side by side: the game starts this beside its pictures and models, `Game::new`.)
         let todo: Vec<usize> = (0..project.db.sounds.len()).collect();
-        let decoded = crate::render::loading::run_side_by_side(&todo, crate::render::loading::threads_now(), &|&i| decode(&project.db.sounds[i]));
-        for (def, res) in project.db.sounds.iter().zip(decoded) {
+        let read = |&i: &usize| -> Result<(f32, bool, bool), String> {
+            let bytes = crate::sys::read(&project.path(&project.db.sounds[i].file)).map_err(|e| e.to_string())?;
+            check_format(&bytes)?;
+            let (rate, _, frames) = header_frames(&bytes).ok_or("its headers can't be read")?;
+            let seconds = if rate == 0 { 0.0 } else { frames as f32 / rate as f32 };
+            Ok((seconds, streamed(&bytes), likely_music(&bytes)))
+        };
+        let checked = crate::render::loading::run_side_by_side(&todo, crate::render::loading::threads_now(), &read);
+        let mut long = Vec::new();
+        for (def, res) in project.db.sounds.iter().zip(checked) {
             let path = project.path(&def.file);
             match res {
-                Ok(s) => {
-                    // (The part its loops repeat: the stretched gapless loop takes it too.)
-                    let (from, to) = def.loop_region();
-                    set_loop_region(&s, from, to);
-                    sounds.insert(def.id.clone(), (s, def.volume.clamp(0.0, 1.0)));
+                Ok((seconds, streamed, music)) => {
+                    if music {
+                        long.push((def.id.clone(), path.clone()));
+                    }
+                    a.lengths.insert(def.id.clone(), seconds);
+                    a.files.insert(def.id.clone(), SoundFile { path, volume: def.volume.clamp(0.0, 1.0), streamed });
                 }
-                Err(e) => errors.push(format!("{}: {e}", path.display())),
+                Err(e) => a.errors.get_mut().push(format!("{}: {e}", path.display())),
             }
         }
-        for e in &errors {
+        for e in a.errors.get_mut().iter() {
             eprintln!("[audio] {e}");
         }
-        let files: HashMap<String, PathBuf> = project.db.sounds.iter().filter(|d| sounds.contains_key(&d.id)).map(|d| (d.id.clone(), project.path(&d.file))).collect();
-        let enabled = std::env::var_os("RUSTPG_MUTE").is_none();
-        let prepared = Prepared::default();
-        if enabled {
+        a.regions = project.db.sounds.iter().map(|d| (d.id.clone(), d.loop_region())).collect();
+        if a.enabled && !long.is_empty() {
             // Long files are likely music: make their loops in the background.
-            let long: Vec<(String, PathBuf)> = files.iter().filter(|(_, p)| likely_music(p)).map(|(id, p)| (id.clone(), p.clone())).collect();
-            if !long.is_empty() {
-                let out = prepared.clone();
-                std::thread::spawn(move || {
-                    for (id, path) in long {
-                        let res = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| loop_ready(&b));
-                        out.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id, res);
-                    }
-                });
+            let out = a.prepared.clone();
+            std::thread::spawn(move || {
+                for (id, path) in long {
+                    let res = crate::sys::read(&path).map_err(|e| e.to_string()).and_then(|b| loop_ready(&b));
+                    out.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id, res);
+                }
+            });
+        }
+        a
+    }
+
+    /// What is wrong with the project's sound files, as far as known: those whose headers
+    /// couldn't be read, and those that couldn't be decoded when they first played.
+    pub fn errors(&self) -> Vec<String> {
+        self.errors.borrow().clone()
+    }
+
+    /// The sound of `id` as the mixer has it and its volume, handed to the mixer now if it wasn't
+    /// yet (a short WAV decoded, anything else streamed). `None`: no such sound, or it can't be
+    /// decoded (said the first time).
+    fn sound(&self, id: &str) -> Option<(Sound, f32)> {
+        let f = self.files.get(id)?;
+        if let Some(m) = self.made.borrow().get(id) {
+            return match m {
+                Made::Ready(s) => Some((s.clone(), f.volume)),
+                Made::Broken => None,
+            };
+        }
+        let t0 = crate::sys::now_secs();
+        let made = crate::sys::read(&f.path).map_err(|e| e.to_string()).and_then(to_mixer);
+        // (How long the first play of a sound waits for it: the frame it starts in.)
+        crate::perf::say(&format!("sound_made id={id} streamed={} ms={:.2}", f.streamed as u8, (crate::sys::now_secs() - t0) * 1000.0));
+        match made {
+            Ok(s) => {
+                // (The part its loops repeat: the stretched gapless loop takes it too.)
+                if let Some((from, to)) = self.regions.get(id) {
+                    set_loop_region(&s, *from, *to);
+                }
+                self.made.borrow_mut().insert(id.to_string(), Made::Ready(s.clone()));
+                Some((s, f.volume))
+            }
+            Err(e) => {
+                let line = format!("{}: {e}", f.path.display());
+                eprintln!("[audio] {line}");
+                self.errors.borrow_mut().push(line);
+                self.made.borrow_mut().insert(id.to_string(), Made::Broken);
+                None
             }
         }
-        Audio {
-            sounds,
-            files,
-            loops: HashMap::new(),
-            prepared,
-            music: None,
-            preview: None,
-            regions: project.db.sounds.iter().map(|d| (d.id.clone(), d.loop_region())).collect(),
-            errors,
-            enabled,
-            effects: 1.0,
-            music_vol: 1.0,
-            music_gain: 1.0,
-            music_next: None,
-            ambient: HashMap::new(),
-            rain: None,
-            rain_vol: 0.0,
-            ambience: 1.0,
-            recent: Default::default(),
-            heard: Default::default(),
-            variants: HashMap::new(),
-            music_out: None,
-            fade_secs: 0.0,
-            effect: None,
-            duck: 1.0,
-            lengths: HashMap::new(),
+    }
+
+    /// The sound of `id` if the mixer already has it (stopping or changing the loudness of one
+    /// that never played makes nothing).
+    fn made_sound(&self, id: &str) -> Option<(Sound, f32)> {
+        let f = self.files.get(id)?;
+        match self.made.borrow().get(id)? {
+            Made::Ready(s) => Some((s.clone(), f.volume)),
+            Made::Broken => None,
         }
+    }
+
+    /// Lets the streamed sounds go that are no longer heard and aren't the music, an ambience
+    /// loop, the music effect or the preview (they come back, read again, when they next play).
+    /// Sounds decoded whole stay: they are short.
+    fn let_go(&mut self) {
+        let mut keep: Vec<&str> = self.ambient.keys().map(String::as_str).collect();
+        keep.extend(self.music.as_deref());
+        keep.extend(self.music_next.as_deref());
+        keep.extend(self.music_out.as_ref().map(|(id, _)| id.as_str()));
+        keep.extend(self.effect.as_ref().map(|(id, _)| id.as_str()));
+        keep.extend(self.preview.as_deref());
+        let files = &self.files;
+        self.made.get_mut().retain(|id, m| match m {
+            Made::Ready(s) => !files.get(id).is_some_and(|f| f.streamed) || keep.contains(&id.as_str()) || gfx::audio::is_playing(s),
+            Made::Broken => true,
+        });
     }
 
     /// The gapless loop of a sound, made (or taken from the background thread) on first use.
@@ -265,11 +356,11 @@ impl Audio {
             let ready = self.prepared.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(id);
             let wav = match ready {
                 Some(r) => r,
-                None => self.files.get(id).ok_or_else(|| "no file".to_string()).and_then(|p| crate::sys::read(p).map_err(|e| e.to_string())).and_then(|b| loop_ready(&b)),
+                None => self.files.get(id).ok_or_else(|| "no file".to_string()).and_then(|f| crate::sys::read(&f.path).map_err(|e| e.to_string())).and_then(|b| loop_ready(&b)),
             };
             let made = match wav {
                 Ok(w) if w.is_empty() => Loop::Whole,
-                Ok(w) => poll_now(load_sound_from_bytes(&w)).and_then(|r| r.ok()).map_or(Loop::Plain, |stretched| {
+                Ok(w) => stream_sound_from_bytes(w).map_or(Loop::Plain, |stretched| {
                     // (Stretched by less than a third of a percent: the same seconds.)
                     if let Some((from, to)) = self.regions.get(id) {
                         set_loop_region(&stretched, *from, *to);
@@ -286,15 +377,9 @@ impl Audio {
         &self.loops[id]
     }
 
-    /// The sound playing as music: its gapless loop if one was made.
-    fn music_sound(&self) -> Option<(&Sound, f32)> {
-        let id = self.music.as_ref()?;
-        let (orig, vol) = self.sounds.get(id)?;
-        let s = match self.loops.get(id) {
-            Some(Loop::Stretched(s)) => s,
-            _ => orig,
-        };
-        Some((s, *vol))
+    /// The sound playing as music if the mixer has it: its gapless loop if one was made.
+    fn music_sound(&self) -> Option<(Sound, f32)> {
+        self.loop_sound(self.music.as_ref()?)
     }
 
     /// `status()`: how the music loops: `whole` (its length already is whole mixer buffers),
@@ -309,7 +394,7 @@ impl Audio {
     }
 
     pub fn has(&self, id: &str) -> bool {
-        self.sounds.contains_key(id)
+        self.files.contains_key(id)
     }
 
     /// Plays a sound effect once (unknown or empty ids are ignored).
@@ -318,8 +403,8 @@ impl Audio {
         if !self.enabled {
             return;
         }
-        if let Some((s, vol)) = self.sounds.get(id) {
-            play_sound(s, PlaySoundParams { looped: false, volume: *vol * self.effects });
+        if let Some((s, vol)) = self.sound(id) {
+            play_sound(&s, PlaySoundParams { looped: false, volume: vol * self.effects });
         }
     }
 
@@ -354,7 +439,7 @@ impl Audio {
     /// Plays a sound once as a preview (the editor): the previous preview stops first.
     pub fn play_preview(&mut self, id: &str) {
         self.stop_preview();
-        if self.sounds.contains_key(id) {
+        if self.has(id) {
             self.play(id);
             self.preview = Some(id.to_string());
         }
@@ -369,8 +454,8 @@ impl Audio {
 
     /// Stops every playback of a sound, as preview, effect or music.
     pub fn stop(&mut self, id: &str) {
-        if let Some((s, _)) = self.sounds.get(id) {
-            stop_sound(s);
+        if let Some((s, _)) = self.made_sound(id) {
+            stop_sound(&s);
         }
         if self.music.as_deref() == Some(id) {
             self.stop_music();
@@ -390,7 +475,7 @@ impl Audio {
         self.effects = effects.clamp(0.0, 1.0);
         self.music_vol = music.clamp(0.0, 1.0);
         if let Some((s, vol)) = self.music_sound() {
-            set_sound_volume(s, vol * self.music_vol * self.music_gain * self.duck);
+            set_sound_volume(&s, vol * self.music_vol * self.music_gain * self.duck);
         }
     }
 
@@ -410,14 +495,15 @@ impl Audio {
         if !self.enabled {
             return;
         }
-        let Some(&(_, vol)) = self.sounds.get(id) else { return };
+        let Some(f) = self.files.get(id) else { return };
+        let vol = f.volume;
         let key = format!("{id}@{pitch}/{pan}");
         if !self.variants.contains_key(&key) {
             // (Kept small: a script that picks random pitches mustn't fill the memory.)
             if self.variants.len() >= 64 {
                 self.variants.clear();
             }
-            let made = self.files.get(id).and_then(|p| crate::sys::read(p).ok()).and_then(|b| decode(&b).ok()).and_then(|pcm| {
+            let made = crate::sys::read(&f.path).ok().and_then(|b| decode(&b).ok()).and_then(|pcm| {
                 let wav = wav_bytes_channels(&pitch_pan(&pcm, pitch, pan), MIX_RATE, 2);
                 poll_now(load_sound_from_bytes(&wav)).and_then(|r| r.ok())
             });
@@ -427,19 +513,20 @@ impl Audio {
         match self.variants.get(&key) {
             Some(Some(s)) => play_sound(s, PlaySoundParams { looped: false, volume: v.min(1.0) }),
             _ => {
-                if let Some((s, _)) = self.sounds.get(id) {
-                    play_sound(s, PlaySoundParams { looped: false, volume: v.min(1.0) });
+                if let Some((s, _)) = self.sound(id) {
+                    play_sound(&s, PlaySoundParams { looped: false, volume: v.min(1.0) });
                 }
             }
         }
     }
 
-    /// A sound's length in seconds (0 when unknown), read from its file once.
+    /// A sound's length in seconds (0 when unknown), read with the headers when the project
+    /// loaded (or from its file once).
     pub fn length(&mut self, id: &str) -> f32 {
         if let Some(l) = self.lengths.get(id) {
             return *l;
         }
-        let l = self.files.get(id).and_then(|p| crate::sys::read(p).ok()).and_then(|b| header_frames(&b)).map_or(0.0, |(rate, _, frames)| if rate == 0 { 0.0 } else { frames as f32 / rate as f32 });
+        let l = self.files.get(id).and_then(|f| crate::sys::read(&f.path).ok()).and_then(|b| header_frames(&b)).map_or(0.0, |(rate, _, frames)| if rate == 0 { 0.0 } else { frames as f32 / rate as f32 });
         self.lengths.insert(id.to_string(), l);
         l
     }
@@ -453,19 +540,19 @@ impl Audio {
                 return *left;
             }
         }
-        let len = if self.files.contains_key(id) { self.length(id) } else { 0.0 };
+        let len = if self.has(id) { self.length(id) } else { 0.0 };
         self.note(id);
         if let Some((old, _)) = self.effect.take() {
-            if let Some((s, _)) = self.sounds.get(&old) {
-                stop_sound(s);
+            if let Some((s, _)) = self.made_sound(&old) {
+                stop_sound(&s);
             }
         }
         if self.enabled {
-            if let Some((s, vol)) = self.sounds.get(id) {
-                play_sound(s, PlaySoundParams { looped: false, volume: vol * self.music_vol });
+            if let Some((s, vol)) = self.sound(id) {
+                play_sound(&s, PlaySoundParams { looped: false, volume: vol * self.music_vol });
             }
         }
-        if self.sounds.contains_key(id) || !self.enabled {
+        if self.has(id) || !self.enabled {
             self.effect = Some((id.to_string(), len));
         }
         len
@@ -492,7 +579,7 @@ impl Audio {
         // A track still fading out from an earlier crossfade stops now.
         if let Some((out, _)) = self.music_out.take() {
             if let Some((s, _)) = self.loop_sound(&out) {
-                stop_sound(s);
+                stop_sound(&s);
             }
         }
         self.music_next = None;
@@ -504,12 +591,21 @@ impl Audio {
             return;
         }
         self.music = Some(id.to_string());
-        let play = self.enabled && self.sounds.contains_key(id);
-        if play {
-            self.gapless(id);
+        if self.enabled && self.has(id) {
+            self.start_loop(id, 0.0);
         }
-        if let Some((s, _)) = self.music_sound().filter(|_| play) {
-            play_sound(s, PlaySoundParams { looped: true, volume: 0.0 });
+    }
+
+    /// Starts the looping sound of `id` (music, ambience: its gapless loop, made first) at
+    /// `volume`, handing it to the mixer if it wasn't yet.
+    fn start_loop(&mut self, id: &str, volume: f32) {
+        self.gapless(id);
+        let s = match self.loops.get(id) {
+            Some(Loop::Stretched(s)) => Some(s.clone()),
+            _ => self.sound(id).map(|(s, _)| s),
+        };
+        if let Some(s) = s {
+            play_sound(&s, PlaySoundParams { looped: true, volume });
         }
     }
 
@@ -520,7 +616,7 @@ impl Audio {
         if self.music.as_deref() == Some(id) {
             self.music_gain = 1.0;
             if let Some((s, vol)) = self.music_sound() {
-                set_sound_volume(s, vol * self.music_vol);
+                set_sound_volume(&s, vol * self.music_vol);
             }
             return;
         }
@@ -531,11 +627,8 @@ impl Audio {
         }
         // (Muted, the track is still noted, for `status`; nothing plays.)
         self.music = Some(id.to_string());
-        let Some(&(_, vol)) = self.sounds.get(id).filter(|_| self.enabled) else { return };
-        self.gapless(id);
-        if let Some((s, _)) = self.music_sound() {
-            play_sound(s, PlaySoundParams { looped: true, volume: vol * self.music_vol });
-        }
+        let Some(vol) = self.files.get(id).filter(|_| self.enabled).map(|f| f.volume) else { return };
+        self.start_loop(id, vol * self.music_vol);
     }
 
     /// Fades the music over to `id` (`""` = silence): the current track fades out over
@@ -550,8 +643,14 @@ impl Audio {
         }
     }
 
-    /// Moves a music fade on by `dt` seconds (once a frame).
+    /// Moves a music fade on by `dt` seconds (once a frame); now and then lets the streamed
+    /// sounds go that are no longer heard.
     pub fn tick_music(&mut self, dt: f32) {
+        self.since_let_go += dt;
+        if self.since_let_go >= LET_GO_EVERY {
+            self.since_let_go = 0.0;
+            self.let_go();
+        }
         // A music effect ducks the music quickly and lets it come back over a second.
         let duck_before = self.duck;
         if let Some((_, left)) = &mut self.effect {
@@ -570,11 +669,11 @@ impl Audio {
             let (out, g) = (out.clone(), *gain);
             if g <= 0.0 {
                 if let Some((s, _)) = self.loop_sound(&out).filter(|_| self.enabled) {
-                    stop_sound(s);
+                    stop_sound(&s);
                 }
                 self.music_out = None;
             } else if let Some((s, vol)) = self.loop_sound(&out).filter(|_| self.enabled) {
-                set_sound_volume(s, vol * self.music_vol * g * self.duck);
+                set_sound_volume(&s, vol * self.music_vol * g * self.duck);
             }
         }
         let step = dt / if self.fade_secs > 0.0 { self.fade_secs } else { MUSIC_FADE };
@@ -588,14 +687,11 @@ impl Audio {
                 self.stop_music();
                 self.music_gain = 0.0;
                 if !next.is_empty() {
-                    let play = self.enabled && self.sounds.contains_key(&next);
-                    if play {
-                        self.gapless(&next);
-                    }
-                    self.music = Some(next);
+                    let play = self.enabled && self.has(&next);
+                    self.music = Some(next.clone());
                     // (Silent at first: it fades in.)
-                    if let Some((s, _)) = self.music_sound().filter(|_| play) {
-                        play_sound(s, PlaySoundParams { looped: true, volume: 0.0 });
+                    if play {
+                        self.start_loop(&next, 0.0);
                     }
                 }
             }
@@ -605,7 +701,7 @@ impl Audio {
             return;
         }
         if let Some((s, vol)) = self.music_sound().filter(|_| self.enabled) {
-            set_sound_volume(s, vol * self.music_vol * self.music_gain.max(0.0) * self.duck);
+            set_sound_volume(&s, vol * self.music_vol * self.music_gain.max(0.0) * self.duck);
         }
     }
 
@@ -621,11 +717,11 @@ impl Audio {
 
     pub fn stop_music(&mut self) {
         if let Some((s, _)) = self.music_sound() {
-            stop_sound(s);
+            stop_sound(&s);
         }
         if let Some((out, _)) = self.music_out.take() {
             if let Some((s, _)) = self.loop_sound(&out) {
-                stop_sound(s);
+                stop_sound(&s);
             }
         }
         self.music = None;
@@ -645,19 +741,17 @@ impl Audio {
         if !self.enabled {
             return;
         }
-        if let Some((s, vol)) = self.sounds.get(id) {
-            play_sound(s, PlaySoundParams { looped: false, volume: *vol * self.effects * gain.min(1.0) });
+        if let Some((s, vol)) = self.sound(id) {
+            play_sound(&s, PlaySoundParams { looped: false, volume: vol * self.effects * gain.min(1.0) });
         }
     }
 
-    /// The looping sound of `id` (its gapless loop if one was made).
-    fn loop_sound(&self, id: &str) -> Option<(&Sound, f32)> {
-        let (orig, vol) = self.sounds.get(id)?;
-        let s = match self.loops.get(id) {
-            Some(Loop::Stretched(s)) => s,
-            _ => orig,
-        };
-        Some((s, *vol))
+    /// The looping sound of `id` if the mixer has it (its gapless loop if one was made).
+    fn loop_sound(&self, id: &str) -> Option<(Sound, f32)> {
+        match self.loops.get(id) {
+            Some(Loop::Stretched(s)) => Some((s.clone(), self.files.get(id)?.volume)),
+            _ => self.made_sound(id),
+        }
     }
 
     /// Moves the ambience loops towards `wanted` (sound id -> loudness 0..1) over `dt` seconds:
@@ -670,9 +764,7 @@ impl Audio {
         // (Muted, the loudness still follows the zones, for `status`; nothing plays.)
         let play = self.enabled;
         for id in ids {
-            if !self.sounds.contains_key(&id) {
-                continue;
-            }
+            let Some(vol) = self.files.get(&id).map(|f| f.volume) else { continue };
             let goal = wanted.get(&id).copied().unwrap_or(0.0).clamp(0.0, 1.0);
             let now = self.ambient.get(&id).copied();
             let next = match now {
@@ -681,20 +773,17 @@ impl Audio {
                 None => continue,
             };
             if now.is_none() && play {
-                self.gapless(&id);
-                if let Some((s, vol)) = self.loop_sound(&id) {
-                    play_sound(s, PlaySoundParams { looped: true, volume: next * vol * self.ambience });
-                }
+                self.start_loop(&id, next * vol * self.ambience);
             }
             if next <= 0.0 && goal <= 0.0 {
                 if let Some((s, _)) = self.loop_sound(&id).filter(|_| play) {
-                    stop_sound(s);
+                    stop_sound(&s);
                 }
                 self.ambient.remove(&id);
                 continue;
             }
             if let Some((s, vol)) = self.loop_sound(&id).filter(|_| play) {
-                set_sound_volume(s, next * vol * self.ambience);
+                set_sound_volume(&s, next * vol * self.ambience);
             }
             self.ambient.insert(id, next);
         }
@@ -713,7 +802,7 @@ impl Audio {
         self.ambience = v.clamp(0.0, 1.0);
         for (id, l) in &self.ambient {
             if let Some((s, vol)) = self.loop_sound(id) {
-                set_sound_volume(s, l * vol * self.ambience);
+                set_sound_volume(&s, l * vol * self.ambience);
             }
         }
         if let (Some(s), true) = (&self.rain, self.rain_vol > 0.0) {
@@ -869,14 +958,14 @@ impl Pcm {
     }
 }
 
-/// Whether a sound file is long enough to be music (prepared in the background at load):
-/// Ogg Vorbis over 64 KiB (several seconds), WAV over 1 MiB (about six seconds of stereo).
-fn likely_music(path: &std::path::Path) -> bool {
-    let len = std::fs::metadata(path).map_or(0, |m| m.len());
-    match path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() {
-        Some("ogg") => len > 64 * 1024,
-        Some("wav") => len > 1024 * 1024,
-        _ => false,
+/// Whether a sound file is long enough to be music (its loop prepared in the background at
+/// load): Ogg Vorbis over 64 KiB (several seconds), WAV over 1 MiB (about six seconds of stereo).
+/// (Told by the bytes, not the file's name and size: an exported game's files are in its pack.)
+fn likely_music(bytes: &[u8]) -> bool {
+    if bytes.starts_with(b"OggS") {
+        bytes.len() > 64 * 1024
+    } else {
+        bytes.len() > 1024 * 1024
     }
 }
 
@@ -892,7 +981,21 @@ pub fn decode(bytes: &[u8]) -> Result<Pcm, String> {
         }
         return Ok(Pcm { rate, channels, samples });
     }
-    // WAV: walk the chunks for "fmt " and "data".
+    let (format, channels, rate, bits, data) = wav_parts(bytes)?;
+    let samples: Vec<f32> = match (format, bits) {
+        (1, 8) => data.iter().map(|&b| (b as f32 - 128.0) / 128.0).collect(),
+        (1, 16) => data.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c) as f32 / 32768.0).collect(),
+        (1, 24) => data.as_chunks::<3>().0.iter().map(|c| (i32::from_le_bytes([0, c[0], c[1], c[2]]) >> 8) as f32 / 8_388_608.0).collect(),
+        (1, 32) => data.as_chunks::<4>().0.iter().map(|c| i32::from_le_bytes(*c) as f32 / 2_147_483_648.0).collect(),
+        (3, 32) => data.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect(),
+        _ => return Err(format!("WAV format {format} with {bits} bits isn't supported")),
+    };
+    Ok(Pcm { rate, channels, samples })
+}
+
+/// A WAV file's format (1 = PCM, 3 = float), channels, rate, bits per sample and its samples'
+/// bytes: the chunks walked for "fmt " and "data", nothing decoded.
+fn wav_parts(bytes: &[u8]) -> Result<(u16, u16, u32, u16, &[u8]), String> {
     let (mut fmt, mut data) = (None, None);
     let mut at = 12;
     while at + 8 <= bytes.len() {
@@ -918,25 +1021,16 @@ pub fn decode(bytes: &[u8]) -> Result<Pcm, String> {
     if format == 0xFFFE && fmt.len() >= 26 {
         format = u16_at(24); // WAVE_FORMAT_EXTENSIBLE: the sub-format's first two bytes
     }
-    let (channels, rate, bits) = (u16_at(2).max(1), u32::from_le_bytes(fmt[4..8].try_into().unwrap()), u16_at(14));
-    let samples: Vec<f32> = match (format, bits) {
-        (1, 8) => data.iter().map(|&b| (b as f32 - 128.0) / 128.0).collect(),
-        (1, 16) => data.as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c) as f32 / 32768.0).collect(),
-        (1, 24) => data.as_chunks::<3>().0.iter().map(|c| (i32::from_le_bytes([0, c[0], c[1], c[2]]) >> 8) as f32 / 8_388_608.0).collect(),
-        (1, 32) => data.as_chunks::<4>().0.iter().map(|c| i32::from_le_bytes(*c) as f32 / 2_147_483_648.0).collect(),
-        (3, 32) => data.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c)).collect(),
-        _ => return Err(format!("WAV format {format} with {bits} bits isn't supported")),
-    };
-    Ok(Pcm { rate, channels, samples })
+    Ok((format, u16_at(2).max(1), u32::from_le_bytes(fmt[4..8].try_into().unwrap()), u16_at(14), data))
 }
 
 /// Rate, channels and length in frames read from the headers without decoding: a WAV's data
 /// size, an Ogg Vorbis stream's last granule position.
 fn header_frames(bytes: &[u8]) -> Option<(u32, u16, u64)> {
-    if bytes.len() < 64 {
-        return None;
-    }
-    if &bytes[..4] == b"OggS" {
+    if bytes.starts_with(b"OggS") {
+        if bytes.len() < 64 {
+            return None;
+        }
         let id = bytes.windows(7).position(|w| w == b"\x01vorbis")?;
         let h = bytes.get(id + 7..id + 16)?;
         let (channels, rate) = (h[4] as u16, u32::from_le_bytes(h[5..9].try_into().ok()?));
@@ -945,8 +1039,10 @@ fn header_frames(bytes: &[u8]) -> Option<(u32, u16, u64)> {
         let granule = u64::from_le_bytes(bytes.get(last + 6..last + 14)?.try_into().ok()?);
         return Some((rate, channels, granule));
     }
-    let pcm = decode(bytes).ok()?;
-    Some((pcm.rate, pcm.channels, pcm.frames() as u64))
+    // A WAV: its data's length, in a format `decode` reads.
+    check_format(bytes).ok()?;
+    let (format, channels, rate, bits, data) = wav_parts(bytes).ok()?;
+    matches!((format, bits), (1, 8 | 16 | 24 | 32) | (3, 32)).then_some((rate, channels, (data.len() / (channels as usize * bits as usize / 8)) as u64))
 }
 
 /// Tracks shorter than this are repeated before stretching (a smaller pitch change).
@@ -999,6 +1095,83 @@ pub fn loop_ready(bytes: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A project in the temp folder with these sound files (id, the file's bytes): `sounds/ID.wav`.
+    fn project_with(name: &str, files: &[(&str, Vec<u8>)]) -> Project {
+        let root = std::env::temp_dir().join(format!("rustpg_audio_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("sounds")).unwrap();
+        let mut db = crate::defs::Database::default();
+        for (id, bytes) in files {
+            std::fs::write(root.join(format!("sounds/{id}.wav")), bytes).unwrap();
+            db.sounds.push(crate::defs::SoundDef { id: id.to_string(), file: format!("sounds/{id}.wav"), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 });
+        }
+        Project { root, config: crate::project::ProjectConfig::new("T"), db }
+    }
+
+    /// An Ogg file whose headers look right and whose audio is noise: found out only when it is
+    /// decoded.
+    fn damaged_ogg() -> Vec<u8> {
+        let mut b = b"OggS\0\x02".to_vec();
+        b.extend_from_slice(&[0u8; 22]);
+        b.extend_from_slice(b"\x01vorbis\0\0\0\0\x02\x44\xac\0\0");
+        b.extend((0..400u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8));
+        b
+    }
+
+    #[test]
+    fn sounds_are_made_when_first_played_not_when_loaded() {
+        // (Silent samples: the test may run where a sound device is.)
+        let click = wav_bytes(&vec![0.0; 2205], 22_050);
+        let song = wav_bytes(&vec![0.0; 300_000], 44_100);
+        let p = project_with("lazy", &[("click", click), ("song", song), ("broken", b"RIFF\0\0\0\0WAVEjunk".to_vec()), ("damaged", damaged_ogg())]);
+        let mut a = Audio::load(&p);
+        a.enabled = true;
+        // Only the headers were read: nothing decoded, the broken file said at once.
+        assert!(a.made.borrow().is_empty(), "nothing is handed to the mixer when the project loads");
+        assert!(a.has("click") && a.has("song") && a.has("damaged") && !a.has("broken"));
+        assert_eq!(a.errors().len(), 1, "{:?}", a.errors());
+        assert!((a.length("click") - 0.1).abs() < 1e-3, "the length comes from the headers");
+        assert!(!a.files["click"].streamed && a.files["song"].streamed, "a short WAV is decoded whole, a long one streamed");
+        // Asked for, a sound is made (and noted, as every effect).
+        a.play("click");
+        assert!(matches!(a.made.borrow().get("click"), Some(Made::Ready(_))));
+        assert_eq!(a.recent(), vec!["click".to_string()]);
+        assert!(gfx::audio::sounds_held().decoded >= 1);
+        // A file damaged past its headers: said the first time, silent after, no panic.
+        a.play("damaged");
+        a.play("damaged");
+        assert!(matches!(a.made.borrow().get("damaged"), Some(Made::Broken)));
+        assert_eq!(a.errors().len(), 2, "said once: {:?}", a.errors());
+        // A streamed sound stays while it is the music and is let go after.
+        assert!(a.sound("song").is_some());
+        assert!(gfx::audio::sounds_held().streamed >= 1);
+        a.music = Some("song".into());
+        a.let_go();
+        assert!(a.made.borrow().contains_key("song"), "the music is kept");
+        a.music = None;
+        a.let_go();
+        assert!(!a.made.borrow().contains_key("song"), "a streamed sound no longer heard is let go");
+        assert!(a.made.borrow().contains_key("click"), "short sounds decoded whole stay");
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
+
+    #[test]
+    fn muted_nothing_is_decoded() {
+        let p = project_with("muted", &[("click", wav_bytes(&vec![0.0; 2205], 22_050)), ("song", wav_bytes(&vec![0.0; 300_000], 44_100))]);
+        let mut a = Audio::load(&p);
+        a.enabled = false;
+        a.play("click");
+        a.play_at("click", 0.5);
+        a.play_with("click", 1.0, 1.5, 0.3);
+        a.play_music("song");
+        a.play_music_effect("click");
+        a.set_ambient(&HashMap::from([("song".to_string(), 1.0)]), 0.1);
+        a.tick_music(2.0);
+        assert!(a.made.borrow().is_empty() && a.loops.is_empty() && a.variants.is_empty(), "muted, nothing goes to the mixer");
+        assert_eq!((a.current_music(), a.recent().len()), (Some("song"), 4), "but what was asked for is followed");
+        let _ = std::fs::remove_dir_all(&p.root);
+    }
 
     #[test]
     fn pitch_and_pan_make_a_stereo_version() {
@@ -1162,6 +1335,7 @@ mod tests {
         assert!((p.samples[1] - 0.5).abs() < 1e-3);
         let st = wav_bytes_channels(&[0.25, -0.25, 0.5, -0.5], 48_000, 2);
         assert_eq!(decode(&st).unwrap().frames(), 2);
+        assert_eq!(header_frames(&st), Some((48_000, 2, 2)), "a WAV's length from its headers, nothing decoded");
         assert!(decode(b"RIFF\0\0\0\0WAVEnope").is_err());
         // The example's music (Ogg Vorbis) decodes and is already whole buffers long.
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project/sounds/music_village.ogg");

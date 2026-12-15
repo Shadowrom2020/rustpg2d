@@ -429,7 +429,7 @@ pub struct PlaceEntityParams {
     pub kind: String,
     /// Definition id.
     pub def: String,
-    /// Tile the entity stands on.
+    /// Tile the entity stands on. A prop that hangs on walls (a wall torch): a tile on or in front of a wall piece's or a house's south or east wall, which it goes onto, turned to its face (facing "right" picks the east face at a corner).
     pub x: i32,
     pub y: i32,
     /// Name scripts and triggers refer to (optional).

@@ -295,19 +295,24 @@ hearths, ovens, the forge, candle stands and wall torches light them at night. O
 a wall that is **cut down** in front of the hero (an inner wall between the hero and the viewer) a
 window goes down with it: it isn't drawn while its piece is a stub (its light stays) and is back
 once the hero steps out from behind the wall.
-**Torches** hang on walls the way windows do (since 0.36.2): place *Wall Torch* as scenery with
-one click on a wall piece's tile or on the floor tile in front of it, and it goes on the wall's face
-in the middle of that piece, facing south on a north wall and turned to face east on a west wall
-(**R** picks the wall at a corner). It gives light a little in front of the wall, doesn't block the
-floor, its *out* state is burnt out, and like a window it goes down with a wall that is cut down in
-front of the hero (its light stays).
+**Torches** hang on walls the way windows do (since 0.36.2): place *Wall Torch* with one click on a
+wall piece's tile or on the floor tile in front of it, and it goes on the wall's face in the middle of
+that piece, facing south on a north wall and turned to face east on a west wall (**R** picks the wall at
+a corner). A **house** takes it the same way on its **south** and **east** walls (the two the view shows):
+click the tile in front of the wall or the row of the house just inside it, and it hangs where you clicked
+along the wall, on the tile's middle (a house's west and north walls are not offered, nor round towers or
+a roof alone; a wall piece under the click goes first). It gives light a little in front of the wall,
+doesn't block the floor, its *out* state is burnt out, and like a window it goes down with a wall piece
+that is cut down in front of the hero (its light stays). **Shift** while clicking puts it where the pointer
+is instead.
 **Shop signs** (*Tavern Sign*, *Bakery Sign*, *Smithy Sign*, *Apothecary Sign*, library content) are
 hanging signs: an arm comes out of the wall and the board hangs under it, above head height, with its emblem
-on both faces. They are made for a house's **south wall** (its front as the view shows it): with the **Place**
-tool click the ground tile directly in front of the wall and the sign hangs on it; move it along the wall
-until it is clear of the windows. They are props, not wall pieces: they don't snap to a building's face, and
-a placed sign is selected by the ground under it or in the Outliner, not by its board. On an east or west
-wall a turned sign does not meet the wall by itself yet: its place has to be set by hand in the Inspector.
+on both faces. They hang on walls as the torch does: with the **Place** tool one click on the tile in front of
+a house's south or east wall (or of a wall piece) puts the plate on the wall, turned to come out of it, at the
+clicked tile along the wall; move it along the wall until it is clear of the windows. The board is at a right
+angle to its wall, so the view shows one of its faces at a slant either way: on a south wall the face looking east,
+on an east wall the face looking south, both with the emblem. A placed sign is selected by the ground under it or
+in the Outliner, not by its board.
 **Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
 *Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
 *Three candles on a table*, a *Fireplace*, a *Brazier*, a *Wall lantern* (its panes go dark) or a *Candle ledge*

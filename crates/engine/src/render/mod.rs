@@ -252,13 +252,21 @@ const PANE_OUT: f32 = 1.5;
 
 impl Assets {
     /// What the loaded pictures and models hold, for `RUSTPG_PERF`'s memory lines: `sheets=N
-    /// sheets_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a sheet's picture is
-    /// kept as an image and as a texture).
+    /// sheets_cpu_mb=N sheets_gpu_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a
+    /// sheet's picture is kept as an image and as a texture, a picture several sheets share once;
+    /// the sheets' windows lit from inside are textures too; the ground materials' pictures and
+    /// their second textures and details are images, packed into the ground's atlas).
     pub fn held(&self) -> String {
-        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
-        let sheets: usize = self.sheets.values().map(|s| s.image.bytes.len() * 2).sum();
-        let materials: usize = self.materials.values().map(|i| i.bytes.len()).sum();
-        format!("sheets={} sheets_mb={:.0} materials_mb={:.0} {}", self.sheets.len(), mb(sheets), mb(materials), self.models.held())
+        let mb = crate::perf::mb;
+        let mut seen = std::collections::HashSet::new();
+        let (mut cpu, mut gpu) = (0usize, 0usize);
+        for s in self.sheets.values().filter(|s| seen.insert(std::sync::Arc::as_ptr(&s.picture))) {
+            cpu += s.image.bytes.len();
+            gpu += s.texture.bytes();
+        }
+        gpu += self.lit_sheets.borrow().values().flatten().map(|t| t.bytes()).sum::<usize>();
+        let materials: usize = self.materials.values().chain(self.ground_pictures.values()).map(|i| i.bytes.len()).sum();
+        format!("sheets={} sheets_cpu_mb={:.0} sheets_gpu_mb={:.0} materials_mb={:.0} {}", self.sheets.len(), mb(cpu), mb(gpu), mb(materials), self.models.held())
     }
 
     /// No images (tests).

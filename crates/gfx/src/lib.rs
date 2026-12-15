@@ -88,6 +88,12 @@ pub(crate) struct Context {
     pub wishes: window::Wishes,
     /// [`screen_copy`]'s texture.
     pub screen_copy: Option<texture::Texture2D>,
+    /// Drawing without a window ([`init_headless`]): the number of the frame before's last
+    /// submission, which [`end_frame`] waits for. Nothing shows these frames, so nothing holds a
+    /// new one back as a window's surface does: beside another program on the card they were
+    /// sent faster than the card finished them, and what they waited with (some gigabytes of the
+    /// process's memory) was never given back. None with a window or an application's own device.
+    pub off_screen: Option<Option<wgpu::SubmissionIndex>>,
 }
 
 thread_local! {
@@ -196,6 +202,7 @@ pub fn init_headless(width: u32, height: u32) -> Result<(), Error> {
     }
     let (device, queue) = gpu::headless_device()?;
     init(device, queue, width, height, &conf::Conf::default());
+    get_context().off_screen = Some(None);
     Ok(())
 }
 
@@ -217,6 +224,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
         clock: time::Clock::new(),
         wishes: window::Wishes::default(),
         screen_copy: None,
+        off_screen: None,
     };
     let old = CONTEXT.with(|c| c.replace(Box::into_raw(Box::new(ctx))));
     if !old.is_null() {
@@ -236,11 +244,23 @@ pub fn begin_frame() {
 }
 
 /// Ends a frame: everything drawn is sent to the GPU, and what was "pressed this frame" is over.
+/// Off screen it then waits until the card has finished the frame before ([`Context::off_screen`]): two frames at most are on their way.
 pub fn end_frame() {
     let ctx = get_context();
     flush();
     ctx.input.end_frame();
+    if let Some(before) = &mut ctx.off_screen {
+        // (An empty submission: its number comes after everything this frame sent.)
+        let this = ctx.gpu.queue.submit([]);
+        if let Some(before) = before.replace(this) {
+            let _ = ctx.gpu.device.poll(wgpu::PollType::Wait { submission_index: Some(before), timeout: Some(IN_FLIGHT_WAIT) });
+        }
+    }
 }
+
+/// How long a frame off screen waits for the card to finish the frame before it (a card that
+/// takes longer is not waited for: the frame goes on).
+const IN_FLIGHT_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Sends every pending draw call to the GPU now. Frames do it when they end; reading a texture
 /// back does it first.

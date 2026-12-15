@@ -22,8 +22,11 @@
 //!
 //! ```sh
 //! cargo build -p rustpg-game -p rustpg-editor && cargo build -p rustpg-editor --example mcp_build
-//! target/debug/examples/mcp_build target/scratch/mcp-build [PORT]
+//! target/debug/examples/mcp_build target/scratch/mcp-build [PORT [walk]]
 //! ```
+//!
+//! With `walk` after the port it then walks the server's other tools on the game it built, as
+//! `mcp_smoke` does on the example (`common::walk`): `scripts/ci/smoke.sh` runs it so.
 //!
 //! The play-test opens the game's window (under Xvfb in `scripts/ci/smoke.sh`, with
 //! `RUSTPG_ALLOW_SOFTWARE=1`). Prints one PASS / FAIL line per check and exits with 1 when
@@ -301,6 +304,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     c.check("in German", field(&line, "lang") == "de" && field(&line, "dialog_text").contains("Willkommen im Tal"), format!("lang={} dialog_text={}", field(&line, "lang"), field(&line, "dialog_text")));
 
     println!("     (built and played in {:.0} s; pictures in {})", started.elapsed().as_secs_f32(), work.display());
+
+    // ------------------------------------------------------------ the tool walk (`mcp_build WORK PORT walk`)
+    // What `mcp_smoke` asks of the example, asked of this game instead, on the editor that is
+    // running anyway (the smoke run then starts one editor less). No play-test: it was played.
+    if std::env::args().nth(3).is_some_and(|a| a == "walk") {
+        println!("     (the tool walk)");
+        // (The bench came with the campsite.)
+        let on = common::Walk { headless: true, map: "glen", material: "meadow", sheet: "items", view: [4, 2, 20, 12], wide_prop: ("bench", 20, 18), square: (6, 3), prop: "chest", item: "key", shared: work.join("shared-pack"), play: false };
+        let before = c.failed;
+        common::walk(&client, &on, &mut c).await?;
+        println!("     (the tool walk: {})", if c.failed == before { "all checks passed" } else { "failed" });
+    }
     client.cancel().await?;
     // (`finish` exits: the editor is stopped first.)
     drop(editor);

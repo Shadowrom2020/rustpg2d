@@ -140,6 +140,16 @@ pub struct Audio {
 }
 
 impl Audio {
+    /// What the sounds hold, for `RUSTPG_PERF`'s memory lines: `sounds=N sounds_mb=N
+    /// music_prepared_mb=N` (the sounds the mixer has decoded: every sound, the gapless loops, the
+    /// pitched and panned variants, the rain; and the gapless loops prepared beside the game as
+    /// WAV bytes, waiting to be handed to the mixer).
+    pub fn held(&self) -> String {
+        let (sounds, decoded) = gfx::audio::sounds_held();
+        let prepared: usize = self.prepared.lock().map_or(0, |p| p.values().map(|r| r.as_ref().map_or(0, Vec::len)).sum());
+        format!("sounds={sounds} sounds_mb={:.1} music_prepared_mb={:.1}", crate::perf::mb(decoded), crate::perf::mb(prepared))
+    }
+
     /// No sounds and muted: for an editor without a window (its UI tests).
     pub fn silent() -> Audio {
         Audio {

@@ -64,6 +64,14 @@ pub(super) struct WorldMap {
     pub(super) key_drawn: std::cell::RefCell<Vec<String>>,
 }
 
+impl WorldMap {
+    /// What its pictures take on the card (bytes; `RUSTPG_PERF`'s memory lines): the fog and the
+    /// map drawn on parchment for the map screen and the minimap.
+    pub(super) fn gpu_bytes(&self) -> usize {
+        self.fog.as_ref().map_or(0, |t| t.bytes()) + [&self.ink_screen, &self.ink_mini, &self.ink_drawing].iter().filter_map(|p| p.as_ref()).map(|p| p.rt.texture.bytes()).sum::<usize>()
+    }
+}
+
 /// Bands of the map's picture drawn a frame while it is made for a minimap (the Wilds, 1,024 x
 /// 1,024 tiles, has 32 bands).
 pub(super) const PICTURE_BANDS_A_FRAME: u32 = 3;

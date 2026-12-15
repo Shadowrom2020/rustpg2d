@@ -505,6 +505,11 @@ pub struct DecorIndex {
 pub const REACH: f32 = 256.0;
 
 impl DecorIndex {
+    /// About what it holds (bytes; `RUSTPG_PERF`'s memory lines).
+    pub fn bytes(&self) -> usize {
+        self.cells.iter().map(|c| std::mem::size_of::<Vec<u32>>() + c.len() * 4).sum()
+    }
+
     pub fn build(decor: &[Decor], width: u32, height: u32) -> Self {
         let span = (crate::map::CHUNK_SIZE * crate::project::TILE_SIZE) as i32;
         let (cw, ch) = (width.div_ceil(crate::map::CHUNK_SIZE).max(1), height.div_ceil(crate::map::CHUNK_SIZE).max(1));

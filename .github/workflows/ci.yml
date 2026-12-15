@@ -123,7 +123,6 @@ jobs:
           path: |
             target/debug/rustpg-game
             target/debug/rustpg-editor
-            target/debug/examples/mcp_smoke
             target/debug/examples/mcp_build
           retention-days: 1
       # The tests that draw (off screen) must run here, on the software renderer, where what is
@@ -173,10 +172,10 @@ jobs:
           name: smoke-binaries
           path: target/debug
       # (Artifacts don't keep file modes.) The game, the editor without a window driven by
-      # mcp_smoke and by mcp_build (a game built from an empty project and played), and the editor
-      # in a window opening a map.
+      # mcp_build (a game built from an empty project and played, then the server's other tools
+      # walked on it), and the editor in a window opening a map.
       - run: |
-          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/examples/mcp_smoke target/debug/examples/mcp_build
+          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/examples/mcp_build
           scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
         if: failure()

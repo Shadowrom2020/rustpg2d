@@ -162,6 +162,23 @@ impl Drop for RoleGuard {
     }
 }
 
+/// What the fonts hold, for `RUSTPG_PERF`'s memory lines: `fonts=N fonts_cpu_mb=N fonts_gpu_mb=N`,
+/// the glyph atlases of the loaded fonts and `gfx`'s ProggyClean (their pictures in memory, their
+/// textures on the card; an atlas several fonts share once). The fonts' outlines are not counted.
+pub fn held() -> String {
+    let mut seen = std::collections::HashSet::new();
+    let (mut n, mut cpu, mut gpu) = (0, 0, 0);
+    let fonts: Vec<Font> = SET.with(|s| s.borrow().faces.iter().filter_map(|f| f.font.clone()).collect());
+    for f in fonts.iter().chain(gfx::ready().then(gfx::text::get_default_font).as_ref()) {
+        n += 1;
+        let (c, g, atlas) = f.atlas_held();
+        if seen.insert(atlas) {
+            (cpu, gpu) = (cpu + c, gpu + g);
+        }
+    }
+    format!("fonts={n} fonts_cpu_mb={:.1} fonts_gpu_mb={:.1}", crate::perf::mb(cpu), crate::perf::mb(gpu))
+}
+
 /// For `status()`: the role fonts as role:id (`builtin`: ProggyClean, only without fonts) and how many characters no
 /// font had.
 pub fn status() -> (Vec<String>, usize) {

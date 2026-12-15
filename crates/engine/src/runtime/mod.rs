@@ -523,6 +523,21 @@ impl Loaded {
     fn index_placed(&mut self) {
         self.placed = occupancy::ByUid::of(self.map.entities.iter().map(|e| e.uid));
     }
+
+    /// About what the runtime holds for the map beside the map itself and the occupancy (bytes;
+    /// `RUSTPG_PERF`'s memory lines): the walking and sight grids, the live entities, lights and
+    /// windows, the decorations' index and what each decoration does. Lists count their length
+    /// times their element's size; what an entity holds behind its own lists is not counted.
+    fn runtime_bytes(&self) -> usize {
+        use std::mem::size_of;
+        self.solid.len() + self.ladder.len() + self.shot.len() + self.walls.len()
+            + self.entities.len() * size_of::<RtEntity>()
+            + self.tile_lights.len() * size_of::<render::lighting::Light>()
+            + self.window_glows.len() * size_of::<crate::building::Glow>()
+            + self.decor_index.bytes()
+            + self.decor_looks.len() * size_of::<crate::decor::DecorLook>()
+            + self.climb_dc.len() * size_of::<((i32, i32), u32)>()
+    }
 }
 
 enum Fade {
@@ -565,6 +580,8 @@ struct LoadWatch {
     /// The first second on a map: its name, when it was entered (ms since the start), frames,
     /// the worst frame (ms), poses made.
     entered: Option<(String, f64, u32, f32, u32)>,
+    /// The memory lines at `loaded` were said: the models loaded beside the frame were all in.
+    loaded_said: bool,
 }
 
 /// At most this many poses made in a second: the poses in view count as drawn.
@@ -1336,10 +1353,7 @@ impl Game {
         game.warm_read_back();
         game.draw_ahead();
         crate::perf::step("load", "game_made", watch.total(), &format!("at_ms={:.1}", crate::perf::since_start_ms()));
-        crate::perf::memory("game_made");
-        if crate::perf::on() {
-            crate::perf::say(&format!("held at=game_made {}", game.assets.held()));
-        }
+        game.perf_memory("game_made");
         if crate::perf::on() {
             game.perf.borrow_mut().load.made_at = crate::perf::since_start_ms();
         }
@@ -1732,8 +1746,7 @@ impl Game {
         if crate::perf::on() {
             let name = self.loaded.map.name.clone();
             crate::perf::step("map", "enter", watch.total(), &format!("map={name} entities={}", self.loaded.entities.len()));
-            crate::perf::memory(&format!("map:{name}"));
-            crate::perf::say(&format!("held at=map:{name} {}", self.assets.held()));
+            self.perf_memory(&format!("map:{name}"));
             self.perf.borrow_mut().load.entered = Some((name, crate::perf::since_start_ms(), 0, 0.0, 0));
         }
     }
@@ -2958,11 +2971,58 @@ impl Game {
         }
     }
 
+    /// `RUSTPG_PERF`'s memory lines at `at`: `mem`, `held` (the pictures and models) and
+    /// `held_more` (the rest that can be sized, [`Game::held_more`]). Nothing when the report is off.
+    fn perf_memory(&self, at: &str) {
+        if !crate::perf::on() {
+            return;
+        }
+        crate::perf::memory(at);
+        crate::perf::say(&format!("held at={at} {}", self.assets.held()));
+        crate::perf::say(&format!("held_more at={at} {}", self.held_more()));
+    }
+
+    /// What the game holds besides the pictures and models of `held`, in MB (estimates from the
+    /// lengths of what is held): the map and the runtime's data for it, the maps kept for the way
+    /// back, the ground and the water on the card and in memory, the map screen's and the
+    /// minimap's pictures, the fonts' glyph atlases, the sounds, and every texture alive on the
+    /// card (everything above that is on the card included). Not sized: the scripts compiled
+    /// (rhai's), the fonts' outlines (fontdue's), the mixer's own buffers (kira's).
+    fn held_more(&self) -> String {
+        let mb = crate::perf::mb;
+        let l = &self.loaded;
+        let kept: usize = self.cache.iter().map(Map::held_bytes).sum();
+        let g = self.ground_draw.held();
+        let (textures, textures_gpu) = gfx::texture::textures_held();
+        format!(
+            "map_mb={:.1} map_runtime_mb={:.1} occupancy_mb={:.1} maps_kept={} maps_kept_mb={:.1} ground_gpu_mb={:.1} water_cpu_mb={:.1} water_gpu_mb={:.1} mapscreen_gpu_mb={:.1} {} {} textures={textures} textures_gpu_mb={:.1}",
+            mb(l.map.held_bytes()),
+            mb(l.runtime_bytes()),
+            mb(l.occupancy.bytes()),
+            self.cache.len(),
+            mb(kept),
+            mb(g.ground_gpu),
+            mb(g.water_cpu),
+            mb(g.water_gpu),
+            mb(self.worldmap.gpu_bytes()),
+            text::held(),
+            self.audio.held(),
+            mb(textures_gpu)
+        )
+    }
+
     fn perf_sample(&self, real: f32, update: f32, draw: f32) {
         let mut p = self.perf.borrow_mut();
         p.sample(real, update, draw);
         if p.log {
             p.watch_load(self.assets.models.made().0, &self.assets.models);
+            // Once the models loaded beside the frame are all in: what the game holds then.
+            if !p.load.loaded_said && p.load.made_at > 0.0 && self.assets.models.loading() == 0 {
+                p.load.loaded_said = true;
+                drop(p);
+                self.perf_memory("loaded");
+                p = self.perf.borrow_mut();
+            }
         }
         if p.log && p.second.secs >= 1.0 {
             let frames = p.second.frames;

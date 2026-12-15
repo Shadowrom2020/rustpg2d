@@ -188,6 +188,31 @@ short plan (CLAUDE.md, *Content first*).
 
 - [ ] Ideas gathered — to be weighed with the user before 0.42.0 starts
 
+  **The order of work** (the user, 2026-12-15: "let's first do all the performance optimizations. Then the SRD part.
+  after that we'll do the rest"): first every speed and memory idea below, a branch each, measured before and after
+  (`[perf] mem` / `held` / `held_more`, `scripts/perf/measure.sh`, the stress project and the Wilds; a card and, where it
+  counts, the software renderer), with no change of look unless the item says so; then *The rules move to the SRD 5.2*
+  (its ten parts); then the rest (water, the ship's deck, the art page's examples, the builds' loose ends).
+  The performance items, in this order (largest known gain and smallest risk first):
+  - [x] *0 Frames off screen capped, models read ahead let go, the memory lines, one editor less in the smoke run*
+    (`feature/memory-042`, 2026-12-15).
+  - [ ] *1 Sounds* (`feature/lazy-sounds`): 189 MB of decoded sounds held from the start; decoded when first played
+    (short ones) or streamed (music, ambience), with no hitch when one first plays.
+  - [ ] *2 Pictures held once* (`feature/texture-copies`): the CPU copy of a sheet or a model's texture dropped after it
+    is on the card where nothing reads it again (311 MB of sheets, part of the models' 431 MB); one texture on the card
+    for the models that share a picture and draw it unchanged.
+  - [ ] *3 The editor's memory* (`feature/editor-lazy-models`): a model loaded when it is first shown (5 GB with the
+    example open, every one of 1,666 models loaded at once); what a closed project leaves behind in the process.
+  - [ ] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
+    then the level loaded chosen from the window and the view, with the player's option.
+  - [ ] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
+    and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
+    else a measured session shows on the main thread.
+  - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
+    meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
+  - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
+    noted on the way; no change a player sees.
+
   **Threads (work beside the frame).** Only the main thread makes textures; everything before
   that can be prepared on a thread and handed over (`render/loading.rs`, the map ahead of
   0.41.0's first-frame work, the water's field).
@@ -237,7 +262,12 @@ short plan (CLAUDE.md, *Content first*).
       screen, so this is a likely part of "wgpu error: Out of Memory" in parallel test runs and perhaps of a game's 4.5 GB
       on CI's software renderer (neither measured). Not known: whether a game in a window does it beside another program
       on the card (one such run settles it), and what the driver's chunks are exactly.
-      *Proposed (Rust in `crates/gfx`, to be confirmed):* off screen, wait for the frame before last before a new one
+      **Mended on 2026-12-15** (`feature/memory-042`; the user: "do it", "fix it"): a frame off screen waits for the frame
+      before it (`gfx::end_frame`, `Context::off_screen`), and `let_go` takes what the workers had finished first. Two
+      games at once on the village (release): 1.86 and 1.89 GB each, flat for 70 s, where the build before reached 6.6 and
+      6.7 GB; about 480 fps each either way; one alone 1.9 GB. The first `let_go` drops 176 models (243 MB); `game_made`
+      holds 163 models, 431 MB, where it held 346 and 694 MB. Not measured: a software renderer, a game in a window.
+      *As it was proposed:* off screen, wait for the frame before last before a new one
       begins (`device.poll` on that frame's submission), as a surface does. *And a small one:* models a worker had finished
       before the first `let_go` are still installed after it (161 to 338 models, `cpu_mb` 421 to 672 between entering the
       village and `game_made`): `let_go` drops them with the waiting list, about 250 MB at the start.
@@ -245,7 +275,16 @@ short plan (CLAUDE.md, *Content first*).
       example, whichever map is entered; models' CPU side 560 to 735 MB at `game_made` (262 to 381 models), the card 63 to
       338 MB. That is about 1.7 GB of the 2.35 GB at `game_made`; of the editor's 7.4 GB with its Play tab (1,666 models,
       `cpu_mb` 2,799) 2 to 3 GB are in no number (how much of that is frames piled up as above was not looked at).
-    - *What no line reports today:* sounds (53 files: a time, no size), a map's own grids, decor index and overlays, the
+    - **`[perf] held_more` and the lines at `loaded`** (2026-12-15, `feature/memory-042`; the user: "fix it"): beside every
+      `held` line a `held_more` line (the map and its runtime data, kept maps, the ground atlas, the water field, the map
+      screen, fonts, decoded sounds, every live texture counted), `sheets_mb` split into `sheets_cpu_mb` / `sheets_gpu_mb`,
+      and `mem`, `held`, `held_more` once more at `at=loaded` when the loading beside the frame has ended. What it showed
+      at once (village, debug): decoded sounds 189 MB, the ground atlas 128 MB on the card (234 MB while a second map's is
+      kept), glyph atlases 36 to 96 MB in memory, 927 MB of textures alive; the memory-side words add up to 65 % of RSS
+      (1,161 of 1,777 MB). Not sized: compiled scripts, font outlines, kira's own buffers, mesh buffers on the card, the
+      strings and lists inside entities. Ideas it points to: sounds decoded when first played or streamed; glyph atlases
+      that start smaller.
+    - *What no line reported until then:* sounds (53 files: a time, no size), a map's own grids, decor index and overlays, the
       ground atlas and the water field, the occupancy grid and entities, `render::shared`, scripts, fonts, the minimap's and
       map screen's pictures; CPU copy against card copy by kind; and no `held` or `mem` line once the loading beside the
       frame has ended (the growth above shows only to an outside sampler). A line for these is the first engine change this
@@ -375,8 +414,9 @@ short plan (CLAUDE.md, *Content first*).
     what found the `let_go` panic on 2026-12-14. 13. to 15. *the editor opens a map*, *quits cleanly*, *the folder becomes a
     project file* (9 s, one start): kept; the only run of the editor's window on CI's machine apart from the kept pictures.
     No check is dropped; two game starts are (six to four; the editor is started three times, as before).
-    *Not done, proposals:* `mcp_smoke` and `mcp_build` both start a headless editor and both `play_test` a game (about 25 s
-    together): a Rust change to `mcp_build` (a flag to add `mcp_smoke`'s tool walk to its game) could save one editor start;
+    *Done on 2026-12-15* (`feature/memory-042`, the user: "do the mcp_build"): `mcp_build WORK PORT walk` walks
+    `mcp_smoke`'s tools on the game it built (`common::walk`), and the smoke run uses it: two editor starts instead of
+    three, and no editor without a window loads the whole example any more. *Still a proposal:*
     `package-smoke.sh` runs the same game, editor and agent server checks per platform: its game title and map could be
     one start as here (not looked at in this change).
   - [x] *Most play tests leave CI*, done on 2026-12-14 (`feature/ci-play-subset`): eight of the 77, named in
@@ -507,6 +547,40 @@ short plan (CLAUDE.md, *Content first*).
       engine additions, each a plan of its own; Dueling, Protection and what else left the document; firearms; the 180
       spells and 16 magic items the library lacks, now or later; the example's fights rebalanced after the monsters' new
       hit points.
+  - **Decided by the user on 2026-12-15:** the SRD 5.2 *instead of* 5.1 (no second ruleset to choose); the half-elf, the
+    half-orc and the monsters without a counterpart are *removed*; breaking saves and the example's people is accepted
+    (subclass at level 3, casters that prepare: a **Breaking:** line); weapon mastery, feats and heroic inspiration are
+    *added* to the engine; the example's fights are rebalanced. Defaults taken where nothing was said (say so to change
+    them): what else left the document leaves with it (Dueling, Protection, the spell and item names that went); the
+    library's own backgrounds (farmhand, wanderer) stay as the game's own in 5.2's shape (ability scores, an origin feat)
+    beside the document's four; musket and pistol go into the library but into no shop of the example; the 180 spells
+    and 16 magic items the library lacks are the last part, after everything that exists is right.
+  - **The parts, in this order** (a branch each, merged into `develop` after the local checks; the engine additions named
+    above are agreed, a part's other Rust changes are still said in a short plan first; every part ends with the nine
+    languages complete, the manual's `09-gameplay.md` current and a played check on the example):
+    - [ ] *1 Rules of play* (`feature/srd52-rules`; engine): exhaustion as minus 2 a level on d20 tests and minus 5 ft,
+      death at 6; surprise as disadvantage on initiative; grapple and shove by saving throw; a long rest gives back all
+      hit dice; Hide against DC 15; one spell with a slot a turn; the actions' new names; heroic inspiration.
+    - [ ] *2 Feats* (`feature/srd52-feats`; engine: a kind of definition with its form, schema, references and agent
+      tools; content: the document's feats, the fighting styles as feats, the epic boons).
+    - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
+      background; nine species with Goliath and Orc, half-elf and half-orc removed (the example's people who were one
+      become another kind); backgrounds Criminal, Sage, Soldier beside the acolyte and the game's two; the creator's steps.
+    - [ ] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
+      3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
+    - [ ] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
+      learns them; content: the four changed weapons, the net as gear, musket and pistol, prices, the magic items
+      renamed or gone).
+    - [ ] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
+      language; what a changed text needs of the engine is listed first.
+    - [ ] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26
+      their new names, the 24 without one leave (the example's and the kit's uses replaced first), the 25 new ones
+      arrive where a kit figure fits.
+    - [ ] *8 Poisons, contagions, curses* (`feature/srd52-hazards`).
+    - [ ] *9 The example rebalanced and the attribution* (`feature/srd52-example`): every fight of the example played
+      against the new numbers; the SRD 5.2's attribution statement in the credits, the editor's About and the manual in
+      place of 5.1's.
+    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
   - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
     levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
     damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each

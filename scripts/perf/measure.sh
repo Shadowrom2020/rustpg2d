@@ -152,6 +152,10 @@ for r in range(1, runs + 1):
         elif l.startswith('[perf] mem at=poses_settled'):
             put('memory: resident after loading (MB)', num(d['rss_mb']))
             put('memory: peak (MB)', num(d['peak_mb']))
+        elif l.startswith('[perf] held at=loaded') or l.startswith('[perf] held_more at=loaded'):
+            for k, v in d.items():
+                if k.endswith('_mb'):
+                    put(f'memory once loaded: {k} (MB)', num(v))
         elif l.startswith('[perf] poses '):
             put('memory: live poses kept', num(d['live']))
             put('memory: pictures of poses (MB)', num(d['pictures_mb']))

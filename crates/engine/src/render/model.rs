@@ -1064,6 +1064,10 @@ impl Models {
         let previous = std::mem::replace(&mut self.previous, now.to_vec());
         let loader = self.loader.as_ref()?;
         let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        // What the workers have finished is taken first: left waiting, it was put in its place
+        // by the next frame, after everything here had been let go (at the start half the
+        // example's models, a quarter of a gigabyte nothing needed).
+        self.take_arrived();
         let held = self.held_bytes();
         if mb(held) <= self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
             return None;
@@ -3682,6 +3686,39 @@ mod tests {
         let kept = m.held_bytes();
         assert!(kept > picture, "the one still held holds the whole picture now: {kept}");
         assert!((gone.kept_mb - mb(kept)).abs() < 1e-9 && (gone.mb - mb(held - kept)).abs() < 1e-9 && gone.mb > 0.0, "{gone:?} of {held}, {kept} kept");
+    }
+
+    /// Models the workers had finished before a map's leftovers are let go (at the start: while
+    /// the sheets and sounds were read) are let go with them, not put in their places by the
+    /// next frame.
+    #[test]
+    fn models_a_worker_had_finished_are_let_go_too() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let ids = ["a", "b", "c", "d"];
+        let mut db = Database::default();
+        for id in ids {
+            db.models.push(ModelDef::new(id, &format!("models/{id}.glb")));
+        }
+        db.reindex();
+        let read: Reader = std::sync::Arc::new(move |_: &str| Ok(glb.clone()));
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
+        // The three others are made beside the frame and wait to be taken.
+        let loader = m.loader.as_ref().unwrap();
+        loader.work_for(30.0);
+        for _ in 0..3000 {
+            if loader.pending() == 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(loader.pending(), 0);
+        assert!(m.is_loaded("a") && !m.is_loaded("b"), "waiting, not in their places yet");
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[model("a"), model("b")]).expect("two were let go");
+        assert_eq!((gone.models, gone.items), (2, 0), "{gone:?}");
+        m.begin_frame();
+        assert_eq!(ids.map(|id| m.is_loaded(id)), [true, true, false, false], "what is shown stays, nothing arrives afterwards");
     }
 
     /// Items lying on the ground, made from the example's kit models (no graphics device needed

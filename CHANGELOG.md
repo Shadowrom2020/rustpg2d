@@ -1401,6 +1401,13 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 
 ### Fixes
 
+#### The example
+- **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat painted
+  slabs standing on the ground along the wall. They are models of a wall plate, an arm out of the wall, hangers and
+  a board with the emblem on both faces, at a right angle to the wall and above a figure's head
+  (`scripts/art/props/hanging_signs.py`; the starter library has the same models and pictures). A sign placed
+  on the tile in front of a south wall hangs on it; an east or west wall still needs its place set by hand.
+
 #### Weak spots, third round
 - **A visitor looks as at home:** a figure's colours made ready on the loading thread (`Models::texture_jobs`) left
   out the colour features painted through a mask, which a texture made when first drawn tints; whichever came first

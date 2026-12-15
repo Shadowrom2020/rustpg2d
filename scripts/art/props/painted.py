@@ -612,11 +612,8 @@ PROPS = {
     "street_lamp": [("", "street_lamp_3d", lambda: turned("street_lamp", 0, 2, segments=12, scale=2)), ("off", "street_lamp_off_3d", lambda: turned("street_lamp", 1, 2, segments=12, scale=2))],
     "candle_stand": [("", "candle_stand_3d", lambda: flat("candle_stand", 2.5, 0, 2, scale=2)), ("out", "candle_stand_out_3d", lambda: flat("candle_stand", 2.5, 1, 2, scale=2))],
     "brazier": [("", "brazier_3d", lambda: raised("brazier", (12, 40), (36, 10.0), 0, 2, scale=2, cards=(0, 20))), ("out", "brazier_out_3d", lambda: raised("brazier", (18, 40), (36, 10.0), 1, 2, scale=2))],
+    # (The four shop signs are `hanging_signs.py`'s: real signs on an arm.)
     "signpost": [("", "signpost_3d", lambda: flat("signpost", 3.0))],
-    "sign_tavern": [("", "sign_tavern_3d", lambda: flat("sign_tavern", 2.5, turn=0.0, back=4.5))],
-    "sign_bakery": [("", "sign_bakery_3d", lambda: flat("sign_bakery", 2.5, turn=0.0, back=4.5))],
-    "sign_smithy": [("", "sign_smithy_3d", lambda: flat("sign_smithy", 2.5, turn=0.0, back=4.5))],
-    "sign_apothecary": [("", "sign_apothecary_3d", lambda: flat("sign_apothecary", 2.5, turn=0.0, back=4.5))],
     "lever": [("", "lever_3d", lambda: flat("lever", 0, 0, 2, parts=[((0, 96), None, 3.0), ((80, 207), None, 14.0)])), ("on", "lever_on_3d", lambda: flat("lever", 0, 1, 2, parts=[((0, 96), None, 3.0), ((80, 207), None, 14.0)]))],
     "bell_rope": [("", "bell_rope_3d", lambda: turned("bell_rope", segments=10))],
     "climbing_rope": [("", "climbing_rope_3d", lambda: turned("climbing_rope", segments=8, scale=2))],

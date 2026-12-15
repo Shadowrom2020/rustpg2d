@@ -301,6 +301,13 @@ in the middle of that piece, facing south on a north wall and turned to face eas
 (**R** picks the wall at a corner). It gives light a little in front of the wall, doesn't block the
 floor, its *out* state is burnt out, and like a window it goes down with a wall that is cut down in
 front of the hero (its light stays).
+**Shop signs** (*Tavern Sign*, *Bakery Sign*, *Smithy Sign*, *Apothecary Sign*, library content) are
+hanging signs: an arm comes out of the wall and the board hangs under it, above head height, with its emblem
+on both faces. They are made for a house's **south wall** (its front as the view shows it): with the **Place**
+tool click the ground tile directly in front of the wall and the sign hangs on it; move it along the wall
+until it is clear of the windows. They are props, not wall pieces: they don't snap to a building's face, and
+a placed sign is selected by the ground under it or in the Outliner, not by its board. On an east or west
+wall a turned sign does not meet the wall by itself yet: its place has to be set by hand in the Inspector.
 **Lights to put out and light again** (0.41, starter library content: props with an *out* state and an
 *Interact* event, no engine feature): E or a click on a *Candle Stand*, a *Wall Torch*, *Candles on a table*,
 *Three candles on a table*, a *Fireplace*, a *Brazier*, a *Wall lantern* (its panes go dark) or a *Candle ledge*

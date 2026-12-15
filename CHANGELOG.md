@@ -1414,6 +1414,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 
 ### Fixes
 
+#### The editor's window
+- **The editor refuses a software renderer as the game does:** its window took whatever graphics adapter the driver
+  listed first, a software renderer too, and only printed a line when the adapter lacked something. It now chooses
+  as the game does (`gfx::gpu::choose`): a graphics card first, a software renderer only with
+  `RUSTPG_ALLOW_SOFTWARE=1`, none that lacks what the engine needs, and says so in the game's words.
+
 #### The example
 - **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat painted
   slabs standing on the ground along the wall. They are models of a wall plate, an arm out of the wall, hangers and

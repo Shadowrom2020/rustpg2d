@@ -32869,13 +32869,13 @@
         id: "candle_stand_3d",
         name: "Candle Stand (3D)",
         file: "models/candle_stand_3d.glb",
-        height: 34.5,
+        height: 34.0,
     ),
     (
         id: "candle_stand_out_3d",
         name: "Candle Stand, out (3D)",
         file: "models/candle_stand_out_3d.glb",
-        height: 30.0,
+        height: 30.5,
     ),
     (
         id: "brazier_3d",
@@ -32989,7 +32989,7 @@
         id: "dungeon_torch_3d",
         name: "Dungeon torch (3D)",
         file: "models/dungeon_torch_3d.glb",
-        height: 35.5,
+        height: 36.0,
     ),
     (
         id: "boulder_3d",

@@ -2,13 +2,14 @@
 out into a thin slab (`painted.py`'s `flat`: a sliver seen from the side), now real volumes built from voxels with the
 figure kit's mesh writer (`scripts/art/kit/kitlib.py`; needs numpy), the same bytes every run, as `graves.py` does:
 
-- `signpost_3d`: a post on a stone foot with three arrow boards on three of its faces, pointing east, west and north.
+- `signpost_3d`: a post on a stone foot with three long arrow boards (pointed ends) at three heights on three of its faces, pointing east, west and north.
 - `lever_3d`, `lever_on_3d`: a stone base with an iron plate and a pivot, and an iron handle with a red knob leaning
   to the west (off) or with a green knob leaning to the east (on).
 - `dungeon_torch_3d`: an iron wall plate with an arm and two rings holding a wooden torch whose rag head burns
-  (the flame's colours glow: `emissiveFactor`, as `table_candles.py`'s).
-- `candle_stand_3d`, `candle_stand_out_3d`: a turned brass stand (a foot, a stem with knobs) with four arms and five
-  candles, lit and out (the out one is the same without its flames).
+  (a small flame, orange round a yellow core; its colours glow: `emissiveFactor` = `EMISSIVE` (0.75) times the colour).
+- `candle_stand_3d`, `candle_stand_out_3d`: a candelabra of dark aged brass (a round foot, a slender stem with a vase and a swelling, four thin curved arms
+  ending in cups) with five slender candles, lit (small flames: an orange body, a yellow core, a pale tip) and out (a wick
+  each). 11.5 px across: the stone house's pointer test hovers where the silhouette is.
 - `pot_broken_3d`: the clay pot's foot and the lower part of its wall, jagged at the top and open on one side, with
   shards lying round it (the whole pot is `pot_3d`, a turned model).
 - `wooden_door_3d`, `blue_door_3d`, `arched_door_3d`, `dungeon_door_3d`: a door in its frame, as a slab with a real
@@ -38,13 +39,14 @@ import numpy as np  # noqa: E402
 from kitlib import X, Y, Z, StaticMesh, Vox  # noqa: E402
 
 S = 1.0 / 64.0  # a voxel in tiles
+EMISSIVE = 0.75  # the share of a flame colour that glows
 
 WOOD, WOOD_LIGHT, WOOD_DARK = "#8a6238", "#a2774a", "#6a4828"
 IRON, IRON_LIGHT = "#35383f", "#555961"
 STONE, STONE_LIGHT, STONE_DARK = "#9a9486", "#b1ab9b", "#7a7569"
-BRASS, BRASS_LIGHT, BRASS_DARK = "#8f6f2c", "#b08c3a", "#62491d"
+BRASS, BRASS_LIGHT, BRASS_DARK = "#6b5428", "#94763a", "#43331a"
 WAX, WAX_SHADE = "#efe6d0", "#d3c6a4"
-FLAME_ORANGE, FLAME_YELLOW, FLAME_TIP = "#ff9a2e", "#ffd25c", "#fff0b0"
+FLAME_ORANGE, FLAME_YELLOW, FLAME_TIP = "#ff8a22", "#ffc247", "#ffe9a8"
 FLAMES = (FLAME_ORANGE, FLAME_YELLOW, FLAME_TIP)
 
 
@@ -66,7 +68,7 @@ def disc(v, cx, cz, r, j0, j1, color):
 
 # ---------------------------------------------------------------- the signpost
 def signpost():
-    W = D = 44
+    W = D = 66
     v = grid(W, D)
     c = W // 2
     # A stone foot and a post 6 x 6, its top a little pointed.
@@ -79,27 +81,29 @@ def signpost():
     v.box((c - 1, c + 1), (60, 61), (c - 1, c + 1), WOOD_LIGHT)
 
     def board(axis, sign, j0, face, tail, length, color, tone):
-        """An arrow board 8 high and 3 thick laid on the post's face `face` (+1: the south or east face, -1: the north or west one), pointing
-        along `axis` (0: x, 2: z) by `sign`, its tail `tail` voxels behind the post's middle and its tip `length` in front of it."""
+        """An arrow board 10 high and 3 thick laid on the post's face `face` (+1: the south or east face, -1: the north or west one),
+        pointing along `axis` (0: x, 2: z) by `sign`, its tail `tail` voxels behind the post's middle and its tip, ten voxels of
+        narrowing, `length` in front of it."""
         for step in range(-tail, length):
-            h = 8 if length - 1 - step >= 4 else (8, 6, 4, 2)[length - 1 - step]      # the pointed tip
-            lo = j0 + (8 - h) // 2
+            rem = length - 1 - step
+            h = min(10, 2 * (rem // 2 + 1))                    # the pointed tip
+            lo = j0 + (10 - h) // 2
             a = c + sign * step - (0 if sign > 0 else 1)
             for t in range(3):
                 off = (c + 3 + t) if face > 0 else (c - 4 - t)
                 pos = (a, off) if axis == 0 else (off, a)
                 for j in range(lo, lo + h):
-                    v.set(pos[0], j, pos[1], tone if j == lo + h - 1 else color)
-        # a nail near the tail end, a second one by the post
+                    v.set(pos[0], j, pos[1], tone if j == lo + h - 1 else (WOOD_DARK if j == lo and h == 10 else color))
+        # nails near the tail end and by the post
         for step in (-tail + 2, 2):
             a = c + sign * step - (0 if sign > 0 else 1)
             off = (c + 6) if face > 0 else (c - 7)
             pos = (a, off) if axis == 0 else (off, a)
-            v.set(pos[0], j0 + 4, pos[1], IRON)
+            v.set(pos[0], j0 + 5, pos[1], IRON)
 
-    board(0, +1, 46, +1, 7, 21, WOOD_LIGHT, "#bf9361")      # east, on the south face
-    board(0, -1, 33, -1, 7, 21, WOOD, WOOD_LIGHT)           # west, on the north face
-    board(2, -1, 20, +1, 7, 20, "#96693c", WOOD_LIGHT)      # north, on the east face
+    board(0, +1, 44, +1, 5, 29, WOOD_LIGHT, "#bf9361")      # east, high, on the south face
+    board(0, -1, 29, -1, 5, 29, WOOD, WOOD_LIGHT)           # west, lower, on the north face
+    board(2, -1, 14, +1, 5, 27, "#96693c", WOOD_LIGHT)      # north, lowest, on the east face
     return v
 
 
@@ -147,79 +151,85 @@ def dungeon_torch():
     cx = W // 2
     back = 4                                    # the plate's back (north)
     PLATE, PLATE_EDGE = "#4a4d57", "#6a6e78"
-    # A wall plate 20 wide and 34 high, its corners cut, rivets at them; a lighter edge.
-    for i in range(cx - 10, cx + 10):
-        for j in range(14, 42):
-            if (i in (cx - 10, cx + 9)) and (j < 17 or j > 38):
+    # A wall plate 14 wide and 24 high, its corners cut, rivets at them; a lighter edge.
+    for i in range(cx - 7, cx + 7):
+        for j in range(18, 42):
+            if (i in (cx - 7, cx + 6)) and (j < 20 or j > 39):
                 continue
-            edge = i in (cx - 10, cx + 9) or j in (14, 41)
+            edge = i in (cx - 7, cx + 6) or j in (18, 41)
             for k in range(back, back + 2):
                 v.set(i, j, k, PLATE_EDGE if edge and k == back + 1 else PLATE)
-    for (i, j) in ((cx - 8, 17), (cx + 7, 17), (cx - 8, 38), (cx + 7, 38)):
+    for (i, j) in ((cx - 5, 20), (cx + 4, 20), (cx - 5, 39), (cx + 4, 39)):
         v.set(i, j, back + 2, IRON_LIGHT)
     # The arm out from the plate to the ring.
     v.box((cx - 1, cx + 1), (28, 30), (back + 2, 14), IRON)
     # The torch: a shaft 5 x 5, wood in two tones, through two rings.
     t0, t1 = cx - 3, cx + 2
     kz = 14
-    v.box((t0, t1), (16, 44), (kz, kz + 5), WOOD)
-    v.box((t0, t0 + 1), (16, 44), (kz, kz + 5), WOOD_DARK)
-    v.box((t1 - 1, t1), (16, 44), (kz, kz + 5), WOOD_LIGHT)
+    v.box((t0, t1), (16, 51), (kz, kz + 5), WOOD)
+    v.box((t0, t0 + 1), (16, 51), (kz, kz + 5), WOOD_DARK)
+    v.box((t1 - 1, t1), (16, 51), (kz, kz + 5), WOOD_LIGHT)
     for j0 in (23, 35):
         v.box((t0 - 1, t1 + 1), (j0, j0 + 3), (kz - 1, kz + 6), IRON)
-    # The head: a rag wound on the shaft's top, charred, and the flame in three colours.
-    v.box((t0 - 1, t1 + 1), (44, 50), (kz - 1, kz + 6), "#4a3324")
-    v.box((t0 - 1, t0), (44, 50), (kz - 1, kz + 6), "#33241a")
-    v.box((t0, t1), (50, 52), (kz, kz + 5), "#2c1d14")
-    v.box((t0 - 1, t1 + 1), (52, 57), (kz - 1, kz + 6), FLAME_ORANGE)
-    v.box((t0, t1), (57, 62), (kz, kz + 5), FLAME_ORANGE)
-    v.box((t0 + 1, t1 - 1), (62, 66), (kz + 1, kz + 4), FLAME_ORANGE)
-    v.box((t0 + 1, t1 - 1), (66, 68), (kz + 1, kz + 4), FLAME_YELLOW)
-    v.box((t0 + 2, t1 - 2), (68, 71), (kz + 2, kz + 3), FLAME_TIP)
+    # The head: a rag wound on the shaft's top, charred, and a small flame: an orange body round a yellow core, a pale tip.
+    v.box((t0 - 1, t1 + 1), (51, 57), (kz - 1, kz + 6), "#4a3324")
+    v.box((t0 - 1, t0), (51, 57), (kz - 1, kz + 6), "#33241a")
+    v.box((t0, t1), (57, 59), (kz, kz + 5), "#2c1d14")
+    mid = kz + 2
+    disc(v, cx - 1, mid, 3, 59, 62, FLAME_ORANGE)          # the body, round and 7 wide
+    disc(v, cx - 1, mid, 2, 62, 65, FLAME_ORANGE)          # narrower
+    disc(v, cx - 1, mid, 1, 65, 68, FLAME_ORANGE)
+    disc(v, cx - 1, mid, 1, 63, 67, FLAME_YELLOW)          # the core, yellow, showing at the top
+    v.box((cx - 1, cx), (67, 70), (mid, mid + 1), FLAME_YELLOW)
+    v.box((cx - 1, cx), (70, 72), (mid, mid + 1), FLAME_TIP)
     return v
 
 
 # ---------------------------------------------------------------- the candle stand
 def candle_stand(lit):
-    W = D = 30
+    """A turned candelabra of dark aged brass: a round foot, a slender stem with vase-shaped knobs, four thin curved arms
+    (each ending in a cup) and five slender candles, 11.5 px across (as the old one: the pointer test of the stone house
+    hovers where the silhouette is)."""
+    W = D = 25
     v = grid(W, D)
-    c = W // 2                                  # the middle is the line between cells c - 1 and c
+    c = W // 2
 
-    def col(x0, x1, j0, j1, z0, z1, colr):
-        v.box((x0, x1), (j0, j1), (z0, z1), colr)
+    # The foot, a low dome; the stem a plus of cells (3 wide) with knobs of five.
+    disc(v, c, c, 6, 0, 2, BRASS_DARK)
+    disc(v, c, c, 4, 2, 4, BRASS)
+    disc(v, c, c, 3, 4, 6, BRASS_LIGHT)
+    disc(v, c, c, 1, 6, 44, BRASS)
+    for j0, r in ((13, 2), (24, 3)):                           # knobs: a swelling and a vase
+        disc(v, c, c, r, j0, j0 + 3, BRASS_LIGHT if r == 2 else BRASS)
+    disc(v, c, c, 2, 38, 42, BRASS_DARK)
+    disc(v, c, c, 3, 44, 46, BRASS)                            # the top dish under the middle candle
+    disc(v, c, c, 2, 46, 47, BRASS_LIGHT)
 
-    # The foot: two steps of an octagon; the stem 4 x 4 with three knobs.
-    for (r, j0, j1, colr) in ((7, 0, 3, BRASS_DARK), (4, 3, 6, BRASS)):
-        for i in range(c - r, c + r):
-            for k in range(c - r, c + r):
-                dx, dz = abs(i - c + 0.5), abs(k - c + 0.5)
-                if dx + dz <= r * 1.5 - 0.5:
-                    col(i, i + 1, j0, j1, k, k + 1, colr)
-    col(c - 2, c + 2, 6, 48, c - 2, c + 2, BRASS)
-    for j0 in (12, 22, 32):
-        col(c - 3, c + 3, j0, j0 + 3, c - 3, c + 3, BRASS_LIGHT)
-    # Four arms at 36, each rising at its end into a dish with a candle; the middle one, on the stem, is taller.
+    def jof(d):
+        return 29 + round((d - 2) ** 2 / 7.0)
+
     for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        x0, x1 = (c + 2, c + 10) if dx > 0 else (c - 10, c - 2) if dx < 0 else (c - 1, c + 1)
-        z0, z1 = (c + 2, c + 10) if dz > 0 else (c - 10, c - 2) if dz < 0 else (c - 1, c + 1)
-        col(x0, x1, 36, 39, z0, z1, BRASS)
-        ex, ez = (c + 9 if dx > 0 else c - 10 if dx < 0 else c - 1), (c + 9 if dz > 0 else c - 10 if dz < 0 else c - 1)
-        col(ex, ex + 1 + (dx == 0), 39, 45, ez, ez + 1 + (dz == 0), BRASS)
-        sx, sz = (ex - 1, ez - 1)
-        col(sx, sx + 3 + (dx == 0), 45, 46, sz, sz + 3 + (dz == 0), BRASS_LIGHT)
-        candle(v, sx, sz, 46, 56, lit)
-    col(c - 4, c + 4, 48, 49, c - 4, c + 4, BRASS_LIGHT)
-    candle(v, c - 2, c - 2, 49, 60, lit)
+        for d in range(2, 10):
+            lo = jof(d - 1) if d > 2 else jof(d)
+            for j in range(lo, jof(d) + 2):
+                v.set(c + dx * d, j, c + dz * d, BRASS_DARK if j == lo else BRASS)
+        ex, ez, j = c + dx * 9, c + dz * 9, jof(9) + 2
+        disc(v, ex, ez, 2, j, j + 1, BRASS)                    # the cup
+        disc(v, ex, ez, 1, j + 1, j + 2, BRASS_LIGHT)
+        candle(v, ex, ez, j + 2, j + 14, lit)
+    candle(v, c, c, 47, 60, lit)
     return v
 
 
 def candle(v, x, z, j0, j1, lit):
-    """A candle 4 x 4 from j0 to j1, cream wax, and its flame when lit (orange base, a yellow column, a pale tip)."""
-    v.box((x, x + 4), (j0, j1), (z, z + 4), WAX)
+    """A slender candle 3 x 3 round the cell (x, z) from j0 to j1, cream wax, a wick or when lit a small flame."""
+    v.box((x - 1, x + 2), (j0, j1), (z - 1, z + 2), WAX)
     if lit:
-        v.box((x + 1, x + 3), (j1, j1 + 3), (z + 1, z + 3), FLAME_ORANGE)
-        v.box((x + 1, x + 3), (j1 + 3, j1 + 7), (z + 1, z + 3), FLAME_YELLOW)
-        v.box((x + 1, x + 2), (j1 + 7, j1 + 9), (z + 1, z + 2), FLAME_TIP)
+        disc(v, x, z, 1, j1, j1 + 3, FLAME_ORANGE)              # a plus of five cells for the body
+        v.box((x, x + 1), (j1 + 3, j1 + 6), (z, z + 1), FLAME_YELLOW)
+        v.box((x, x + 1), (j1 + 6, j1 + 8), (z, z + 1), FLAME_TIP)
+    else:
+        v.box((x, x + 1), (j1, j1 + 1), (z, z + 1), "#2e2216")
 
 
 # ---------------------------------------------------------------- the broken pot
@@ -448,7 +458,7 @@ def glow(path, colours):
     lit = {c.lower() for c in colours}
     for m in j["materials"]:
         if m["name"].lower() in lit:
-            m["emissiveFactor"] = [round(c * 0.6, 6) for c in m["pbrMetallicRoughness"]["baseColorFactor"][:3]]
+            m["emissiveFactor"] = [round(c * EMISSIVE, 6) for c in m["pbrMetallicRoughness"]["baseColorFactor"][:3]]
     js = json.dumps(j, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
     out = b[:12] + struct.pack("<I", len(js)) + b[16:20] + js + rest

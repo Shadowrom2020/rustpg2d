@@ -982,7 +982,8 @@ impl Game {
     /// A round of the fight is over (or the fight ended in it): six seconds of the world's time
     /// pass. The clock goes on by them, and what hangs on it with it (the hour and the light,
     /// regrowing props, crops, hunger, diseases); the world outside the fight (characters not in
-    /// it, timers, spawners) plays them out over the next moments. Durations counted in rounds
+    /// it, timers) plays them out over the next moments (spawners count the clock, holding
+    /// back who is due until the fight is over). Durations counted in rounds
     /// (conditions, spells) are counted by the turns themselves.
     pub(in crate::runtime) fn round_passed(&mut self) {
         let hours = self.round_clock.round_over(&mut self.world);

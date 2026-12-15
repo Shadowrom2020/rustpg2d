@@ -11,6 +11,19 @@ What 0.39.0 (*In three dimensions*), 0.40.0 (*Finer shapes*) and 0.41.0 (*A worl
 ### What players see
 
 #### Game
+- **Spawners count their *After time* in minutes of the game's clock, and nobody comes back during a fight:** a
+  defeated character of a spawner or encounter zone with *After time* used to return after its seconds of real time,
+  counted every frame and in a fight by its rounds (a giant rat of the Wilds' 30-second zones was back after five
+  rounds, while the fight still ran). The time is now *Minutes* of the game's clock (`Respawn::After { minutes }`, 60
+  when left out, the editor's *Back after (minutes of game time)*): the spawners count what the clock moved on, so
+  walking around, sleeping, resting, travelling and a fight's rounds count and a paused game (the pause menu, the map
+  screen) doesn't; a sleep of eight hours brings back everyone due within them (before, every sleep brought everyone
+  back). While a fight runs on the map nobody appears; who is due comes back when it is over, still never within three
+  tiles of the hero. Waiting returns are still not saved (the group is full again when the map is entered). Every
+  *After time* zone of the example is an hour now: in the Wilds the 30 encounters `spawner_*` that had 30 or 45
+  seconds, `practice` (8), `wolves_0` to `wolves_5` (90), the bats' spawners `bats_0` to `bats_3` (60) and
+  `orc_camp_m` / `orc_camp_f` (120); in the forest `goblin_camp` (90). The agent server's zone tools take
+  `{"After": {"minutes": 60.0}}`.
 - **Texture detail follows the view (Options › Graphics › *Texture detail*):** *Automatic* (the default) sends the
   ground's pictures and the 3D models' textures to the graphics card from the mipmap level the window and the *View
   size* can show, never with fewer than one texel to a screen pixel, so the world looks as at *Full*; *Full* keeps
@@ -1463,6 +1476,12 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   `RUSTPG_ALLOW_SOFTWARE=1`, none that lacks what the engine needs, and says so in the game's words.
 
 #### The example
+- **Dead four-legged creatures lie on the ground:** the bodies of giant rats, wolves and every other creature
+  whose model is fitted to the *four legs* rig template (75 models of the starter library, 6 of the example) floated above
+  the ground once they had fallen, their shadows apart from them, on every map, after a reload too. The template's `Die` clip lifted the hips 0.38 of its
+  height instead of lowering them (the hips bone's own up axis points down: `scripts/art/rigs/templates.py` wrote the
+  drop with the wrong sign); its `Die` now ends with the hips at 0.24, the body lying on its side on the ground
+  (`rig_quadruped.glb` in the example and the starter library, only that clip's hips track changed).
 - **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat painted
   slabs standing on the ground along the wall. They are models of a wall plate, an arm out of the wall, hangers and
   a board with the emblem on both faces, at a right angle to the wall and above a figure's head
@@ -1672,6 +1691,9 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   sword at the hip and a backpack, nothing in its hands; in bed only what it wears.
 
 ### Breaking
+- **A spawner's or encounter's *After time* is `minutes`** of the game's clock (was `seconds` of real time): a map
+  written before reads its `After(seconds: N)` as an hour (`minutes` left out), whatever N was. The example's maps
+  are written again with an hour.
 - **Everything made before 0.41.0 is refused** (the maintainer's decision of 2026-12-15, before the SRD 5.2 work), with one
   message, in the game and in the editor: "This was made with a version of R(ust)PG before 0.41.0, which this version can no
   longer read." (in every built-in language where the game shows it). How a file says its version:

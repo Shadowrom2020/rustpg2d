@@ -669,7 +669,8 @@ and `draw` on its own. `update` runs, in order:
    corpses and left-behind loot that go by the clock (`corpses.rs`; a corpse's *Looted* triggers when its window closed with things taken);
    in a fight the clock stands still and each round's end adds six seconds
    (`srd::combat::RoundClock`, `Game::round_passed`); the world outside the fight (characters
-   not in it, timers, spawners) runs on what the rounds gave (`wdt`), not on the frame's time;
+   not in it, timers) runs on what the rounds gave (`wdt`), not on the frame's time; spawners
+   count the clock itself (`update_spawners`) and bring nobody back while a fight runs;
 4. debug toggle, quick save / quick load;
 5. the fade state machine (`finish_transition` switches the map at full black);
 6. pending events, autosave, game over;
@@ -706,7 +707,13 @@ cost double), cover counts lines from the attacker's tile middle to the target t
 through walls, high obstacles and creatures.
 
 **Spawners and encounters** (`runtime/spawner.rs`) share `SpawnerRt`: a zone, a group (a
-character id per member), respawn timers. A spawner's group is its `count` of one character; an
+character id per member), respawn countdowns. A countdown (`Respawn::After { minutes }`) is
+minutes of the game's clock: `update_spawners` takes what `WorldState::total_hours` moved on since
+its last frame (`Game::spawner_clock`, set when the map is entered), so time slept, rested,
+travelled or given by a fight's rounds counts and a paused game (the clock stands) doesn't; while
+`Game::fight` is set nobody due appears (the countdown goes on), and nobody appears within
+`MIN_PLAYER_DIST` tiles of the hero (who is due tries again each frame). Countdowns are not saved:
+the group is full again when the map is entered. A spawner's group is its `count` of one character; an
 encounter's (`ZoneKind::Encounter`) is its list, or with a difficulty a group `srd/encounter.rs`
 picks from it within the party's XP budget (`budget`: the hero's level and the companions on the
 map; `pick` seeded by `seed_of(map, zone)`, so a map shows the same group every visit), computed

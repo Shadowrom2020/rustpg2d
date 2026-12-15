@@ -1384,7 +1384,7 @@ E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
-and `long_rest()`; enemies due to respawn return, scheduled villagers are at their new places,
+and `long_rest()`; enemies whose respawn time (minutes of the game's clock) has passed by then return, scheduled villagers are at their new places,
 crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
 The hero is told how long they slept ("You slept 8 hours.", then "You feel rested."). The rules'
 limit holds as for any long rest: a second sleep within the day still passes its 8 hours but gives

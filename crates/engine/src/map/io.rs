@@ -369,6 +369,22 @@ mod tests {
         assert_eq!(bare, ZoneKind::Trap { trap: TrapSpec { fall_ft: 10, ..TrapSpec::default() } });
     }
 
+    /// A spawner's *After time* is minutes of the game's clock: it saves and loads them; one
+    /// without them (or with the `seconds` of before) waits an hour.
+    #[test]
+    fn respawn_minutes_round_trip() {
+        use crate::map::{Respawn, Zone, ZoneKind};
+        let mut m = Map::new("m", 8, 8);
+        let kind = ZoneKind::Spawner { character: "giant-rat".into(), count: 2, respawn: Respawn::After { minutes: 90.0 } };
+        let uid = m.alloc_uid();
+        m.zones.push(Zone { uid, name: "den".into(), x: 2, y: 3, w: 4, h: 3, kind: kind.clone(), triggers: vec![], loot: None, shape: Default::default() });
+        assert_eq!(decode(&encode(&m).unwrap()).unwrap().zones[0].kind, kind);
+        assert!(Meta::of(&m).zones[0].kind == kind && ron::to_string(&Meta::of(&m)).unwrap().contains("After(minutes:90.0)"));
+        for old in ["After()", "After(seconds: 30.0)"] {
+            assert_eq!(ron::from_str::<Respawn>(old).unwrap(), Respawn::After { minutes: 60.0 }, "{old}");
+        }
+    }
+
     /// One map object that can't be read (a newer version's variant, a hand edit) is left out
     /// with a warning; the rest of the map loads.
     #[test]

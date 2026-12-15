@@ -692,6 +692,8 @@ const LABELS: &[(&str, &str)] = &[
     ("Trigger.conditions", "If"),
     ("Trigger.actions", "Do"),
     ("Trigger.once", "Only once"),
+    // Spawner and encounter zones.
+    ("Respawn.After.minutes", "Back after (minutes of game time)"),
     // World maps: what happens on the way.
     ("WorldMapDef.terrains", "Terrains"),
     ("Terrain.terrain", "Terrain (empty: every other)"),
@@ -1192,7 +1194,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.hours", "h", 0.0, f64::NAN), ("SpellPart.Revive.within_hours", "h", 0.0, f64::NAN),
     ("*.hour", "h", 0.0, 24.0), ("ProjectConfig.start_hour", "h", 0.0, 24.0), ("UseSpot.sleep_until", "h", 0.0, 24.0),
     ("Cond.TimeBetween.from", "h", 0.0, 24.0), ("Cond.TimeBetween.to", "h", 0.0, 24.0),
-    ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN),
+    ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN), ("Respawn.After.minutes", "min", 0.0, f64::NAN),
     ("ProjectConfig.corpse_minutes", "min", 0.0, 1440.0), ("ProjectConfig.ground_loot_hours", "h", 0.0, f64::NAN),
     ("*.rounds", "rounds", 0.0, f64::NAN), ("SpellDef.duration_rounds", "rounds", 0.0, f64::NAN),
     ("*.fps", "per s", 0.0, f64::NAN),

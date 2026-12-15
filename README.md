@@ -155,6 +155,22 @@ runners for every platform and the example project, for:
 All of them need a graphics driver with Vulkan on Windows and Linux, Metal on macOS (a virtual machine
 needs 3D acceleration; DirectX 12 alone is not enough since 0.42). R(ust)PG is for the desktop: there is no web version of the editor or of exported games.
 
+### What your machine needs
+
+Measured with the example game (0.42.0, its largest map, a 1920 x 1080 window); a bigger game of
+your own needs more.
+
+| | A game made with R(ust)PG | The editor |
+|---|---|---|
+| **Processor** | 64-bit x86 (Intel or AMD), or Apple Silicon on macOS | the same |
+| **Memory** | 4 GB (the example uses about 1.1 GB) | 8 GB (about 2.7 GB with a large map open) |
+| **Graphics** | a card or a processor's built-in graphics with a Vulkan driver (Metal on macOS) and 1 GB of video memory (the example's textures take about 470 MB at 1080p, 640 MB at 1440p and above) | the same, 2 GB of video memory |
+| **System** | Windows 10 / 11, macOS 11, or Linux with glibc 2.34 | the same |
+
+A software renderer (no graphics driver, or a virtual machine without 3D acceleration) is refused
+with a message. On a card short of memory, the player's option *Texture detail* (*Half*, *Quarter*)
+makes the textures smaller.
+
 The **starter asset library** (everything the example game is made of, plus more: materials,
 props, characters, sounds, music, structures, fonts for Chinese, Japanese and Korean) is a download
 of its own, the pack `rustpg-starter-library-X.Y.Z.rpgpack` on the same release page. The

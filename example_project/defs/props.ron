@@ -3348,7 +3348,18 @@
         default_state: "default",
         states: [],
         hitbox: (32.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "read_placed_text",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((
@@ -3359,6 +3370,7 @@
         )),
         snap: 32,
         model: "sign_tavern_3d",
+        interactive: true,
     ),
     (
         id: "sign_bakery",
@@ -3371,11 +3383,23 @@
         default_state: "default",
         states: [],
         hitbox: (32.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "read_placed_text",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         snap: 32,
         model: "sign_bakery_3d",
+        interactive: true,
     ),
     (
         id: "sign_smithy",
@@ -3388,11 +3412,23 @@
         default_state: "default",
         states: [],
         hitbox: (32.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "read_placed_text",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         snap: 32,
         model: "sign_smithy_3d",
+        interactive: true,
     ),
     (
         id: "sign_apothecary",
@@ -3405,11 +3441,23 @@
         default_state: "default",
         states: [],
         hitbox: (32.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "read_placed_text",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         snap: 32,
         model: "sign_apothecary_3d",
+        interactive: true,
     ),
     (
         id: "grave_cross",

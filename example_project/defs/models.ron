@@ -32839,7 +32839,7 @@
         id: "pot_broken_3d",
         name: "Clay Pot, broken (3D)",
         file: "models/pot_broken_3d.glb",
-        height: 11.5,
+        height: 12.0,
     ),
     (
         id: "flower_pot_3d",
@@ -32869,13 +32869,13 @@
         id: "candle_stand_3d",
         name: "Candle Stand (3D)",
         file: "models/candle_stand_3d.glb",
-        height: 34.6,
+        height: 34.0,
     ),
     (
         id: "candle_stand_out_3d",
         name: "Candle Stand, out (3D)",
         file: "models/candle_stand_out_3d.glb",
-        height: 30.0,
+        height: 30.5,
     ),
     (
         id: "brazier_3d",
@@ -32893,7 +32893,7 @@
         id: "signpost_3d",
         name: "Signpost (3D)",
         file: "models/signpost_3d.glb",
-        height: 30.0,
+        height: 30.5,
     ),
     (
         id: "sign_tavern_3d",
@@ -32923,13 +32923,13 @@
         id: "lever_3d",
         name: "Lever (3D)",
         file: "models/lever_3d.glb",
-        height: 26.8,
+        height: 27.0,
     ),
     (
         id: "lever_on_3d",
         name: "Lever, on (3D)",
         file: "models/lever_on_3d.glb",
-        height: 26.8,
+        height: 27.0,
     ),
     (
         id: "bell_rope_3d",
@@ -32959,25 +32959,25 @@
         id: "wooden_door_3d",
         name: "Wooden door (3D)",
         file: "models/wooden_door_3d.glb",
-        height: 32.9,
+        height: 33.0,
     ),
     (
         id: "blue_door_3d",
         name: "Blue door (3D)",
         file: "models/blue_door_3d.glb",
-        height: 34.1,
+        height: 34.0,
     ),
     (
         id: "arched_door_3d",
         name: "Arched door (3D)",
         file: "models/arched_door_3d.glb",
-        height: 42.1,
+        height: 41.0,
     ),
     (
         id: "dungeon_door_3d",
         name: "Dungeon door (3D)",
         file: "models/dungeon_door_3d.glb",
-        height: 43.3,
+        height: 43.0,
     ),
     (
         id: "cave_entrance_3d",
@@ -32989,7 +32989,7 @@
         id: "dungeon_torch_3d",
         name: "Dungeon torch (3D)",
         file: "models/dungeon_torch_3d.glb",
-        height: 35.8,
+        height: 36.0,
     ),
     (
         id: "boulder_3d",

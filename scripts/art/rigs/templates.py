@@ -176,7 +176,9 @@ def quadruped(out_dir):
 
     def attack(t):
         a = curve(t, [(0, 0), (0.35, -1), (0.55, 1), (0.75, 1), (1, 0)])
-        p = P(Hips=((0, 0, 0), (0, 0.12 * a, -0.03 * abs(a))), Neck=((-18 * a, 0, 0),), Head=((-10 * max(a, 0), 0, 0),),
+        # (The hips bone's own Z points down on this template, as in `die`: the crouch is +Z. Written as -Z until 0.42 it lifted the
+        # hips by 0.04 instead of crouching them by 0.03.)
+        p = P(Hips=((0, 0, 0), (0, 0.12 * a, 0.03 * abs(a))), Neck=((-18 * a, 0, 0),), Head=((-10 * max(a, 0), 0, 0),),
               FrontLeg_L=((-20 * max(a, 0), 0, 0),), FrontLeg_R=((-20 * max(a, 0), 0, 0),), Tail=((12 * a, 0, 0),))
         return p
 

@@ -1469,6 +1469,11 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
 
 ### Fixes
 
+#### Rig templates
+- **The four legs rig template's *Attack* crouches instead of lifting:** the hips' drop had the same sign error as its
+  *Die* (the hips bone's own Z points down on this template): the clip lifted the hips by 0.04 instead of crouching
+  them by 0.03. `rig_quadruped.glb` in the example and the starter library (only the *Attack* clip's hips track changed).
+
 #### The editor's window
 - **The editor refuses a software renderer as the game does:** its window took whatever graphics adapter the driver
   listed first, a software renderer too, and only printed a line when the adapter lacked something. It now chooses
@@ -1486,14 +1491,35 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   script found the signpost the player stands at by a table of tiles (`signposts()` in `scripts/main.rhai`), and the
   village's sign had been moved to 36, 20 while the table still said 37, 17 (the starter library's table was staler:
   the mine and the Wilds' signs, the camp's missing). Using a signpost now tells it by the prop's own name on the map
-  (`self_name()`: `signpost_` + the id), so a moved sign cannot break it; `signpost_seen()` (the zones' *Enter*, a
-  zone has no name to ask for) still takes the nearest sign by the table's tile, now correct. The manual's *Fast
-  travel by signposts* says so; the library's functions were sent again.
+  (`self_name()`: `signpost_` + the id), so a moved sign cannot break it; `signpost_seen()` (the zones' *Enter*) took
+  the nearest sign by the table's tile (replaced by the zones' own events, see *Signposts are found without a table of
+  tiles*). The manual's *Fast travel by signposts* says so; the library's functions were sent again.
 - **The graveyard's tombstones and grave crosses are solid models:** they were the old painted pictures on flat cards
   (a sliver from two of the four facings). `scripts/art/props/graves.py` makes them from voxels: a tombstone with a
   plinth, a rounded slab 4.5 px thick, an engraved cross on both faces and moss; a wooden grave cross, bound with a rope,
   on a stepped mound. Same size and places as before (the models' heights are 31.0 and 32.5 px); the props' pictures
   were rendered again from them.
+- **Eleven more flat props are solid models:** the signpost, the lever (off and on), the dungeon torch, the candle stand
+  (lit and out), the broken pot and the wooden, blue, arched and dungeon doors were the old picture pushed out into a thin
+  slab, a sliver from the side. `scripts/art/props/solids.py` makes them from voxels: a signpost on a stone foot with three
+  arrow boards on three of its faces; a lever with a stone base, an iron plate and pivot and a handle with a red knob
+  leaning west (off) or a green one leaning east (on); a wall plate with an arm and two rings holding a torch whose
+  flame glows; a turned brass stand with four arms and five candles, their flames lit or gone; the pot's foot and jagged
+  wall with shards lying round it; doors with a frame (wood with a stone coping, ashlar, voussoirs), a leaf of planks
+  recessed in it, iron bands, hinge straps and a ring on both faces. About the same size as before (the models'
+  heights are 30.5, 27.0, 35.5, 34.5 / 30.0, 12.0, 33.0, 34.0, 41.0 and 43.0 px); 350 to 800 triangles each. The props'
+  pictures were rendered again from them. Where the example places them nothing moved: the candle stands in the
+  houses and the signposts stay where they were, and no door, lever or torch of these is placed in the example (the
+  doors lie in the *Flat* layer of a map as exit markers, where the engine lays a model on its back, pressed flat).
+- **The shop signs can be read:** E or a click on a *Tavern Sign*, *Bakery Sign*, *Smithy Sign* or *Apothecary Sign* says
+  the name written on the placed sign (its *Text* in the Inspector: `self_text()`, as the *Sign* and the notice board do), no
+  scripting: the definitions have one *Interact* event running `read_placed_text()` and are interactive. The village's
+  four say *The Copper Kettle*, *The Golden Loaf*, *Brom's Smithy* and *Wren's Apothecary*; the dock tavern's sign in the
+  harbour, which was scenery (a decoration), is a placed prop now and says *The Drowned Anchor*. German complete.
+- **Signposts are found without a table of tiles:** the *Trigger* zone round each signpost (five: the square, the
+  Whisperwood clearing, the old mine, the Wilds, the old camp) sets its flag and says "A signpost! ..." by an event of its
+  own (if not the flag `signpost_found_<id>`, set it, bark), so `signpost_seen()` is gone and the `x` / `y` of the
+  `signposts()` table too (the manual's *Fast travel by signposts* and the library's functions say so).
 
 - **The shop signs hang from an arm:** the tavern's, bakery's, smithy's and apothecary's signs were flat painted
   slabs standing on the ground along the wall. They are models of a wall plate, an arm out of the wall, hangers and

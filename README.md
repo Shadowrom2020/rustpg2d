@@ -165,7 +165,7 @@ your own needs more.
 | **Processor** | 64-bit x86 (Intel or AMD), or Apple Silicon on macOS | the same |
 | **Memory** | 4 GB (the example uses about 1.1 GB) | 8 GB (about 2.7 GB with a large map open) |
 | **Graphics** | a card or a processor's built-in graphics with a Vulkan driver (Metal on macOS) and 1 GB of video memory (the example's textures take about 470 MB at 1080p, 640 MB at 1440p and above) | the same, 2 GB of video memory |
-| **System** | Windows 10 / 11, macOS 11, or Linux with glibc 2.34 | the same |
+| **System** | Windows 10 / 11, macOS 11 or newer, or Linux with glibc 2.34 or newer (Debian 12, Ubuntu 22.04, Fedora 35, RHEL 9 and everything later) | the same |
 
 A software renderer (no graphics driver, or a virtual machine without 3D acceleration) is refused
 with a message. On a card short of memory, the player's option *Texture detail* (*Half*, *Quarter*)

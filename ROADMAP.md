@@ -780,7 +780,7 @@ short plan (CLAUDE.md, *Content first*).
     to be confirmed in a short plan).
   - *The Generate art page's examples, and what was learned about making art* (the user, 2026-12-14: "The create Art dialog has an orc_shaman example text in the input box. I'd like a good comprehensive example in the input boxes that changes to a fitting example if the category is switched. We should also update the manual with what we've learned during 0.42.0"; corrected the same day: "sorry, I meant what we've learned during 0.41.0"). Today the page (`crates/studio/src/artpage.rs`) shows one hint whatever is chosen: the id `orc_shaman` and a description of an orc shaman, also for an item icon, a painted picture, a creature or a prop's model. Each category (`ArtKind`: icon, portrait, picture, 3D character, creature, an item's model, clips, a prop's model...) gets an id and a description of its own as the hint, written as a description that works for that kind: what to name (subject, material, colours, pose or view, what to leave out), at the length that gave good results, changing when the category is switched and never overwriting what the creator typed. A small change to the editor's window (Rust: confirmed in a short plan), with a UI test that the hint follows the category. The manual's `10-art-and-sound.md` gets a part on describing art well, from what the sessions learned making the figures, heads, hair, armour, props and buildings (which words helped and which misled, one subject a request, reference pictures, what Meshy refuses, sizes and costs, what to mend afterwards by hand or by script), gathered from `Documentation/architecture.md` and the kit's notes rather than from memory. The manual part holds what was learned during 0.41.0's art work (the figures from base meshes, heads, hair and beards, armour, hoods, props, buildings, water and interiors), written in 0.42.0.
 
-  **The rules move to the SRD 5.2** (the user, 2026-12-14: "another roadmap item for 0.42.0 migration to the SRD 5.2"). Not
+  **The rules move to the SRD 5.2.1** (the user, 2026-12-14: "another roadmap item for 0.42.0 migration to the SRD 5.2"). Not
   engine speed; the rules follow the SRD 5.1 since 0.28 (classes, spells, monsters, equipment, combat: the library's
   definitions and the engine's rules code). A study first, then a plan weighed with the user, because it changes what
   players build and what saves hold.
@@ -877,6 +877,45 @@ short plan (CLAUDE.md, *Content first*).
       against the new numbers; the SRD 5.2's attribution statement in the credits, the editor's About and the manual in
       place of 5.1's.
     - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
+  - **Added by the user on 2026-12-15** (after the parts above were planned; each a part of its own, the audit before the
+    rule changes so they take its findings in):
+    - *The document's name:* the current document is the **SRD 5.2.1** (https://www.dndbeyond.com/srd; the comparison
+      was already read from it). The game's attribution, the editor's About, the manual, the CHANGELOG and this block say
+      5.2.1: the CC BY 4.0 notice cites the exact version.
+    - [ ] *The whole engine checked for SRD conformity* ("we should also check the whole game engine for SRD conformity
+      and make sure all the pre-srd rules are adapted to SRD conformity"). First an audit, read only: every rule the
+      engine applies against 5.2.1's text, not only what the comparison of 5.1 with 5.2.1 lists (attack and damage rolls,
+      armour class, saving throws, conditions, movement, resting, hiding, death, experience and levels, monsters' turns,
+      the turn order). Then every pre-SRD mechanic replaced by the SRD's rule or listed with the reason to keep it, for
+      the user: the pre-SRD character fields (`max_hp`, `damage`, `weapon`, `defense`, `touch_effect`, `windup`: removed,
+      "every character has a stat block now"), leftovers of the real-time fights, home-made formulas. Where the engine
+      differs on purpose (a tile as 1.5 m, what a computer game can't play as written): one list in the manual.
+    - [ ] *Deities and pantheons* ("The SRD 5.2 dropped deities and pantheons, but they are still important for clerics.
+      We should give game creators a possibility to define gods and pantheons for players to choose from. We should also
+      include an example pantheon with a handfull of gods for the example project (not the starter library) and include
+      the deity choice in the character generator for clerics"). Gods are definitions of their own: name, title,
+      description, alignment, the domains they stand for, a holy symbol (the definition's own icon); pantheons group
+      them, several a project. The character generator has a step to choose a god: **a cleric must choose one**
+      ("Clerics are not strictly required to worship a god either, they can serve a pantheon, cosmic force or philosophy
+      as an alternative. For the sake of simplicity I would restrict them to Gods for now"), **every other class may
+      choose one or none** ("paladins may choose no deity and have any alignment. All characters should be able to chose
+      a god optionally": a paladin's power comes from the oath); a project setting names the classes that must. The
+      choice shows on the character window and can be read, set and tested from scripts and events (a priest's dialog,
+      a shrine). A god's domains only describe the god (5.2.1 has one cleric subclass, Life Domain); choosing a god has
+      no rule effect of its own: what a faith does is the creator's content. The example: an invented pantheon of a
+      handful of gods, one of them lawful good (no names from D&D: CC BY covers the SRD's text only), and one use of it
+      in play (a shrine that blesses its god's followers). *Later idea:* a cleric serving a whole pantheon, a cosmic
+      force or a philosophy.
+    - [ ] *Alignment* ("We should also include Alignment in the character generator and add possibilities to use these in
+      scripts, conversations and other interactions. For example: in a dialog there could be alignment dependent choices
+      on the alignment or parts of the alignment (good, neutral, evil or lawful, neutral, chaotic or combinations of
+      that)"). The hero has an alignment of two axes (lawful / neutral / chaotic, good / neutral / evil), chosen in the
+      character generator (a step a project can switch off), shown on the character window; no class restricts it. One
+      condition, *Alignment is...*, tests the whole or one axis or a set of them ("any good", "not evil", "lawful good");
+      a dialog's choice can carry it; script functions read the alignment or an axis and change it. Gods, companions
+      and characters with a stat block use the same two axes in place of today's free text (`StatBlock.alignment`), so
+      a temple can compare the hero's with its god's. A god does not restrict the alignment nor the other way round: in
+      the example one priest remarks on a mismatch.
   - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
     levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
     damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each

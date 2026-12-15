@@ -312,6 +312,11 @@ pub struct Made {
 }
 
 impl Made {
+    /// About what it holds in memory (bytes; `RUSTPG_PERF`'s memory lines).
+    pub fn bytes(&self) -> usize {
+        self.bytes.len() + self.page.len() * 4 + self.wet_of.len() * 4 + self.wet.len() * std::mem::size_of::<[u16; BLOCK]>() + self.standing.len() * 8
+    }
+
     /// Where page `p` lies in the texture (its corner, texels).
     pub fn page_at(&self, p: u32) -> (usize, usize) {
         let p = p as usize;
@@ -937,6 +942,11 @@ pub struct Field {
 }
 
 impl Field {
+    /// About what it holds in memory beside its texture (bytes): its blocks' water.
+    pub fn cpu_bytes(&self) -> usize {
+        self.wet_of.len() * 4 + self.wet.len() * std::mem::size_of::<[u16; BLOCK]>()
+    }
+
     /// The field `made` on the card.
     pub fn upload(made: &Made) -> Field {
         let texture = Texture2D::from_rgba8(made.tex_w as u16, made.tex_h as u16, &made.bytes);

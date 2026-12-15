@@ -544,6 +544,12 @@ impl Ground {
         Ground { w: width * CELLS, h: height * CELLS, chunks_w, chunks_h, chunks: vec![GroundChunk::Fill(0); n], revs: vec![0; n] }
     }
 
+    /// About what it holds in memory (bytes): its chunks, the painted ones' cells, the edit counters.
+    pub fn bytes(&self) -> usize {
+        let cells: usize = self.chunks.iter().map(|c| if let GroundChunk::Cells(v) = c { v.len() } else { 0 }).sum();
+        self.chunks.len() * std::mem::size_of::<GroundChunk>() + cells + self.revs.len() * 4
+    }
+
     /// Size in cells.
     pub fn size(&self) -> (u32, u32) {
         (self.w, self.h)

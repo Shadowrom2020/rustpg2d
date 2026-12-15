@@ -1417,6 +1417,18 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   with this version's figures four games at once, or all the editor's tests in one process, passed the runner's 16 GB
   and the runner was shut down. The play tests run two at a time there (`RUSTPG_PLAY_TESTS=2`) and the editor's tests
   each in a process of its own (`scripts/ci/editor-tests.sh`).
+- **A game off screen no longer grows to 6 GB beside another program on the card:** a scripted run or a play test
+  (`RUSTPG_OFFSCREEN`, `gfx::init_headless`) shows its frames to nobody, so nothing held a new frame back as a window's
+  surface does; when the card fell behind, frames piled up and what they waited with was never given back. A frame off
+  screen now waits until the card has finished the frame before it (`gfx::end_frame`). Two games at once on the village:
+  1.9 GB each for 70 s, where each reached 6.6 GB; the frame rate is the same.
+- **Models read ahead are let go with the rest:** models a worker had finished while the game started were put in their
+  places by the first frame, after the first map's leftovers had been let go, and stayed (half the example's models at
+  the start). `Models::let_go` takes them first: the village starts with 163 models and 431 MB of them instead of 346
+  and 694 MB.
+- **The smoke run starts one editor less:** `mcp_build WORK PORT walk` walks the agent server's other tools (what
+  `mcp_smoke` asks of the example) on the game it has just built, and `scripts/ci/smoke.sh` runs it so; its 15 checks
+  stay.
 - **Leaving a map no longer stops the game when its models shared a texture:** with the shared textures above, a game
   that let go of a left map's models (above 192 MB of them) counted what it freed higher than what it held; a debug
   build stopped there with *attempt to subtract with overflow* (CI's smoke run found it in the game an agent builds:
@@ -1432,6 +1444,13 @@ for what is still the kit's (the creatures, the heads of goblins and the like, t
   that checks the map and the clock, and the old save, the map change with its autosave and the quick save are one
   start (the fixture save put at the village's east edge, two `status` lines, `press f5` at the end). Every check and
   its PASS line stays; the run with a card takes 61 s instead of 66 s (`scripts/ci/smoke.sh`).
+- **`RUSTPG_PERF` says more of where the memory goes:** beside every `held` line a `held_more` line sizes what it
+  left out: the map and the runtime's data for it, the maps kept for the way back, the ground's atlases and the water
+  on the card, the map screen's and the minimap's pictures, the fonts' glyph atlases, the decoded sounds, and every
+  texture alive on the card. `held` says a sheet's picture in memory and on the card apart (`sheets_cpu_mb`,
+  `sheets_gpu_mb`, where `sheets_mb` was both), and the three lines come once more (`at=loaded`) when the models loaded
+  beside the frame are all in. In the village (debug build) the sounds hold 189 MB, the ground's atlases 128 MB on the
+  card and the fonts' atlases about 60 MB (chapter 17, *Measuring loading and frames*).
 
 #### Fixes
 - **On a chair or in a bed the hero wears their own clothes and armour:** a hero sitting or lying on furniture was drawn

@@ -7,7 +7,11 @@
 //!   `[perf] load model id=ID ms=N` the ten slowest models, `[perf] load first_frame ms=N` and
 //!   `[perf] load poses_settled ms=N` (since the program started);
 //! - `[perf] mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` (Linux; `n/a` elsewhere), `[perf] held at=WHEN
-//!   …` (what the loaded pictures and models hold) and `[perf] atlas …`;
+//!   …` (what the loaded pictures and models hold, in memory and on the card), `[perf] held_more
+//!   at=WHEN …` (the rest that can be sized: the map, the ground and water, the map screen's
+//!   pictures, fonts, sounds, every texture on the card; each kind sized in its own system's file)
+//!   and `[perf] atlas …`; WHEN is `game_made`, `map:NAME` and, once the models loaded beside the
+//!   frame are all in, `loaded`;
 //! - `[perf] systems frames=N name=MS/CALLS …`: once a second beside the frame line, the
 //!   milliseconds a frame each timed system took (nested ones count in their parents too) and
 //!   how often it ran in that second;
@@ -113,6 +117,11 @@ pub fn first(key: &'static str) -> bool {
             true
         }
     })
+}
+
+/// Bytes as megabytes (MiB), for the memory lines.
+pub fn mb(bytes: usize) -> f64 {
+    bytes as f64 / (1024.0 * 1024.0)
 }
 
 /// `[perf] mem at=AT rss_mb=N peak_mb=N swap_mb=N` (`n/a` where the system doesn't tell;

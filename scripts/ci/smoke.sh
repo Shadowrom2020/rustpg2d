@@ -3,13 +3,12 @@
 # (CI's "Runtime smoke" job; runs the same way on a developer machine). It checks `status` fields
 # of scripted runs: title screen, a map with the player, the clock, loading a save game of 0.35,
 # quick-saving, a map change with its autosave, a turn-based fight, how long loading the example
-# takes (RUSTPG_PERF), the agent server of the editor
-# without a window driven by its smoke client (crates/studio/examples/mcp_smoke.rs), a small game
-# built from an empty project through that server and played (crates/studio/examples/mcp_build.rs),
-# and the editor in a window opening a map.
+# takes (RUSTPG_PERF), a small game built from an empty project through the agent server of the
+# editor without a window and played, and that server's other tools walked on it
+# (crates/studio/examples/mcp_build.rs with `walk`), and the editor in a window opening a map.
 #
-# Needs target/debug/rustpg-game, rustpg-editor, examples/mcp_smoke and examples/mcp_build:
-#   cargo build -p rustpg-game -p rustpg-editor && cargo build -p rustpg-editor --example mcp_smoke --example mcp_build
+# Needs target/debug/rustpg-game, rustpg-editor and examples/mcp_build:
+#   cargo build -p rustpg-game -p rustpg-editor && cargo build -p rustpg-editor --example mcp_build
 #   scripts/ci/smoke.sh            # BIN=<dir> for other binaries, WORK=<dir> to keep the logs
 # Without a display (CI) every run goes through xvfb-run.
 set -uo pipefail
@@ -112,35 +111,28 @@ line=$(game "seed 5; wait 2; waitturn 30; turn fast; turn end; waitturn 30; turn
 # (Two attack rolls: the rat's on its turn, then the player's.)
 expect "a turn-based fight" "$line" "rolls=attack:" ",attack:"
 
-# The editor without a window (rustpg-editor --headless): its agent server on the scratch project,
-# driven by the smoke client (lists the tools, edits the project, writes art, captures a
-# structure, sends assets to the scratch library, play-tests; needs the game next to it).
-if [ -x "$BIN/rustpg-editor" ] && [ -x "$BIN/examples/mcp_smoke" ]; then
-  cp -r "$WORK/proj" "$WORK/agent-proj"
-  # (Under the display the games get: the editor itself opens no window, but its play-tests do.)
-  RUSTPG_FOLDER_PROJECTS=1 RUSTPG_REPO=0 "${X[@]}" "$BIN/rustpg-editor" --headless "$WORK/agent-proj" --mcp "$PORT" --seconds 300 > "$WORK/studio-mcp.log" 2>&1 &
-  studio=$!
-  for _ in $(seq 1 120); do
-    curl -s -o /dev/null "http://127.0.0.1:$PORT/mcp" && break
-    sleep 0.5
-  done
-  if timeout 280 "$BIN/examples/mcp_smoke" "$PORT" headless > "$WORK/mcp_smoke.log" 2>&1; then echo "PASS agent server smoke client (no window)"; else echo "FAIL agent server smoke client (no window):"; cat "$WORK/mcp_smoke.log"; failed=$((failed + 1)); fi
-  kill "$studio" 2>/dev/null; pkill -f "rustpg-editor --headless $WORK/agent-proj" 2>/dev/null; wait "$studio" 2>/dev/null
-else
-  echo "SKIP the agent server: no $BIN/rustpg-editor or $BIN/examples/mcp_smoke"
-fi
-
-# An agent builds a small game from an empty project through the server (a second editor without
-# a window, which the client starts itself on a scratch project, library and home in
-# $WORK/agent-build) and plays it through: crates/studio/examples/mcp_build.rs.
+# An agent builds a small game from an empty project through the editor's agent server (an editor
+# without a window, which the client starts itself on a scratch project, library and home in
+# $WORK/agent-build) and plays it through, then walks the server's other tools on that game (reads
+# and paints its map, writes art, captures a structure, sends assets to the scratch library, shares
+# and installs a pack; `walk`, what mcp_smoke asks of the example: one editor started for both):
+# crates/studio/examples/mcp_build.rs.
 if [ -x "$BIN/rustpg-editor" ] && [ -x "$BIN/examples/mcp_build" ]; then
-  if BIN="$BIN" timeout 900 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" > "$WORK/mcp_build.log" 2>&1; then
+  BIN="$BIN" timeout 900 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" walk > "$WORK/mcp_build.log" 2>&1
+  built=$?
+  # (The lines before the walk's mark are the game's, those after it the walk's.)
+  if ! sed '/(the tool walk)/,$d' "$WORK/mcp_build.log" | grep -q '^FAIL' && grep -q 'built and played in' "$WORK/mcp_build.log"; then
     echo "PASS a game built from an empty project by the agent client, played through"
   else
-    echo "FAIL a game built from an empty project by the agent client:"; grep -v '^PASS' "$WORK/mcp_build.log"; failed=$((failed + 1))
+    echo "FAIL a game built from an empty project by the agent client:"; sed '/(the tool walk)/,$d' "$WORK/mcp_build.log" | grep -v '^PASS'; failed=$((failed + 1))
+  fi
+  if [ "$built" = 0 ] && grep -q '(the tool walk: all checks passed)' "$WORK/mcp_build.log"; then
+    echo "PASS agent server smoke client (no window)"
+  else
+    echo "FAIL agent server smoke client (no window):"; sed -n '/(the tool walk)/,$p' "$WORK/mcp_build.log" | grep -v '^PASS'; failed=$((failed + 1))
   fi
 else
-  echo "SKIP the game built by an agent: no $BIN/rustpg-editor or $BIN/examples/mcp_build"
+  echo "SKIP the agent server and the game built by an agent: no $BIN/rustpg-editor or $BIN/examples/mcp_build"
 fi
 
 # The new editor in a window: it opens the scratch project (a folder: converted into a project file

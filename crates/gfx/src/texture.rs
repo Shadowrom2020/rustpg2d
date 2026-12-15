@@ -1,7 +1,7 @@
 //! Pictures in memory ([`Image`]), on the GPU ([`Texture2D`]), and pictures drawn into
 //! ([`RenderTarget`], [`Screen`]).
 
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use glam::{vec2, Vec2};
@@ -266,6 +266,29 @@ impl Image {
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
+/// The textures alive now and their bytes on the card ([`textures_held`]).
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
+
+/// How many textures are alive in this process and about how much of the card they take (every
+/// level of their mipmaps, four bytes a pixel): `RUSTPG_PERF`'s memory lines, whoever made them
+/// (sheets, models, the ground, fonts, the minimap, render targets).
+pub fn textures_held() -> (usize, usize) {
+    (LIVE.load(Ordering::Relaxed), LIVE_BYTES.load(Ordering::Relaxed))
+}
+
+/// The bytes of a `width` x `height` texture with `levels` mipmap levels (each half the last).
+fn texture_bytes(width: u32, height: u32, levels: u32) -> usize {
+    (0..levels.max(1)).map(|k| ((width >> k).max(1) as usize) * ((height >> k).max(1) as usize) * 4).sum()
+}
+
+impl Drop for TexInner {
+    fn drop(&mut self) {
+        LIVE.fetch_sub(1, Ordering::Relaxed);
+        LIVE_BYTES.fetch_sub(texture_bytes(self.width, self.height, self.texture.mip_level_count()), Ordering::Relaxed);
+    }
+}
+
 pub(crate) struct TexInner {
     pub id: u64,
     pub texture: wgpu::Texture,
@@ -323,6 +346,10 @@ impl Texture2D {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        // (Two counters: what the card holds is asked for only by the perf report, which can't
+        // walk every owner of a texture.)
+        LIVE.fetch_add(1, Ordering::Relaxed);
+        LIVE_BYTES.fetch_add(texture_bytes(width.max(1), height.max(1), mips.max(1)), Ordering::Relaxed);
         Texture2D(Arc::new(TexInner {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             texture,
@@ -397,6 +424,11 @@ impl Texture2D {
             t.write_level(&ctx.gpu, k as u32, 0, 0, level.width as u32, level.height as u32, &level.bytes);
         }
         t
+    }
+
+    /// About how much of the card it takes: four bytes a pixel, every level of its mipmaps.
+    pub fn bytes(&self) -> usize {
+        texture_bytes(self.0.width, self.0.height, self.levels())
     }
 
     /// How many levels the texture has (1 without mipmaps).
@@ -784,6 +816,15 @@ pub fn set_default_filter_mode(filter: FilterMode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A texture's bytes are four a pixel, every mipmap level counted (each half the last, at
+    /// least one pixel).
+    #[test]
+    fn texture_bytes_count_every_level() {
+        assert_eq!(texture_bytes(256, 128, 1), 256 * 128 * 4);
+        assert_eq!(texture_bytes(4, 2, 3), (8 + 2 + 1) * 4);
+        assert_eq!(texture_bytes(0, 0, 0), 4, "a texture is at least a pixel");
+    }
 
     /// A mipmap chain halves down to the levels asked for, no further than 1 x 1, each level the
     /// last one's half.

@@ -93,6 +93,11 @@ impl Occupancy {
         Occupancy { w, h, cells: vec![0; (w as usize) * (h as usize)], base: Vec::new(), who: vec![Vec::new(); (bw * bh) as usize], bw, listed: 0, last_uid: 0, edges: vec![0; (w as usize) * (h as usize)] }
     }
 
+    /// About what it holds (bytes; `RUSTPG_PERF`'s memory lines): its grids and the blocks' lists.
+    pub fn bytes(&self) -> usize {
+        self.cells.len() + self.base.len() + self.edges.len() + self.who.iter().map(|b| std::mem::size_of::<Vec<(u32, u32)>>() + b.len() * 8).sum::<usize>()
+    }
+
     /// Marks the edges thin solid hitbox `r` lies along as cut ([`crate::decor::mark_thin_edges`];
     /// `closed`: what is across shut anyway, where the tile isn't marked as one a thin wall
     /// stands in); not in the tiles `skip` names (painted walkable).

@@ -501,6 +501,14 @@ pub struct GroundRenderer {
     water_wait: bool,
 }
 
+/// What a [`GroundRenderer`] holds (bytes).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct GroundHeld {
+    pub ground_gpu: usize,
+    pub water_cpu: usize,
+    pub water_gpu: usize,
+}
+
 /// Water fields kept beside the map's own.
 const KEEP_WATER: usize = 2;
 
@@ -630,6 +638,25 @@ fn pack(slots: &mut [Slot], limit: u32) -> Option<(u32, u32)> {
 }
 
 impl GroundRenderer {
+    /// What it holds (bytes; `RUSTPG_PERF`'s memory lines): on the card the ground's (the
+    /// materials' atlases and tables, the one drawn with and those kept ready, the chunks' cell
+    /// textures, the noise), and the water fields' in memory and on the card (the map's, those kept
+    /// beside it, those being made that have sent their coarse field; a field two owners share once).
+    pub fn held(&self) -> GroundHeld {
+        let mut h = GroundHeld::default();
+        let tex = |t: &Texture2D| t.bytes();
+        h.ground_gpu += self.noise.as_ref().map_or(0, tex) + self.atlas.as_ref().map_or(0, |(a, i, _)| tex(a) + tex(i));
+        h.ground_gpu += self.ready.iter().map(|r| tex(&r.atlas) + tex(&r.info)).sum::<usize>() + self.chunks.values().map(|c| tex(&c.texture)).sum::<usize>();
+        let mut seen = std::collections::HashSet::new();
+        let fields = self.water.iter().chain(&self.water_kept).flat_map(|w| w.field.iter()).chain(self.water_jobs.iter().flat_map(|j| j.coarse.iter().chain(j.base.iter())));
+        for f in fields.filter(|f| seen.insert(std::rc::Rc::as_ptr(f))) {
+            h.water_cpu += f.cpu_bytes();
+            h.water_gpu += tex(&f.texture);
+        }
+        h.water_cpu += self.water.iter().chain(&self.water_kept).flat_map(|w| w.made.iter()).map(|m| m.bytes()).sum::<usize>();
+        h
+    }
+
     pub fn new() -> Self {
         Self::default()
     }

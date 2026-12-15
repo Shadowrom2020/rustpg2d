@@ -35,7 +35,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   with the tools only (two maps joined, library assets, a chest with states, an item, a character
   with a dialog and choice, a two-step quest, a script on an event, German), checks it, pictures
   both maps and plays it through with `play_test` (`WORK/glen.png`, `grove.png`, `play-end.png`);
-  PASS / FAIL lines like `mcp_smoke`. Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
+  PASS / FAIL lines like `mcp_smoke`; with `walk` after the port it then walks `mcp_smoke`'s tools on that game (the smoke run's way). Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
   software renderer only with `RUSTPG_ALLOW_SOFTWARE=1`): with one `screenshot_map`,
   `model_sheet` and `model_check` work, without one they say so (`editor_state`: `Pictures:
   drawn|none`); the window's agent server is the script word `agents start PORT`. Every command
@@ -428,8 +428,8 @@ there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratc
 `<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, three of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
-  and `cargo build -p rustpg-editor --example mcp_smoke --example mcp_build`: `--example` builds
+- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
+  and `cargo build -p rustpg-editor --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a
   window, a game built from an empty project through it and played (`mcp_build`), and the window

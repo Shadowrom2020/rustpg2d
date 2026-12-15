@@ -100,6 +100,17 @@ pub async fn load_sound_from_bytes(data: &[u8]) -> Result<Sound, Error> {
     Ok(Sound(Arc::new(Handle(id))))
 }
 
+/// How many sounds are loaded and the bytes of their decoded samples (kira keeps a sound decoded,
+/// a frame two `f32`s; samples shared by sounds counted once): `RUSTPG_PERF`'s memory lines. The
+/// mixer's own buffers are not counted.
+pub fn sounds_held() -> (usize, usize) {
+    let m = MIXER.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(m) = m.as_ref() else { return (0, 0) };
+    let mut seen = std::collections::HashSet::new();
+    let bytes = m.sounds.values().filter(|e| seen.insert(e.data.frames.as_ptr() as usize)).map(|e| std::mem::size_of_val(&e.data.frames[..])).sum();
+    (m.sounds.len(), bytes)
+}
+
 /// Starts the sound (again, beside the times it already plays).
 pub fn play_sound(sound: &Sound, params: PlaySoundParams) {
     play_id(sound.0 .0, params);

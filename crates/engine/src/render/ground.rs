@@ -476,6 +476,9 @@ pub struct GroundRenderer {
     /// The atlas being made on a thread for another texture detail ([`super::detail`]: the window,
     /// the view or the option changed), the one before drawn until it is ready.
     remaking: Option<(AtlasKey, std::thread::JoinHandle<AtlasMade>)>,
+    /// The atlas made for another texture detail, being sent to the card a part a frame
+    /// ([`Upload`]), the one before drawn until it is all there.
+    uploading: Option<Upload>,
     /// What the drawn atlas's pictures were reduced by ([`Measure`]): another plan that leaves out
     /// the same levels takes it as it is.
     measures: Vec<Measure>,
@@ -754,14 +757,34 @@ impl GroundRenderer {
                 }
                 return;
             }
-            let made = if only_detail { self.remade(map, db, assets, &key) } else { None };
-            match made {
-                Some(made) => self.adopt(made),
-                None if only_detail => return,
-                None => {
-                    let _t = crate::perf::span("ground_atlas");
-                    let made = build_atlas(&map.materials, &AtlasInputs::of(assets, db));
-                    self.adopt(made);
+            // (Sent to the card a part a frame: whole, the village's took 16 ms of a debug build's frame.)
+            if only_detail && !super::detail::fixed_clock() {
+                if self.uploading.as_ref().is_some_and(|u| u.made.key != key) {
+                    self.uploading = None;
+                }
+                if self.uploading.is_none() {
+                    match self.remade(map, db, assets, &key) {
+                        Some(made) => self.uploading = Some(Upload::begin(made)),
+                        None => return,
+                    }
+                }
+                let _t = crate::perf::span("ground_upload");
+                if !self.uploading.as_mut().is_some_and(Upload::step) {
+                    return;
+                }
+                let Some(u) = self.uploading.take() else { return };
+                crate::perf::step("map", "ground_upload", u.ms, &format!("frames={} size={}x{}", u.frames, u.made.atlas.width, u.made.atlas.height));
+                self.adopt_on_card(u.made, u.texture);
+            } else {
+                let made = if only_detail { self.remade(map, db, assets, &key) } else { None };
+                match made {
+                    Some(made) => self.adopt(made),
+                    None if only_detail => return,
+                    None => {
+                        let _t = crate::perf::span("ground_atlas");
+                        let made = build_atlas(&map.materials, &AtlasInputs::of(assets, db));
+                        self.adopt(made);
+                    }
                 }
             }
         }
@@ -829,9 +852,17 @@ impl GroundRenderer {
         let watch = crate::perf::Watch::start();
         let atlas = Texture2D::from_mips(&made.atlas, &made.mips);
         atlas.set_filter(FilterMode::Nearest);
+        crate::perf::step("map", "ground_adopt", watch.total(), &format!("size={}x{}", made.atlas.width, made.atlas.height));
+        self.adopt_on_card(made, atlas);
+    }
+
+    /// Takes atlas `made` whose texture is on the card (`atlas`), with its table, as ready.
+    fn adopt_on_card(&mut self, made: AtlasMade, atlas: Texture2D) {
+        if self.ready.iter().any(|r| r.key == made.key) || self.built.as_ref() == Some(&made.key) {
+            return;
+        }
         let info = Texture2D::from_rgba8(INFO_W as u16, INFO_ROWS as u16, &made.info);
         info.set_filter(FilterMode::Nearest);
-        crate::perf::step("map", "ground_adopt", watch.total(), &format!("size={}x{}", made.atlas.width, made.atlas.height));
         self.ready.push(Ready { key: made.key, atlas, info, px: made.px, kinds: std::rc::Rc::new(made.kinds), shores: made.shores, overs: made.overs, measures: made.measures });
         // (The newest kept: what a change made ahead is about to draw.)
         while self.ready.len() > KEEP_ATLASES {
@@ -1350,6 +1381,54 @@ pub struct AtlasMade {
     kinds: super::water::Kinds,
     shores: Vec<u8>,
     overs: Vec<bool>,
+}
+
+/// An atlas made for another texture detail sent to the card a part a frame (at most
+/// [`UPLOAD_PER_FRAME`] bytes), from its first level to its last.
+struct Upload {
+    made: AtlasMade,
+    texture: Texture2D,
+    /// The level and the row sent next.
+    level: usize,
+    row: u32,
+    /// The frames and the milliseconds it took so far (`RUSTPG_PERF`'s `map step=ground_upload`).
+    frames: u32,
+    ms: f64,
+}
+
+/// The most bytes of an atlas sent to the card in a frame ([`Upload`]).
+const UPLOAD_PER_FRAME: usize = 24 << 20;
+
+impl Upload {
+    fn begin(made: AtlasMade) -> Upload {
+        let texture = Texture2D::with_levels(made.atlas.width as u32, made.atlas.height as u32, 1 + made.mips.len() as u32, FilterMode::Nearest);
+        Upload { made, texture, level: 0, row: 0, frames: 0, ms: 0.0 }
+    }
+
+    /// Sends this frame's part; whether all of it is on the card now.
+    fn step(&mut self) -> bool {
+        let watch = crate::perf::Watch::start();
+        self.frames += 1;
+        let mut budget = UPLOAD_PER_FRAME;
+        let done = loop {
+            let Some(image) = (if self.level == 0 { Some(&self.made.atlas) } else { self.made.mips.get(self.level - 1) }) else { break true };
+            let row_bytes = image.width as usize * 4;
+            let rows = (budget / row_bytes.max(1)).max(1).min((image.height as u32 - self.row) as usize) as u32;
+            let at = self.row as usize * row_bytes;
+            self.texture.write_rows(self.level as u32, self.row, rows, &image.bytes[at..at + rows as usize * row_bytes]);
+            self.row += rows;
+            budget = budget.saturating_sub(rows as usize * row_bytes);
+            if self.row >= image.height as u32 {
+                self.level += 1;
+                self.row = 0;
+            }
+            if budget == 0 {
+                break self.level > self.made.mips.len();
+            }
+        };
+        self.ms += watch.total();
+        done
+    }
 }
 
 /// Makes the atlas and the material table of the materials `map_materials` (a map's list) on any

@@ -1109,7 +1109,7 @@ impl Game {
         if skin.is_none() && !project.config.skin.is_empty() {
             eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
-        skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture.clone(), s.src_rect(n.frame))));
+        skin::install(skin, &|n| assets.sheets.get(&n.sheet).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture().clone(), s.src_rect(n.frame))));
         let combat = PlayerCombat::new(project.db.character(&project.config.player));
         let mut scripts = ScriptHost::new();
         if start.dev {

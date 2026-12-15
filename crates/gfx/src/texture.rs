@@ -325,6 +325,10 @@ pub(crate) struct TexInner {
     pub view: wgpu::TextureView,
     pub width: u32,
     pub height: u32,
+    /// The size draw code counts in ([`Texture2D::width`], source rectangles, texture
+    /// coordinates): its own unless it was made smaller than the picture it stands for
+    /// ([`Texture2D::from_mips_as`]).
+    logical: (u32, u32),
     filter: AtomicU8,
     /// How it wraps across and down ([`Texture2D::set_wrap`]): [`Wrap`]'s numbers, across in the
     /// low four bits.
@@ -386,6 +390,7 @@ impl Texture2D {
             view,
             width: width.max(1),
             height: height.max(1),
+            logical: (width.max(1), height.max(1)),
             filter: AtomicU8::new(filter as u8),
             wrap: AtomicU8::new(0),
             bind: [OnceLock::new(), OnceLock::new()],
@@ -455,6 +460,45 @@ impl Texture2D {
         t
     }
 
+    /// [`Texture2D::from_mips`] standing for a picture of `logical` pixels (`first` is it made
+    /// smaller: a texture detail that leaves out its finest levels): [`Texture2D::width`],
+    /// [`Texture2D::height`] and so every source rectangle and texture coordinate count in the
+    /// picture's own pixels, as if the texture were whole.
+    pub fn from_mips_as(first: &Image, rest: &[Image], logical: (u32, u32)) -> Texture2D {
+        let mut t = Texture2D::from_mips(first, rest);
+        if let Some(inner) = Arc::get_mut(&mut t.0) {
+            inner.logical = (logical.0.max(1), logical.1.max(1));
+        }
+        t
+    }
+
+    /// Picture pixels a texel of the texture stands for across (1 unless it was made smaller than
+    /// its picture: [`Texture2D::from_mips_as`]).
+    pub fn reduction(&self) -> f32 {
+        self.0.logical.0 as f32 / self.0.width as f32
+    }
+
+    /// Its size on the card, in texels (its [`Texture2D::width`] and [`Texture2D::height`] are
+    /// the picture's it stands for).
+    pub fn texels(&self) -> (u32, u32) {
+        (self.0.width, self.0.height)
+    }
+
+    /// A `width` x `height` texture of `levels` mipmap levels filtered as `filter`, its pixels
+    /// written later ([`Texture2D::write_rows`]): a large picture sent to the card a part a frame.
+    pub fn with_levels(width: u32, height: u32, levels: u32, filter: FilterMode) -> Texture2D {
+        let ctx = get_context();
+        Texture2D::create_with(&ctx.gpu, width, height, false, filter, levels)
+    }
+
+    /// Writes `rows` rows of mipmap level `level` from row `y` on (`bytes`: whole rows of the
+    /// level's width, four bytes a pixel; [`Texture2D::with_levels`]).
+    pub fn write_rows(&self, level: u32, y: u32, rows: u32, bytes: &[u8]) {
+        let ctx = get_context();
+        let w = (self.0.width >> level).max(1);
+        self.write_level(&ctx.gpu, level, 0, y, w, rows, bytes);
+    }
+
     /// About how much of the card it takes: four bytes a pixel, every level of its mipmaps.
     pub fn bytes(&self) -> usize {
         texture_bytes(self.0.width, self.0.height, self.levels())
@@ -492,12 +536,14 @@ impl Texture2D {
         self.write(&ctx.gpu, x, y, width, height, bytes);
     }
 
+    /// Its width in the pixels draw code counts in: the picture's it stands for
+    /// ([`Texture2D::from_mips_as`]), else its own.
     pub fn width(&self) -> f32 {
-        self.0.width as f32
+        self.0.logical.0 as f32
     }
 
     pub fn height(&self) -> f32 {
-        self.0.height as f32
+        self.0.logical.1 as f32
     }
 
     pub fn size(&self) -> Vec2 {
@@ -1000,6 +1046,40 @@ mod tests {
 
     /// Images are made anywhere (loading decodes them on worker threads), textures only where the
     /// graphics context is: a worker that tries is stopped, never racing the frame for the device.
+    /// A texture made smaller than its picture counts in the picture's pixels (draw code's source
+    /// rectangles stay right) and takes the card's memory of its own size; one written in bands of
+    /// rows reads back as the picture. Skipped without a graphics adapter, unless
+    /// `RUSTPG_GPU_TESTS=1`.
+    #[test]
+    fn a_texture_stands_for_its_picture_and_takes_rows() {
+        let made = std::thread::spawn(|| {
+            crate::init_headless(16, 16)?;
+            let small = Image::gen_image_color(4, 2, Color::new(1.0, 0.0, 0.0, 1.0));
+            let t = Texture2D::from_mips_as(&small, &small.mips(2), (16, 8));
+            let plain = Texture2D::from_mips(&small, &[]);
+            let picture = Image { bytes: (0..6 * 5 * 4).map(|i| (i * 13 % 251) as u8).collect(), width: 6, height: 5 };
+            let banded = Texture2D::with_levels(6, 5, 1, FilterMode::Nearest);
+            banded.write_rows(0, 0, 2, &picture.bytes[..2 * 6 * 4]);
+            banded.write_rows(0, 2, 3, &picture.bytes[2 * 6 * 4..]);
+            crate::begin_frame();
+            crate::end_frame();
+            Ok::<_, Error>(((t.width(), t.height(), t.reduction(), t.texels(), t.bytes()), (plain.width(), plain.reduction()), banded.get_texture_data().bytes == picture.bytes))
+        })
+        .join()
+        .unwrap();
+        match made {
+            Ok((reduced, plain, banded)) => {
+                assert_eq!(reduced, (16.0, 8.0, 4.0, (4, 2), texture_bytes(4, 2, 2)));
+                assert_eq!(plain, (4.0, 1.0));
+                assert!(banded, "the rows written in two bands read back as the picture");
+            }
+            Err(e) => {
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+            }
+        }
+    }
+
     #[test]
     fn a_worker_thread_makes_images_but_no_textures() {
         let made = std::thread::spawn(|| Image::gen_image_color(2, 2, Color::new(1.0, 0.0, 0.0, 1.0))).join().expect("an image on a worker");

@@ -131,7 +131,8 @@ impl Game {
         let (w, h) = (v.size.x * s, v.size.y * s);
         let x = ((win.x - w) / 2.0).round();
         let y = if range > 0.0 { -v.offset.round() } else { ((win.y - h) / 2.0).round() };
-        let tex = if needs_smooth(s) { v.smooth.as_ref().unwrap_or(&sheet.texture) } else { &sheet.texture };
+        // (A sheet drawn on the map may have left out its finest levels: the picture is shown whole.)
+        let tex = if needs_smooth(s) || sheet.texture().reduction() > 1.0 { v.smooth.as_ref().unwrap_or(sheet.texture()) } else { sheet.texture() };
         draw_texture_ex(tex, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
     }
 

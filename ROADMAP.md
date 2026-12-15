@@ -274,6 +274,28 @@ short plan (CLAUDE.md, *Content first*).
     (about 200 MB more at 720p and 1080p; needs a logical size on textures and touches draw code), buildings' density,
     the 24 sheets above, the ground atlas uploaded in one frame at a plan change (about 20 ms in a debug build), a
     window made larger not measured (an off-screen game can't change its size): the user's hand test.
+    *The painted sheets, 2026-12-15* (`feature/texture-detail-sheets`): measured first (which sheet textures the
+    game samples, by a trace of the bind groups): of the 393 MB of sheets on the card only 24 MB (village), 13 MB
+    (forest), 19 MB (harbour) were ever drawn; the rest were pictures of props drawn as 3D models and of buildings.
+    Now a sheet drawn on the map follows the plan (gfx's `Texture2D` has a logical size, `from_mips_as`;
+    `render/sheetdetail.rs`), and sheets only buildings' pictures and props drawn as models name get their texture
+    when first drawn. **The 24 sheets** only buildings' shapes name were never drawn (wall_ashlar_grey,
+    wall_ashlar_light, wall_brick, wall_fieldstone, wall_plaster_blue, wall_plaster_cream, wall_timber_frame,
+    roof_clay, roof_shingle, roof_slate, roof_thatch, base_stone, door_arched, door_arched_violet, door_barn,
+    door_double, door_plank, window_casement, window_flowerbox, window_leaded, window_oval, window_shop,
+    window_stained, window_stone): not made any more. The card's textures, debug build, `loaded`, *Automatic*, 720p /
+    1080p / 1440p: village 611 / 655 / 802 MB before, 298 / 341 / 545 after; forest 536 / 570 / 690 before,
+    222 / 256 / 433 after; harbour 755 / 783 / 892 before, 441 / 469 / 635 after (sheets 393 to 80 / 80 / 136).
+    *Automatic* against *Full* in 12 pictures (village, forest, harbour, 720p): at most 17 of 255 apart where the
+    sheets are (one pixel), 4 to 5 in the forest and the harbour; the only pixels over 16 are a figure's, the same as
+    before this change (models). *Full* is the same picture as before, byte for byte. **The ground atlas** at a plan
+    change goes to the card in parts (24 MB a frame: the village's whole atlas six frames, 12.8 ms in all, was 16 ms in
+    one frame). **Buildings' density, not built:** their atlases (73 MB in the village, 159 MB in the harbour at
+    720p) are at 4 pixels a world pixel, 1.8 / 1.3 / 0.9 texels a screen pixel at 720p / 1080p / 1440p: *Automatic*
+    can't leave out a level without going below one texel a pixel, so it would gain nothing; only *Half* / *Quarter*
+    (and *Wider* at 720p) would, and a finer plan would then have to build every building of the map again from its
+    files (their pictures are let go of once built). **Still open:** buildings for *Half* / *Quarter* (above), a
+    window made larger (the user's hand test).
   - [x] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
     and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
     else a measured session shows on the main thread.

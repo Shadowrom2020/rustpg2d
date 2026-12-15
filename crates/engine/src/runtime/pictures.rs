@@ -114,7 +114,7 @@ impl Game {
                 gl_use_material(m);
             }
             draw_texture_ex(
-                &s.texture,
+                s.texture(),
                 top_left.x.round(),
                 top_left.y.round(),
                 tint,

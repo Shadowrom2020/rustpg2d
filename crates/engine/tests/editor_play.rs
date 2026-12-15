@@ -97,7 +97,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     // The game's own binary shares nothing: two loads are two.
     let (a, b) = (Assets::load(&p), Assets::load(&p));
     assert!(a.errors.is_empty(), "{:?}", a.errors);
-    assert!(a.sheets["pic"].texture != b.sheets["pic"].texture && !a.models.shares(&b.models, "hoe"));
+    assert!(a.sheets["pic"].texture() != b.sheets["pic"].texture() && !a.models.shares(&b.models, "hoe"));
 
     // *Try it*: one event alone.
     let start = || StartOptions { map: Some("m".into()), title: false, silent: true, ..Default::default() };
@@ -162,7 +162,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     shared::enable();
     let editor = Assets::load(&p);
     let game = Game::new(Project::load(&root).unwrap(), start()).unwrap();
-    assert!(editor.sheets["pic"].texture == game.assets.sheets["pic"].texture && game.assets.sheets["pic"].image.is_some());
+    assert!(editor.sheets["pic"].texture() == game.assets.sheets["pic"].texture() && game.assets.sheets["pic"].image.is_some());
     assert!(editor.models.shares(&game.assets.models, "hoe") && editor.models.shares(&game.assets.models, "mannequin"));
     // (Every picture kept: the editor reads them.)
     assert!(game.assets.models.still_texture("hoe").is_some() && game.assets.models.texture_image("hoe").is_some() && editor.models.texture_image("hoe").is_some());
@@ -173,7 +173,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     let mut p2 = Project::load(&root).unwrap();
     p2.db.models[0].height += 8.0;
     let fresh = Assets::load(&p2);
-    assert!(fresh.sheets["pic"].texture != editor.sheets["pic"].texture && fresh.sheets["pic"].image.as_ref().unwrap().width == 12);
+    assert!(fresh.sheets["pic"].texture() != editor.sheets["pic"].texture() && fresh.sheets["pic"].image.as_ref().unwrap().width == 12);
     assert!(!fresh.models.shares(&editor.models, "hoe") && fresh.models.shares(&editor.models, "mannequin"));
     // What no one holds any more is gone: nothing is kept for later.
     drop((editor, fresh, a, b));
@@ -189,13 +189,13 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     std::fs::write(&file, &blue).unwrap();
     std::fs::File::options().write(true).open(&file).unwrap().set_modified(before.modified().unwrap()).unwrap();
     let alike = Assets::load(&p2);
-    assert!(alike.sheets["pic"].texture == again.sheets["pic"].texture, "the same stamp: the old picture is taken");
+    assert!(alike.sheets["pic"].texture() == again.sheets["pic"].texture(), "the same stamp: the old picture is taken");
     shared::forget(&file);
     let read = Assets::load(&p2);
-    assert!(read.sheets["pic"].texture != again.sheets["pic"].texture);
+    assert!(read.sheets["pic"].texture() != again.sheets["pic"].texture());
     assert_eq!(read.sheets["pic"].image.as_ref().unwrap().bytes[..4], [40, 40, 200, 255], "the new pixels");
     // (Shared again from then on, until the next write.)
-    assert!(Assets::load(&p2).sheets["pic"].texture == read.sheets["pic"].texture);
+    assert!(Assets::load(&p2).sheets["pic"].texture() == read.sheets["pic"].texture());
     drop((again, alike, read));
     let _ = std::fs::remove_dir_all(&tmp);
 }

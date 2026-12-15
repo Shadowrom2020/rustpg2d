@@ -689,6 +689,14 @@ pub fn rename_in_db(db: &mut Database, config: &mut ProjectConfig, kind: RefKind
     db_pass(db, config, kind, old, new)
 }
 
+/// The sheets the definitions and the project's settings name, anywhere (`db` and `config` are
+/// only read: the renaming pass in its collecting mode). Maps and scripts are not looked at.
+pub fn sheets_named(db: &mut Database, config: &mut ProjectConfig) -> std::collections::HashSet<String> {
+    let mut r = collector();
+    db_walk(&mut r, db, config);
+    r.found.unwrap_or_default().into_iter().filter(|(k, _)| *k == RefKind::Sheet).map(|(_, s)| s).collect()
+}
+
 fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &str, new: &str) -> usize {
     let mut r = Renamer { kind, old, new, count: 0, found: None };
     // A renamed map keeps its title.
@@ -698,6 +706,12 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
             r.count += 1;
         }
     }
+    db_walk(&mut r, db, config);
+    r.count
+}
+
+/// Every reference of the definitions and the project's settings through `r`.
+fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     for d in &mut db.items {
         r.fix(RefKind::Sheet, &mut d.icon.sheet);
         r.fix(RefKind::Spell, &mut d.teaches);
@@ -815,7 +829,7 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         r.actions(&mut d.actions);
     }
     for d in &mut db.cutscenes {
-        cutscene_refs(&mut r, d);
+        cutscene_refs(r, d);
     }
     for d in &mut db.backgrounds {
         for s in &mut d.equipment {
@@ -832,16 +846,16 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         }
     }
     for d in &mut db.animations {
-        animation_refs(&mut r, d);
+        animation_refs(r, d);
     }
     for d in &mut db.visual_scripts {
-        visual_refs(&mut r, d);
+        visual_refs(r, d);
     }
     for d in &mut db.world_maps {
-        world_map_refs(&mut r, d);
+        world_map_refs(r, d);
     }
     for d in &mut db.vehicles {
-        vehicle_refs(&mut r, d);
+        vehicle_refs(r, d);
     }
     for c in &mut db.characters {
         if let Some(hc) = &mut c.class {
@@ -865,7 +879,6 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         r.fix(RefKind::Sheet, &mut d.map.paper.sheet);
         r.fix(RefKind::Sheet, &mut d.map.symbols.sheet);
     }
-    r.count
 }
 
 /// Updates references inside a map. Returns the number changed.

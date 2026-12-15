@@ -1045,23 +1045,28 @@ impl Game {
     pub(super) fn follow_detail(&mut self) {
         let wanted = crate::render::detail::wanted(&self.settings, self.detail_scale());
         crate::render::detail::follow(wanted, get_time());
+        self.assets.follow_sheet_plan(crate::render::detail::plan());
     }
 
     /// Takes the plan the view asks for now, coarser too (a map change: what the map ahead shows
     /// is made anew anyway).
     pub(super) fn settle_detail(&mut self) {
         crate::render::detail::settle(crate::render::detail::wanted(&self.settings, self.detail_scale()));
+        self.assets.follow_sheet_plan(crate::render::detail::plan());
     }
 
     /// `texture_detail=` for `status`: the option, the plan textures are made with now (its scale)
-    /// and the top levels left out of the ground's 4-texel pictures and of a model of 18 texels per
-    /// world pixel, the models with a texture on the card by the levels left out of it now
-    /// (none / one / two / three), their textures made for another detail (`other=`), and
-    /// `:making` while textures are made again for the plan: `auto:s1.54:ground=1:model18=3:models=40/22/9/3:other=0`, `full:…`.
+    /// and the top levels left out of the ground's 4-texel pictures, the sheets drawn on the map
+    /// that follow the plan by the levels their textures leave out now (none / one / two / three)
+    /// and how many sheets' textures wait to be made when first drawn (`later=`), the levels left
+    /// out of a model of 18 texels per world pixel, the models with a texture on the card by the
+    /// levels left out of it now, their textures made for another detail (`other=`), and
+    /// `:making` while textures are made again for the plan:
+    /// `auto:s1.54:ground=1:sheets=31/20/0/0:later=280:model18=3:models=40/22/9/3:other=0`, `full:…`.
     pub(super) fn texture_detail_status(&self) -> String {
         let p = crate::render::detail::plan();
-        let making = if self.assets.models.remaking() { ":making" } else { "" };
-        format!("{}:ground={}:model18={}:models={}{making}", p.said(), p.ground(4.0), p.standing(18.0), self.assets.models.detail_said())
+        let making = if self.assets.models.remaking() || self.assets.sheets_remaking() { ":making" } else { "" };
+        format!("{}:ground={}:sheets={}:model18={}:models={}{making}", p.said(), p.ground(4.0), self.assets.sheets_detail_said(), p.standing(18.0), self.assets.models.detail_said())
     }
 
     /// The interface's scale (Options › Graphics › Interface size): the player's choice, else by
@@ -1455,10 +1460,10 @@ impl Game {
             _ => None,
         };
         if let Some(pic) = picture {
-            let size = vec2(pic.texture.width(), pic.texture.height());
+            let size = vec2(pic.texture().width(), pic.texture().height());
             let k = (sw / size.x).max(sh / size.y);
             let (w, h) = (size.x * k, size.y * k);
-            draw_texture_ex(&pic.texture, ((sw - w) / 2.0).round(), ((sh - h) / 2.0).round(), WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
+            draw_texture_ex(pic.texture(), ((sw - w) / 2.0).round(), ((sh - h) / 2.0).round(), WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
         }
         // (The title's own darkening; the pause menu always darkens the game the same.)
         let dim = t.dim.filter(|_| self.menu.title).unwrap_or(if picture.is_some() { 0.2 } else { 0.55 });
@@ -1467,11 +1472,11 @@ impl Game {
         let (p, rects) = self.menu_layout(rows.len());
         let logo = t.logo.as_ref().filter(|_| self.menu.title).and_then(|l| self.assets.sheets.get(&l.sheet).map(|s| (l, s)));
         if let Some((l, pic)) = logo {
-            let (w, h) = (pic.texture.width() * l.scale, pic.texture.height() * l.scale);
+            let (w, h) = (pic.texture().width() * l.scale, pic.texture().height() * l.scale);
             let (x, y) = ((sw * l.x - w / 2.0).round(), (sh * l.y - h / 2.0).round());
             // (Not behind a taller page's panel: Credits, Options.)
             if !Rect::new(x, y, w, h).overlaps(&p) {
-                draw_texture_ex(&pic.texture, x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
+                draw_texture_ex(pic.texture(), x, y, WHITE, DrawTextureParams { dest_size: Some(vec2(w, h)), ..Default::default() });
             }
         } else if self.menu.title {
             // Big game title above the menu.

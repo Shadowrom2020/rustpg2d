@@ -14,6 +14,7 @@ use std::hash::{Hash, Hasher};
 
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation};
 use gfx::prelude::*;
+use gfx::texture::Wrap;
 
 use crate::defs::{Appearance, ClipMap, Database, HoldStyle, ModelDef, DEFAULT_HIT};
 use crate::entity::Facing;
@@ -72,6 +73,9 @@ pub struct Gear {
     /// Worn items whose [`crate::defs::ItemDef::wear`] may show on the figure: clothing, body
     /// armour, cloak, headgear, in that order (a later one takes a slot from an earlier one).
     pub worn: Vec<String>,
+    /// In bed ([`Gear::on_furniture`] with [`crate::defs::Pose::Lie`]): what goes over the clothes
+    /// is taken off; [`parts_of`] then shows only clothing.
+    pub lying: bool,
 }
 
 impl Gear {
@@ -85,7 +89,23 @@ impl Gear {
             back: eq.item(EquipSlot::Back).map(str::to_string),
             ready: false,
             worn: [EquipSlot::Clothing, EquipSlot::Body, EquipSlot::Feet, EquipSlot::Hands, EquipSlot::Cloak, EquipSlot::Head].into_iter().filter_map(|s| eq.item(s)).map(str::to_string).collect(),
+            lying: false,
         }
+    }
+
+    /// What a figure using furniture in `pose` shows of this gear: everything it wears (the same
+    /// pieces as standing) and its backpack; sitting, also a weapon that hangs at the hip out of
+    /// combat; nothing in its hands (no carried prop, no drawn, long or two-handed weapon, no
+    /// shield). Lying in a bed: only its clothes, no armour, headgear or cloak (the worn items of the
+    /// clothing slot; with none, the clothes of its look or its body: see [`parts_of`]).
+    pub fn on_furniture(&self, db: &Database, pose: crate::defs::Pose) -> Gear {
+        let worn = Gear { worn: self.worn.clone(), ..Gear::default() };
+        if pose == crate::defs::Pose::Lie {
+            let clothes = self.worn.iter().filter(|i| db.item(i).and_then(|d| d.equip_slot()) == Some(crate::defs::EquipSlot::Clothing)).cloned().collect();
+            return Gear { worn: clothes, lying: true, ..Gear::default() };
+        }
+        let rest = Gear { ready: false, ..self.clone() };
+        Gear { weapon: sheathed(db, &rest, "sit").map(str::to_string), offhand: sheathed_offhand(db, &rest, "sit").map(str::to_string), back: self.back.clone(), ..worn }
     }
 
     pub fn equipment(&self) -> crate::state::Equipment {
@@ -166,8 +186,13 @@ pub fn anim_req(anim: super::character::Anim, now: f32) -> (&'static str, f32, b
         Anim::Block(p) => ("block", DEFAULT_HIT * p as f32 / 1000.0, true),
         // (1000: the clip's last frame, where the body lies.)
         Anim::Die(p) => ("die", p.min(1000) as f32 / 1000.0, true),
+        Anim::Once(n, p) => (n, p.min(1000) as f32 / 1000.0, true),
     }
 }
+
+/// Where a hand holds things when its model doesn't say ([`ModelDef::grip`]): past the wrist along
+/// the forearm, toward the palm, in parts of the standing height.
+const DEFAULT_GRIP: [f32; 2] = [0.07 / 1.7, 0.0];
 
 /// A grip axis that doesn't run back into the forearm (`along` = wrist from the elbow): a
 /// clip's fist turned over in a thrust would otherwise point a spear at the wearer's elbow.
@@ -247,6 +272,16 @@ pub struct Cell {
     /// The head bone (the base of the head) in the cell, for portraits.
     pub head: Option<Vec2>,
     pub tips: Vec<(String, Vec2)>,
+    /// Where its hands are (right, left: a little past the wrist, where a grip is), a figure without hands at its
+    /// front at the chest's height (a rat's snout): world pixels from its feet at size 1 (x east, y up, z south).
+    /// What it shoots or casts leaves from there.
+    pub hands: [Vec3; 2],
+    /// [`Cell::hands`] in the cell (cell pixels, as [`Cell::tips`]): where the work of a hand
+    /// without a tool lands.
+    pub grips: [Vec2; 2],
+    /// Its chest (the spine's upper bone; without one the middle of its body at three fifths of its height), as
+    /// [`Cell::hands`]: where a shot at it goes.
+    pub chest: Vec3,
     /// The part of the cell the figure covers with what it wears and holds (cell pixels): a
     /// person stands in the middle of a roomy frame, a cow fills hers. Thumbnails show this part.
     pub drawn: Rect,
@@ -276,6 +311,9 @@ pub struct LivePart {
     pub mesh: FigureMesh,
     pub texture: Option<Texture2D>,
     pub bones: Vec<Mat4>,
+    /// Its sway chains in the pose ([`super::sway`]): `bones` holds them settled, a figure drawn
+    /// with an owner simulates them from frame to frame. None for most.
+    pub sway: Option<std::rc::Rc<super::sway::PoseSway>>,
 }
 
 /// A pose drawn live ([`Cell::live`]): its meshes, world pixels per model unit, the box round
@@ -329,14 +367,48 @@ struct PoseKey {
     turn: i8,
     /// The density, in sixteenths ([`Cell::px`]).
     px: u16,
+    /// Posed in a close view ([`Models::set_close`]) or at which texture detail
+    /// ([`super::detail::Plan`]): textures of another detail, another pose.
+    detail: u64,
 }
 
-/// A hand bone and the local axis of its thumb side (the grip axis).
+thread_local! {
+    /// A close view is being drawn ([`Models::set_close`]).
+    static CLOSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The frame a close view was last drawn in.
+    static CLOSE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The textures made at full detail for close views (model, key): let go of once none showed
+    /// for [`CLOSE_KEEP_FRAMES`].
+    static CLOSE_MADE: RefCell<Vec<(String, u64)>> = const { RefCell::new(Vec::new()) };
+    /// The texture detail the models' textures and poses are made with now ([`Models::follow_plan`]:
+    /// the plan the view asks for, once every texture on the card was made again for it). Kept by
+    /// thread: textures are made on the main thread (a test's models on its own).
+    static APPLIED: std::cell::Cell<super::detail::Plan> = const { std::cell::Cell::new(super::detail::Plan::FULL) };
+    /// A texture was kept with other levels than the detail now wants (made while textures were
+    /// being made again, or by a job asked for before): [`Models::follow_plan`] makes it again.
+    static STALE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The texture detail the models are made with now ([`APPLIED`]).
+fn applied() -> super::detail::Plan {
+    APPLIED.with(|a| a.get())
+}
+
+/// How many frames the full-detail textures of a close view are kept after it was last drawn.
+const CLOSE_KEEP_FRAMES: u64 = 120;
+
+fn close_now() -> bool {
+    CLOSE.with(|c| c.get())
+}
+
+/// A hand bone and the local axes of its thumb side (the grip axis) and of its palm (the side
+/// that faces the body at rest: where a closed fist's hole is, [`ModelDef::grip`]).
 #[derive(Clone, Copy, Debug)]
 struct HandBone {
     node: usize,
     parent: Option<usize>,
     thumb: Vec3,
+    palm: Vec3,
 }
 
 /// A loaded model: what was read from its files and worked out once ([`Core`], shared with the
@@ -347,6 +419,38 @@ struct Loaded {
     textures: RefCell<HashMap<u64, Texture2D>>,
     /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
     binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
+    /// Its texture made ready for the card where the model was made (a building's, where it was
+    /// built: [`Levels::of`]), taken by the first frame that draws it, which only uploads it; None:
+    /// made when first drawn.
+    levels: RefCell<Option<Levels>>,
+    /// Its picture when it is held here rather than in the core ([`Loaded::with_picture`]): the
+    /// game's models that draw it unchanged, whose picture goes once its texture is on the card.
+    picture: RefCell<Option<std::sync::Arc<Image>>>,
+    /// Its picture goes once its texture is made ([`Loaded::keep_texture`]): a model without colour
+    /// features has one texture for every look ([`texture_key`]), and nothing else reads the
+    /// picture in the game.
+    lets_go: bool,
+    /// The largest it is drawn, times its own size (a character's look's size and its race's:
+    /// [`Models::drawn_most`]): its texture keeps the detail that shows.
+    drawn_most: f32,
+    /// How each texture in [`Loaded::textures`] was made (by its key): what makes it again for
+    /// another texture detail ([`Models::follow_plan`]).
+    recipes: RefCell<HashMap<u64, Recipe>>,
+}
+
+/// How a model's texture was made ([`Loaded::recipes`]): the look it shows without its detail
+/// ([`base_key`]), the top levels it leaves out, the largest it is drawn, its colours.
+#[derive(Clone, Debug, Default)]
+struct Recipe {
+    base: u64,
+    skip: u32,
+    drawn: f32,
+    /// The colour features recoloured (each feature's shades and its colour).
+    features: Vec<(Vec<[u8; 3]>, [u8; 3])>,
+    /// The masked colour features tinted (by the mask's name).
+    tints: Vec<(String, [u8; 3])>,
+    /// Made for a close view at full detail (let go of by their own rule, [`CLOSE_KEEP_FRAMES`]).
+    close: bool,
 }
 
 impl std::ops::Deref for Loaded {
@@ -368,7 +472,11 @@ impl std::ops::DerefMut for Loaded {
 struct Core {
     def: ModelDef,
     model: Model,
-    texture: Option<Image>,
+    /// Its picture: one copy in this process for every model that names the same texture file
+    /// ([`ModelDef::texture`], [`shared_texture`]), its own when the picture is in its model file.
+    /// (The game takes it out to its [`Loaded`] where it can let go of it: read it through
+    /// [`Loaded::image`].)
+    texture: Option<std::sync::Arc<Image>>,
     /// What of it glows ([`Model::emissive`]), in the texture's coordinates.
     emissive: Option<Image>,
     /// Turn per clip that makes it face the front (radians).
@@ -393,9 +501,147 @@ struct Core {
     /// A still model standing on the ground: where it stands (model units, x east / z south
     /// from its origin, at rest), for its contact shadow; None for figures and things in the air.
     ground: Option<Rect>,
+    /// How far the model reaches from its origin at rest (model units): pictures of it are taken
+    /// from further back than that ([`pose_camera`]).
+    reach: f32,
     /// A still model's lowest point at rest (model units above its origin, the ground it stands
     /// on); 0 for figures.
     lowest: f32,
+    /// The masks of its colour features that have one ([`crate::defs::ColorFeature::mask`]), read
+    /// where the model loads; and what was wrong with the masks it couldn't use (the model check).
+    masks: Vec<FeatureMask>,
+    mask_notes: Vec<String>,
+    /// Its build by bone scaling ([`ModelDef::bone_scales`]): per scaled node, the matrix its
+    /// world transform is multiplied by for skinning ([`Core::skin_world`]).
+    shape: Vec<(usize, Mat4)>,
+    /// Its sway chains ([`ModelDef::sway`], the bones named `Sway…`); None without any.
+    rig: Option<super::sway::Rig>,
+    /// Its texture's texels per world pixel where the mesh shows it largest ([`texel_density`],
+    /// at its own size), 0 without a texture or a measure: the levels the view never shows are
+    /// left out of its texture by this ([`super::detail`]).
+    texels: f32,
+    /// Its picture's shorter side (pixels), 0 without one.
+    picture_side: u32,
+}
+
+/// A colour feature's mask at the texture's size (a byte per texel) and the masked part's mean
+/// colour (what a chosen colour is measured against).
+#[derive(Clone)]
+struct FeatureMask {
+    name: String,
+    /// (Shared with the texture jobs made on the loading thread: [`TextureJob`].)
+    mask: std::sync::Arc<[u8]>,
+    mean: [f32; 3],
+}
+
+impl Core {
+    /// The node transforms a pose's mesh is skinned with: `world` ([`Model::pose`]) with the build's
+    /// bone scales ([`ModelDef::bone_scales`]) put in; the joints themselves stay where they are.
+    /// Pieces worn on the body are skinned with the same, so they widen with it.
+    fn skin_world<'a>(&self, world: &'a [Mat4]) -> std::borrow::Cow<'a, [Mat4]> {
+        if self.shape.is_empty() {
+            return std::borrow::Cow::Borrowed(world);
+        }
+        let mut w = world.to_vec();
+        for (n, m) in &self.shape {
+            if let Some(x) = w.get_mut(*n) {
+                *x *= *m;
+            }
+        }
+        std::borrow::Cow::Owned(w)
+    }
+}
+
+/// The skinning matrices of `def`'s bone scales on `model`: for each scaled bone (by name, upper
+/// or lower case alike) the scale about its joint in the bind pose, across the bone (`width`:
+/// sideways, or up and down for a bone that runs sideways; `depth`: front to back), as a matrix in
+/// the bone's own space: `world * it * inverse_bind` = `world * inverse_bind * scale`.
+fn shape_of(def: &ModelDef, model: &Model) -> Vec<(usize, Mat4)> {
+    let mut out = Vec::new();
+    for b in &def.bone_scales {
+        let Some(n) = model.nodes.iter().position(|x| x.name.eq_ignore_ascii_case(&b.bone)) else { continue };
+        let Some(k) = model.joints.iter().position(|&j| j == n) else { continue };
+        let ib = model.inverse_bind[k];
+        let bind = ib.inverse();
+        let p = bind.w_axis.truncate();
+        // Along the bone: to its first child joint, else its own Y axis.
+        let child = model.joints.iter().enumerate().find(|(_, &j)| model.nodes[j].parent == Some(n)).map(|(kc, _)| model.inverse_bind[kc].inverse().w_axis.truncate() - p);
+        let d = child.filter(|c| c.length() > 1e-6).unwrap_or_else(|| bind.y_axis.truncate()).normalize_or(Vec3::Y);
+        let across = |a: Vec3| a - d * a.dot(d);
+        let side = if across(Vec3::X).length() > 0.3 { across(Vec3::X) } else { across(Vec3::Y) }.normalize_or_zero();
+        let front = d.cross(side).normalize_or_zero();
+        let outer = |v: Vec3| Mat3::from_cols(v * v.x, v * v.y, v * v.z);
+        let s3 = Mat3::IDENTITY + outer(side) * (b.width.clamp(0.1, 10.0) - 1.0) + outer(front) * (b.depth.clamp(0.1, 10.0) - 1.0);
+        let scale = Mat4::from_translation(p) * Mat4::from_mat3(s3) * Mat4::from_translation(-p);
+        out.push((n, ib * scale * bind));
+    }
+    out
+}
+
+/// The masks of `def`'s colour features read for texture `image`, and a line for each that
+/// couldn't be used (the model check says it).
+fn feature_masks(def: &ModelDef, image: Option<&Image>, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> (Vec<FeatureMask>, Vec<String>) {
+    let (mut out, mut notes) = (Vec::new(), Vec::new());
+    let masked: Vec<_> = def.features.iter().filter(|f| !f.mask.is_empty()).collect();
+    if masked.is_empty() {
+        return (out, notes);
+    }
+    let Some(img) = image else {
+        notes.push("! its colour features have masks, but it has no texture to tint".to_string());
+        return (out, notes);
+    };
+    let (w, h) = (img.width as u32, img.height as u32);
+    for f in masked {
+        let m = match read(&f.mask).map_err(|e| e.to_string()).and_then(|b| crate::imageio::Rgba::decode(&b).map_err(|e| e.to_string())) {
+            Ok(m) => m,
+            Err(e) => {
+                notes.push(format!("! colour feature {}: its mask {} can't be read ({e})", f.name, f.mask));
+                continue;
+            }
+        };
+        if (m.w as u64 * h as u64).abs_diff(m.h as u64 * w as u64) > (m.w.max(m.h) as u64) {
+            notes.push(format!("! colour feature {}: its mask {} is {}x{}, the texture {w}x{h}: not the same shape, the mask won't lie on it", f.name, f.mask, m.w, m.h));
+        }
+        let m = if (m.w, m.h) == (w, h) { m } else { m.resized(w, h) };
+        let mask: std::sync::Arc<[u8]> = (0..(w * h) as usize).map(|i| m.px[i * 4]).collect();
+        let (mut sum, mut wsum) = ([0f64; 3], 0f64);
+        for (i, px) in img.bytes.as_chunks::<4>().0.iter().enumerate() {
+            let k = mask[i] as f64 / 255.0;
+            if k > 0.5 {
+                for c in 0..3 {
+                    sum[c] += px[c] as f64 * k;
+                }
+                wsum += k;
+            }
+        }
+        if wsum <= 0.0 {
+            notes.push(format!("! colour feature {}: its mask {} covers nothing", f.name, f.mask));
+            continue;
+        }
+        let mean = sum.map(|v| (v / wsum).max(1.0) as f32);
+        out.push(FeatureMask { name: f.name.clone(), mask, mean });
+    }
+    (out, notes)
+}
+
+/// Tints the masked texels of `rgba` by each masked feature's chosen colour (`chosen`: feature
+/// name -> colour): each channel scaled by the chosen colour over the masked part's mean, as much as
+/// the mask says, so the painted light and shade stay.
+fn tint_masked(rgba: &mut [u8], masks: &[FeatureMask], chosen: &[(&str, [u8; 3])]) {
+    for m in masks {
+        let Some((_, c)) = chosen.iter().find(|(n, _)| *n == m.name) else { continue };
+        let ratio = [c[0] as f32 / m.mean[0], c[1] as f32 / m.mean[1], c[2] as f32 / m.mean[2]];
+        for (i, px) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let k = m.mask.get(i).copied().unwrap_or(0) as f32 / 255.0;
+            if k <= 0.0 {
+                continue;
+            }
+            for ch in 0..3 {
+                let v = px[ch] as f32;
+                px[ch] = (v + (v * ratio[ch] - v) * k).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
 }
 
 /// The pieces the figure of `look` shows on body model `body`, as model ids in slot order: the
@@ -403,6 +649,9 @@ struct Core {
 /// ([`Appearance::parts`]) and then by what it wears ([`Gear::worn`] items with a
 /// [`crate::defs::ItemDef::wear`] style); pieces hidden by another ([`crate::defs::ModelPart::hides`]) are left out.
 /// A piece is named by its model id or by its style (the body's own piece of that style).
+/// In bed ([`Gear::lying`]) the look leaves out the pieces that items worn over the clothes
+/// show (a style some item of another slot than clothing wears: armour, a helmet, a hood, a
+/// cloak), so the body's own piece of that slot shows, or none.
 pub fn parts_of(db: &Database, body: &str, look: &Appearance, gear: &Gear) -> Vec<String> {
     let Some(def) = db.model(body) else { return Vec::new() };
     if def.parts.is_empty() && look.parts.is_empty() && gear.worn.is_empty() {
@@ -424,7 +673,15 @@ pub fn parts_of(db: &Database, body: &str, look: &Appearance, gear: &Gear) -> Ve
             slots.insert(m.part.as_ref().map_or("", |p| p.slot.as_str()), m);
         }
     }
+    // A piece of the look taken off in bed: its style is what an item worn over the clothes shows.
+    let over_clothes = |m: &ModelDef| {
+        let style = m.part.as_ref().map_or("", |p| p.style.as_str());
+        !style.is_empty() && db.items.iter().any(|i| i.wear == style && i.equip_slot().is_some_and(|s| s != crate::defs::EquipSlot::Clothing))
+    };
     for (slot, name) in &look.parts {
+        if gear.lying && piece(name).is_some_and(over_clothes) {
+            continue;
+        }
         if name.is_empty() || name == crate::defs::NO_PART {
             slots.remove(slot.as_str());
         } else if let Some(m) = piece(name) {
@@ -548,6 +805,8 @@ struct Cache {
     live_made: u64,
     /// Live poses made this frame ([`LIVE_PER_FRAME`]).
     live_now: u32,
+    /// Milliseconds new live poses took this frame (a covered frame keeps to [`COVERED_MS`]).
+    live_ms: f64,
 }
 
 /// Live poses kept at most: past it those not asked for in the last [`LIVE_FRAMES`] frames go
@@ -559,6 +818,10 @@ const LIVE_FRAMES: u64 = 300;
 /// millisecond); past it a figure shows the nearest moment of the same pose made before, so a crowd
 /// coming into view spreads its cost over a few frames.
 const LIVE_PER_FRAME: u32 = 6;
+/// Milliseconds of new live poses a covered frame makes at most ([`Models::set_covered`]): past them a
+/// figure never seen before waits for a later frame (a debug build makes a figure's pose in about
+/// 2 ms, a release build in half of one).
+const COVERED_MS: f64 = 4.0;
 
 impl Cache {
     /// Keeps a new picture `cell` under `key`, letting go of the pictures asked for longest ago
@@ -598,6 +861,8 @@ struct ItemCore {
     image: Option<Image>,
     /// What of it glows ([`Model::emissive`]).
     glow: Option<Image>,
+    /// How its texture wraps ([`Model::wrap`]).
+    wrap: (Wrap, Wrap),
     /// The longest side of its bounds (model units).
     len: f32,
     /// The spread of its points (for its automatic front).
@@ -640,7 +905,13 @@ pub enum Need {
 enum Made {
     Model(std::sync::Arc<Core>),
     Item(std::sync::Arc<ItemCore>),
+    /// A building prop's model ([`BuildingKit`]) with its texture's levels made ready ([`Loaded::levels`]).
+    Building(std::sync::Arc<Core>, Option<Levels>),
 }
+
+/// The definitions of the models loading on demand, shared with the loading threads: a load takes
+/// the list as it is when it begins, an edit puts a new one in.
+type Defs = std::sync::Arc<std::sync::Mutex<std::sync::Arc<Vec<ModelDef>>>>;
 
 /// Reads a project file (a path relative to the project) on any thread.
 pub type Reader = std::sync::Arc<dyn Fn(&str) -> std::io::Result<Vec<u8>> + Send + Sync>;
@@ -651,7 +922,7 @@ pub type Stamper = std::sync::Arc<dyn Fn(&str) -> Option<super::shared::Stamp> +
 ///
 /// Loaded all at once ([`Models::load`], the editor: in parallel), or on demand ([`Models::lazy`],
 /// the game): what the map needs before its first frame ([`Models::need`], side by side), the rest
-/// beside the frame (threads natively, a few milliseconds a frame on the web), and anything asked
+/// beside the frame (threads), and anything asked
 /// for before it arrived when it is asked for. Either way every question about a model gets the
 /// same answer: one not loaded yet is loaded then.
 #[derive(Default)]
@@ -668,19 +939,108 @@ pub struct Models {
     pub errors: Vec<String>,
     /// Errors of models loaded later on demand (said when they were loaded).
     later: RefCell<Vec<String>>,
-    /// The models loading on demand can read again (the project's: not the mannequin, nor the
-    /// buildings made at the start): those [`Models::let_go`] may let go of.
+    /// The models loading on demand can read or build again (the project's and its buildings':
+    /// not the mannequin): those [`Models::let_go`] may let go of.
     on_demand: std::collections::HashSet<String>,
+    /// What builds the building props' models when they are needed ([`Models::lazy`]); None: they
+    /// were built at once ([`Models::load_shared`]).
+    buildings: Option<std::sync::Arc<BuildingKit>>,
+    /// The buildings asked for beside the frame and not in their places yet: the pictures read for
+    /// them are kept until they all are ([`Models::building_arrived`]).
+    building_waits: RefCell<std::collections::HashSet<String>>,
     /// What the map before the current one needed ([`Models::let_go`] keeps it).
     previous: Vec<Need>,
+    /// What a map about to be entered asked for last ([`Models::need_beside`]).
+    beside: RefCell<Vec<Need>>,
+    /// Loading the rest beside the frame was stopped (the models held more than the budget:
+    /// [`Models::take_arrived`], [`Models::let_go`]).
+    rest_stopped: std::cell::Cell<bool>,
+    /// The rest of the project's models are loaded beside the frame ([`Models::lazy`], the game);
+    /// false: only what is asked for ([`Models::on_demand`], the editor).
+    loads_the_rest: bool,
+    /// The definitions models loading on demand are read with, which an edited definition of one
+    /// not loaded yet changes ([`Models::set_def`]); by id, its place among them.
+    defs: Option<(Defs, HashMap<String, usize>)>,
     /// [`LET_GO_ABOVE_MB`] unless set ([`Models::set_let_go_above`]).
     let_go_above: Option<f64>,
+    /// The models' pictures that nothing reads again once their texture is made are let go of
+    /// then ([`Loaded::with_picture`]): the game's own binary, not an editor's play-test (whose
+    /// models are shared with the editor, which reads their pictures).
+    lets_go_of_pictures: bool,
     /// Poses are live everywhere, not only in the scene ([`Models::set_live`]).
     live: std::cell::Cell<bool>,
+    /// By model, the largest a character definition draws it, times its own size: its look's size
+    /// and its race's ([`Loaded::drawn_most`]; 1 for the rest).
+    drawn_most: HashMap<String, f32>,
+    /// The frame is (nearly) covered: a figure never seen before past the frame's budget is left
+    /// out of it ([`Models::set_covered`]).
+    covered: std::cell::Cell<bool>,
+    /// The textures being made again on a thread for another texture detail, and that detail
+    /// ([`Models::follow_plan`]).
+    remake: RefCell<Option<Remaking>>,
+    /// Textures made again for the detail of [`Models::remake`]'s, sent to the card a few a frame
+    /// ([`ADOPT_PER_FRAME`]) before the models take it.
+    adopting: RefCell<Option<(super::detail::Plan, Vec<TextureMade>)>>,
+    /// What reads a model again ([`Models::lazy`]'s loader's work): the picture of one that let go
+    /// of it, for a texture of another detail.
+    rework: Option<super::loading::Work<Need, (Made, f64)>>,
+    /// Raised each time the models take another texture detail: the scene's still meshes take
+    /// their textures again ([`Models::detail_stamp`]).
+    detail_stamp: std::cell::Cell<u64>,
+    /// The frame after which the live poses of the detail before go ([`Models::take_plan`]).
+    old_poses_until: std::cell::Cell<Option<u64>>,
+}
+
+/// Frames the live poses of the detail before are kept after another was taken: figures past a
+/// frame's budget of new poses show them meanwhile ([`LIVE_PER_FRAME`]).
+const OLD_POSES_FRAMES: u64 = 30;
+
+/// A texture to make again for another texture detail ([`Models::follow_plan`]): the job, without
+/// its picture, which is taken on the thread: the one the model holds, or read again (the model
+/// let go of it: by its id).
+struct Remake {
+    job: TextureJob,
+    picture: Option<std::sync::Arc<Image>>,
+    reread: Option<String>,
+}
+
+/// Textures made again for another detail sent to the card a frame at most ([`Models::follow_plan`]):
+/// a remake's fifty at once held a frame up for 40 ms, six 11 ms (debug build).
+const ADOPT_PER_FRAME: usize = 3;
+
+/// Makes `jobs` on this thread and up to [`super::loading::THREADS_BESIDE`] more: the pictures let
+/// go of read again through `rework` (each model's once), then the textures made ready.
+/// `stop`: no longer wanted (another detail asked for): what is left is not made.
+fn remade(jobs: Vec<Remake>, rework: Option<super::loading::Work<Need, (Made, f64)>>, stop: &std::sync::atomic::AtomicBool) -> Vec<TextureMade> {
+    let stopped = || stop.load(std::sync::atomic::Ordering::Relaxed);
+    let watch = crate::perf::Watch::start();
+    let mut ids: Vec<String> = jobs.iter().filter_map(|j| j.reread.clone()).collect();
+    ids.sort();
+    ids.dedup();
+    let read = super::loading::run_side_by_side(&ids, super::loading::THREADS_BESIDE, &|id| match rework.as_ref().filter(|_| !stopped()).map(|w| w(&Need::Model(id.clone()))) {
+        Some(Ok((Made::Model(core), _))) => core.texture.clone(),
+        _ => None,
+    });
+    let pictures: HashMap<&String, std::sync::Arc<Image>> = ids.iter().zip(read).filter_map(|(id, p)| Some((id, p?))).collect();
+    let jobs: Vec<std::sync::Mutex<Option<TextureJob>>> = jobs
+        .into_iter()
+        .filter_map(|Remake { mut job, picture, reread }| {
+            let picture = picture.or_else(|| pictures.get(reread.as_ref()?).cloned())?;
+            job.image = Some((*picture).clone());
+            Some(std::sync::Mutex::new(Some(job)))
+        })
+        .collect();
+    let made: Vec<TextureMade> = super::loading::run_side_by_side(&jobs, super::loading::THREADS_BESIDE, &|j| j.lock().ok().and_then(|mut j| j.take()).filter(|_| !stopped()).map(TextureJob::make)).into_iter().flatten().collect();
+    if stopped() {
+        return Vec::new();
+    }
+    crate::perf::step("detail", "textures", watch.total(), &format!("made={} read_again={}", made.len(), ids.len()));
+    made
 }
 
 /// What the loaded models hold on the CPU ([`Models::held`]'s estimate, MB) above which entering a
-/// map lets go of the models neither it nor the map before needs ([`Models::let_go`]). Two of
+/// map lets go of the models neither it nor the map before needs ([`Models::let_go`]), and loading
+/// the rest beside the frame stops ([`Models::take_arrived`]). Two of
 /// the example's maps need 22 to 67 MB, the stress project's 200 x 200 map 98; every model and
 /// item model of the example holds 267 MB, of the stress project 296. `RUSTPG_MODELS_MB` sets it
 /// for a run (measuring, tests).
@@ -734,18 +1094,47 @@ impl Models {
         m
     }
 
-    /// The models of `db` loaded on demand (the game): the mannequin and the buildings at once,
-    /// then what `first` names (the first map's needs) side by side, the rest beside the frame;
-    /// whatever is asked for before it arrived is loaded when it is asked for. Files are read
-    /// through `read` (any thread).
+    /// The models of `db` loaded on demand (the game): the mannequin at once, then what `first`
+    /// names (the first map's needs) side by side, the rest beside the frame; whatever is asked
+    /// for before it arrived is loaded when it is asked for. Files are read through `read` (any
+    /// thread). The building props' models are built only when asked for (a map that shows them,
+    /// [`Models::need`] / [`Models::need_beside`]), never beside the frame for nothing ([`BuildingKit`]).
     pub fn lazy(db: &Database, read: Reader, stamp: Stamper, first: &[Need]) -> Models {
-        let mut m = Models::default();
+        Models::lazy_with(db, read, stamp, first, !super::shared::enabled(), true)
+    }
+
+    /// The models of `db` loaded when they are asked for (the editor): the mannequin at once, any
+    /// other model or item model when a question about it is asked ([`Models::get`], on the
+    /// asking thread), what a map or a picture names side by side ([`Models::need`]) or beside the
+    /// frame ([`Models::need_beside`]); nothing is loaded for nothing. Their pictures are kept (the
+    /// editor reads them).
+    pub fn on_demand(db: &Database, read: Reader, stamp: Stamper) -> Models {
+        Models::lazy_with(db, read, stamp, &[], false, false)
+    }
+
+    /// [`Models::lazy`], letting go of the pictures nothing reads again when `lets_go_of_pictures`,
+    /// the rest loaded beside the frame when `the_rest`.
+    fn lazy_with(db: &Database, read: Reader, stamp: Stamper, first: &[Need], lets_go_of_pictures: bool, the_rest: bool) -> Models {
+        let mut m = Models { lets_go_of_pictures, loads_the_rest: the_rest, ..Models::default() };
+        for c in &db.characters {
+            let a = &c.appearance;
+            let k = db.body_size(&a.model) * a.scale();
+            let most = m.drawn_most.entry(a.model.clone()).or_insert(1.0);
+            *most = most.max(k);
+        }
         let mut watch = crate::perf::Watch::start();
         m.add_mannequin(db);
         for d in &db.models {
             m.loaded.entry(d.id.clone()).or_default();
         }
         m.on_demand = db.models.iter().map(|d| d.id.clone()).collect();
+        let buildings = BuildingKit::of(db, read.clone());
+        for id in buildings.ids() {
+            m.loaded.entry(id.clone()).or_default();
+            m.on_demand.insert(id);
+        }
+        let buildings = std::sync::Arc::new(buildings);
+        m.buildings = Some(buildings.clone());
         m.let_go_above = std::env::var("RUSTPG_MODELS_MB").ok().and_then(|v| v.parse().ok());
         let files = item_files(db);
         for n in &files {
@@ -753,20 +1142,36 @@ impl Models {
                 m.items.entry(f.clone()).or_default();
             }
         }
-        let defs = std::sync::Arc::new(db.models.clone());
+        let defs: Defs = std::sync::Arc::new(std::sync::Mutex::new(std::sync::Arc::new(db.models.clone())));
+        m.defs = Some((defs.clone(), db.models.iter().enumerate().map(|(k, d)| (d.id.clone(), k)).collect()));
         let (r, s) = (read.clone(), stamp.clone());
-        let work: super::loading::Work<Need, (Made, f64)> = std::sync::Arc::new(move |n: &Need| make(n, &defs, &*r, &*s));
+        let work: super::loading::Work<Need, (Made, f64)> = std::sync::Arc::new(move |n: &Need| match n {
+            Need::Model(id) if buildings.builds(id) => buildings.build(id),
+            n => {
+                // (The definitions as they are now: one edited before it loads loads as edited. Not
+                // locked while it loads: an edit doesn't wait for it.)
+                let now = lock(&defs).clone();
+                make(n, &now, &*r, &*s)
+            }
+        });
+        m.rework = Some(work.clone());
+        APPLIED.with(|a| a.set(super::detail::plan()));
         let loader = super::loading::Loader::new(work);
-        // (The rest in the definitions' order, after what is needed first.)
-        loader.queue(db.models.iter().map(|d| Need::Model(d.id.clone())).filter(|n| !first.contains(n)).chain(files.into_iter().filter(|n| !first.contains(n))));
+        if the_rest {
+            // (The rest in the definitions' order, after what is needed first.)
+            loader.queue(db.models.iter().map(|d| Need::Model(d.id.clone())).filter(|n| !first.contains(n)).chain(files.into_iter().filter(|n| !first.contains(n))));
+        }
         m.loader = Some(loader);
-        let mut times = m.need_timed(first);
+        // (Loading on demand without a first map: nothing to wait for.)
+        let mut times = if first.is_empty() && !the_rest { Vec::new() } else { m.need_timed(first) };
         if crate::perf::on() {
             watch.step("load", "models", &format!("n={} loaded={} first={} later={}", db.models.len(), m.loaded_count(), first.len(), m.loading()));
             say_slowest(&mut times);
         }
-        m.add_buildings(db, &crate::building::picture_reader(db, &*read));
-        watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
+        // (The first map's buildings were built with its models, side by side: the others when
+        // a map that shows them is about to be entered.)
+        let ids = m.buildings.as_ref().map_or_else(Vec::new, |b| b.ids());
+        watch.step("load", "buildings", &format!("n={} built={}", ids.len(), ids.iter().filter(|id| m.is_loaded(id)).count()));
         m
     }
 
@@ -795,6 +1200,29 @@ impl Models {
         times
     }
 
+    /// Asks for what `needs` names that isn't loaded yet first of everything loading beside the
+    /// frame, on up to `threads` workers, without waiting (a map about to be entered, during its
+    /// fade-out); [`Models::all_loaded`] tells when it has arrived.
+    pub fn need_beside(&self, needs: &[Need], threads: usize) {
+        let Some(loader) = &self.loader else { return };
+        *self.beside.borrow_mut() = needs.to_vec();
+        let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
+        if missing.is_empty() {
+            return;
+        }
+        let mut waits = self.building_waits.borrow_mut();
+        waits.extend(missing.iter().filter_map(|n| if let Need::Model(id) = n { self.buildings.as_ref().filter(|b| b.builds(id)).map(|_| id.clone()) } else { None }));
+        drop(waits);
+        loader.queue_first(&missing);
+        loader.background(threads);
+    }
+
+    /// Whether everything `needs` names has arrived (or failed; arrivals are taken in each frame's
+    /// [`Models::begin_frame`]).
+    pub fn all_loaded(&self, needs: &[Need]) -> bool {
+        !needs.iter().any(|n| self.slot_empty(n))
+    }
+
     /// Whether `n` is one of the project's and not loaded (nor failed) yet.
     fn slot_empty(&self, n: &Need) -> bool {
         match n {
@@ -805,7 +1233,19 @@ impl Models {
 
     /// What the CPU holds of model `l` (an estimate: its mesh, clips and texture's picture).
     fn bytes_of(l: &Loaded) -> usize {
-        l.model.bytes() + [&l.texture, &l.emissive].iter().map(|t| t.as_ref().map_or(0, |t| t.bytes.len())).sum::<usize>()
+        l.model.bytes() + Self::picture_bytes(l) + l.emissive.as_ref().map_or(0, |t| t.bytes.len())
+    }
+
+    /// What model `l`'s picture holds in memory (none once it was let go of: [`Loaded::lets_go`]),
+    /// with its mipmaps made ready where it was loaded (a building's, [`Loaded::levels`]).
+    fn picture_bytes(l: &Loaded) -> usize {
+        // (A picture shared by several models is counted by its share; `image` holds one more.)
+        l.image().map_or(0, |t| t.bytes.len() / (std::sync::Arc::strong_count(&t) - 1).max(1)) + l.levels.borrow().as_ref().map_or(0, Levels::bytes)
+    }
+
+    /// What the CPU holds of every loaded model and item model (a shared picture once).
+    fn held_bytes(&self) -> usize {
+        self.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>()
     }
 
     fn item_bytes(m: &ItemMesh) -> usize {
@@ -839,21 +1279,29 @@ impl Models {
         let previous = std::mem::replace(&mut self.previous, now.to_vec());
         let loader = self.loader.as_ref()?;
         let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
-        let held: usize = self.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>();
+        // What the workers have finished is taken first: left waiting, it was put in its place
+        // by the next frame, after everything here had been let go (at the start half the
+        // example's models, a quarter of a gigabyte nothing needed).
+        self.take_arrived();
+        let held = self.held_bytes();
         if mb(held) <= self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
             return None;
         }
         loader.forget_waiting();
+        self.rest_stopped.set(true);
+        // (A building still being built arrives all the same; the pictures read for those let go.)
+        self.building_waits.get_mut().clear();
+        if let Some(b) = &self.buildings {
+            b.forget();
+        }
         let keep: std::collections::HashSet<&Need> = now.iter().chain(&previous).collect();
         let mut gone = LetGo::default();
-        let mut freed = 0;
         for (id, slot) in &mut self.loaded {
             // (A model that failed stays failed: said once.)
             if !self.on_demand.contains(id) || !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Model(id.clone())) {
                 continue;
             }
-            if let Some(Some(l)) = slot.take() {
-                freed += Self::bytes_of(&l);
+            if let Some(Some(_)) = slot.take() {
                 gone.models += 1;
             }
         }
@@ -861,8 +1309,7 @@ impl Models {
             if !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Item(file.clone())) {
                 continue;
             }
-            if let Some(Some(m)) = slot.take() {
-                freed += Self::item_bytes(&m);
+            if let Some(Some(_)) = slot.take() {
                 gone.items += 1;
             }
         }
@@ -872,27 +1319,49 @@ impl Models {
             let item = id.strip_prefix(LYING).and_then(|i| db.item(i)).and_then(|d| d.model.as_ref());
             item.is_some_and(|m| items.get(&m.file).is_some_and(|s| s.get().is_some_and(Option::is_some)))
         });
-        (gone.mb, gone.kept_mb) = (mb(freed), mb(held - freed));
+        // What is still held is counted again, not subtracted model by model: a picture several
+        // models share is counted by its share ([`Models::bytes_of`]), which grows for those still
+        // held as the others go, so the shares of the ones let go add up to more than was held.
+        let kept = self.held_bytes();
+        (gone.mb, gone.kept_mb) = (mb(held.saturating_sub(kept)), mb(kept));
         (gone.models + gone.items > 0).then_some(gone)
     }
 
     /// What the loaded models hold, for `RUSTPG_PERF`'s memory lines: `models=N items=N
-    /// cpu_mb=N gpu_mb=N` (their meshes, clips and textures' pictures; the textures made from
-    /// them for drawing; estimates).
+    /// cpu_mb=N pictures_mb=N gpu_mb=N` (their meshes, clips and textures' pictures, of which the
+    /// models' pictures with the mipmaps made ready of them; the textures made from them for
+    /// drawing, as the card holds them; estimates).
     pub fn held(&self) -> String {
-        let (mut models, mut items, mut cpu, mut gpu) = (0, 0, 0usize, 0usize);
+        let (mut models, mut items, mut cpu, mut pictures, mut gpu) = (0, 0, 0usize, 0usize, 0usize);
+        // (On the card as gfx counts it, [`gfx::texture::textures_held`]: every mipmap level and
+        // the glow; a texture two owners hold once.)
+        let mut seen = std::collections::HashSet::new();
+        let mut on_card = |t: &Texture2D| if seen.insert(t.key()) { t.bytes() + t.emissive().map_or(0, Texture2D::bytes) } else { 0 };
         for l in self.loaded.values().filter_map(|s| s.get()).flatten() {
             models += 1;
             cpu += Self::bytes_of(l);
-            gpu += l.textures.borrow().values().map(|t| (t.width() * t.height() * 4.0) as usize).sum::<usize>();
+            pictures += Self::picture_bytes(l);
+            gpu += l.textures.borrow().values().map(&mut on_card).sum::<usize>();
         }
         for m in self.items.values().filter_map(|s| s.get()).flatten() {
             items += 1;
             cpu += Self::item_bytes(m);
-            gpu += m.texture.borrow().as_ref().map_or(0, |t| (t.width() * t.height() * 4.0) as usize);
+            gpu += m.texture.borrow().as_ref().map_or(0, &mut on_card);
         }
         let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
-        format!("models={models} items={items} cpu_mb={:.0} gpu_mb={:.0}", mb(cpu), mb(gpu))
+        format!("models={models} items={items} cpu_mb={:.0} pictures_mb={:.0} gpu_mb={:.0}", mb(cpu), mb(pictures), mb(gpu))
+    }
+
+    /// The loaded models with a texture on the card by the top levels the texture detail leaves out
+    /// of theirs now ([`Loaded::detail_skip`]): `N0/N1/N2/N3`, and how many of their textures were
+    /// made for another detail than the one now (`:other=N`; `status`'s `texture_detail=`).
+    pub fn detail_said(&self) -> String {
+        let (mut n, mut other) = ([0usize; 4], 0);
+        for l in self.loaded.values().filter_map(|s| s.get().and_then(Option::as_ref)).filter(|l| !l.textures.borrow().is_empty()) {
+            n[l.detail_skip(1.0).min(3) as usize] += 1;
+            other += l.recipes.borrow().values().filter(|r| !r.close && r.skip != l.skip_at(applied(), r.drawn)).count();
+        }
+        format!("{}/{}/{}/{}:other={other}", n[0], n[1], n[2], n[3])
     }
 
     /// Models (and item models) still waiting to be loaded beside the frame.
@@ -909,6 +1378,44 @@ impl Models {
     /// loaded).
     pub fn later_errors(&self) -> Vec<String> {
         self.later.borrow().clone()
+    }
+
+    /// Why model `id` didn't load (as said when it was loaded, at once or later on demand); None
+    /// when it loaded or wasn't asked for yet.
+    pub fn error_of(&self, id: &str) -> Option<String> {
+        let head = format!("model {id}:");
+        self.errors.iter().find(|e| e.starts_with(&head)).cloned().or_else(|| self.later.borrow().iter().find(|e| e.starts_with(&head)).cloned())
+    }
+
+    /// What is loaded now of the project's models and item models (not the mannequin, not the
+    /// buildings, which are built from the definitions): what a set loaded again for the same
+    /// project asks for first ([`Models::need`]), to keep what was shown.
+    pub fn loaded_needs(&self) -> Vec<Need> {
+        let mut out: Vec<Need> = self.loaded.iter().filter(|(id, s)| id.as_str() != MANNEQUIN && crate::building::prop_of(id).is_none() && s.get().is_some_and(Option::is_some)).map(|(id, _)| Need::Model(id.clone())).collect();
+        out.extend(self.items.iter().filter(|(_, s)| s.get().is_some_and(Option::is_some)).map(|(f, _)| Need::Item(f.clone())));
+        out.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
+        out
+    }
+
+    /// Every model and item model of `db` read from its files once, `threads` side by side, and let
+    /// go of at once (at most `threads` held at a time; one this process holds already is taken
+    /// as it is: [`super::shared`]): what didn't load, said as loading says it (`model ID: …`,
+    /// `item model ID (FILE): …`). The editor's check of every model, which it doesn't load to
+    /// show.
+    pub fn check_all(db: &Database, read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync), stamp: &(dyn Fn(&str) -> Option<super::shared::Stamp> + Sync), threads: usize) -> Vec<String> {
+        let mut needs: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
+        needs.extend(item_files(db));
+        // (What was made is dropped in the thread that made it: only the error comes back.)
+        let failed = super::loading::run_side_by_side(&needs, threads.max(1), &|n| make(n, &db.models, read, stamp).err());
+        let mut out = Vec::new();
+        for (n, e) in needs.iter().zip(failed) {
+            let Some(e) = e else { continue };
+            match n {
+                Need::Model(id) => out.push(format!("model {id}: {e}")),
+                Need::Item(file) => out.extend(db.items.iter().filter(|it| it.model.as_ref().is_some_and(|m| &m.file == file)).map(|it| format!("item model {} ({file}): {e}", it.id))),
+            }
+        }
+        out
     }
 
     /// The built-in mannequin (characters without a model are drawn as it), unless the project
@@ -938,6 +1445,11 @@ impl Models {
         match (n, r) {
             (Need::Model(id), Ok((Made::Model(core), _))) => {
                 self.loaded.insert(id.clone(), ready(Loaded::of(core)));
+            }
+            (Need::Model(id), Ok((Made::Building(core, levels), _))) => {
+                let l = Loaded::of(core);
+                *l.levels.borrow_mut() = levels;
+                self.loaded.insert(id.clone(), ready(l));
             }
             (Need::Item(file), Ok((Made::Item(core), _))) => {
                 self.items.insert(file.clone(), ready(ItemMesh { core, texture: RefCell::new(None) }));
@@ -971,6 +1483,7 @@ impl Models {
                 if let Some(slot) = self.loaded.get(id).filter(|s| s.get().is_none()) {
                     let _ = slot.set(self.made_model(id, r));
                 }
+                self.building_arrived(id);
             }
             Need::Item(file) => {
                 if let Some(slot) = self.items.get(file).filter(|s| s.get().is_none()) {
@@ -981,8 +1494,36 @@ impl Models {
     }
 
     fn made_model(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
+        let mut l = self.made_model_as_is(id, r)?;
+        l.drawn_most = self.drawn_most.get(id).copied().unwrap_or(1.0);
+        Some(l)
+    }
+
+    fn made_model_as_is(&self, id: &str, r: Result<(Made, f64), String>) -> Option<Loaded> {
         match r {
-            Ok((Made::Model(core), _)) => Some(Loaded::of(core)),
+            Ok((Made::Model(core), _)) => {
+                let mut l = Loaded::with_picture(core, self.lets_go_of_pictures);
+                // A definition edited while it was being read ([`Models::set_def`]): taken as an
+                // edit of a loaded one is, or read again when its files changed.
+                if let Some(now) = self.def_now(id).filter(|d| l.def != effective(d, l.fitted.as_deref())) {
+                    match redefine(&mut l, &now) {
+                        Ok(pieces) => self.cache.borrow_mut().forget(|k| pieces.unwrap_or(false) || k.model == id),
+                        Err(()) => {
+                            // (Read again with the definition as it is now: taken as it comes.)
+                            return match self.loader.as_ref()?.take(&Need::Model(id.to_string())) {
+                                Ok((Made::Model(core), _)) => Some(Loaded::with_picture(core, self.lets_go_of_pictures)),
+                                r => self.made_model(id, r),
+                            };
+                        }
+                    }
+                }
+                Some(l)
+            }
+            Ok((Made::Building(core, levels), _)) => {
+                let l = Loaded::with_picture(core, self.lets_go_of_pictures);
+                *l.levels.borrow_mut() = levels;
+                Some(l)
+            }
             r => {
                 let e = r.err().unwrap_or_else(|| "not a model".into());
                 eprintln!("[models] {id}: {e}");
@@ -1004,14 +1545,38 @@ impl Models {
         }
     }
 
+    /// Model `id`'s definition as models loading on demand read it now (None: loaded at once, or
+    /// not one of the project's).
+    fn def_now(&self, id: &str) -> Option<ModelDef> {
+        let (defs, at) = self.defs.as_ref()?;
+        lock(defs).get(*at.get(id)?).cloned()
+    }
+
     /// Loaded model `id` (loaded now when it is the project's and hasn't arrived yet).
     fn get(&self, id: &str) -> Option<&Loaded> {
         let slot = self.loaded.get(id)?;
         slot.get_or_init(|| {
             let loader = self.loader.as_ref()?;
-            self.made_model(id, loader.take(&Need::Model(id.to_string())))
+            // (`RUSTPG_PERF`: what a frame waited for here, a model asked for that hadn't arrived.)
+            let _t = crate::perf::span("model_on_the_spot");
+            let watch = crate::perf::Watch::start();
+            let made = self.made_model(id, loader.take(&Need::Model(id.to_string())));
+            self.building_arrived(id);
+            crate::perf::step("map", "model_on_the_spot", watch.total(), &format!("id={id}"));
+            made
         })
         .as_ref()
+    }
+
+    /// Building `id` (or any other model: nothing) is in its place: once every building asked
+    /// for is, the pictures read for them are let go of ([`BuildingKit::forget`]).
+    fn building_arrived(&self, id: &str) {
+        let Some(b) = self.buildings.as_ref().filter(|b| b.builds(id)) else { return };
+        let mut waits = self.building_waits.borrow_mut();
+        waits.remove(id);
+        if waits.is_empty() {
+            b.forget();
+        }
     }
 
     /// Item model `file` (loaded now when it hasn't arrived yet).
@@ -1024,26 +1589,59 @@ impl Models {
         .as_ref()
     }
 
-    /// Takes what loading beside the frame finished (the web game: works the queue off for a few
-    /// milliseconds first).
+    /// Takes what loading beside the frame finished.
     fn take_arrived(&self) {
         let Some(loader) = &self.loader else { return };
-        #[cfg(target_arch = "wasm32")]
-        loader.work_for(WEB_LOADING_SECS);
-        for (n, r) in loader.drain() {
+        let arrived = loader.drain();
+        if arrived.is_empty() {
+            return;
+        }
+        for (n, r) in arrived {
             self.install(&n, r);
+        }
+        // Loading the rest beside the frame stops once the models hold more than the budget (what
+        // a map about to be entered asked for still comes): until the next map is entered nothing
+        // would stop it, and from a small map it read every model of the project (the example's
+        // 1.1 GB, once the buildings no longer filled the budget at the start).
+        if self.loads_the_rest && !self.rest_stopped.get() && self.held_bytes() as f64 / (1024.0 * 1024.0) > self.let_go_above.unwrap_or(LET_GO_ABOVE_MB) {
+            self.rest_stopped.set(true);
+            loader.forget_waiting();
+            let asked: Vec<Need> = self.beside.borrow().iter().filter(|n| self.slot_empty(n)).cloned().collect();
+            if !asked.is_empty() {
+                loader.queue_first(&asked);
+                loader.background(super::loading::THREADS_BESIDE);
+            }
+            if crate::perf::on() {
+                crate::perf::say(&format!("models rest_stopped held_mb={:.0} asked={}", self.held_bytes() as f64 / (1024.0 * 1024.0), asked.len()));
+            }
         }
     }
     /// Builds the models of the building props of `db` ([`crate::building`]), their pictures read
     /// through `read`.
     fn add_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::SpriteRef) -> Option<crate::building::Picture>) {
         let others = neighbours(db, None);
-        for p in db.props.iter().filter(|p| p.model.is_empty()) {
-            let Some(shape) = &p.building else { continue };
-            let built = crate::building::build_joined(shape, p.hitbox, picture, &others);
-            let id = crate::building::model_id(&p.id);
-            let def = building_def(&id, &p.name, built.height);
-            self.loaded.insert(id, ready(loaded(&def, db, built.model, None)));
+        // Their meshes and pictures here (the pictures are read through `picture`), then each
+        // made a model with its texture ready for the card side by side ([`Levels`]: a
+        // building's texture is large, and the first frame showing it only uploads it).
+        let built: Vec<std::sync::Mutex<Option<(ModelDef, Model)>>> = db
+            .props
+            .iter()
+            .filter(|p| p.model.is_empty())
+            .filter_map(|p| {
+                let shape = p.building.as_ref()?;
+                let built = crate::building::build_joined(shape, p.hitbox, picture, &others);
+                let id = crate::building::model_id(&p.id);
+                Some(std::sync::Mutex::new(Some((building_def(&id, &p.name, built.height), built.model))))
+            })
+            .collect();
+        let cores = super::loading::run_side_by_side(&built, super::loading::threads_now(), &|b| {
+            let (def, model) = b.lock().ok()?.take()?;
+            Some(building_core(&def, model))
+        });
+        for (core, levels) in cores.into_iter().flatten() {
+            let l = Loaded::with_picture(std::sync::Arc::new(core), self.lets_go_of_pictures);
+            *l.levels.borrow_mut() = levels;
+            self.loaded.insert(l.def.id.clone(), ready(l));
         }
     }
 
@@ -1149,11 +1747,11 @@ impl Models {
         let (lo, hi) = pts.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), (p, _)| (lo.min(*p), hi.max(*p)));
         let center = (lo + hi) / 2.0;
         let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.12;
-        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+        let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap, 0)).clone();
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
-        let part = LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: Some(texture), bones: vec![bone] };
+        let part = LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: Some(texture), bones: vec![bone], sway: None };
         let view = glam::camera::rh::proj::directx::orthographic(-span / 2.0, span / 2.0, -span / 2.0, span / 2.0, 0.1, 50.0) * glam::camera::rh::view::look_at_mat4(vec3(0.0, 0.0, 10.0), Vec3::ZERO, Vec3::Y);
         let picture = super::scene3d::parts_picture(self, &[part], view, size, size)?;
         // Outlined: four dark copies a pixel aside under it.
@@ -1198,6 +1796,16 @@ impl Models {
 
     pub fn has(&self, id: &str) -> bool {
         self.get(id).is_some()
+    }
+
+    /// The model a look is drawn as (its own, else the mannequin), without loading it: a model of
+    /// the project not loaded yet counts as its own (it is drawn once it has arrived; one that
+    /// failed to load is the mannequin). Sizes by race need no more ([`Self::look_of`] loads it).
+    pub fn look_model<'a>(&self, a: &'a Appearance) -> &'a str {
+        match self.loaded.get(&a.model).map(|s| s.get()) {
+            Some(None) | Some(Some(Some(_))) => &a.model,
+            None | Some(Some(None)) => MANNEQUIN,
+        }
     }
 
     /// What a look is drawn as: its model, else the mannequin.
@@ -1246,6 +1854,14 @@ impl Models {
         Some(l.lowest * l.def.height / l.height.max(1e-3))
     }
 
+    /// How high the lowest and the highest point of still model `id` are above the ground it
+    /// stands on (world pixels): a window's sill and top. None for figures and for models not
+    /// loaded.
+    pub fn span(&self, id: &str) -> Option<(f32, f32)> {
+        let l = self.get(id).filter(|l| l.model.clips.is_empty() && l.model.joints.len() <= 1)?;
+        Some((l.lowest * l.def.height / l.height.max(1e-3), l.def.height))
+    }
+
     pub fn frame_size(&self, id: &str) -> Option<(f32, f32)> {
         self.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }
@@ -1276,16 +1892,267 @@ impl Models {
     /// Call once per frame (resets the per-frame render budget).
     pub fn begin_frame(&self) {
         self.take_arrived();
+        self.follow_plan(super::detail::plan());
         let mut c = self.cache.borrow_mut();
         c.frame += 1;
+        // The full-detail textures of close views no longer shown go, with their poses.
+        if c.frame > CLOSE_FRAME.with(|f| f.get()) + CLOSE_KEEP_FRAMES && CLOSE_MADE.with(|m| !m.borrow().is_empty()) {
+            c.forget(|k| k.detail == 1);
+            c.live.retain(|k, _| k.detail != 1);
+            for (id, key) in CLOSE_MADE.with(|m| std::mem::take(&mut *m.borrow_mut())) {
+                let Some(l) = self.loaded_now(&id) else { continue };
+                // (Not one the map view draws at full detail too.)
+                let gone = l.recipes.borrow().get(&key).is_some_and(|r| keyed(r.base, l.skip_at(applied(), r.drawn)) != key);
+                if gone {
+                    l.textures.borrow_mut().remove(&key);
+                    l.recipes.borrow_mut().remove(&key);
+                }
+            }
+        }
+        // The live poses of the detail before go once the new ones are made (with their textures).
+        if self.old_poses_until.get().is_some_and(|f| c.frame > f) {
+            self.old_poses_until.set(None);
+            let now = hash(&applied());
+            c.live.retain(|k, _| k.detail == 1 || k.detail == now);
+        }
         c.renders = 0;
         c.live_now = 0;
+        c.live_ms = 0.0;
+    }
+
+    /// Follows texture detail `target` ([`super::detail::plan`], each frame): when it changed, every
+    /// texture on the card that would leave out other levels at `target` is made again beside the
+    /// frame (on a thread; a model that let go of its picture reads it again from its file), the
+    /// textures before drawn meanwhile; once all are there, the models take `target` (their poses
+    /// and still meshes their new textures) and the textures made for the detail before go. On a
+    /// fixed clock ([`super::detail::fixed_clock`]) all of it in this frame.
+    pub fn follow_plan(&self, target: super::detail::Plan) {
+        // Made: sent to the card a few a frame, then taken.
+        let adopting = self.adopting.borrow_mut().take();
+        if let Some((plan, mut made)) = adopting {
+            if plan == target {
+                let _t = crate::perf::span("detail_adopt");
+                let rest = made.split_off(made.len().min(ADOPT_PER_FRAME));
+                self.keep_remade(made);
+                if rest.is_empty() {
+                    self.take_plan(target);
+                } else {
+                    *self.adopting.borrow_mut() = Some((plan, rest));
+                }
+                return;
+            }
+        }
+        let mut remake = self.remake.borrow_mut();
+        if let Some((plan, handle, stop)) = remake.as_ref() {
+            if *plan == target {
+                if !handle.is_finished() {
+                    return;
+                }
+                let Some((_, handle, _)) = remake.take() else { return };
+                drop(remake);
+                *self.adopting.borrow_mut() = Some((target, handle.join().unwrap_or_default()));
+                return;
+            }
+            // (Made for a detail no longer wanted: told to stop, and dropped.)
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            *remake = None;
+        }
+        drop(remake);
+        if applied() == target && !STALE.with(|s| s.replace(false)) {
+            return;
+        }
+        let jobs = self.remake_jobs(target);
+        if jobs.is_empty() {
+            if applied() != target {
+                self.take_plan(target);
+            }
+            return;
+        }
+        let rework = self.rework.clone();
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        if super::detail::fixed_clock() {
+            let made = remade(jobs, rework, &stop);
+            self.keep_remade(made);
+            self.take_plan(target);
+            return;
+        }
+        let told = stop.clone();
+        match std::thread::Builder::new().name("rustpg-detail".into()).spawn(move || remade(jobs, rework, &told)) {
+            Ok(h) => *self.remake.borrow_mut() = Some((target, h, stop)),
+            Err(_) => self.take_plan(target),
+        }
+    }
+
+    /// The textures on the card that `target` wants with other levels left out, as jobs (each
+    /// look's once; a picture let go of read again, but not a building's: its texture is whole).
+    fn remake_jobs(&self, target: super::detail::Plan) -> Vec<Remake> {
+        let mut out: Vec<Remake> = Vec::new();
+        for (id, slot) in &self.loaded {
+            let Some(Some(l)) = slot.get() else { continue };
+            let textures = l.textures.borrow();
+            let recipes = l.recipes.borrow();
+            let mut keys = std::collections::HashSet::new();
+            for r in recipes.values().filter(|r| !r.close) {
+                let skip = l.skip_at(target, r.drawn);
+                let key = keyed(r.base, skip);
+                if skip == r.skip || textures.contains_key(&key) || !keys.insert(key) {
+                    continue;
+                }
+                let picture = l.image();
+                if picture.is_none() && (!self.on_demand.contains(id) || crate::building::prop_of(id).is_some()) {
+                    continue;
+                }
+                let tints = r.tints.iter().filter_map(|(n, c)| l.masks.iter().find(|m| m.name == *n).map(|m| (m.clone(), *c))).collect();
+                let recipe = Recipe { skip, close: false, ..r.clone() };
+                let job = TextureJob { target: TextureTarget::Model(id.clone(), key), image: None, glow: l.emissive.clone(), features: r.features.clone(), tints, skip, recipe: Some(recipe) };
+                out.push(Remake { reread: picture.is_none().then(|| id.clone()), job, picture });
+            }
+        }
+        out
+    }
+
+    /// Sends textures made again for another detail to the card (models let go of meanwhile left out).
+    fn keep_remade(&self, made: Vec<TextureMade>) {
+        for t in made {
+            if let TextureTarget::Model(id, key) = &t.target {
+                if let Some(l) = self.loaded_now(id).filter(|l| !l.textures.borrow().contains_key(key)) {
+                    l.keep_texture(*key, t.upload(l.model.wrap), t.recipe.clone().unwrap_or_default());
+                }
+            }
+        }
+    }
+
+    /// The models take texture detail `target`: their poses are made again with it (the textures
+    /// are there), and each texture another of the same look replaces at `target` goes (the close
+    /// views' by their own rule).
+    fn take_plan(&self, target: super::detail::Plan) {
+        APPLIED.with(|a| a.set(target));
+        self.detail_stamp.set(self.detail_stamp.get() + 1);
+        let now = hash(&target);
+        let mut c = self.cache.borrow_mut();
+        // (Live poses of the detail before stay a little: a figure past the frame's budget of new
+        // poses shows one of them meanwhile, its texture with it.)
+        c.forget(|k| k.detail != 1 && k.detail != now);
+        self.old_poses_until.set(Some(c.frame + OLD_POSES_FRAMES));
+        drop(c);
+        for l in self.loaded.values().filter_map(|s| s.get().and_then(Option::as_ref)) {
+            let gone: Vec<u64> = {
+                let textures = l.textures.borrow();
+                let recipes = l.recipes.borrow();
+                recipes.iter().filter(|(_, r)| !r.close).filter(|(_, r)| { let w = l.skip_at(target, r.drawn); w != r.skip && textures.contains_key(&keyed(r.base, w)) }).map(|(k, _)| *k).collect()
+            };
+            for k in gone {
+                l.textures.borrow_mut().remove(&k);
+                l.recipes.borrow_mut().remove(&k);
+            }
+        }
+    }
+
+    /// How many times the models took another texture detail ([`Models::follow_plan`]): the scene's
+    /// still meshes take their textures again when it changed.
+    pub fn detail_stamp(&self) -> u64 {
+        self.detail_stamp.get()
+    }
+
+    /// Whether textures are being made again for another texture detail (tests, `status`).
+    pub fn remaking(&self) -> bool {
+        self.remake.borrow().is_some() || self.adopting.borrow().is_some()
+    }
+
+    /// The texture of model `id`'s still mesh at the detail now when it is on the card (nothing
+    /// made, nothing loaded).
+    pub fn still_texture_now(&self, id: &str) -> Option<Texture2D> {
+        let l = self.loaded_now(id)?;
+        l.textures.borrow().get(&texture_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None, l.detail_skip(1.0))).cloned()
+    }
+
+    /// Model `id` when it is loaded now (never loads it).
+    fn loaded_now(&self, id: &str) -> Option<&Loaded> {
+        self.loaded.get(id)?.get()?.as_ref()
+    }
+
+    /// Poses asked for from now on are of a close view (`on`: the creator's figure, the character
+    /// window's, a dialog's bust): their textures at full detail ([`super::detail`]), made when first
+    /// asked for and let go of a while after no close view showed them; `false` after drawing it.
+    pub fn set_close(&self, on: bool) {
+        CLOSE.with(|c| c.set(on));
+        if on {
+            CLOSE_FRAME.with(|f| f.set(self.cache.borrow().frame));
+        }
     }
 
     /// The pose: live while the scene is collected and everywhere after [`Models::set_live`] (the
     /// game), else its picture at [`PX`] ([`Models::picture`]).
     pub fn pose(&self, db: &Database, req: &PoseReq) -> Option<Cell> {
         self.pose_with(db, req, true, PX, self.live_now())
+    }
+
+    /// The textures the figures of `looks` (with what they wear and hold) and item models `items`
+    /// would make when first drawn and haven't yet, as jobs for another thread (their CPU work: a
+    /// look's colours, the picture bled, its mipmaps); [`Self::adopt_texture`] sends what a job
+    /// made to the card. A map change makes those of the map ahead in its black
+    /// (`runtime/arrival.rs`): a figure's first pose otherwise makes its texture in the frame that
+    /// draws it (10 to 15 ms of a debug build's frame).
+    pub fn texture_jobs(&self, db: &Database, looks: &[(Appearance, Gear)], items: &[String]) -> Vec<TextureJob> {
+        let mut out: Vec<TextureJob> = Vec::new();
+        let mut add = |job: TextureJob| {
+            if !out.iter().any(|j| j.target == job.target) {
+                out.push(job);
+            }
+        };
+        for (look, gear) in looks {
+            let a = self.look_of(look);
+            let Some(l) = self.get(&a.model) else { continue };
+            let drawn = l.drawn_most.max(a.scale());
+            if let Some(job) = texture_job(l, &a, None, drawn) {
+                add(job);
+            }
+            for id in parts_of(db, &a.model, &a, gear) {
+                if let Some(job) = self.get(&id).and_then(|p| texture_job(p, &a, Some(&l.def), drawn)) {
+                    add(job);
+                }
+            }
+            for f in gear.weapon.iter().chain(&gear.offhand).chain(&gear.back).filter_map(|i| db.item(i)?.model.as_ref().map(|m| m.file.clone())) {
+                if let Some(job) = self.item_texture_job(&f) {
+                    add(job);
+                }
+            }
+        }
+        for f in items {
+            if let Some(job) = self.item_texture_job(f) {
+                add(job);
+            }
+        }
+        out
+    }
+
+    fn item_texture_job(&self, file: &str) -> Option<TextureJob> {
+        let mesh = self.item(file)?;
+        if mesh.texture.borrow().is_some() {
+            return None;
+        }
+        Some(TextureJob { target: TextureTarget::Item(file.to_string()), image: mesh.image.clone(), glow: mesh.glow.clone(), features: Vec::new(), tints: Vec::new(), skip: 0, recipe: None })
+    }
+
+    /// Sends a texture [`TextureJob::make`] made to the card, where the first drawing of its figure
+    /// or item finds it (one made meanwhile stays).
+    pub fn adopt_texture(&self, made: TextureMade) {
+        match &made.target {
+            TextureTarget::Model(id, key) => {
+                let Some(l) = self.get(id) else { return };
+                if l.textures.borrow().contains_key(key) {
+                    return;
+                }
+                l.keep_texture(*key, made.upload(l.model.wrap), made.recipe.clone().unwrap_or_default());
+            }
+            TextureTarget::Item(file) => {
+                let Some(mesh) = self.item(file) else { return };
+                if mesh.texture.borrow().is_none() {
+                    let t = made.upload(mesh.wrap);
+                    *mesh.texture.borrow_mut() = Some(t);
+                }
+            }
+        }
     }
 
     /// The pose's picture at density `px` (picture pixels per world pixel; a portrait always at
@@ -1300,6 +2167,14 @@ impl Models {
     /// workshops keep pictures).
     pub fn set_live(&self, on: bool) {
         self.live.set(on);
+    }
+
+    /// The frame drawn now is (nearly) covered, by the fade of a map change: past [`COVERED_MS`]
+    /// of new live poses a figure never seen before is left out of it (unseen under the black), so
+    /// a map full of figures entered spreads their first poses over the first frames of its
+    /// fade-in instead of making them all in one.
+    pub fn set_covered(&self, on: bool) {
+        self.covered.set(on);
     }
 
     /// The pose's picture, or live (the scene's tests).
@@ -1367,10 +2242,12 @@ impl Models {
     /// front from the viewer toward the right), seen `elevation` degrees from above, scaled to fit
     /// `fit` image pixels (`pad` pixels of clear room on every side included) by what it draws,
     /// what it holds and wears counted, at most `max_scale` image pixels per world pixel (the
-    /// game draws it at one, times its look's size). Rendered now and read back from the GPU:
-    /// make it once and keep what is made from it.
+    /// game draws it at one, times its look's size); when that keeps it smaller than fitted, it is
+    /// drawn at `least + (1 - least) * allowed / fitted` of the fitted size instead, so every pose
+    /// fills at least `least` of the room and a smaller one still looks smaller. Rendered now and read back from the GPU: make it
+    /// once and keep what is made from it.
     #[allow(clippy::too_many_arguments)]
-    pub fn still(&self, db: &Database, req: &PoseReq, yaw: &dyn Fn(Vec3) -> f32, elevation: f32, fit: Vec2, max_scale: f32, pad: u32) -> Option<Still> {
+    pub fn still(&self, db: &Database, req: &PoseReq, yaw: &dyn Fn(Vec3) -> f32, elevation: f32, fit: Vec2, max_scale: f32, least: f32, pad: u32) -> Option<Still> {
         let look = self.look_of(req.look);
         let req = &PoseReq { look: &look, ..*req };
         let l = self.get(&req.look.model)?;
@@ -1394,8 +2271,13 @@ impl Models {
         }
         let size = (hi - lo).truncate().max(Vec2::splat(1e-4));
         let room = fit - Vec2::splat(2.0 * pad as f32 + 1.0);
-        // Image pixels per model unit: fitted, and no more than `max_scale` per world pixel.
-        let k = (room.x / size.x).min(room.y / size.y).min(max_scale * l.ppu / PX).max(1e-3);
+        // Image pixels per model unit: fitted, and no more than `max_scale` per world pixel, unless
+        // that is less than `least` of fitted (then between the two: a rat fills more of the
+        // frame, a bat a little less).
+        let fitted = (room.x / size.x).min(room.y / size.y);
+        let most = max_scale * l.ppu / PX;
+        let least = least.clamp(0.0, 1.0);
+        let k = if most < fitted { fitted * (least + (1.0 - least) * most / fitted) } else { fitted }.max(1e-3);
         let (w, h) = ((size.x * k).ceil() as u32 + 2 * pad, (size.y * k).ceil() as u32 + 2 * pad);
         // The camera looks at the middle of the bounds, from just in front of the nearest point.
         let mid = (lo + hi) / 2.0;
@@ -1424,9 +2306,19 @@ impl Models {
     /// are at least as large as it draws, so a wide, flat one keeps its sides.
     #[allow(clippy::too_many_arguments)]
     pub fn sheet(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], moments: usize, ground: Color) -> Option<(Image, (u32, u32))> {
+        let times: Vec<f32> = (0..moments.max(1)).map(|m| (m as f32 + 0.5) / moments.max(1) as f32).collect();
+        self.sheet_at(db, look, gear, anims, facings, &times, ground, PX)
+    }
+
+    /// [`Models::sheet`] at chosen moments of each clip (`times`, 0..1) and `px` image pixels per world
+    /// pixel (close views: the kit's contact sheets, `examples/figure_sheet.rs`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn sheet_at(&self, db: &Database, look: &Appearance, gear: &Gear, anims: &[String], facings: &[Facing], times: &[f32], ground: Color, px: f32) -> Option<(Image, (u32, u32))> {
+        let moments = times.len().max(1);
         let look = self.look_of(look);
         let l = self.get(&look.model)?;
-        let (fw, fh) = l.frame;
+        let k = px / PX;
+        let (fw, fh) = (((l.frame.0 as f32 * k).round() as u32 + 1) & !1, ((l.frame.1 as f32 * k).round() as u32 + 1) & !1);
         let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
         // Room for swings and for what the figure holds.
         // (Room below the feet too: a building's front corner reaches past them.)
@@ -1439,8 +2331,9 @@ impl Models {
         for (r, anim) in anims.iter().enumerate() {
             for (fi, facing) in facings.iter().enumerate() {
                 for m in 0..moments {
-                    let req = PoseReq { look: &look, gear, anim, time: (m as f32 + 0.5) / moments as f32, once: true, facing: *facing, turn: 0, bust: false };
-                    let Some(cell) = self.pose_with(db, &req, false, PX, false) else { continue };
+                    let time = times.get(m).copied().unwrap_or(0.5);
+                    let req = PoseReq { look: &look, gear, anim, time, once: true, facing: *facing, turn: 0, bust: false };
+                    let Some(cell) = self.pose_with(db, &req, false, px, false) else { continue };
                     let Some(all) = cell.picture.as_ref().map(|t| t.get_texture_data()) else { continue };
                     drawn.push(((fi * moments + m) as u32, r as u32, cell, all));
                 }
@@ -1477,13 +2370,23 @@ impl Models {
         let (v, t) = (m.vertices.len(), m.indices.len() / 3);
         // (The scene's pass draws a mesh whole, however large.)
         out.push(format!("{v} vertices, {t} triangles"));
-        let colors: std::collections::HashSet<[u8; 3]> = l.texture.as_ref().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
+        let colors: std::collections::HashSet<[u8; 3]> = l.image().map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect());
         out.push(match colors.len() {
             0 => "! no texture and no coloured materials".to_string(),
-            n if n > 64 && !l.def.features.is_empty() => format!("! {n} colours in its texture: colour features match exact colours, reduce it to a small palette (32 or fewer)"),
+            n if n > 64 && l.def.features.iter().any(|f| f.mask.is_empty() && !f.shades.is_empty()) => format!("! {n} colours in its texture: colour features match exact colours, reduce it to a small palette (32 or fewer)"),
             n => format!("{n} colours"),
         });
-        for f in &l.def.features {
+        out.extend(l.mask_notes.iter().cloned());
+        for m in &l.masks {
+            let share = m.mask.iter().map(|&v| v as f64).sum::<f64>() / (255.0 * m.mask.len().max(1) as f64);
+            out.push(format!("colour feature {}: its mask covers {:.0} % of the texture, average #{:02x}{:02x}{:02x}", m.name, share * 100.0, m.mean[0] as u8, m.mean[1] as u8, m.mean[2] as u8));
+        }
+        for b in &l.def.bone_scales {
+            if !l.shape.iter().any(|(n, _)| m.nodes.get(*n).is_some_and(|x| x.name.eq_ignore_ascii_case(&b.bone))) {
+                out.push(format!("! bone scale {}: the model has no such bone", b.bone));
+            }
+        }
+        for f in l.def.features.iter().filter(|f| f.mask.is_empty()) {
             for s in f.shades.iter().filter(|s| !colors.contains(*s)) {
                 out.push(format!("! colour feature {}: its shade #{:02x}{:02x}{:02x} is no colour of the model", f.name, s[0], s[1], s[2]));
             }
@@ -1561,7 +2464,7 @@ impl Models {
         let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
         let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
-        let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn }, px: (px * 16.0).round() as u16 };
+        let key = PoseKey { model: req.look.model.clone(), colors: hash(&req.look.colors), gear: hash(req.gear), parts: hash(&part_ids), anim: anim.to_string(), frame, facing: req.facing as u8, turn: if req.bust { 0 } else { req.turn }, px: (px * 16.0).round() as u16, detail: if close_now() { 1 } else { hash(&applied()) } };
         if live {
             let mut c = self.cache.borrow_mut();
             let now = c.frame;
@@ -1569,7 +2472,9 @@ impl Models {
                 *stamp = now;
                 return Some(cell.clone());
             }
-            if budget && c.live_now >= LIVE_PER_FRAME {
+            // (A covered frame past its time: as over budget, and a figure never seen before waits.)
+            let covered = budget && self.covered.get() && c.live_ms >= COVERED_MS;
+            if covered || budget && c.live_now >= LIVE_PER_FRAME {
                 // Over budget: the nearest moment of the same animation, else the same look facing
                 // the same way in another one; a figure never seen before is made all the same (it
                 // would be missing for a frame).
@@ -1578,10 +2483,14 @@ impl Models {
                 if let Some(cell) = c.live.iter().filter(|(k, _)| look(k)).min_by_key(|(k, _)| near(k)).map(|(_, (cell, _))| cell.clone()) {
                     return Some(cell);
                 }
+                if covered {
+                    return None;
+                }
             }
             c.live_now += 1;
             drop(c);
             let _t = crate::perf::span("pose_live");
+            let t0 = crate::sys::now_secs();
             let p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
             let s = shot(l, req, px, &p);
             let mut cell = cell_of(l, &p, &s);
@@ -1590,6 +2499,7 @@ impl Models {
             cell.live = Some(std::rc::Rc::new(Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop: s.crop }));
             let mut c = self.cache.borrow_mut();
             c.live_made += 1;
+            c.live_ms += (crate::sys::now_secs() - t0) * 1000.0;
             if c.live.len() >= LIVE_KEEP {
                 c.live.retain(|_, (_, stamp)| *stamp + LIVE_FRAMES >= now);
                 if c.live.len() >= LIVE_KEEP {
@@ -1691,23 +2601,45 @@ impl Models {
     /// poses it).
     pub fn still_mesh(&self, id: &str) -> Option<StillMesh> {
         let l = self.get(id)?;
+        let g = still_geometry(l);
+        Some(StillMesh { vertices: g.vertices, indices: g.indices, texture: self.still_texture(id), scale: g.scale, yaw: g.yaw, grounded: g.grounded, parts: g.parts })
+    }
+
+    /// The texture of model `id`'s still mesh ([`Models::still_mesh`]): made on the card when
+    /// first asked for.
+    pub fn still_texture(&self, id: &str) -> Option<Texture2D> {
+        let l = self.get(id)?;
+        texture_for(l, &Appearance { model: id.to_string(), ..Default::default() }, None, 1.0)
+    }
+
+    /// What makes model `id`'s still mesh on any thread ([`StillJob::make`], [`StillJob::make_all`]:
+    /// with its texture's levels when the texture isn't on the card yet; the model loaded now when
+    /// it hasn't arrived yet). None when it has no mesh.
+    pub fn still_job(&self, id: &str) -> Option<StillJob> {
+        let l = self.get(id)?;
         let look = Appearance { model: id.to_string(), ..Default::default() };
-        let gear = Gear::default();
-        let req = PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
-        let (clip, _, time) = clip_frame(l, &req);
-        let world = l.model.pose(clip.as_deref().and_then(|n| l.model.clip(n)), time);
-        let mut skinned = Vec::new();
-        l.model.skin(&world, &mut skinned);
-        let vertices = skinned.iter().zip(&l.model.vertices).map(|((p, n), v)| Vertex { position: *p, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
-        Some(StillMesh {
-            vertices,
-            indices: l.model.indices.iter().map(|&i| i as u32).collect(),
-            texture: texture_for(l, &look, None),
-            scale: l.def.height.max(4.0) / l.height,
-            yaw: clip.and_then(|n| l.align.get(&n).copied()).unwrap_or(0.0),
-            grounded: l.lowest < l.height * 0.1,
-            parts: l.model.parts.clone(),
-        })
+        let skip = l.detail_skip(1.0);
+        let picture = (!l.textures.borrow().contains_key(&texture_key(&l.def, &look, None, skip)) && l.levels.borrow().is_none() && feature_colors(&l.def, &look, None).is_empty()).then(|| l.image()).flatten();
+        Some(StillJob { core: l.core.clone(), picture, skip })
+    }
+
+    /// Model `id`'s still texture from what [`StillJob::make_all`] made on another thread (only
+    /// the upload is left), else as [`Models::still_texture`] makes it.
+    pub fn adopt_still_texture(&self, id: &str, made: Option<StillTexture>) -> Option<Texture2D> {
+        let l = self.get(id)?;
+        let skip = made.as_ref().map_or_else(|| l.detail_skip(1.0), |m| m.skip);
+        let key = texture_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None, skip);
+        if let Some(t) = l.textures.borrow().get(&key) {
+            return Some(t.clone());
+        }
+        match made {
+            Some(StillTexture { image, levels, .. }) => {
+                let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
+                l.keep_texture(key, t.clone(), Recipe { base: base_key(&l.def, &Appearance { model: id.to_string(), ..Default::default() }, None), skip, drawn: 1.0, ..Default::default() });
+                Some(t)
+            }
+            None => self.still_texture(id),
+        }
     }
 
     /// A live pose ([`Cell::live`]) drawn: into the scene while it is collected (`feet` in the
@@ -1816,7 +2748,7 @@ impl Models {
             bones: m.joints.iter().map(|&j| m.nodes[j].name.clone()).collect(),
             clips: m.clips.iter().map(|c| (c.name.clone(), c.duration)).collect(),
             hands: l.hands.iter().all(Option::is_some),
-            texture: l.texture.as_ref().map(|t| (t.width, t.height)),
+            texture: l.image().map(|t| (t.width, t.height)),
             emissive: l.emissive.as_ref().map(|t| (t.width, t.height)),
             rigged: l.fitted.is_none() && m.joints.len() >= 2,
         })
@@ -1828,7 +2760,7 @@ impl Models {
     pub fn texture_heights(&self, id: &str) -> HashMap<[u8; 3], (f32, u32)> {
         let mut out: HashMap<[u8; 3], (f32, u32)> = HashMap::new();
         let Some(l) = self.get(id) else { return out };
-        let (Some(t), m) = (&l.texture, &l.model) else { return out };
+        let (Some(t), m) = (l.image(), &l.model) else { return out };
         let mut pts = Vec::new();
         m.skin(&m.pose(None, 0.0), &mut pts);
         let (lo, hi) = pts.iter().fold((f32::MAX, f32::MIN), |(lo, hi), (p, _)| (lo.min(p.y), hi.max(p.y)));
@@ -1871,41 +2803,41 @@ impl Models {
     }
 
     /// Model `id`'s texture as loaded (downsized), for picking colour features.
-    pub fn texture_image(&self, id: &str) -> Option<&Image> {
-        self.get(id)?.texture.as_ref()
+    pub fn texture_image(&self, id: &str) -> Option<std::sync::Arc<Image>> {
+        self.get(id)?.image()
     }
 
     /// Takes an edited definition (height, clips, colour features…) without reading the files
-    /// again; its poses render anew. False when the model isn't loaded (a new file: reload).
+    /// again; its poses render anew. A model loading on demand that isn't loaded yet is read with
+    /// it when it is asked for ([`Models::on_demand`]). False when it can't be taken so: the files
+    /// changed, the model failed or is new, or models loaded at once haven't it (reload).
     pub fn set_def(&mut self, def: &ModelDef) -> bool {
-        let Some(l) = self.loaded.get_mut(&def.id).and_then(|s| s.get_mut()).and_then(Option::as_mut) else { return false };
-        if l.def == effective(def, l.fitted.as_deref()) {
-            return true;
-        }
-        if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips {
-            return false;
-        }
-        if l.def.rig != def.rig {
-            // A new fit of the same template is computed from the kept parts; anything else reads
-            // the files again.
-            let (Some(f), Some(rig)) = (&l.fitted, &def.rig) else { return false };
-            if l.def.rig.as_ref().map(|r| &r.template) != Some(&rig.template) {
-                return false;
+        // (The definitions loading reads from follow every edit: one let go of or still being
+        // read takes it too.)
+        let known = match &self.defs {
+            Some((defs, at)) => match at.get(&def.id) {
+                Some(&k) => {
+                    let mut d = lock(defs);
+                    if d.get(k) != Some(def) {
+                        std::sync::Arc::make_mut(&mut *d)[k] = def.clone();
+                    }
+                    true
+                }
+                None => false,
+            },
+            None => false,
+        };
+        let Some(slot) = self.loaded.get_mut(&def.id) else { return false };
+        let Some(l) = slot.get_mut() else { return known };
+        let Some(l) = l.as_mut() else { return false };
+        match redefine(l, def) {
+            Ok(None) => true,
+            Ok(Some(pieces)) => {
+                self.cache.borrow_mut().forget(|k| pieces || k.model == def.id);
+                true
             }
-            match f.base.fit_rig(&f.template, rig.turn, &def.nudges()) {
-                Ok(m) => l.model = m,
-                Err(_) => return false,
-            }
-            l.long = long_body(&l.model);
+            Err(()) => false,
         }
-        l.height = standing(def, &l.model);
-        (l.frame, l.ppu, l.target_y) = layout(def, l.height);
-        // A piece shows on other models' poses, and a body's own pieces are part of its poses.
-        let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
-        l.def = effective(def, l.fitted.as_deref());
-        l.textures.borrow_mut().clear();
-        self.cache.borrow_mut().forget(|k| pieces || k.model == def.id);
-        true
     }
 
     /// The picture of a pose ([`Models::picture`]: None for a live one), the pose's place in it
@@ -1998,6 +2930,41 @@ impl Models {
     }
 }
 
+/// Loaded model `l` takes edited definition `def` without its files read again ([`Models::set_def`]):
+/// Ok(None) when nothing changed, Ok(Some(pieces)) when it did (`pieces`: other models' poses
+/// show it, or its own pieces changed: every pose renders anew, else only its own), Err when the
+/// files must be read again (another file, clip files, texture, masks or rig template).
+fn redefine(l: &mut Loaded, def: &ModelDef) -> Result<Option<bool>, ()> {
+    if l.def == effective(def, l.fitted.as_deref()) {
+        return Ok(None);
+    }
+    let masks = |d: &ModelDef| d.features.iter().map(|f| (f.name.clone(), f.mask.clone())).filter(|(_, m)| !m.is_empty()).collect::<Vec<_>>();
+    if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || l.def.texture != def.texture || masks(&l.def) != masks(def) {
+        return Err(());
+    }
+    if l.def.rig != def.rig {
+        // A new fit of the same template is computed from the kept parts; anything else reads
+        // the files again.
+        let (Some(f), Some(rig)) = (&l.fitted, &def.rig) else { return Err(()) };
+        if l.def.rig.as_ref().map(|r| &r.template) != Some(&rig.template) {
+            return Err(());
+        }
+        match f.base.fit_rig(&f.template, rig.turn, &def.nudges()) {
+            Ok(m) => l.model = m,
+            Err(_) => return Err(()),
+        }
+        l.long = long_body(&l.model);
+    }
+    l.height = standing(def, &l.model);
+    (l.frame, l.ppu, l.target_y) = layout(def, l.height);
+    l.shape = shape_of(def, &l.model);
+    // A piece shows on other models' poses, and a body's own pieces are part of its poses.
+    let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
+    l.def = effective(def, l.fitted.as_deref());
+    l.textures.borrow_mut().clear();
+    Ok(Some(pieces))
+}
+
 fn hash<T: Hash>(v: &T) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     v.hash(&mut h);
@@ -2015,7 +2982,7 @@ static SHARED: super::shared::Cache<CoreKey, Core> = super::shared::Cache::new()
 /// the files' bytes: any thread.
 fn load_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp: &dyn Fn(&str) -> Option<super::shared::Stamp>) -> anyhow::Result<std::sync::Arc<Core>> {
     let template = def.rig.as_ref().and_then(|r| defs.iter().find(|d| d.id == r.template)).filter(|t| t.id != def.id);
-    let files = |d: &'_ ModelDef| std::iter::once(d.file.clone()).chain(d.clip_files.iter().cloned()).chain(d.shared_clips.iter().cloned()).collect::<Vec<_>>();
+    let files = |d: &'_ ModelDef| d.files().cloned().collect::<Vec<_>>();
     let stamps: Option<Vec<_>> = files(def).iter().chain(template.map(files).unwrap_or_default().iter()).map(|f| stamp(f)).collect();
     let Some(stamps) = stamps else { return read_one(def, defs, read).map(std::sync::Arc::new) };
     let key = (def.clone(), template.cloned(), stamps);
@@ -2030,9 +2997,13 @@ fn load_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
 /// Model `def` read from its files.
 fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>) -> anyhow::Result<Core> {
     use anyhow::Context;
+    // (A texture file of its own is not the model's but the core's: one copy for all that name it.)
     let load = |def: &ModelDef| -> anyhow::Result<Model> {
         let bytes = read(&def.file).with_context(|| format!("reading {}", def.file))?;
         let mut model = Model::load(&bytes)?;
+        if !def.texture.is_empty() {
+            model.texture = None;
+        }
         for f in &def.clip_files {
             model.add_clips(&read(f).with_context(|| format!("reading {f}"))?)?;
         }
@@ -2049,7 +3020,54 @@ fn read_one(def: &ModelDef, defs: &[ModelDef], read: &dyn Fn(&str) -> std::io::R
         let fit = model.fit_rig(&template, rig.turn, &def.nudges())?;
         fitted = Some(Box::new(Fitted { base: std::mem::replace(&mut model, fit), template, clips: tdef.clips.clone() }));
     }
-    Ok(core_of(def, model, fitted))
+    let mut core = core_of(def, model, fitted);
+    if !def.texture.is_empty() {
+        let pic = read(&def.texture).with_context(|| format!("reading {}", def.texture))?;
+        let t = shared_texture(&pic).with_context(|| def.texture.clone())?;
+        // (Measured against the texture it shows: [`core_of`] had none.)
+        core.texels = texel_density(&core.model, t.width as f32, t.height as f32) * core.height / def.height.max(4.0);
+        core.picture_side = t.width.min(t.height) as u32;
+        core.texture = Some(t);
+    }
+    (core.masks, core.mask_notes) = feature_masks(def, core.texture.as_deref(), read);
+    Ok(core)
+}
+
+/// Texture files decoded in this process ([`ModelDef::texture`]), by what they hold (a hash of
+/// their bytes and their length): weak, so a picture no model uses any more is gone. In the game
+/// as in the editor (unlike [`super::shared`], which goes by files' stamps: a key made of the
+/// bytes needs none).
+static SHARED_TEXTURES: std::sync::Mutex<Option<TexturesHeld>> = std::sync::Mutex::new(None);
+
+/// [`SHARED_TEXTURES`]: each file's picture by its bytes' hash and length.
+/// A remake of the textures for a plan beside the frame: its plan, its thread and the flag that stops it.
+type Remaking = (super::detail::Plan, std::thread::JoinHandle<Vec<TextureMade>>, std::sync::Arc<std::sync::atomic::AtomicBool>);
+
+type TexturesHeld = HashMap<(u64, u64), std::sync::Weak<Image>>;
+
+/// The picture in texture file `bytes`, decoded once for every model that names a file with these
+/// bytes (the kit's pieces share a few pictures between hundreds of models: each holding its own
+/// copy was most of what the models held). Found by the bytes themselves, so another project's
+/// file, or the same file written again, is another picture. Any thread (two that meet at a new
+/// picture both decode it; the later one's is kept).
+fn shared_texture(bytes: &[u8]) -> anyhow::Result<std::sync::Arc<Image>> {
+    let key = (hash(&bytes), bytes.len() as u64);
+    let held = |key: &(u64, u64)| {
+        let map = SHARED_TEXTURES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        map.as_ref()?.get(key)?.upgrade()
+    };
+    if let Some(image) = held(&key) {
+        return Ok(image);
+    }
+    let image = std::sync::Arc::new(crate::model::texture_file(bytes)?);
+    let mut map = SHARED_TEXTURES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let map = map.get_or_insert_with(HashMap::new);
+    // (Pictures that are gone are let go now and then.)
+    if map.len() >= 64 && map.len().is_power_of_two() {
+        map.retain(|_, w| w.strong_count() > 0);
+    }
+    map.insert(key, std::sync::Arc::downgrade(&image));
+    Ok(image)
 }
 
 /// What loading `n` makes, and how long it took (ms): any thread.
@@ -2082,7 +3100,7 @@ fn load_item(file: &str, read: &dyn Fn(&str) -> std::io::Result<Vec<u8>>, stamp:
     let uvs = model.vertices.iter().map(|v| v.uv).collect();
     let colors = model.vertices.iter().map(|v| v.color).collect();
     let cov = crate::model::spread(&points.iter().map(|p| p.0).collect::<Vec<_>>()).1;
-    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, len, cov });
+    let core = std::sync::Arc::new(ItemCore { points, uvs, colors, indices: model.indices, image: model.texture, glow: model.emissive, wrap: model.wrap, len, cov });
     if let Some(st) = st {
         SHARED_ITEMS.put(file, st, &core);
     }
@@ -2107,10 +3125,6 @@ fn say_slowest(times: &mut [(f64, Need)]) {
         }
     }
 }
-
-/// How long the web game works off the loading queue each frame (seconds): it has no threads.
-#[cfg(target_arch = "wasm32")]
-const WEB_LOADING_SECS: f64 = 0.004;
 
 /// A loaded model of `def` from its mesh (`fitted`: the rig template it was fitted to).
 fn loaded(def: &ModelDef, _db: &Database, model: Model, fitted: Option<Box<Fitted>>) -> Loaded {
@@ -2137,8 +3151,11 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
         let fore = parent.map_or(Vec3::ZERO, |p| (wrist - rest[p].w_axis.truncate()).normalize_or_zero());
         let axes = [Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
         let across = axes.into_iter().filter(|a| (rot * *a).normalize_or_zero().dot(fore).abs() < 0.7);
-        let thumb = across.max_by(|a, b| (rot * *a).normalize_or_zero().z.total_cmp(&(rot * *b).normalize_or_zero().z))?;
-        Some(HandBone { node, parent, thumb })
+        let thumb = across.clone().max_by(|a, b| (rot * *a).normalize_or_zero().z.total_cmp(&(rot * *b).normalize_or_zero().z))?;
+        // The palm: square to the thumb and the forearm, toward the body's middle.
+        let inward = if wrist.x < 0.0 { Vec3::X } else { -Vec3::X };
+        let palm = across.filter(|a| a.dot(thumb).abs() < 0.5).max_by(|a, b| (rot * *a).normalize_or_zero().dot(inward).total_cmp(&(rot * *b).normalize_or_zero().dot(inward))).unwrap_or(Vec3::ZERO);
+        Some(HandBone { node, parent, thumb, palm })
     };
     let hands = [hand("right"), hand("left")];
     let back = back_bone(&model, &rest);
@@ -2146,18 +3163,165 @@ fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitted>>) -> Cor
     let height = standing(def, &model);
     let (frame, ppu, target_y) = layout(def, height);
     let long = long_body(&model);
+    // (Texels per model unit, then per world pixel: drawn `def.height` world pixels tall.)
+    let (texels, picture_side) = model.texture.as_ref().map_or((0.0, 0), |t| (texel_density(&model, t.width as f32, t.height as f32) * height / def.height.max(4.0), t.width.min(t.height) as u32));
     // (The picture is the core's: the mesh keeps none, or every model's texture was held twice.)
-    let texture = model.texture.take();
+    let texture = model.texture.take().map(std::sync::Arc::new);
     let emissive = model.emissive.take();
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, lowest }
+    let reach = { let (lo, hi) = still.unwrap_or_else(|| model.bounds()); lo.abs().max(hi.abs()).length() };
+    let shape = shape_of(def, &model);
+    let rig = super::sway::rig_of(&model);
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape, rig, texels, picture_side }
 }
+
+/// How many texels of a `w` x `h` texture a unit of `model`'s surface shows where it shows the
+/// fewest, the lower tenth of its surface by area (a few stretched triangles don't decide; the
+/// mean would hide the parts a texture covers thinly): per triangle the square root of its area
+/// in texels over its area in model units. Triangles whose texture coordinates meet at a point
+/// (a colour picked from a palette strip) show no detail and are left out; 0 when no triangle is
+/// left.
+fn texel_density(model: &Model, w: f32, h: f32) -> f32 {
+    let mut tris: Vec<(f32, f32)> = model
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter_map(|t| {
+            let [a, b, c] = t.map(|i| model.vertices.get(i as usize));
+            let (a, b, c) = (a?, b?, c?);
+            let area = (b.pos - a.pos).cross(c.pos - a.pos).length() * 0.5;
+            let (u, v) = ((b.uv - a.uv) * vec2(w, h), (c.uv - a.uv) * vec2(w, h));
+            let texels = (u.x * v.y - u.y * v.x).abs() * 0.5;
+            (area > 1e-12 && texels >= 0.5).then(|| ((texels / area).sqrt(), area))
+        })
+        .collect();
+    let total: f32 = tris.iter().map(|t| t.1).sum();
+    if tris.is_empty() || total <= 0.0 {
+        return 0.0;
+    }
+    tris.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut seen = 0.0;
+    for (density, area) in &tris {
+        seen += area;
+        if seen >= total * 0.1 {
+            return *density;
+        }
+    }
+    tris[tris.len() - 1].0
+}
+
+/// A model's texture's mipmap levels after the first ([`model_texture`]'s CPU work, the colour's
+/// and the emissive's), made on any thread: the first level is the texture itself, its colour
+/// bled into its clear texels already ([`Image::bleed`]).
+struct Levels {
+    /// The first level sent to the card in place of the picture itself when the texture detail
+    /// leaves top levels out ([`super::detail`]): the colour's and the glow's.
+    first: Option<(Image, Option<Image>)>,
+    colour: Vec<Image>,
+    glow: Vec<Image>,
+}
+
+impl Levels {
+    /// The levels of `image` (bled) and `glow` after their first, without the `skip` top levels
+    /// (at most all but the last): the texture's first level is then the picture halved `skip`
+    /// times, its levels those of the whole texture below it.
+    fn of(image: &Image, glow: Option<&Image>, skip: u32) -> Levels {
+        let rest = |i: &Image| {
+            let n = i.mip_chain_len(MIP_LEVELS) as usize;
+            std::iter::successors(Some(i.half()), |l| Some(l.half())).take(n - 1).collect::<Vec<_>>()
+        };
+        let (mut colour, mut glow_levels) = (rest(image), glow.map_or_else(Vec::new, rest));
+        let k = (skip as usize).min(colour.len());
+        let first = (k > 0).then(|| {
+            let c = colour.drain(..k).next_back().expect("k levels");
+            let g = glow.map(|g| glow_levels.drain(..k.min(glow_levels.len())).next_back().unwrap_or_else(|| g.clone()));
+            (c, g)
+        });
+        Levels { first, colour, glow: glow_levels }
+    }
+
+    /// What they hold in memory.
+    fn bytes(&self) -> usize {
+        self.colour.iter().chain(&self.glow).chain(self.first.iter().flat_map(|(c, g)| std::iter::once(c).chain(g))).map(|i| i.bytes.len()).sum()
+    }
+
+    /// The texture on the card (the main thread): `image` (bled) and `glow` with these levels,
+    /// wrapping as `wrap` says ([`Model::wrap`]); their first levels in place of the pictures
+    /// when top levels are left out.
+    fn upload(&self, image: &Image, glow: Option<&Image>, wrap: (Wrap, Wrap)) -> Texture2D {
+        let (image, glow) = match &self.first {
+            Some((c, g)) => (c, g.as_ref()),
+            None => (image, glow),
+        };
+        let t = Texture2D::from_mips(image, &self.colour);
+        t.set_wrap(wrap.0, wrap.1);
+        if let Some(g) = glow {
+            t.set_emissive(Texture2D::from_mips(g, &self.glow));
+        }
+        t
+    }
+}
+
+/// How many mipmap levels a model's texture has ([`model_texture`]).
+const MIP_LEVELS: u32 = 6;
 
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()) }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
+    }
+
+    /// [`Loaded::of`], its picture let go of once its texture is on the card when `lets_go` (the
+    /// game, [`Models::lets_go_of_pictures`]) and it has no colour features: the picture is taken
+    /// out of the core then, which only this owner holds (a core shared with an editor, or still
+    /// held by a loading thread, keeps its picture).
+    fn with_picture(mut core: std::sync::Arc<Core>, lets_go: bool) -> Loaded {
+        let taken = (lets_go && core.def.features.is_empty()).then(|| std::sync::Arc::get_mut(&mut core).and_then(|c| c.texture.take())).flatten();
+        let lets_go = taken.is_some();
+        Loaded { picture: RefCell::new(taken), lets_go, ..Loaded::of(core) }
+    }
+
+    /// Its picture (None without one, or once it was let go of: [`Loaded::lets_go`]).
+    fn image(&self) -> Option<std::sync::Arc<Image>> {
+        self.picture.borrow().clone().or_else(|| self.core.texture.clone())
+    }
+
+    /// The top levels its texture leaves out at the texture detail now ([`super::detail::plan`],
+    /// [`super::detail::Plan::standing`] by its measured [`Core::texels`] at the largest it is
+    /// drawn: `drawn` times its size, a piece its body's, or [`Loaded::drawn_most`]); none in a
+    /// close view ([`Models::set_close`]), without a measure, or with a picture under 256 px; the
+    /// first level kept at least 128 px. (A model with colour features is reduced after its
+    /// colours are changed: they match exact shades.)
+    fn detail_skip(&self, drawn: f32) -> u32 {
+        if close_now() {
+            return 0;
+        }
+        self.skip_at(applied(), drawn)
+    }
+
+    /// [`Loaded::detail_skip`] at texture detail `plan`, outside a close view. (A building's texture
+    /// keeps its detail: its pictures are cut at a density of their own, `building.rs`.)
+    fn skip_at(&self, plan: super::detail::Plan, drawn: f32) -> u32 {
+        if self.texels <= 0.0 || self.picture_side < 256 || crate::building::prop_of(&self.def.id).is_some() {
+            return 0;
+        }
+        let k = plan.standing(self.texels / drawn.max(self.drawn_most).max(1.0));
+        (0..=k).rev().find(|&j| (self.picture_side >> j) >= 128).unwrap_or(0)
+    }
+
+    /// Keeps texture `t` made of its picture for `key` ([`texture_key`]); a model that lets go of
+    /// its picture lets go of it now (its one texture is made: [`Loaded::lets_go`]).
+    fn keep_texture(&self, key: u64, t: Texture2D, recipe: Recipe) {
+        if !recipe.close && recipe.skip != self.skip_at(applied(), recipe.drawn) {
+            STALE.with(|s| s.set(true));
+        }
+        self.textures.borrow_mut().insert(key, t);
+        self.recipes.borrow_mut().insert(key, recipe);
+        if self.lets_go {
+            self.picture.borrow_mut().take();
+        }
     }
 }
 
@@ -2228,7 +3392,7 @@ pub struct RigView {
 }
 
 /// The clip of a request, its frame number and the time in it.
-fn clip_frame(l: &Loaded, req: &PoseReq) -> (Option<String>, u32, f32) {
+fn clip_frame(l: &Core, req: &PoseReq) -> (Option<String>, u32, f32) {
     let map = l.def.clip_of(req.anim).or_else(|| l.def.clip_of("idle"));
     let clip = map.and_then(|m| l.model.clip(&m.clip)).or_else(|| l.model.clips.first());
     let Some(clip) = clip else { return (None, 0, 0.0) };
@@ -2254,6 +3418,101 @@ fn building_def(id: &str, name: &str, height: f32) -> ModelDef {
     ModelDef { name: name.to_string(), height, stand: height / crate::project::TILE_SIZE as f32, ..ModelDef::new(id, "") }
 }
 
+/// A built building's model (`model`, [`crate::building::build_joined`]) made a model of `def`, with its
+/// texture made ready for the card ([`Levels`]: a building's texture is large, and the first frame
+/// showing it only uploads it).
+fn building_core(def: &ModelDef, mut model: Model) -> (Core, Option<Levels>) {
+    // (Its texture bled here, as the card's first level: every other use of it reads only its
+    // drawn texels.)
+    if let Some(t) = model.texture.as_mut() {
+        t.bleed(4);
+    }
+    let core = core_of(def, model, None);
+    // (Buildings keep their detail: their pictures are cut at a density of their own, `building.rs`.)
+    let levels = core.texture.as_ref().map(|t| Levels::of(t, core.emissive.as_ref(), 0));
+    (core, levels)
+}
+
+/// A sprite's picture on a sheet, as [`BuildingKit`] keeps it: the sheet, frame and size in frames.
+type CutKey = (String, u32, u32, u32);
+/// A value made once by whoever asks first, the others waiting for it (on any thread).
+type Once<T> = std::sync::Arc<std::sync::OnceLock<T>>;
+
+/// Builds the building props' models one by one on any thread (the game: when a map that shows
+/// them is needed, [`Models::lazy`]), each exactly the model [`Models::add_buildings`] makes: how a
+/// building looks depends only on the definitions (its shape, those of the buildings it joins:
+/// [`neighbours`]) and the sheets' pictures. The sheets decoded and the pictures cut from them
+/// are kept while buildings are being built (those of a map share their walls and roofs) and let
+/// go of once those asked for are all in ([`BuildingKit::forget`]).
+struct BuildingKit {
+    /// The building props and the sheets their pictures are on.
+    db: Database,
+    read: Reader,
+    sheets: std::sync::Mutex<HashMap<String, Once<Option<std::sync::Arc<Image>>>>>,
+    cuts: std::sync::Mutex<HashMap<CutKey, Once<Option<crate::building::Picture>>>>,
+}
+
+impl BuildingKit {
+    fn of(db: &Database, read: Reader) -> BuildingKit {
+        let props: Vec<crate::defs::PropDef> = db.props.iter().filter(|p| p.building.is_some()).cloned().collect();
+        let mut files = Vec::new();
+        for shape in props.iter().filter_map(|p| p.building.as_ref()) {
+            crate::building::sheet_files(db, shape, &mut files);
+        }
+        let sheets = db.sheets.iter().filter(|s| files.contains(&s.image)).cloned().collect();
+        BuildingKit { db: Database { props, sheets, ..Database::default() }, read, sheets: Default::default(), cuts: Default::default() }
+    }
+
+    /// The model ids of the buildings it builds (the props' without a model of their own, as
+    /// [`Models::add_buildings`]), in the props' order.
+    fn ids(&self) -> Vec<String> {
+        self.db.props.iter().filter(|p| p.model.is_empty()).map(|p| crate::building::model_id(&p.id)).collect()
+    }
+
+    /// Whether model `id` is one of the buildings it builds.
+    fn builds(&self, id: &str) -> bool {
+        crate::building::prop_of(id).and_then(|p| self.db.prop(p)).is_some_and(|p| p.model.is_empty())
+    }
+
+    /// Building model `id` built (as [`make`] makes a model), how long it took (ms).
+    fn build(&self, id: &str) -> Result<(Made, f64), String> {
+        let t0 = crate::sys::now_secs();
+        let p = crate::building::prop_of(id).and_then(|p| self.db.prop(p)).filter(|p| p.model.is_empty()).ok_or("no such building")?;
+        let shape = p.building.as_ref().ok_or("no such building")?;
+        let built = crate::building::build_joined(shape, p.hitbox, &|sp| self.picture(sp), &neighbours(&self.db, None));
+        let (core, levels) = building_core(&building_def(id, &p.name, built.height), built.model);
+        Ok((Made::Building(std::sync::Arc::new(core), levels), (crate::sys::now_secs() - t0) * 1000.0))
+    }
+
+    /// Sprite `sp`'s picture, as [`crate::building::picture_reader`] reads it: cut once.
+    fn picture(&self, sp: &crate::defs::SpriteRef) -> Option<crate::building::Picture> {
+        let cell = lock(&self.cuts).entry((sp.sheet.clone(), sp.frame, sp.w, sp.h)).or_default().clone();
+        cell.get_or_init(|| {
+            let def = self.db.sheets.iter().find(|s| s.id == sp.sheet)?;
+            crate::building::cut_picture(def, &*self.sheet(&def.image)?, sp)
+        })
+        .clone()
+    }
+
+    /// The picture of sheet file `file` decoded (once).
+    fn sheet(&self, file: &str) -> Option<std::sync::Arc<Image>> {
+        let cell = lock(&self.sheets).entry(file.to_string()).or_default().clone();
+        cell.get_or_init(|| crate::building::decode_sheet(&*self.read, file).map(std::sync::Arc::new)).clone()
+    }
+
+    /// Lets go of the sheets and pictures read so far (a building still being built holds those it
+    /// reads until it is done).
+    fn forget(&self) {
+        lock(&self.sheets).clear();
+        lock(&self.cuts).clear();
+    }
+}
+
+/// `m` locked, also when a thread panicked holding it (what it guards is whole either way).
+fn lock<T>(m: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// Building props' shapes and footprints by id, `changed` instead of its copy in `db`.
 fn neighbours<'a>(db: &'a Database, changed: Option<&'a crate::defs::PropDef>) -> impl Fn(&str) -> Option<(crate::defs::BuildingShape, [f32; 2])> + 'a {
     move |id: &str| {
@@ -2274,6 +3533,184 @@ pub struct StillMesh {
     pub grounded: bool,
     /// Ranges of `indices` drawn apart ([`Model::parts`]).
     pub parts: Vec<std::ops::Range<u32>>,
+}
+
+/// A still model's mesh at rest without its texture ([`StillMesh`]): what any thread can make
+/// ([`Models::still_job`]).
+pub struct StillGeometry {
+    pub vertices: Vec<Vertex>,
+    pub indices: Vec<u32>,
+    pub scale: f32,
+    pub yaw: f32,
+    pub grounded: bool,
+    pub parts: Vec<std::ops::Range<u32>>,
+}
+
+/// A model to make the still geometry of on another thread ([`Models::still_job`]), and whether
+/// its texture's levels are made there too.
+pub struct StillJob {
+    core: std::sync::Arc<Core>,
+    /// Its picture when its texture is made there too.
+    picture: Option<std::sync::Arc<Image>>,
+    /// The top levels its texture leaves out ([`Loaded::detail_skip`]).
+    skip: u32,
+}
+
+/// A still model's texture made ready on another thread: its picture bled and its levels
+/// ([`Models::adopt_still_texture`] uploads them).
+pub struct StillTexture {
+    image: Image,
+    levels: Levels,
+    /// The top levels left out ([`StillJob::skip`]).
+    skip: u32,
+}
+
+impl StillJob {
+    /// The still geometry.
+    pub fn make(&self) -> StillGeometry {
+        still_geometry(&self.core)
+    }
+
+    /// The still geometry, and its texture made ready when it isn't on the card yet (the CPU work
+    /// [`Models::still_texture`] would do: the picture bled, its mipmaps).
+    pub fn make_all(&self) -> (StillGeometry, Option<StillTexture>) {
+        let texture = self.picture.as_deref().cloned().map(|mut image| {
+            image.bleed(4);
+            let levels = Levels::of(&image, self.core.emissive.as_ref(), self.skip);
+            StillTexture { image, levels, skip: self.skip }
+        });
+        (self.make(), texture)
+    }
+}
+
+/// What a [`TextureJob`] makes the texture of.
+#[derive(Clone, PartialEq)]
+enum TextureTarget {
+    /// A model in a look's colours: its id and the key in [`Loaded::textures`].
+    Model(String, u64),
+    /// An item model by file.
+    Item(String),
+}
+
+/// A texture to make ready on another thread ([`Models::texture_jobs`]).
+pub struct TextureJob {
+    target: TextureTarget,
+    image: Option<Image>,
+    glow: Option<Image>,
+    /// The colour features to recolour (each feature's shades and its colour).
+    features: Vec<(Vec<[u8; 3]>, [u8; 3])>,
+    /// The masked colour features to tint, with their masks ([`tint_masked`]).
+    tints: Vec<(FeatureMask, [u8; 3])>,
+    /// The top levels left out ([`Loaded::detail_skip`], asked where the job is made).
+    skip: u32,
+    /// How a model's texture is made ([`Loaded::recipes`]; None: an item's).
+    recipe: Option<Recipe>,
+}
+
+/// A texture made ready ([`TextureJob::make`]) for [`Models::adopt_texture`].
+pub struct TextureMade {
+    target: TextureTarget,
+    image: Option<Image>,
+    levels: Option<Levels>,
+    glow: Option<Image>,
+    recipe: Option<Recipe>,
+}
+
+impl TextureJob {
+    /// The CPU work of [`texture_for`] (and of an item's first texture): the colours, the picture
+    /// bled, its mipmaps.
+    pub fn make(self) -> TextureMade {
+        let TextureJob { target, image, glow, features, tints, skip, recipe } = self;
+        let image = image.map(|mut img| {
+            if !features.is_empty() {
+                let f: Vec<(&[[u8; 3]], [u8; 3])> = features.iter().map(|(s, c)| (s.as_slice(), *c)).collect();
+                super::recolor::recolor(&mut img.bytes, &f);
+            }
+            if !tints.is_empty() {
+                let masks: Vec<FeatureMask> = tints.iter().map(|(m, _)| m.clone()).collect();
+                let chosen: Vec<(&str, [u8; 3])> = tints.iter().map(|(m, c)| (m.name.as_str(), *c)).collect();
+                tint_masked(&mut img.bytes, &masks, &chosen);
+            }
+            img.bleed(4);
+            img
+        });
+        let levels = image.as_ref().map(|img| Levels::of(img, glow.as_ref(), skip));
+        TextureMade { target, image, levels, glow, recipe }
+    }
+}
+
+impl TextureMade {
+    fn upload(&self, wrap: (Wrap, Wrap)) -> Texture2D {
+        match (&self.image, &self.levels) {
+            (Some(img), Some(levels)) => levels.upload(img, self.glow.as_ref(), wrap),
+            _ => model_texture(None, self.glow.as_ref(), wrap, 0),
+        }
+    }
+}
+
+/// The job of `l`'s texture in the colours of `look` (on `body`, a piece), as [`texture_for`] would
+/// make it; None when it is on the card already or only its upload is left (made where the model
+/// was: [`Loaded::levels`]).
+/// `drawn`: the largest the figure is drawn ([`Loaded::detail_skip`]).
+fn texture_job(l: &Loaded, look: &Appearance, body: Option<&ModelDef>, drawn: f32) -> Option<TextureJob> {
+    let skip = l.detail_skip(drawn);
+    let key = texture_key(&l.def, look, body, skip);
+    // (A picture let go of: its texture stays as it was made.)
+    if l.textures.borrow().contains_key(&key) || l.image().is_none() {
+        return None;
+    }
+    let features: Vec<(Vec<[u8; 3]>, [u8; 3])> = feature_colors(&l.def, look, body).into_iter().map(|(s, c)| (s.to_vec(), c)).collect();
+    // (The masked features too, as `texture_for` tints them: a job without them made a figure's
+    // texture in the art's own colours, which the first one drawn later then kept, so the same
+    // look showed two ways: a visitor built after the map's jobs wore its body's colours.)
+    let tints: Vec<(FeatureMask, [u8; 3])> = if l.masks.is_empty() { Vec::new() } else { masked_colors(&l.def, look, body).into_iter().filter_map(|(n, c)| l.masks.iter().find(|m| m.name == n).map(|m| (m.clone(), c))).collect() };
+    if features.is_empty() && tints.is_empty() && l.levels.borrow().is_some() {
+        return None;
+    }
+    let recipe = Recipe { base: base_key(&l.def, look, body), skip, drawn, features: features.clone(), tints: tints.iter().map(|(m, c)| (m.name.clone(), *c)).collect(), close: false };
+    Some(TextureJob { target: TextureTarget::Model(l.def.id.clone(), key), image: l.image().as_deref().cloned(), glow: l.emissive.clone(), features, tints, skip, recipe: Some(recipe) })
+}
+
+/// The key of the texture of a model of `def` in `look` (on `body`, a piece) in [`Loaded::textures`]:
+/// one for every look of a model without colour features, which they all draw unchanged (one
+/// texture on the card, not one per look and body; and its picture can go once that one is made,
+/// [`Loaded::lets_go`]).
+/// `skip`: the top levels its texture leaves out ([`Loaded::detail_skip`]): another texture.
+fn texture_key(def: &ModelDef, look: &Appearance, body: Option<&ModelDef>, skip: u32) -> u64 {
+    keyed(base_key(def, look, body), skip)
+}
+
+/// [`texture_key`] without the detail: the same for a look's textures of every detail.
+fn base_key(def: &ModelDef, look: &Appearance, body: Option<&ModelDef>) -> u64 {
+    if def.features.is_empty() {
+        return hash(&(&Appearance::default().colors, None::<&String>));
+    }
+    hash(&(&look.colors, body.map(|b| &b.id)))
+}
+
+/// The key of the texture of [`base_key`] `base` with `skip` top levels left out.
+fn keyed(base: u64, skip: u32) -> u64 {
+    hash(&(base, skip))
+}
+
+/// Model `c` at rest: the first frame of its idle clip, skinned ([`Models::still_mesh`]).
+fn still_geometry(c: &Core) -> StillGeometry {
+    let look = Appearance { model: c.def.id.clone(), ..Default::default() };
+    let gear = Gear::default();
+    let req = PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
+    let (clip, _, time) = clip_frame(c, &req);
+    let world = c.model.pose(clip.as_deref().and_then(|n| c.model.clip(n)), time);
+    let mut skinned = Vec::new();
+    c.model.skin(&c.skin_world(&world), &mut skinned);
+    let vertices = skinned.iter().zip(&c.model.vertices).map(|((p, n), v)| Vertex { position: *p, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
+    StillGeometry {
+        vertices,
+        indices: c.model.indices.iter().map(|&i| i as u32).collect(),
+        scale: c.def.height.max(4.0) / c.height,
+        yaw: clip.and_then(|n| c.align.get(&n).copied()).unwrap_or(0.0),
+        grounded: c.lowest < c.height * 0.1,
+        parts: c.model.parts.clone(),
+    }
 }
 
 /// A pose rendered for a still picture ([`Models::still`]): its colours without light (alpha:
@@ -2316,43 +3753,83 @@ pub fn premul(tint: Color) -> Color {
 /// own (an orc's green skin on the hands of its clothes).
 fn feature_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelDef>) -> Vec<(&'a [[u8; 3]], [u8; 3])> {
     let of_body = |name: &str| body.and_then(|b| b.features.iter().find(|f| f.name == name)).and_then(|f| f.default);
-    def.features.iter().filter_map(|f| look.colors.get(&f.name).copied().or_else(|| of_body(&f.name)).or(f.default).map(|c| (f.shades.as_slice(), c))).collect()
+    def.features.iter().filter(|f| f.mask.is_empty()).filter_map(|f| look.colors.get(&f.name).copied().or_else(|| of_body(&f.name)).or(f.default).map(|c| (f.shades.as_slice(), c))).collect()
+}
+
+/// The colours of `def`'s masked colour features ([`crate::defs::ColorFeature::mask`]) the look
+/// gives them, as [`feature_colors`] finds them: (feature, colour).
+fn masked_colors<'a>(def: &'a ModelDef, look: &Appearance, body: Option<&ModelDef>) -> Vec<(&'a str, [u8; 3])> {
+    let of_body = |name: &str| body.and_then(|b| b.features.iter().find(|f| f.name == name)).and_then(|f| f.default);
+    def.features.iter().filter(|f| !f.mask.is_empty()).filter_map(|f| look.colors.get(&f.name).copied().or_else(|| of_body(&f.name)).or(f.default).map(|c| (f.name.as_str(), c))).collect()
 }
 
 /// The texture of `l` in the colours of `look` (its colour features recoloured).
 /// `body`: the model a piece is worn on.
-fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>) -> Option<Texture2D> {
-    let key = hash(&(&look.colors, body.map(|b| &b.id)));
+/// `skip`: the top levels it leaves out ([`Loaded::detail_skip`]); a model whose picture was let go
+/// of keeps the texture it has.
+fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>, drawn: f32) -> Option<Texture2D> {
+    let skip = l.detail_skip(drawn);
+    let base = base_key(&l.def, look, body);
+    let key = keyed(base, skip);
     if let Some(t) = l.textures.borrow().get(&key) {
         return Some(t.clone());
     }
-    let mut img = l.texture.clone()?;
+    // (A picture let go of: the texture it has, until one for this detail arrives, read again
+    // beside the frame: [`Models::follow_plan`].)
+    if l.image().is_none() && l.levels.borrow().is_none() {
+        let textures = l.textures.borrow();
+        let recipes = l.recipes.borrow();
+        let same_look = textures.iter().filter(|(k, _)| recipes.get(*k).is_some_and(|r| r.base == base)).min_by_key(|(k, _)| recipes.get(*k).map_or(u32::MAX, |r| r.skip));
+        if let Some((_, t)) = same_look.or_else(|| textures.iter().next()) {
+            return Some(t.clone());
+        }
+    }
+    let close = close_now() && skip == 0 && !l.lets_go;
+    if close {
+        CLOSE_MADE.with(|m| m.borrow_mut().push((l.def.id.clone(), key)));
+    }
     let features = feature_colors(&l.def, look, body);
+    let tints = if l.masks.is_empty() { Vec::new() } else { masked_colors(&l.def, look, body) };
+    let recipe = |skip: u32| Recipe { base, skip, drawn, features: features.iter().map(|(s, c)| (s.to_vec(), *c)).collect(), tints: tints.iter().map(|(n, c)| (n.to_string(), *c)).collect(), close };
+    // (Made ready where the model was: only the upload is left; whole, a building's.)
+    if let Some((levels, image)) = (features.is_empty() && tints.is_empty()).then(|| l.levels.borrow_mut().take()).flatten().zip(l.image()) {
+        let t = levels.upload(&image, l.emissive.as_ref(), l.model.wrap);
+        l.keep_texture(key, t.clone(), recipe(0));
+        return Some(t);
+    }
+    let mut img = l.image().as_deref().cloned()?;
     if !features.is_empty() {
         super::recolor::recolor(&mut img.bytes, &features);
     }
-    let t = model_texture(Some(&img), l.emissive.as_ref());
-    l.textures.borrow_mut().insert(key, t.clone());
+    if !tints.is_empty() {
+        tint_masked(&mut img.bytes, &l.masks, &tints);
+    }
+    let t = model_texture(Some(&img), l.emissive.as_ref(), l.model.wrap, skip);
+    l.keep_texture(key, t.clone(), recipe(skip));
     Some(t)
 }
 
 /// A model's texture on the graphics card: filtered linearly, with mipmaps (a big texture on a
 /// small pose doesn't shimmer), clear texels given the colour beside them (no dark seams where
 /// the filter reaches past a part's edge); a plain grey without a picture. `glow`: what of it
-/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way).
-fn model_texture(image: Option<&Image>, glow: Option<&Image>) -> Texture2D {
-    let t = match image {
+/// glows ([`Model::emissive`]), given to it as its emissive texture (filtered the same way);
+/// `wrap`: how it shows past its edges ([`Model::wrap`]).
+/// `skip`: the top levels left out ([`Levels::of`]).
+fn model_texture(image: Option<&Image>, glow: Option<&Image>, wrap: (Wrap, Wrap), skip: u32) -> Texture2D {
+    match image {
         Some(img) => {
             let mut img = img.clone();
             img.bleed(4);
-            Texture2D::from_image_mipmapped(&img, 6)
+            Levels::of(&img, glow, skip).upload(&img, glow, wrap)
         }
-        None => Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]),
-    };
-    if let Some(g) = glow {
-        t.set_emissive(Texture2D::from_image_mipmapped(g, 6));
+        None => {
+            let t = Texture2D::from_rgba8(1, 1, &[200, 200, 200, 255]);
+            if let Some(g) = glow {
+                t.set_emissive(Texture2D::from_image_mipmapped(g, MIP_LEVELS));
+            }
+            t
+        }
     }
-    t
 }
 
 /// A pose put together for drawing: the body's vertices turned to its facing, the pieces it
@@ -2362,6 +3839,9 @@ struct Posed {
     vertices: Vec<Vertex>,
     pieces: Vec<Mesh>,
     held: Vec<(Mesh, String, Vec3)>,
+    /// The hands (right, left) and the chest in the pose's space ([`Cell::hands`], [`Cell::chest`]).
+    hands: [Vec3; 2],
+    chest: Vec3,
     turn: Mat4,
     world: Vec<Mat4>,
     target: Vec3,
@@ -2389,6 +3869,10 @@ impl Posed {
         for b in self.parts.iter_mut().flat_map(|p| p.bones.iter_mut()) {
             *b = m * *b;
         }
+        // (A still turned on: its chains stay as settled.)
+        for p in &mut self.parts {
+            p.sway = None;
+        }
         self.turn = m * self.turn;
     }
 
@@ -2403,8 +3887,10 @@ impl Posed {
 fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dyn Fn(&str) -> Option<&'a ItemMesh>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32) -> Posed {
     let clip_ref = clip.and_then(|n| l.model.clip(n));
     let world = l.model.pose(clip_ref, time);
+    // (Skinned with the build's bone scales; the joints, for the hands and what is held, as posed.)
+    let sw = l.skin_world(&world);
     let mut skinned = Vec::new();
-    l.model.skin(&world, &mut skinned);
+    l.model.skin(&sw, &mut skinned);
     let extra = if req.bust { 0.0 } else { req.turn as f32 * std::f32::consts::FRAC_PI_4 + ISO_TURN };
     let yaw = facing_yaw(req.facing) + extra + clip.and_then(|n| l.align.get(n)).copied().unwrap_or(0.0);
     let turn = Mat4::from_rotation_y(yaw);
@@ -2417,26 +3903,22 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         })
         .collect();
     // The same as meshes with their bones (a live pose): the body's joints in the pose.
-    let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * world[j] * *ib).collect();
-    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None), bones: body_bones }];
+    let body_bones = l.model.joints.iter().zip(&l.model.inverse_bind).map(|(&j, ib)| turn * sw[j] * *ib).collect();
+    let drawn = l.drawn_most.max(req.look.scale());
+    let mut live = vec![LivePart { mesh: FigureMesh::Model(l.def.id.clone()), texture: texture_for(l, req.look, None, drawn), bones: body_bones, sway: None }];
     // The pieces it wears, in the body's pose.
     let pieces: Vec<Mesh> = parts
         .iter()
         .map(|p| {
             let bind = p.binds.borrow_mut().entry(l.def.id.clone()).or_insert_with(|| std::rc::Rc::new(p.model.bind_to(&l.model))).clone();
-            p.model.skin_on(&world, &bind, &mut skinned);
-            let vertices = skinned
-                .iter()
-                .zip(&p.model.vertices)
-                .map(|((q, n), v)| {
-                    let n = turn.transform_vector3(*n);
-                    Vertex { position: turn.transform_point3(*q), uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }
-                })
-                .collect();
-            let texture = texture_for(p, req.look, Some(&l.def));
             // (As `Model::skin_on`: a joint the body lacks stays where it was bound.)
-            let bones = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| world.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
-            live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones });
+            let mut bones: Vec<Mat4> = bind.iter().zip(&p.model.inverse_bind).map(|(b, ib)| turn * b.and_then(|n| sw.get(n)).map_or(Mat4::IDENTITY, |w| *w * *ib)).collect();
+            // Its sway chains hang from the body, settled at rest in the pose.
+            let sway = p.rig.as_ref().zip(p.def.sway.as_ref()).and_then(|(rig, s)| sway_pose(rig, s, p, l, &sw, &world, turn, yaw, &mut bones)).map(std::rc::Rc::new);
+            p.model.skin_mats(&bones, &mut skinned);
+            let vertices = skinned.iter().zip(&p.model.vertices).map(|((q, n), v)| Vertex { position: *q, uv: v.uv, color: v.color, normal: vec4(n.x, n.y, n.z, 0.0) }).collect();
+            let texture = texture_for(p, req.look, Some(&l.def), drawn);
+            live.push(LivePart { mesh: FigureMesh::Model(p.def.id.clone()), texture: texture.clone(), bones, sway });
             Mesh { vertices, indices: p.model.indices.clone(), texture }
         })
         .collect();
@@ -2450,13 +3932,7 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     // The hands: grip point (a little past the wrist), grip axis and the forearm's direction
     // (where the knuckles point), in model space after the turn.
     let hand = |hb: &Option<HandBone>| -> Option<(Vec3, Vec3, Vec3)> {
-        let hb = (*hb)?;
-        let m = world[hb.node];
-        let wrist = m.w_axis.truncate();
-        let elbow = hb.parent.map_or(wrist - Vec3::Y, |p| world[p].w_axis.truncate());
-        let along = (wrist - elbow).normalize_or_zero();
-        let grip = wrist + along * (0.07 * l.height / 1.7);
-        let axis = Mat3::from_mat4(m).mul_vec3(hb.thumb).normalize_or_zero();
+        let (grip, axis, along) = hand_grip(l, &(*hb)?, &world);
         Some((turn.transform_point3(grip), turn.transform_vector3(axis), turn.transform_vector3(along)))
     };
     let hands3 = [hand(&l.hands[0]), hand(&l.hands[1])];
@@ -2516,8 +3992,8 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
                     (Vec3::Y, (forward + out * 0.7).normalize_or(forward))
                 }
             };
-            let (m, far, bone) = placed_item_at(spec, mesh, anchor, to_axis, to_front, spec.size * PX / l.ppu);
-            live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+            let (m, far, bone) = placed_item_at(spec, mesh, anchor, to_axis, to_front, spec.size * l.def.held_scale * PX / l.ppu);
+            live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
             held.push((m, layer.id.clone(), far));
         }
     }
@@ -2529,8 +4005,8 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let (down, fwd, out) = (v(hb.down), v(hb.fwd), v(hb.out));
         // (Along the thigh: no outward tilt, the leg is narrower below.)
         let axis = (down - fwd * 0.45 - out * 0.05).normalize_or(down);
-        let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * PX / l.ppu);
-        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, axis, fwd, spec.size * l.def.held_scale * PX / l.ppu);
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, id.to_string(), far));
     }
     // A backpack on the upper back: against the back's skin, its top along the spine, its front
@@ -2541,8 +4017,8 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
         let anchor = turn.transform_point3(m.transform_point3(bb.at));
         let up = turn.transform_vector3(m.transform_vector3(bb.up)).normalize_or(Vec3::Y);
         let out = turn.transform_vector3(m.transform_vector3(bb.out)).normalize_or(-Vec3::Z);
-        let (m, far, bone) = placed_item_at(spec, mesh, anchor, up, out, spec.size * PX / l.ppu);
-        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone] });
+        let (m, far, bone) = placed_item_at(spec, mesh, anchor, up, out, spec.size * l.def.held_scale * PX / l.ppu);
+        live.push(LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: m.texture.clone(), bones: vec![bone], sway: None });
         held.push((m, req.gear.back.clone().unwrap_or_default(), far));
     }
     // A carried prop: its own model, at the figure's scale as it stands on the map, upright in
@@ -2551,10 +4027,86 @@ fn posed<'a>(l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, items: &dy
     if let Some(p) = carried.filter(|_| !req.bust) {
         let face = Mat4::from_rotation_y(facing_yaw(req.facing) + extra);
         let (mesh, middle, bone) = carried_prop(p, l, &vertices, &hands3, face);
-        live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone] });
+        live.push(LivePart { mesh: FigureMesh::Rest(p.def.id.clone()), texture: mesh.texture.clone(), bones: vec![bone], sway: None });
         held.push((mesh, req.gear.carrying.clone(), middle));
     }
-    Posed { vertices, pieces, held, turn, world, target, parts: live }
+    let (hands, chest) = body_points(l, &world, turn, &vertices, &hands3);
+    Posed { vertices, pieces, held, hands, chest, turn, world, target, parts: live }
+}
+
+/// Piece `p`'s sway chains in a pose of body `l` (`sw` its skinning transforms, `world` its joints,
+/// `turn` and `yaw` the pose's turn): hung from the body's bones as built, then settled at rest in
+/// the pose ([`super::sway::settle`]); their bones in `bones` are set so. None when no chain hangs
+/// from a bone the body has.
+#[allow(clippy::too_many_arguments)]
+fn sway_pose(rig: &super::sway::Rig, s: &crate::defs::Sway, p: &Loaded, l: &Loaded, sw: &[Mat4], world: &[Mat4], turn: Mat4, yaw: f32, bones: &mut [Mat4]) -> Option<super::sway::PoseSway> {
+    use super::sway::{Capsule, Params, PoseChain, PoseSway};
+    let body_node = |name: &str| l.model.nodes.iter().position(|n| n.name.eq_ignore_ascii_case(name));
+    let mut chains = Vec::new();
+    for c in &rig.chains {
+        let Some(anchor) = body_node(&p.model.nodes[c.anchor].name).filter(|&a| a < sw.len()) else { continue };
+        // (Carried as the body carries the bone it hangs from.)
+        let carry = turn * sw[anchor] * c.anchor_rest.inverse();
+        let kin: Vec<Vec3> = c.rest.iter().map(|q| carry.transform_point3(*q)).collect();
+        let kin_bones: Vec<Mat4> = c.joints.iter().zip(&c.bone_rest).map(|(&k, r)| carry * *r * p.model.inverse_bind.get(k).copied().unwrap_or(Mat4::IDENTITY)).collect();
+        chains.push(PoseChain { bones: c.joints.clone(), kin, settled: Vec::new(), kin_bones });
+    }
+    if chains.is_empty() {
+        return None;
+    }
+    let h = l.height;
+    let child = |a: usize| (0..l.model.nodes.len()).find(|&n| l.model.nodes[n].parent == Some(a) && l.model.joints.contains(&n));
+    let caps: Vec<Capsule> = s
+        .colliders
+        .iter()
+        .filter_map(|c| {
+            let a = body_node(&c.bone)?;
+            let b = if c.to.is_empty() { child(a)? } else { body_node(&c.to)? };
+            let at = |n: usize| -> Option<Vec3> { Some(turn.transform_point3(world.get(n)?.w_axis.truncate())) };
+            Some(Capsule { a: at(a)?, b: at(b)?, r: c.radius.max(0.0) * h })
+        })
+        .collect();
+    let kin: super::sway::Points = chains.iter().map(|c| c.kin.clone()).collect();
+    let settled = super::sway::settle(&kin, &caps, &Params::of(s, h, 0.0));
+    for (c, x) in chains.iter_mut().zip(settled) {
+        c.settled = x;
+    }
+    let pose = PoseSway { chains, caps, sway: s.clone(), height: h, yaw };
+    for (k, m) in pose.bones_at(&pose.settled()) {
+        if let Some(b) = bones.get_mut(k) {
+            *b = m;
+        }
+    }
+    Some(pose)
+}
+
+/// A hand's grip in a pose (`world`, model space): the point it holds things at ([`ModelDef::grip`]:
+/// past the wrist along the forearm, toward the palm), the grip axis (its thumb's side) and the
+/// forearm's direction (where the knuckles point).
+fn hand_grip(l: &Core, hb: &HandBone, world: &[Mat4]) -> (Vec3, Vec3, Vec3) {
+    let m = world[hb.node];
+    let wrist = m.w_axis.truncate();
+    let elbow = hb.parent.map_or(wrist - Vec3::Y, |p| world[p].w_axis.truncate());
+    let along = (wrist - elbow).normalize_or_zero();
+    let [reach, palm] = l.def.grip.unwrap_or(DEFAULT_GRIP);
+    let grip = wrist + along * (reach * l.height) + Mat3::from_mat4(m).mul_vec3(hb.palm).normalize_or_zero() * (palm * l.height);
+    (grip, Mat3::from_mat4(m).mul_vec3(hb.thumb).normalize_or_zero(), along)
+}
+
+/// The hands and the chest of a pose ([`Cell::hands`], [`Cell::chest`]) in its space: `vertices` its body turned,
+/// `hands` the grips found.
+fn body_points(l: &Loaded, world: &[Mat4], turn: Mat4, vertices: &[Vertex], hands: &[Option<(Vec3, Vec3, Vec3)>; 2]) -> ([Vec3; 2], Vec3) {
+    let (lo, hi) = vertices.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), v| (lo.min(v.position), hi.max(v.position)));
+    let (lo, hi) = if lo.x <= hi.x { (lo, hi) } else { (Vec3::ZERO, Vec3::Y * l.height) };
+    let chest = match l.back.and_then(|b| world.get(b.node)) {
+        Some(m) => turn.transform_point3(m.w_axis.truncate()),
+        None => vec3((lo.x + hi.x) / 2.0, lo.y + (hi.y - lo.y) * 0.6, (lo.z + hi.z) / 2.0),
+    };
+    // (No hands: in front of the chest, as far as the body reaches that way.)
+    let front = turn.transform_vector3(Vec3::Z).with_y(0.0).normalize_or(Vec3::Z);
+    let reach = vertices.iter().map(|v| (v.position - chest).dot(front)).fold(0.0f32, f32::max);
+    let ahead = chest + front * reach;
+    (hands.map(|h| h.map_or(ahead, |h| h.0)), chest)
 }
 
 /// The screen's right, its down and the direction back toward the camera, for a view `e`
@@ -2573,15 +4125,18 @@ fn pose_camera(l: &Loaded, bust: bool, target: Vec3, fw: u32, fh: u32, ppu: f32,
     let (screen_right, screen_down, back) = view_axes(e);
     let target = target + screen_right * (shift.x / ppu) + screen_down * (shift.y / ppu);
     let span = if bust { l.height * 0.42 } else { fh as f32 / ppu };
+    // (Back far enough, and deep enough, for the whole model: models made in world pixels, the
+    // town walls' and the ship's kits, reach hundreds of units; the rest stays 50 units back.)
+    let away = (l.reach * 3.0).max(50.0);
     Camera3D {
-        position: target + back * 50.0,
+        position: target + back * away,
         target,
         up: Vec3::Y,
         fovy: span,
         aspect: Some(fw as f32 / fh as f32),
         projection: Projection::Orthographics,
         z_near: 0.1,
-        z_far: 100.0,
+        z_far: away * 2.0,
     }
 }
 
@@ -2642,10 +4197,12 @@ fn shot(l: &Loaded, req: &PoseReq, px: f32, p: &Posed) -> Shot {
                 let s = to_px0(p);
                 (lo, hi) = (lo.min(s), hi.max(s));
             }
-            // (Wide objects, a cart or a market stall, reach further than a figure's arms.)
+            // (Wide objects, a cart or a market stall, reach further than a figure's arms. A model
+            // that never moves is all there is to frame: nothing of it is left out.)
             let (lo3, hi3) = l.model.bounds();
             let across = (hi3.x - lo3.x).max(hi3.z - lo3.z) * ppu;
-            let cap = (l.def.height.max(4.0) * PX * k * 1.5).max(across * 1.2);
+            let still = l.model.clips.is_empty() && l.model.joints.len() <= 1;
+            let cap = if still { f32::INFINITY } else { (l.def.height.max(4.0) * PX * k * 1.5).max(across * 1.2) };
             let grow = |d: f32| if d <= 0.0 { 0 } else { (((d + 2.0).min(cap) / 8.0).ceil() * 8.0) as u32 };
             [grow(-lo.x), grow(hi.x - w as f32), grow(-lo.y), grow(hi.y - h as f32)]
         };
@@ -2701,7 +4258,12 @@ fn cell_of(l: &Loaded, p: &Posed, s: &Shot) -> Cell {
     let (dlo, dhi) = ((s.flo + at).floor().max(Vec2::ZERO), (s.fhi + at + vec2(2.0, 2.0)).ceil().min(whole));
     let drawn = if dhi.x > dlo.x && dhi.y > dlo.y { Rect::new(dlo.x - crop.x, dlo.y - crop.y, dhi.x - dlo.x, dhi.y - dlo.y) } else { Rect::new(0.0, 0.0, crop.w, crop.h) };
     let tips = p.held.iter().map(|(_, id, tip)| (id.clone(), to_px(*tip) + vec2(1.0, 1.0) - off)).collect();
-    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, drawn, px: PX * s.k, live: None }
+    // (The pose's space turned back to the world's, as the scene draws it, in world pixels.)
+    let world = Mat4::from_scale(Vec3::splat(l.def.height.max(4.0) / l.height)) * Mat4::from_rotation_y(-ISO_TURN);
+    let grips = p.hands.map(|h| to_px(h) + vec2(1.0, 1.0) - off);
+    let hands = p.hands.map(|h| world.transform_point3(h));
+    let chest = world.transform_point3(p.chest);
+    Cell { picture: None, rect: Rect::new(0.0, 0.0, crop.w, crop.h), base, feet, head, tips, hands, grips, chest, drawn, px: PX * s.k, live: None }
 }
 
 /// A camera drawing into a picture in its texture's own pixels (y down as sampled).
@@ -2752,7 +4314,7 @@ fn carried_prop(p: &Loaded, l: &Loaded, body: &[Vertex], hands: &[Option<(Vec3, 
         })
         .collect();
     let bone = Mat4::from_translation(centre) * face * Mat4::from_scale(Vec3::splat(k)) * Mat4::from_translation(-mid);
-    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None) }, centre, bone)
+    (Mesh { vertices, indices: p.model.indices.clone(), texture: texture_for(p, &Appearance::default(), None, 1.0) }, centre, bone)
 }
 
 /// An item's model as a mesh in the pose: its hold point at `anchor`, its handle along `to_axis`
@@ -2774,7 +4336,7 @@ fn placed_item_at(spec: &crate::defs::ItemModel, mesh: &ItemMesh, anchor: Vec3, 
             Vertex { position: place(*p), uv: *uv, color: *color, normal: vec4(n.x, n.y, n.z, 0.0) }
         })
         .collect();
-    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref())).clone();
+    let texture = mesh.texture.borrow_mut().get_or_insert_with(|| model_texture(mesh.image.as_ref(), mesh.glow.as_ref(), mesh.wrap, 0)).clone();
     let far = mesh.points.iter().map(|p| p.0).max_by(|a, b| (*a - grip).length_squared().total_cmp(&(*b - grip).length_squared())).unwrap_or(grip);
     (Mesh { vertices, indices: mesh.indices.clone(), texture: Some(texture) }, place(far), bone)
 }
@@ -2873,6 +4435,85 @@ mod tests {
         assert_eq!(at_once.errors.iter().filter(|e| e.starts_with("model broken:")).count(), 1);
     }
 
+    /// The editor's models: only what is asked for is read (nothing beside the frame for
+    /// nothing), a failure is told by the model's id, an edited definition of a model not loaded
+    /// yet is what it loads with, and every model can be checked without keeping it.
+    #[test]
+    fn models_loaded_when_asked_read_only_that_and_follow_edits() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        for id in ["a", "broken", "c", "d"] {
+            db.models.push(ModelDef { height: 40.0, ..ModelDef::new(id, &format!("models/{id}.glb")) });
+        }
+        db.reindex();
+        let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let (r, bytes) = (reads.clone(), glb.clone());
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            r.lock().unwrap().push(p.to_string());
+            if p.contains("broken") { Ok(b"not a model".to_vec()) } else { Ok(bytes.clone()) }
+        });
+        let mut m = Models::on_demand(&db, read, std::sync::Arc::new(|_| None));
+        let read_now = || reads.lock().unwrap().clone();
+        assert!(read_now().is_empty() && m.loading() == 0, "nothing read for nothing: {:?}", read_now());
+        assert_eq!(m.loaded_count(), 1, "the mannequin only");
+        // Asked for: that one, nothing beside the frame afterwards.
+        m.need(&[Need::Model("a".into())]);
+        assert!(m.is_loaded("a") && m.loading() == 0);
+        assert_eq!(read_now(), ["models/a.glb"]);
+        // A failure: said by its id; none for one that loaded or wasn't asked for.
+        assert!(!m.has("broken"));
+        assert!(m.error_of("broken").is_some_and(|e| e.starts_with("model broken:")), "{:?}", m.later_errors());
+        assert_eq!((m.error_of("a"), m.error_of("c")), (None, None));
+        // An edit of one not loaded yet: taken, and it loads as edited.
+        let taller = ModelDef { height: 80.0, ..db.model("c").unwrap().clone() };
+        assert!(m.set_def(&taller), "taken without reading anything");
+        assert!(!read_now().contains(&"models/c.glb".to_string()));
+        assert_eq!(m.def("c").map(|d| d.height), Some(80.0));
+        // One loaded takes an edit in place, another file is read again (false: reload).
+        assert!(m.set_def(&ModelDef { height: 60.0, ..taller.clone() }));
+        assert_eq!(m.def("c").map(|d| d.height), Some(60.0));
+        assert!(!m.set_def(&ModelDef { file: "models/d.glb".into(), ..taller }));
+        assert_eq!(m.loaded_needs(), [Need::Model("a".into()), Need::Model("c".into())]);
+        // Every model checked: read once more each, the broken one told, none of them kept.
+        let held = m.loaded_count();
+        let reader = |p: &str| if p.contains("broken") { Ok(b"not a model".to_vec()) } else { Ok(glb.clone()) };
+        let failed = Models::check_all(&db, &reader, &|_| None, 2);
+        assert_eq!(failed.len(), 1);
+        assert!(failed[0].starts_with("model broken:"), "{failed:?}");
+        assert_eq!(m.loaded_count(), held);
+    }
+
+    /// A definition edited while its model is being read beside the frame: the model arrives
+    /// as edited.
+    #[test]
+    fn a_model_edited_while_it_was_read_arrives_as_edited() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut db = Database::default();
+        db.models.push(ModelDef { height: 40.0, ..ModelDef::new("slow", "models/slow.glb") });
+        db.reindex();
+        let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
+        let (began_tx, began_rx) = std::sync::mpsc::channel::<()>();
+        let (go, began) = (std::sync::Mutex::new(go_rx), std::sync::Mutex::new(began_tx));
+        let read: Reader = std::sync::Arc::new(move |_: &str| {
+            // (Read with the definition as it was, held until the test has edited it.)
+            let _ = began.lock().unwrap().send(());
+            let _ = go.lock().unwrap().recv_timeout(std::time::Duration::from_secs(20));
+            Ok(glb.clone())
+        });
+        let mut m = Models::on_demand(&db, read, std::sync::Arc::new(|_| None));
+        m.need_beside(&[Need::Model("slow".into())], 1);
+        began_rx.recv_timeout(std::time::Duration::from_secs(20)).expect("a worker reads it");
+        let start = std::time::Instant::now();
+        assert!(m.set_def(&ModelDef { height: 90.0, ..db.model("slow").unwrap().clone() }));
+        go_tx.send(()).unwrap();
+        while m.loading() > 0 && start.elapsed().as_secs() < 20 {
+            std::thread::yield_now();
+        }
+        m.begin_frame();
+        assert!(m.is_loaded("slow"));
+        assert_eq!(m.def("slow").map(|d| d.height), Some(90.0), "the edit made while it was read");
+    }
+
     /// Above the budget, entering a map lets go of the models neither it nor the map before
     /// needs; the map before keeps its own, one let go of is read again when a map asks for it,
     /// and nothing more is loaded beside the frame. Below it nothing goes.
@@ -2915,6 +4556,309 @@ mod tests {
         assert!(m.is_loaded("cave") && m.is_loaded("forest") && !m.is_loaded("inn"));
         // Asked for by anything else: read then.
         assert!(m.has("rest") && m.is_loaded("rest"));
+    }
+
+    /// Models sharing one texture file that are let go together: what went and what stays add
+    /// up to what was held (a shared picture is counted by its share, which grows for those still
+    /// held as the others go: subtracting model by model once went below nothing and panicked).
+    #[test]
+    fn models_sharing_a_texture_are_let_go_with_a_right_count() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 1024, 1024);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            e.write_header().unwrap().write_image_data(&vec![77u8; 1024 * 1024 * 4]).unwrap();
+        }
+        let ids = ["a", "b", "c", "d", "e", "f"];
+        let mut db = Database::default();
+        for id in ids {
+            db.models.push(ModelDef { texture: "models/textures/let_go_count.png".into(), ..ModelDef::new(id, &format!("models/{id}.glb")) });
+        }
+        db.reindex();
+        let read: Reader = std::sync::Arc::new(move |p: &str| Ok(if p.ends_with(".png") { png.clone() } else { glb.clone() }));
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
+        m.need(&ids[1..].iter().map(|id| model(id)).collect::<Vec<_>>());
+        assert!(ids.iter().all(|id| m.is_loaded(id)));
+        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
+        // (Far bigger than the six meshes together, so the shares decide the count.)
+        let picture = 1024 * 1024 * 4;
+        let held = m.held_bytes();
+        assert!(held > picture && held < 2 * picture, "the picture is held once for the six: {held}");
+        assert_eq!(m.let_go(&db, &[model("a")]), None, "below the budget");
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[model("a")]).expect("five were let go");
+        assert_eq!((gone.models, gone.items), (5, 0), "{gone:?}");
+        let kept = m.held_bytes();
+        assert!(kept > picture, "the one still held holds the whole picture now: {kept}");
+        assert!((gone.kept_mb - mb(kept)).abs() < 1e-9 && (gone.mb - mb(held - kept)).abs() < 1e-9 && gone.mb > 0.0, "{gone:?} of {held}, {kept} kept");
+    }
+
+    /// The game lets go of a model's picture once its texture is on the card when nothing will read
+    /// it again: a model without colour features (one texture for every look and body); one with
+    /// colour features keeps it (a look may recolour it any time), and so does every model where
+    /// the pictures are shared with an editor. A picture several models share goes with the last
+    /// of them; a model let go of and needed again has its picture and its texture again; what is
+    /// held is counted as it is. Skipped without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
+    #[test]
+    fn the_game_lets_go_of_a_picture_nothing_reads_again() {
+        let done = std::thread::spawn(|| {
+            if let Err(e) = gfx::init_headless(64, 64) {
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return;
+            }
+            let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+            let png = |side: u32, grey: u8| {
+                let mut png = Vec::new();
+                {
+                    let mut e = png::Encoder::new(&mut png, side, side);
+                    e.set_color(png::ColorType::Rgba);
+                    e.set_depth(png::BitDepth::Eight);
+                    e.write_header().unwrap().write_image_data(&[grey, grey, grey, 255].repeat((side * side) as usize)).unwrap();
+                }
+                png
+            };
+            // (Pictures of their own in this test: another test's of the same bytes would be shared.)
+            let (alone, haired, shared) = (png(256, 31), png(256, 33), png(128, 47));
+            let hair = crate::defs::ColorFeature { name: "hair".into(), shades: vec![[33, 33, 33]], colors: vec![], default: None, mask: String::new() };
+            let mut db = Database::default();
+            db.models.push(ModelDef { texture: "t/alone.png".into(), ..ModelDef::new("plain", "models/plain.glb") });
+            db.models.push(ModelDef { texture: "t/haired.png".into(), features: vec![hair], ..ModelDef::new("haired", "models/haired.glb") });
+            db.models.push(ModelDef { texture: "t/shared.png".into(), ..ModelDef::new("one", "models/one.glb") });
+            db.models.push(ModelDef { texture: "t/shared.png".into(), ..ModelDef::new("two", "models/two.glb") });
+            db.models.push(ModelDef { texture: "t/shared.png".into(), ..ModelDef::new("body", "models/body.glb") });
+            db.reindex();
+            let read: Reader = std::sync::Arc::new(move |p: &str| {
+                Ok(match p {
+                    "t/alone.png" => alone.clone(),
+                    "t/haired.png" => haired.clone(),
+                    "t/shared.png" => shared.clone(),
+                    _ => glb.clone(),
+                })
+            });
+            let all: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
+            // (Held here while they load side by side: two threads meeting at a new picture would
+            // each decode their own.)
+            let once = shared_texture(&read("t/shared.png").unwrap()).unwrap();
+            let mut m = Models::lazy(&db, read.clone(), std::sync::Arc::new(|_| None), &all);
+            assert!(["one", "two", "body"].iter().all(|id| std::sync::Arc::ptr_eq(&m.texture_image(id).unwrap(), &once)));
+            drop(once);
+            assert!(m.lets_go_of_pictures, "the game's models, not shared with an editor");
+            let picture = |m: &Models, id: &str| m.texture_image(id).map(|i| (i.width, i.height));
+
+            // Without colour features: the picture goes with its texture made, which every look and
+            // body then gets.
+            assert_eq!(picture(&m, "plain"), Some((256, 256)));
+            let before = m.held_bytes();
+            let t = m.still_texture("plain").expect("its texture");
+            assert_eq!(picture(&m, "plain"), None, "nothing reads it again");
+            assert!(before - m.held_bytes() >= 256 * 256 * 4, "counted no more: {before} {}", m.held_bytes());
+            let look = Appearance { model: "plain".into(), colors: [("hair".to_string(), [200, 10, 10])].into_iter().collect(), ..Default::default() };
+            let l = m.get("plain").unwrap();
+            assert!(texture_for(l, &look, None, 1.0) == Some(t.clone()) && texture_for(l, &look, Some(&m.get("body").unwrap().def), 1.0) == Some(t.clone()));
+            assert!(texture_job(l, &look, None, 1.0).is_none() && m.still_job("plain").is_some_and(|j| j.picture.is_none()));
+            assert_eq!(l.textures.borrow().len(), 1);
+            // On the card as gfx counts it: every mipmap level.
+            let gpu = |m: &Models| m.held().split(' ').find_map(|f| f.strip_prefix("gpu_mb=")).unwrap().parse::<f64>().unwrap();
+            assert!(t.bytes() > 256 * 256 * 4 && gpu(&m) >= t.bytes() as f64 / (1024.0 * 1024.0) - 0.5);
+
+            // With colour features: kept, whatever was made of it.
+            m.still_texture("haired").expect("its texture");
+            let red = Appearance { model: "haired".into(), ..look.clone() };
+            let recoloured = texture_for(m.get("haired").unwrap(), &red, None, 1.0).expect("in a look's colours");
+            assert!(recoloured != m.still_texture("haired").unwrap());
+            assert_eq!(picture(&m, "haired"), Some((256, 256)), "a look may recolour it later");
+
+            // A picture three models share goes with the last of them.
+            let held = std::sync::Arc::downgrade(&m.texture_image("body").unwrap());
+            for id in ["one", "two"] {
+                m.still_texture(id).expect("its texture");
+                assert!(held.upgrade().is_some(), "the body still holds it after {id}");
+            }
+            // (Worn as a piece: on another body, its one texture.)
+            texture_for(m.get("body").unwrap(), &Appearance { model: "body".into(), ..Default::default() }, Some(&m.get("plain").unwrap().def), 1.0).expect("worn");
+            assert!(held.upgrade().is_none(), "no one holds the shared picture any more");
+
+            // Let go of and needed again: read again, its picture with it, and drawn again.
+            m.set_let_go_above(0.0);
+            assert!(m.let_go(&db, &[Need::Model("haired".into())]).is_some_and(|g| g.models >= 4));
+            assert!(!m.is_loaded("plain"));
+            m.need(&[Need::Model("plain".into())]);
+            assert_eq!(picture(&m, "plain"), Some((256, 256)), "read again with its picture");
+            assert!(m.still_texture("plain").is_some() && picture(&m, "plain").is_none());
+
+            // Shared with an editor (its play-test): nothing goes.
+            let kept = Models::lazy_with(&db, read, std::sync::Arc::new(|_| None), &all, false, true);
+            for id in ["plain", "one", "two", "body"] {
+                kept.still_texture(id).expect("its texture");
+                assert!(picture(&kept, id).is_some(), "{id} kept");
+            }
+        });
+        done.join().unwrap();
+    }
+
+    /// The game's buildings are built when a map that shows them is needed, not at the start; each
+    /// is exactly the model building them all at once makes (the editor's), also two houses that
+    /// join whichever is asked for first; let go of and needed again, it is built again; the sheets
+    /// read for them are let go of once those asked for are all in.
+    #[test]
+    fn buildings_are_built_when_a_map_needs_them_as_they_are_built_at_once() {
+        use crate::defs::{BuildingShape, Join, PropDef, Ridge, SheetDef, SpriteRef};
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 64, 64);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            let bytes: Vec<u8> = (0..64 * 64).flat_map(|i: u32| [(i % 64 * 4) as u8, (i / 64 * 4) as u8, (i * 7 % 251) as u8, 255]).collect();
+            e.write_header().unwrap().write_image_data(&bytes).unwrap();
+        }
+        let mut db = Database::default();
+        db.sheets.push(SheetDef { id: "walls".into(), image: "sprites/walls.png".into(), ..Default::default() });
+        let shape = |joins: Vec<Join>, ridge: Ridge| BuildingShape { wall: SpriteRef::new("walls", 0), roof_picture: SpriteRef::new("walls", 1), gable: SpriteRef::new("walls", 2), joins, ridge, ..Default::default() };
+        let prop = |id: &str, shape: BuildingShape, hitbox: [f32; 2]| PropDef { building: Some(shape), hitbox, ..PropDef::fresh(id) };
+        // A hall and a wing south of its east end (their roofs run into each other), a cottage alone.
+        db.props.push(prop("hall", shape(vec![Join { prop: "wing".into(), at: [96.0, 160.0] }], Ridge::Auto), [224.0, 160.0]));
+        db.props.push(prop("wing", shape(vec![Join { prop: "hall".into(), at: [-96.0, -160.0] }], Ridge::NorthSouth), [128.0, 160.0]));
+        db.props.push(prop("cottage", shape(Vec::new(), Ridge::Auto), [96.0, 96.0]));
+        db.reindex();
+        let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let r = reads.clone();
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            r.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if p == "sprites/walls.png" {
+                Ok(png.clone())
+            } else {
+                Err(std::io::Error::new(std::io::ErrorKind::NotFound, p))
+            }
+        });
+        let at_once = Models::load(&db, &|p| read(p));
+        let [hall, wing, cottage] = ["hall", "wing", "cottage"].map(crate::building::model_id);
+        let same = |m: &Models, id: &str| {
+            let (a, b) = (m.get(id).expect("built"), at_once.get(id).expect("built at once"));
+            assert!(a.model.vertices == b.model.vertices && a.model.indices == b.model.indices && a.model.parts == b.model.parts, "{id}: its mesh");
+            assert!(a.def.height == b.def.height && a.def.stand == b.def.stand && a.def.name == b.def.name, "{id}: its size");
+            let (pa, pb) = (a.image().expect("its picture"), b.image().expect("its picture"));
+            assert!((pa.width, pa.height) == (pb.width, pb.height) && pa.bytes == pb.bytes, "{id}: its picture");
+            let (la, lb) = (a.levels.borrow(), b.levels.borrow());
+            let levels = |l: &Levels| l.colour.iter().chain(&l.glow).map(|i| (i.width, i.height, i.bytes.clone())).collect::<Vec<_>>();
+            assert!(la.as_ref().map(levels) == lb.as_ref().map(levels) && la.is_some(), "{id}: its texture's levels");
+        };
+        let need = |id: &str| Need::Model(id.to_string());
+        reads.store(0, std::sync::atomic::Ordering::SeqCst);
+        let mut m = Models::lazy(&db, read.clone(), std::sync::Arc::new(|_| None), &[]);
+        assert!(m.lets_go_of_pictures);
+        assert!([&hall, &wing, &cottage].iter().all(|id| !m.is_loaded(id)), "nothing built before a map shows it");
+        assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 0, "no sheet read for them");
+        // The wing first, then the hall beside the frame: each as built at once, joined.
+        m.need(&[need(&wing)]);
+        assert!(m.is_loaded(&wing) && !m.is_loaded(&hall) && !m.is_loaded(&cottage));
+        same(&m, &wing);
+        m.need_beside(&[need(&hall)], 2);
+        for _ in 0..3000 {
+            m.begin_frame();
+            if m.all_loaded(&[need(&hall)]) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(m.is_loaded(&hall) && !m.is_loaded(&cottage));
+        same(&m, &hall);
+        let kit = m.buildings.clone().unwrap();
+        assert!(lock(&kit.sheets).is_empty() && lock(&kit.cuts).is_empty() && m.building_waits.borrow().is_empty(), "the sheets read for them let go of");
+        // Counted as any model is.
+        assert!(m.held().starts_with("models=3 ") && m.held_bytes() > 0, "{}", m.held());
+        // Let go of with a map left, built again when needed again; asked for by anything else, built then.
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[]).expect("let go of");
+        assert!(gone.models >= 2 && !m.is_loaded(&hall) && !m.is_loaded(&wing), "{gone:?}");
+        m.need(&[need(&hall)]);
+        same(&m, &hall);
+        assert!(m.has(&cottage));
+        same(&m, &cottage);
+        // The hall first this time, the first map's: built at the start, the wing the same after it.
+        let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[need(&hall)]);
+        assert!(m.is_loaded(&hall) && !m.is_loaded(&wing));
+        same(&m, &hall);
+        m.need(&[need(&wing)]);
+        same(&m, &wing);
+    }
+
+    /// Models the workers had finished before a map's leftovers are let go (at the start: while
+    /// the sheets and sounds were read) are let go with them, not put in their places by the
+    /// next frame.
+    #[test]
+    fn models_a_worker_had_finished_are_let_go_too() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let ids = ["a", "b", "c", "d"];
+        let mut db = Database::default();
+        for id in ids {
+            db.models.push(ModelDef::new(id, &format!("models/{id}.glb")));
+        }
+        db.reindex();
+        let read: Reader = std::sync::Arc::new(move |_: &str| Ok(glb.clone()));
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
+        // The three others are made beside the frame and wait to be taken.
+        let loader = m.loader.as_ref().unwrap();
+        loader.work_for(30.0);
+        for _ in 0..3000 {
+            if loader.pending() == 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(loader.pending(), 0);
+        assert!(m.is_loaded("a") && !m.is_loaded("b"), "waiting, not in their places yet");
+        m.set_let_go_above(0.0);
+        let gone = m.let_go(&db, &[model("a"), model("b")]).expect("two were let go");
+        assert_eq!((gone.models, gone.items), (2, 0), "{gone:?}");
+        m.begin_frame();
+        assert_eq!(ids.map(|id| m.is_loaded(id)), [true, true, false, false], "what is shown stays, nothing arrives afterwards");
+    }
+
+    /// Loading the rest beside the frame stops once the models hold more than the budget, before
+    /// any map is entered again; what a map about to be entered asked for still comes.
+    #[test]
+    fn loading_beside_the_frame_stops_past_the_budget() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let ids = ["a", "b", "c", "d", "e"];
+        let mut db = Database::default();
+        for id in ids {
+            db.models.push(ModelDef::new(id, &format!("models/{id}.glb")));
+        }
+        db.reindex();
+        // (The rest slow to read: still waiting when the first of them arrives.)
+        let read: Reader = std::sync::Arc::new(move |p: &str| {
+            if ["models/b.glb", "models/c.glb", "models/d.glb"].contains(&p) {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+            }
+            Ok(glb.clone())
+        });
+        let model = |s: &str| Need::Model(s.into());
+        let mut m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[model("a")]);
+        m.set_let_go_above(0.0);
+        m.need_beside(&[model("e")], 1);
+        for _ in 0..3000 {
+            m.begin_frame();
+            if m.is_loaded("e") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(m.rest_stopped.get());
+        for _ in 0..3000 {
+            m.begin_frame();
+            if m.loading() == 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        m.begin_frame();
+        assert!(m.is_loaded("a") && m.is_loaded("e"), "the first map's and what the next one asked for");
+        assert!(!m.is_loaded("d"), "the rest no longer loaded beside the frame");
     }
 
     /// Items lying on the ground, made from the example's kit models (no graphics device needed
@@ -2972,8 +4916,8 @@ mod tests {
     #[test]
     fn a_feature_without_a_chosen_colour_takes_its_default() {
         use crate::defs::ColorFeature;
-        let skin = ColorFeature { name: "skin".into(), shades: vec![[195, 152, 90]], colors: vec![], default: Some([194, 152, 120]) };
-        let hair = ColorFeature { name: "hair".into(), shades: vec![[249, 187, 47]], colors: vec![], default: None };
+        let skin = ColorFeature { name: "skin".into(), shades: vec![[195, 152, 90]], colors: vec![], default: Some([194, 152, 120]), mask: String::new() };
+        let hair = ColorFeature { name: "hair".into(), shades: vec![[249, 187, 47]], colors: vec![], default: None, mask: String::new() };
         let def = ModelDef { features: vec![skin, hair], ..ModelDef::new("m", "models/m.glb") };
         // No colours chosen: the skin takes its default, the hair stays as drawn.
         let none = Appearance::default();
@@ -3032,8 +4976,203 @@ mod tests {
     }
 
     #[test]
+    fn a_figure_on_furniture_wears_what_it_wears_standing_and_in_bed_its_clothes() {
+        use crate::defs::{Armor, EquipSlot, ItemDef, ItemModel, Pose, Weapon};
+        let mut db = Database::default();
+        db.models.push(ModelDef { parts: vec!["clothes_m".into(), "hair_short".into()], ..ModelDef::new("hero", "models/hero.glb") });
+        db.models.push(piece("clothes_m", "outfit", "clothes", &["hero"], &[]));
+        db.models.push(piece("robe_m", "outfit", "robe", &["hero"], &[]));
+        db.models.push(piece("plate_m", "outfit", "plate_armor", &["hero"], &[]));
+        db.models.push(piece("hair_short", "hair", "hair_short", &["hero"], &[]));
+        db.models.push(piece("hair_long", "hair", "hair_long", &["hero"], &[]));
+        db.models.push(piece("cloak_m", "cloak", "cloak", &["hero"], &[]));
+        db.models.push(piece("helmet_m", "headwear", "helmet", &["hero"], &["hair"]));
+        let worn = |id: &str, wear: &str, slot: EquipSlot| ItemDef { wear: wear.into(), armor: Some(Armor::clothing(slot)), ..ItemDef::fresh(id) };
+        db.items.push(worn("plate", "plate_armor", EquipSlot::Body));
+        db.items.push(worn("cloak", "cloak", EquipSlot::Cloak));
+        db.items.push(worn("helm", "helmet", EquipSlot::Head));
+        db.items.push(worn("robe", "robe", EquipSlot::Clothing));
+        let armed = |id: &str, reach: f32| ItemDef { weapon: Some(Weapon { reach, ..Weapon::melee(1, 1.0) }), model: Some(ItemModel::new("models/w.glb")), ..ItemDef::fresh(id) };
+        db.items.push(armed("sword", 1.0));
+        db.items.push(armed("spear", 2.0));
+        db.reindex();
+        let mut look = Appearance { model: "hero".into(), ..Default::default() };
+        look.parts.insert("hair".into(), "hair_long".into());
+        let standing = Gear { weapon: Some("sword".into()), offhand: Some("spear".into()), back: Some("pack".into()), carrying: "crate".into(), ready: true, worn: vec!["plate".into(), "cloak".into()], lying: false };
+        let shown = parts_of(&db, "hero", &look, &standing);
+        assert_eq!(shown, ["cloak_m", "hair_long", "plate_m"]);
+        // Sitting: the same pieces as standing (not the body's plain clothes).
+        for pose in [Pose::Sit, Pose::Stand] {
+            assert_eq!(parts_of(&db, "hero", &look, &standing.on_furniture(&db, pose)), shown, "{pose:?}");
+        }
+        // Seated: the sword at the hip and the backpack; nothing in the hands.
+        let sit = standing.on_furniture(&db, Pose::Sit);
+        assert_eq!((sit.weapon.as_deref(), sit.offhand.as_deref(), sit.back.as_deref(), sit.carrying.as_str(), sit.ready), (Some("sword"), None, Some("pack"), "", false));
+        // In bed: no armour, cloak, helmet or weapon; the body's own clothes, the look's hair.
+        let bed = standing.on_furniture(&db, Pose::Lie);
+        assert_eq!(bed, Gear { lying: true, ..Gear::default() });
+        assert_eq!(parts_of(&db, "hero", &look, &bed), ["hair_long", "clothes_m"]);
+        // Clothes worn as an item stay on; armour chosen by the look comes off as worn armour does.
+        let robed = Gear { worn: vec!["robe".into(), "plate".into(), "helm".into()], ..Gear::default() };
+        assert_eq!(parts_of(&db, "hero", &look, &robed), ["helmet_m", "plate_m"]);
+        assert_eq!(parts_of(&db, "hero", &look, &robed.on_furniture(&db, Pose::Lie)), ["hair_long", "robe_m"]);
+        let mut guard = look.clone();
+        guard.parts.insert("outfit".into(), "plate_armor".into());
+        guard.parts.insert("headwear".into(), "helmet".into());
+        assert_eq!(parts_of(&db, "hero", &guard, &Gear::default()), ["helmet_m", "plate_m"]);
+        assert_eq!(parts_of(&db, "hero", &guard, &Gear::default().on_furniture(&db, Pose::Lie)), ["hair_long", "clothes_m"]);
+    }
+
+    /// A masked colour feature tints only the masked texels, each channel by the chosen colour over
+    /// the masked part's mean, so a texel twice as bright as the mean stays twice as bright; a piece
+    /// takes the body's default through its mask.
+    #[test]
+    fn a_masked_feature_tints_its_texels_and_keeps_their_shading() {
+        // Two skin texels (mean 100 grey), one painted cloth texel left out by the mask.
+        let mut px = vec![50, 50, 50, 255, 150, 150, 150, 255, 10, 200, 30, 255];
+        let masks = [FeatureMask { name: "skin".into(), mask: vec![255, 255, 0].into(), mean: [100.0, 100.0, 100.0] }];
+        tint_masked(&mut px, &masks, &[("skin", [200, 100, 50])]);
+        assert_eq!(px, vec![100, 50, 25, 255, 255, 150, 75, 255, 10, 200, 30, 255]);
+        // Half masked: halfway between the painted and the tinted colour.
+        let mut half = vec![100, 100, 100, 255];
+        tint_masked(&mut half, &[FeatureMask { name: "skin".into(), mask: vec![128].into(), mean: [100.0, 100.0, 100.0] }], &[("skin", [200, 100, 0])]);
+        assert_eq!(half, vec![150, 100, 50, 255]);
+        // Through the mask, not as shades; a piece takes the body's default first.
+        let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default, mask: "models/m_skin.png".into() };
+        let body = ModelDef { features: vec![skin(Some([90, 58, 36]))], ..ModelDef::new("body", "models/body.glb") };
+        let piece = ModelDef { features: vec![skin(None)], ..ModelDef::new("arms", "models/arms.glb") };
+        let look = Appearance::default();
+        assert!(feature_colors(&piece, &look, Some(&body)).is_empty());
+        assert_eq!(masked_colors(&piece, &look, Some(&body)), vec![("skin", [90, 58, 36])]);
+        assert!(masked_colors(&piece, &look, None).is_empty());
+    }
+
+    /// A texture made ready on the loading thread is the one a first drawing makes: the masked
+    /// colour features tinted too (else a look showed the art's colours where its texture was made
+    /// ahead and its own where it was made when drawn: a visitor wore other clothes than at home).
+    #[test]
+    fn a_texture_job_tints_the_masked_features_as_a_drawing_does() {
+        let mut core = (*loaded().core).clone();
+        let skin = crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default: Some([200, 100, 50]), mask: "models/m_skin.png".into() };
+        core.def.features = vec![skin];
+        core.texture = Some(std::sync::Arc::new(Image { bytes: vec![100, 100, 100, 255, 10, 200, 30, 255], width: 2, height: 1 }));
+        core.masks = vec![FeatureMask { name: "skin".into(), mask: vec![255, 0].into(), mean: [100.0, 100.0, 100.0] }];
+        let l = Loaded::of(std::sync::Arc::new(core));
+        let job = texture_job(&l, &Appearance::default(), None, 1.0).expect("a job for the masked feature's colour");
+        let made = job.make();
+        assert_eq!(made.image.unwrap().bytes, vec![200, 100, 50, 255, 10, 200, 30, 255]);
+    }
+
+    /// The masks are read with the model: its mean over the masked texels; a mask that can't be
+    /// read is said by the model check, not an error.
+    #[test]
+    fn a_features_mask_is_read_with_the_model() {
+        let img = Image { bytes: vec![200, 100, 50, 255, 0, 0, 0, 255], width: 2, height: 1 };
+        let mut png = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut png, 2, 1);
+            e.set_color(png::ColorType::Rgba);
+            e.set_depth(png::BitDepth::Eight);
+            e.write_header().unwrap().write_image_data(&[255, 255, 255, 255, 0, 0, 0, 255]).unwrap();
+        }
+        let f = |mask: &str| crate::defs::ColorFeature { name: "skin".into(), shades: vec![], colors: vec![], default: None, mask: mask.into() };
+        let def = ModelDef { features: vec![f("models/mask.png"), f("models/gone.png")], ..ModelDef::new("m", "models/m.glb") };
+        let (masks, notes) = feature_masks(&def, Some(&img), &|p: &str| if p == "models/mask.png" { Ok(png.clone()) } else { Err(std::io::Error::other("no such file")) });
+        assert_eq!(masks.len(), 1);
+        assert_eq!((masks[0].mask.to_vec(), masks[0].mean), (vec![255, 0], [200.0, 100.0, 50.0]));
+        assert!(notes.len() == 1 && notes[0].contains("models/gone.png"), "{notes:?}");
+        let (_, notes) = feature_masks(&def, None, &|_| Ok(png.clone()));
+        assert!(notes[0].contains("no texture"));
+    }
+
+    /// A texture file is decoded once for every model that names it, and again once no one
+    /// holds it any more; other bytes are another picture.
+    #[test]
+    fn a_shared_texture_file_is_one_picture_for_all_its_models() {
+        let file = |rgba: [u8; 8]| {
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, 2, 1);
+                e.set_color(png::ColorType::Rgba);
+                e.set_depth(png::BitDepth::Eight);
+                e.write_header().unwrap().write_image_data(&rgba).unwrap();
+            }
+            png
+        };
+        let (one, other) = (file([9, 8, 7, 255, 6, 5, 4, 255]), file([1, 2, 3, 255, 4, 5, 6, 255]));
+        let a = shared_texture(&one).unwrap();
+        let b = shared_texture(&one).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&a, &b), "the same bytes are one picture");
+        assert_eq!((a.width, a.height, a.bytes.clone()), (2, 1, vec![9, 8, 7, 255, 6, 5, 4, 255]));
+        let c = shared_texture(&other).unwrap();
+        assert!(!std::sync::Arc::ptr_eq(&a, &c) && c.bytes[0] == 1, "other bytes are another picture");
+        let held = std::sync::Arc::downgrade(&a);
+        drop((a, b));
+        assert!(held.upgrade().is_none(), "nothing keeps a picture no model holds");
+        assert_eq!(shared_texture(&one).unwrap().bytes[0], 9);
+        assert!(shared_texture(b"no picture").is_err());
+    }
+
+    /// A build's bone scale widens the flesh round its bone about the joint, in every pose, and
+    /// leaves the joints and the other bones' flesh where they were; a piece worn on the body is
+    /// skinned with the same and widens with it.
+    #[test]
+    fn a_bone_scale_widens_its_bones_flesh_and_the_pieces_on_it() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let plain = ModelDef::new("m", "models/m.glb");
+        let built = ModelDef { bone_scales: vec![crate::defs::BoneScale { bone: "root".into(), width: 2.0, depth: 1.0 }], ..plain.clone() };
+        let a = read_one(&plain, &[], &|_| Ok(glb.clone())).unwrap();
+        let b = read_one(&built, &[], &|_| Ok(glb.clone())).unwrap();
+        for clip in [None, a.model.clip("bend")] {
+            let world = a.model.pose(clip, 0.3);
+            assert_eq!(world, b.model.pose(clip, 0.3), "the joints stay");
+            let (mut pa, mut pb) = (Vec::new(), Vec::new());
+            a.model.skin(&a.skin_world(&world), &mut pa);
+            b.model.skin(&b.skin_world(&world), &mut pb);
+            // (Vertices 0 and 1 hang on the root, 2 on the upper bone.)
+            let wide = |p: &[(Vec3, Vec3)]| (p[0].0 - p[1].0).length();
+            assert!((wide(&pb) - 2.0 * wide(&pa)).abs() < 1e-4, "{} {}", wide(&pa), wide(&pb));
+            assert!((pa[2].0 - pb[2].0).length() < 1e-5);
+            // The same mesh worn as a piece on the built body.
+            let mut on = Vec::new();
+            a.model.skin_on(&b.skin_world(&world), &a.model.bind_to(&b.model), &mut on);
+            assert!((wide(&on) - wide(&pb)).abs() < 1e-5);
+        }
+    }
+
+    /// The grip lies past the wrist along the forearm, by default on its line; a model's own
+    /// [`ModelDef::grip`] moves it toward the palm, the side of the hand that faces the body.
+    #[test]
+    fn a_hand_grips_where_the_model_says_toward_the_palm() {
+        let glb = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/model_two_bones.glb")).unwrap();
+        let mut model = Model::load(&glb).unwrap();
+        // (The two bones as a right forearm and hand, moved off the middle to x = 0.5.)
+        for n in &mut model.nodes {
+            n.name = match n.name.as_str() {
+                "Root" => "RightForeArm".into(),
+                "Upper" => "RightHand".into(),
+                o => o.to_string(),
+            };
+        }
+        let at = model.nodes.iter().position(|n| n.name == "RightForeArm").unwrap();
+        model.nodes[at].t.x = 0.5;
+        let def = ModelDef { stand: 2.0, ..ModelDef::new("m", "models/m.glb") };
+        let core = core_of(&def, model.clone(), None);
+        let hb = core.hands[0].expect("a right hand");
+        let world = core.model.pose(None, 0.0);
+        let (grip, axis, along) = hand_grip(&core, &hb, &world);
+        let wrist = world[hb.node].w_axis.truncate();
+        assert!((along - Vec3::Y).length() < 1e-5 && (axis - Vec3::Z).length() < 1e-5, "{along} {axis}");
+        assert!((grip - (wrist + Vec3::Y * DEFAULT_GRIP[0] * 2.0)).length() < 1e-5);
+        let core = core_of(&ModelDef { grip: Some([0.1, 0.05]), ..def }, model, None);
+        let (grip, ..) = hand_grip(&core, &hb, &world);
+        // (The palm faces the body's middle: toward -x for a hand right of it.)
+        assert!((grip - (wrist + Vec3::Y * 0.2 - Vec3::X * 0.1)).length() < 1e-5, "{grip}");
+    }
+
+    #[test]
     fn a_piece_takes_the_bodys_default_colour_before_its_own() {
-        let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![[224, 172, 132]], colors: vec![], default };
+        let skin = |default| crate::defs::ColorFeature { name: "skin".into(), shades: vec![[224, 172, 132]], colors: vec![], default, mask: String::new() };
         let orc = ModelDef { features: vec![skin(Some([125, 154, 98]))], ..ModelDef::new("orc", "models/orc.glb") };
         let clothes = ModelDef { features: vec![skin(None)], ..ModelDef::new("clothes", "models/clothes.glb") };
         let mut look = Appearance::default();
@@ -3065,9 +5204,9 @@ mod tests {
     /// one asked for this frame.
     #[test]
     fn pictures_go_oldest_first_past_their_memory() {
-        let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32 };
+        let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32, detail: 0 };
         // A picture of 1024 x 1024 takes 4 MB.
-        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), drawn: Rect::default(), px: PX, live: None };
+        let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], grips: [Vec2::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
         let mut c = Cache::default();
         let most = PICTURES_MB / 4;
         for n in 0..most as u32 {
@@ -3156,5 +5295,203 @@ mod tests {
         assert_eq!(sheathed(&db, &gear("sword"), "idle"), Some("sword"));
         assert_eq!(sheathed(&db, &gear("sword"), "attack_1h"), None, "attacking: in the hand");
         assert_eq!(sheathed(&db, &gear("spear"), "idle"), None);
+    }
+
+    /// A `.glb` of a square one unit across standing up, mapped over its whole texture (a still
+    /// model whose texels per unit are its picture's side).
+    fn quad_glb() -> Vec<u8> {
+        let (mut bin, mut normals, mut uvs) = (Vec::new(), Vec::new(), Vec::new());
+        for (x, y) in [(-0.5f32, 0.0f32), (0.5, 0.0), (0.5, 1.0), (-0.5, 1.0)] {
+            bin.extend([x, y, 0.0].iter().flat_map(|f| f.to_le_bytes()));
+            normals.extend([0.0f32, 0.0, 1.0].iter().flat_map(|f| f.to_le_bytes()));
+            uvs.extend([x + 0.5, 1.0 - y].iter().flat_map(|f| f.to_le_bytes()));
+        }
+        let indices: Vec<u8> = [0u16, 1, 2, 0, 2, 3].iter().flat_map(|i| i.to_le_bytes()).collect();
+        let (np, nn, nu, ni) = (bin.len(), normals.len(), uvs.len(), indices.len());
+        bin.extend(normals);
+        bin.extend(uvs);
+        bin.extend(indices);
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let mut json = format!(
+            r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],"meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2}},"indices":3,"material":0}}]}}],"materials":[{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],"textures":[{{"source":0}}],"images":[{{"uri":"none.png"}}],"buffers":[{{"byteLength":{}}}],"bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{np}}},{{"buffer":0,"byteOffset":{np},"byteLength":{nn}}},{{"buffer":0,"byteOffset":{},"byteLength":{nu}}},{{"buffer":0,"byteOffset":{},"byteLength":{ni}}}],"accessors":[{{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[-0.5,0,0],"max":[0.5,1,0]}},{{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"}},{{"bufferView":2,"componentType":5126,"count":4,"type":"VEC2"}},{{"bufferView":3,"componentType":5123,"count":6,"type":"SCALAR"}}]}}"#,
+            bin.len(),
+            np + nn,
+            np + nn + nu
+        )
+        .into_bytes();
+        while json.len() % 4 != 0 {
+            json.push(b' ');
+        }
+        let mut glb = b"glTF".to_vec();
+        glb.extend(2u32.to_le_bytes());
+        glb.extend(((12 + 8 + json.len() + 8 + bin.len()) as u32).to_le_bytes());
+        glb.extend((json.len() as u32).to_le_bytes());
+        glb.extend(b"JSON");
+        glb.extend(json);
+        glb.extend((bin.len() as u32).to_le_bytes());
+        glb.extend(b"BIN\0");
+        glb.extend(bin);
+        glb
+    }
+
+    /// A finer texture detail reaches a texture whose picture was let go of: the model reads it
+    /// again from its file beside the frame (its loader's work), the coarse texture drawn meanwhile;
+    /// then the texture is the whole picture's first level (read back from the card), the coarse one
+    /// is gone, and a coarser detail again makes the whole picture's level once more. Skipped
+    /// without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
+    #[test]
+    fn a_finer_detail_reads_a_picture_let_go_of_again() {
+        use super::super::detail::Plan;
+        use crate::settings::TextureDetail;
+        let done = std::thread::spawn(|| {
+            if let Err(e) = gfx::init_headless(64, 64) {
+                assert!(!std::env::var("RUSTPG_GPU_TESTS").is_ok_and(|v| v == "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+                eprintln!("skipped (no graphics adapter): {e}");
+                return;
+            }
+            let glb = quad_glb();
+            // (A picture of its own, with detail in every level.)
+            let side = 512u32;
+            let mut px = Vec::with_capacity((side * side * 4) as usize);
+            for k in 0..side * side {
+                let h = k.wrapping_mul(2654435761);
+                px.extend_from_slice(&[(h >> 24) as u8, (h >> 16) as u8, 59, 255]);
+            }
+            let mut png = Vec::new();
+            {
+                let mut e = png::Encoder::new(&mut png, side, side);
+                e.set_color(png::ColorType::Rgba);
+                e.set_depth(png::BitDepth::Eight);
+                e.write_header().unwrap().write_image_data(&px).unwrap();
+            }
+            let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let counted = reads.clone();
+            let mut db = Database::default();
+            db.models.push(ModelDef { texture: "t/detail.png".into(), ..ModelDef::new("plain", "models/plain.glb") });
+            db.reindex();
+            let read: Reader = std::sync::Arc::new(move |p: &str| {
+                if p == "t/detail.png" {
+                    counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    return Ok(png.clone());
+                }
+                Ok(glb.clone())
+            });
+            let all = [Need::Model("plain".into())];
+            let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &all);
+            let mut whole = Image { bytes: px.clone(), width: side as u16, height: side as u16 };
+            whole.bleed(4);
+            let levels = Levels::of(&whole, None, 0);
+            let settle = |m: &Models, plan: Plan| {
+                for _ in 0..2000 {
+                    m.follow_plan(plan);
+                    if applied() == plan && !m.remaking() {
+                        return;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                panic!("never took {plan:?}");
+            };
+            // Coarse: the texture leaves out the top levels, its picture goes.
+            let coarse = Plan::of(TextureDetail::Quarter, 1.0);
+            settle(&m, coarse);
+            let l = m.get("plain").unwrap();
+            let skip = l.skip_at(coarse, 1.0);
+            assert!(l.texels > 0.0 && skip >= 1, "the fixture leaves something out: texels {} skip {skip}", l.texels);
+            let t = m.still_texture("plain").expect("its texture");
+            assert_eq!((t.width() as u32, t.get_texture_data().bytes), (side >> skip, levels.colour[skip as usize - 1].bytes.clone()));
+            assert!(m.texture_image("plain").is_none(), "its picture was let go of");
+            let read_before = reads.load(std::sync::atomic::Ordering::Relaxed);
+            // Finer: read again beside the frame, the coarse texture drawn until then.
+            m.follow_plan(Plan::FULL);
+            if m.remaking() {
+                assert_eq!(texture_for(l, &Appearance { model: "plain".into(), ..Default::default() }, None, 1.0), Some(t.clone()), "meanwhile the coarse one");
+            }
+            settle(&m, Plan::FULL);
+            assert_eq!(reads.load(std::sync::atomic::Ordering::Relaxed), read_before + 1, "read again once");
+            let fine = m.still_texture_now("plain").expect("the finer texture");
+            assert_eq!((fine.width() as u32, fine.levels()), (side, levels.colour.len() as u32 + 1));
+            assert!(fine.get_texture_data().bytes == whole.bytes, "the whole picture's first level");
+            assert_eq!(l.textures.borrow().len(), 1, "the coarse texture went");
+            assert!(m.texture_image("plain").is_none(), "and its picture again");
+            // Coarse again: the whole picture's level once more, the fine one gone.
+            settle(&m, coarse);
+            let again = m.still_texture_now("plain").expect("the coarse texture");
+            assert_eq!(again.get_texture_data().bytes, levels.colour[skip as usize - 1].bytes);
+            assert_eq!(l.textures.borrow().len(), 1);
+        });
+        done.join().unwrap();
+    }
+
+    /// A texture made with top levels left out is the whole one's levels below them: its first
+    /// level the picture halved as often (the same box filter as the whole texture's levels), the
+    /// glow alike, as many levels after it as the whole one has there.
+    #[test]
+    fn a_texture_with_less_detail_is_the_whole_ones_levels() {
+        let mut img = Image::gen_image_color(256, 128, Color::new(0.0, 0.0, 0.0, 1.0));
+        for (k, px) in img.bytes.chunks_mut(4).enumerate() {
+            let k = (k as u32).wrapping_mul(2654435761);
+            px.copy_from_slice(&[(k >> 24) as u8, (k >> 16) as u8, (k >> 8) as u8, 255]);
+        }
+        let glow = img.half();
+        let whole = Levels::of(&img, Some(&glow), 0);
+        assert!(whole.first.is_none() && whole.colour.len() == 5);
+        for skip in 1..=3usize {
+            let less = Levels::of(&img, Some(&glow), skip as u32);
+            let (first, g) = less.first.as_ref().expect("its own first level");
+            assert_eq!(first.bytes, whole.colour[skip - 1].bytes, "{skip}: its first level");
+            assert_eq!(g.as_ref().unwrap().bytes, whole.glow[skip - 1].bytes, "{skip}: the glow's");
+            assert!(less.colour.iter().zip(&whole.colour[skip..]).all(|(a, b)| a.bytes == b.bytes) && less.colour.len() == 5 - skip);
+            assert!(less.bytes() < whole.bytes() + img.bytes.len());
+        }
+        // Never all of them: the last level stays.
+        assert_eq!(Levels::of(&img, None, 9).colour.len(), 0);
+    }
+
+    /// A texture in a look's colours with top levels left out is recoloured first and reduced after:
+    /// its levels are those of the whole recoloured picture (not the art's colours reduced and then
+    /// recoloured, which would miss the shades the box filter blends).
+    #[test]
+    fn a_recoloured_texture_with_less_detail_is_the_recoloured_ones_levels() {
+        let hair = [[120u8, 60, 20], [90, 40, 10]];
+        let mut img = Image::gen_image_color(256, 256, Color::new(0.0, 0.0, 0.0, 1.0));
+        for (k, px) in img.bytes.chunks_mut(4).enumerate() {
+            let c = if (k / 7) % 3 == 0 { hair[k % 2] } else { [(k % 251) as u8, (k / 256 % 253) as u8, 77] };
+            px.copy_from_slice(&[c[0], c[1], c[2], 255]);
+        }
+        let red = [200u8, 10, 10];
+        let mut recoloured = img.clone();
+        crate::render::recolor::recolor(&mut recoloured.bytes, &[(&hair[..], red)]);
+        assert!(recoloured.bytes != img.bytes);
+        recoloured.bleed(4);
+        let whole = Levels::of(&recoloured, None, 0);
+        for skip in 1..=2u32 {
+            let job = TextureJob { target: TextureTarget::Model("m".into(), 0), image: Some(img.clone()), glow: None, features: vec![(hair.to_vec(), red)], tints: Vec::new(), skip, recipe: None };
+            let made = job.make();
+            let levels = made.levels.expect("its levels");
+            let (first, _) = levels.first.as_ref().expect("its own first level");
+            assert_eq!(first.bytes, whole.colour[skip as usize - 1].bytes, "{skip}: the recoloured picture halved");
+            assert!(levels.colour.iter().zip(&whole.colour[skip as usize..]).all(|(a, b)| a.bytes == b.bytes));
+        }
+    }
+
+    /// A model's texels per model unit, from its mesh: a square of 2 x 2 units mapped over a whole
+    /// 64 px texture shows 32 texels a unit; triangles mapped to a point (a palette's colour) are
+    /// left out; a quarter of the surface magnified (the lower tenth by area) decides.
+    #[test]
+    fn a_models_texel_density_is_measured_from_its_mesh() {
+        let v = |x: f32, y: f32, u: f32, w: f32| crate::model::SkinVertex { pos: Vec3::new(x, y, 0.0), normal: Vec3::Z, uv: vec2(u, w), joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: [255; 4] };
+        let square = vec![v(0.0, 0.0, 0.0, 0.0), v(2.0, 0.0, 1.0, 0.0), v(2.0, 2.0, 1.0, 1.0), v(0.0, 2.0, 0.0, 1.0)];
+        let m = Model::still(square.clone(), vec![0, 1, 2, 0, 2, 3], None);
+        assert!((texel_density(&m, 64.0, 64.0) - 32.0).abs() < 1e-3);
+        // A palette strip's point: nothing to measure.
+        let point = vec![v(0.0, 0.0, 0.5, 0.5), v(2.0, 0.0, 0.5, 0.5), v(2.0, 2.0, 0.5, 0.5)];
+        assert_eq!(texel_density(&Model::still(point, vec![0, 1, 2], None), 64.0, 64.0), 0.0);
+        // Beside it a square as large showing only a quarter of the texture across (8 texels a unit).
+        let mut both = square;
+        both.extend([v(4.0, 0.0, 0.0, 0.0), v(6.0, 0.0, 0.25, 0.0), v(6.0, 2.0, 0.25, 0.25), v(4.0, 2.0, 0.0, 0.25)]);
+        let m = Model::still(both, vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], None);
+        assert!((texel_density(&m, 64.0, 64.0) - 8.0).abs() < 1e-3);
     }
 }

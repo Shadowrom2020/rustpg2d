@@ -178,6 +178,12 @@ pub enum LightMode {
     Outdoor,
     /// Always `darkness` (1 = pitch black: only light sources show anything).
     Dark,
+    /// Inside a building: no sun and no sun shadows; the rooms are lit by their lamps, candles
+    /// and fires and by the daylight that falls in through their windows (windows are props with
+    /// *Lets in light*): bright by day, warm at dusk, at night only the lamps. Corners no light
+    /// reaches stay dim, never pitch black. The near walls of every closed room are drawn low,
+    /// so nobody inside is hidden. `darkness` is not used.
+    Indoors,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -330,6 +336,23 @@ impl Map {
             weather: Weather::default(),
             parallax: Vec::new(),
         }
+    }
+
+    /// About what the map holds in memory (bytes; `RUSTPG_PERF`'s memory lines): its ground, its
+    /// decorations, the collision layer, the placed entities, zones and triggers. Each list counts
+    /// its length times its element's size; what an entity, zone or trigger holds behind its own
+    /// lists and strings is not counted.
+    pub fn held_bytes(&self) -> usize {
+        use std::mem::size_of;
+        let names = |v: &[String]| v.iter().map(|s| size_of::<String>() + s.len()).sum::<usize>();
+        self.ground.bytes()
+            + self.decor.len() * size_of::<crate::decor::Decor>()
+            + self.collision.len()
+            + self.entities.len() * size_of::<EntityInstance>()
+            + self.zones.len() * size_of::<Zone>()
+            + self.triggers.len() * size_of::<Trigger>()
+            + names(&self.materials)
+            + names(&self.decor_defs)
     }
 
     pub fn in_bounds(&self, x: i32, y: i32) -> bool {
@@ -485,6 +508,20 @@ mod tests {
         assert_eq!(m.ground.get(5 * 4, 5 * 4), 2);
         assert_eq!(m.collision_at(5, 5), CollisionOverride::Solid);
         assert_eq!(m.ground.get(69 * 4, 19 * 4), 0);
+    }
+
+    #[test]
+    fn held_bytes_counts_the_ground_collision_and_decorations() {
+        let mut m = Map::new("m", 64, 32);
+        let empty = m.held_bytes();
+        // (Every tile's collision byte; two chunks of ground, each one value for all its cells.)
+        assert!((64 * 32..64 * 32 + 4096).contains(&empty), "{empty}");
+        m.decor.extend((0..1000).map(|i| crate::decor::Decor { def: 0, x: i, y: 0, flip: false, state: 0, layer: Default::default() }));
+        assert_eq!(m.held_bytes() - empty, 1000 * std::mem::size_of::<crate::decor::Decor>());
+        // A painted cell makes its chunk's cells a list of their own.
+        let before = m.held_bytes();
+        m.ground.set(0, 0, 1);
+        assert!(m.held_bytes() >= before + (crate::ground::CHUNK_CELLS * crate::ground::CHUNK_CELLS) as usize, "{}", m.held_bytes() - before);
     }
 
     #[test]

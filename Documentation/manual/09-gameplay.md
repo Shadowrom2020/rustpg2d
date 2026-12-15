@@ -23,7 +23,7 @@ it is cut down. In a fight the one whose turn it is is kept in view the same way
 from their measurements (props with a [*Building*](05-database.md#props)): walls, a roof, doors,
 windows and chimneys turned with the view like everything else. Rooms have thin walls along their
 back (north and west) sides and are open to the front, as in the classic isometric games.
-Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (trees, rocks, lamps): their picture laid along the sun. Props, trees and
+Buildings and other 3D props cast a shadow on the ground, down and to the right, with a soft darker patch right under them, and so do props drawn as pictures (the birches, willows and some other trees, some plants): their picture laid along the sun. Props, trees and
 buildings that stand in front of the hero, a companion or a foe near the hero turn see-through
 while they cover them, and solid again afterwards, so nobody disappears behind a house or a tree.
 What counts is where a prop really is on the screen: a 3D prop's whole model, also where it
@@ -31,7 +31,7 @@ reaches beyond its hitbox (a market stall's awning over whoever stands behind it
 
 ## Health and combat
 
-![A turn-based fight in Whisperwood: the turn order, the reachable tiles and the action bar](../images/game-combat.webp)
+![A turn-based fight on an open meadow of the Wilds: the turn order, the reachable tiles, the cursor on a wolf with the chance to hit and the action bar](../images/game-combat.webp)
 
 The **status frame** at the top left shows a small portrait of the hero as dressed, the name, the
 **HP bar** with the hit points (`34 / 44`), a caster's spell slots (a pip per slot by level), the experience bar and the ammunition of an
@@ -108,6 +108,13 @@ round ([Time of day](#time-of-day)).
   the weapon's **dice** (*Damage dice* on the item form) + the modifier, of its damage type through
   the target's resistances. Characters attack with their stat block's attacks; without them with
   their weapon or *Damage* (1 = 1d4 … 5 = 1d12, +2 to hit).
+- **Shots in flight:** an arrow, a bolt, a thrown weapon or a spell's bolt (its *projectile*) flies
+  in a straight line from the hand that shoots, throws or casts to the target's **chest**, at any
+  height: from a pier down to the quay, up to a troll's chest or down to a halfling's. A miss flies
+  past the target by its shoulder and on for two tiles. A creature without hands (a rat, a spider)
+  shoots or breathes from the front of its body at its chest's height, and one without a spine in its
+  model is aimed at the middle of its body. A spell cast at a spot or an area flies to the ground there
+  (onto a deck's top). Only the look: the roll decides as before, at the same moment.
 - **Monster attacks in full:** a stat block's attack can do more damage of other types (a red
   dragon's bite: piercing plus 2d6 fire, each part through the target's resistances) and something
   on a hit: a saving throw against a condition (a wolf's bite: DC 11 STR or prone; a ghoul's claws:
@@ -178,7 +185,7 @@ round ([Time of day](#time-of-day)).
   it can see it (the move overlay leaves those tiles out), and its disadvantage counts only then; a
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
   (incapacitated, stunned, paralyzed, unconscious) loses its concentration.
-- **The party:** the player plays the hero's and every companion's turns. The orders menu (G)
+- **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
   hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
   that aren't companions (the guards) always fight on their own.
 - **The AI** goes for the nearest foe it can reach (those with Multiattack for the most hurt),
@@ -368,7 +375,7 @@ is an ordinary SRD character from then on *(since 0.36.2;
   - bard: *Bardic Inspiration* (an ally within 60 ft gets the die for an attack roll or save that
     would fail).
 
-  ![A barbarian's turn: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
+  ![A barbarian's turn with two wolves closing in: the Class entry chosen, Rage (a bonus action, 3 of 3 rages left) and Reckless Attack above the action bar](../images/game-class-actions.webp)
 
 - **Divine Smite** (paladins from level 2): after a melee weapon hit the hero is asked in the
   Reaction window (*Divine Smite*: 2d8 radiant, 1d8 more a slot level above 1st, at most 5d8, 1d8
@@ -751,7 +758,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![The spellbook: a wizard's cantrips and spells, the slots, the DC and spell attack, Mage Armor's text](../images/game-spells.webp)
 
-![A Fireball aimed in a fight: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
+![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
 **The 159 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
@@ -763,7 +770,7 @@ all a hero can pick or prepare in its levels), and Fireball and a few others for
 monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
 **look** of its own (*Look* in the spell's form): an animated impact where it lands (an area's
-the size of the area), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
+the size of the area; after a flying sprite, when it gets there), a flying sprite for the bolts and rays (Fire Bolt, Ray of Frost, Magic
 Missile, Eldritch Blast…) and for some a sound; Fireball keeps its hand-made sprite and explosion.
 Fire Bolt, Ray of Frost, Cure Wounds, Shocking Grasp and Heroism play
 [animations](05-database.md#animations) built on their sheets (with particles, a flash of the
@@ -1051,7 +1058,11 @@ state's).
 
 A prop can be **gathered** (a prop's *Gathering*): with a tool kind (e.g. `pickaxe`, or bare
 hands) the player presses E or swings at it. After its number of hits (a progress bar shows it, chips
-fly) its loot table rolls and it switches to its *used up* state. **Regrows** turns the state back after some in-game hours, also while the
+fly) its loot table rolls and it switches to its *used up* state. The hero turns to the prop and each hit
+plays a stroke with the tool in hand: a pick's kind (`pickaxe`, `pick`, a kind named for mining) the
+figure's `mine` clip, an axe's kind (`axe`, `hatchet`, a kind named for chopping or felling) its `chop` clip;
+a model without that clip, another kind or bare hands play nothing of their own (a swing at it shows the
+weapon's swing). **Regrows** turns the state back after some in-game hours, also while the
 player is elsewhere, so a mined-out vein refills and a picked bush grows back.
 
 The example's old mine has copper, iron, silver, gem and coal veins that refill after three days, a
@@ -1063,7 +1074,9 @@ Trees are gathered the same way, with an axe: the starter library's **Woodcutter
 `axe`; the *Battle Axe* is a weapon and doesn't chop) fells the **Big Oak** and **Big Pine** in five
 strokes (2 to 4 **Logs**, sometimes an apple from the oak) and the smaller **Young Oak** and **Young
 Pine** in three (1 or 2 logs). A felled tree leaves a stump you can walk over, which grows back into
-a tree after four days (three for the young ones). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
+a tree after four days (three for the young ones). The other trees of the starter library are felled the
+same way: each shape variant of an oak or pine (slim, broad, tall, lopsided, crooked, dense, small) like the tree it comes from, and the
+birches, willows, spruces, the autumn oak and the dead trees like the oak or pine they resemble (a dead tree gives one to three logs). At a **Sawhorse** (a crafting station) two logs make three **Planks**, and planks make a
 wooden shield, a fishing rod and, at the anvil with an iron ingot, a new woodcutter's axe. All of it
 is library content: give your own tree props a *Gathering* section with the tool kind `axe` and a
 *stump* state to make them choppable.
@@ -1269,7 +1282,7 @@ itself again (the rest of the damage carried over) and the spell ends.
 
 **Summons** (a spell part *Summon*: a character and how many): the creatures appear at the aimed
 tile, or next to the caster, on its side. The party's are companions the AI plays (the orders
-menu, G, works; their HUD rows show), joining a fight at once with their own initiative; a foe's
+menu, B, works; their HUD rows show), joining a fight at once with their own initiative; a foe's
 fight for it. They stay for the spell's duration or while it is concentrated on, an instantaneous
 spell's until they drop to 0 hit points (they vanish, nothing is left) or the hero leaves the map;
 they aren't saved. A caster who casts the spell again replaces the creatures of the earlier casting
@@ -1331,13 +1344,24 @@ Props marked **Door** (a prop's form) open and close with E. A door with a lock 
 until it is opened with its key (kept, unless the lock uses it up) or picked
 ([Lockpicking](#lockpicking)); a picked door then opens and closes freely, and with the key closing it
 locks it again ("Locked with the Room Key."). Nobody can be shut in: a door doesn't close on the
-player or a character standing in it.
+player or a character standing in it. A house is left by its door (since 0.41): inside a building the way out is a
+door in its wall, and E in front of it (or a right-click on it) goes out, once it is unlocked; walking
+up to it no longer leaves. Outside, walking into a house's doorway still goes in, and one arrives
+inside in front of the door.
 
 Villagers walking their daily routes (and patrols, companions) open closed doors on their way
 and close them again a moment after passing; a locked door only for those who carry its key in
 their inventory (a placed character's items), and it is locked again behind them. The *Set locked*
 action and `set_locked(target, locked)` lock a door (closing it) or unlock it (it stays closed);
 `is_locked(target)` asks. `status` prints `doors=` (name:open|closed[:locked]@x,y).
+
+**Doorways and curtains** (since 0.41): two doors without a leaf to work. A *doorway* is a door prop
+whose first state is its `open` one: an opening in a wall that bounds a room as a door does, with
+nothing to open or close (E passes it by for whatever else is in front). A *curtain* is a door prop
+that blocks nothing when shut (*Solid* off) and has an `open` state: whoever walks into it, the
+player or anyone on a route, pushes it open, and it falls shut once nobody stands in it any more.
+The starter library has both (`doorway`, `curtain`); the example's dock tavern keeps its store room
+behind a curtain at the end of the bar.
 
 The example's tavern: Greta hands over a **Room Key** with a paid room (the first guest room
 upstairs); stepping onto the landing after the night puts it back on its hook and locks the room.
@@ -1477,7 +1501,7 @@ hours (or days) and terrain, and why the way is closed. Pick a place with the **
 close button leaves the screen without travelling, and the hero stands beside the exit zone (not on
 it, so it doesn't open again). The game pauses meanwhile; quick save and quick load work there.
 
-![The travel screen of the Emberbrook region: Saltmere harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
+![The travel screen of the Emberbrook region: the harbour picked, the coast road six hours long, Gull Isle beyond it by sea](../images/game-travel.webp)
 
 **The journey.** The party's mark moves along the route while the clock runs (a few seconds for
 the whole way; **E**, **Esc** or a click skips to the end), then the place's map is entered at its
@@ -1500,8 +1524,15 @@ when the route picked is closed), `journey=` (`{route=R from=A to=B progress=0.4
 `world_place=` (`world/place`, where the party was last on a world map) and `places=` (the known
 places of each world map, `world:a,b;other:c`). In the example a road sign at the village's south-west
 corner, beyond the stables, opens the **Emberbrook region**: the village, the Whisperwood, the old
-mine (known once the party has been there) and the **harbour of Saltmere**, six hours down the
-coast road, reached only by travel.
+mine (known once the party has been there) and the port town of **Brindle Cove**, six hours down the
+coast road, reached only by travel. Brindle Cove (the map *harbour*) is a walled town of 112 x 76
+tiles: the coast road enters by its West Gate (the Hill Gate in the north wall stays barred), the
+ship *Grey Heron* lies along the Long Quay, a canal with five bridges runs from the harbour basin
+into the town, and a market, a temple, a rich quarter, warehouses, fishers' shacks and a
+lighthouse stand inside its walls. Its people keep their days: dock workers carry cargo and drink
+at the **Drowned Anchor** (a rough dock tavern with its taproom as a map of its own) in the
+evening, a sailor scrubs the deck, a fisher sits on the pier, the harbour master reads his ledger
+at the berth, and the watch walks the wall walks (stairs lead up to them from inside the town).
 
 ### Drawing a world map
 
@@ -1633,7 +1664,7 @@ with monsters but no battle map, an event that runs nothing or names a function 
 `road_encounters=` (`rolled`; autoplay `encounters always|never` forces or forbids them,
 [Testing](17-testing.md)).
 
-In the example the coast road to Saltmere has outlaws, wolves and giant rats on it (25 % a day,
+In the example the coast road to Brindle Cove has outlaws, wolves and giant rats on it (25 % a day,
 *Easy* for the party), fought on the battle map **The Wayside**, a stretch of road between a
 meadow and the beach with a way out at each end; halfway down the road a storm comes in from the
 sea (once a game, `scripts/roads.rhai`): the party waits it out (three hours later) or takes the
@@ -1682,6 +1713,18 @@ named (empty: every route from the place its kind can travel). *Hired out* only 
 ("Hire: Horse" instead of "Passage: Ship"): the horse goes back with its owner at the end of the
 journey, and the party is on foot again.
 
+**Sold by a person** (since 0.41). A captain or a ferryman can sell the passage in a dialog instead
+of the travel screen: `passage_fare(world, place)` and `passage_hours(world, place)` read the fare
+and the hours from the world map's own numbers (so the dialog never names a stale price), and
+`travel_by(world, place, vehicle)` (the action *Open world map* with *Travel to* and *By*) starts
+the journey with that vehicle: the fare is paid ("Paid …"), the vehicle's own encounters apply, and
+it fades: the harbour goes black as the ship casts off, the travel screen shows the voyage, and at
+its end the screen goes black before the place's map comes in. Every journey with a vehicle ends
+with that fade. Too little money or no such passage: only the travel screen's message, nothing is
+paid. The example's Brindle Cove sells the passage to Gull Isle so: Captain Isolde Varr on her
+ship's deck, at the Long Quay (`captain_talk` in `scripts/harbour.rhai`), sets the ship's sail
+(`set_state("ship_mast", "set")`) before it casts off and refuses whoever can't pay the fare.
+
 **Choosing the way.** When there is more than walking, the travel screen lists the ways to the
 place picked under it: *On foot*, *Yours: …* (each vehicle waiting here), *Hire: …* and
 *Passage: …*, each with its hours and what it costs; a way that can't be taken says why. **Tab**
@@ -1709,10 +1752,10 @@ doesn't leave it, passage on a vehicle no route from the place takes, a vehicle 
 speed or kind, a shop's ware or a passage naming a vehicle that doesn't exist. A sea route without
 any ship is no problem: the story may bring one.
 
-In the example the village hires out a **horse** (the coast road to Saltmere in four hours instead
+In the example the village hires out a **horse** (the coast road to Brindle Cove in four hours instead
 of six, for 25 cp an hour of the road), Finn the fisher sells a **rowing boat** at his stall (50 gp;
 the **brook** takes it from the village down to the harbour in three hours, and back up), and at
-Saltmere the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
+Brindle Cove the **ship** sails for **Gull Isle**, out at sea and reached by no other way (50 cp an
 hour, the same back from the isle's pier). On the isle Maren, an old herb woman, lives alone beside
 the last captain's chest. The ship has its own table: outlaws boarding as pirates and rats from the
 hold, met on its deck (the battle map *Ship deck*, the world map's terrain "sea"). The vehicles
@@ -1765,10 +1808,12 @@ underlined; a click on a name, Tab or Left / Right switch them:
   from the character's own 3D model the first time its page is shown: its idle pose rendered
   larger than the game draws it, an animal from its side (head to the left, wings and tail in
   view), an upright figure three quarters from the front, with what it holds and wears; then an
-  outline, lines where one part stands in front of another and between its colour areas, and
-  hatching in its shadows, in ink only. It is fitted to the frame by what it draws (shrunk when
-  larger, at most five times the size the game draws it, so a rat stays smaller than a dragon),
-  standing on a dashed ground line. The *Defeated count* condition and
+  outline, lines where one part stands in front of another and between its colour areas (not
+  the stripes and spots of a patterned hide: those are its texture, not its form), the small dark
+  marks of a face (eyes, brows, a mouth, nostrils), and hatching in its shadows, in ink only. It
+  is fitted to the frame by what it draws (shrunk when larger, at most five times the size the
+  game draws it, so a rat stays smaller than a dragon; but even the smallest, a bat or an imp,
+  fills at least about 60 % of the frame), standing on a dashed ground line. The *Defeated count* condition and
   `defeated_count("giant-rat")` make "defeat ten giant rats" quests without a script.
 - **Dialogs**: the last 1000 lines of every conversation, with the options the player picked (in
   red ink), so nothing said is lost.
@@ -1810,6 +1855,19 @@ Achievements belong to the **player, not to a save game**: they are kept next to
 and listed on the **Achievements** page of the title and pause menus ("N of M unlocked", the date of
 each, *Reset achievements*).
 
+## Map changes
+
+Going to another map (a door, a map's edge, a portal, *Teleport*) fades the screen to black and
+in again on the new map; what the new map needs (its ground, its models) is made ready during the
+fade-out, and the screen stays black up to a second longer when that isn't done yet. When it stays
+black longer than half a second, a small **sign** fades in on the black: the name of the map being
+entered (its title, translated) and three dots lit in turn; it fades out with the black. The
+*Look & feel* page's **Sign on a long map change** turns it off or sets after how many seconds of
+black it shows (since 0.41). The HUD (the portrait, the clock and date, the action bar, the
+buttons, the minimap) fades out with the screen and in again with the new map, so the black shows
+nothing but the sign, and the minimap never the map being left (since 0.41; a fade a script makes
+over the screen leaves the HUD as it is).
+
 ## Saving
 
 - **Autosave** after every map change (once the new map's events are done), plus the *Autosave*
@@ -1826,7 +1884,7 @@ each, *Reset achievements*).
 
 P (or *Photo mode* in the pause menu) freezes the world and hides the HUD; the player moves the
 camera, zooms (0.5× to 3×), may hide themselves and show another hour's light, and takes pictures
-of the world alone (PNG, into the Pictures folder; a download in the web game). The controls are in
+of the world alone (PNG, into the Pictures folder). The controls are in
 the [Player's guide](15-players-guide.md#photo-mode). Not during cut-scenes, dialogs, open windows
 or on the title screen.
 

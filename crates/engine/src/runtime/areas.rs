@@ -304,7 +304,9 @@ impl Game {
                 Color::new(1.0, 0.5, 0.3, 0.2)
             };
             for t in self.area_now(k) {
-                draw_rectangle(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts, col);
+                // (On a pier or a bridge: on its top.)
+                let r = self.on_deck(Rect::new(t.0 as f32 * ts, t.1 as f32 * ts, ts, ts));
+                draw_rectangle(r.x, r.y, r.w, r.h, col);
             }
         }
     }

@@ -12,11 +12,14 @@ diagonal it is drawn turned halfway between two of them (*Eight facings* on the 
 page, on by default). It plays its clips by itself:
 **walk**, **idle** (standing), its **attack**, **hurt** (when hit), **die** (defeated: see below), **sit** and **sleep** on
 furniture, the activities (`fish`, `farm`, `craft`, `chop`, `mine`, `sweep`, `read`), **sneak**
-(the player sneaking; without it the walk, slowed) and what it plays for what it holds (since
+(the player sneaking; without it the walk, slowed), **run** (since 0.41: the player at the fast pace,
+Shift held; without it the walk) and what it plays for what it holds (since
 0.38): **carry** and **walk_carry** carrying a prop (the arms around it), **rest_spear** and
 **walk_spear** out of a fight with a spear or polearm in hand (held upright); a model without a
 clip for one of them plays idle, or the plain walk (sitting and lying without a clip show the standing pose,
-cropped or laid down).
+cropped or laid down). A **sleep** clip lies on its back with the head behind the figure (as one
+lies down backwards); the game turns a sleeper away from the bed's head and moves it along the bed
+until the head lies on the pillow, whatever its size (since 0.41).
 
 **Falling and lying (`die`):** a defeated character plays its model's **die** clip once,
 in the way it faced, then its body fades away (it is out of the fight from the moment it is
@@ -34,19 +37,82 @@ picked under *Animations*, *+ Animation* › *Die*). Its frames a second (12 by 
 step the picture: the clip plays at its own length. Dialog portraits show its head close up. A character without a model of its
 own shows as the **mannequin** (a plain wooden figure; the engine has one built in).
 
-The starter library's and the example's **people** are figures built by script (sculpted in
-voxels, then smoothed into soft shapes; since 0.35, and since 0.37 at a finer grain with round
-limbs, hands and faces and their shade baked into the model's vertex colours), the
+The starter library's and the example's **people** are figures built by script (since 0.41 their
+bodies, clothes, armour and cloaks modelled directly as low-poly meshes, about half the triangles
+of the smoothed voxel figures before; their shade baked into the model's vertex colours), the
 **figure kit** ([below](#pieces-hair-outfits-and-shown-equipment)): the playable races, the
-townspeople, guards, bandits, goblins, the troll and skeletons. The kit also builds the 20 item
+townspeople, guards, bandits, goblins, the brute (the ogre zombie's and some fiends' figure) and skeletons (the troll and the ogre are textured models of their own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
-modelled with Meshy from hand-drawn pictures of earlier versions. The kit's voxel figures, their
+modelled with Meshy from hand-drawn pictures of earlier versions. The kit's figures, their
 pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
 replaced in a later release: the look the figures will be replaced by is that of the four **demo
 figures** below, and the Library tab marks every placeholder with the word *Placeholder*. A game
 replaces them with its own today: a figure imported (*New…* › *3D model* › *from a file*, below) or
 made with *Generate art*, set as the character's *Model*; what the art's licence must allow is in
 [The asset library › Placeholders](11-asset-library.md#placeholders).
+
+**Bodies.** Every playable race of the starter library has one body per sex (since 0.41, made from
+base meshes: `hero` and `heroine` for the humans, `elf` / `elf_f`, `halfelf` / `halfelf_f`, `dwarf` /
+`dwarf_f`, `halfling` / `halfling_f`, `gnome` / `gnome_f`, `half_orc` / `half_orc_f`, `tiefling` /
+`tiefling_f`, `dragonborn` / `dragonborn_f`), listed in the race's *Bodies*; the character creator's
+*Body* row offers what the race lists (it stays away while the race lists one).
+
+**Builds** (since 0.41): each of those bodies comes in three builds, *slim* (the body above), *strong*
+(broad shoulders, a deep chest, thick arms and legs) and *heavy* (a round chest and belly, thick limbs),
+as models of their own with the build's name after the body's id (`hero_strong`, `heroine_heavy`,
+`dwarf_f_strong`); the races list all three per sex, so the creator's *Body* row offers them by their
+models' names, which say the build alone, as the row stands under the race already: "Slim", "Strong",
+"Heavy" (German *Schlank*, *Kräftig*, *Füllig*; translated like any name). Dwarves and half-orcs are
+muscular already: their lightest build is their present body, named "Sturdy" (*Stämmig*), and their
+strong and heavy builds are broader still. (Lists of the editor that show models by name, such as a
+character's *Model* or the clip workshop's *From*, therefore show the same few names for many models.) A build is a look only: no ability,
+size or speed follows from it, and heights stay the race's. Every piece worn on a build is fitted to
+it: clothes, robes, cloaks, the plate armour, long hair, long beards and the hood have one per build
+(`hero_strong_plate_armor`), and what sits on the head alone (short hair, short beards, hats, helmets)
+is the body's own piece, which fits its builds too (its *Fits* lists them). The heavy build and,
+a little, the strong one hold the arms out from the body while standing, walking and running (clips of
+their own beside the body's, `Walking_heavy`…), so the forearms pass the belly. The starter library's
+cast has builds too: the guards and the smith strong, the innkeeper, baker and miller heavy. The builds
+of 0.40 and the old kit figures' builds (`hero_slim`, `elf_f_sturdy`, `orc_muscular`…) and the old kit figures' pieces left in 0.41; a project or a save that names one of
+them no longer finds that figure (choose the race's body again). The orcs (`orc`, `orc_f`) are the
+monsters' figures and have no builds. A figure may still be built slighter by its model's bone scales
+(below: the elder, the priest, the wizard). The people of the example and the
+starter library dress the bodies as who they are, by their look's colours and pieces: the elder in purple with white
+hair, the priest in white, the fisher with a long white beard, the harbour watch in red, each outlaw different; a
+placed character may have a look of its own, as the example's families and children do.
+
+**Builds by bone scaling** (since 0.41): a model's **Build: bone scales** (*Build and hands* in its
+form) lists bones of its skeleton by name, each with a **width** and a **depth** factor: the flesh
+round that bone is made that much wider (sideways at rest; for a bone that runs sideways, an arm,
+up and down) and deeper (front to back), about the joint; the joints stay where they are, so every
+clip fits unchanged, and the pieces worn on it (outfits, cloaks) widen with it. A build is then a
+model of its own on the same file (slim: the spine and limbs at 0.9; sturdy: the lower spine
+deeper): the starter library's elder, priest and wizard are slighter this way (the strong and heavy
+builds above are reshaped bodies of their own, not bone scales). **Where the hands hold** (the same section, since
+0.41): two parts of the standing height, how far past the wrist along the forearm and how far toward
+the palm (the side of the hand that faces the body at rest) the grip lies: a model whose hands are
+closed fists has its handles pass through the fist. Without it: 0.041 along the forearm, on its line.
+**Size of held things** (the same section, since 0.41): how big what its hands hold is drawn against
+the item's own length (items are sized for a grown human): the starter library's halflings and gnomes
+hold theirs at 0.72, the dwarves at 0.85, everyone else at 1. A weapon at the hip and a backpack
+follow it too.
+
+**Cloth that swings** (since 0.41): a piece's model may have bones named `Sway…` (in its file:
+chains of bones hanging from a bone of the body, e.g. `SwayCloak00_0` … `SwayCloak00_3` from the
+spine). The clips don't pose them: in the game each figure's chains swing on their own, frame by
+frame, as it walks, runs, stops, turns, strikes and sits: they trail behind a walker, swing forward
+when it stops and come round late when it turns, fall with gravity and are kept out of the body by
+**colliders**, rounded rods along named bones (thighs, shins, arms, the torso) and the ground, so a
+sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swings** (*Pieces* in
+its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
+**damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
+a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
+side keep their distance) and **chains close round** (a skirt's ring), with its **colliders**
+(a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
+starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
+robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose
+(thumbnails, the editor's previews, contact sheets) show the cloth settled as it hangs at rest; a
+chair's back is no collider (a cloak on a seated figure passes through it); nothing of it is saved.
 
 ### Demo figures
 
@@ -104,6 +170,26 @@ imported in the model workshop.
   what the creator's first choice shows: for art whose own colours don't suit it. In the example the
   playable models and the villagers have skin, hair and clothing; two placed villagers wear their
   own colours.
+- **A feature with a mask** (since 0.41) is for painted textures, whose skin is no handful of exact
+  colours: its **Mask picture** is a PNG of the project laid out like the model's texture (the same
+  size, or at least the same shape), white where the texel belongs to the feature, black where not,
+  grey for part of it. A chosen colour then tints the masked texels instead of replacing shades:
+  each becomes as much lighter or darker than the chosen colour as it was than the masked part's
+  average, so the painted light, shade and detail stay (skin tones on a painted body: lips and nails
+  left out of the mask keep their paint). Such a feature needs no shades. Pieces worn on the body
+  with a masked feature of the same name (a bare arm in a sleeveless outfit) take the body's colour
+  the same way. The model check says what the mask covers, and a mask it can't read or that doesn't
+  fit the texture.
+- **A shared texture** (since 0.41, the model form's *Shared texture*) is a picture of the project (PNG or
+  JPEG, kept under `models/textures/`) drawn on the model in place of the texture inside its file, so
+  models painted alike carry one picture instead of a copy each. You don't set it by hand: the command
+  **Store model files tightly** (command palette; agents: `compact_models`) finds the textures several
+  model files carry byte for byte, moves each into one such picture and points their models at it, and
+  stores the files' animations more tightly (keys that the keys round them give again are left out,
+  turns kept as 16-bit numbers). Nothing looks different; the starter library's and the example's
+  figures are stored this way (every outfit of a body in its three builds shares the body's painted
+  texture), which took about 150 MB off each. The shared picture travels with the model (*Send to
+  library*, packs, exports). The command rewrites the files at once: undo doesn't bring them back.
 - **Animals and creatures** without a skeleton of their own (Meshy rigs only people; a 3D creature
   from *Generate art* is unrigged) get a **rig template** in the model workshop: *Skeleton* picks a
   rigged model whose skeleton is stretched over this one and whose walk, idle, attack and hurt it
@@ -162,38 +248,113 @@ green skin on the hands of its clothes).
 The 3D models' own tab (*Show all* in the Project browser) sorts them into playable figures, figures,
 pieces and rig templates.
 
-**The figure kit.** The starter library's people are built this way, sculpted in voxels and
-smoothed (since 0.37 at two voxels to each of the first kit's, so faces, hands, hems and buckles
-have room; the shade of their folds and hollows is baked into the models' vertex colours, under the
-flat colours that colour features change):
+**The figure kit.** The starter library's people are built this way. Since 0.41 the bodies and
+what is worn on them are **low-poly meshes** modelled directly (shoulders with a rounded cap and an
+armpit, arms that taper and swell by build, hands with a thumb and four fingers that close round
+what they hold), and the gear, hair and headwear of the kit's own heads are rounded meshes made from
+their voxels; before 0.41 everything was sculpted in voxels and smoothed, as the kit's own heads
+and the creatures still are. The shade of their folds and hollows is baked into the models' vertex
+colours, under the flat colours that colour features change:
 
-- **Heads** of the races (human, elf, dwarf, halfling, half-orc, tiefling, dragonborn, goblin,
-  troll, skeleton; men and women where it matters): 19 files.
+- **The human man and woman** (since 0.41) are no longer the kit's: they are base meshes made for
+  the starter library (a painted texture, a rig with its weights and twenty clips of their own:
+  idle, walking, running, sneaking, a hit, dying, the sword's slash, the hammer's swing, a thrust,
+  a bow shot, a punch, casting, a stance with a weapon drawn, two parries, sitting upright, sitting
+  with a drink, lying down, fishing and a jump). The kit dresses them: every outfit, a cloak, the
+  hair styles, beards and headwear are made for those bodies and heads; their skin takes every skin
+  tone of the creator through a **masked** *Skin* feature (the painted skin keeps its shading; the
+  painted underwear shows only where nothing is worn, as with a loincloth); a figure of the cast built
+  broader or slighter has **bone scales** of the same body, so everything worn follows; the hands
+  close round what they hold (the definition's **Grip point**). Felling a tree plays a two-handed
+  chop made for each body (both hands on the haft, the axe lifted over the right shoulder and brought down into the trunk in
+  front), and mining the hammer's swing aimed at a rock face in front (the body upright, the blow at
+  the waist's height, not into the ground), each with its stroke mark. Since then the **dwarves,
+  elves, half-elves, halflings and gnomes** are made the same way from their own base meshes; heights
+  agree between them (a half-elf stands as tall as a human). The cloak, the robe and the dress swing
+  on every race (*Cloth that swings*): the cloak's sides fall behind the arms, so a hanging or
+  swinging arm passes in front of its edge, and on the short races it ends above the ankles. Long
+  hair and the ponytail lie over the back of every outfit, the plate's backplate included. Hair and
+  beards have body: thick locks over the head, long hair a mass of locks falling from the back of the
+  head, a long beard a body of hair over the chest (a dwarf's down to the belt). The hood covers
+  pointed ears; the helmet covers them where it can stay its size, else they come through holes. Every body lies in a bed with its own **sleep** clip, its head on the
+  pillow, in its clothes only: armour, helmet, hood, cloak and weapons come off in bed (worn items
+  of the clothing slot stay on; without one, the look's or the body's own clothes show; there is no
+  nightshirt piece), while someone seated keeps everything on. The children of the cast stand on the halfling bodies. The **half-orcs, tieflings and
+  dragonborn** too have base meshes of their own: a tiefling's horns come through its hair, hood and
+  helmet; a half-orc's tusks stay clear of its beard and its helmet leaves the face open; a dragonborn
+  has no hair or beard, an open helm above the eyes and a hood open over the snout. Half-orcs
+  choose among greens for their skin, tieflings among reds; a dragonborn's ancestry colours it. A
+  beard grows on the face only and stops at the jaw's angle, so the side of the neck stays bare.
+- **Heads** of the races: since 0.40 the playable races' (elf, half-elf, dwarf, halfling,
+  gnome, half-orc, tiefling, dragonborn, each a man and a woman; the humans' above) are made from sculpted reference
+  heads with real faces, jaws and necks; a tiefling's horns are dark brown, darker at the tips, and
+  keep that colour whatever skin the character has. The goblins', the troll's, the skeletons' and
+  the other monsters' heads are the kit's own heads, still sculpted in voxels and smoothed (their
+  faces are painted in that step). Every playable head has its own hair
+  styles, beards (the men) and headwear built round it (a dragonborn wears headwear only). The
+  playable races are all on base meshes now (above); these heads remain for the orcs and the
+  monsters of the kit.
+- **Tails:** tieflings have a long, thin tail with a spade at its tip, dragonborn a thick one tapering
+  to a point, in the skin's or the scales' colour. A tail swings a little as the hips turn; robes,
+  dresses and cloaks hide it, and it comes through shorter clothes and the plate. The people of the
+  cast on these bodies have it too (not the satyr).
 - **Outfits:** clothes, leather armour, chain mail, plate armour, robe, apron, smith's apron,
-  dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them.
+  dress, tabard, doublet, rags, loincloth and a skeleton's bones, for each build that wears them;
+  since 0.41 for each head of the kit too (`kit_clothes_orc_f_medium`: the collar round that head's
+  neck), and each base-mesh body and each of its builds has its own (`tiefling_f_clothes`,
+  `tiefling_f_heavy_clothes`).
+  The plate armour of the base-mesh bodies is a Meshy-made suit of plate (cuirass, pauldrons,
+  tassets, greaves and sabatons in one piece, with plate gauntlets round the fists) fitted to each of
+  the 18 bodies and their 36 strong and heavy builds by the kit's `meshyarmour.py` (on a build the cuirass,
+  pauldrons, arm and leg plates are widened to its chest, belly and limbs before they are fitted); it is steel as painted, one steel throughout, and takes
+  no clothing colour. A woman's breastplate is one plate with a ridge and a waist; halflings and
+  gnomes wear it thinner.
 - **Head pieces:** five hair styles, two beards, a helmet, a hood, a straw hat, a baker's hat and
-  a wizard's hat.
-- **Cloaks.**
-- **Items** (since 0.36.1): every item of the starter library has a voxel model, built by
+  a wizard's hat, for each playable head and for the two sizes of the kit's own heads; the men of
+  the playable races have a sixth style, *Shoulder length* (`hair_shoulder_length`). On the
+  playable heads the short and long hair, the women's ponytail (a braid), the shoulder-length hair,
+  both beards (a dwarf's long beard braided, with rings), the bun, the mohawk (a narrow crest from
+  the hairline to the nape), a man's ponytail, the hood (except the dragonborn's) and the helmet
+  (open-faced) are Meshy-made
+  pieces fitted to each head by the kit's `meshyhair.py`: the moustache sits under the nose of
+  that head, horns come through the hair and the helmet, the tusks stay clear of the beards. The
+  helmet is steel: it is placed and sized as a whole on each head, never bent, so it keeps its
+  shape (rounded skull, riveted brow band, cheek plates, nasal bar) and its steel matches the plate's;
+  horns and pointed ears come through clean, rimmed holes, and a dragonborn's is an open helm made
+  from it with a neck guard.
+  The hood is wool with a short shoulder cape and a gold clasp, its face opening wide enough to show
+  the face from the front: worn with a cloak, the cape goes under the cloak and the hood comes out of
+  the cloak's collar; alone, it lies on the shoulders. It hides the hair, beards come out below it, a
+  tiefling's horns come through it, pointed ears are under it, and it takes the clothing colour. The
+  hats are the kit's own.
+- **Cloaks:** cloth lying on both shoulders, closed at the throat by a gold brooch and open below
+  it, falling loosely and straight to just above the ground (the playable races' bodies; on the
+  short races above the ankles); the hood's cape goes under its collar.
+- **Items** (since 0.36.1): every item of the starter library has a model (since 0.41 a rounded
+  light mesh made from its voxels: round grips and shafts, bevelled blades, heads and guards, rings
+  as rings; the same size and grip as before), built by
   family (potions and vials, scrolls and books, food, coins, gems and
   jewellery, keys, wands and staffs, bags, rope, lights, adventuring gear, armour and clothes
   folded, ammunition, instruments, tool kits, herbs and materials, weapons, magic oddments, mounts and ships): about
-  660 small files in 7 MB, drawn on the ground and in the hands
+  660 small files in 22 MB, drawn on the ground and in the hands
   ([Database › Items](05-database.md#items)).
 
-The 53 figures of the cast are definitions over these: a baker is the human head with an apron,
-a baker's hat, a short beard and pale clothing. Together 161 files in 58 MB that share one file of
+The 108 figures of the cast are definitions over these: a baker is the human head with an apron,
+a baker's hat, a short beard and pale clothing. Together (since 0.41 without the old figures of the playable races, their builds and pieces) 1,191 files in 308 MB in the example
+(the starter library 1,704 in 335 MB, with every creature and item model) that share one file of
 animations (with a fall for `die`: backwards, or onto the face for the figures with a tail; a
 prop carried in both arms; a spear or polearm held upright at the hip out of a fight). Their sources are scripts in the R(ust)PG repository (`scripts/art/kit`, with a
 style guide), not generated art: a new outfit, hat or townsperson is a change there and a rebuild.
 
 **Creatures.** The library's animals and monsters come from the same kit:
 
-- **Sculpted creatures** (58 files, 19 MB; each falls in its rig template's *Die* when
+- **Creatures** (58 files, 9 MB; each falls in its rig template's *Die* when
   defeated): farm animals, wolves, bears, big cats, horses, deer,
   elephants, crocodiles, dragons, griffons, spiders, scorpions, snakes, worms, sharks, bats, birds,
   slimes, ghosts, elementals, walking trees, mimics and more. They are unrigged models animated by
-  the rig templates (see *How characters look* above).
+  the rig templates (see *How characters look* above). Since 0.41 most are light meshes modelled
+  directly (1,000 to 10,600 triangles); the centaur, the drider, the earth elemental, the worm, the tiger,
+  the snake and the cobra are still sculpted voxels.
 - **Creature models** (187) name one of these files, a height and the colour of its one colour
   feature (*fur*, *skin*, *feathers*, *body*): a polar bear is the bear in white, the ten kinds of
   dragon are one file in ten colours.
@@ -259,8 +420,11 @@ strapped to the forearm); an item without a 3D model isn't shown in the hand. Wo
 **Carrying props**: the *Carry prop* action and the scripts `carry(target, prop)` /
 `stop_carrying(target)` / `player_carrying()` let the player or a character carry a prop (a crate, a
 basket) in both hands. While carrying, the weapon and left-hand item aren't shown and the player
-can't attack (*Put down what you carry first.*). What the player carries is saved. The carried prop
-itself isn't drawn (since 0.36: it was a picture in the hands).
+can't attack (*Put down what you carry first.*). What the player and the characters carry is saved
+(a loaded game shows a porter with their crate without the event that gave it running again). A
+placed character can start out carrying: its *Carrying* field (Inspector, *Daily life*) names the
+prop, which it then holds from the first time the map is entered, like the example's dock workers
+Wat and Brannoc with their crates on the harbour.
 
 ## The character workshop
 
@@ -506,14 +670,35 @@ bench in the afternoon and sleeps in the elder's guest bed at night.
 ![The fisher at the pond, with his rod, line and bobber](../images/game-fishing.webp)
 
 Characters can be seen **doing** something: *fishing, hoeing, hammering, chopping wood, mining,
-sweeping* or *reading*, at a schedule stop or all day where they're placed (the Inspector's *Daily life* › *Activity*),
-with an optional tool in the hand. They stay at their spot, work in place with small effects (the
-fishing line and bobber, soil specks, sparks on the anvil, wood chips, an open book whose pages
-turn), and turn to the player for a few seconds when talked to. Activities are only for the look:
-nothing is produced. Each worker keeps its own beat (neighbours don't strike together), and a 3D
-model plays its activity's clip on that beat: a clip as long as the activity's stroke (hoeing 1.5
-seconds, hammering 1.1, chopping 1.5, mining 1.5, sweeping 0.9) starts each time the stroke's
-particles are thrown, so make the clip's first frame the blow.
+sweeping* or *reading*, or simply *working* (below), at a schedule stop or all day where they're
+placed (the Inspector's *Daily life* › *Activity*), with an optional tool in the hand. They stay at
+their spot, work in place with small effects (the fishing line and bobber, soil specks, sparks on the
+anvil, wood chips, dust, an open book whose pages turn), and turn to the player for a few seconds when
+talked to. Activities are only for the look: nothing is produced. Each worker keeps its own beat
+(neighbours don't strike together), and a 3D model plays its activity's clip on that beat: one stroke
+of the clip is one stroke of the work (without a clip, hoeing takes 1.5 seconds, hammering 1.1,
+chopping 1.5, mining 1.5, sweeping 0.9).
+
+**When and where the effect comes** (since 0.41): the sparks, chips, specks and dust fly from the tool's
+far end (the hammer's head, the hoe's blade, the broom's head), or from the hand when there is no tool,
+at the moment the stroke lands. The moment is the clip's **stroke mark**: the model's clip row for the
+animation has *Hit* (the share of the clip, 0 to 1, where the stroke lands; the same field marks an
+attack's hit). Without it the stroke lands at the clip's start, so make the first frame the blow or set
+the mark. The kit's `craft` and `farm` clips carry their marks.
+
+An activity has two more fields:
+
+- **Animation**: the clip it plays instead of its kind's (an animation of the model, e.g. `knead`);
+  a model without it plays the kind's.
+- **At**: the name of a prop on the same map that the character works at. If the prop's definition has a
+  **work spot** (*Behaviour* section: a place beside the prop and the direction to face there, like a chair's
+  spot to sit), the character steps onto that spot and faces that way while it works, wherever its stop
+  is; it steps back when the stop ends. Without a work spot, the stop's own tile and facing count.
+
+The kind **Working** plays its animation (its own, or none) and throws no effect: kneading dough,
+grinding at a millstone. In the example, Bram kneads at his `dough_table` at dawn and Jorun at the
+`millstone` at noon, both with the kit's `knead` clip, and Brom hammers `at` the `anvil`. The starter
+library's anvil, dough table and millstone have work spots.
 
 A reader whose activity has a **book with a 3D model as its tool** holds that book in the hands
 instead of the drawn one: the starter library's **Open book** (an open book of the figure kit,
@@ -529,6 +714,22 @@ hands, slanted down to the ground in front and a little to the right, the body l
 and carries its head across the ground from the right to the middle and back a little above the
 ground, a stroke every 0.9 seconds: the dust comes off where the stroke ends. The example's miller sweeps by the mill
 and Ida in front of her house in the morning.
+
+A smith with the starter library's **Smith's Hammer** (a hand hammer, 12 world pixels long) hammers
+with the kit's `craft` clip (one for each build): facing its way, it brings the hammer down in front
+of it with one hand onto an anvil's face (22 world pixels high, about 22 in front of its feet), the
+other hand holding the work, and lifts it beside the head again, a blow every 1.1 seconds, the hammer
+on the anvil as the sparks fly. Stand the smith on the tile in front of the anvil, facing it, with the
+anvil at that tile's edge: the example's Brom works so in the smithy. A farmer with the **Hoe** hoes
+with the `farm` clip: the blade comes down into the ground in front, where the soil flies, the body
+bending into it, a stroke every 1.5 seconds (the example's Hal, Beth and Wren).
+
+The kit's figures **sit upright** (`sit`, since 0.41): the back straight against the chair's back, the
+hands on the thighs. Every build sits at the same seat height, so a child's or a halfling's feet hang
+above the floor and it shows above the table instead of sinking behind the chair. A seat's spot (*Behaviour*
+› offset) puts the hips over the middle of its seat: the starter library's chairs (24 world pixels high
+since 0.41, their seats at the kit's seat height) and benches have theirs there, so a sitter facing the
+viewer sits on the seat, not in front of it or half behind its edge.
 
 ## Merchants
 
@@ -566,7 +767,7 @@ the player:
 - They fight beside the player in [turn-based fights](09-gameplay.md#health-and-combat): the player
   plays their turns, or the AI when it was told so; they regain HP slowly when nothing hunts them.
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
-- **Orders** (G): *I command* (the default: the player plays its turns in fights), *AI
+- **Orders** (B): *I command* (the default: the player plays its turns in fights), *AI
   fights* (the AI plays them), *Stay here* (wait on the spot, back at the post after a fight),
   *Follow me* and *Gear…*. The *Companion order* action and `order(name, …)` also know *passive*
   (an AI-played companion only dodges in fights).
@@ -671,6 +872,16 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
    feature's colours) and a race's choice that colours the model (the dragonborn's ancestry). An
    animated preview walks through all four directions; under it the race's ability increases, size,
    speed, darkvision and traits.
+
+   The **Body** row (the builds of the race's body of that sex, [named by the build](#how-characters-look):
+   *Slim*, *Strong*, *Heavy*; *Sturdy*, *Strong*, *Heavy* for dwarves and half-orcs) shows only
+   when the race offers more than one. The preview and the hero in the game wear the chosen
+   build, a look only: no ability, size or speed follows from it.
+
+![The creator's first step with the Body row: a human with the Strong build chosen](../images/game-creator-who.webp)
+
+![The same row for a hill dwarf: its lightest build is called Sturdy](../images/game-creator-who-dwarf.webp)
+
 2. **Class** (with classes in the project, *Characters › Classes*): the class (the example's default
    is the fighter), a row per **skill** it lets the hero choose (a fighter two of eight, a rogue
    four) and level 1's other **choices**: a fighter's fighting style, a cleric's domain, a
@@ -709,7 +920,7 @@ is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last
 6. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
-   and gear) and the class has **starting gold** (the class's *Starting gold*, e.g.
+   and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
    `5d4x10`; the hero gets the average, 125 gp for a fighter). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
    that equipment's price, whichever is more, so the kit always fits: a player who is happy with
@@ -745,8 +956,8 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
 - **models** for men and women. The creator offers the race's models of the chosen sex with their
   colour features; without any, the project's playable models. Dragonborn men and women have
   models of their own (hers walks with a walk of its own), coloured by their **Draconic Ancestry** (the SRD's ten dragons: black, blue, brass, bronze,
-  copper, gold, green, red, silver, white): the scales in the dragon's colour, the clothes in a
-  darker tone of it. The SRD races without models of their own borrow the library's: halflings the
+  copper, gold, green, red, silver, white): the scales in the dragon's colour; the clothes keep
+  their own colour, chosen in the creator like anyone's. The SRD races without models of their own borrow the library's: halflings the
   hero / heroine and gnomes the dwarf models at size 0.75, half-orcs the orc models, half-elves the elf models, tieflings the hero / heroine with a red skin (*Colours*);
 - for **a player of this race**: **HP per level** (the hill dwarf's *Dwarven Toughness*: +1) and
   **proficiencies**:
@@ -790,8 +1001,9 @@ Gnome), and goblins, orcs and trolls for the world's characters. A race has:
   **colour the model** (*Colours the model*): each option names colours for the colour features of
   the race's models. The creator then offers it on its first page, with the preview, and the
   features it colours get no row of their own. The dragonborn's *Draconic Ancestry* does this: red
-  scales and deep red clothes for a red dragon, gold for a gold one, and the same pick gives the
-  ancestry's damage resistance.
+  scales for a red dragon, gold for a gold one (the scales only: its options name the *skin*
+  feature, so the clothes keep their own row), and the same pick gives the ancestry's damage
+  resistance.
 
 The goblins, orcs and trolls are made of the same SRD fields: goblins are Small, quick (35 ft)
 and frail (+2 DEX, -2 CON), orcs strong (+2 STR, +2 CON), trolls slow (25 ft) and very tough

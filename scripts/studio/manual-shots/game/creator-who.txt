@@ -1,0 +1,14 @@
+# The creator's first step with the Body row: a human with the Strong build chosen (cropped to the window: 880 x 660 at 200, 30)
+wait 3
+press e
+wait 2
+press down
+press down
+press down
+wait 0.3
+press right
+wait 1.5
+hover 1270 710
+status
+shot $S/out/game-creator-who.png
+quit

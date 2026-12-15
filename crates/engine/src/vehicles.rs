@@ -161,10 +161,32 @@ impl Passage {
         ((self.fare as f32 * r.hours()).ceil() as u32).max(1)
     }
 
+    /// The route from `at` to `to` of `w` it is sold for that vehicle `v`'s kind travels (the
+    /// first), with the hours with `v` and the fare.
+    pub fn way<'a>(&self, w: &'a crate::worldmaps::WorldMapDef, v: &VehicleDef, at: &str, to: &str) -> Option<(&'a crate::worldmaps::Route, f32, u32)> {
+        let r = w.routes.iter().find(|r| r.joins(at, to) && r.allows(&v.kind) && self.sold_for(r))?;
+        Some((r, v.hours(r.hours()), self.fare_for(r)))
+    }
+
     /// Whether it is sold for route `r` (by its id, or every route when none is named).
     pub fn sold_for(&self, r: &crate::worldmaps::Route) -> bool {
         self.routes.is_empty() || self.routes.contains(&r.id)
     }
+}
+
+/// The passage sold at place `at` of world map `w` to `to` (since 0.41: the travel screen's
+/// *Passage* row, `passage_fare` / `passage_hours`, `travel_by`): the first passage there (on
+/// `only`, a vehicle's id, when given) whose vehicle's kind travels a route between the places it
+/// is sold for, with that route, the hours with the vehicle and the fare in copper pieces.
+/// `vehicle` finds a vehicle's definition.
+pub fn passage_between<'a, 'v>(w: &'a crate::worldmaps::WorldMapDef, vehicle: impl Fn(&str) -> Option<&'v VehicleDef>, at: &str, to: &str, only: Option<&str>) -> Option<(&'a Passage, &'a crate::worldmaps::Route, f32, u32)> {
+    if at == to {
+        return None;
+    }
+    w.place(at)?.passage.iter().filter(|p| only.is_none_or(|v| v == p.vehicle)).find_map(|p| {
+        let (r, hours, fare) = p.way(w, vehicle(&p.vehicle)?, at, to)?;
+        Some((p, r, hours, fare))
+    })
 }
 
 /// A vehicle the party owns, and where it lies (`WorldState::vehicles`).

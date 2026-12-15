@@ -110,6 +110,7 @@ const UNCHANGED: &[(&str, &str)] = &[
     ("settings.find", "settings.find music"),
     ("find.usages", "find.usages item {item}"),
     ("check.problems", "check.problems"),
+    ("check.models", "check.models"),
     ("assets.library", "assets.library"),
     ("assets.reload", "assets.reload"),
     ("assets.cleanup", "assets.cleanup"),
@@ -123,6 +124,8 @@ const UNCHANGED: &[(&str, &str)] = &[
 const NOT_RUN: &[(&str, &str)] = &[
     ("file.close_project", "closes the project: what is left to undo goes with it"),
     ("map.new", "writes the new map's file at once, as the New map window does (map.delete_map deletes one)"),
+    ("assets.compact_models", "rewrites every model file of the project at once (undo doesn't bring files back); models.rs tests compact_models_keep_the_looks"),
+    ("map.level", "writes the new level's map file at once, as map.new does (build.rs tests add_level)"),
     ("map.hide", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.show", "the editor's view: kept in editor/meta.ron at once, no step of the history"),
     ("map.lock", "the editor's view: kept in editor/meta.ron at once, no step of the history"),

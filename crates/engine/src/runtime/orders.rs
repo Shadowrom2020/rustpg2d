@@ -1,4 +1,4 @@
-//! The companions' orders menu (G): a bar at the bottom that pauses the game, with the
+//! The companions' orders menu (B): a bar at the bottom that pauses the game, with the
 //! companion to address (or all of them, when there are several) and the orders: who plays its
 //! turns in fights (AI fights / I command), Stay here, Follow me, Gear. A click on an order gives it at once;
 //! keys: Up / Down between the rows, Left / Right in a row, E gives the order, Esc / G close.
@@ -78,7 +78,7 @@ impl Game {
         true
     }
 
-    /// Opens the orders menu (G, the action bar's Party), or says why it can't.
+    /// Opens the orders menu (B, the action bar's Party), or says why it can't.
     pub(super) fn open_order_menu(&mut self) {
         if self.order_targets().is_empty() {
             self.ui.toast(if self.healable_companions().is_empty() { "No companions to give orders to.".into() } else { "Your companions can't hear you now.".into() });

@@ -3,7 +3,6 @@
 #   macos   (a Mac, one job per architecture): editor + game for Apple Silicon and Intel; the
 #           Packages job joins them into universal binaries (llvm-lipo)
 #   linux:   editor + game, plus the packaging tool (xtask with feature dist)
-#   web:     the game for browsers (wasm32)
 #   windows: editor + game cross-compiled with MinGW-w64
 # The editor is the package and binary rustpg-editor (crates/studio; the name is EDITOR in
 # crates/xtask/src/dist.rs, and actions/packages names it too).
@@ -74,29 +73,6 @@ jobs:
             target/release/rustpg-editor
             target/release/rustpg-game
             target/release/xtask
-          retention-days: 7
-
-  web:
-    name: Web build
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: 1.100.1
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: web-build
-      - run: cargo build --release --locked --target wasm32-unknown-unknown -p rustpg-game
-      # wasm-bindgen's second step: the module and its loader, as web exports copy them.
-      - run: cargo run --release --locked -p xtask --features web -- web
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rustpg-web-build
-          path: |
-            target/web/rustpg-game.wasm
-            target/web/rustpg-game.js
           retention-days: 7
 
   windows:

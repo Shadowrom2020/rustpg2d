@@ -82,12 +82,48 @@ pub(super) struct Occupancy {
     /// cut since (see [`Occupancy::listed`]).
     listed: usize,
     last_uid: u32,
+    /// The edges thin walls cut (0.41: [`crate::decor::thin_wall_edges`], one entry a tile): they
+    /// stay through [`Occupancy::clear`] (decorations don't move).
+    edges: Vec<u8>,
 }
 
 impl Occupancy {
     pub fn new(w: u32, h: u32) -> Self {
         let (bw, bh) = (w.div_ceil(BLOCK).max(1), h.div_ceil(BLOCK).max(1));
-        Occupancy { w, h, cells: vec![0; (w as usize) * (h as usize)], base: Vec::new(), who: vec![Vec::new(); (bw * bh) as usize], bw, listed: 0, last_uid: 0 }
+        Occupancy { w, h, cells: vec![0; (w as usize) * (h as usize)], base: Vec::new(), who: vec![Vec::new(); (bw * bh) as usize], bw, listed: 0, last_uid: 0, edges: vec![0; (w as usize) * (h as usize)] }
+    }
+
+    /// About what it holds (bytes; `RUSTPG_PERF`'s memory lines): its grids and the blocks' lists.
+    pub fn bytes(&self) -> usize {
+        self.cells.len() + self.base.len() + self.edges.len() + self.who.iter().map(|b| std::mem::size_of::<Vec<(u32, u32)>>() + b.len() * 8).sum::<usize>()
+    }
+
+    /// Marks the edges thin solid hitbox `r` lies along as cut ([`crate::decor::mark_thin_edges`];
+    /// `closed`: what is across shut anyway, where the tile isn't marked as one a thin wall
+    /// stands in); not in the tiles `skip` names (painted walkable).
+    pub fn cut_edges(&mut self, r: Rect, closed: impl Fn(i32, i32) -> bool, skip: impl Fn(i32, i32) -> bool) {
+        if self.edges.len() == (self.w * self.h) as usize {
+            crate::decor::mark_thin_edges(r, self.w, self.h, &mut self.edges, closed, skip);
+        }
+    }
+
+    /// Whether a step from tile `a` to neighbouring tile `b` (eight ways) crosses an edge a thin
+    /// wall cuts ([`crate::decor::step_cut`]).
+    pub fn step_cut(&self, a: TilePos, b: TilePos) -> bool {
+        crate::decor::step_cut(&self.edges, self.w, a, b)
+    }
+
+    /// Along which sides of tile `t` a thin wall stands in the tile itself: north, south, west,
+    /// east (a piece in the neighbour's strip leaves this tile's floor whole).
+    pub fn own_sides(&self, t: TilePos) -> [bool; 4] {
+        let e = if t.0 < 0 || t.1 < 0 || t.0 as u32 >= self.w || t.1 as u32 >= self.h { 0 } else { self.edges[(t.1 as u32 * self.w + t.0 as u32) as usize] };
+        crate::decor::EDGE_IN.map(|bit| e & bit != 0)
+    }
+
+    /// Whether a thin wall stands in tile (x, y) along one of its sides, with a room across (fights
+    /// count the tile closed: their moves go tile by tile, without edges).
+    pub fn thin(&self, x: i32, y: i32) -> bool {
+        x >= 0 && y >= 0 && (x as u32) < self.w && (y as u32) < self.h && self.edges[(y as u32 * self.w + x as u32) as usize] & crate::decor::EDGE_THIN != 0
     }
 
     /// Back to the static marks (none, or what [`Occupancy::keep_as_base`] kept), and nobody
@@ -159,8 +195,21 @@ impl Occupancy {
     /// Marks a solid decoration's hitbox `r`: what a prop covers (`OCC_PROP`, `OCC_HIGH`
     /// unless `low`; of a `round` building the ellipse inside it), and `OCC_DECOR` round it for
     /// the collision's broad phase.
+    #[cfg(test)]
     pub fn add_decor(&mut self, r: Rect, round: bool, low: bool, ts: f32) {
         self.add_decor_tiles(r, crate::decor::covered_tiles(r, round, ts), low, ts);
+    }
+
+    /// [`Self::add_decor`] marking only `tiles` of those it covers as taken (OCC_PROP: the others
+    /// it lies on the edge of, [`crate::decor::thin_sides`]), and `sight` as stopping shots too
+    /// unless `low` (a thin wall between two rooms: its tile is walked, not seen through).
+    pub fn add_decor_on(&mut self, r: Rect, tiles: impl Iterator<Item = (i32, i32)>, sight: impl Iterator<Item = (i32, i32)>, low: bool, ts: f32) {
+        self.add_decor_tiles(r, tiles, low, ts);
+        if !low {
+            for (x, y) in sight {
+                self.or(x, y, OCC_HIGH);
+            }
+        }
     }
 
     /// [`Self::add_decor`] for a round room: the tiles its ring of wall covers

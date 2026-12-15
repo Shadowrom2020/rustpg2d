@@ -14,6 +14,38 @@ use crate::entity::EntityKind;
 /// Hits are forgotten after this many seconds without one.
 const FORGET: f32 = 4.0;
 
+/// The clip a gathering hit with a tool of `kind` plays: `mine` for a pick (`pickaxe`, `pick`,
+/// a kind named for mining), `chop` for an axe (`axe`, `hatchet`, a kind named for chopping or
+/// felling); None for any other kind (a sickle, a shovel) and gathering by hand. Decided by the
+/// tool kind's name, so any item of such a kind plays it.
+pub(super) fn stroke_clip(kind: &str) -> Option<&'static str> {
+    let k = kind.to_ascii_lowercase();
+    if k.contains("pick") || k.contains("mine") || k.contains("mining") {
+        Some("mine")
+    } else if k.contains("axe") || k.contains("hatchet") || k.contains("chop") || k.contains("fell") {
+        Some("chop")
+    } else {
+        None
+    }
+}
+
+/// The hero's gathering stroke: its clip, played once over `len` seconds, with the tool in hand.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Stroke {
+    pub clip: &'static str,
+    /// The item of the tool kind the hero has (worn first, else carried): held while it plays.
+    pub item: String,
+    pub t: f32,
+    pub len: f32,
+}
+
+impl Stroke {
+    /// The pose `t` seconds into the stroke.
+    pub(super) fn anim(&self) -> crate::render::character::Anim {
+        crate::render::character::Anim::Once(self.clip, ((self.t / self.len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16)
+    }
+}
+
 /// A chip flying off a hit prop.
 #[derive(Clone, Debug)]
 pub(super) struct Chip {
@@ -55,6 +87,7 @@ impl Game {
         let hits = e.gather.map_or(0, |(h, _)| h) + 1;
         e.gather = Some((hits, 0.0));
         let pos = e.body.pos;
+        self.start_stroke(&g.tool, pos);
         let hit = self.project.config.sfx.hit.clone();
         self.sound_from(&hit, pos);
         self.spawn_chips(pos, i);
@@ -85,6 +118,23 @@ impl Game {
         true
     }
 
+    /// The hero turns to what it gathers from (at `at`) and plays the tool kind's stroke
+    /// ([`stroke_clip`]) when its model has that clip; nothing plays without one.
+    fn start_stroke(&mut self, kind: &str, at: Vec2) {
+        let d = at - self.player.pos;
+        if let Some(f) = crate::entity::Facing::from_vec(d.x, d.y) {
+            self.player.facing = f;
+        }
+        let Some(clip) = stroke_clip(kind) else { return };
+        let Some(model) = self.player_appearance().map(|a| self.look(&a).model) else { return };
+        let Some(len) = self.assets.models.cycle_seconds(&model, clip) else { return };
+        let kinds = self.project.db.tool_kinds();
+        let is = |id: &str| kinds.get(id).is_some_and(|k| k.eq_ignore_ascii_case(kind));
+        let worn = self.world.equipment.stacks().map(|s| s.item.clone()).find(|id| is(id));
+        let item = worn.or_else(|| self.world.inventory.item_ids().into_iter().find(|id| is(id))).unwrap_or_default();
+        self.stroke = Some(Stroke { clip, item, t: 0.0, len });
+    }
+
     /// A few chips in the colors of the prop's sprite middle, flying up and falling.
     fn spawn_chips(&mut self, pos: Vec2, i: usize) {
         let u = self.u();
@@ -105,6 +155,13 @@ impl Game {
             c.pos += c.vel * dt;
         }
         self.chips.retain(|c| c.t < 0.5);
+        // The stroke plays to its end; walking off ends it.
+        if let Some(s) = &mut self.stroke {
+            s.t += dt;
+            if s.t >= s.len || self.player.moving {
+                self.stroke = None;
+            }
+        }
         for e in &mut self.loaded.entities {
             if let Some((_, since)) = &mut e.gather {
                 *since += dt;
@@ -163,8 +220,10 @@ impl Game {
         }
     }
 
-    /// `status()`: props being worked on (`def:hits/needed`).
+    /// `status()`: props being worked on (`def:hits/needed`), then the hero's stroke playing now
+    /// (`stroke:chop`).
     pub(super) fn gather_status(&self) -> Vec<String> {
+        let stroke = self.stroke.as_ref().map(|s| format!("stroke:{}", s.clip));
         self.loaded
             .entities
             .iter()
@@ -174,6 +233,7 @@ impl Game {
                 let g = self.gatherable(i)?;
                 Some(format!("{}:{hits}/{}", e.def, self.hits_needed(&g)))
             })
+            .chain(stroke)
             .collect()
     }
 
@@ -197,5 +257,34 @@ impl Game {
         self.world.advance_hours(hours);
         self.water_crops(hours);
         self.update_regrow();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tool_kind_chooses_its_stroke() {
+        assert_eq!(stroke_clip("pickaxe"), Some("mine"));
+        assert_eq!(stroke_clip("Pick"), Some("mine"));
+        assert_eq!(stroke_clip("mining_hammer"), Some("mine"));
+        assert_eq!(stroke_clip("axe"), Some("chop"));
+        assert_eq!(stroke_clip("woodcutter_axe"), Some("chop"));
+        assert_eq!(stroke_clip("hatchet"), Some("chop"));
+        assert_eq!(stroke_clip("sickle"), None);
+        assert_eq!(stroke_clip(""), None);
+    }
+
+    #[test]
+    fn a_stroke_plays_its_clip_once_from_the_start() {
+        use crate::render::character::Anim;
+        let s = Stroke { clip: "chop", item: "axe".into(), t: 0.0, len: 1.2 };
+        assert_eq!(s.anim(), Anim::Once("chop", 0));
+        assert_eq!(Stroke { t: 0.6, ..s.clone() }.anim(), Anim::Once("chop", 500));
+        assert_eq!(Stroke { t: 9.0, ..s.clone() }.anim(), Anim::Once("chop", 1000));
+        assert_eq!(s.anim().name(), "chop");
+        // Played once (not looping on the clock): the time is the way through the clip.
+        assert_eq!(crate::render::model::anim_req(Anim::Once("mine", 250), 7.0), ("mine", 0.25, true));
     }
 }

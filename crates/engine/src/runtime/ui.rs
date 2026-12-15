@@ -28,6 +28,8 @@ pub(super) struct Dialog {
     pause: f32,
     speed: f32,
     choice: Option<(Vec<String>, String, usize)>,
+    /// How long it has stood whole while a cut-scene is fast-forwarded ([`Ui::fast_forward`]).
+    fast_shown: f32,
 }
 
 impl Dialog {
@@ -48,7 +50,7 @@ impl Dialog {
             }
         }
         let choice = choice.map(|(o, v, s)| (o.iter().map(|o| dialog_codes::plain(o)).collect(), v, s));
-        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice }
+        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice, fast_shown: 0.0 }
     }
 
     /// The code a character of the text stands for.
@@ -135,6 +137,9 @@ pub struct Ui {
     pub text_speed: f32,
     /// The size of what players read (Options › Accessibility › Text size; set every frame).
     pub text_scale: f32,
+    /// A cut-scene is fast-forwarded (Space held; set every step): a line's text shows whole at
+    /// once and goes on by itself after [`FAST_LINE`]; a choice still waits for the player.
+    pub fast_forward: bool,
 }
 
 thread_local! {
@@ -172,6 +177,9 @@ pub struct UiInput {
 }
 
 const CHARS_PER_SEC: f32 = 60.0;
+/// Seconds of the game's time a line stands whole while a cut-scene is fast-forwarded before it
+/// goes on by itself (at eight steps a frame about half a second).
+pub(super) const FAST_LINE: f32 = 4.0;
 const FONT: u16 = 26;
 
 fn confirm_pressed() -> bool {
@@ -247,8 +255,16 @@ impl Ui {
                     *sel = (*sel + 1) % n;
                 }
             }
+            if self.fast_forward {
+                d.revealed = d.text.len();
+                d.pause = 0.0;
+            }
             let done = d.done();
             let mut confirm = confirm_pressed();
+            if self.fast_forward && d.choice.is_none() {
+                d.fast_shown += dt;
+                confirm |= d.fast_shown >= FAST_LINE;
+            }
             if let Some((_, _, sel)) = &mut d.choice {
                 if let Some(k) = self.choice_rects.iter().position(|r| r.contains(mouse)) {
                     if done {

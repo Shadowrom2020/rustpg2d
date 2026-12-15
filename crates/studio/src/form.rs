@@ -1500,6 +1500,21 @@ fn hand_made(ui: &mut egui::Ui, cx: &mut Cx, field: &Field, row: Row, map: &mut 
     }
 }
 
+/// The fields a value doesn't use while a field beside them holds one of some choices: (the
+/// value's type, the field, the field beside it, those choices). Left out of the form then (its
+/// value stays as it is in the file).
+const UNUSED_BESIDE: &[(&str, &str, &str, &[&str])] = &[
+    // (An *Indoors* map's light comes from its windows and lamps, an *Always bright* one has no
+    // darkness; only a map that follows the clock turns to a night colour: `render::lighting::ambient`.)
+    ("MapLighting", "darkness", "mode", &["Indoors", "Bright"]),
+    ("MapLighting", "night_color", "mode", &["Indoors", "Bright", "Dark"]),
+];
+
+/// Whether field `key` of a value of type `ty` is unused while `map` holds what it does ([`UNUSED_BESIDE`]).
+fn unused_beside(ty: &str, key: &str, map: &serde_json::Map<String, Value>) -> bool {
+    UNUSED_BESIDE.iter().any(|(t, k, beside, choices)| *t == ty && *k == key && map.get(*beside).and_then(Value::as_str).is_some_and(|now| choices.contains(&now)))
+}
+
 /// The fields of an object but those `skip` names, as a form shows them (what a hand-made
 /// editor leaves to the form). True when something changed.
 pub(crate) fn fields_but(ui: &mut egui::Ui, cx: &mut Cx, fields: &[Field], map: &mut serde_json::Map<String, Value>, skip: &[&str], depth: usize) -> bool {
@@ -1628,7 +1643,8 @@ pub(crate) fn body(ui: &mut egui::Ui, cx: &mut Cx, node: Node, site: &str, v: &m
                 return crate::statblock::body(ui, cx, &fields, v, depth);
             }
             let Value::Object(map) = v else { return false };
-            for field in &fields {
+            let unused: Vec<&str> = fields.iter().map(|f| f.key).filter(|key| unused_beside(node.type_name(), key, map)).collect();
+            for field in fields.iter().filter(|f| !unused.contains(&f.key)) {
                 changed |= field_ui(ui, cx, field, map, depth);
             }
             // (What the schema doesn't know: shown as it is.)
@@ -2330,6 +2346,42 @@ mod ui_tests {
         h.state_mut().show_all = true;
         h.run();
         assert!(h.query_all_by_label("Hit points (old)").next().is_some());
+    }
+
+    #[test]
+    fn darkness_and_night_colour_only_where_the_light_mode_uses_them() {
+        // (The map's settings as its Inspector shows them; its light inside comes from windows and lamps.)
+        struct Map {
+            value: Value,
+        }
+        let mut value = schema::map_settings().blank();
+        value["lighting"] = serde_json::json!({ "mode": "Outdoor", "darkness": 0.7 });
+        let mut h = Harness::builder().with_size(egui::vec2(900.0, 3000.0)).build_ui_state(
+            |ui, s: &mut Map| {
+                let mut cx = Cx { lists: &[], maps: &[], show_all: false, compact: true, pictures: None, refs: None, asks: Vec::new(), said: Default::default() };
+                sections_ui(ui, &mut cx, schema::map_settings(), &mut s.value, schema::MAP_SECTIONS);
+            },
+            Map { value },
+        );
+        h.run();
+        let shown = |h: &Harness<'_, Map>, label: &str| h.query_all_by_label(label).next().is_some();
+        assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "a map that follows the clock has its darkness and night colour");
+        let mode = |h: &mut Harness<'_, Map>, to: &str| {
+            h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Mode").click();
+            h.run();
+            h.get_by_label(to).click();
+            h.run_steps(3);
+            assert_eq!(h.state().value["lighting"]["mode"], to);
+        };
+        mode(&mut h, "Indoors");
+        assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an Indoors map uses neither its darkness nor its night colour");
+        assert_eq!(h.state().value["lighting"]["darkness"], 0.7, "kept as it is in the file");
+        mode(&mut h, "Dark");
+        assert!(shown(&h, "Darkness") && !shown(&h, "Night colour"), "a dark map has its darkness again, no night colour (always black)");
+        mode(&mut h, "Bright");
+        assert!(!shown(&h, "Darkness") && !shown(&h, "Night colour"), "an always bright map has no darkness");
+        mode(&mut h, "Outdoor");
+        assert!(shown(&h, "Darkness") && shown(&h, "Night colour"), "both again for a map that follows the clock");
     }
 
     #[test]

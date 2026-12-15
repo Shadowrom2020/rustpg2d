@@ -160,6 +160,17 @@ impl Game {
         self.hud_buttons().into_iter().find(|(b, _)| *b == want).map(|(_, r)| r.center())
     }
 
+    /// The action bar and the HUD's buttons, while no window is open: not while a dialog is up
+    /// or the interface is hidden, the bar not in a cut-scene either.
+    pub(super) fn draw_bar_and_buttons(&self) {
+        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() {
+            self.draw_action_bar();
+        }
+        if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {
+            self.draw_hud_buttons();
+        }
+    }
+
     fn draw_hud_buttons(&self) {
         let _font = super::text::role(super::text::Role::Hud);
         let m = input::mouse_pos();
@@ -769,15 +780,14 @@ impl Game {
 
     pub(super) fn draw_inventory_ui(&mut self) {
         let m = input::mouse_pos();
-        if (!self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active()) || self.inv.is_open() {
-            self.draw_action_bar();
-        }
         if !self.inv.is_open() {
-            if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {
-                self.draw_hud_buttons();
+            // (Under a map change's black they were drawn before it: `Game::draw_hud_layer`.)
+            if !self.hud_under_fade() {
+                self.draw_bar_and_buttons();
             }
             return;
         }
+        self.draw_action_bar();
         let layout = self.layout();
         let hover = layout.hit(m);
         let dragging = self.inv.drag.dragging();

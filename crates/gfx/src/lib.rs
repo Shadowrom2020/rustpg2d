@@ -18,7 +18,6 @@ pub mod batch;
 pub mod camera;
 pub mod color;
 pub mod conf;
-pub mod file;
 pub mod gpu;
 pub mod input;
 pub mod logging;
@@ -31,8 +30,6 @@ pub mod shapes;
 pub mod text;
 pub mod texture;
 pub mod time;
-#[cfg(target_arch = "wasm32")]
-pub mod web;
 pub mod window;
 
 mod rect;
@@ -75,6 +72,9 @@ impl std::error::Error for Error {}
 
 /// Everything the drawing, input and time functions work on. One per thread that draws.
 pub(crate) struct Context {
+    /// The 3D scene's shaders and their pipelines ([`scene::prepare`]); dropped first (fields drop
+    /// in this order), so the threads making pipelines stop before the rest goes.
+    pub shaders: scene::Shaders,
     pub gpu: gpu::Gpu,
     pub gl: batch::Batch,
     /// What "the screen" is right now.
@@ -88,6 +88,12 @@ pub(crate) struct Context {
     pub wishes: window::Wishes,
     /// [`screen_copy`]'s texture.
     pub screen_copy: Option<texture::Texture2D>,
+    /// Drawing without a window ([`init_headless`]): the number of the frame before's last
+    /// submission, which [`end_frame`] waits for. Nothing shows these frames, so nothing holds a
+    /// new one back as a window's surface does: beside another program on the card they were
+    /// sent faster than the card finished them, and what they waited with (some gigabytes of the
+    /// process's memory) was never given back. None with a window or an application's own device.
+    pub off_screen: Option<Option<wgpu::SubmissionIndex>>,
 }
 
 thread_local! {
@@ -102,8 +108,8 @@ thread_local! {
 /// ([`free_ended`]): the device is gone before the process ends. (Left for the next thread that
 /// sets up drawing, the last test's device lived until the process exited, and the NVIDIA driver,
 /// still compiling a pipeline on a thread of its own, crashed while the process closed it.) The
-/// main thread's stays until the process ends, as it always did: the window and the driver close
-/// in an order of their own there.
+/// main thread's is given up by [`close`] when the window's program has ended; one still here when
+/// the main thread's locals go is left to the process's end.
 struct Kept(Cell<*mut Context>);
 
 impl std::ops::Deref for Kept {
@@ -157,6 +163,26 @@ pub(crate) fn get_context() -> &'static mut Context {
     unsafe { &mut *p }
 }
 
+/// Gives up this thread's context now: what it holds (the pipelines' threads, joined first, the
+/// pictures, the batch) and its hold on the graphics device go, and the device is waited on until
+/// the GPU is idle. The window ([`window::run`], [`window::run_headless`]) calls it when the
+/// program's future has ended, an application that embeds the engine (the editor) when its window
+/// has closed: the device is then destroyed while the process is still whole. (Left to the
+/// process's end, the NVIDIA driver was sometimes still compiling a pipeline on a thread of its own
+/// while `exit` unloaded it, and the game crashed as it ended: `double free or corruption`, a
+/// segmentation fault.) Drawing on this thread afterwards needs [`init`] again.
+pub fn close() {
+    let p = CONTEXT.with(|c| c.replace(std::ptr::null_mut()));
+    if !p.is_null() {
+        // Safety: made by Box::into_raw in `install`; taken out of the thread's cell above.
+        let ctx = unsafe { Box::from_raw(p) };
+        let device = ctx.gpu.device.clone();
+        drop(ctx);
+        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    }
+    free_ended();
+}
+
 /// Is there a context on this thread?
 pub fn ready() -> bool {
     CONTEXT.with(|c| !c.get().is_null())
@@ -170,13 +196,13 @@ pub fn init(device: wgpu::Device, queue: wgpu::Queue, width: u32, height: u32, c
 }
 
 /// Sets up drawing on this thread without a window: pictures are drawn off screen (tests, tools).
-#[cfg(not(target_arch = "wasm32"))]
 pub fn init_headless(width: u32, height: u32) -> Result<(), Error> {
     if ready() {
         return Ok(());
     }
     let (device, queue) = gpu::headless_device()?;
     init(device, queue, width, height, &conf::Conf::default());
+    get_context().off_screen = Some(None);
     Ok(())
 }
 
@@ -187,6 +213,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
     gl.screen_size = screen.logical_size();
     let fonts = text::FontsStorage::new(&gpu);
     let ctx = Context {
+        shaders: Default::default(),
         gpu,
         gl,
         screen,
@@ -197,6 +224,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
         clock: time::Clock::new(),
         wishes: window::Wishes::default(),
         screen_copy: None,
+        off_screen: None,
     };
     let old = CONTEXT.with(|c| c.replace(Box::into_raw(Box::new(ctx))));
     if !old.is_null() {
@@ -216,11 +244,23 @@ pub fn begin_frame() {
 }
 
 /// Ends a frame: everything drawn is sent to the GPU, and what was "pressed this frame" is over.
+/// Off screen it then waits until the card has finished the frame before ([`Context::off_screen`]): two frames at most are on their way.
 pub fn end_frame() {
     let ctx = get_context();
     flush();
     ctx.input.end_frame();
+    if let Some(before) = &mut ctx.off_screen {
+        // (An empty submission: its number comes after everything this frame sent.)
+        let this = ctx.gpu.queue.submit([]);
+        if let Some(before) = before.replace(this) {
+            let _ = ctx.gpu.device.poll(wgpu::PollType::Wait { submission_index: Some(before), timeout: Some(IN_FLIGHT_WAIT) });
+        }
+    }
 }
+
+/// How long a frame off screen waits for the card to finish the frame before it (a card that
+/// takes longer is not waited for: the frame goes on).
+const IN_FLIGHT_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Sends every pending draw call to the GPU now. Frames do it when they end; reading a texture
 /// back does it first.
@@ -281,7 +321,7 @@ pub fn device() -> (Arc<wgpu::Device>, Arc<wgpu::Queue>) {
     (ctx.gpu.device.clone(), ctx.gpu.queue.clone())
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
 mod tests {
     /// A thread that drew gives its graphics device back as it ends (a test's thread: the tests of a
     /// binary each kept theirs until the binary ended, and the last one's was still there when the

@@ -112,7 +112,7 @@ impl Workspace {
                 let mut links = Vec::new();
                 for z in &map.zones {
                     let (way, to_map, to_zone) = match &z.kind {
-                        ZoneKind::Portal { target_map, target_spawn } => (Way::Portal, target_map, target_spawn),
+                        ZoneKind::Portal { target_map, target_spawn, .. } => (Way::Portal, target_map, target_spawn),
                         ZoneKind::Transition { target_map, target_zone } => (Way::Transition, target_map, target_zone),
                         // (A battle map's way back to the road names no world map: the journey's.)
                         ZoneKind::WorldExit { world, .. } if world.is_empty() && self.project.db.world_maps.iter().any(|w| w.battle_maps().any(|b| b == map.name)) => continue,

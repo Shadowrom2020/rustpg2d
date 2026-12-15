@@ -278,7 +278,7 @@ impl Game {
         if self.world.effects.is_empty() || !conditions::has(&self.world.effects, Condition::Blinded) || self.on_title() {
             return;
         }
-        let c = self.view().above(self.player.pos, self.player.hitbox.y);
+        let c = self.above(self.player.pos, self.player.hitbox.y);
         let scale = self.view_scale();
         let (r0, r1) = (45.0 * scale, 150.0 * scale);
         let far = (screen_width() + screen_height()) * 2.0;

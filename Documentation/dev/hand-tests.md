@@ -42,22 +42,16 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 
 ## Sound by ear
 
+- [x] (2026-12-15, 0.42.0, the user on Linux) **Streamed music and ambience (0.42.0):** music and ambience are streamed from their files since 0.42.0, short
+  effects decoded when they first play. Listen in the village, the forest and a fight: the music's loop point without
+  a gap or click, a crossfade between two maps' music, the birds' loop (it repeats a part in the middle of its file), a
+  fanfare over the music, the first footstep and the first click without a stutter; then in an exported game.
 - [ ] **The desktop:** the example played with sound: the title music and its loop point, footsteps
   on grass, wood and stone, a fight's sounds, rain, the tavern's ambience fading in and out at its
   zone, a dialog's voice blips. In the editor: a sound's tab (*Play*, *Loop*), the animation stage's
   sounds, the Play tab's game stopping its sounds when the tab closes. Look for: no clicks at loop
   points, nothing cut off, nothing playing on after its tab or game is gone, the Options' volumes
   doing what they say.
-- [ ] **A browser:** the web export (CLAUDE.md, *Web game*) in a desktop Chrome and Firefox with sound.
-  Look for: the music starting after the first click or key (browsers forbid it before), the same
-  sounds as on the desktop, nothing stuttering while a map loads.
-
-## The web game on a real card
-
-- [ ] **WebGPU and WebGL on a graphics card:** the web export in Chrome and Firefox on a machine with
-  a card, at 1080p and full screen. Look for: the same picture as the desktop game, `fps=` in the
-  console's `status` near 60 in the village, no `[gfx]` errors in the console, a reload keeping the
-  save (`localStorage`).
 
 ## Windows of the editor
 
@@ -88,3 +82,19 @@ on: `- [x] (2026-12-20, 0.38.0) …`.
 - [ ] **A real Meshy job on the Generate art page** (it costs credits: the maintainer's word first):
   one figure and one prop. Look for: the key and balance shown, the job's progress, the model coming
   into the project with its picture.
+
+## The look
+
+- [ ] **The painted world (0.41), by the user's eye:** the example played by day, at dusk and at night: the soft ground's second textures
+  (no repeat in a wide field), the water's lighter colour and sage shallows, the chapel's window glass glowing at night, the third picture
+  of the thin panels and the grey stone wall, the forest's six added trees, the mine's depths. Look for: anything that reads worse than
+  before (muddy, repeating, too bright or too dark); say which map and hour. Mended looks wait here, in `Documentation/architecture.md`
+  (§8, *Known gaps*).
+- [x] (2026-12-15, 0.42.0, the user: the Linux release build, and the example exported for Windows run under Proton) **Texture detail (0.42.0), by the user's eye:** the game at the window size you play in (and once full screen), Options ›
+  *Texture detail* on *Automatic* (the default), then on *Full*, on the village, the forest and the harbour: nothing may look softer on
+  *Automatic* than on *Full* (ground, walls of buildings, props, figures up close: the character window, the creator, a dialog's
+  portrait). Then *View size* Closer, a larger window and photo mode zoomed in: textures get finer within a moment, without a hitch.
+  Look for: a blurred wall or prop that stays blurred; a stutter when the window is resized or the option changed.
+- [ ] **The editor loads models as they are shown (0.42.0):** a big project opened, cards of props and characters scrolled, a map tab
+  opened, the Play tab started and closed, the project closed and another opened. Look for: a card or a placed thing that stays empty,
+  a long freeze while scrolling, memory that keeps growing after a project is closed (`RUSTPG_PERF=1` prints `[perf]` lines).

@@ -70,7 +70,7 @@ impl Handle {
 pub struct PropStage {
     screen: Option<gfx::Screen>,
     input: Input,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
     light_pass: Option<LightPass>,
     /// The state shown (0 = the first) and the way the prop is turned.
     pub state: usize,
@@ -834,8 +834,8 @@ impl PropStage {
         (self.rect, self.look, self.ppp) = (rect, Some(look), ppp);
         ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(32, 34, 40));
         self.draw(ui.ctx(), ws, rs, &def, id, look, size);
-        if let Some((tex, _)) = self.texture {
-            ui.painter().image(tex, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        if let Some((tex, _)) = &self.texture {
+            ui.painter().image(tex.id, rect, egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
         }
         let painter = ui.painter_at(rect);
         let on_window = |w: Vec2| {
@@ -1037,7 +1037,7 @@ impl PropStage {
         e.state = if self.state == 0 { String::new() } else { def.state_names()[self.state].clone() };
         e.facing = self.facing;
         map.entities.push(e);
-        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness };
+        let scene = Scene { db: &ws.project.db, assets: &ws.assets, look, hour: None, softness: ws.project.config.shadow_softness, whole_walls: false };
         let mut screen = self.screen.take().unwrap_or_else(|| gfx::Screen::new(size.0, size.1, 1.0));
         screen.resize(size.0, size.1, 1.0);
         let mut input = std::mem::take(&mut self.input);
@@ -1061,7 +1061,7 @@ impl PropStage {
             scene.draw_objects(&map, look.visible(), false, WHITE, false, &crate::scene::Hide::default());
             if let Some((pose, pos, facing, cover)) = &user {
                 let a = rustpg_engine::defs::Appearance::default();
-                waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
+                waiting = !scene.standing(*pos, || ws.assets.draw_on_furniture(&ws.project.db, &a, &Default::default(), (*pose, *pos, *facing), (cover, at), get_time() as f32, WHITE));
             }
             if dark {
                 if let Some(ambient) = render::lighting::ambient(MapLighting { mode: LightMode::Dark, darkness: 0.85, ..Default::default() }, 0.0) {
@@ -1078,13 +1078,13 @@ impl PropStage {
         // egui shows the picture; a new size is a new texture.
         if let Some(screen) = &self.screen {
             let view = screen.texture().view();
-            match self.texture {
-                Some((_, was)) if was == size => {}
-                Some((tex, _)) => {
-                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, tex);
-                    self.texture = Some((tex, size));
+            match &mut self.texture {
+                Some((_, was)) if *was == size => {}
+                Some((tex, was)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, tex.id);
+                    *was = size;
                 }
-                None => self.texture = Some((rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear), size)),
+                None => self.texture = Some((crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear), size)),
             }
         }
     }

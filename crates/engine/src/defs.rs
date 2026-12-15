@@ -201,6 +201,14 @@ pub struct ColorFeature {
     /// without colours); None = the art's own shades. For art whose own colours don't suit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<[u8; 3]>,
+    /// A picture of the project laid out like the model's texture (`models/hero_skin.png`), for
+    /// painted textures whose colours aren't a few exact shades: its red channel says how much of
+    /// each texel belongs to the feature (white all of it, black none). The chosen colour then tints
+    /// those texels instead of replacing shades: each is made as much lighter or darker than the
+    /// chosen colour as it was than the masked part's average, so the painted light, shade and
+    /// detail stay (skin tones on a painted body). *Shades* may be empty then. Empty: no mask.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mask: String,
 }
 
 impl ColorFeature {
@@ -373,6 +381,11 @@ pub struct ModelDef {
     /// bones when it loads (`Model::add_clips_retargeted`), so one file serves many models.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_clips: Vec<String>,
+    /// A picture of the project (PNG or JPEG, `models/textures/…`) drawn on the model in place of
+    /// the texture its file names: models painted alike (an outfit in each build of a body) share
+    /// one picture instead of each file carrying a copy. Empty: the texture in the model's file.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub texture: String,
     /// Standing height in world pixels (a person: 40, two tiles is 64).
     #[serde(default = "model_height")]
     pub height: f32,
@@ -401,6 +414,125 @@ pub struct ModelDef {
     /// A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parts: Vec<String>,
+    /// A build of the body by its bones: each listed bone's flesh made wider or narrower across
+    /// the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build
+    /// is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bone_scales: Vec<BoneScale>,
+    /// Where the hands hold things, in parts of the standing height: how far past the wrist along
+    /// the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the
+    /// palm). None: 0.041 along the forearm, on its line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grip: Option<[f32; 2]>,
+    /// How big what its hands hold is drawn, against the item's own length (items are sized for a
+    /// grown human): less for small folk (a halfling's or a gnome's sword 0.7 of a human's), 1 for
+    /// most. Weapons at the hip and a backpack follow it too.
+    #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
+    pub held_scale: f32,
+    /// Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones
+    /// named `Sway…` hang in chains from a bone of the body and are not posed by the clip but swing
+    /// each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body
+    /// by its colliders. These are its numbers. None: such bones stay where they were built.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sway: Option<Sway>,
+}
+
+/// How a model's sway chains swing ([`ModelDef::sway`]). The chains are found in the model file by
+/// their bones' names: every bone whose name starts with `Sway` belongs to one; a chain hangs from
+/// the first such bone whose parent is a bone of the body (the fastening, which moves with the
+/// body) down through its children. Chains side by side are joined in the order of their names.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Sway {
+    /// How strongly the cloth keeps the shape it was built in, against the body's own turning
+    /// (0: it hangs limp from its fastening; 1: stiff as a board). A cloak about 0.1, a skirt 0.2.
+    #[serde(default = "sway_stiffness")]
+    pub stiffness: f32,
+    /// How much of its swing it loses each second (0: it swings on and on; 1: it stops at once).
+    #[serde(default = "sway_damping")]
+    pub damping: f32,
+    /// How strongly gravity pulls it (1: as hard as a falling stone; less: lighter, floating
+    /// cloth).
+    #[serde(default = "one_f32")]
+    pub gravity: f32,
+    /// How far it keeps off the body's colliders and the ground: its thickness, in parts of the
+    /// standing height (0.01 is about 2 cm on a person).
+    #[serde(default = "sway_radius")]
+    pub radius: f32,
+    /// How firmly chains side by side keep their distance (0: each swings on its own and the cloth
+    /// between them may stretch; 1: they stay as far apart as they were built).
+    #[serde(default = "sway_across")]
+    pub across: f32,
+    /// The chains go all round (a skirt): the last one is joined to the first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
+    /// What it can't go through: round shapes along bones of the body (the thighs, the shins, the
+    /// arms, the torso). The ground is always one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colliders: Vec<SwayCollider>,
+}
+
+impl Default for Sway {
+    fn default() -> Self {
+        Sway { stiffness: sway_stiffness(), damping: sway_damping(), gravity: 1.0, radius: sway_radius(), across: sway_across(), closed: false, colliders: Vec::new() }
+    }
+}
+
+fn sway_stiffness() -> f32 {
+    0.1
+}
+fn sway_damping() -> f32 {
+    0.9
+}
+fn sway_radius() -> f32 {
+    0.01
+}
+fn sway_across() -> f32 {
+    0.5
+}
+
+/// A collider of the body that swaying cloth keeps out of ([`Sway::colliders`]): a rounded rod
+/// along a bone, from its joint to the next.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SwayCollider {
+    /// The bone of the body it lies along (`LeftUpLeg`, `Spine01`; upper or lower case alike).
+    pub bone: String,
+    /// The bone where it ends (its joint); empty: the bone's first child (a thigh's ends at the
+    /// knee).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub to: String,
+    /// How thick it is round the bone's line, in parts of the standing height (a thigh about
+    /// 0.05).
+    #[serde(default = "collider_radius")]
+    pub radius: f32,
+}
+
+fn collider_radius() -> f32 {
+    0.05
+}
+
+/// How a build widens one bone ([`ModelDef::bone_scales`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct BoneScale {
+    /// The bone's name in the model's skeleton (`Spine01`, `LeftArm`; upper or lower case alike).
+    pub bone: String,
+    /// Times the width across the bone: sideways at rest (for a bone that runs sideways, an arm,
+    /// up and down). 1 = as built.
+    #[serde(default = "one_f32")]
+    pub width: f32,
+    /// Times the depth across the bone: front to back at rest. 1 = as built.
+    #[serde(default = "one_f32")]
+    pub depth: f32,
+}
+
+fn one_f32() -> f32 {
+    1.0
+}
+
+fn is_one_f32(v: &f32) -> bool {
+    *v == 1.0
 }
 
 /// What makes a model a piece ([`ModelDef::part`]): its bones are the body's (matched by name),
@@ -488,6 +620,8 @@ pub struct ClipMap {
     pub fps: f32,
     /// Attacks: where in the clip (0..1) the blow lands, a shot is loosed or a block is up; None =
     /// [`DEFAULT_HIT`]. The attack plays up to it during the wind-up and on from it in the swing.
+    /// Work (an activity's clip): where the stroke lands, when its sparks, chips or dust fly from
+    /// the tool's head (None: at the clip's start).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hit: Option<f32>,
 }
@@ -508,12 +642,32 @@ fn clip_fps() -> f32 {
 
 impl ModelDef {
     pub fn new(id: &str, file: &str) -> ModelDef {
-        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new() }
+        ModelDef { id: id.into(), name: String::new(), file: file.into(), clip_files: Vec::new(), shared_clips: Vec::new(), texture: String::new(), height: model_height(), clips: Vec::new(), features: Vec::new(), playable: false, female: false, rig: None, stand: 0.0, part: None, parts: Vec::new(), bone_scales: Vec::new(), grip: None, held_scale: 1.0, sway: None }
     }
 
     /// Every clip file it reads: its own and the shared ones.
     pub fn clip_paths(&self) -> impl Iterator<Item = &String> {
         self.clip_files.iter().chain(self.shared_clips.iter())
+    }
+
+    /// The pictures its colour features' masks name (`ColorFeature::mask`; the empty ones left out).
+    pub fn mask_paths(&self) -> impl Iterator<Item = &String> {
+        self.features.iter().map(|f| &f.mask).filter(|m| !m.is_empty())
+    }
+
+    /// Every file of the project it reads: its model file, its clip files, its texture and its
+    /// masks (what travels with it to and from the library, what a check looks for).
+    pub fn files(&self) -> impl Iterator<Item = &String> {
+        std::iter::once(&self.file).chain(self.clip_paths()).chain(std::iter::once(&self.texture).filter(|t| !t.is_empty())).chain(self.mask_paths())
+    }
+
+    /// The file names of [`ModelDef::files`], to change (a file renamed on its way into a project).
+    pub fn files_mut(&mut self) -> impl Iterator<Item = &mut String> {
+        std::iter::once(&mut self.file)
+            .chain(self.clip_files.iter_mut())
+            .chain(self.shared_clips.iter_mut())
+            .chain(std::iter::once(&mut self.texture).filter(|t| !t.is_empty()))
+            .chain(self.features.iter_mut().map(|f| &mut f.mask).filter(|m| !m.is_empty()))
     }
 
     /// The clip of animation `anim`.
@@ -1466,6 +1620,11 @@ pub struct PropDef {
     /// Furniture: where and how a character uses it (sits, lies, stands at it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub use_spot: Option<UseSpot>,
+    /// Work: where a character working at it stands (an activity's *At*: the smith at the anvil,
+    /// the baker at the dough table), from its feet, and the way it faces; turned with the copy.
+    /// None: the worker stays at its stop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work_spot: Option<WorkSpot>,
     /// Gathering: hitting it with a tool gives items (ore veins, trees, bushes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gather: Option<Gather>,
@@ -1558,6 +1717,75 @@ pub struct PropDef {
     /// bush, furniture; anything else is left off the map.
     #[serde(default, skip_serializing_if = "MapSymbol::is_auto")]
     pub map_symbol: MapSymbol,
+    /// Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage).
+    /// Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is
+    /// what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up:
+    /// walking stays on the map's tiles, so the tiles under it must be walkable (over water,
+    /// paint them *Walkable* in the collision layer, as the pier and bridge structures do).
+    /// Nothing = an ordinary prop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walk_on: Option<WalkOn>,
+    /// A window: how much daylight it lets into a room on a map lit *Indoors* (0 = none, it is no
+    /// window; 1 = a plain window, more for a large or clear one, less for small or coloured panes).
+    /// By day the sun through it lies on the floor as the window's shape, moving with the hour and
+    /// long and orange at dusk, and the room around it is lit; at night it lets in nothing. Which
+    /// side is inside comes from the room it looks into (else from the way it faces). Its own
+    /// light (of its states) is not used indoors.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub window: f32,
+    /// Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels
+    /// (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height
+    /// above the ground, so the foot never moves; neighbours sway out of step. A state with a model
+    /// of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub wind: f32,
+}
+
+/// A prop's top that is walked on ([`PropDef::walk_on`]): how high it is and its shape along the
+/// prop's length (the way it faces).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WalkOn {
+    /// How high its top is where it is highest (world pixels above the ground; 12 is about half a
+    /// metre, a tile is 32). Make it the height of the model's planks.
+    #[serde(default = "deck_height")]
+    pub height: f32,
+    /// Its shape along its length (the way the prop faces): *Flat* everywhere; a *Ramp* from the
+    /// ground at its back up to its height at its front; an *Arch* from the ground at both ends up
+    /// to its height in the middle; a *Sag* at its height at both ends, hanging lower in the middle.
+    #[serde(default)]
+    pub shape: WalkShape,
+    /// How far a *Sag* hangs in its middle (world pixels below its height). Other shapes ignore it.
+    #[serde(default, skip_serializing_if = "is_zero_f32")]
+    pub dip: f32,
+    /// The footstep sound on it (a sound id); empty: the ground's under it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub step: String,
+}
+
+fn deck_height() -> f32 {
+    12.0
+}
+
+impl Default for WalkOn {
+    fn default() -> Self {
+        WalkOn { height: deck_height(), shape: WalkShape::Flat, dip: 0.0, step: String::new() }
+    }
+}
+
+/// The shape of a walked-on top along its length ([`WalkOn::shape`]). New shapes go at the end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum WalkShape {
+    /// The same height everywhere (a deck, a stage).
+    #[default]
+    Flat,
+    /// From the ground at its back up to its height at its front (onto a pier from the quay).
+    Ramp,
+    /// From the ground at both ends up to its height in the middle (an arched bridge).
+    Arch,
+    /// Its height at both ends, `dip` lower in the middle (a rope bridge between two landings).
+    Sag,
 }
 
 /// What a prop is on a map drawn in ink ([`PropDef::map_symbol`]). The symbols drawn from the
@@ -1741,7 +1969,9 @@ pub struct BuildingShape {
     pub joins: Vec<Join>,
     /// Whether its windows light up from inside when it gets dark: the panes glow warm and a
     /// little light falls on the ground under each, worked out from the windows themselves (on
-    /// maps whose light isn't *Bright*). Off for a house nobody lives in.
+    /// maps whose light isn't *Bright*). Once the hero has been inside (the map its door leads to)
+    /// and left every lamp, candle and hearth there out, they stay dark until a light is lit
+    /// again. Off for a house nobody lives in.
     #[serde(default = "yes", skip_serializing_if = "is_true")]
     pub lit_windows: bool,
     /// Whether it is round: its walls stand on the circle (an ellipse when the hitbox isn't
@@ -1916,6 +2146,7 @@ impl Default for PropDef {
             lock: None,
             light: None,
             use_spot: None,
+            work_spot: None,
             gather: None,
             regrow: None,
             plot: false,
@@ -1937,6 +2168,9 @@ impl Default for PropDef {
             interactive: false,
             picture_offset: [0.0, 0.0],
             map_symbol: MapSymbol::Auto,
+            walk_on: None,
+            window: 0.0,
+            wind: 0.0,
         }
     }
 }
@@ -2033,6 +2267,19 @@ pub struct UseSpot {
     /// ...else this is shown ("" = "You can't use that now.").
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub refuse_text: String,
+}
+
+/// Where a character working at a prop stands (`PropDef::work_spot`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct WorkSpot {
+    /// The worker's feet from the prop's feet (world pixels, x right, y down), for the prop
+    /// facing down.
+    #[serde(default)]
+    pub offset: [f32; 2],
+    /// The way the worker faces (toward the prop).
+    #[serde(default)]
+    pub facing: crate::entity::Facing,
 }
 
 fn default_wake() -> f32 {
@@ -2183,7 +2430,6 @@ impl PropDef {
         !self.model.is_empty() || self.building.is_some() || self.block > 0.0 || self.states.iter().any(|s| !s.model.is_empty())
     }
 
-    /// The hitbox of a copy facing `f`: width and depth swapped when it is turned a quarter.
     /// How high above the ground the prop's underside is (world pixels): a roof alone (a
     /// building without walls) rests on walls of its *height*; everything else stands on
     /// the ground (0). What is raised is drawn after what stands under it.
@@ -2191,6 +2437,7 @@ impl PropDef {
         self.building.as_ref().filter(|b| !b.walls).map_or(0.0, |b| b.height.max(0.0))
     }
 
+    /// The hitbox of a copy facing `f`: width and depth swapped when it is turned a quarter.
     pub fn hitbox_facing(&self, f: crate::entity::Facing) -> [f32; 2] {
         use crate::entity::Facing;
         match f {
@@ -2204,10 +2451,22 @@ impl PropDef {
     /// is lain on along it, a turned chair sat on facing its new way). The spot turns about the
     /// hitbox's middle, as the model does. None without a use spot.
     pub fn use_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
-        use crate::entity::Facing;
         let spot = self.use_spot.as_ref()?;
+        Some(self.spot_facing((spot.offset, spot.facing), f))
+    }
+
+    /// Where a character working at a copy facing `f` stands from its feet and the way it faces
+    /// ([`PropDef::work_spot`], turned as [`PropDef::use_spot_facing`]). None without a work spot.
+    pub fn work_spot_facing(&self, f: crate::entity::Facing) -> Option<([f32; 2], crate::entity::Facing)> {
+        let spot = self.work_spot.as_ref()?;
+        Some(self.spot_facing((spot.offset, spot.facing), f))
+    }
+
+    /// A spot (offset from the feet, facing) of the prop facing down, turned for a copy facing `f`.
+    fn spot_facing(&self, (offset, facing): ([f32; 2], crate::entity::Facing), f: crate::entity::Facing) -> ([f32; 2], crate::entity::Facing) {
+        use crate::entity::Facing;
         if !self.turns() || f == Facing::Down {
-            return Some((spot.offset, spot.facing));
+            return (offset, facing);
         }
         // (The models' yaw of a facing, `render::model::facing_yaw`, in exact quarters: sin, cos.)
         let (s, c) = match f {
@@ -2217,10 +2476,10 @@ impl PropDef {
             Facing::Down => (0.0, 1.0),
         };
         let turn = |x: f32, y: f32| (x * c + y * s, -x * s + y * c);
-        let (x, y) = turn(spot.offset[0], spot.offset[1] + self.hitbox[1] / 2.0);
-        let (dx, dy) = spot.facing.dir();
+        let (x, y) = turn(offset[0], offset[1] + self.hitbox[1] / 2.0);
+        let (dx, dy) = facing.dir();
         let (dx, dy) = turn(dx, dy);
-        Some(([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(spot.facing)))
+        ([x, y - self.hitbox_facing(f)[1] / 2.0], Facing::from_vec(dx, dy).unwrap_or(facing))
     }
 
     /// Where the picture stands for a prop at `feet` ([`PropDef::picture_offset`]; mirrored
@@ -3698,5 +3957,23 @@ mod crop_tests {
         assert!(!p.plot);
         let st: crate::state::EntityState = ron::from_str(r#"(active: true, frame: 0, x: 1.0, y: 2.0, facing: Down, planted: Some((seed: "wheat_seeds", at: 30.5)))"#).unwrap();
         assert_eq!(st.planted.unwrap().bonus, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod held_scale_tests {
+    use super::*;
+
+    #[test]
+    fn held_scale_is_one_unless_said() {
+        // A model without the field holds things at their own size, and says nothing of it when written.
+        let m: ModelDef = ron::from_str(r#"(id: "hero", file: "models/hero.glb")"#).unwrap();
+        assert_eq!(m.held_scale, 1.0);
+        assert!(!ron::to_string(&m).unwrap().contains("held_scale"));
+        assert_eq!(ModelDef::new("hero", "models/hero.glb").held_scale, 1.0);
+        // A small body's hands hold smaller things.
+        let h: ModelDef = ron::from_str(r#"(id: "halfling", file: "models/halfling_m.glb", held_scale: 0.72)"#).unwrap();
+        assert_eq!(h.held_scale, 0.72);
+        assert!(ron::to_string(&h).unwrap().contains("held_scale:0.72"));
     }
 }

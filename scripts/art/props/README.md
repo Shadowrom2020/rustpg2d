@@ -23,3 +23,44 @@ and write the starter history.
   written with the figure kit's mesh writer (needs numpy). It also writes each look at dusk and at
   night (`window_<look>_dusk_3d.glb`, `…_night_3d.glb`: darker glass), the models of the props'
   *dusk* and *night* states, which follow the clock (`PropState.hours`).
+- `blender -b --factory-startup -P scripts/art/props/mountain_foot.py -- assets/starter_library OUT_DIR [MODEL...]`: the 3D
+  models of the mountain's foot and the old mine's mouth (*Mine mouth in rock*, *Mountain foot (low / middle / high)*,
+  *Rail stub*, *Ore cart*: `mine_mouth_3d.glb`, `mountain_foot_{low,mid,high}_3d.glb`, `mine_rails_3d.glb`,
+  `ore_cart_3d.glb`). The rock is a density field (a mass rising from a scree apron, jointed into blocks with ledges,
+  clefts and small overhangs; the mouth's tunnel cut into it) made a mesh by surface nets and reduced to a few thousand
+  triangles; it is painted by a bake in Cycles with the *Boulder*'s own texture (projected from three sides), moss,
+  forest floor and ambient occlusion, its normals bent toward the sky so the scene's sun lights every face alike. The
+  timber, rails and cart are boxes and cylinders painted the same way (the *Plank deck* material's wood). It writes
+  `report.json` with each model's height for its model definition. The pictures of the props are the editor's
+  `model_sheet` of each model, the background keyed out and halved.
+- `blender -b --factory-startup -P scripts/art/props/pier_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
+  the pier and bridge kit (*Pier deck*, *Pier end*, *Pier ramp*, *Pier pile*, *Bollard*, *Pier railing*,
+  *Plank bridge*, *Long plank bridge*: `pier_*_3d.glb`, `bridge_span_3d.glb`, `bridge_span_long_3d.glb`), boxes and posts in Blender on one wood texture
+  made from the *Plank deck* material (`pier_kit_atlas.png`, embedded in each model as a JPEG); it prints
+  each model's height for its model definition. The props walked on carry `walk_on` (the manual's
+  *Props*: decks, piers and bridges).
+- `blender -b --factory-startup -P scripts/art/props/ship_kit.py -- example_project/materials/painted/plank_deck.png OUT_DIR`:
+  the ship kit (*Ship's hull*, *Ship's mast* furled and set, *Gangplank*: `ship_hull_3d.glb`, `ship_mast_3d.glb`,
+  `ship_mast_set_3d.glb`, `ship_gangplank_3d.glb`), a single-masted merchant ship on one texture made from the *Plank
+  deck* material with a woven sail cloth and rope (`ship_kit_atlas.png`); the hull's deck and the gangplank are
+  walked on. Faces are cut at whole texture repeats (`clip_cells`): the game samples a model's texture clamped to
+  its edge, so a face whose UVs run past 0..1 would smear. It prints each model's height.
+- `blender -b --factory-startup -P scripts/art/props/town_wall_kit.py -- assets/starter_library/sprites/buildings/wall_ashlar_grey.png OUT_DIR`:
+  the town wall kit (*Town wall* and its back, *Wall tower*, *Gatehouse*, *Wall stair*: `town_wall_3d.glb`,
+  `town_wall_back_3d.glb`, `town_wall_tower_3d.glb`, `town_gatehouse_3d.glb`, `town_wall_stairs_3d.glb`), blocks of
+  the *Grey ashlar* wall picture, cut at whole repeats the same way; the wall walk and the stair are walked on. It
+  prints each model's height. Both kits' pictures are Blender renders of the models (the editor's prop picture cuts
+  models this big off).
+- `python3 scripts/art/props/trees.py assets/starter_library OUT_DIR [PROP...]`: the 3D models of the
+  spruces (`spruce`, `spruce_young`) and pines (`big_pine*`, `pine_tree*`, `small_pine*`, `snowy_pine`, `snowy_small_pine`: `<prop>_3d.glb`, and
+  `<prop>_stump_3d.glb` for the felled ones' *stump* state) and of the reeds (`reeds_3d.glb`), built from
+  their paintings (`sprites/painted/`): four upright half-cards of the painting round the axis, branch
+  tiers cut from it, a trunk; the stump a turned shape painted by `painted.py`'s projection with its roots
+  as a crossed card. The spruces are the painting itself on a crossed star of four cards (each in two pieces, the picture's halves) and a trunk up into the crown, 64 triangles, the colours brightened and warmed to the painting's. It writes `report.json` with each model's height for its model definition (named
+  after the prop: *Big Pine (3D)*, *Big Pine, stump (3D)*). The oaks (`big_oak*`, `oak_tree*`, `autumn_oak`,
+  and their stumps) are built the same way, their crown as clumps of leaves cut from the painted crown; the dead oak stays a picture.
+- `python3 scripts/art/props/table_candles.py OUT_DIR`: the 3D models of *Candles on a table* and *Three candles
+  on a table* (`table_candles_3d.glb`, `table_candles_three_3d.glb`), the figure kit's candle laid out as
+  `scripts/art/kit/wares.py` lays out a ware, raised to the tavern table's top (18 px), the flames' material given
+  an `emissiveFactor` (the wax a faint one); it prints the model definitions (height 32, stand 64, as the
+  wares'). Needs numpy.

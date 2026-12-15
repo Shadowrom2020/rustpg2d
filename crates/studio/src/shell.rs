@@ -232,7 +232,7 @@ const MAP_SUBMENUS: &[(&str, &[&str])] = &[
     ("Ground", &["map.paint", "map.paint_line", "map.paint_rect", "map.circle", "map.ellipse", "map.smooth", "map.fill", "map.collision"]),
     ("Selection", &["map.set", "map.move", "map.turn", "map.align", "map.duplicate", "map.replace", "map.interactive", "map.make_scenery", "map.copy", "map.cut", "map.paste", "map.delete"]),
     ("Routes", &["map.waypoint", "map.waypoint_remove", "map.stop", "map.stop_remove", "map.spot"]),
-    ("Build", &["map.walls", "map.room", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
+    ("Build", &["map.walls", "map.room", "map.level", "map.house", "map.roof", "map.opening", "map.take_opening", "map.take_wall"]),
     ("Structure", &["map.save_structure", "map.open_structure", "map.resize_structure"]),
     ("Outliner", &["map.hide", "map.show", "map.lock", "map.unlock"]),
 ];
@@ -706,11 +706,26 @@ impl Shell {
         let (checks_itself, made_here) = (self.checks_itself, self.made_here.take());
         let (port, autostart) = (ws.mcp.port, ws.mcp.autostart);
         *self = Shell::around(ws, rustpg_engine::runtime::StartOptions::default());
+        Shell::forget_the_project_left();
         // (A server that listens keeps its port, whatever the settings say meanwhile.)
         (self.ws.mcp.port, self.ws.mcp.autostart) = (port, autostart);
         (self.log, self.help, self.agents, self.news, self.prefs, self.layout) = (log, help, agents, news, prefs, layout);
         (self.checks_itself, self.made_here) = (checks_itself, made_here);
         self.restore_layout();
+    }
+
+    /// What the window's parts of the project left kept beside them is let go of (they are
+    /// dropped by then, and with them the textures they had egui show, `thumbs::Registered`):
+    /// the quests' designers and the dialog box's preview game (kept by quest id and on the
+    /// thread), the renderer's and the game's drawing state on this thread (the 3D scene's
+    /// meshes and shapes, fonts, skin: as when the editor started), and the memory freed goes
+    /// back to the system (glibc keeps it otherwise; a few milliseconds, in a step that took
+    /// seconds).
+    fn forget_the_project_left() {
+        crate::questshop::forget_all();
+        crate::dialogpreview::forget();
+        rustpg_engine::runtime::release_graphics();
+        rustpg_engine::sys::give_back_memory();
     }
 
     /// The workspace changed project under the window (an agent's `create_project`): the window
@@ -751,6 +766,7 @@ impl Shell {
         self.take_picture();
         self.ws.finish_project_file();
         self.around_another(ws);
+        self.ws.perf_memory("project_open");
         self.ws.set_status(format!("Opened {}", said_path(path)));
         Ok(())
     }
@@ -804,6 +820,7 @@ impl Shell {
         self.take_picture();
         self.ws.close_project();
         self.around_another(Workspace::empty());
+        self.ws.perf_memory("project_closed");
     }
 
     /// The creator asked to leave the project (to quit, close it, open or make another): done at
@@ -4113,7 +4130,7 @@ impl Viewer<'_> {
             if (f.is_empty() || "ai agents mcp".contains(&f)) && ui.selectable_label(false, "AI agents").on_hover_text("An AI assistant works in the project with you: the agent server and the set-up for its program").clicked() {
                 self.asks.push(Ask::Open(Tab::Agents));
             }
-            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows, macOS and the web").clicked() {
+            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows and macOS").clicked() {
                 self.asks.push(Ask::Open(Tab::Publish));
             }
         });
@@ -4625,6 +4642,7 @@ impl Viewer<'_> {
                     }
                     self.ws.seen.started();
                     *self.play = Some(p);
+                    self.ws.perf_memory("play_game_made");
                 }
                 Err(e) => *self.play_error = Some(format!("{e:#}")),
             }

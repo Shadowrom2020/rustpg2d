@@ -191,12 +191,18 @@ impl Studio {
     fn new(cc: &eframe::CreationContext<'_>, project_dir: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Studio {
         // The engine draws with eframe's device: what it draws is a texture egui can show.
         let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
+        thumbs::set_window(&cc.egui_ctx);
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
+        if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
+            let i = rs.adapter.get_info();
+            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); the editor's window", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+            eprintln!("[gfx] {}", gfx::gpu::limits_said(&rs.device));
+        }
         rustpg_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
         let mut watch = rustpg_engine::perf::Watch::start();
         let mut shell = shell::Shell::open(project_dir, start);
         watch.step("editor", "project_open", &format!("maps={} models={} items={}", shell.ws.maps.len(), shell.ws.project.db.models.len(), shell.ws.project.db.items.len()));
-        rustpg_engine::perf::memory("project_open");
+        shell.ws.perf_memory("project_open");
         shell.ws.looking_at = "the overview".into();
         shell.started();
         let script = Script::from_env();
@@ -381,7 +387,7 @@ impl Studio {
                 }
                 Err(e) => println!("[findsetting] failed: {e}"),
             },
-            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|web|zip|pack|appimage|flatpak on|off`,
+            // The Publishing page: `publish name|out VALUE`, `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`,
             // `publish check` prints the pre-flight, `publish go` exports.
             "publish" => match arg(1) {
                 // `publish go` starts the export on its thread (`status` says `result=running:STEP K/N`),
@@ -412,7 +418,7 @@ impl Studio {
                     pre.writes.iter().for_each(|s| println!("[publish] writes: {s}"));
                 }
                 // (Alone: what it takes.)
-                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|web|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
+                "" => println!("[publish] say what: name VALUE, out FOLDER, linux|windows|macos|zip|pack|appimage|flatpak on|off, icon PATH|-, check, go, wait, cancel"),
                 what => {
                     if let Err(e) = self.shell.pages.publish.set(&self.shell.ws, what, &cmd.get(2..).unwrap_or_default().join(" ")) {
                         println!("[script] {e}");
@@ -491,6 +497,7 @@ impl Studio {
                             }
                             "weather" => view.opts.weather = on,
                             "parallax" => view.opts.parallax = on,
+                            "walls" => view.opts.whole_walls = on,
                             "ground" => view.layers[0] = on,
                             "scenery" => view.layers[1] = on,
                             "things" => view.layers[2] = on,
@@ -1013,6 +1020,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
         Some(project) => match Workspace::open_path(project.clone(), gpu) {
             Ok(ws) => {
                 rustpg_engine::perf::step("editor", "project_open", rustpg_engine::perf::since_start_ms(), "headless");
+                ws.perf_memory("project_open");
                 ws
             }
             Err(e) => {
@@ -1054,6 +1062,10 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     }
     ws.mcp.stop();
     ws.finish_project_file();
+    // The workspace's pictures, then the graphics device, before the process ends (`gfx::close`).
+    drop(ws);
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
     std::process::ExitCode::SUCCESS
 }
 
@@ -1062,6 +1074,11 @@ fn main() -> std::process::ExitCode {
     rustpg_engine::perf::start();
     // (Windows: output to the console it was started from, a message box when it panics.)
     rustpg_engine::desktop::startup("The R(ust)PG editor");
+    // `--help` / `--version`: said, and nothing opened or read (no settings, no library).
+    if let Some(text) = help_or_version(std::env::args().skip(1)) {
+        println!("{text}");
+        return std::process::ExitCode::SUCCESS;
+    }
     // Started in a checkout of R(ust)PG: the asset library is the starter library's folder.
     editor_core::repo_mode::init();
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -1072,11 +1089,34 @@ fn main() -> std::process::ExitCode {
         let port = opt("--mcp").and_then(|p| p.parse().ok()).unwrap_or(editor_core::DEFAULT_PORT);
         return headless(project, port, opt("--seconds").and_then(|s| s.parse().ok()));
     }
-    match window(&args) {
+    let shown = window(&args);
+    // The window and the app (the game in its Play tab with them) have gone: the engine's hold on
+    // the graphics device goes too, before the process ends (`gfx::close`).
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
+    match shown {
         Ok(()) => std::process::ExitCode::SUCCESS,
         // (No graphics adapter, no display: said in a message box on Windows too.)
         Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e.to_string()),
     }
+}
+
+/// What `rustpg-editor --help` / `-h` (the usage) and `--version` / `-V` print; None for any other
+/// start.
+fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
+    for a in args {
+        match a.as_str() {
+            "-h" | "--help" => {
+                return Some(format!(
+                    "R(ust)PG Studio {}\n\nusage: rustpg-editor [PROJECT_DIR] [--map NAME [--spawn NAME]]\n       rustpg-editor --headless [PROJECT_DIR] [--mcp PORT] [--seconds N]\n       rustpg-editor --help | --version\n\nWithout a project: the example of the checkout it is started in (repository mode), else the home screen.\n--headless: no window; the agent server (MCP) on PORT works on the project. RUSTPG_STUDIO_SCRIPT drives the window for tests.",
+                    env!("CARGO_PKG_VERSION")
+                ))
+            }
+            "-V" | "--version" => return Some(format!("rustpg-editor {}", env!("CARGO_PKG_VERSION"))),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// R(ust)PG's emblem (a sword on a shield), the 0.35 editor's window icon too.
@@ -1093,6 +1133,20 @@ fn window(args: &[String]) -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("R(ust)PG Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
+        // The device the engine draws with (`gfx::init`): asked for as the game asks for its own
+        // (`gfx::gpu::device_descriptor`), refused with the game's words when the adapter lacks it.
+        wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+            wgpu_setup: eframe::egui_wgpu::WgpuSetup::CreateNew(eframe::egui_wgpu::WgpuSetupCreateNew {
+                device_descriptor: std::sync::Arc::new(|adapter| {
+                    if let Some(why) = gfx::gpu::lacks(adapter) {
+                        eprintln!("[editor] {why}");
+                    }
+                    gfx::gpu::device_descriptor(adapter)
+                }),
+                ..eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle()
+            }),
+            ..Default::default()
+        },
         // An X11 window where there is an X server, as the game's (`gfx::window`): a Wayland
         // compositor hands no frames to a covered window, and scripted runs would stand still.
         event_loop_builder: Some(Box::new(|builder| {
@@ -1228,5 +1282,18 @@ mod tests {
         }
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    #[test]
+    fn help_and_version_are_said_without_opening_anything() {
+        let said = |args: &[&str]| super::help_or_version(args.iter().map(|a| a.to_string()));
+        assert!(said(&["--help"]).is_some_and(|t| t.contains("usage: rustpg-editor") && t.contains("--headless")));
+        assert_eq!(said(&["some/project", "-h"]), said(&["--help"]));
+        assert_eq!(said(&["--version"]), Some(format!("rustpg-editor {}", env!("CARGO_PKG_VERSION"))));
+        assert_eq!(said(&["-V"]), said(&["--version"]));
+        assert_eq!(said(&["example_project", "--map", "village"]), None);
     }
 }

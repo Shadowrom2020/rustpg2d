@@ -430,6 +430,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "GiveXp" => format!("Give {} XP", f.num("amount")),
         "Teleport" if f.text("spawn").is_empty() => format!("Go to {}", f.def(RefKind::Map, "map")),
         "Teleport" => format!("Go to {} ({})", f.def(RefKind::Map, "map"), f.text("spawn")),
+        "OpenWorldMap" if !f.text("travel_to").is_empty() && !f.text("by").is_empty() => format!("Travel on {} to {} by {}", f.def(RefKind::WorldMap, "world"), f.text("travel_to"), f.def(RefKind::Vehicle, "by")),
         "OpenWorldMap" if !f.text("travel_to").is_empty() => format!("Travel on {} to {}", f.def(RefKind::WorldMap, "world"), f.text("travel_to")),
         "OpenWorldMap" if !f.text("place").is_empty() => format!("Open the world map {} at {}", f.def(RefKind::WorldMap, "world"), f.text("place")),
         "OpenWorldMap" => format!("Open the world map {}", f.def(RefKind::WorldMap, "world")),

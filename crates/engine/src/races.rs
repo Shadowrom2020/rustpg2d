@@ -90,7 +90,7 @@ pub struct RaceChoice {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub names: std::collections::BTreeMap<String, String>,
     /// Option -> the colours it gives the model's colour features (a dragonborn's ancestry: red
-    /// scales, deep red clothes). A choice with colours is picked on the creator's first page,
+    /// scales). A choice with colours is picked on the creator's first page,
     /// with the preview, and the features it colours get no row of their own.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub colors: std::collections::BTreeMap<String, std::collections::BTreeMap<String, [u8; 3]>>,

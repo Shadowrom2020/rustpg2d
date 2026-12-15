@@ -193,6 +193,10 @@ across map changes and in save games.
   route needs (a ferry paid for, a cart ride): the clock moves on by the route's time and the
   place's map is entered; without a route the party is simply there
   ([Gameplay › World maps and travel](09-gameplay.md#world-maps-and-travel)). *Since 0.38*
+  With **By** (a vehicle, since 0.41) the journey is made with it: a vehicle of the party's lying
+  where it is, else the passage on one sold there, its fare or upkeep paid and its encounters
+  rolled; the map fades out as it casts off and the travel screen fades out as it arrives. No such
+  way or too little money: only a message (the script's `travel_by`).
 - **Give vehicle** / **Take vehicle**: the party gets a [vehicle](09-gameplay.md#mounts-and-vehicles)
   (a horse, a boat, a ship), waiting at the *Place* of the *World* map (both empty: where the party
   is), or loses one it owns (the one waiting where the party is, else the first). *Since 0.38*
@@ -575,6 +579,14 @@ moved to; dialogs, sounds and emotions are left out), then it plays on, in the P
 (the village's *Map enter* trigger, *once*) is the cut-scene `intro`: the player walks in from
 the west edge while the camera pans over the village and the *Emberbrook* sign fades in and out,
 then the guard comes over, hops for joy and talks.
+
+**Fast forward.** The player may hold **Space** while a cut-scene plays (the lower black bar says
+*Hold Space: fast forward*, brighter while it is held): the world runs eight steps a frame (walks,
+waits, the camera, fades and cues all eight times as fast, each step as an ordinary frame's, so nothing
+jumps), a dialog line shows whole at once and goes on by itself after a short moment, and a *Choice*
+always waits for the player. Keys and clicks count only once per frame meanwhile, and Space keeps its
+other meanings outside cut-scenes. The example's intro takes about thirty seconds read line by line, a
+few with Space held.
 
 The action **Run alongside** (*Cut-scenes and effects*) runs its own list of actions next to the
 event's: the event goes on at once. Cut-scenes use it for cues that don't wait.

@@ -1,6 +1,6 @@
 //! Exporting the game (the Publishing page): a standalone copy for Linux, Windows and / or
 //! macOS (an application bundle), on request a zip of each, an AppImage and a Flatpak bundle
-//! (`package.rs`, on Linux), and the web version. Before that the pre-flight: what stands in
+//! (`package.rs`, on Linux). Before that the pre-flight: what stands in
 //! the way of an export, and what a creator should know of before giving the game away.
 
 use std::path::PathBuf;
@@ -17,8 +17,6 @@ pub struct ExportOpts {
     pub linux: bool,
     pub windows: bool,
     pub macos: bool,
-    /// The web version (WebAssembly + `data.pack` + `index.html`).
-    pub web: bool,
     pub zip: bool,
     pub appimage: bool,
     pub flatpak: bool,
@@ -53,7 +51,6 @@ impl Default for ExportOpts {
             linux: host == Platform::Linux,
             windows: host == Platform::Windows,
             macos: host == Platform::MacOS,
-            web: false,
             zip: false,
             appimage: false,
             flatpak: false,
@@ -153,28 +150,10 @@ pub fn game_binary(platform: Platform) -> Option<(PathBuf, bool)> {
     next_to.is_file().then_some((next_to, debug))
 }
 
-/// The game runner compiled for the web (`rustpg-game.wasm`): next to the editor (packaged
-/// R(ust)PG ships it), else in the cargo target folder
-/// (`cargo build --release --target wasm32-unknown-unknown -p rustpg-game`).
-pub fn web_binary() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
-    if let Some(p) = runner_dirs(dir).into_iter().map(|d| d.join(release::WEB_WASM)).find(|p| p.is_file()) {
-        return Some(p);
-    }
-    let in_target = dir.file_name().is_some_and(|n| n == "debug" || n == "release");
-    // (What `cargo xtask-web` writes: the module with its loader beside it; the bare build of
-    // `cargo build --target wasm32-unknown-unknown` has no loader, and the export needs one.)
-    let target = dir.parent()?;
-    [target.join("web").join(release::WEB_WASM), target.join("wasm32-unknown-unknown/release").join(release::WEB_WASM)].into_iter().find(|p| in_target && p.is_file() && p.with_extension("js").is_file())
-}
-
 /// The folder the editor's program is in: where a game runner it doesn't find goes.
 fn editor_dir() -> String {
     std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.display().to_string())).unwrap_or_else(|| "the editor's folder".into())
 }
-
-pub const NO_WEB_RUNNER: &str = "rustpg-game.wasm (the web game runner) and its loader rustpg-game.js were not found beside the editor. Packaged R(ust)PG includes them; from source: `rustup target add wasm32-unknown-unknown`, `cargo build --release --target wasm32-unknown-unknown -p rustpg-game`, then `cargo xtask-web` (writes both into target/web, where the editor finds them).";
 
 /// How to get a missing game runner (the dialog and the error): where it goes (beside the
 /// editor) and how it is built.
@@ -197,8 +176,7 @@ pub fn missing_runner(platform: Platform) -> String {
 
 /// What stands in the way of the runners an export with `opts` needs, as the export itself would
 /// refuse them: a runner that isn't there (where it goes, how it is made), and one made from
-/// another engine build than this editor's (it might not read what the editor writes). The web
-/// runner the same way, and its loader. Both the pre-flight and the export ask this first.
+/// another engine build than this editor's (it might not read what the editor writes). Both the pre-flight and the export ask this first.
 pub fn runner_stops(opts: &ExportOpts) -> Vec<String> {
     let mut stops = Vec::new();
     let other = |runner: &std::path::Path, tag: Option<String>, rebuild: &str| {
@@ -214,13 +192,6 @@ pub fn runner_stops(opts: &ExportOpts) -> Vec<String> {
         match game_binary(platform) {
             Some((b, _)) => stops.extend(other(&b, runner_tag(&b), "`cargo build --release -p rustpg-game`")),
             None => stops.push(missing_runner(platform)),
-        }
-    }
-    if opts.web {
-        match web_binary() {
-            Some(w) if !w.with_extension("js").is_file() => stops.push(format!("{} has no loader beside it ({}): `cargo xtask-web` writes both.", w.display(), w.with_extension("js").display())),
-            Some(w) => stops.extend(other(&w, runner_tag(&w), "`cargo build --release --target wasm32-unknown-unknown -p rustpg-game`, then `cargo xtask-web`")),
-            None => stops.push(NO_WEB_RUNNER.into()),
         }
     }
     stops
@@ -412,13 +383,13 @@ impl Workspace {
             p.stops.push("Say where the export goes (a folder).".into());
         }
         let platforms = opts.platforms();
-        if platforms.is_empty() && !opts.web {
-            p.stops.push("Choose at least one platform (Linux, Windows, macOS, Web).".into());
+        if platforms.is_empty() {
+            p.stops.push("Choose at least one platform (Linux, Windows, macOS).".into());
         }
         let slug = release::slug(name);
         let out = out.trim().trim_end_matches(['/', '\\']);
         let sep = std::path::MAIN_SEPARATOR;
-        // Every ticked platform's runner (and the web's): there, and of this editor's engine.
+        // Every ticked platform's runner: there, and of this editor's engine.
         p.stops.extend(runner_stops(opts));
         for platform in &platforms {
             if let Some((b, true)) = game_binary(*platform) {
@@ -434,9 +405,6 @@ impl Workspace {
         let unnamed = self.credits_missing();
         if !unnamed.is_empty() {
             p.notes.push(format!("The game's credits don't hold: {}. The packs this game uses ask to be named (Packs in this game, above).", unnamed.join("; ")));
-        }
-        if opts.web {
-            p.writes.push(format!("Web: {out}{sep}{slug}-web{sep}index.html (serve the folder, or upload {slug}-web.zip to itch.io); saves stay in the player's browser"));
         }
         if opts.appimage {
             p.writes.push(format!("AppImage: {out}{sep}{slug}-x86_64.AppImage"));

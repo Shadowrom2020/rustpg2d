@@ -56,7 +56,10 @@ map at night shows what it looks like without it. The map's bar has **Layers**: 
 ground, scenery, and characters, objects and items, switched off and on (what is switched off is
 neither drawn nor clicked), and **Light and darkness** (the map at an hour, with its lights) and
 **Fog and weather**, the same switches as *Light* and *Weather* on the bar, and **Parallax
-layers** (the map's pictures behind and over it, [Maps › Parallax layers](03-maps.md#parallax-layers)).
+layers** (the map's pictures behind and over it, [Maps › Parallax layers](03-maps.md#parallax-layers)),
+and **Walls whole** (since 0.41): inside a building (a map lit *Indoors*) the near walls of its rooms are
+drawn low, as the game draws them, with the windows on them left out; ticked, they stand whole, to build
+them ([Maps › Inside a building](03-maps.md#inside-a-building)).
 
 ### Selecting and moving
 
@@ -108,7 +111,7 @@ and disarmed at its round edge, and shows as its circle or ellipse once found.
 | Zone | What it does |
 |---|---|
 | **Spawn** (a spawn point) | A named place where the player can arrive: the project's start, the target of a portal or a *Teleport* action. Usually one tile. |
-| **Portal** | Entering it moves the player to a spawn point on a map (target map and spawn from dropdowns). Good for doors into houses. |
+| **Portal** | Entering it moves the player to a spawn point on a map (target map and spawn from dropdowns). Good for doors into houses. **Left by its door** (since 0.41): walking onto it doesn't leave; using the door that stands in it or touches it (E in front of it, or a right-click on it) does, once it is unlocked. Inside a building this is the way out: a *Front Door* in the wall, the portal on the floor in front of it (characters on their schedules still go out and come in there), the spawn one arrives at on the same tile. |
 | **Trigger** (an area) | Runs its triggers when the player enters it, leaves it or presses E inside it. Good for "you feel watched" moments, quest steps and traps. |
 | **Spawner** | Keeps a group of characters alive inside it (below). |
 | **Encounter** | Spawns a group of monsters, listed or picked for the party's level ([below](#encounters)). |

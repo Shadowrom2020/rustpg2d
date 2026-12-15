@@ -8,6 +8,10 @@ use super::Game;
 use crate::defs::{Appearance, SpriteRef};
 use crate::entity::EntityKind;
 
+/// A bust at least this large (points) is a close view, drawn at full texture detail
+/// (`Game::draw_bust`, `render::detail`): a dialog's portrait, not the HUD's rows.
+const CLOSE_BUST: f32 = 72.0;
+
 /// Whose portrait a dialog shows.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Speaker {
@@ -194,11 +198,14 @@ impl Game {
 
     /// Head and shoulders of a character, scaled into `r` (bottom-aligned, centered).
     pub(super) fn draw_bust(&self, a: &Appearance, r: Rect) {
-        // A close-up render, square, scaled into the box.
+        // A close-up render, square, scaled into the box; a large one (a dialog's) at full texture
+        // detail (`render::detail`), a small one (the HUD's rows) as the map shows the figure.
+        self.assets.models.set_close(r.w.min(r.h) >= CLOSE_BUST);
         if let Some(cell) = self.model_bust(a) {
             let side = r.w.min(r.h);
             self.assets.models.draw_in(&cell, Rect::new(r.x + (r.w - side) / 2.0, r.bottom() - side, side, side), WHITE);
         }
+        self.assets.models.set_close(false);
     }
 
     /// Draws the open dialog's portrait (after the dialog box).

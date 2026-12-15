@@ -157,6 +157,9 @@ pub struct EntityState {
     /// A prop with object statistics: its hit points when damaged (None = whole).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hp: Option<i32>,
+    /// The prop a character carries in both hands (`Action::Carry`; "" = none; None = as placed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carrying: Option<String>,
 }
 
 /// A seed planted on a farm plot (`EntityState::planted`).
@@ -469,6 +472,25 @@ pub struct WorldState {
     /// Weather set by actions / scripts, by map name (overrides the map's own weather).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub weather: BTreeMap<String, crate::map::Weather>,
+    /// The insides of buildings (maps lit *Indoors*) as the hero last saw them, by map name:
+    /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
+    /// state). A building whose door leads to one that was left dark keeps its windows dark at
+    /// night; one not in here glows by the hour.
+    /// (Since the windows follow the clock too: a lamp whose state follows the clock counts in
+    /// [`WorldState::lit_hours`], not here.)
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lit_inside: BTreeMap<String, bool>,
+    /// The insides of [`WorldState::lit_inside`] with lamps whose state follows the clock, by map
+    /// name: the hours ([from, to), as a prop state's) when one of them burns, so a house's windows
+    /// outside follow them through the night without the hero going in again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lit_hours: BTreeMap<String, Vec<[f32; 2]>>,
+    /// The maps the ways out of each inside of [`WorldState::lit_inside`] lead to (its portals and
+    /// transitions), by map name, as the hero last saw them: a building's floors (its upper floors,
+    /// its cellar) are the insides its door's map leads to, and its windows glow while a light burns
+    /// on any of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub inside_ways: BTreeMap<String, BTreeSet<String>>,
     /// Characters following the player, in the order they joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<Companion>,
@@ -1618,7 +1640,7 @@ mod tests {
         let b = w.add_furniture("home", "chair", "chair_item", 80.0, 80.0);
         assert!(a >= FURNITURE_UID_BASE && b == a + 1 && b < DROPPED_UID_BASE);
         // Its saved state and contents go with it when it is picked up.
-        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, frame: 0, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None });
+        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, frame: 0, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None });
         w.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
         assert_eq!(w.remove_furniture("home", a).map(|f| f.prop), Some("chest".to_string()));
         assert!(!w.entities["home"].contains_key(&a) && !w.containers["home"].contains_key(&a));
@@ -1730,12 +1752,13 @@ mod tests {
         w.set_entity_state(
             "village",
             7,
-            EntityState { active: false, frame: 1, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7) },
+            EntityState { active: false, frame: 1, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()) },
         );
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert!(back.flag("a"));
         assert_eq!(back.var("x"), -4);
         assert_eq!(back.entity_state("village", 7).unwrap().frame, 1);
+        assert_eq!(back.entity_state("village", 7).unwrap().carrying.as_deref(), Some("crate"));
     }
 
     #[test]

@@ -47,19 +47,73 @@ pub(super) struct InkPicture {
     /// Drawn simplified (a minimap, a map seen very small): thicker lines, no dots and hatching,
     /// small things left out.
     pub mini: bool,
-    /// Bands drawn so far; done when it passes `rows`.
-    step: u32,
+    /// Bands of 32 tile rows: those whose ground is drawn, those whose things are (a band is whole
+    /// once its things are, which waits for the ground of it and of its neighbours); the picture
+    /// was cleared.
     rows: u32,
+    ground: Vec<bool>,
+    whole: Vec<bool>,
+    cleared: bool,
     things: Vec<Thing>,
+    /// How far above its feet any thing may draw (world pixels; [`reach`]).
+    reach: f32,
     kinds: Vec<MapKind>,
     /// Edges of wall pieces to draw (top, right, bottom, left), by index into `things`.
     wall_edges: Vec<[bool; 4]>,
+    /// The bands' masks of the ground made beside the frame (`minipre.rs`), as fine as `k`; empty:
+    /// made when a band is drawn.
+    masks: Vec<Option<mapdraw::Masks>>,
+    masks_k: u32,
+    /// Steps taken (frames, for a minimap), and whether its being shown was said (`RUSTPG_PERF`).
+    pub frames: u32,
+    pub said_shown: bool,
 }
 
 impl InkPicture {
     pub fn done(&self) -> bool {
-        self.step > self.rows
+        self.whole.iter().all(|w| *w)
     }
+
+    /// Whether the bands holding tile rows `top..bottom` (and a tile round them: the picture is
+    /// filtered) are whole.
+    pub fn shows(&self, top: f32, bottom: f32) -> bool {
+        let band = |row: f32| ((row / crate::map::CHUNK_SIZE as f32).floor().max(0.0) as usize).min(self.whole.len().saturating_sub(1));
+        (band(top - 1.0)..=band(bottom + 1.0)).all(|b| self.whole.get(b).copied().unwrap_or(true))
+    }
+}
+
+/// Picture pixels per tile of a parchment picture of a map `mw` x `mh` tiles shown at `shown`
+/// pixels per tile.
+pub(super) fn picture_ppt(shown: f32, mw: f32, mh: f32) -> f32 {
+    (shown * SUPERSAMPLE).min(MAX_SIDE / mw.max(mh)).max(1.0)
+}
+
+/// The spacing under which trees are thinned on a picture shown at `shown` pixels a tile (a
+/// minimap: `mini`): a drawn wood is clearer than the real one.
+pub(super) fn tree_spacing(shown: f32, mini: bool, ts: f32) -> f32 {
+    if mini || shown < MINI_BELOW { 1.5 * ts } else { 0.85 * ts }
+}
+
+/// Band `k` of a map `world` world pixels large (32 tile rows; the last one stops at the map's
+/// edge), and the tile rows its masks cover.
+pub(super) fn band_of(k: u32, world: Vec2, ts: f32) -> (Rect, std::ops::Range<u32>) {
+    let span = crate::map::CHUNK_SIZE as f32 * ts;
+    let band = Rect::new(0.0, k as f32 * span, world.x, (span).min(world.y - k as f32 * span));
+    let r0 = (band.y / ts).round() as u32;
+    let r1 = ((band.bottom() / ts).round() as u32).max(r0 + 1);
+    (band, r0..r1)
+}
+
+/// The bands of a map `mh` tiles tall.
+pub(super) fn bands(mh: f32) -> u32 {
+    (mh / crate::map::CHUNK_SIZE as f32).ceil().max(1.0) as u32
+}
+
+/// How far round its footprint thing `t` may draw, in world pixels (`u`: world pixels a shown
+/// pixel): its symbol (at most about three times its size and two tiles), a door's swing, the
+/// lines' widths; more than [`draw_thing`] ever does.
+fn reach(t: &Thing, ts: f32, u: f32) -> f32 {
+    2.0 * t.rect[2].max(t.rect[3]) + 2.0 * ts + 12.0 * u + 2.0
 }
 
 /// The colours of a map look.
@@ -85,6 +139,14 @@ thread_local! {
     /// Paper and symbols the game made (by the colours they were made in).
     static MADE_PAPER: RefCell<Option<([u8; 4], Texture2D)>> = const { RefCell::new(None) };
     static MADE_SYMBOLS: RefCell<Option<([u8; 8], RenderTarget)>> = const { RefCell::new(None) };
+}
+
+/// Lets go of the parchment's shaders and the paper and symbols made ([`crate::render::release`]).
+pub(crate) fn release() {
+    INK_SHADER.with(|m| m.borrow_mut().take());
+    FOG_SHADER.with(|m| m.borrow_mut().take());
+    MADE_PAPER.with(|m| m.borrow_mut().take());
+    MADE_SYMBOLS.with(|m| m.borrow_mut().take());
 }
 
 /// The paper's texture and its frame: the skin's, or one made from the paper colour.
@@ -589,13 +651,27 @@ pub(super) fn paper_repeat(p: &MapPics) -> f32 {
 impl Game {
     /// Starts a parchment picture of the current map, shown at `shown` pixels per tile.
     pub(super) fn begin_ink_picture(&mut self, shown: f32, mini: bool) -> Option<InkPicture> {
+        self.begin_ink_picture_with(shown, mini, None)
+    }
+
+    /// [`Game::begin_ink_picture`] with what was made of it beside the frame (`pre`, the minimap
+    /// of a map entered: its decorations' things and its bands' masks; its picture on the card
+    /// made in the fade-out, `worldmap.target_ahead`).
+    pub(super) fn begin_ink_picture_with(&mut self, shown: f32, mini: bool, pre: Option<super::minipre::MiniPre>) -> Option<InkPicture> {
         let ts = self.ts();
         let m = &self.loaded.map;
         let (mw, mh) = (m.width.max(1) as f32, m.height.max(1) as f32);
-        let ppt = (shown * SUPERSAMPLE).min(MAX_SIDE / mw.max(mh)).max(1.0);
+        let ppt = picture_ppt(shown, mw, mh);
         let (w, h) = ((mw * ppt).ceil() as u32, (mh * ppt).ceil() as u32);
-        let rt = render_target(w, h);
+        let t = crate::perf::span("minimap_target");
+        let rt = match self.worldmap.target_ahead.take() {
+            Some((name, tw, th, rt)) if name == m.name && (tw, th) == (w, h) => rt,
+            _ => render_target(w, h),
+        };
         rt.texture.set_filter(FilterMode::Linear);
+        drop(t);
+        let t = crate::perf::span("minimap_things");
+        let spacing = tree_spacing(shown, mini, ts);
         let mini = mini || shown < MINI_BELOW;
         let placed: Vec<(String, Vec2, u8)> = self
             .loaded
@@ -604,21 +680,54 @@ impl Game {
             .filter(|e| e.active && e.kind == crate::entity::EntityKind::Prop)
             .map(|e| (e.def.clone(), e.body.pos, crate::decor::facing_turn(e.body.facing)))
             .collect();
-        // Trees closer than this are thinned: a drawn wood is clearer than the real one.
-        let spacing = if mini { 1.5 } else { 0.85 } * ts;
-        let things = mapdraw::things(m, &self.project.db, placed.iter().map(|(d, p, t)| (d.as_str(), *p, *t)), spacing);
-        let walls: Vec<[f32; 4]> = things.iter().map(|t| if matches!(t.sym, MapSymbol::Wall) { t.rect } else { [0.0; 4] }).collect();
-        let wall_edges = mapdraw::open_edges(&walls);
-        let rows = (mh / crate::map::CHUNK_SIZE as f32).ceil().max(1.0) as u32;
-        let kinds = mapdraw::slot_kinds(m, &self.project.db);
-        Some(InkPicture { map: m.name.clone(), rt, ppt, shown, mini, step: 0, rows, things, kinds, wall_edges })
+        let placed = placed.iter().map(|(d, p, t)| (d.as_str(), *p, *t));
+        let merge = crate::perf::span("minimap_merge");
+        let mut edges = None;
+        let (things, kinds, masks, masks_k) = match pre.filter(|p| p.map == m.name && p.spacing == spacing) {
+            Some(pre) => {
+                let masks = pre.masks.into_iter().map(Some).collect();
+                if pre.placed.len() == placed.len() && pre.placed.iter().zip(placed.clone()).all(|((d, p, t), (d2, p2, t2))| d == d2 && *p == p2 && *t == t2) {
+                    // (The props placed are those the map places, as the thread was given them.)
+                    edges = Some(pre.edges);
+                    (pre.merged, pre.kinds, masks, pre.k)
+                } else {
+                    // (Thinning leaves only trees out: without placed trees the decorations'
+                    // thinned list merges into the same things.)
+                    let placed = mapdraw::placed_things(&self.project.db, placed);
+                    let things = if mapdraw::has_trees(&placed) {
+                        let mut all = mapdraw::merge_things(&pre.decor, &placed);
+                        mapdraw::thin_things(&mut all, spacing);
+                        all
+                    } else {
+                        mapdraw::merge_things(&pre.thinned, &placed)
+                    };
+                    (things, pre.kinds, masks, pre.k)
+                }
+            }
+            None => (mapdraw::things(m, &self.project.db, placed, spacing), mapdraw::slot_kinds(m, &self.project.db), Vec::new(), 0),
+        };
+        drop(merge);
+        let t_edges = crate::perf::span("minimap_walls");
+        let wall_edges = edges.unwrap_or_else(|| mapdraw::open_edges(&mapdraw::wall_boxes(&things)));
+        drop(t_edges);
+        let rows = bands(mh);
+        let u = ts / shown;
+        let reach = things.iter().map(|t| t.rect[3] + reach(t, ts, u)).fold(0.0, f32::max);
+        drop(t);
+        let n = rows as usize;
+        Some(InkPicture { map: m.name.clone(), rt, ppt, shown, mini, rows, ground: vec![false; n], whole: vec![false; n], cleared: false, things, reach, kinds, wall_edges, masks, masks_k, frames: 0, said_shown: false })
     }
 
-    /// Draws up to `steps` more bands of `pic` (see the module's description); true when done.
-    pub(super) fn ink_picture_step(&mut self, pic: &mut InkPicture, look: &MapPics, steps: u32) -> bool {
+    /// Makes up to `steps` more bands of `pic` whole (see the module's description), those nearest
+    /// tile row `near` first (None: from the top); true when done. A band is whole once its ground
+    /// and its neighbours' are drawn and then the things that reach into it, clipped to it, in
+    /// their order: each pixel gets the paper, the ground and the things over it as when the bands
+    /// were drawn from the top, whatever the order (`tests/play/minimap.rs`).
+    pub(super) fn ink_picture_step(&mut self, pic: &mut InkPicture, look: &MapPics, steps: u32, near: Option<f32>) -> bool {
         if pic.map != self.loaded.map.name {
             return true;
         }
+        pic.frames += 1;
         let ts = self.ts();
         let m = &self.loaded.map;
         let (mw, mh) = (m.width.max(1) as f32, m.height.max(1) as f32);
@@ -630,57 +739,84 @@ impl Game {
         let u = ts / pic.shown;
         let paper_world = paper_repeat(look) * u;
         // (Before the camera: making the symbols the first time draws into a picture of their own.)
+        let t = crate::perf::span("minimap_symbols");
         let (sym_tex, sym_rects) = symbols(look, inks);
+        drop(t);
         // (Masks as fine as the picture is: a big map's picture is smaller than shown.)
         let k_tex = mapdraw::texels_per_tile(pic.ppt / SUPERSAMPLE);
         let cam = Camera2D { target: world / 2.0, zoom: vec2(2.0 / world.x, 2.0 / world.y), render_target: Some(pic.rt.clone()), ..Default::default() };
         set_camera(&cam);
+        if !pic.cleared {
+            clear_background(inks.paper);
+            pic.cleared = true;
+        }
+        let rows = pic.rows as usize;
+        let (tw, th) = (pic.rt.texture.width(), pic.rt.texture.height());
+        let px_per_world = th / world.y;
         for _ in 0..steps {
-            let k = pic.step;
-            if k > pic.rows {
-                break;
-            }
-            if k < pic.rows {
-                let band = Rect::new(0.0, k as f32 * span, world.x, (span).min(world.y - k as f32 * span));
-                if k == 0 {
-                    clear_background(inks.paper);
-                }
-                draw_paper(look, band, Vec2::ZERO, paper_world);
-                self.draw_ink_ground(pic, band, inks, k_tex);
-            }
-            if k >= 1 {
-                let (top, bottom) = ((k - 1) as f32 * span, k as f32 * span);
-                // (Sorted by their feet: the band's are a run; what lies above or below the map
-                // belongs to its first or last band.)
-                let from = if k == 1 { 0 } else { pic.things.partition_point(|t| t.feet_y() < top) };
-                let to = if k == pic.rows { pic.things.len() } else { pic.things.partition_point(|t| t.feet_y() < bottom) };
-                for n in from..to.max(from) {
-                    draw_thing(&pic.things[n], pic.wall_edges.get(n).copied().unwrap_or([true; 4]), inks, &sym_tex, &sym_rects, u, ts, mini);
+            // The next band: the one nearest `near` not whole yet.
+            let Some(k) = (0..rows).filter(|b| !pic.whole[*b]).min_by_key(|b| near.map_or(*b, |n| ((*b as f32 + 0.5) * crate::map::CHUNK_SIZE as f32 - n).abs() as usize * rows + *b)) else { break };
+            for g in k.saturating_sub(1)..(k + 2).min(rows) {
+                if !pic.ground[g] {
+                    let (band, tiles) = band_of(g as u32, world, ts);
+                    draw_paper(look, band, Vec2::ZERO, paper_world);
+                    self.draw_ink_ground(pic, band, tiles, g, inks, k_tex);
+                    pic.ground[g] = true;
                 }
             }
-            pic.step += 1;
+            // The things that may reach into the band, those whose feet are in it or below it (as
+            // drawn from the top, a thing's band is drawn after the ground of the next one), clipped
+            // to the band's rows of the picture (the first and last to the picture's edges).
+            let (band, _) = band_of(k as u32, world, ts);
+            let from = if k <= 1 { 0 } else { pic.things.partition_point(|t| t.feet_y() < (k - 1) as f32 * span) };
+            let to = pic.things.partition_point(|t| t.feet_y() <= band.bottom() + pic.reach);
+            let row_of = |y: f32| ((y * px_per_world - 0.5).ceil().max(0.0) as i32).min(th as i32);
+            let top = if k == 0 { 0 } else { row_of(band.y) };
+            let bottom = if k + 1 == rows { th as i32 } else { row_of(band.bottom()) };
+            // (A render target is drawn upside down, as OpenGL's were: its clip counts rows from
+            // the picture's bottom.)
+            set_clip(Some((0, th as i32 - bottom, tw as i32, bottom - top)));
+            for n in from..to.max(from) {
+                let t = &pic.things[n];
+                let e = reach(t, ts, u) + ts;
+                if t.rect[1] - e <= band.bottom() && t.rect[1] + t.rect[3] + e >= band.y {
+                    draw_thing(t, pic.wall_edges.get(n).copied().unwrap_or([true; 4]), inks, &sym_tex, &sym_rects, u, ts, mini);
+                }
+            }
+            set_clip(None);
+            pic.whole[k] = true;
         }
         set_default_camera();
         pic.done()
     }
 
     /// The ground's ink for one band (`band` in world pixels).
-    fn draw_ink_ground(&self, pic: &InkPicture, band: Rect, inks: Inks, k: u32) {
+    fn draw_ink_ground(&self, pic: &InkPicture, band: Rect, tiles: std::ops::Range<u32>, index: usize, inks: Inks, k: u32) {
         let Some(mat) = ink_shader() else { return };
         let ts = self.ts();
         let m = &self.loaded.map;
         if m.ground.is_empty() || pic.kinds.iter().all(|k| matches!(k, MapKind::Plain | MapKind::Auto)) {
             return;
         }
-        let r0 = (band.y / ts).round() as u32;
-        let r1 = ((band.bottom() / ts).round() as u32).max(r0 + 1);
-        let masks = mapdraw::masks(m, &pic.kinds, r0..r1, k);
+        // (Made beside the frame for a minimap, else now.)
+        let t = crate::perf::span("minimap_masks");
+        let made;
+        let masks = match pic.masks.get(index).and_then(|m| m.as_ref()).filter(|_| pic.masks_k == k) {
+            Some(m) => m,
+            None => {
+                made = mapdraw::masks(m, &pic.kinds, tiles, k);
+                &made
+            }
+        };
+        drop(t);
         let tex = |b: &[u8]| {
             let t = Texture2D::from_rgba8(masks.w as u16, masks.h as u16, b);
             t.set_filter(FilterMode::Linear);
             t
         };
+        let t = crate::perf::span("minimap_masks_upload");
         let (ta, tb, tc) = (tex(&masks.a), tex(&masks.b), tex(&masks.c));
+        drop(t);
         let texel = ts / masks.k as f32;
         let origin = vec2(masks.origin.0 as f32, masks.origin.1 as f32) * ts;
         mat.set_texture("MaskB", tb);
@@ -745,7 +881,7 @@ impl Game {
         let t = crate::perf::span("map_ink_screen");
         self.worldmap.ink_screen = None;
         if let Some(mut pic) = self.begin_ink_picture(zoom, false) {
-            while !self.ink_picture_step(&mut pic, look, u32::MAX) {}
+            while !self.ink_picture_step(&mut pic, look, u32::MAX, None) {}
             dump(&pic, "screen");
             self.worldmap.ink_screen = Some(pic);
         }
@@ -766,18 +902,103 @@ impl Game {
         }
         let mut pic = match self.worldmap.ink_drawing.take() {
             Some(p) if p.map == name && p.shown == zoom => p,
-            _ => match self.begin_ink_picture(zoom, true) {
-                Some(p) => p,
-                None => return,
-            },
+            _ => {
+                // (What was made of it beside the frame, being made still: none begun yet.)
+                let pre = match self.minimap_pre(&name, zoom) {
+                    super::minipre::Got::Waiting => return,
+                    super::minipre::Got::Made(pre) => Some(pre),
+                    super::minipre::Got::None => None,
+                };
+                let _t = crate::perf::span("minimap_begin");
+                match self.begin_ink_picture_with(zoom, true, pre) {
+                    Some(p) => p,
+                    None => return,
+                }
+            }
         };
-        if self.ink_picture_step(&mut pic, look, super::worldmap::PICTURE_BANDS_A_FRAME) {
+        // The bands round the hero first: the minimap shows as soon as those it shows are whole.
+        let t = crate::perf::span("minimap_bands");
+        let whole = self.ink_picture_step(&mut pic, look, super::worldmap::PICTURE_BANDS_A_FRAME, Some(self.player.pos.y / self.ts()));
+        drop(t);
+        if !pic.said_shown && (whole || self.minimap_covered(&pic)) {
+            pic.said_shown = true;
+            crate::perf::step("map", "minimap_shown", 0.0, &format!("map={} frames={}", pic.map, pic.frames));
+        }
+        if whole {
+            crate::perf::step("map", "minimap_whole", 0.0, &format!("map={} frames={} bands={}", pic.map, pic.frames, pic.rows));
             dump(&pic, "minimap");
             self.worldmap.ink_mini = Some(pic);
+            self.worldmap.ink_drawing = None;
             self.worldmap.fog_at = 0.0;
         } else {
             self.worldmap.ink_drawing = Some(pic);
         }
+    }
+
+    /// For tests (`tests/play/minimap.rs`): the HUD minimap's picture of the current map made
+    /// whole, `steps` bands at a time, those nearest tile row `near` first (None: from the top),
+    /// with what is made of it beside the frame (`beside`, waited for) or without; read back.
+    /// `near` = `Some(f32::NAN)`: drawn as before 0.42 (the reference), from the top, a band's
+    /// paper and ground and then the things of the band above, nothing clipped. Call it inside a
+    /// frame.
+    #[doc(hidden)]
+    pub fn minimap_picture_made(&mut self, near: Option<f32>, steps: u32, beside: bool) -> Option<Image> {
+        let (side, tiles) = self.minimap_element()?;
+        let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
+        let (zoom, _) = mapdraw::minimap_view(side, tiles, self.player.pos / self.ts(), mw, mh, true);
+        let pre = if beside {
+            let map = std::mem::replace(&mut self.loaded.map, crate::map::Map::new("", 1, 1));
+            self.start_minimap_pre(&map);
+            self.loaded.map = map;
+            let name = self.loaded.map.name.clone();
+            loop {
+                match self.minimap_pre(&name, zoom) {
+                    super::minipre::Got::Waiting => std::thread::yield_now(),
+                    super::minipre::Got::Made(pre) => break Some(pre),
+                    super::minipre::Got::None => return None,
+                }
+            }
+        } else {
+            None
+        };
+        let mut pic = self.begin_ink_picture_with(zoom, true, pre)?;
+        let look = look();
+        if near.is_some_and(f32::is_nan) {
+            self.ink_picture_plainly(&mut pic, &look);
+        } else {
+            while !self.ink_picture_step(&mut pic, &look, steps, near) {}
+        }
+        Some(pic.rt.texture.get_texture_data())
+    }
+
+    /// The picture drawn as before 0.42 (for the test above).
+    fn ink_picture_plainly(&mut self, pic: &mut InkPicture, look: &MapPics) {
+        let ts = self.ts();
+        let m = &self.loaded.map;
+        let world = vec2(m.width.max(1) as f32 * ts, m.height.max(1) as f32 * ts);
+        let inks = inks(look);
+        let span = crate::map::CHUNK_SIZE as f32 * ts;
+        let u = ts / pic.shown;
+        let (sym_tex, sym_rects) = symbols(look, inks);
+        let k_tex = mapdraw::texels_per_tile(pic.ppt / SUPERSAMPLE);
+        set_camera(&Camera2D { target: world / 2.0, zoom: vec2(2.0 / world.x, 2.0 / world.y), render_target: Some(pic.rt.clone()), ..Default::default() });
+        clear_background(inks.paper);
+        let rows = pic.rows;
+        for k in 0..=rows {
+            if k < rows {
+                let (band, tiles) = band_of(k, world, ts);
+                draw_paper(look, band, Vec2::ZERO, paper_repeat(look) * u);
+                self.draw_ink_ground(pic, band, tiles, k as usize, inks, k_tex);
+            }
+            if k >= 1 {
+                let from = if k == 1 { 0 } else { pic.things.partition_point(|t| t.feet_y() < (k - 1) as f32 * span) };
+                let to = if k == rows { pic.things.len() } else { pic.things.partition_point(|t| t.feet_y() < k as f32 * span) };
+                for n in from..to.max(from) {
+                    draw_thing(&pic.things[n], pic.wall_edges.get(n).copied().unwrap_or([true; 4]), inks, &sym_tex, &sym_rects, u, ts, pic.mini);
+                }
+            }
+        }
+        set_default_camera();
     }
 
     /// For `status`: `shown`, `hidden` (by its flag: the minimap plugin's key, N) or `none` (the
@@ -791,6 +1012,14 @@ impl Game {
         }
     }
 
+    /// Whether the bands of `pic` the minimap shows now (round the hero) are whole.
+    fn minimap_covered(&self, pic: &InkPicture) -> bool {
+        let Some((side, tiles)) = self.minimap_element() else { return pic.done() };
+        let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
+        let (zoom, o) = mapdraw::minimap_view(side, tiles, self.player.pos / self.ts(), mw, mh, true);
+        pic.shows(o.y, o.y + side / zoom)
+    }
+
     /// The first minimap the HUD shows: its side in pixels and the tiles it shows across.
     pub(super) fn minimap_element(&self) -> Option<(f32, f32)> {
         self.plugin_hud.values().chain(self.world.hud.values()).filter(|e| !self.hud_hidden(e)).find_map(|e| match e.kind {
@@ -802,7 +1031,10 @@ impl Game {
     /// A minimap on parchment: `r` on the screen showing `tiles` across (a small map whole), in
     /// a frame of paper with a double rule, the quests' flags and the player's pin.
     pub(super) fn draw_ink_minimap(&self, look: &MapPics, r: Rect, tiles: f32) {
-        let Some(pic) = self.worldmap.ink_mini.as_ref().filter(|p| p.map == self.loaded.map.name) else { return };
+        // (The picture being made once the bands it shows here are whole.)
+        let name = &self.loaded.map.name;
+        let pic = self.worldmap.ink_mini.as_ref().filter(|p| p.map == *name).or_else(|| self.worldmap.ink_drawing.as_ref().filter(|p| p.map == *name && self.minimap_covered(p)));
+        let Some(pic) = pic else { return };
         let inks = inks(look);
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
         let ts = self.ts();

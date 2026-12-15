@@ -339,6 +339,7 @@ impl Renamer<'_> {
         for s in &mut e.schedule {
             self.follow(RefKind::Map, &mut s.map);
         }
+        self.follow(RefKind::Prop, &mut e.carrying);
     }
 
     /// The diseases a stat block's attacks give (a diseased rat's bite): renamed with the disease,
@@ -639,7 +640,10 @@ impl Renamer<'_> {
             Action::Teleport { map, .. } | Action::SetSpawners { map, .. } | Action::SetWeather { map, .. } => self.fix(RefKind::Map, map),
             Action::PlaySound { sound, .. } | Action::PlayMusic { sound, .. } | Action::PlayMusicEffect { sound, .. } => self.fix(RefKind::Sound, sound),
             Action::CallCommon { id } => self.fix(RefKind::CommonEvent, id),
-            Action::OpenWorldMap { world, .. } => self.fix(RefKind::WorldMap, world),
+            Action::OpenWorldMap { world, by, .. } => {
+                self.fix(RefKind::WorldMap, world);
+                self.fix(RefKind::Vehicle, by);
+            }
             Action::GiveVehicle { vehicle, world, .. } => {
                 self.fix(RefKind::Vehicle, vehicle);
                 self.fix(RefKind::WorldMap, world);
@@ -721,6 +725,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
         if !d.model.is_empty() {
             r.fix(RefKind::Model, &mut d.model);
         }
+        if let Some(w) = d.walk_on.as_mut().filter(|w| !w.step.is_empty()) {
+            r.fix(RefKind::Sound, &mut w.step);
+        }
         r.triggers(&mut d.triggers);
         r.container(&mut d.container);
         r.lock(&mut d.lock);
@@ -777,6 +784,9 @@ fn db_pass(db: &mut Database, config: &mut ProjectConfig, kind: RefKind, old: &s
     }
     for d in &mut db.materials {
         r.fix(RefKind::Sound, &mut d.step);
+        if let Some(w) = &mut d.water {
+            r.fix(RefKind::Material, &mut w.bed);
+        }
     }
     for d in &mut db.scatter {
         for (p, _) in &mut d.props {
@@ -1067,7 +1077,10 @@ pub fn refs_of_scatter(d: &crate::decor::ScatterDef) -> Vec<(RefKind, String)> {
 }
 
 pub fn refs_of_material(d: &crate::ground::MaterialDef) -> Vec<(RefKind, String)> {
-    if d.step.is_empty() { vec![] } else { vec![(RefKind::Sound, d.step.clone())] }
+    let mut out = if d.step.is_empty() { vec![] } else { vec![(RefKind::Sound, d.step.clone())] };
+    // (Water's bed: the ground seen through its shallows.)
+    out.extend(d.water.iter().filter(|w| !w.bed.is_empty()).map(|w| (RefKind::Material, w.bed.clone())));
+    out
 }
 
 /// A model needs its rig template and, a body, its own pieces. (A piece doesn't need the bodies
@@ -1123,6 +1136,9 @@ pub fn refs_of_prop(d: &crate::defs::PropDef) -> Vec<(RefKind, String)> {
     }
     if !d.model.is_empty() {
         r.fix(RefKind::Model, &mut d.model);
+    }
+    if let Some(w) = d.walk_on.as_mut().filter(|w| !w.step.is_empty()) {
+        r.fix(RefKind::Sound, &mut w.step);
     }
     r.triggers(&mut d.triggers);
     r.container(&mut d.container);
@@ -1377,7 +1393,7 @@ mod tests {
             y: 0,
             w: 1,
             h: 1,
-            kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into() },
+            kind: ZoneKind::Portal { target_map: "village".into(), target_spawn: "s".into(), by_door: false },
             triggers: vec![],
             loot: None,
             shape: Default::default(),
@@ -1415,6 +1431,7 @@ mod tests {
         languages: vec![],
         eight_facings: true,
         shadow_softness: 1.0,
+        loading_sign: Default::default(),
         map_titles: [("village".to_string(), "Emberbrook".to_string())].into(),
         fonts: crate::fonts::FontRoles { ui: "mono".into(), fallback: vec!["cjk".into()], ..Default::default() },
         skin: "wood".into(),

@@ -1545,7 +1545,7 @@ impl Game {
                         Row::Race => (race.as_ref().map_or(String::new(), |r| r.name.clone()), None),
                         Row::Body => {
                             let b = self.creator_body(c);
-                            let label = self.project.db.model(&b).map_or_else(|| b.clone(), |m| m.label().to_string());
+                            let label = self.project.db.model(&b).map_or_else(|| b.clone(), |m| crate::lang::tr(m.label()));
                             (label, None)
                         }
                         Row::Feature(f) => {
@@ -1596,7 +1596,9 @@ impl Game {
             let (fw, fh) = self.character_frame_size(&a);
             let big = (190.0 / fh).floor().max(1.0);
             let dest = Rect::new(pr.x + (pr.w - fw * big) / 2.0, pr.y + 6.0, fw * big, fh * big);
-            // The model walks with its clip; standing in the four directions below.
+            // The model walks with its clip; standing in the four directions below (a close view:
+            // its textures at full detail, `render::detail`).
+            self.assets.models.set_close(true);
             let gear = super::paperdoll::Gear::default();
             if let Some(cell) = self.model_cell(&a, &gear, (facing, super::paperdoll::Anim::Walking((c.time * 100.0) as u32))) {
                 self.assets.models.draw_in(&cell, dest, WHITE);
@@ -1607,6 +1609,7 @@ impl Game {
                     self.assets.models.draw_in(&cell, r, WHITE);
                 }
             }
+            self.assets.models.set_close(false);
         }
 
         // The race under the preview: its increases, speed, size and senses, its traits.

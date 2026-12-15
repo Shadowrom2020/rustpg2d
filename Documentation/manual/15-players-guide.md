@@ -21,6 +21,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | 1–8 | In a fight: the turn's actions on the bar |
 | F | The action bar: Left / Right choose an entry, E opens it, Esc leaves |
 | Space | End the turn (in a fight) |
+| Space (hold) | Fast forward a cut-scene: the world runs eight times as fast, its lines show whole and go on by themselves after a moment (a choice still waits for you); the lower black bar says *Hold Space: fast forward* |
 | C / I | The character window: character sheet and inventory |
 | K / L | The character window's *Sheet* tab (your character sheet: scores, saving throws, skills, armor class, hit points, conditions, languages, features and traits; R there: short rest) and *Spells* tab (your spellbook: slots, prepare with P, cast with Enter; for casters). Up / Down or the mouse wheel move through the features and the spells |
 | Tab / Shift+Tab | Next / previous tab of the open window (*Previous tab* has Shift+Tab until you give it a key) |
@@ -28,20 +29,20 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | M | The map screen |
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
-| G | Companion orders (with companions along; also the action bar's *Party*) |
+| B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows; in a fight it takes back what you were aiming (a target or tile for an attack or spell) before it opens the menu |
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
-| Right click | Walk to the character, item or prop under the cursor and interact with it |
+| Right click | Walk to the character, item or prop under the cursor and interact with it; on open floor only walk there |
 
 A **yellow frame** under the pointer means "this does something": characters, items on the
 ground, and the props a click or E uses (a chest, a door, a bed or a seat, a sign, a lever, a tree
 to chop, a farm plot, a trap you noticed, a market stall someone keeps, a fallen foe's corpse
 that still holds something). Scenery and furniture
 without a use (a table, a barrel) get no frame: the pointer shows the tile under it instead, and a
-right-click there walks to that tile as on open ground. E in front of such a prop passes it by and
+right-click there walks to that tile as on open ground (a right-click on open floor uses nothing the hero faces on arriving: not a pew or a door beside the tile). E in front of such a prop passes it by and
 talks to whoever is near. The pointer finds what is drawn where it is, the thing in front first: a
 sign standing before a house is found where its picture is, the house's door where the door is
 drawn (the frame then shows its doorway, and a right-click, or a left one, walks in), and nothing
@@ -189,7 +190,7 @@ dawn.
 
 ## Fighting
 
-![A fight: the turn order at the top, the reachable tiles, the cursor on a goblin with the chance to hit, the action bar](../images/game-combat.webp)
+![A fight against two wolves: the turn order at the top, the reachable tiles, the cursor on a wolf with the chance to hit, the action bar](../images/game-combat.webp)
 
 A fight starts when an enemy notices you, or when you attack one (X, or a click on it). Everyone
 near rolls **initiative**; the **turn order** bar at the top shows who acts when, with everyone's
@@ -241,7 +242,7 @@ The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) 
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice
 twice).
 
-**Companions handed to the AI** (orders menu, G: *AI fights*) fight on their own: they heal a
+**Companions handed to the AI** (orders menu, B: *AI fights*) fight on their own: they heal a
 badly hurt friend, cast their spells, step away from enemies to shoot and attack. Enemies do the
 same: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
 
@@ -290,7 +291,7 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
 - **Character creator** (after *New game*, when the game has one), step by step: Up / Down
   choose a row, Left / Right change it, Enter goes on, Esc goes back a step.
   1. *Who*: type a name, then your race (its ability increases, speed and traits show under the
-     picture), sex, body, hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
+     picture), sex, body (when the race offers more than one: the starter library's races offer three builds per sex, slim, strong and heavy; a look only, no ability follows from it), hair style and beard (when the game offers some) and colours (skin, hair, clothing…).
   2. *Class*: your class, its skills and level 1's choices (a fighting style, a domain…).
   3. *Ability scores*: the standard array placed for your class, point buy with 27 points, or 4d6
      rolls (Left / Right swap or raise a score), and what your race lets you choose (skills, a
@@ -318,8 +319,10 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | Graphics | Fullscreen | On / off |
 | | View size | *Closer*, *Normal* or *Wider*: how much of the world the view shows (a quarter larger, or a fifth smaller, than normal). The view itself follows the window's size: a tile is 96 × 48 pixels in a window 720 pixels high and 144 × 72 at 1080; from 1440 on a taller window shows more of the world (up to half again as much at 2160), and a wide window shows more at its sides |
 | | Interface size | How large the windows, menus, the dialog box and the HUD are drawn, apart from the world (since 0.37): *Auto* (the default) follows the window, 100 % in a window of 1280 × 720, 150 % at 1920 × 1080, 300 % at 3840 × 2160, down to 60 % in a small window; or 75 % to 400 % chosen. A size too large for the window is drawn at the largest that keeps every window on screen, shown in brackets beside it |
-| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer and in the web game, where they cost much |
-| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer and in the web game (as *Shadows*) |
+| | Shadows | On / off: the sun's and the moon's shadows on everything, or soft dark patches under what stands. On with a graphics card; off on a software renderer, where they cost much |
+| | Smoothing | On / off: smooth edges (4x multisampling). On with a graphics card, off on a software renderer (as *Shadows*) |
+| | Water reflections | On / off (since 0.41): what stands at the water (houses, trees, piles, people) mirrored in it, broken by its ripples. Off, the water still mirrors the sky. On with a graphics card, off on a software renderer (as *Shadows*) |
+| | Texture detail | *Automatic* (the default), *Full*, *Half* or *Quarter* (since 0.42): how fine the pictures of the ground and the 3D models are kept on the graphics card. *Automatic* keeps only what the window and the *View size* can show (never less than one texel a screen pixel, so it looks as *Full*) and saves a few hundred MB of the card's memory in a small window; a larger window, *Closer* or photo mode's zoom take finer pictures at once, a smaller view coarser ones a couple of seconds later or at the next map change. *Full* keeps every picture whole; *Half* and *Quarter* leave out at least one or two levels, each half the size of the one before (never less than one texel a world pixel): softer, for cards with little memory. The dialog's portrait, the character creator's and the character window's figure are always drawn at full detail; the interface's pictures, fonts and icons are never reduced |
 | | Shake & flash | The screen shake and red flash when hurt, shakes from explosions, and the short pause when a blow lands |
 | | Show FPS | On / off |
 | Sound | Master, Music, Effects, Ambience volume | In 10 % steps (ambience = the rain and the sounds of places: birds, rivers, a tavern's murmur) |
@@ -331,7 +334,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |
 | Accessibility | Text size, Captions, High contrast, Hold to repeat | **Text size** *Normal* / *Large* / *Larger* (125 %, 150 %: dialogs and choices, messages, speech bubbles, captions, the item details); **Captions** (what sounds and music are heard, written at the bottom left with `<` / `>` for the side a sound came from; at the top right while a window is open); **High contrast** (black panels with bright borders, plain white text, outlined damage numbers); **Hold to repeat** (holding Attack keeps attacking at the weapon's speed, holding E, or the right mouse button on a tree or a rock, keeps chopping or mining) |
 
-Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS, and in the browser for web games. Achievements are kept there too, not in save games.
+Options are saved per game and kept between sessions and save games: in `~/.config/rustpg/<game>/settings.ron` on Linux, `%APPDATA%\rustpg\<game>` on Windows, `~/Library/Application Support/rustpg/<game>` on macOS. Achievements are kept there too, not in save games.
 
 ## Photo mode
 
@@ -352,7 +355,7 @@ Pictures are PNG files at the window's size, named after the game and the moment
 (`Emberbrook-2026-11-15_10-05-18.png`), in your Pictures folder: `~/Pictures/<game name>` on
 Linux (or wherever `XDG_PICTURES_DIR` points, e.g. `~/Bilder`), `Pictures\<game name>` on Windows,
 `~/Pictures/<game name>` on macOS; when that can't be written, a `photos` folder next to the save
-games. The browser version offers each picture as a download.
+games.
 
 ## Where saves are kept
 
@@ -361,4 +364,3 @@ games. The browser version offers each picture as a download.
 | Linux | `~/.local/share/<game-name>/saves` (Flatpak: `~/.var/app/<app id>/data/<game-name>/saves`) |
 | Windows | `%APPDATA%\<game-name>\saves` |
 | macOS | `~/Library/Application Support/<game-name>/saves` |
-| Web | The browser's storage for the site |

@@ -36,6 +36,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("model_sheet", Own("a picture of a 3D model (Models::sheet)")),
     ("model_check", Own("reads: Workspace::model_checked")),
     ("kit_build", Own("the figure kit's scripts (scripts/art/kit)")),
+    ("compact_models", Commands(&["assets.compact_models"])),
     ("fit_rig", Own("Workspace::fit_rig (the model workshop's rig templates)")),
     ("share_model_clips", Own("Workspace::share_clips (the model workshop's Share)")),
     ("edit_frames", Own("frame_ops.rs on a sheet's picture (the pixel editor's frame operations)")),
@@ -79,7 +80,7 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("read_script", Own("reads: a script file")),
     ("write_script", Own("a script file written and checked (the script's tab)")),
     ("check_script", Own("reads: the script check")),
-    ("problems", Commands(&["check.problems"])),
+    ("problems", Commands(&["check.problems", "check.models"])),
     ("scripting_api", Own("reads: the script API table")),
     ("translation_template", Own("langs.rs (the Languages page's Add)")),
     ("read_translation", Own("reads: a translation file")),
@@ -96,6 +97,8 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("pack_source_add", Own("packs.rs: add_source (the Library tab's sources)")),
     ("pack_source_remove", Own("packs.rs: remove_source (the Library tab's sources)")),
     ("pack_to_project", Own("library.rs: Workspace::library_to_project from an installed pack")),
+    ("rename_file", Own("a file of the asset folders renamed, its definitions following (assetfiles.rs)")),
+    ("delete_file", Own("a file of the asset folders deleted, kept in editor/backup (assetfiles.rs)")),
     ("write_asset", Own("a file written into the project's art folders, the art reloaded")),
 ];
 
@@ -129,6 +132,7 @@ pub const NOT_FOR_AGENTS: &[(&str, &str)] = &[
     ("map.cut", "agents move regions as structures: capture_structure, clear_region, place_structure"),
     ("map.walls", "the Build tool's; agents place lines of wall props with place_objects"),
     ("map.room", "the Build tool's; agents use place_objects, paint_ground and building props (upsert_def)"),
+    ("map.level", "the Build tool's; agents make the map with create_map and join it with place_entity (the stairs) and add_zone (a portal and a spawn on each side)"),
     ("map.house", "the Build tool's; agents make a building prop with upsert_def and place it"),
     ("map.roof", "the Build tool's; agents make a building prop with upsert_def and place it"),
     ("map.opening", "the Build tool's; a building's openings are fields of its prop (upsert_def)"),

@@ -16,12 +16,14 @@ somewhere specific; `--dev` adds the developer console and live script reloading
 start without the map's *Map enter* triggers (those that run *once* count as run: the map's intro
 doesn't play when the hero comes back), `--cutscene-at SECS` from that moment of its timeline
 (the timeline's *Play from here*); `--load FILE` starts from a save file (the editor's *Play from
-here with the test setup* writes one). A crafted save in `saves/quick.ron` loaded with `press f9`
+here with the test setup* writes one); `--lang CODE` plays in a language the game offers, or in one
+the engine has built in (`de`, `es`, `fr`, `it`, `ja`, `pl`, `pt-br`, `ru`, `zh-hans`: its menus and
+windows in it, the game's content as written; `status` prints `lang=`). A crafted save in `saves/quick.ron` loaded with `press f9`
 starts in a precise situation (loading never fires *Map enter* triggers; what it leaves out has its
 default: without `abilities` the hero has 10 in each).
 
 What a script can't hear or see is still tested by hand: the sound by ear, the game on another
-platform, in a browser or on a big screen with a real graphics card. The engine's own list of such
+platform or on a big screen with a real graphics card. The engine's own list of such
 checks is `Documentation/dev/hand-tests.md` in its source, a line a check with what to look for; it
 makes a good list for a game before its release too.
 
@@ -61,8 +63,10 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `travelclick PLACE\|travel\|close\|way:ID` | The open travel screen of a world map: clicks a known place (by its id: a first click picks it, a second travels), its *Travel* button, its close button or one of the ways to the place picked (`way:foot`, `way:own:VEHICLE`, `way:passage:VEHICLE`, as `travel=`'s `ways=` names them; hire is `passage:` too). Keys work too: arrows pick, `press tab` picks the next way, `press e` travels or skips the journey, `press escape` leaves. *(0.38)* |
 | `drag X1 Y1 X2 Y2` / `wheel DY` | Mouse drag / wheel in screen pixels (the map screen; a drag from a point to itself is a click there). Pixels of a `shot`, whatever the interface size. |
 | `console LINE` | A developer console line (the game runs with `--dev` in play-tests): `call FN`, `give ITEM N`, `take ITEM N`, `money CP`, `pay CP` (*Give money* / *Take money* in copper pieces), `charges ITEM N` (a magic item's charges left), `flag NAME on\|off`, `var NAME V`, `settime H`, `teleport MAP SPAWN`, `hp N`, `xp N`, `times [N]` / `times clear` (the script functions that took the most time), `reload`, or any Rhai expression. |
+| `detail auto\|full\|half\|quarter` | Sets the player's texture detail (Options › Graphics › Texture detail) for the run, not saved (`texture_detail=`; `RUSTPG_TEXTURE_DETAIL` overrides it). *(0.42)* |
+| `reflections on\|off\|auto` | Switches the water's reflections (Options › Graphics › Water reflections) on or off, or back to the device's default (`water=`). *(0.41)* |
 | `settime H` / `settime +H` | Sets the clock / lets H hours pass (days pass, props regrow). |
-| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1, the web game's `?autoplay=` too), learn / cast a spell, call a script function. |
+| `seed N` / `learn ID` / `cast ID` / `call FN` | Make the SRD dice roll the same from here on (also `RUSTPG_SEED=N`; automated runs start with seed 1), learn / cast a spell, call a script function. |
 | `crit always\|never\|chance` | The hits of the player's side in fights: always critical, never, or by the dice again. |
 | `encounters always\|never\|rolled` | Encounters on the way of a world map's journeys: every stretch of a route with an encounter table meets one, none ever does, or the dice decide again (with `seed N` the same each run; `road_encounters=`). *(0.38)* |
 | `attune ITEM` / `unattune ITEM` | The hero attunes to a magic item they carry (an hour passes; outside fights, at most three) / ends it; prints `[autoplay] attune ITEM: ok` or why not. *(0.31)* |
@@ -79,7 +83,8 @@ own `[game]` / `[events]` messages, and `error:` lines.
 
 A fresh game starts with the title screen unless `--no-title` (play_test's default): then it
 begins on the chosen map and spawn, with the map's *Map enter* triggers and cut-scenes
-(`cutscene=` in `status` while one plays; `press e` advances its dialogs).
+(`cutscene=` in `status` while one plays; `press e` advances its dialogs, `keydown space` fast forwards it
+until `keyup space`).
 
 ## The `status` line
 
@@ -93,7 +98,7 @@ gpu=CALLS/PASSES:MS
 astar=searches/nodes …
 menu=title|pause|options:TAB|…|-
 autosave=none|pending|saved
-cutscene=NAME|-
+cutscene=NAME dim=N fast=on|off|-
 ui_hidden=…
 battle=off|on:SECS[who in combat]
 music_fade=GAIN[>next][<old:GAIN] (`<old:GAIN` while a crossfade fades the old track out)
@@ -103,9 +108,10 @@ photo=off|on:ZOOMx:HHh[:hidden]@x,y [photo_last=PATH]
 window=closed|…
 journal=closed|quests:SEL:ID|bestiary:SEL:ID[:sketch=WxH]|dialogs:scroll=N/MAX|people:N:faces=F|rolls:scroll=N/MAX (the open journal page: the chosen quest or creature (`sketch=` once its ink sketch is made, its size in pixels), how far a log is scrolled up from the newest line, how many friends and how many of them have a portrait)
 npcs=[…]
+shots=-|[SHEET:X,Y+H>X,Y+H@P …] (arrows, bolts, thrown weapons and spell bolts flying: where one started and where it ends, the ground point under it in tiles and its height over it in world pixels, and how much of the way it has flown; they fly in a straight line from the shooter's hand to the target's chest, past it on a miss: over its head or beside its shoulder as the screen shows it)
 worldmap=closed|{open zoom=Z center=X,Y fog=true|false explored=N key=-|ROW,…} (the map screen: its zoom, the tile in the middle, the explored tiles; the key it draws, its rows in order: `tree`, `conifer`, `bush`, `rock`, `well`, `sign`, `landmark`, `grave`, `tower`, `windmill`, `campfire`, `stall`, `cave`, `you`, `quest`; `-` without one)
 minimap=shown|hidden|none (the HUD's first minimap: `hidden` while its `hide_flag` is set, as the Minimap plugin's key N sets it, kept in the save; `none` without one)
-travel=-|{open world=W at=P pick=P route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
+travel=-|{open world=W at=P pick=P [fade=cast_off|arrive] route=R hours=H [way=WAY cost=CP ways=WAY,…]} (the travel screen of a world map: where the party is, the place picked and the route there with its hours, or `closed="why"` when that route is closed (on the way only the journey's `route` and `hours`: its fare was paid); `fade=` while a journey by a vehicle casts off (the map fading out, then the screen in) or arrives (the screen fading out before the place's map), 0.41; where there is more than walking, the way picked, what it costs in copper and the ways offered: `foot`, `own:VEHICLE`, `passage:VEHICLE`)
 journey=-|{route=R from=A to=B progress=0.45 left=3.3h [vehicle=V(own|passage) [paid=CP]] [delay=2.0h] [back] [stop=event:ID] [stop=encounter fight=MAP:difficulty:budget[monster …] [clear]] [rolls=encounter@NEXT/AT,vehicle_encounter@NEXT/AT,EVENT@NEXT/AT] [ran=EVENT,…]} (a journey under way, also in a save: the hours it waits, turned back, the vehicle it is made with and what was paid for it (fare and upkeep), stopped for the route's event running or an encounter fought on a battle map (the monsters still standing; `clear` once won), the chances rolled stretch by stretch (the hour the next stretch is rolled at, the hour what came up happens or `-`), the events that ran)
 road_encounters=rolled|always|never (encounters on the way: by the dice, or forced / forbidden by autoplay `encounters`)
 world_place=WORLD/PLACE|- (where the party is, or was last, on a world map)
@@ -126,10 +132,15 @@ ai=[def:hunting|fleeing|regroup|returning@x,y …]
 bestiary=[…]
 dialog_log=N
 time=HH:MM
-light=…
+light=Bright|Outdoor|Dark|Indoors (the map's *Lighting*)
+room=N/COUNT:TILES|- (inside a building, a map lit *Indoors*: the room the hero stands in, of how many the map has, its size in tiles, `2/3:48`; `-` outside every closed room or on other maps)
+indoor=windows:N,patches:N,sun:N,casters:N|- (inside a building: its windows, the patches of daylight they let in now, how many of those are the sun's own, and the lights that cast shadows in the last frame, the nearest one or two lamps or windows; `-` on other maps)
+lit_windows=GLOWING/ALL[,out:MAP|MAP…] (the buildings on the map whose windows glow now, of those whose windows light at night; `out:` the insides the hero left with every light out, on any map (those with lamps that follow the clock: out at this hour): a building keeps its windows dark while every floor of it the hero has seen is out)
 sun=day|moon|fixed|inside@AZIMUTH/HEIGHT (the light the world is drawn in: the sun of the hour, the moon by night, `fixed` on a map whose sun stands still, `inside` on a map that doesn't follow the clock (both in the sun that stands still, `inside@257/57`); the compass direction toward it, 0 north, 90 east, and its height in degrees)
 shadows=on|off (the sun's shadows (Options › Graphics › Shadows), or the soft patches under what stands without them)
 smoothing=msaa|ss|none (smooth edges, Options › Graphics › Smoothing: 4x MSAA, or drawn twice as large with `RUSTPG_3D_AA=ss`)
+water=reflections|plain|- (water on screen in the last frame: drawn with what stands mirrored in it (Options › Graphics › Water reflections, `RUSTPG_3D_REFLECTIONS=0`), plain (the sky's colour only), or none on screen)
+water_field=PX|coarse:PX|making|- (the map's water field, made beside the game: world pixels a texel of the one drawn (8: a texel a ground cell), its coarse field drawn while the detailed one is made on a large map, `making` before either arrived, `-` without water; `+mending` while a newer one is made) *(0.41)*
 weather=kind:intensity …
 companions=[…]
 player="Name|Sex|model"
@@ -144,11 +155,14 @@ quests=[id:stage …]
 achievements=[…]
 minigame=…
 climbing=true|false
+deck=-|H/N|-/N (what is walked on above the ground, piers and bridges: the height of the deck under the hero's feet in world pixels, `12.0/9`, `-/9` off them, with how many decks the map has; `-` on a map without any)
 props=[def:state@x,y]
 crops=[…]
 doors=[name:open|closed[:locked]@x,y …]
 homes=[map …]
 furniture=[map:prop@x,y …]
+activities=[name:kind@x,y …] (characters at work now: the kind of their activity, the tile)
+work=[who:kind:anim>clip@thing[+spot]/stop:facing …] (what each character at work does and at what: the activity's kind, the animation it plays and the model's clip for it (`-` without one), the prop it works at (`-` for none; `+spot` while it stands on the prop's work spot), the stop's hour (`-` for an activity of its own, all day) and where it faces: `brom:craft:craft>Forge_medium_m@anvil+spot/07:00:up`)
 lang=CODE
 units=metric|imperial:"SPEED" (the units the game's texts show lengths and weights in, metric for every language but English, and the hero's speed as the character sheet writes it: `metric:"9 m"`, `imperial:"30 ft"`)
 fonts=[role:font …] (the roles `ui`, `dialog`, `hud`, `title`, `map`, the maps' lettering, and `number`, numbers in windows and the HUD: the project's font of the role, else the one built into the game, `sans`, `serif`, `sans_medium`, `title`, `lettering` or `numbers`; `builtin` = none of them, ProggyClean)
@@ -159,6 +173,7 @@ title_bg=map:NAME@X,Y|spawn:HOUR|-|picture:SHEET (the title screen's background)
 hud=[id:text:"…"|image:SHEET#FRAME|bar:VALUE/MAX|minimap:SIZExTILES@anchor+x,y[:hidden] …] (the HUD elements scripts set, plugins' as plugin/id; `:hidden` while its `hide_flag` is set)
 pictures=[layer:sheet@x,y:opacity[>] …] (picture layers; `>` while moving)
 screen=-|tint:r,g,b,a;flash:a;cover:a (screen tint, flash, fade)
+loading_sign=-|MAP:A (the sign on a long map change's black: the map it names and how much of it shows, 0..1, the black counted in; 0.41)
 timers=[name:seconds[+shown] …]
 input=-|number:VAR=typed|text:VAR="typed" (the open Input number / Input text window; answer it with `type`, `press backspace`, `press enter`)
 texts={name: "value" …} (text variables)
@@ -168,6 +183,7 @@ camera=player|tile:X,Y|follow:NAME[@ZOOMx][>] (what the camera looks at; `>` whi
 view=iso:ZOOM@X,Y
 view_size=closer|normal|wider:WxH (the player's view size, Options › Graphics, and the screen in pixels: the view's zoom follows the screen's size, `render::iso::normal_scale`)
 interface=auto|chosen:SCALE:WxH (the interface size, Options › Graphics: *Auto* or a chosen one, the scale the windows, menus and HUD are drawn at, and the screen in the interface's points, what their layouts have; at most what keeps the largest windows on screen)
+texture_detail=OPTION:sSCALE|full:ground=N:model18=N:models=N0/N1/N2/N3:other=N[:making] (Options › Graphics › Texture detail and the plan the textures are made with now: the option (`auto`, `half`, `quarter`) and the view's scale it was chosen for (physical screen pixels per world pixel, in eighths of an octave rounded up; photo mode's zoom counts), or `full`; the top levels left out of a ground picture of 4 texels per world pixel and of a model of 18; the models with a texture on the card by the levels their texture leaves out now: none, one, two, three; `other=` their textures still kept from another detail, 0 once a change has settled (the close views' while they show); `:making` while the textures are made again for the plan beside the frame, the ones before drawn meanwhile)
 walls=DRAWN/CUT (the isometric view: its zoom, screen pixels per projected pixel, and the tile in its middle; the props drawn as blocks last frame, a round room's sectors among them, and how many were cut down in front of the hero)
 cover=N[def@x,y|…] (props, trees and buildings see-through now because they cover the hero, a companion or a foe; in brackets which, by definition and tile)
 on_top=-|PROP@X,Y>UNDER:stub|hidden|ALPHA,… (scenery standing on a counter or a stall that follows it now: drawn on the stub of a counter cut down in front of the hero, `hidden` for one on a wall's face (a window) gone with its cut wall, or as see-through as the stall under it; entries separated by `|`)
@@ -203,7 +219,7 @@ sounds=)
 numbers=[3 6! -2 miss …]
 anims=[player:walk|idle|attackN|strike|hurt name:… (characters within 8 tiles; `>attack_thrust` etc. when their weapon or shield chose a weapon animation; a diagonal walker adds its direction: walk@se, @sw, @nw, @ne)]
 held=[who:item@R|L|B who:item@back …] (what the player and characters within 8 tiles hold, in which hand (a carried prop too); `@back` = a backpack worn, `@hip` = a one-handed weapon sheathed out of combat, `@hipL` = the left hand's second weapon sheathed at the other hip)
-parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece)
+parts=[who:style+style …] (the pieces the figures of the player and of characters within 8 tiles show: hair, outfit, headwear…, by style; worn equipment that is *Shown as* a style replaces the figure's own piece; on furniture as the figure shows there: in bed only its clothes)
 models=live/pictures/pictures drawn this frame r/pictures drawn in all/pictures let go of d
 rolls=[persuasion:16/12:ok, dex:thieves-tools:9/12:fail:nat1, 2d6:7 …]
 abilities=STR15,DEX14,…
@@ -273,7 +289,13 @@ measures ten seconds. `RUSTPG_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). `RUSTPG_OFFSCREEN=WxH`
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
-desktop can't open: `shot` works as usual; since 0.37). With
+desktop can't open: `shot` works as usual; since 0.37). `RUSTPG_ARRIVAL_HOLD=SECONDS` keeps the
+screen black at least that long in every map change (as if the next map took that long to make
+ready), so a scripted run shows the loading sign (`loading_sign=`; since 0.41).
+`RUSTPG_TEXTURE_DETAIL=auto|full|half|quarter` sets the player's *Texture detail* for a run (Options ›
+Graphics; tests and the editor's Play tab draw at *Full* without it; `texture_detail=`; since 0.42); on a fixed
+clock (`RUSTPG_FIXED_STEP`) a ground atlas for another detail is made in the frame, not on a thread, so
+its pictures are the same every run. With
 `RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)
 every second; it doesn't change what `status` measures. It also logs the script
@@ -282,31 +304,45 @@ functions that took the most time as `[perf] scripts calls=N ms=T top: NAME:call
 
 ## Measuring loading and frames
 
-`RUSTPG_PERF=1` (in the web game: `index.html?perf=1&autoplay=…`, the lines in the browser's
-console) makes the game say what loading took and where a frame's time goes, as lines starting
+`RUSTPG_PERF=1` makes the game say what loading took and where a frame's time goes, as lines starting
 with `[perf]`, one fact a line in `key=value` words (on the terminal's error output). Nothing is
 measured or printed without it.
 
 | Line | What it says |
 |---|---|
-| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `map_read` (the first map is read first: what it shows is loaded first), `sheets`, `materials`, `models` (the 3D models and item models the first map shows, side by side: `first=` how many it needs, `later=` how many more are loaded beside the frame while the game plays), `buildings`, `assets` (the steps before together), `sounds` (decoded beside the pictures and models: `waited_ms=` how much longer than them they took), `fonts`, `scripts`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started); the web game adds `web_pack` and `web_sounds`. The editor loads every model when it opens a project (side by side) and says `models` and `item_models` for all of them |
+| `load step=NAME ms=N …` | a step of starting the game: `project_read`, `window_icon`, `plugins`, `map_read` (the first map is read first: what it shows is loaded first), `sheets`, `materials`, `models` (the 3D models and item models the first map shows, side by side: `first=` how many it needs, `later=` how many more are loaded beside the frame while the game plays; the first map's buildings among them), `buildings` (`n=` the building props' models of the project, `built=` those the first map shows, built in the `models` step; the others are built when a map that shows them is about to be entered, and let go of with a map's other models), `assets` (the steps before together), `sounds` (the sound files' headers read beside the pictures and models, nothing decoded: `waited_ms=` how much longer than them they took), `fonts`, `scripts`, `setup`, `enter_map`, and `game_made` (all of making the game, `at_ms=` since the program started). The editor loads every model when it opens a project (side by side) and says `models` and `item_models` for all of them |
 | `load model id=ID ms=N` | the ten 3D models that took longest to load (of those loaded before the game started) |
+| `sound_made id=ID streamed=0\|1 ms=N` | a sound handed to the mixer the first time it plays, in the frame that plays it: a short WAV decoded whole (`streamed=0`), music, ambience and every Ogg Vorbis file streamed (`streamed=1`), and how long that took |
 | `models needed=N loaded_now=N ms=N waiting=N` | a map is entered: how many models it shows, how many of them weren't loaded yet and were loaded now (side by side), how long that took, how many are still waiting to be loaded beside the frame |
+| `models rest_stopped held_mb=N asked=N` | the models loaded beside the frame came to hold more than 192 MB (`RUSTPG_MODELS_MB`) before a map was entered again: nothing more is loaded beside the frame but what a map about to be entered asked for (`asked=`, still to come); a map then loads what it shows when it is entered |
 | `load window_ready ms=N`, `load loop_start ms=N` | since the program started: the window is there, the game starts running |
 | `load first_frame ms=N took_ms=N made=N` | the first frame: when it was done, how long it took, how many poses of 3D models it made (live ones and pictures) |
 | `load frame=K work_ms=N present_ms=N` | the first five frames: the game's own work and the wait for the screen |
 | `load poses_settled ms=N frames=N made=N` | when the first second began in which at most three new poses had to be made: everything in view is drawn (`never` when that doesn't happen within 20 seconds) |
-| `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled and on entering each map (`at=map:NAME`); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
-| `held at=WHEN sheets=N sheets_mb=N materials_mb=N models=N items=N cpu_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates): the sheets' pictures, the ground materials', the models and item models loaded now, their meshes, clips and pictures, the textures made from them |
+| `mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` | the memory the game holds (Linux; `n/a` elsewhere) once the game is made, once the poses settled, on entering each map (`at=map:NAME`) and once the models loaded beside the frame are all in (`at=loaded`: at the first frame when a map entered let go of models, since nothing is loaded beside the frame then); `swap_mb=` what of it the system swapped out (a machine short of memory swaps what wasn't used lately: the resident size falls, the game holds it all the same) |
+| `held at=WHEN sheets=N sheets_cpu_mb=N sheets_gpu_mb=N materials_mb=N models=N items=N cpu_mb=N pictures_mb=N gpu_mb=N` | what the loaded pictures and 3D models hold (estimates), said with each `mem` line but the one of the settled poses: the sheets' pictures in memory and on the graphics card (a picture several sheets share once, every level of a texture's mipmaps; the game keeps in memory only the masks of what props show and the pictures of doors and windows), the ground materials' pictures with their second textures and details (the game holds them only until the first map's atlas is begun), the models and item models loaded now, their meshes, clips and pictures (`cpu_mb`; the game keeps a model's picture only while something reads it again: until its texture is made, for good when it has colour features), of that the models' pictures and the mipmaps made ready of them (`pictures_mb`), the textures made from them as the card holds them (`gpu_mb`: every mipmap level and the glow, a texture two models hold once) |
+| `held_more at=WHEN map_mb=N map_runtime_mb=N occupancy_mb=N maps_kept=N maps_kept_mb=N ground_gpu_mb=N water_cpu_mb=N water_gpu_mb=N mapscreen_gpu_mb=N fonts=N fonts_cpu_mb=N fonts_gpu_mb=N sounds=N sounds_mb=N streamed=N streamed_mb=N music_prepared_mb=N textures=N textures_gpu_mb=N detail=PLAN` | the rest that can be sized, beside each `held` line (estimates in MB from the lengths of what is held): the map (its ground, decorations, collision, placed things), what the game keeps for it (the walking and sight grids, the live entities, the decorations' index), the occupancy grid, the maps kept for the way back, the ground's material atlases and chunk textures on the card, the water fields in memory and on the card, the map screen's and the minimap's pictures and the fog, the fonts' glyph atlases (the fonts' outlines not counted), the sounds handed to the mixer so far (a sound goes there the first time it plays: `sounds_mb` the samples of those decoded whole, `streamed` how many of them are streamed, music and ambience, and `streamed_mb` their files' bytes) and the music loops prepared beside the game, and every texture alive on the card, the ones above included (what the named kinds leave of it: the 3D scene's targets and shadow map, the skin, portraits), and the texture detail's plan they were made with (`detail=`, as `texture_detail=` says it: `auto:s2.38`, `full`). Not sized: the compiled scripts, the mixer's own buffers |
 | `let_go map=NAME models=N items=N mb=N kept_mb=N ms=N` | entering a map let go of the 3D models and item models neither it nor the map before shows, because the loaded ones held more than 192 MB (`RUSTPG_MODELS_MB=N` sets that for a run): how many went, about how much they held, how much the rest holds; from then on nothing more is loaded beside the frame, a map's models are loaded when it is entered |
 | `poses live=N live_made=N live_kb=N pictures=N pictures_mb=N dropped=N` | once the poses settled: the live poses of 3D models kept (their bones skinned on the graphics card each frame), how many were made in all, what their bones take; the still pictures of poses kept (windows, portraits), what they take and how many were let go of to stay under 96 MB |
 | `map step=read …`, `map step=enter ms=N map=NAME entities=N`, `map step=change ms=N map=NAME` | a map change: taking the map (read while the screen faded out: what was left to wait for), entering it, both together; `map step=enter_PART` its parts (`solid`: the walking grids, `entities`, `decor`, `decor_index`, `hours`, `placed`, `arrive`, `music`) |
+| `map step=ground_read ms=N n=N` | the ground's pictures a map's atlas needs read again from their files, on the thread that makes the atlas while the screen fades (the game holds none of them once the first map's atlas is begun): how many, how long |
+| `map step=ground_pack ms=N pictures=N halved=N`, `map step=ground_copy ms=N size=WxH`, `map step=ground_mips ms=N levels=N` | the rest of making a ground atlas, on its thread (at the start, during a map change's fade-out, for another texture detail): the pictures measured and packed (`halved=`: the levels the texture detail and the card's largest texture left out, together), the pictures copied into the atlas, its mipmaps |
+| `map step=ground_adopt ms=N size=WxH` | a ground atlas sent to the graphics card, every level (on the main thread: at the start, in a fade-out frame) |
+| `map step=arrival_stage ms=N map=NAME stage=STAGE` | a map change's preparation during the fade-out (`Game::prepare_arrival`), each stage once, `ms=` since the fade began: `read` (the map read beside the frame was taken and its atlas begun; `read_atlas_kept`: none needed), `minimap` (its minimap's picture begun: its picture on the card, what it shows made on a thread), `water` (its water field begun), `models_asked`, `models_loaded`, `atlas` (its atlas on the card), `stills_made` and `textures_made` (the threads making the still meshes round the arrival and the figures' textures are done), `uploaded` (all of them sent to the card), `water_drawable` (something of its water can be drawn; said when the step gets there, so it can come later than the field); `arrival_ready` follows when all are |
+| `map step=model_on_the_spot ms=N id=ID` | a 3D model a frame needed that hadn't arrived yet, loaded there and then (the frame waited for it; the creatures a map's spawners and encounters place are on the map's list since 0.42); `model_on_the_spot` in the `systems` line too |
+| `map step=minimap_ahead ms=N map=NAME` | the HUD minimap's picture of a map about to be shown begun (at the start, in a map change's fade-out): its picture on the card made, what it shows given to a thread |
+| `map step=minimap_made ms=N map=NAME things=N bands=N` | that thread done: the decorations' signs sorted and thinned, the ground's masks of every band (`bands=`; 0 when the ground shows nothing) |
+| `map step=minimap_shown ms=0 map=NAME frames=N` | the minimap shows on the map: the bands round the hero are whole, `frames=` after its picture was begun (the bands nearest the hero are drawn first) |
+| `map step=minimap_whole ms=0 map=NAME frames=N bands=N` | the minimap's picture whole, `frames=` after it was begun |
 | `map first_second map=NAME frames=N worst_ms=N made=N` | the first second on a map: its frames, the slowest of them, the poses made |
 | `save step=STEP ms=N slot=NAME` (`serialise`, `handed`, `screen_read`, `thumbnail_handed`) | saving (an autosave too), in the frame: the save game made and handed to the writer, then its picture read from the screen and handed over |
 | `save step=beside_KIND ms=N` (`file`, `thumbnail`, `photo`) | the writer beside the game: a save's file written, a thumbnail made small, encoded and written, a photo encoded and written (no frame waits for these) |
 | `load step=read_back ms=N` | making the game reads the screen back once, so the first save's thumbnail doesn't pay for setting that up |
 | `frame slow ms=N update_ms=N draw_ms=N map=NAME PART=MS …` | a frame over its sixtieth of a second: where its time went, the parts that took 1 ms or more |
 | `fight round=N fighters=N ms=N` | a fight's round is over: how long it took |
+| `detail plan=PLAN was=PLAN ground4=N standing8=N standing18=N` | the texture detail's plan changed (the window, the *View size*, photo mode's zoom, the option: a finer plan at once, a coarser one once asked for two seconds or at a map change): the plan and the one before (as `texture_detail=` says them), and the top levels it leaves out of a ground picture of 4 texels per world pixel and of models of 8 and 18 |
+| `detail step=textures ms=N made=N read_again=N` | the models' textures made again for another plan, on a thread beside the frame (the ones before drawn until all are sent to the card, three a frame: `detail_adopt` in the `systems` line): how long, how many, how many models read their picture again from their files (a model without colour features lets go of it once its texture is made) |
+| `detail step=ground_atlas ms=N plan=PLAN` | the ground's atlas made again for another plan, on a thread of its own (the atlas before is drawn until it is ready): how long that took |
 | `systems frames=N NAME=MS/CALLS …` | once a second beside the frame line: how many milliseconds a frame each part of the game took, the largest first, and how often it ran in that second (a part inside another counts in both: `pose_live` inside `draw_standing`, `astar` inside `entities`) |
 
 The parts: `occupancy` (who stands where), `entities` (characters moving; inside it `schedule`,
@@ -314,14 +350,28 @@ The parts: `occupancy` (who stands where), `entities` (characters moving; inside
 waits for them), `events`, `quests`, `player`,
 `combat`, `fight` (turns), `spawners`, `barks`, `fx`, `gather`, `sound`; drawing:
 `draw_minimap_picture` (a minimap's picture of the map, made a few bands a frame after a map
-change), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
+change, those round the hero first; inside it `minimap_begin` (a new picture begun:
+`minimap_target` its picture on the card, `minimap_things` the decorations', props' and walls'
+signs and the ground's kinds, inside it `minimap_merge` (the props placed now merged in) and
+`minimap_walls` (the walls' joins); most of these made in the fade-out since 0.42,
+`minimap_ahead`),
+`minimap_bands` (the bands drawn: `minimap_symbols` the signs' picture, made once,
+`minimap_masks` and `minimap_masks_upload` a band's masks of the ground and their textures) and
+`minimap_fog`; the map screen's picture has the same parts inside `map_ink_screen`), `map_ink_screen` (the map screen's picture, made when it opens or its zoom changes), `draw_ground`, `draw_collect` (what is near the view), `draw_flat`, `draw_shadows`,
 `draw_sort` (the depth order), `draw_cover` (what fades in front of the hero), `draw_standing`
-(characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays`,
-`draw_lights`, `draw_weather`, `draw_hud`.
+(characters, props, items; `pose_live` = live poses of 3D models made, `pose_picture` = pictures of poses drawn), `draw_overlays` (inside it `overlay_combat`, `overlay_emotes`,
+`overlay_activities` (gathering and work), `overlay_fx` (effects and animations), `overlay_mouse` (the pointer's
+marks, padlocks, traps), `overlay_decor` (the decorations drawn over everything) and `overlay_parallax`),
+`draw_lights`, `draw_weather`, `draw_submit` (the world's drawing sent to the graphics card, with
+`RUSTPG_PERF` alone: on a software renderer most of a frame's time; without the report the colour
+grade's copy of the screen sends it), `draw_grade` (the colour grade and vignette), `draw_hud`.
 
 The editor says `editor window_ready`, `editor step=project_open` (with the same `load step=`
-lines for the project's pictures and models), `editor first_map_tab` (the first map drawn in a
-tab) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
+lines for the project's pictures; its 3D models are read when first shown: `models needed=N` lines),
+`editor first_map_tab` (the first map drawn in a tab), `mem` and `held` lines (with
+`textures=N textures_gpu_mb=N`: every texture alive on the graphics card) at `project_open`,
+`first_map_tab`, `play_game_made` and `project_closed` (a project closed, or left for another;
+`RUSTPG_MODELS=all` makes it read every model when a project opens, as before 0.42) and, for the Play tab, `play step=project_read`, `play step=game_made` and its first frames
 (`play step=frame0` …). A frame of the window over its sixtieth of a second says `editor frame
 slow ms=N script_ms=N agents_ms=N ui_ms=N looking=TAB` (the script's words, the agents' tool
 calls, drawing), each line of an editor script `editor word=WORD ms=N`, and each write of an

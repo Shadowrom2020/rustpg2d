@@ -21,10 +21,10 @@ R(ust)PG draws with the graphics card's own interface, and so do the games you e
 | **Windows** | DirectX 12 (Windows 10 and 11 have it) or a driver with Vulkan |
 | **macOS** | Metal (every Mac that runs macOS 11 has it) |
 | **Linux** | A driver with Vulkan: Mesa 20 or newer for AMD and Intel graphics, NVIDIA's own driver |
-| **A web game** | A browser with WebGL 2 (current Firefox, Chrome, Edge and Safari) |
 
 Without one the editor and the game say so instead of starting: a computer that has only a
-software renderer gets that message too. In a virtual machine, turn on 3D acceleration. To build
+software renderer gets that message too, and a driver that lacks something they need (storage
+buffers, which every Vulkan, Metal and DirectX 12 driver has) is named with what it lacks. In a virtual machine, turn on 3D acceleration. To build
 R(ust)PG yourself instead, see *Building from source* in the [README](../../README.md).
 
 ### The starter asset library
@@ -134,10 +134,11 @@ What you'll find in it:
   with two round floors. Every house can be entered; about twenty
   villagers follow daily routines and go to bed in their own homes at night.
 - **Whisperwood**, a forest with giant rats, goblin archers, a bandit camp, a shrine at its heart and
-  Mother Sorrel, an old herb woman who picks toadstools by the mine path;
-  an **old mine** with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
+  Mother Sorrel, an old herb woman who picks toadstools by the track to the Wilds (a track leaves the
+  forest path east of the bridge; a sign at its fork says *Old mine, north. The Wilds, east.*);
+  an **old mine** in the foot of a mountain on the forest's north edge, with ore veins, a pitch-dark treasure room and a dwarf trader, and below it **The
   Deep Caves**, lit only by glowing mushrooms, with an underground lake and a giant wolf spider's lair;
-  and **The Wilds**,
+  and **The Wilds**, reached by the track's east end in the forest's north-east corner, which comes out on the Wilds' western edge,
   a generated 1024 × 1024 map with fifty groups of enemies (giant rats, goblin archers, wolf packs, bat
   swarms), an orc camp with its chief, an ogre guarding a bridge and an elven herbalist who
   wanders between four spots during the day.
@@ -163,7 +164,7 @@ structures in your own games.
 | **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character, a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
 | **Players make their own character** | Ticked, a new game starts in the character creator (name, look, race, class, abilities). Off at first: the game starts with the hero as you made it. |
 | **The hero** | *Chosen by the player* (in the creator; without it the hero is male), *Always male* or *Always female*. A female hero made with the basics has the heroine's figure and is called *Heroine*. |
-| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. |
+| **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. It lies outdoors: day and night come with the clock (its *Lighting* in the map's settings; a new map you make later is always bright until you choose). |
 
 **Make it** makes the project and opens it, ready to play with **F5**: a hero on grass. All of
 these can be changed later, with the rest of what a game is (the inventory's

@@ -1,0 +1,25 @@
+# The play tests CI runs (scripts/ci/engine-tests.sh): a name a line, as `cargo test -p rustpg-engine
+# --test play -- --list` prints them. The others, 77 in all, run where there is a graphics card: the
+# checks before merging (AGENTS.md) run every one of them.
+#
+# Why only these: on CI's software renderer the 77 took 75 of the job's 107 minutes (2026-12-14). Kept
+# are the ones that show what only CI's machine does: the engine drawing on a software renderer against
+# a kept picture, and one test of each part of a game's life that draws or loads differently there.
+# A test added here costs CI one to three minutes; say in a word why it must run there.
+
+# The kept picture of the example's house, drawn off screen on the software renderer.
+headless::the_example_draws_without_a_window
+# The first frames: pipelines, ground and models made.
+first_frame::first_frames_find_their_pipelines_ground_and_models_made
+# A save loaded and written again is the same.
+save_round_trip::a_save_loaded_and_saved_again_is_the_same
+# What is under the pointer on the drawn scene.
+doors::a_door_drawn_under_the_pointer_is_the_door
+# A journey with an encounter: a fight fled, then won.
+roadside::an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on
+# A map change with its black and the HUD.
+loading_sign::the_hud_goes_with_the_black_of_a_map_change
+# Spoiled projects start and play without a panic.
+bad_data::spoiled_projects_start_and_play_without_panicking
+# The light map: a house's windows follow its lamps.
+lit_windows::a_house_follows_its_lamps_on_every_floor_and_by_the_clock

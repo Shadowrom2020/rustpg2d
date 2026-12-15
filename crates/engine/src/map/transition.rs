@@ -13,7 +13,16 @@ pub enum ZoneKind {
     /// Named arrival point (`Zone::name` is the spawn name).
     Spawn,
     /// Entering the zone moves the player to `target_spawn` on `target_map`.
-    Portal { target_map: String, target_spawn: String },
+    Portal {
+        target_map: String,
+        target_spawn: String,
+        /// Left by its door: walking onto the zone doesn't leave; using the door that stands in it
+        /// (E in front of it, or a click on it) does. Inside a building the way out is a door in
+        /// its wall, which stands whole in the low near wall. Characters on their schedules
+        /// still go out and come in through the zone.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        by_door: bool,
+    },
     /// Generic area firing `Enter` / `Leave` / `Interact` triggers.
     Trigger,
     /// Invisible area where up to `count` characters spawn (typically enemies).

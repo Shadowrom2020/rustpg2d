@@ -128,6 +128,11 @@ pub enum QuickFix {
     PluginOff(String),
     /// The same: the asset library's version of the plugin, which this engine runs.
     PluginFromLibrary(String),
+    /// *The window is on a wall between two rooms*: it is taken away (map, tile).
+    TakeWindow(String, (i32, i32)),
+    /// *The stair leads to the level …, but nothing there leads back*: a portal back beside the
+    /// spawn it arrives at, to a spawn beside this one (map, the portal's uid).
+    WayBack(String, u32),
 }
 
 impl QuickFix {
@@ -137,6 +142,8 @@ impl QuickFix {
             QuickFix::SpawnPoint => "Add a spawn point".into(),
             QuickFix::PluginOff(_) => "Switch it off".into(),
             QuickFix::PluginFromLibrary(_) => "Take the library's version".into(),
+            QuickFix::TakeWindow(..) => "Take it away".into(),
+            QuickFix::WayBack(..) => "Add the way back".into(),
         }
     }
 
@@ -146,6 +153,8 @@ impl QuickFix {
             QuickFix::SpawnPoint => "Puts the spawn point the game starts at on the start map's free tile nearest its middle (one step: move it later with the Zones tool)".into(),
             QuickFix::PluginOff(id) => format!("The game leaves {id} out anyway; switched off it says nothing more. Its files and values stay: switch it on again once this editor runs it"),
             QuickFix::PluginFromLibrary(id) => format!("The asset library has a version of {id} this engine runs: it replaces the project's (the old folder is kept under editor/backup)"),
+            QuickFix::TakeWindow(map, (x, y)) => format!("Takes the window at tile {x}, {y} of {map} away (one step; Undo brings it back)"),
+            QuickFix::WayBack(map, _) => format!("On the level it leads to, a portal back to {map} beside the spawn it arrives at, and a spawn for it beside this one (one step each map)"),
         }
     }
 }
@@ -166,6 +175,18 @@ impl Problem {
     /// The fixes of one step this problem offers (the texts of the export's pre-flight,
     /// `release::check`); `library` = the asset library's plugins with their script API.
     pub fn quick_fixes(&self, library: &[(String, String)]) -> Vec<QuickFix> {
+        if self.text.starts_with(crate::interiorcheck::INNER_WINDOW) {
+            // (Its place: "map NAME: LABEL at X,Y".)
+            let at = self.place.rsplit(" at ").next().and_then(|xy| xy.split_once(',')).and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)));
+            if let (Target::Map(map), Some(at)) = (&self.target, at) {
+                return vec![QuickFix::TakeWindow(map.clone(), at)];
+            }
+        }
+        if self.text.starts_with(crate::interiorcheck::NO_WAY_BACK) {
+            if let Target::Zone(map, uid) = &self.target {
+                return vec![QuickFix::WayBack(map.clone(), *uid)];
+            }
+        }
         if self.text.starts_with("The start map has no spawn point") {
             return vec![QuickFix::SpawnPoint];
         }
@@ -254,7 +275,13 @@ pub struct Problems {
     pub unfolded: BTreeSet<String>,
     /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
     pub check_memo: crate::projectcheck::CheckMemo,
+    /// The clips in each model's files, for the models not loaded (`Workspace::problem_clips`).
+    clips: HashMap<String, ClipsRead>,
 }
+
+/// A model's files as they were read for their clips (their modified times and lengths), and the
+/// clips' names (None: a file couldn't be read).
+type ClipsRead = (Vec<(u128, u64)>, Option<Vec<String>>);
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
 /// many of each are hidden).
@@ -402,6 +429,8 @@ impl Workspace {
                 format!("{id} is switched off")
             }
             QuickFix::PluginFromLibrary(id) => self.add_plugin_from_library(id)?,
+            QuickFix::TakeWindow(map, at) => self.take_inner_window(map, *at)?,
+            QuickFix::WayBack(map, uid) => self.add_way_back(map, *uid)?,
         };
         self.refresh_problems();
         Ok(said)
@@ -614,6 +643,37 @@ impl Workspace {
         out
     }
 
+    /// The clips of the models not loaded, for the check of their animations: read from their
+    /// files' JSON alone (`model::clip_names_in_file`: no mesh or picture), again only when a file
+    /// changed. A loaded model is checked against its own clips (what plays) instead; loading
+    /// every model to check it is what the editor doesn't do.
+    fn problem_clips(&mut self) {
+        let mut kept = std::mem::take(&mut self.problems.clips);
+        let root = &self.project.root;
+        let stamp = |f: &str| std::fs::metadata(root.join(f)).ok().map_or((0, 0), |m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()), m.len()));
+        for m in self.project.db.models.iter().filter(|m| m.rig.is_none() && !m.clips.is_empty() && !self.assets.models.is_loaded(&m.id)) {
+            let files: Vec<&String> = std::iter::once(&m.file).chain(&m.clip_files).chain(&m.shared_clips).collect();
+            let stamps: Vec<(u128, u64)> = files.iter().map(|f| stamp(f)).collect();
+            let read = match kept.remove(&m.id) {
+                Some(r) if r.0 == stamps => r,
+                _ => {
+                    let names: Option<Vec<String>> = files.iter().map(|f| rustpg_engine::model::clip_names_in_file(&root.join(f)).ok()).collect::<Option<Vec<_>>>().map(|n| n.concat());
+                    (stamps, names)
+                }
+            };
+            self.problems.clips.insert(m.id.clone(), read);
+        }
+    }
+
+    /// The clips model `id`'s files have: a loaded model's own, else what [`Workspace::problem_clips`]
+    /// read (None: not known, a file couldn't be read).
+    fn clips_of(&self, id: &str) -> Option<Vec<String>> {
+        if self.assets.models.is_loaded(id) {
+            return self.assets.models.info(id).map(|i| i.clips.into_iter().map(|c| c.0).collect());
+        }
+        self.problems.clips.get(id).and_then(|r| r.1.clone())
+    }
+
     /// Reads the maps whose files changed since the last check.
     fn problem_maps(&mut self) {
         let names: BTreeSet<String> = self.maps.iter().cloned().collect();
@@ -642,9 +702,12 @@ impl Workspace {
         // noticed now, not a change since the check.
         self.history_frame(None);
         self.problem_maps();
+        self.problem_clips();
         let mut out = Vec::new();
         self.definition_problems(&mut out);
         self.map_problems(&mut out);
+        self.schedule_problems(&mut out);
+        self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
         self.script_problems(&mut out);
@@ -741,14 +804,14 @@ impl Workspace {
                     }
                 }
                 if let Some(m) = db.model(&id).filter(|_| k == RefKind::Model) {
-                    for f in std::iter::once(&m.file).chain(m.clip_paths()) {
+                    for f in m.files() {
                         if f.is_empty() || !self.project.root.join(f).is_file() {
                             out.push(Problem { severity: Severity::Error, area: Area::Definitions, place: place.clone(), text: if f.is_empty() { "has no file".into() } else { format!("its file {f} is missing") }, target: target.clone() });
                         }
                     }
                     // Mapped clips its files don't have (a clip file removed, a clip renamed).
-                    if let Some(info) = self.assets.models.info(&id).filter(|_| m.rig.is_none()) {
-                        for c in m.clips.iter().filter(|c| !info.clips.iter().any(|(n, _)| *n == c.clip)) {
+                    if let Some(clips) = self.clips_of(&id).filter(|_| m.rig.is_none()) {
+                        for c in m.clips.iter().filter(|c| !clips.contains(&c.clip)) {
                             out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("its animation {} plays the clip {}, which none of its files has", c.anim, c.clip), target: target.clone() });
                         }
                     }
@@ -836,6 +899,51 @@ impl Workspace {
         }
     }
 
+    /// Props walked on ([`PropDef::walk_on`]: a pier, a bridge) standing over tiles nobody can walk
+    /// on: drawn, but never stepped onto, since walking stays on the map's tiles.
+    fn deck_problems(&self, name: &str, m: &Map, out: &mut Vec<Problem>) {
+        use rustpg_engine::decks::Deck;
+        let db = &self.project.db;
+        let walked = |id: &str| db.prop(id).filter(|p| p.walk_on.is_some());
+        let mut decks: Vec<(Deck, String, Target)> = Vec::new();
+        for d in &m.decor {
+            if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| walked(id)) {
+                let at = format!("scenery {} at {},{}", p.id, d.x.div_euclid(32), (d.y - 1).div_euclid(32));
+                decks.extend(Deck::of(p, gfx::prelude::vec2(d.x as f32, d.y as f32), d.facing(), d.flip).map(|k| (k, at, Target::Map(name.to_string()))));
+            }
+        }
+        for e in m.entities.iter().filter(|e| e.kind == EntityKind::Prop) {
+            if let Some(p) = walked(&e.def) {
+                let at = format!("object {} at {},{}", p.id, (e.x / 32.0).floor(), ((e.y - 1.0) / 32.0).floor());
+                decks.extend(Deck::of(p, gfx::prelude::vec2(e.x, e.y), e.facing, false).map(|k| (k, at, Target::Entity(name.to_string(), e.uid))));
+            }
+        }
+        if decks.is_empty() {
+            return;
+        }
+        let grids = rustpg_engine::ground::TileGrids::of(m, &db.materials);
+        let ts = 32.0;
+        for (deck, at, target) in decks {
+            let r = deck.rect;
+            // (The tiles whose middles it covers: a bridge whose railings stand on the water beside
+            // its path covers half of those rows.)
+            let inside = |a: f32, lo: f32, len: f32| a > lo + 0.5 && a < lo + len - 0.5;
+            let (x0, y0, x1, y1) = ((r.x / ts).floor() as i32, (r.y / ts).floor() as i32, ((r.x + r.w) / ts).ceil() as i32, ((r.y + r.h) / ts).ceil() as i32);
+            let tiles = (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y)));
+            let under = tiles.filter(|&(x, y)| inside((x as f32 + 0.5) * ts, r.x, r.w) && inside((y as f32 + 0.5) * ts, r.y, r.h));
+            let blocked = under.filter(|&(x, y)| m.in_bounds(x, y) && grids.solid[(y as u32 * m.width + x as u32) as usize]).count();
+            if blocked > 0 {
+                out.push(Problem {
+                    severity: Severity::Warning,
+                    area: Area::Maps,
+                    place: format!("map {name}: {at}"),
+                    text: format!("is walked on, but {blocked} of the tiles under it can't be (water, rock, something solid): nobody steps onto it there. Paint them Walkable with the Collision tool (the pier and bridge structures do)"),
+                    target,
+                });
+            }
+        }
+    }
+
     fn map_problems(&self, out: &mut Vec<Problem>) {
         let db = &self.project.db;
         let ts = self.project.config.tile_size as f32;
@@ -904,7 +1012,7 @@ impl Workspace {
                 let target = Target::Zone(name.clone(), z.uid);
                 let place = format!("map {name}: {who}");
                 match &z.kind {
-                    ZoneKind::Portal { target_map, target_spawn } => {
+                    ZoneKind::Portal { target_map, target_spawn, .. } => {
                         to.insert(target_map.clone());
                         if target_map.is_empty() {
                             out.push(Problem { severity: Severity::Error, area: Area::Maps, place: place.clone(), text: "the portal leads nowhere (no target map)".into(), target: target.clone() });
@@ -980,6 +1088,7 @@ impl Workspace {
                 unknown(&who, &target, refs, out, to);
                 self.trigger_problems(&z.triggers, Area::Maps, &place, &target, out);
             }
+            self.deck_problems(name, m, out);
         }
         // Maps the definitions' triggers and the scripts name can be reached from anywhere.
         // (A world map's own places are reached only when something opens it.)
@@ -1019,6 +1128,30 @@ impl Workspace {
             for m in self.maps.iter().filter(|m| !reached.contains(*m)) {
                 out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {m}"), text: format!("can't be reached: no portal, transition, map edge, world map, trigger or script leads here from the start map {start}"), target: Target::Map(m.clone()) });
             }
+        }
+    }
+
+    /// The indoor maps' rooms, doors, light, windows and stairs (`interiorcheck`).
+    fn interior_problems(&self, out: &mut Vec<Problem>) {
+        use crate::interiorcheck::IssueKind;
+        let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
+        for i in crate::interiorcheck::check(&self.project.db, &maps) {
+            let target = match i.kind {
+                IssueKind::DoorToNowhere(uid) => Target::Entity(i.map.clone(), uid),
+                IssueKind::NoWayBack(uid) => Target::Zone(i.map.clone(), uid),
+                _ => Target::Map(i.map.clone()),
+            };
+            out.push(Problem { severity: Severity::Warning, area: Area::Maps, place: format!("map {}: {}", i.map, i.who), text: i.text, target });
+        }
+    }
+
+    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
+    /// to work at that isn't there, work at nothing.
+    fn schedule_problems(&self, out: &mut Vec<Problem>) {
+        let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
+        for i in crate::schedulecheck::check(&self.project.db, &maps) {
+            let severity = if i.error { Severity::Error } else { Severity::Warning };
+            out.push(Problem { severity, area: Area::Maps, place: format!("map {}: {}", i.map, i.who), text: i.text, target: Target::Entity(i.map.clone(), i.uid) });
         }
     }
 

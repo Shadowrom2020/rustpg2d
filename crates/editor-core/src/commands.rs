@@ -633,6 +633,18 @@ pub const COMMANDS: &[Command] = &[
         },
     },
     Command {
+        id: "check.models",
+        title: "Check every 3D model",
+        keys: "",
+        params: &[],
+        help: "Reads every 3D model's and item model's files once and says which don't load (the editor loads a model when it is first shown, so a broken one is otherwise found where it shows). Each is let go of at once.",
+        changes: false,
+        run: |ws, _| {
+            need_project(ws)?;
+            Ok(ws.check_models())
+        },
+    },
+    Command {
         id: "assets.library",
         title: "Asset library",
         keys: "Ctrl+L",
@@ -698,6 +710,18 @@ pub const COMMANDS: &[Command] = &[
                 return Err("name the items whose icons to render".into());
             }
             ws.render_item_icons(sheet, ids)
+        },
+    },
+    Command {
+        id: "assets.compact_models",
+        title: "Store model files tightly",
+        keys: "",
+        params: &[],
+        help: "Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share. Rewrites the files at once: undo doesn't bring them back.",
+        changes: true,
+        run: |ws, _| {
+            need_project(ws)?;
+            ws.compact_models()
         },
     },
     Command {
@@ -1053,8 +1077,8 @@ pub const COMMANDS: &[Command] = &[
         id: "map.walls",
         title: "Build walls",
         keys: "",
-        params: &["wall", "x", "y", "x", "y…"],
-        help: "Builds a wall of a wall prop through wall points (corners for thin walls, tiles for thick ones), as one step.",
+        params: &["wall", "x", "y", "x", "y…", "door DOOR"],
+        help: "Builds a wall of a wall prop through wall points (corners for thin walls, tiles for thick ones), as one step; door DOOR puts that door into its middle piece (a wall between two rooms with its door).",
         changes: true,
         run: crate::mapcmds::walls,
     },
@@ -1062,10 +1086,19 @@ pub const COMMANDS: &[Command] = &[
         id: "map.room",
         title: "Build a room",
         keys: "",
-        params: &["x", "y", "width", "height", "wall|-", "floor|-", "all", "roof LOOK", "round"],
-        help: "A room on a rectangle of tiles: its floor, walls on its back sides (all: on all four, with a doorway in the south), a roof in a building's look; round: the floor painted in the ellipse inside the rectangle and a round room standing on it, a ring of the wall's look with a doorway to the south (no roof).",
+        params: &["x", "y", "width", "height", "wall|-", "floor|-", "all", "roof LOOK", "round", "door DOOR|none", "window WINDOW"],
+        help: "A room on a rectangle of tiles: its floor, walls on its back sides (all: on all four, with a doorway in the south: door DOOR puts that door in it, door none closes it; window WINDOW hangs that window on the north and west walls where they face outside), a roof in a building's look; round: the floor painted in the ellipse inside the rectangle and a round room standing on it, a ring of the wall's look with a doorway to the south (no roof).",
         changes: true,
         run: crate::mapcmds::room,
+    },
+    Command {
+        id: "map.level",
+        title: "Add a level to the building",
+        keys: "",
+        params: &["x", "y", "up|down", "name", "window WINDOW", "wall WALL", "floor FLOOR"],
+        help: "A floor above (up) or a cellar below (down) the building of this interior: a new map of its size with one room on the outline of this map's rooms (this map's walls and the floor under the stair, or wall WALL and floor FLOOR), joined by a stair at the tile (a room's floor) and a portal on each side. The new map's file is written at once.",
+        changes: true,
+        run: crate::mapcmds::level,
     },
     Command {
         id: "map.house",

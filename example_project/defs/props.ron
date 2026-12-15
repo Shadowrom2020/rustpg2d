@@ -220,7 +220,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 1.0),
+            offset: (0.0, -3.2),
             facing: Down,
             sleep_until: 7.0,
             cover: (
@@ -247,7 +247,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, -8.0),
+            offset: (0.0, -4.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -274,7 +274,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (2.0, -1.0),
+            offset: (-0.4, -3.2),
             facing: Left,
             sleep_until: 7.0,
             cover: (
@@ -301,7 +301,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (-2.0, -1.0),
+            offset: (0.4, -3.2),
             facing: Right,
             sleep_until: 7.0,
             cover: (
@@ -328,7 +328,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (0.0, -2.0),
             facing: Down,
             sleep_until: 7.0,
             cover: (
@@ -355,7 +355,7 @@
         lock: None,
         use_spot: Some((
             pose: Lie,
-            offset: (0.0, -6.0),
+            offset: (0.0, 2.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -417,6 +417,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -462,6 +466,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -513,6 +521,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -558,6 +570,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -609,6 +625,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 16.0),
+            facing: Up,
+        )),
         gather: Some((
             tool: "pickaxe",
             hits: 3,
@@ -889,6 +909,10 @@
         ],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 18.0),
+            facing: Up,
+        )),
         low: true,
         model: "anvil_3d",
         map_symbol: Furniture,
@@ -1012,6 +1036,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_oak_stump_3d",
             ),
         ],
         hitbox: (28.0, 16.0),
@@ -1042,6 +1067,8 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_oak_3d",
+        wind: 3.0,
     ),
     (
         id: "big_pine",
@@ -1060,6 +1087,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "big_pine_stump_3d",
             ),
         ],
         hitbox: (20.0, 16.0),
@@ -1084,7 +1112,9 @@
             to: "default",
             hours: 96.0,
         )),
+        model: "big_pine_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "boulder",
@@ -1396,7 +1426,46 @@
             ),
         ],
         hitbox: (32.0, 12.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((
@@ -1799,11 +1868,82 @@
         triggers: [
             (
                 on: Interact,
-                conditions: [],
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
                 actions: [
-                    OpenCrafting(
-                        station: "cooking",
-                        title: "Bread Oven",
+                    Choice(
+                        speaker: "",
+                        text: "Bread Oven",
+                        options: [
+                            "Cook",
+                            "Put out the fire",
+                            "Leave it",
+                        ],
+                        var: "fire_answer",
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 0,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            OpenCrafting(
+                                station: "cooking",
+                                title: "Bread Oven",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 1,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
                     ),
                 ],
                 once: false,
@@ -1894,11 +2034,82 @@
         triggers: [
             (
                 on: Interact,
-                conditions: [],
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
                 actions: [
-                    OpenCrafting(
-                        station: "cooking",
-                        title: "Kitchen Hearth",
+                    Choice(
+                        speaker: "",
+                        text: "Kitchen Hearth",
+                        options: [
+                            "Cook",
+                            "Put out the fire",
+                            "Leave it",
+                        ],
+                        var: "fire_answer",
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 0,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            OpenCrafting(
+                                station: "cooking",
+                                title: "Kitchen Hearth",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 1,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
                     ),
                 ],
                 once: false,
@@ -1989,6 +2200,44 @@
         hitbox: (40.0, 22.0),
         triggers: [
             (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+            (
                 on: UseItem(
                     item: "log",
                 ),
@@ -2075,11 +2324,82 @@
         triggers: [
             (
                 on: Interact,
-                conditions: [],
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
                 actions: [
-                    OpenCrafting(
-                        station: "smelter",
-                        title: "Forge",
+                    Choice(
+                        speaker: "",
+                        text: "Forge",
+                        options: [
+                            "Work at the forge",
+                            "Put out the fire",
+                            "Leave it",
+                        ],
+                        var: "fire_answer",
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 0,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            OpenCrafting(
+                                station: "smelter",
+                                title: "Forge",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                    If(
+                        conditions: [
+                            (
+                                cond: Var(
+                                    name: "fire_answer",
+                                    op: Eq,
+                                    value: 1,
+                                ),
+                                negate: false,
+                            ),
+                        ],
+                        then: [
+                            SetState(
+                                target: "self",
+                                state: "out",
+                            ),
+                        ],
+                        otherwise: [],
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
                     ),
                 ],
                 once: false,
@@ -2136,6 +2456,44 @@
         hitbox: (18.0, 8.0),
         triggers: [
             (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+            (
                 on: UseItem(
                     item: "coal",
                 ),
@@ -2185,7 +2543,46 @@
             ),
         ],
         hitbox: (12.0, 6.0),
-        triggers: [],
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
         container: None,
         lock: None,
         light: Some((
@@ -2223,6 +2620,10 @@
         ],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, 7.0),
+            facing: Up,
+        )),
         model: "millstone_3d",
         map_symbol: Furniture,
     ),
@@ -2378,6 +2779,10 @@
         triggers: [],
         container: None,
         lock: None,
+        work_spot: Some((
+            offset: (0.0, -21.0),
+            facing: Down,
+        )),
         low: true,
         model: "dough_table_3d",
         map_symbol: Furniture,
@@ -2398,7 +2803,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (0.0, -4.0),
             facing: Down,
             sleep_until: 7.0,
             cover: (
@@ -2425,7 +2830,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, -6.0),
+            offset: (0.0, -4.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -2452,7 +2857,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (-0.4, -4.0),
             facing: Left,
             sleep_until: 7.0,
             cover: (
@@ -2479,7 +2884,7 @@
         lock: None,
         use_spot: Some((
             pose: Sit,
-            offset: (0.0, 2.0),
+            offset: (0.4, -4.0),
             facing: Right,
             sleep_until: 7.0,
             cover: (
@@ -3205,7 +3610,7 @@
         lock: None,
         use_spot: Some((
             pose: Lie,
-            offset: (0.0, -6.0),
+            offset: (0.0, 2.0),
             facing: Up,
             sleep_until: 7.0,
             cover: (
@@ -3242,6 +3647,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "oak_tree_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -3266,6 +3672,8 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "oak_tree_3d",
+        wind: 3.0,
     ),
     (
         id: "pine_tree",
@@ -3284,6 +3692,7 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "pine_tree_stump_3d",
             ),
         ],
         hitbox: (12.0, 10.0),
@@ -3308,7 +3717,9 @@
             to: "default",
             hours: 72.0,
         )),
+        model: "pine_tree_3d",
         map_symbol: Conifer,
+        wind: 3.0,
     ),
     (
         id: "sawhorse",
@@ -3447,7 +3858,7 @@
         id: "wooden_door",
         name: "Wooden door",
         sprite: (
-            sheet: "wooden_door_painted",
+            sheet: "wooden_door_picture",
             frame: 0,
         ),
         solid: false,
@@ -3458,6 +3869,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "wooden_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -4727,7 +5139,7 @@
         id: "dungeon_door",
         name: "Dungeon door",
         sprite: (
-            sheet: "dungeon_door_painted",
+            sheet: "dungeon_door_picture",
             frame: 0,
         ),
         solid: false,
@@ -4738,6 +5150,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "dungeon_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -4778,7 +5191,7 @@
         id: "cave_entrance",
         name: "Cave entrance",
         sprite: (
-            sheet: "cave_entrance_painted",
+            sheet: "cave_entrance_picture",
             frame: 0,
         ),
         solid: false,
@@ -4789,6 +5202,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "cave_entrance_3d",
         shadow: false,
         map_symbol: Cave,
     ),
@@ -4825,7 +5239,9 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "small_pine_3d",
         map_symbol: Conifer,
+        wind: 2.5,
     ),
     (
         id: "hedge",
@@ -4885,7 +5301,7 @@
         id: "arched_door",
         name: "Arched door",
         sprite: (
-            sheet: "arched_door_painted",
+            sheet: "arched_door_picture",
             frame: 0,
         ),
         solid: false,
@@ -4896,6 +5312,7 @@
         container: None,
         lock: None,
         snap: 32,
+        model: "arched_door_3d",
         shadow: false,
         map_symbol: Door,
     ),
@@ -5037,9 +5454,10 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "door_room_open_3d",
             ),
         ],
-        hitbox: (32.0, 4.0),
+        hitbox: (32.0, 8.0),
         triggers: [],
         container: None,
         lock: None,
@@ -5054,7 +5472,9 @@
                 state: "open",
             ),
         )),
-        block: 46.0,
+        snap: 32,
+        model: "door_room_3d",
+        shadow: false,
     ),
     (
         id: "front_door",
@@ -5073,9 +5493,10 @@
                     frame: 1,
                 ),
                 solid: false,
+                model: "door_front_open_3d",
             ),
         ],
-        hitbox: (30.0, 4.0),
+        hitbox: (32.0, 8.0),
         triggers: [],
         container: None,
         lock: None,
@@ -5090,7 +5511,9 @@
                 state: "open",
             ),
         )),
-        block: 46.0,
+        snap: 32,
+        model: "door_front_3d",
+        shadow: false,
     ),
     (
         id: "locked_chest",
@@ -5766,6 +6189,7 @@
         snap: 32,
         model: "window_plain_3d",
         shadow: false,
+        window: 1.0,
     ),
     (
         id: "window_leaded",
@@ -5819,6 +6243,7 @@
         snap: 32,
         model: "window_leaded_3d",
         shadow: false,
+        window: 0.9,
     ),
     (
         id: "window_stained_glass",
@@ -5872,6 +6297,7 @@
         snap: 32,
         model: "window_stained_glass_3d",
         shadow: false,
+        window: 0.6,
     ),
     (
         id: "window_shuttered",
@@ -5925,6 +6351,7 @@
         snap: 32,
         model: "window_shuttered_3d",
         shadow: false,
+        window: 0.5,
     ),
     (
         id: "jetty_wooden",
@@ -6353,5 +6780,4490 @@
         lock: None,
         snap: 32,
         block: 48.0,
+    ),
+    (
+        id: "big_oak_slim",
+        name: "Big Oak (slim)",
+        sprite: (
+            sheet: "big_oak_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_oak_slim_stump_3d",
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_oak_slim_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "big_oak_broad",
+        name: "Big Oak (broad)",
+        sprite: (
+            sheet: "big_oak_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_oak_broad_stump_3d",
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_oak_broad_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "big_oak_tall",
+        name: "Big Oak (tall)",
+        sprite: (
+            sheet: "big_oak_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_oak_tall_stump_3d",
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_oak_tall_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "big_oak_young",
+        name: "Big Oak (small)",
+        sprite: (
+            sheet: "big_oak_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_oak_young_stump_3d",
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_oak_young_3d",
+        wind: 2.5,
+    ),
+    (
+        id: "big_oak_lopsided",
+        name: "Big Oak (lopsided)",
+        sprite: (
+            sheet: "big_oak_lopsided_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_oak_lopsided_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_oak_lopsided_stump_3d",
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+                (
+                    item: "apple",
+                    chance: 20.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_oak_lopsided_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "oak_tree_slim",
+        name: "Young Oak (slim)",
+        sprite: (
+            sheet: "oak_tree_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "oak_tree_slim_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "oak_tree_slim_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "oak_tree_broad",
+        name: "Young Oak (broad)",
+        sprite: (
+            sheet: "oak_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "oak_tree_broad_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "oak_tree_broad_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "oak_tree_tall",
+        name: "Young Oak (tall)",
+        sprite: (
+            sheet: "oak_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "oak_tree_tall_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "oak_tree_tall_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "oak_tree_young",
+        name: "Young Oak (small)",
+        sprite: (
+            sheet: "oak_tree_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "oak_tree_young_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "oak_tree_young_3d",
+        wind: 2.5,
+    ),
+    (
+        id: "oak_tree_lopsided",
+        name: "Young Oak (lopsided)",
+        sprite: (
+            sheet: "oak_tree_lopsided_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "oak_tree_lopsided_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "oak_tree_lopsided_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "oak_tree_lopsided_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "big_pine_slim",
+        name: "Big Pine (slim)",
+        sprite: (
+            sheet: "big_pine_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_pine_slim_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_pine_slim_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "big_pine_broad",
+        name: "Big Pine (broad)",
+        sprite: (
+            sheet: "big_pine_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_pine_broad_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_pine_broad_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "big_pine_tall",
+        name: "Big Pine (tall)",
+        sprite: (
+            sheet: "big_pine_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_pine_tall_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_pine_tall_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "big_pine_young",
+        name: "Big Pine (small)",
+        sprite: (
+            sheet: "big_pine_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_pine_young_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_pine_young_3d",
+        map_symbol: Conifer,
+        wind: 2.5,
+    ),
+    (
+        id: "big_pine_crooked",
+        name: "Big Pine (crooked)",
+        sprite: (
+            sheet: "big_pine_crooked_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_crooked_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_pine_crooked_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_pine_crooked_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "big_pine_dense",
+        name: "Big Pine (dense)",
+        sprite: (
+            sheet: "big_pine_dense_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "big_pine_dense_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "big_pine_dense_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "big_pine_dense_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "pine_tree_slim",
+        name: "Young Pine (slim)",
+        sprite: (
+            sheet: "pine_tree_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "pine_tree_slim_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "pine_tree_slim_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "pine_tree_broad",
+        name: "Young Pine (broad)",
+        sprite: (
+            sheet: "pine_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "pine_tree_broad_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "pine_tree_broad_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "pine_tree_tall",
+        name: "Young Pine (tall)",
+        sprite: (
+            sheet: "pine_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "pine_tree_tall_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "pine_tree_tall_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "pine_tree_crooked",
+        name: "Young Pine (crooked)",
+        sprite: (
+            sheet: "pine_tree_crooked_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_crooked_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "pine_tree_crooked_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "pine_tree_crooked_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "pine_tree_dense",
+        name: "Young Pine (dense)",
+        sprite: (
+            sheet: "pine_tree_dense_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "pine_tree_dense_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "pine_tree_dense_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "pine_tree_dense_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "apple_tree_slim",
+        name: "Apple Tree (slim)",
+        sprite: (
+            sheet: "apple_tree_slim_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "picked",
+                sprite: (
+                    sheet: "apple_tree_slim_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (16.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "",
+            hits: 1,
+            loot: [
+                (
+                    item: "apple",
+                    chance: 100.0,
+                    min: 2,
+                    max: 3,
+                ),
+            ],
+            then_state: "picked",
+        )),
+        regrow: Some((
+            from: "picked",
+            to: "default",
+            hours: 24.0,
+        )),
+        map_symbol: Tree,
+    ),
+    (
+        id: "apple_tree_broad",
+        name: "Apple Tree (broad)",
+        sprite: (
+            sheet: "apple_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "picked",
+                sprite: (
+                    sheet: "apple_tree_broad_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (16.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "",
+            hits: 1,
+            loot: [
+                (
+                    item: "apple",
+                    chance: 100.0,
+                    min: 2,
+                    max: 3,
+                ),
+            ],
+            then_state: "picked",
+        )),
+        regrow: Some((
+            from: "picked",
+            to: "default",
+            hours: 24.0,
+        )),
+        map_symbol: Tree,
+    ),
+    (
+        id: "apple_tree_tall",
+        name: "Apple Tree (tall)",
+        sprite: (
+            sheet: "apple_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "picked",
+                sprite: (
+                    sheet: "apple_tree_tall_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (16.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "",
+            hits: 1,
+            loot: [
+                (
+                    item: "apple",
+                    chance: 100.0,
+                    min: 2,
+                    max: 3,
+                ),
+            ],
+            then_state: "picked",
+        )),
+        regrow: Some((
+            from: "picked",
+            to: "default",
+            hours: 24.0,
+        )),
+        map_symbol: Tree,
+    ),
+    (
+        id: "palm_tree_broad",
+        name: "Palm Tree (broad)",
+        sprite: (
+            sheet: "palm_tree_broad_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (16.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        map_symbol: Tree,
+    ),
+    (
+        id: "palm_tree_tall",
+        name: "Palm Tree (tall)",
+        sprite: (
+            sheet: "palm_tree_tall_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (16.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        map_symbol: Tree,
+    ),
+    (
+        id: "palm_tree_lean",
+        name: "Palm Tree (leaning)",
+        sprite: (
+            sheet: "palm_tree_lean_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (16.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        map_symbol: Tree,
+    ),
+    (
+        id: "small_pine_slim",
+        name: "Small pine (slim)",
+        sprite: (
+            sheet: "small_pine_slim_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "small_pine_slim_3d",
+        map_symbol: Conifer,
+        wind: 2.5,
+    ),
+    (
+        id: "small_pine_broad",
+        name: "Small pine (broad)",
+        sprite: (
+            sheet: "small_pine_broad_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "small_pine_broad_3d",
+        map_symbol: Conifer,
+        wind: 2.5,
+    ),
+    (
+        id: "small_pine_tall",
+        name: "Small pine (tall)",
+        sprite: (
+            sheet: "small_pine_tall_painted",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "small_pine_tall_3d",
+        map_symbol: Conifer,
+        wind: 2.5,
+    ),
+    (
+        id: "birch",
+        name: "Birch",
+        sprite: (
+            sheet: "birch_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "birch_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (20.0, 12.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "birch_young",
+        name: "Young Birch",
+        sprite: (
+            sheet: "birch_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "birch_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "dead_oak",
+        name: "Dead Oak",
+        sprite: (
+            sheet: "dead_oak_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "dead_oak_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 4,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 3,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "dead_leaf",
+        name: "Withered Tree",
+        sprite: (
+            sheet: "dead_leaf_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "dead_leaf_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 4,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 3,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "dead_young",
+        name: "Young Dead Tree",
+        sprite: (
+            sheet: "dead_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "dead_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 2,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 1,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "willow",
+        name: "Willow",
+        sprite: (
+            sheet: "willow_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "willow_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (24.0, 14.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+    ),
+    (
+        id: "willow_young",
+        name: "Young Willow",
+        sprite: (
+            sheet: "willow_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "willow_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+    ),
+    (
+        id: "spruce",
+        name: "Spruce",
+        sprite: (
+            sheet: "spruce_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "spruce_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "spruce_stump_3d",
+            ),
+        ],
+        hitbox: (20.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "spruce_3d",
+        map_symbol: Conifer,
+        wind: 3.0,
+    ),
+    (
+        id: "spruce_young",
+        name: "Young Spruce",
+        sprite: (
+            sheet: "spruce_young_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "spruce_young_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "spruce_young_stump_3d",
+            ),
+        ],
+        hitbox: (12.0, 10.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 3,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 1,
+                    max: 2,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 72.0,
+        )),
+        model: "spruce_young_3d",
+        map_symbol: Conifer,
+        wind: 2.5,
+    ),
+    (
+        id: "autumn_oak",
+        name: "Autumn Oak",
+        sprite: (
+            sheet: "autumn_oak_painted",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [
+            (
+                name: "stump",
+                sprite: (
+                    sheet: "autumn_oak_painted",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "autumn_oak_stump_3d",
+            ),
+        ],
+        hitbox: (28.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        gather: Some((
+            tool: "axe",
+            hits: 5,
+            loot: [
+                (
+                    item: "log",
+                    chance: 100.0,
+                    min: 2,
+                    max: 4,
+                ),
+            ],
+            then_state: "stump",
+        )),
+        regrow: Some((
+            from: "stump",
+            to: "default",
+            hours: 96.0,
+        )),
+        model: "autumn_oak_3d",
+        wind: 3.0,
+    ),
+    (
+        id: "pier_deck",
+        name: "Pier deck",
+        sprite: (
+            sheet: "pier_deck_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (64.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "pier_deck_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 12.0,
+            shape: Flat,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "pier_deck_end",
+        name: "Pier end",
+        sprite: (
+            sheet: "pier_deck_end_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (64.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "pier_deck_end_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 12.0,
+            shape: Flat,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "pier_ramp",
+        name: "Pier ramp",
+        sprite: (
+            sheet: "pier_ramp_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (64.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "pier_ramp_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 12.0,
+            shape: Ramp,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "pier_pile",
+        name: "Pier pile",
+        sprite: (
+            sheet: "pier_pile_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (6.0, 6.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        low: true,
+        snap: 32,
+        model: "pier_pile_3d",
+    ),
+    (
+        id: "pier_bollard",
+        name: "Bollard",
+        sprite: (
+            sheet: "pier_bollard_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (8.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        low: true,
+        snap: 32,
+        model: "pier_bollard_3d",
+    ),
+    (
+        id: "pier_railing",
+        name: "Pier railing",
+        sprite: (
+            sheet: "pier_railing_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (4.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        low: true,
+        model: "pier_railing_3d",
+    ),
+    (
+        id: "bridge_span",
+        name: "Plank bridge",
+        sprite: (
+            sheet: "bridge_span_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 96.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "bridge_span_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 10.0,
+            shape: Arch,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "bridge_span_long",
+        name: "Long plank bridge",
+        sprite: (
+            sheet: "bridge_span_long_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "bridge_span_long_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 14.0,
+            shape: Arch,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "plaster_panel_thin_c",
+        name: "Plaster panel (thin, third panel)",
+        sprite: (
+            sheet: "block_plaster_panel_3",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        block: 48.0,
+    ),
+    (
+        id: "plaster_panel_thin_side_c",
+        name: "Plaster panel (thin, north to south, third panel)",
+        sprite: (
+            sheet: "block_plaster_panel_3",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (8.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 8,
+        block: 48.0,
+    ),
+    (
+        id: "grey_stone_wall_thin_c",
+        name: "Grey stone wall (thin, third panel)",
+        sprite: (
+            sheet: "block_grey_stone_wall_3",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        block: 48.0,
+    ),
+    (
+        id: "grey_stone_wall_thin_side_c",
+        name: "Grey stone wall (thin, north to south, third panel)",
+        sprite: (
+            sheet: "block_grey_stone_wall_3",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (8.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 8,
+        block: 48.0,
+    ),
+    (
+        id: "timber_frame_thin_c",
+        name: "Timber frame (thin, third panel)",
+        sprite: (
+            sheet: "block_timber_frame_2",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        block: 48.0,
+    ),
+    (
+        id: "timber_frame_thin_side_c",
+        name: "Timber frame (thin, north to south, third panel)",
+        sprite: (
+            sheet: "block_timber_frame_2",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (8.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 8,
+        block: 48.0,
+    ),
+    (
+        id: "grey_stone_wall_c",
+        name: "Grey stone wall (third panel)",
+        sprite: (
+            sheet: "block_grey_stone_wall_3",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        block: 48.0,
+    ),
+    (
+        id: "rubble",
+        name: "Rubble",
+        sprite: (
+            sheet: "rubble_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (26.0, 14.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        difficult: true,
+        model: "rubble_3d",
+        map_symbol: Rock,
+    ),
+    (
+        id: "mine_mouth",
+        name: "Mine mouth in rock",
+        sprite: (
+            sheet: "mine_mouth_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 64.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "mine_mouth_3d",
+        map_symbol: Cave,
+    ),
+    (
+        id: "mountain_foot_low",
+        name: "Mountain foot (low)",
+        sprite: (
+            sheet: "mountain_foot_low_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 64.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "mountain_foot_low_3d",
+        map_symbol: Wall,
+    ),
+    (
+        id: "mountain_foot_mid",
+        name: "Mountain foot (middle)",
+        sprite: (
+            sheet: "mountain_foot_mid_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 64.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "mountain_foot_mid_3d",
+        map_symbol: Wall,
+    ),
+    (
+        id: "mountain_foot_high",
+        name: "Mountain foot (high)",
+        sprite: (
+            sheet: "mountain_foot_high_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 64.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "mountain_foot_high_3d",
+        map_symbol: Wall,
+    ),
+    (
+        id: "mine_rails",
+        name: "Rail stub",
+        sprite: (
+            sheet: "mine_rails_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 62.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        flat: true,
+        snap: 32,
+        model: "mine_rails_3d",
+        shadow: false,
+        map_symbol: Furniture,
+    ),
+    (
+        id: "ore_cart",
+        name: "Ore cart",
+        sprite: (
+            sheet: "ore_cart_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (30.0, 20.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "ore_cart_3d",
+        map_symbol: Furniture,
+    ),
+    (
+        id: "wall_lantern",
+        name: "Wall lantern",
+        sprite: (
+            sheet: "wall_lantern_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "lit",
+        states: [
+            (
+                name: "out",
+                sprite: (
+                    sheet: "wall_lantern_picture",
+                    frame: 0,
+                ),
+                solid: true,
+                model: "wall_lantern_out_3d",
+            ),
+        ],
+        hitbox: (32.0, 32.0),
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        container: None,
+        lock: None,
+        light: Some((
+            radius: 4.0,
+            color: (255, 226, 170),
+            intensity: 1.0,
+            flicker: false,
+        )),
+        snap: 32,
+        model: "wall_lantern_3d",
+        shadow: false,
+    ),
+    (
+        id: "ship_hull",
+        name: "Merchant ship\'s hull",
+        sprite: (
+            sheet: "ship_hull_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (384.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "ship_hull_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 24.0,
+            shape: Flat,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "ship_mast",
+        name: "Ship\'s mast",
+        sprite: (
+            sheet: "ship_mast_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "furled",
+        states: [
+            (
+                name: "set",
+                sprite: (
+                    sheet: "ship_mast_picture",
+                    frame: 1,
+                ),
+                solid: true,
+                model: "ship_mast_set_3d",
+            ),
+        ],
+        hitbox: (16.0, 16.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        model: "ship_mast_3d",
+        map_symbol: r#None,
+    ),
+    (
+        id: "ship_gangplank",
+        name: "Gangplank",
+        sprite: (
+            sheet: "ship_gangplank_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 64.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "ship_gangplank_3d",
+        map_symbol: Bridge,
+        walk_on: Some((
+            height: 24.0,
+            shape: Ramp,
+            step: "step_wood",
+        )),
+    ),
+    (
+        id: "town_wall",
+        name: "Town wall",
+        sprite: (
+            sheet: "town_wall_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "town_wall_3d",
+        map_symbol: Wall,
+        walk_on: Some((
+            height: 64.0,
+            shape: Flat,
+            step: "step_stone",
+        )),
+    ),
+    (
+        id: "town_wall_back",
+        name: "Town wall (battlements to the south)",
+        sprite: (
+            sheet: "town_wall_back_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 32.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "town_wall_back_3d",
+        map_symbol: Wall,
+        walk_on: Some((
+            height: 64.0,
+            shape: Flat,
+            step: "step_stone",
+        )),
+    ),
+    (
+        id: "town_wall_tower",
+        name: "Town wall tower",
+        sprite: (
+            sheet: "town_wall_tower_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "town_wall_tower_3d",
+        map_symbol: Tower,
+    ),
+    (
+        id: "town_gatehouse",
+        name: "Gatehouse",
+        sprite: (
+            sheet: "town_gatehouse_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (256.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "town_gatehouse_3d",
+        map_symbol: Tower,
+    ),
+    (
+        id: "town_wall_stairs",
+        name: "Town wall stair",
+        sprite: (
+            sheet: "town_wall_stairs_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "default",
+        states: [],
+        hitbox: (32.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        snap: 32,
+        model: "town_wall_stairs_3d",
+        map_symbol: r#None,
+        walk_on: Some((
+            height: 64.0,
+            shape: Ramp,
+            step: "step_stone",
+        )),
+    ),
+    (
+        id: "port_house_blue",
+        name: "Narrow town house (blue)",
+        sprite: (
+            sheet: "port_house_blue_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 96.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_plaster_blue",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 48.0,
+                    picture: (
+                        sheet: "door_arched_violet",
+                        frame: 0,
+                    ),
+                    size: (26.0, 42.0),
+                ),
+                (
+                    side: South,
+                    at: 48.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 56.0,
+                ),
+                (
+                    side: East,
+                    at: 40.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 50.0,
+                ),
+                (
+                    side: East,
+                    at: 112.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 30.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (30.0, 40.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_house_cream",
+        name: "Town house (cream)",
+        sprite: (
+            sheet: "port_house_cream_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 80.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_plaster_cream",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_clay",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 40.0,
+                    picture: (
+                        sheet: "door_plank",
+                        frame: 0,
+                    ),
+                    size: (28.0, 44.0),
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 52.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 20.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (96.0, 30.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_house_brick",
+        name: "Merchant\'s house (brick)",
+        sprite: (
+            sheet: "port_house_brick_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 104.0,
+            roof: Hip,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_brick",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 64.0,
+                    picture: (
+                        sheet: "door_arched_violet",
+                        frame: 0,
+                    ),
+                    size: (28.0, 44.0),
+                ),
+                (
+                    side: South,
+                    at: 28.0,
+                    picture: (
+                        sheet: "window_shop",
+                        frame: 0,
+                    ),
+                    size: (30.0, 28.0),
+                    sill: 18.0,
+                ),
+                (
+                    side: South,
+                    at: 100.0,
+                    picture: (
+                        sheet: "window_shop",
+                        frame: 0,
+                    ),
+                    size: (30.0, 28.0),
+                    sill: 18.0,
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 62.0,
+                ),
+                (
+                    side: East,
+                    at: 50.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 110.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 60.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (24.0, 40.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+                (
+                    at: (104.0, 40.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_house_stone",
+        name: "Narrow stone house",
+        sprite: (
+            sheet: "port_house_stone_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (96.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 80.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_fieldstone",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "door_arched",
+                        frame: 0,
+                    ),
+                    size: (26.0, 40.0),
+                ),
+                (
+                    side: South,
+                    at: 70.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 48.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 54.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 40.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (70.0, 30.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_house_tall",
+        name: "Tall town house (grey stone)",
+        sprite: (
+            sheet: "port_house_tall_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 120.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 1.0,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_ashlar_grey",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 64.0,
+                    picture: (
+                        sheet: "door_arched",
+                        frame: 0,
+                    ),
+                    size: (28.0, 44.0),
+                ),
+                (
+                    side: South,
+                    at: 21.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 63.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 105.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 21.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 96.0,
+                ),
+                (
+                    side: South,
+                    at: 63.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 96.0,
+                ),
+                (
+                    side: South,
+                    at: 105.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 96.0,
+                ),
+                (
+                    side: South,
+                    at: 24.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 104.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 70.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (100.0, 50.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 20.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_warehouse",
+        name: "Warehouse",
+        sprite: (
+            sheet: "port_warehouse_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (384.0, 192.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 88.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_fieldstone",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "door_barn",
+                        frame: 0,
+                    ),
+                    size: (52.0, 56.0),
+                ),
+                (
+                    side: South,
+                    at: 288.0,
+                    picture: (
+                        sheet: "door_barn",
+                        frame: 0,
+                    ),
+                    size: (52.0, 56.0),
+                ),
+                (
+                    side: South,
+                    at: 192.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 24.0),
+                    sill: 52.0,
+                ),
+                (
+                    side: South,
+                    at: 30.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 20.0),
+                    sill: 56.0,
+                ),
+                (
+                    side: South,
+                    at: 354.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 20.0),
+                    sill: 56.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 20.0),
+                    sill: 50.0,
+                ),
+                (
+                    side: East,
+                    at: 128.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 20.0),
+                    sill: 50.0,
+                ),
+            ],
+            lit_windows: false,
+        )),
+    ),
+    (
+        id: "port_harbour_office",
+        name: "Harbour master\'s office",
+        sprite: (
+            sheet: "port_harbour_office_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (256.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 88.0,
+            roof: Hip,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_ashlar_light",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 144.0,
+                    picture: (
+                        sheet: "door_double",
+                        frame: 0,
+                    ),
+                    size: (36.0, 46.0),
+                ),
+                (
+                    side: South,
+                    at: 48.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 24.0,
+                ),
+                (
+                    side: South,
+                    at: 208.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 24.0,
+                ),
+                (
+                    side: South,
+                    at: 88.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 58.0,
+                ),
+                (
+                    side: South,
+                    at: 168.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 22.0),
+                    sill: 58.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 40.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (200.0, 60.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_chandlery",
+        name: "Ship\'s chandlery",
+        sprite: (
+            sheet: "port_chandlery_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (288.0, 160.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 80.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_timber_frame",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_shingle",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 144.0,
+                    picture: (
+                        sheet: "door_plank",
+                        frame: 0,
+                    ),
+                    size: (30.0, 44.0),
+                ),
+                (
+                    side: South,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_shop",
+                        frame: 0,
+                    ),
+                    size: (40.0, 30.0),
+                    sill: 16.0,
+                ),
+                (
+                    side: South,
+                    at: 224.0,
+                    picture: (
+                        sheet: "window_shop",
+                        frame: 0,
+                    ),
+                    size: (40.0, 30.0),
+                    sill: 16.0,
+                ),
+                (
+                    side: South,
+                    at: 104.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 54.0,
+                ),
+                (
+                    side: South,
+                    at: 184.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 54.0,
+                ),
+                (
+                    side: East,
+                    at: 80.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 20.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (40.0, 60.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_temple",
+        name: "Temple of the Tide Mother",
+        sprite: (
+            sheet: "port_temple_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (384.0, 224.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 120.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.9,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_ashlar_light",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 192.0,
+                    picture: (
+                        sheet: "door_double",
+                        frame: 0,
+                    ),
+                    size: (40.0, 56.0),
+                ),
+                (
+                    side: South,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_stained",
+                        frame: 0,
+                    ),
+                    size: (26.0, 44.0),
+                    sill: 34.0,
+                ),
+                (
+                    side: South,
+                    at: 128.0,
+                    picture: (
+                        sheet: "window_stained",
+                        frame: 0,
+                    ),
+                    size: (26.0, 44.0),
+                    sill: 34.0,
+                ),
+                (
+                    side: South,
+                    at: 256.0,
+                    picture: (
+                        sheet: "window_stained",
+                        frame: 0,
+                    ),
+                    size: (26.0, 44.0),
+                    sill: 34.0,
+                ),
+                (
+                    side: South,
+                    at: 320.0,
+                    picture: (
+                        sheet: "window_stained",
+                        frame: 0,
+                    ),
+                    size: (26.0, 44.0),
+                    sill: 34.0,
+                ),
+                (
+                    side: South,
+                    at: 192.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (28.0, 30.0),
+                    sill: 76.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_stained",
+                        frame: 0,
+                    ),
+                    size: (26.0, 44.0),
+                    sill: 34.0,
+                ),
+                (
+                    side: East,
+                    at: 160.0,
+                    picture: (
+                        sheet: "window_stained",
+                        frame: 0,
+                    ),
+                    size: (26.0, 44.0),
+                    sill: 34.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_inn",
+        name: "The Gull\'s Rest (inn)",
+        sprite: (
+            sheet: "port_inn_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (320.0, 224.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 104.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_plaster_cream",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_clay",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 160.0,
+                    picture: (
+                        sheet: "door_double",
+                        frame: 0,
+                    ),
+                    size: (36.0, 46.0),
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 224.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 288.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: South,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 256.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 160.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 64.0,
+                ),
+                (
+                    side: East,
+                    at: 72.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 152.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (64.0, 90.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 20.0,
+                ),
+                (
+                    at: (256.0, 90.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 20.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_guild_hall",
+        name: "Merchants\' guild hall",
+        sprite: (
+            sheet: "port_guild_hall_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (448.0, 192.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 112.0,
+            roof: Hip,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_ashlar_light",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 224.0,
+                    picture: (
+                        sheet: "door_double",
+                        frame: 0,
+                    ),
+                    size: (40.0, 54.0),
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 160.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 288.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 352.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 416.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: South,
+                    at: 160.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: South,
+                    at: 224.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: South,
+                    at: 288.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: South,
+                    at: 352.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: South,
+                    at: 416.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (22.0, 26.0),
+                    sill: 72.0,
+                ),
+                (
+                    side: East,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_stone",
+                        frame: 0,
+                    ),
+                    size: (22.0, 30.0),
+                    sill: 26.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_villa",
+        name: "Villa",
+        sprite: (
+            sheet: "port_villa_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (352.0, 256.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 88.0,
+            roof: Hip,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_plaster_cream",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_clay",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 176.0,
+                    picture: (
+                        sheet: "door_arched_violet",
+                        frame: 0,
+                    ),
+                    size: (30.0, 46.0),
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 24.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 24.0,
+                ),
+                (
+                    side: South,
+                    at: 224.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 24.0,
+                ),
+                (
+                    side: South,
+                    at: 288.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 24.0,
+                ),
+                (
+                    side: South,
+                    at: 32.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 160.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 224.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: South,
+                    at: 288.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 60.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 30.0,
+                ),
+                (
+                    side: East,
+                    at: 192.0,
+                    picture: (
+                        sheet: "window_flowerbox",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 30.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (80.0, 120.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+                (
+                    at: (272.0, 120.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_fisher_shack",
+        name: "Fisher\'s shack",
+        sprite: (
+            sheet: "port_fisher_shack_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 96.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 52.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_timber_frame",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_thatch",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 6.0,
+            openings: [
+                (
+                    side: South,
+                    at: 40.0,
+                    picture: (
+                        sheet: "door_plank",
+                        frame: 0,
+                    ),
+                    size: (24.0, 38.0),
+                ),
+                (
+                    side: South,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (20.0, 20.0),
+                    sill: 18.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (100.0, 50.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 12.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "port_shipwright",
+        name: "Shipwright\'s shed",
+        sprite: (
+            sheet: "port_shipwright_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (352.0, 192.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 80.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_timber_frame",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_shingle",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 128.0,
+                    picture: (
+                        sheet: "door_barn",
+                        frame: 0,
+                    ),
+                    size: (56.0, 58.0),
+                ),
+                (
+                    side: South,
+                    at: 256.0,
+                    picture: (
+                        sheet: "door_barn",
+                        frame: 0,
+                    ),
+                    size: (56.0, 58.0),
+                ),
+                (
+                    side: South,
+                    at: 40.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 30.0,
+                ),
+                (
+                    side: South,
+                    at: 320.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 30.0,
+                ),
+                (
+                    side: East,
+                    at: 96.0,
+                    picture: (
+                        sheet: "window_casement",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 30.0,
+                ),
+            ],
+            lit_windows: false,
+        )),
+    ),
+    (
+        id: "port_lighthouse",
+        name: "Lighthouse",
+        sprite: (
+            sheet: "port_lighthouse_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 232.0,
+            roof: Cone,
+            ridge: Auto,
+            pitch: 1.2,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_ashlar_light",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_slate",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 16.0,
+            openings: [
+                (
+                    side: South,
+                    at: 0.0,
+                    picture: (
+                        sheet: "door_arched",
+                        frame: 0,
+                    ),
+                    size: (26.0, 42.0),
+                    angle: 20.0,
+                ),
+                (
+                    side: South,
+                    at: 0.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 80.0,
+                    angle: 40.0,
+                ),
+                (
+                    side: South,
+                    at: 0.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 140.0,
+                    angle: 320.0,
+                ),
+                (
+                    side: South,
+                    at: 0.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 200.0,
+                    angle: 10.0,
+                ),
+                (
+                    side: South,
+                    at: 0.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 200.0,
+                    angle: 80.0,
+                ),
+                (
+                    side: South,
+                    at: 0.0,
+                    picture: (
+                        sheet: "window_oval",
+                        frame: 0,
+                    ),
+                    size: (20.0, 26.0),
+                    sill: 200.0,
+                    angle: 300.0,
+                ),
+            ],
+            round: true,
+        )),
+    ),
+    (
+        id: "port_house_timber",
+        name: "Timber town house",
+        sprite: (
+            sheet: "port_house_timber_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (128.0, 128.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 88.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_timber_frame",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_shingle",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 9.0,
+            openings: [
+                (
+                    side: South,
+                    at: 88.0,
+                    picture: (
+                        sheet: "door_plank",
+                        frame: 0,
+                    ),
+                    size: (28.0, 44.0),
+                ),
+                (
+                    side: South,
+                    at: 36.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 40.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 56.0,
+                ),
+                (
+                    side: South,
+                    at: 92.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 56.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 40.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (32.0, 64.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 16.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "dock_tavern_house",
+        name: "The Drowned Anchor (dock tavern)",
+        sprite: (
+            sheet: "dock_tavern_house_picture",
+            frame: 0,
+        ),
+        solid: true,
+        default_state: "default",
+        states: [],
+        hitbox: (320.0, 192.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        building: Some((
+            height: 80.0,
+            roof: Gable,
+            ridge: Auto,
+            pitch: 0.8,
+            overhang: 6.0,
+            wall: (
+                sheet: "wall_timber_frame",
+                frame: 0,
+            ),
+            roof_picture: (
+                sheet: "roof_thatch",
+                frame: 0,
+            ),
+            base: (
+                sheet: "base_stone",
+                frame: 0,
+            ),
+            base_height: 14.0,
+            openings: [
+                (
+                    side: South,
+                    at: 176.0,
+                    picture: (
+                        sheet: "door_plank",
+                        frame: 0,
+                    ),
+                    size: (30.0, 46.0),
+                ),
+                (
+                    side: South,
+                    at: 56.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 112.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 208.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 264.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: South,
+                    at: 176.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 58.0,
+                ),
+                (
+                    side: East,
+                    at: 64.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+                (
+                    side: East,
+                    at: 128.0,
+                    picture: (
+                        sheet: "window_leaded",
+                        frame: 0,
+                    ),
+                    size: (24.0, 24.0),
+                    sill: 22.0,
+                ),
+            ],
+            chimneys: [
+                (
+                    at: (48.0, 70.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 22.0,
+                ),
+                (
+                    at: (272.0, 110.0),
+                    picture: (
+                        sheet: "chimney_stone",
+                        frame: 0,
+                    ),
+                    size: (14.0, 14.0),
+                    rise: 18.0,
+                ),
+            ],
+        )),
+    ),
+    (
+        id: "table_candles",
+        name: "Candles on a table",
+        sprite: (
+            sheet: "table_candles_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "lit",
+        states: [
+            (
+                name: "out",
+                sprite: (
+                    sheet: "table_candles_picture",
+                    frame: 0,
+                ),
+                solid: false,
+                model: "table_candles_out_3d",
+            ),
+        ],
+        hitbox: (32.0, 32.0),
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        container: None,
+        lock: None,
+        light: Some((
+            radius: 4.5,
+            color: (255, 206, 140),
+            intensity: 0.8,
+            flicker: true,
+            offset: Some((0.0, -16.0)),
+        )),
+        model: "table_candles_3d",
+        shadow: false,
+    ),
+    (
+        id: "table_candles_three",
+        name: "Three candles on a table",
+        sprite: (
+            sheet: "table_candles_three_picture",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "lit",
+        states: [
+            (
+                name: "out",
+                sprite: (
+                    sheet: "table_candles_three_picture",
+                    frame: 0,
+                ),
+                solid: false,
+                model: "table_candles_three_out_3d",
+            ),
+        ],
+        hitbox: (32.0, 32.0),
+        triggers: [
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "out",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: Interact,
+                conditions: [
+                    (
+                        cond: PropState(
+                            target: "self",
+                            state: "lit",
+                        ),
+                        negate: true,
+                    ),
+                ],
+                actions: [
+                    SetState(
+                        target: "self",
+                        state: "lit",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        container: None,
+        lock: None,
+        light: Some((
+            radius: 4.5,
+            color: (255, 206, 140),
+            intensity: 0.8,
+            flicker: true,
+            offset: Some((0.0, -16.0)),
+        )),
+        model: "table_candles_three_3d",
+        shadow: false,
+    ),
+    (
+        id: "doorway",
+        name: "Doorway",
+        sprite: (
+            sheet: "doors",
+            frame: 1,
+        ),
+        solid: false,
+        default_state: "open",
+        states: [],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        door: true,
+        snap: 32,
+        model: "doorway_3d",
+        shadow: false,
+    ),
+    (
+        id: "curtain",
+        name: "Curtain",
+        sprite: (
+            sheet: "doors",
+            frame: 0,
+        ),
+        solid: false,
+        default_state: "closed",
+        states: [
+            (
+                name: "open",
+                sprite: (
+                    sheet: "doors",
+                    frame: 1,
+                ),
+                solid: false,
+                model: "curtain_open_3d",
+            ),
+        ],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        door: true,
+        snap: 32,
+        model: "curtain_3d",
+        shadow: false,
     ),
 ]

@@ -4,8 +4,10 @@
 //! far out, an [`Overview`] texture with one pixel per tile stands in for the map (minimaps,
 //! the editor), so even a 1024x1024 map renders fast.
 
+pub mod interior;
 pub mod iso;
 pub mod character;
+pub mod detail;
 pub mod fish;
 pub mod grade;
 pub mod ground;
@@ -15,9 +17,20 @@ pub mod model;
 pub mod recolor;
 pub mod shared;
 pub mod sketch;
+pub mod sway;
 pub mod parallax;
 pub mod scene3d;
+pub mod water;
 pub mod weather;
+
+/// Lets go of what the renderer keeps on the graphics device between frames on this thread (the
+/// 3D scene, its layers and the models' shapes, the water's pictures, the lit panes' materials);
+/// [`crate::runtime::release_graphics`] with the runtime's.
+pub(crate) fn release() {
+    scene3d::release();
+    water::release();
+    lighting::release();
+}
 
 use std::collections::HashMap;
 
@@ -31,7 +44,49 @@ use crate::project::Project;
 /// loaded in this process ([`shared`]): the editor's and its play-test's.
 pub struct SheetPicture {
     pub texture: Texture2D,
-    pub image: Image,
+    /// The picture in memory: the editor's and its play-test's. The game's own binary lets go of it
+    /// once the texture is made ([`Assets::load_for_game`]), but for the sheets of buildings' doors
+    /// and windows (lit from inside at night, [`Assets::lit_sheet`]).
+    pub image: Option<Image>,
+    /// The picture's size in pixels (kept when the image is let go of).
+    pub width: u16,
+    pub height: u16,
+    /// Which of its pixels are drawn, in place of the image let go of for a sheet a prop can show
+    /// (the see-through cover asks it every frame: [`Assets::prop_cover`]).
+    pub cover: Option<scene3d::AlphaMask>,
+    /// Its file (read again for what is rarely wanted: [`Assets::smooth_copy`]).
+    pub path: std::path::PathBuf,
+}
+
+/// What the game's own binary keeps in memory of a sheet's picture once its texture is made
+/// ([`SheetPicture::image`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Keep {
+    /// The image (the editor, its play-test, a sheet of doors and windows).
+    Image,
+    /// Which pixels are drawn (a sheet a prop can show).
+    Mask,
+    /// Its size only.
+    Size,
+}
+
+/// What of each sheet's picture is kept in memory (`None` = everything: the editor and its
+/// play-test, whose pictures are shared and read by its workshops).
+fn keeps(db: &crate::defs::Database, game: bool) -> Option<std::collections::HashMap<&str, Keep>> {
+    if !game || shared::enabled() {
+        return None;
+    }
+    let mut keep = std::collections::HashMap::new();
+    for p in &db.props {
+        for k in 0..=p.states.len() {
+            keep.insert(p.state_look(k).0.sheet.as_str(), Keep::Mask);
+        }
+    }
+    // (Doors and windows go after the props: their pictures are lit from the image.)
+    for o in db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| &b.openings) {
+        keep.insert(o.picture.sheet.as_str(), Keep::Image);
+    }
+    Some(keep)
 }
 
 /// A sheet: its picture (`texture`, `image` through it) cut into frames.
@@ -92,12 +147,13 @@ fn sheet_tex(project: &Project, def: &crate::defs::SheetDef, errors: &mut Vec<St
         Some(p) => Ok(p),
         None => Err(decode_image(project, &def.image)),
     };
-    sheet_from(project, def, decoded, errors)
+    sheet_from(project, def, decoded, (Keep::Image, None), errors)
 }
 
 /// A sheet from its picture taken from another owner, or its image decoded (on any thread) and
-/// made into a texture here (the main thread).
-fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<std::sync::Arc<SheetPicture>, Result<Image, String>>, errors: &mut Vec<String>) -> SheetTex {
+/// made into a texture here (the main thread), keeping in memory what `keep` says (with the mask
+/// of drawn pixels made beside the decoding, for [`Keep::Mask`]).
+fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<std::sync::Arc<SheetPicture>, Result<Image, String>>, keep: (Keep, Option<scene3d::AlphaMask>), errors: &mut Vec<String>) -> SheetTex {
     let picture = match decoded {
         Ok(p) => p,
         Err(image) => {
@@ -107,7 +163,14 @@ fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<st
                 errors.push(e);
                 placeholder(64, 64)
             });
-            let p = std::sync::Arc::new(SheetPicture { texture: sheet_texture(&image, def.scale), image });
+            let texture = sheet_texture(&image, def.scale);
+            let (width, height) = (image.width, image.height);
+            let (image, cover) = match keep {
+                (Keep::Image, _) => (Some(image), None),
+                (Keep::Mask, mask) => (None, Some(mask.unwrap_or_else(|| scene3d::AlphaMask::of(&image)))),
+                (Keep::Size, _) => (None, None),
+            };
+            let p = std::sync::Arc::new(SheetPicture { texture, image, width, height, cover, path: path.clone() });
             // (A file that didn't load is read again: its error is said each time.)
             if let (Some(st), true) = (shared::stamp(&path), ok) {
                 PICTURES.put(&path.to_string_lossy(), st, &p);
@@ -116,8 +179,8 @@ fn sheet_from(project: &Project, def: &crate::defs::SheetDef, decoded: Result<st
         }
     };
     let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
-    let columns = (picture.image.width as u32 / fw).max(1);
-    let rows = (picture.image.height as u32 / fh).max(1);
+    let columns = (picture.width as u32 / fw).max(1);
+    let rows = (picture.height as u32 / fh).max(1);
     SheetTex { picture, frame_w: fw as f32, frame_h: fh as f32, columns, count: columns * rows, scale: def.scale.clamp(1, crate::defs::SHEET_SCALE_MAX) as f32 }
 }
 
@@ -126,14 +189,17 @@ pub struct Assets {
     pub sheets: HashMap<String, SheetTex>,
     /// Ground materials' textures (CPU images: the ground renderer packs them into an atlas)
     /// and their average colours (overviews).
-    pub materials: HashMap<String, Image>,
+    pub materials: HashMap<String, std::sync::Arc<Image>>,
     pub material_colors: HashMap<String, Color>,
     /// Animation frames of each material's texture (side by side; 1 = still): pictures of a
     /// material show the first.
     pub material_frames: HashMap<String, u32>,
     /// The materials' second textures and detail pictures ([`crate::ground::MaterialDef::second_texture`],
     /// `detail`), by their files (the ground renderer packs them into its atlas too).
-    pub ground_pictures: HashMap<String, Image>,
+    pub ground_pictures: HashMap<String, std::sync::Arc<Image>>,
+    /// The files of the ground's pictures the game let go of (read again for an atlas:
+    /// [`Assets::let_go_of_ground_pictures`]); none in the editor.
+    pub ground_files: std::sync::Arc<ground::GroundFiles>,
     /// Changes with every load (renderers rebuild what they made from the images).
     pub generation: u64,
     pub errors: Vec<String>,
@@ -173,8 +239,12 @@ fn load_image(project: &Project, rel: &str, errors: &mut Vec<String>) -> Image {
 /// A project picture read and decoded (any thread); the error names the file. Its clear pixels
 /// take the colour beside them ([`Image::bleed`]): pictures are drawn filtered.
 fn decode_image(project: &Project, rel: &str) -> Result<Image, String> {
-    let path = project.path(rel);
-    crate::sys::read(&path)
+    decode_file(&project.path(rel))
+}
+
+/// [`decode_image`] of the file at `path`.
+fn decode_file(path: &std::path::Path) -> Result<Image, String> {
+    crate::sys::read(path)
         .map_err(|e| e.to_string())
         .and_then(|b| Image::from_file_with_format(&b, None).map_err(|e| e.to_string()))
         .map(|mut img| {
@@ -240,52 +310,80 @@ const PANE_OUT: f32 = 1.5;
 
 impl Assets {
     /// What the loaded pictures and models hold, for `RUSTPG_PERF`'s memory lines: `sheets=N
-    /// sheets_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a sheet's picture is
-    /// kept as an image and as a texture).
+    /// sheets_cpu_mb=N sheets_gpu_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a
+    /// sheet's picture is kept as an image and as a texture, a picture several sheets share once;
+    /// the sheets' windows lit from inside are textures too; the ground materials' pictures and
+    /// their second textures and details are images, packed into the ground's atlas).
     pub fn held(&self) -> String {
-        let mb = |b: usize| b as f64 / (1024.0 * 1024.0);
-        let sheets: usize = self.sheets.values().map(|s| s.image.bytes.len() * 2).sum();
-        let materials: usize = self.materials.values().map(|i| i.bytes.len()).sum();
-        format!("sheets={} sheets_mb={:.0} materials_mb={:.0} {}", self.sheets.len(), mb(sheets), mb(materials), self.models.held())
+        let mb = crate::perf::mb;
+        let mut seen = std::collections::HashSet::new();
+        let (mut cpu, mut gpu) = (0usize, 0usize);
+        for s in self.sheets.values().filter(|s| seen.insert(std::sync::Arc::as_ptr(&s.picture))) {
+            cpu += s.image.as_ref().map_or(0, |i| i.bytes.len()) + s.cover.as_ref().map_or(0, |m| m.bytes());
+            gpu += s.texture.bytes();
+        }
+        gpu += self.lit_sheets.borrow().values().flatten().map(|t| t.bytes()).sum::<usize>();
+        let materials: usize = self.materials.values().chain(self.ground_pictures.values()).map(|i| i.bytes.len()).sum();
+        format!("sheets={} sheets_cpu_mb={:.0} sheets_gpu_mb={:.0} materials_mb={:.0} {}", self.sheets.len(), mb(cpu), mb(gpu), mb(materials), self.models.held())
     }
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() }
     }
 
     /// Loads all sprite sheets, material images and 3D models (the editor: every model, side by
     /// side on the cores). Needs a graphics context on this thread (textures are made here).
     pub fn load(project: &Project) -> Assets {
-        Assets::load_with(project, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))))
+        Assets::load_with(project, false, || model::Models::load_shared(&project.db, &|rel| crate::sys::read(&project.path(rel)), &|rel| shared::stamp(&project.path(rel))), &mut |_| {})
+    }
+
+    /// [`Assets::load`] with the 3D models loaded when they are first asked for (the editor:
+    /// [`model::Models::on_demand`]), what `first` names side by side at once (a set loaded again
+    /// asks for what the one before had loaded). The pictures are loaded and kept as by
+    /// [`Assets::load`].
+    pub fn load_on_demand(project: &Project, first: &[model::Need]) -> Assets {
+        let root = project.root.clone();
+        let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
+        let root = project.root.clone();
+        let stamp: model::Stamper = std::sync::Arc::new(move |rel: &str| shared::stamp(&root.join(rel)));
+        Assets::load_with(
+            project,
+            false,
+            || {
+                let m = model::Models::on_demand(&project.db, read, stamp);
+                if !first.is_empty() {
+                    m.need(first);
+                }
+                m
+            },
+            &mut |_| {},
+        )
     }
 
     /// [`Assets::load`] for the game: 3D models on demand ([`model::Models::lazy`]), what `first`
     /// names (the first map's needs) before the game starts, the rest beside the frame.
     pub fn load_for_game(project: &Project, first: &[model::Need]) -> Assets {
+        Self::load_for_game_with(project, first, &mut |_| {})
+    }
+
+    /// [`Assets::load_for_game`], `materials_loaded` called as soon as the ground's pictures are
+    /// (before the sprite sheets and the models: the first map's ground atlas is made beside them).
+    pub fn load_for_game_with(project: &Project, first: &[model::Need], materials_loaded: &mut dyn FnMut(&Assets)) -> Assets {
         let root = project.root.clone();
         let read: model::Reader = std::sync::Arc::new(move |rel: &str| crate::sys::read(&root.join(rel)));
         let root = project.root.clone();
         let stamp: model::Stamper = std::sync::Arc::new(move |rel: &str| shared::stamp(&root.join(rel)));
-        Assets::load_with(project, || model::Models::lazy(&project.db, read, stamp, first))
+        Assets::load_with(project, true, || model::Models::lazy(&project.db, read, stamp, first), materials_loaded)
     }
 
-    fn load_with(project: &Project, models: impl FnOnce() -> model::Models) -> Assets {
+    /// Loads the pictures and models (`game`: for the game, which keeps in memory only what it
+    /// reads of them again, [`keeps`]).
+    fn load_with(project: &Project, game: bool, models: impl FnOnce() -> model::Models, materials_loaded: &mut dyn FnMut(&Assets)) -> Assets {
         let ts = crate::project::TILE_SIZE as f32;
         let mut errors = Vec::new();
-        let mut sheets = HashMap::new();
         let mut watch = crate::perf::Watch::start();
-        // The pictures decoded side by side (those another owner in this process has taken), the
-        // textures made here.
         let threads = loading::threads_now();
-        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
-            Some(p) => Ok(p),
-            None => Err(decode_image(project, &def.image)),
-        });
-        for (def, d) in project.db.sheets.iter().zip(decoded) {
-            sheets.insert(def.id.clone(), sheet_from(project, def, d, &mut errors));
-        }
-        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
@@ -297,11 +395,16 @@ impl Assets {
             let color = average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32));
             (image, color, errors)
         });
+        // (Those that didn't load: their stand-ins stay held, so their errors are said once.)
+        let mut failed = std::collections::HashSet::new();
         for (def, (image, color, errs)) in textured.into_iter().zip(decoded) {
+            if !errs.is_empty() {
+                failed.insert(def.id.clone());
+            }
             errors.extend(errs);
             material_colors.insert(def.id.clone(), color);
             material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
-            materials.insert(def.id.clone(), image);
+            materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
         // Their second textures and detail pictures, each file once.
         let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
@@ -311,17 +414,65 @@ impl Assets {
         });
         let mut ground_pictures = HashMap::new();
         for (file, (image, errs)) in extra_files.into_iter().zip(decoded) {
+            if !errs.is_empty() {
+                failed.insert(file.clone());
+            }
             errors.extend(errs);
-            ground_pictures.insert(file, image);
+            ground_pictures.insert(file, std::sync::Arc::new(image));
         }
         watch.step("load", "materials", &format!("n={}", materials.len()));
+        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default() };
+        materials_loaded(&assets);
+        // (The first map's atlas begun, the game holds no ground picture but while one is made.)
+        if keeps(&project.db, game).is_some() {
+            assets.let_go_of_ground_pictures(project, &failed);
+        }
+        // The pictures decoded side by side (those another owner in this process has taken), the
+        // textures made here; the masks of drawn pixels the game keeps of some made beside them.
+        let keeps = keeps(&project.db, game);
+        let keep_of = |id: &str| keeps.as_ref().map_or(Keep::Image, |k| k.get(id).copied().unwrap_or(Keep::Size));
+        let decoded = loading::run_side_by_side(&project.db.sheets, threads, &|def| match shared_picture(project, def) {
+            Some(p) => (Ok(p), None),
+            None => {
+                let image = decode_image(project, &def.image);
+                let mask = (keep_of(&def.id) == Keep::Mask).then(|| image.as_ref().ok().map(scene3d::AlphaMask::of)).flatten();
+                (Err(image), mask)
+            }
+        });
+        for (def, (d, mask)) in project.db.sheets.iter().zip(decoded) {
+            assets.sheets.insert(def.id.clone(), sheet_from(project, def, d, (keep_of(&def.id), mask), &mut errors));
+        }
+        watch.step("load", "sheets", &format!("n={}", project.db.sheets.len()));
         for e in &errors {
             eprintln!("[assets] {e}");
         }
-        let generation = next_generation();
-        let models = models();
-        errors.extend(models.errors.iter().cloned());
-        Assets { tile_size: ts, sheets, materials, material_colors, material_frames, ground_pictures, generation, errors, models, lit_sheets: Default::default() }
+        assets.models = models();
+        errors.extend(assets.models.errors.iter().cloned());
+        assets.errors = errors;
+        assets
+    }
+
+    /// Lets go of the ground materials' pictures that loaded (their average colours and frames
+    /// stay), keeping where they are: an atlas made later reads those its map needs again
+    /// ([`ground::build_atlas`], on its thread), the way back to the map before takes its atlas
+    /// kept on the card. The game's own binary does this once the first map's atlas is begun.
+    /// (`failed`: the materials' ids and the files that didn't load: their stand-ins stay, so their
+    /// errors are said once.)
+    fn let_go_of_ground_pictures(&mut self, project: &Project, failed: &std::collections::HashSet<String>) {
+        let mut files = ground::GroundFiles::default();
+        let loaded = |held: &mut HashMap<String, std::sync::Arc<Image>>, names: Vec<(String, String)>, to: &mut HashMap<String, std::path::PathBuf>| {
+            for (key, file) in names {
+                if held.contains_key(&key) && !failed.contains(&key) {
+                    held.remove(&key);
+                    to.insert(key, project.path(&file));
+                }
+            }
+        };
+        let materials = project.db.materials.iter().filter(|d| !d.texture.is_empty()).map(|d| (d.id.clone(), d.texture.clone())).collect();
+        loaded(&mut self.materials, materials, &mut files.materials);
+        let extras = self.ground_pictures.keys().map(|f| (f.clone(), f.clone())).collect();
+        loaded(&mut self.ground_pictures, extras, &mut files.extras);
+        self.ground_files = std::sync::Arc::new(files);
     }
 
     /// Reads one sheet's image again (or for the first time: a picture the editor just wrote),
@@ -347,11 +498,11 @@ impl Assets {
             let (fw, fh) = def.frame_size(image.width as u32, image.height as u32);
             self.material_colors.insert(def.id.clone(), average_color(&image, Rect::new(0.0, 0.0, fw.max(1) as f32, fh.max(1) as f32)));
             self.material_frames.insert(def.id.clone(), def.frames.max(1) as u32);
-            self.materials.insert(def.id.clone(), image);
+            self.materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
         for file in [&def.second_texture, &def.detail].into_iter().filter(|f| !f.is_empty()) {
             let image = load_image(project, file, &mut errors);
-            self.ground_pictures.insert(file.clone(), image);
+            self.ground_pictures.insert(file.clone(), std::sync::Arc::new(image));
         }
         self.generation = next_generation();
         for e in &errors {
@@ -366,13 +517,14 @@ impl Assets {
         let (cw, ch) = sp.cells();
         let r = s.region(sp.frame, cw, ch);
         let (x0, y0, w, h) = (r.x as u32, r.y as u32, r.w as u32, r.h as u32);
-        if w == 0 || h == 0 || x0 + w > s.image.width as u32 || y0 + h > s.image.height as u32 {
+        let image = s.image.as_ref()?;
+        if w == 0 || h == 0 || x0 + w > image.width as u32 || y0 + h > image.height as u32 {
             return None;
         }
         let mut out = Image::gen_image_color(w as u16, h as u16, Color::new(0.0, 0.0, 0.0, 0.0));
         for y in 0..h {
             for x in 0..w {
-                out.set_pixel(x, y, s.image.get_pixel(x0 + x, y0 + y));
+                out.set_pixel(x, y, image.get_pixel(x0 + x, y0 + y));
             }
         }
         Some((out, vec2(w as f32, h as f32) / s.scale.max(1.0)))
@@ -397,11 +549,12 @@ impl Assets {
         std::iter::once(Color::new(0., 0., 0., 0.)).chain(map.materials.iter().map(|id| self.material_colors.get(id).copied().unwrap_or(MAGENTA))).collect()
     }
 
-    /// The average colour of a sprite's picture (transparent when its sheet isn't loaded).
+    /// The average colour of a sprite's picture (transparent when its sheet isn't loaded, or its
+    /// picture not kept: the game's).
     pub fn sprite_color(&self, sprite: &SpriteRef) -> Color {
-        let Some(s) = self.sheets.get(&sprite.sheet) else { return Color::new(0., 0., 0., 0.) };
+        let Some((s, image)) = self.sheets.get(&sprite.sheet).and_then(|s| Some((s, s.image.as_ref()?))) else { return Color::new(0., 0., 0., 0.) };
         let (w, h) = sprite.cells();
-        average_color(&s.image, s.region(sprite.frame, w, h))
+        average_color(image, s.region(sprite.frame, w, h))
     }
 
     /// Draws a sheet frame with its bottom-center at `feet`.
@@ -423,9 +576,12 @@ impl Assets {
     /// Draws a character using furniture as the game does: `pose` with the feet at `pos` facing
     /// `facing` (a model with a *sit* / *sleep* clip plays it; else the standing pose cut off at
     /// the knees, or laid down with the head towards `facing`), then what the furniture draws
-    /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips.
+    /// over its user (`cover` at the prop's feet). `now` = the clock (seconds) for clips. `gear`
+    /// is what the character has on and in hand as it stands: it shows what of it a figure on
+    /// furniture shows ([`model::Gear::on_furniture`]): seated the same pieces as standing, in bed
+    /// only its clothes.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
+    pub fn draw_on_furniture(&self, db: &crate::defs::Database, a: &crate::defs::Appearance, gear: &model::Gear, (pose, pos, facing): (crate::defs::Pose, Vec2, crate::entity::Facing), (cover, prop_feet): (&SpriteRef, Vec2), now: f32, tint: Color) -> bool {
         use crate::defs::Pose;
         use crate::entity::Facing;
         use character::Anim;
@@ -433,7 +589,7 @@ impl Assets {
         let (fw, fh) = self.models.frame_size(&a.model).unwrap_or((32.0, 48.0));
         let size = db.body_size(&a.model) * a.scale();
         let k = self.tile_size / 32.0;
-        let gear = model::Gear::default();
+        let gear = gear.on_furniture(db, pose);
         let cell = |f: Facing, anim: Anim| {
             let (name, time, once) = self.models.clip_req(db, &a, &gear, anim, now);
             self.models.pose(db, &model::PoseReq { look: &a, gear: &gear, anim: &name, time, once, facing: f, turn: 0, bust: false })
@@ -449,8 +605,11 @@ impl Assets {
                 }
             }
             Pose::Lie if self.models.has_anim(&a.model, "sleep") => {
-                if let Some(c) = cell(facing, Anim::Extra("sleep", 0)) {
-                    self.models.draw(&c, pos, size, tint);
+                // A sleep clip lies with the head behind the figure (lying down backwards): facing
+                // away from the side the bed's head is on puts the head on the pillow.
+                if let Some(c) = cell(sleeper_facing(facing), Anim::Extra("sleep", 0)) {
+                    let tall = db.model(&a.model).map_or(40.0, |m| m.height) * size;
+                    self.models.draw(&c, sleeper_place(pos, facing, tall, k), size, tint);
                     drawn = true;
                 }
             }
@@ -506,7 +665,9 @@ impl Assets {
     /// Draws prop `p` in state `state` facing `facing` (props that turn: a 3D model) standing at
     /// `feet` (the hitbox's bottom middle), mirrored when `flip`; `frame` frames further into its
     /// sheet (pictures). A model stands on the middle of its hitbox: drawn through an upright
-    /// camera at `feet`, that ground offset goes where the isometric view shows it. False when
+    /// camera at `feet`, that ground offset goes where the isometric view shows it; drawn while the
+    /// flats are ([`scene3d::flats_begin`]: the map's *Flat* layer, flat props) it lies there
+    /// ([`scene3d::lying`]). False when
     /// nothing could be drawn (a model not rendered yet, a missing sheet).
     #[allow(clippy::too_many_arguments)]
     pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, frame: u32, feet: Vec2, flip: bool, tint: Color) -> bool {
@@ -518,7 +679,15 @@ impl Assets {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
             // In the scene: the model itself, standing where its picture would.
             if scene3d::capturing() && gl_current_material().is_none() {
-                scene3d::prop(&model, feet + off, model::facing_yaw(facing), flip, tint);
+                // (In the wind: its own model, not a state's (a felled tree's stump stands still).)
+                let wind = if *model == p.model { p.wind } else { 0.0 };
+                scene3d::prop_in_wind(&model, feet + off, model::facing_yaw(facing), flip, tint, wind);
+                return true;
+            }
+            // On the ground (the map's Flat layer, a flat prop): the model lying there, under
+            // everything standing.
+            if scene3d::in_flats() && gl_current_material().is_none() {
+                scene3d::lying(&model, feet + off, model::facing_yaw(facing), flip, tint);
                 return true;
             }
             let Some(cell) = self.models.pose(db, &req) else { return false };
@@ -605,12 +774,28 @@ impl Assets {
         Some((texture, Rect::new(r.x / tw, r.y / th, r.w / tw, r.h / th)))
     }
 
-    /// Sheet `id`'s picture with its windows lit from inside ([`crate::building::lit_picture`]).
+    /// Sheet `id`'s picture filtered linearly without mipmaps, for *Show image* drawing it scaled
+    /// down: None when the sheet's own texture is that (a sheet without mipmaps), else made from
+    /// its image, read again from its file when the game let go of it (rarely wanted: a picture
+    /// shown).
+    pub fn smooth_copy(&self, id: &str) -> Option<Texture2D> {
+        let s = self.sheets.get(id)?;
+        if s.texture.levels() <= 1 && s.texture.filter() == FilterMode::Linear {
+            return None;
+        }
+        match &s.image {
+            Some(image) => Some(texture(image)),
+            None => decode_file(&s.path).map_err(|e| eprintln!("[assets] {e}")).ok().filter(|i| (i.width, i.height) == (s.width, s.height)).map(|i| texture(&i)),
+        }
+    }
+
+    /// Sheet `id`'s picture with its windows lit from inside ([`crate::building::lit_picture`]; the
+    /// game keeps the pictures of doors and windows in memory for it, [`keeps`]).
     fn lit_sheet(&self, id: &str) -> Option<Texture2D> {
         if let Some(t) = self.lit_sheets.borrow().get(id) {
             return t.clone();
         }
-        let t = self.sheets.get(id).map(|s| texture(&crate::building::lit_picture(&s.image)));
+        let t = self.sheets.get(id).and_then(|s| s.image.as_ref()).map(|image| texture(&crate::building::lit_picture(image)));
         self.lit_sheets.borrow_mut().insert(id.to_string(), t.clone());
         t
     }
@@ -752,6 +937,43 @@ impl Assets {
         self.prop_rect(p, state, facing, feet, ts)
     }
 
+    /// Whether the pointer finds prop `p` (state `state`, facing `facing`, standing at `feet`) at
+    /// `s`, given in the coordinates of [`Self::prop_drawn_rect`]: a door on its mesh's triangles as
+    /// drawn ([`scene3d::mesh_hit`]: the floor seen through its open doorway, or round its leaf, is
+    /// floor), anything else in the hull of its model's box ([`scene3d::pick_box`]). None for a prop
+    /// drawn as a picture, or a model not loaded.
+    pub fn prop_pick_holds(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, s: Vec2) -> Option<bool> {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) {
+            return None;
+        }
+        let origin = feet + vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
+        let yaw = model::facing_yaw(facing);
+        if p.door {
+            return scene3d::mesh_hit(&self.models, self.generation, &model, origin, yaw, false, feet, |t| in_triangle(t, s));
+        }
+        scene3d::pick_box(&self.models, self.generation, &model, origin, yaw, false, feet).map(|c| in_hull(&c, s))
+    }
+
+    /// How high a door's handle is, of the door's height (the example's doors: a latch at 0.43,
+    /// a ring at 0.54).
+    const DOOR_HANDLE: f32 = 0.45;
+
+    /// Where a door's lock shows (the coordinates of its upright drawing, as
+    /// [`Self::prop_drawn_rect`]): on its leaf at about the handle's height, shut or open
+    /// ([`scene3d::leaf_point`]). None for a prop drawn as a picture, or a model not loaded.
+    pub fn door_lock_point(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2) -> Option<Vec2> {
+        let model = p.model_at(state);
+        if model.is_empty() || !self.models.has(&model) {
+            return None;
+        }
+        let half = p.hitbox_facing(facing)[1] / 2.0;
+        // (Its origin is the middle of its hitbox; the model's own depth is its hitbox's as it
+        // faces down, before it is turned.)
+        let depth = p.hitbox[1] / 2.0;
+        scene3d::leaf_point(&self.models, self.generation, &model, feet + vec2(0.0, -half), model::facing_yaw(facing), false, feet, depth, Self::DOOR_HANDLE)
+    }
+
     /// How much of `body` (0 to 1) prop `p` (state `state`, facing `facing`, `frame` frames into
     /// its sheet) standing at `feet`, mirrored when `flip`, covers in the three-dimensional drawing:
     /// what of its model's triangles or of its picture's drawn pixels is nearer the camera than the
@@ -771,7 +993,11 @@ impl Assets {
         // (As [`Self::draw_sprite_flipped`] places it.)
         let at = Vec2::from(p.picture_feet(feet.into(), flip));
         let dest = Rect::new((at.x - size.x / 2.0).round(), (at.y - size.y).round(), size.x, size.y);
-        scene3d::card_cover(&s.image, src, dest, feet, flip, body)
+        match (&s.cover, &s.image) {
+            (Some(mask), _) => scene3d::card_cover(mask, src, dest, feet, flip, body),
+            (None, Some(image)) => scene3d::card_cover(image, src, dest, feet, flip, body),
+            (None, None) => 0.0,
+        }
     }
 
     /// World size of a sprite (one frame if the sheet is unknown: `fallback`).
@@ -830,6 +1056,41 @@ impl Assets {
 }
 
 /// A number no loaded set of art had yet ([`Assets::generation`]).
+/// Whether point `s` lies in the convex hull of `points` (a box's corners seen from the camera:
+/// what of the picture the box covers).
+pub fn in_hull(points: &[Vec2], s: Vec2) -> bool {
+    // (The hull by Andrew's monotone chain, then `s` on the inner side of each of its edges.)
+    let mut p: Vec<Vec2> = points.to_vec();
+    p.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    p.dedup_by(|a, b| a.distance_squared(*b) < 1e-6);
+    if p.len() < 3 {
+        return false;
+    }
+    let cross = |o: Vec2, a: Vec2, b: Vec2| (a - o).perp_dot(b - o);
+    let mut hull: Vec<Vec2> = Vec::new();
+    for pass in 0..2 {
+        let start = hull.len();
+        let iter: Box<dyn Iterator<Item = &Vec2>> = if pass == 0 { Box::new(p.iter()) } else { Box::new(p.iter().rev()) };
+        for &q in iter {
+            while hull.len() >= start + 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], q) <= 0.0 {
+                hull.pop();
+            }
+            hull.push(q);
+        }
+        hull.pop();
+    }
+    if hull.len() < 3 {
+        return false;
+    }
+    (0..hull.len()).all(|i| cross(hull[i], hull[(i + 1) % hull.len()], s) >= -1e-3)
+}
+
+/// Whether point `s` lies in triangle `t` (its corners either way round; on an edge counts).
+pub fn in_triangle(t: [Vec2; 3], s: Vec2) -> bool {
+    let d = [(t[1] - t[0]).perp_dot(s - t[0]), (t[2] - t[1]).perp_dot(s - t[1]), (t[0] - t[2]).perp_dot(s - t[2])];
+    (d.iter().all(|&x| x >= 0.0) || d.iter().all(|&x| x <= 0.0)) && (t[1] - t[0]).perp_dot(t[2] - t[0]).abs() > 1e-6
+}
+
 fn next_generation() -> u64 {
     static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
@@ -1054,6 +1315,28 @@ pub fn wrap_text(text: &str, font_size: u16, max_w: f32) -> Vec<String> {
 /// How high (world pixels at 32 px tiles) someone lying in a bed is drawn above the floor.
 const MATTRESS: f32 = 10.0;
 
+/// How far from a bed's spot (the sleeper's feet) its pillow is, along the bed toward its head
+/// (world pixels at a 32-pixel tile): the beds are two tiles long.
+const PILLOW: f32 = 35.0;
+/// How far a lying figure's head is from its hips, in parts of its standing height.
+const HIPS_TO_HEAD: f32 = 0.4;
+
+/// Where a sleeper with a *sleep* clip is drawn: a clip keeps the hips over the spot it is drawn
+/// at, so they move from the bed's `spot` toward its head (`head`, a way in the world) until the
+/// head of a figure `tall` world pixels high lies on the pillow ([`PILLOW`]; `k`: the tile's size
+/// over 32). `spot` and the place are where the ground is drawn ([`iso::project`]ed).
+pub fn sleeper_place(spot: Vec2, head: crate::entity::Facing, tall: f32, k: f32) -> Vec2 {
+    let (dx, dy) = head.dir();
+    spot + iso::project(vec2(dx, dy) * ((PILLOW - HIPS_TO_HEAD * tall) * k).max(0.0))
+}
+
+/// The way a sleeper with a *sleep* clip faces for the head to lie towards `head` (a bed's
+/// [`crate::defs::UseSpot::facing`]): the clip lies with the head behind the figure, so away from it.
+pub fn sleeper_facing(head: crate::entity::Facing) -> crate::entity::Facing {
+    let (dx, dy) = head.dir();
+    crate::entity::Facing::from_vec(-dx, -dy).unwrap_or(head)
+}
+
 /// Someone lying with the head towards `facing` (the world's direction), as the unturned upright
 /// camera draws them: the head's direction on the screen (normalized) and the turn of a standing
 /// pose that puts its head there (radians, clockwise).
@@ -1079,6 +1362,41 @@ mod tests {
             assert!((head - iso::project(vec2(dx, dy)).normalize()).length() < 1e-5, "{f:?}");
             assert!((vec2(angle.sin(), -angle.cos()) - head).length() < 1e-5, "{f:?}");
         }
+    }
+
+    #[test]
+    fn a_sleeper_faces_away_from_the_beds_head() {
+        use crate::entity::Facing;
+        // The sleep clip lies with the head behind the figure: facing the other way puts it where the bed says.
+        for (head, faces) in [(Facing::Up, Facing::Down), (Facing::Down, Facing::Up), (Facing::Left, Facing::Right), (Facing::Right, Facing::Left)] {
+            assert_eq!(sleeper_facing(head), faces, "{head:?}");
+            let ((hx, hy), (fx, fy)) = (head.dir(), sleeper_facing(head).dir());
+            assert_eq!((hx + fx, hy + fy), (0.0, 0.0), "{head:?}: the head lies behind the figure");
+            // The hips move toward the bed's head, the more the smaller the sleeper, so every head reaches the pillow.
+            let spot = vec2(100.0, 100.0);
+            let (human, halfling) = (sleeper_place(spot, head, 41.0, 1.0), sleeper_place(spot, head, 27.0, 1.0));
+            let along = |p: Vec2| iso::unproject(p - spot).dot(vec2(hx, hy));
+            assert!(along(human) > 0.0 && along(halfling) > along(human), "{head:?}");
+            assert!((along(human) + HIPS_TO_HEAD * 41.0 - PILLOW).abs() < 1e-3 && (along(halfling) + HIPS_TO_HEAD * 27.0 - PILLOW).abs() < 1e-3);
+        }
+    }
+
+    /// The game keeps of a sheet's picture what it reads again: the image of doors and windows
+    /// (lit at night), the drawn pixels of what a prop shows (the see-through cover), else the
+    /// size; the editor (and a game sharing its pictures) everything.
+    #[test]
+    fn the_game_keeps_of_a_picture_what_it_reads_again() {
+        use crate::defs::{BuildingShape, Opening, PropDef, PropState};
+        let sp = |sheet: &str| SpriteRef { sheet: sheet.into(), frame: 0, w: 1, h: 1 };
+        let mut db = crate::defs::Database::default();
+        let state = PropState { name: "open".into(), sprite: sp("chest_open"), solid: false, light: None, model: String::new(), hours: None };
+        db.props.push(PropDef { states: vec![state], sprite: sp("chest"), ..PropDef::fresh("chest") });
+        let house = BuildingShape { openings: vec![Opening { picture: sp("windows"), ..Default::default() }], wall: sp("walls"), ..Default::default() };
+        db.props.push(PropDef { building: Some(house), sprite: sp("windows"), ..PropDef::fresh("house") });
+        assert!(keeps(&db, false).is_none(), "the editor keeps everything");
+        let k = keeps(&db, true).expect("the game keeps some");
+        assert_eq!((k["chest"], k["chest_open"], k["windows"]), (Keep::Mask, Keep::Mask, Keep::Image));
+        assert!(!k.contains_key("walls"), "a wall's picture: its size alone");
     }
 
     #[test]

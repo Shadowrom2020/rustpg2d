@@ -1,0 +1,16 @@
+# The creator's Body row for a dwarf: its lightest build is called Sturdy (cropped to the window: 880 x 660 at 200, 30)
+wait 3
+press e
+wait 2
+press down
+press right
+press right
+wait 0.5
+press down
+press down
+wait 0.3
+wait 1.5
+hover 1270 710
+status
+shot $S/out/game-creator-who-dwarf.png
+quit

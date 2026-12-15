@@ -509,8 +509,9 @@ impl Game {
                 let at = if d.area.is_some() { super::casting::CastAt::Tile(self.who_tile(target)) } else { super::casting::CastAt::On(target) };
                 let (targets, point) = self.spell_targets(me.who, &d, slot, at)?;
                 self.fight_log(format!("{name}: {act_name} ({})", crate::lang::tr(&d.name)));
-                self.spell_impact(&d, crate::grid::feet_spot(point, self.ts()));
+                let shots = self.projectiles.len();
                 self.resolve_spell(me.who, &d, slot, &targets, Some(point));
+                self.spell_impact_from(&d, crate::grid::feet_spot(point, self.ts()), shots);
             }
             ActEffect::Script { function } => {
                 self.sync_script_player();

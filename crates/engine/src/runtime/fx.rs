@@ -27,8 +27,10 @@ pub(super) struct TimedLight {
 
 enum FxKind {
     /// Flies to `target` (world pixels) at `speed` pixels per second, then calls `function`
-    /// with `tile` (the target in tile coordinates as given).
-    Fly { target: Vec2, tile: Vec2, speed: f32, function: String },
+    /// with `tile` (the target in tile coordinates as given). `lift`: where it is drawn from its
+    /// ground point at the start (the hero's hand: the upright drawing's offset there) and at
+    /// `target` (on a deck, its top), `len` the way between.
+    Fly { target: Vec2, tile: Vec2, speed: f32, function: String, lift: (Vec2, Vec2), len: f32 },
     /// Plays its frames once.
     Once,
 }
@@ -72,7 +74,12 @@ impl Game {
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
             self.player.facing = f;
         }
-        let kind = FxKind::Fly { target, tile, speed: speed_tiles.max(0.5) * ts, function };
+        // Drawn from the hero's hand (its way over the ground and so its time as before), down to the
+        // ground, or a deck's top, at the target.
+        let (hand, _) = self.body_points(super::turns::Who::Player, false);
+        let h = crate::render::iso::HEIGHT;
+        let lift = (crate::render::iso::lay(hand.ground - origin) - vec2(0.0, hand.height * h), vec2(0.0, -self.deck_height(target) * h));
+        let kind = FxKind::Fly { target, tile, speed: speed_tiles.max(0.5) * ts, function, lift, len: (target - origin).length() };
         self.fx.push(Fx { sprite, pos: origin, age: 0.0, kind });
     }
 
@@ -180,7 +187,7 @@ impl Game {
             k += 1;
             f.age += dt;
             match &mut f.kind {
-                FxKind::Fly { target, tile, speed, function } => {
+                FxKind::Fly { target, tile, speed, function, .. } => {
                     let d = *target - f.pos;
                     let step = *speed * dt;
                     if d.length() <= step {
@@ -227,16 +234,21 @@ impl Game {
         if let Some(f) = self.fx.get(k) {
             let n = self.fx_frames(&f.sprite);
             let step = (f.age * f.sprite.fps) as u32;
-            let (frame, angle) = match &f.kind {
-                FxKind::Fly { target, .. } => {
+            let (frame, angle, at) = match &f.kind {
+                FxKind::Fly { target, lift, len, .. } => {
+                    // From the hand to the target in a straight line (drawn at its ground point: its
+                    // offset from there goes from the hand's to the target's as it flies).
+                    let left = (*target - f.pos).length();
+                    let t = if *len > 0.0 { (1.0 - left / len).clamp(0.0, 1.0) } else { 1.0 };
+                    let at = f.pos + lift.0.lerp(lift.1, t);
                     // (Pointing where it flies on the screen.)
-                    let d = crate::render::iso::world_dir_to_screen(*target - f.pos);
-                    (step % n, d.y.atan2(d.x))
+                    let d = crate::render::iso::lay(*target - f.pos) + lift.1 - (at - f.pos);
+                    (step % n, d.y.atan2(d.x), at)
                 }
-                FxKind::Once => (step.min(n - 1), 0.0),
+                FxKind::Once => (step.min(n - 1), 0.0, f.pos),
             };
-            if !self.assets.draw_frame_scaled(&f.sprite.sheet, f.sprite.first + frame, f.pos, angle, f.sprite.scale, WHITE) {
-                draw_circle(f.pos.x, f.pos.y, 6.0 * f.sprite.scale, ORANGE);
+            if !self.assets.draw_frame_scaled(&f.sprite.sheet, f.sprite.first + frame, at, angle, f.sprite.scale, WHITE) {
+                draw_circle(at.x, at.y, 6.0 * f.sprite.scale, ORANGE);
             }
         }
     }

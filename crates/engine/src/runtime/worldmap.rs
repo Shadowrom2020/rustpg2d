@@ -59,9 +59,23 @@ pub(super) struct WorldMap {
     pub(super) ink_screen: Option<super::parchment::InkPicture>,
     pub(super) ink_mini: Option<super::parchment::InkPicture>,
     pub(super) ink_drawing: Option<super::parchment::InkPicture>,
+    /// The minimap's picture of the map about to be entered: its CPU part being made beside the
+    /// frame (`minipre.rs`), its picture on the card made in the fade-out (map, width, height).
+    pub(super) pre: Option<super::minipre::Pending>,
+    pub(super) target_ahead: Option<(String, u32, u32, RenderTarget)>,
     /// The key the map screen drew last (its rows' names; empty: none, it had no room or no
     /// symbols), for `status`.
     pub(super) key_drawn: std::cell::RefCell<Vec<String>>,
+}
+
+impl WorldMap {
+    /// What its pictures take on the card (bytes; `RUSTPG_PERF`'s memory lines): the fog and the
+    /// map drawn on parchment for the map screen and the minimap.
+    pub(super) fn gpu_bytes(&self) -> usize {
+        self.fog.as_ref().map_or(0, |t| t.bytes())
+            + [&self.ink_screen, &self.ink_mini, &self.ink_drawing].iter().filter_map(|p| p.as_ref()).map(|p| p.rt.texture.bytes()).sum::<usize>()
+            + self.target_ahead.as_ref().map_or(0, |t| t.3.texture.bytes())
+    }
 }
 
 /// Bands of the map's picture drawn a frame while it is made for a minimap (the Wilds, 1,024 x
@@ -372,6 +386,7 @@ impl Game {
         let look = super::parchment::look();
         self.prepare_ink_minimap(&look);
         if get_time() - self.worldmap.fog_at > 1.0 {
+            let _t = crate::perf::span("minimap_fog");
             self.refresh_fog();
             self.worldmap.fog_at = get_time();
         }
@@ -382,6 +397,57 @@ impl Game {
     /// player's pin (not drawn while its flag hides it: `HudElement::hide_flag`).
     pub(super) fn draw_minimap(&self, r: Rect, tiles: f32) {
         self.draw_ink_minimap(&super::parchment::look(), r, tiles);
+    }
+
+    /// Starts making the minimap's picture of map `map` (about to be entered, or entered at the
+    /// start) beside the frame, when the HUD shows a minimap: its CPU part on a thread,
+    /// its picture on the card now (`minipre.rs`).
+    pub(super) fn start_minimap_pre(&mut self, map: &crate::map::Map) {
+        let Some((side, tiles)) = self.minimap_element() else { return };
+        if self.on_title() || map.name.is_empty() {
+            return;
+        }
+        let watch = crate::perf::Watch::start();
+        let ts = self.ts();
+        let (mw, mh) = (map.width.max(1) as f32, map.height.max(1) as f32);
+        let (shown, _) = crate::mapdraw::minimap_view(side, tiles, Vec2::ZERO, mw, mh, true);
+        let ppt = super::parchment::picture_ppt(shown, mw, mh);
+        let db = &self.project.db;
+        // The props it places as they will stand (`build_placed`: what changed in this game).
+        let placed: Vec<(String, Vec2, u8)> = map
+            .entities
+            .iter()
+            .filter(|e| e.kind == crate::entity::EntityKind::Prop && !self.world.is_companion(&map.name, e.uid))
+            .filter_map(|e| {
+                let st = self.world.entity_state(&map.name, e.uid);
+                st.map_or(e.active, |s| s.active).then(|| (e.def.clone(), st.map_or(vec2(e.x, e.y), |s| vec2(s.x, s.y)), crate::decor::facing_turn(st.map_or(e.facing, |s| s.facing))))
+            })
+            .collect();
+        let looks = map.decor_defs.iter().chain(placed.iter().map(|(d, ..)| d)).filter_map(|id| Some((id.clone(), crate::mapdraw::PropLook::of(db.prop(id)?)))).collect();
+        let ask = super::minipre::Ask { shown, ppt, spacing: super::parchment::tree_spacing(shown, true, ts), ts, looks, kinds: crate::mapdraw::slot_kinds(map, db), placed };
+        self.worldmap.pre = super::minipre::start(map, ask);
+        let (w, h) = ((mw * ppt).ceil() as u32, (mh * ppt).ceil() as u32);
+        self.worldmap.target_ahead = Some((map.name.clone(), w, h, render_target(w, h)));
+        crate::perf::step("map", "minimap_ahead", watch.total(), &format!("map={}", map.name));
+    }
+
+    /// What was made beside the frame of map `name`'s minimap picture at `shown` pixels a tile.
+    pub(super) fn minimap_pre(&mut self, name: &str, shown: f32) -> super::minipre::Got {
+        use super::minipre::Got;
+        match self.worldmap.pre.take() {
+            Some(p) if p.map != name => {
+                // (Another map's: the one about to be entered.)
+                self.worldmap.pre = Some(p);
+                Got::None
+            }
+            Some(p) if p.shown != shown => Got::None,
+            Some(p) if !p.done() => {
+                self.worldmap.pre = Some(p);
+                Got::Waiting
+            }
+            Some(p) => p.take().map_or(Got::None, Got::Made),
+            None => Got::None,
+        }
     }
 
     /// Exits to other maps: (rect in tiles, target map).

@@ -44,6 +44,13 @@ pub struct MapSnap {
     decor: Vec<Decor>,
 }
 
+impl MapSnap {
+    /// The scenery as it was.
+    pub fn decor(&self) -> &[Decor] {
+        &self.decor
+    }
+}
+
 /// A point of a placed character's day on the map.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spot {

@@ -521,7 +521,7 @@ fn shrine_blessing() {
 | `stop_following(target)` | The companion leaves: on its own map it stays where it is, elsewhere it goes back to where it is placed. *(queued)* |
 | `is_companion(name)` | Whether the character with that name follows the player. |
 | `companion_count()` | How many companions follow the player. |
-| `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (G): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
+| `order(target, order)` | Tells a companion (or `"all"`) what to do, like the player's orders menu (B): `"attack"` (fight enemies near the player, the default), `"defend"` (only what hunts the player or the companion), `"passive"` (no fighting, back away from enemies), `"stay"` (wait where it is, fighting what comes close) or `"follow"`. Saved. *(queued)* |
 | `order_of(name)` | How a companion fights: `"attack"`, `"defend"` or `"passive"` (`""` if no companion has that name). |
 | `is_staying(name)` | Whether a companion was told to stay where it is. |
 | `open_companion(target)` | Opens a companion's window — its gear and bag next to the player's inventory — once the running event is over, e.g. after a dialog's "Let me see your gear". *(queued)* |
@@ -569,6 +569,9 @@ Place ids are the ids of a world map's places.
 | `open_world_map(world)` | Opens the travel screen of a world map, the party at the place whose map this is (else where it was last on that world map). *(queued, since 0.38)* |
 | `open_world_map(world, place)` | The same with the party at `place`, which becomes known. *(queued, since 0.38)* |
 | `travel_to(world, place)` | The journey to `place` starts at once along the route from where the party is, whatever the route needs (a ferry paid, a guide hired); with no route between them the party arrives there at once. *(queued, since 0.38)* |
+| `travel_by(world, place, vehicle)` | The journey to `place` with a [vehicle](09-gameplay.md#mounts-and-vehicles) (its id): a vehicle of the party's of that definition lying where it is, else the passage on one sold there (a captain selling the passage in a dialog). Its fare or upkeep is paid ("Paid …"), its own encounters and rules apply, and it fades: the map goes black as the ship casts off before the travel screen shows the journey, and the screen goes black before the place's map comes in. No such way, a closed route or too little money: only a message (the travel screen's reason), nothing is paid. *(queued, since 0.41)* |
+| `passage_fare(world, place)` | The fare in copper pieces of the passage sold where the party is to `place` (from the world map's own numbers, as the travel screen says it); `-1` when none is sold there. *(since 0.41)* |
+| `passage_hours(world, place)` | The hours that passage takes; `-1` when none is sold there. *(since 0.41)* |
 | `know_place(world, place)` | Makes a place known: it shows on the travel screen with its routes to other known places (a map bought, a rumour heard). Saved. *(since 0.38)* |
 | `knows_place(world, place)` | Whether the party knows a place: known from the start, or discovered since (visited, named by a World exit, `know_place`). *(since 0.38)* |
 | `world_place()` | The id of the place the party is at on a world map: where it last travelled to, or the place whose map it entered; `""` for none. *(since 0.38)* |
@@ -600,6 +603,13 @@ fn ferry() {                          // the ferryman takes the party across at 
     if take_money(500) { travel_to("emberbrook_region", "harbour"); }
 }
 
+fn captain() {                        // a captain sells the passage on her ship
+    let fare = passage_fare("emberbrook_region", "isle");
+    if fare < 0 { say(SELF, "We don't sail there from here."); return; }
+    if money() < fare { say(SELF, "The fare is " + fare + " copper. Come back with it."); return; }
+    travel_by("emberbrook_region", "isle", "ship");   // pays the fare, casts off
+}
+
 fn coast_storm() {                    // a route's event on the way runs this
     choice("A storm comes in from the sea.", ["Wait it out", "Take the trail inland"], "storm");
     then_call("coast_storm_answer");
@@ -619,14 +629,16 @@ function). While it plays the HUD is hidden, black bars slide in at the top and 
 and the player and the other characters wait (no input, no wandering or attacking) until the
 function's queued actions are done: walks, dialogs, waits, sounds, … Afterwards the HUD is back
 (also if the player had hidden it with H before, it stays hidden). A cut-scene started from
-another one becomes part of it.
+another one becomes part of it. Holding Space fast forwards a playing cut-scene, scripted or a timeline
+([Events › Cut-scene timelines](07-events.md#cut-scene-timelines)): eight steps a frame, lines going on by
+themselves, choices waiting.
 
 | Function | Description |
 |---|---|
 | `cutscene(function)` | Plays a cut-scene: the timeline of that id, else a script function of that name. *(queued)* |
 | `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y`. *(queued, blocks until it arrives)* |
 | `approach(target, other)` | Walks a character up to another one, stopping a tile before it (along the longer axis); then both face each other. *(queued, blocks)* |
-| `place(target, x, y)` | Puts a character (`"player"` too) on tile `x`, `y` at once. Saved for NPCs. *(queued)* |
+| `place(target, x, y)` | Puts a character on tile `x`, `y` at once: `"player"`, `SELF`, a placed character's name, or a character definition's id (the first on the map of that definition: one placed without a name, as a spawner's, e.g. `place("giant-rat", 12, 8)`). Saved for NPCs. *(queued)* |
 | `camera_to(x, y)` | Pans the camera to tile `x`, `y` over a second (easing in and out) and waits. It stays there while the event or cut-scene runs, then glides back to the player; a map change returns it at once. *(queued)* |
 | `camera_to(x, y, options)` | Options `#{ seconds: 2, easing: "in_out", zoom: 2, wait: false }`: easing `linear`, `in`, `out` or `in_out`; zoom 1 = usual, 2 = twice as close (0.25 to 4); `wait: false` goes on at once, e.g. a pan while a title card shows. *(queued)* |
 | `camera_follow(target)` / `camera_follow(target, options)` | Pans to a character (`SELF`, a name) and follows it as it walks; the same options. *(queued)* |
@@ -968,7 +980,7 @@ fn lift_the_curse() {
 | Function | Description |
 |---|---|
 | `play_sound(sound)` | Plays a sound once. *(queued)* |
-| `play_sound(sound, options)` | Plays it with options `#{ volume: 0.5, pitch: 1.5, pan: -1 }`: volume times the sound's own; pitch 1 = as it is, 2 = an octave higher (and twice as fast), 0.5 = an octave lower (0.25 to 4); pan -1 = left, 0 = both sides, 1 = right. A pitched or panned sound is made once and kept (in the web game it plays as it is), e.g. a coin sound a little higher each time: `play_sound("pickup", #{ pitch: 1.0 + 0.1 * get_var("streak") });` *(queued)* |
+| `play_sound(sound, options)` | Plays it with options `#{ volume: 0.5, pitch: 1.5, pan: -1 }`: volume times the sound's own; pitch 1 = as it is, 2 = an octave higher (and twice as fast), 0.5 = an octave lower (0.25 to 4); pan -1 = left, 0 = both sides, 1 = right. A pitched or panned sound is made once and kept, e.g. a coin sound a little higher each time: `play_sound("pickup", #{ pitch: 1.0 + 0.1 * get_var("streak") });` *(queued)* |
 | `play_music(sound)` | Switches the looping music; `""` stops it. *(queued)* |
 | `play_music(sound, seconds)` | Crossfades to the music over `seconds`: the old track fades out while the new one fades in. *(queued)* |
 | `play_music_effect(sound)` / `play_music_effect(sound, options)` | Plays a music effect (a fanfare) once: the music ducks under it and comes back after. Options `#{ wait: true }`: the event waits until it is over. The project's sounds name a *level up* and a *victory* fanfare the game plays by itself. *(queued)* |

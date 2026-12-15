@@ -9,7 +9,15 @@ agent server serves it as `rustpg://docs/figure-kit`).
 
 ## The look
 
-- **Sculpted in voxels, two per pixel, then smoothed.** The game draws a person 80 image pixels
+- **Light meshes (since 0.41).** The bodies and every outfit, the cloaks, wings and a skeleton's bones are modelled directly as
+  low-poly meshes (`lowpoly.py`: sections swept along the bones, modelled caps and joins, one Catmull-Clark subdivision; the shade
+  baked by Blender, `lowpoly_ao.py`); the gear, the hair, beards and headwear of the kit's own heads are their voxels turned into
+  one rounded surface (`lightgear.py`: surface nets and relaxing, bevelled boxes for the block-like parts, a torus for a ring, a
+  curve for a sickle's blade) at the voxels' exact bounds, so held items keep their size and grip. Neither needs the voxel remesh
+  and reduction below. What still goes the voxel way: the kit's own heads (goblins, the brute, skeletons, giant, fiend, imp,
+  kobold: their faces are painted in the smoothing) and the sculpted creatures. The playable races' heads and their hair and
+  headwear are the reference busts' (below).
+- **Sculpted in voxels, two per pixel, then smoothed** (the kit's own heads and the creatures, before 0.41 everything). The game draws a person 80 image pixels
   tall at its usual size (40 world pixels, two image pixels each), more on large screens and in
   photo mode. A kit voxel is 0.01125 model units at a height of 1.7 (`figure.R` = 4: twice the
   first kit's grain, `R0` = 2, on each axis), half such a pixel, so a face, a hand's thumb, a hem
@@ -47,8 +55,8 @@ agent server serves it as `rustpg://docs/figure-kit`).
 
 | What | Where it comes from | Engine |
 |---|---|---|
-| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
-| A **build**: proportions | `BUILDS` in `kit.py` (medium, dwarf, small, large; each for men and women) | bone lengths of the body and of its outfits |
+| The skeleton and the 14 clips, and the kit's own | `rig/human.glb` (the hero's rig; `rig/extract.py` wrote it); `clips.py` makes more from its idle (`Read`: an open book held up in front, the head bowed; `Sweep_<build>_<m\|f>`: sweeping with the broom; `Die_<build>_<m\|f>`: the fall; `Forge_`, `Hoe_`, `Sit_`, `Knead_<build>_<m\|f>`: the smith's blow, hoeing, sitting upright, kneading; `Carry`, `Rest_spear` and their walks, below) | `models/kit_clips.glb`, shared by every body (`shared_clips`: fitted to each body's bone lengths) |
+| A **build**: proportions and widths | `BUILDS` in `kit.py`: four families of proportions (medium, dwarf, small, large) and in each the average build (the family's own name) and `slim`, `sturdy`, `muscular` (`medium_slim`, `dwarf_muscular`…), each for men and women: the kit's own heads (*Builds* below) | bone lengths of the body and of its outfits |
 | A **head**: head, neck and what the race adds (ears, tusks, a dragon's head, horns, a tail, a skull) | `HEADS` in `kit.py`, `Figure.body` | a 3D model that is a figure, with its own pieces (`parts`); the playable ones are the races' bodies |
 | A **figure of the cast**: a head's file, what it wears, its colours | `CAST` in `kit.py` | a 3D model definition without a file of its own: it names the head's file, its pieces and default colours |
 | A **piece**: an outfit, hair, a beard, headwear, a cloak | `Figure.outfit`, `hair`, `beard`, `headwear`, `cloak` | a 3D model with `part` (its slot, its style, the bodies it fits) |
@@ -56,10 +64,22 @@ agent server serves it as `rustpg://docs/figure-kit`).
 A piece is bound to the same bones as the body, so it moves with every clip. The engine draws the
 body and its pieces in one pose and recolours them together.
 
-- **Outfits fit one build** (they follow its bone lengths), so there is one per build and sex.
-- **Head pieces fit a head size.** Heads are 22 voxels, the small build's 18, so hair, beards and
+- **Where the neck meets the body** there is no collar: the neck (in the head's file, `Figure.neck_line`) is a column that runs on into the
+  torso below and into the head under the skull (behind the jaw, so the jaw's line and the nape show), and the outfit's top rows (`Figure.torso`,
+  `sec`) run from the chest, the shoulders' slope and the upper back into a ring half a voxel wider than the neck, the sides and the back
+  rising a few rows higher than the front (the trapezius), the front sinking into the neck above the collarbones (`NECK_*` in `figure.py`).
+  A collar is paint (`collar` in an outfit), not a ridge.
+- **Outfits fit one build** (they follow its bone lengths and its widths: the outfit is the body below the neck), so there is one per build and sex, named `kit_<style>_<build>_<m|f>` (`kit_clothes_medium_muscular_f`; the average builds keep the names they always had).
+- **The orcs' heads come from reference busts** (0.40, `kit.MESHY_HEADS`; until 0.41 every playable race's, which the mesh bodies replaced):
+  `meshyhead.py` turns a Meshy bust into a kit head file (head and neck on the kit's skeleton, in the kit's colours), builds the hair,
+  beards and headwear round each of them (`kit_hair_<style>_<head>`, `kit_beard_<kind>_<head>`, `kit_<headwear>_<head>`: `kit.meshy_pieces`)
+  and the outfits with their collars round those necks (`kit_<style>_<head>_<kind>`, only the builds a figure has). It needs the busts (not
+  in the repository) and hours of Blender, so `build.py` doesn't run it: it takes these files from `$KIT_MESHY` (a `meshyhead.py --out`
+  folder) or, without it, from the starter library when the file is the manifest's (`meshy`: true there).
+- **Head pieces fit a head size** (the kit's own heads: goblins, trolls, skeletons, giants, fiends, imps). Heads are 22 voxels, the small build's 18, so hair, beards and
   headwear come in two sizes and fit every body with that head. They are named by the first
-  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to.
+  grain's head size (`kit_hair_short_10`, `_8`), which saves and projects refer to. Since 0.41 they are light meshes made from their
+  voxels (`lightgear.piece_light`, `build.py` `HEAD_PIECES`), not smoothed against a plain head. Their cut edges (a hair line, a hat's rim) are relaxed along themselves (`smooth.relax_edge`).
 - **Slots:** `outfit`, `hair`, `beard`, `headwear`, `cloak`. A figure wears one piece per slot.
 - **Styles** name a piece across bodies: `clothes`, `leather_armor`, `chain_mail`, `plate_armor`,
   `robe`, `apron`, `smith_apron`, `dress`, `tabard`, `doublet`, `rags`, `loincloth`, `bones`,
@@ -120,6 +140,411 @@ clips already there keep theirs (a new clip only adds to the file).
   fists). A Meshy figure plays them from its own clip file, made on its own skeleton (a shared clip
   turns its hands by the kit rig's rest, and the thumb no longer points up): `python3 clips.py held
   models/demo_guard_clips.glb Idle_3 walking_2` adds them to the demo guard's.
+- **`Forge_<build>_<m|f>`** (the animation `craft`, the activity *Craft*; since 0.41, before it the bought
+  `Heavy_Hammer_Swing`): a one-handed blow with the smith's hand hammer (`gear.py` `hammer`, the item
+  `hammer`, 12 world pixels: `SMITH_HAMMER`), the figure facing its way. The loop is 1.1 seconds, the
+  engine's hammer stroke, and starts with the hammer's face on the anvil (`FORGE_ANVIL`: 22 world pixels
+  high, `FORGE_REACH` in front of the feet), so the sparks fall on the blow: the engine throws them from the
+  hammer's head at the clip's stroke mark (`FORGE_HIT`, the share of the loop where it lands: 0.0, written
+  into the model rows as `hit` by `kit.py`'s `WORK_HITS`); it rests there a moment, is lifted beside the head (the hips and back straightening, the right
+  shoulder drawn back) and comes down faster and faster. The left hand holds the work on the anvil. The
+  hips bend over the anvil and the back leans: a clip can't step forward (the engine keeps a clip's hips
+  over the figure's place), and the anvil's face is a long reach away. Solved for each build (`forge_shape`,
+  the face's lowest corner put on the anvil's height as the engine turns the hammer with the forearm); a
+  small build can't reach so far and so high and strikes short. The numbers are the `FORGE_*` in `clips.py`.
+- **`Hoe_<build>_<m|f>`** (the animation `farm`, the activity *Farm*; before 0.41 the figures had no farm
+  clip and stood still): the hoe (`hoe(72)`) in both hands, the right one at its grip near the end, the left
+  lower on the shaft; a 1.5 second loop that starts with the blade in the ground `HOE_REACH` (24) world
+  pixels in front, where the engine throws the soil specks from the blade (`HOE_HIT`, the stroke mark, 0.0); lifted until the blade is high in front of the
+  head, then brought down, the hips and back bending into the blow. `HOE_*` in `clips.py`.
+- **`Sit_<build>_<m|f>`** (the animation `sit`; before 0.41 the bought `Chair_Sit_Idle_M`, which spends
+  most of its loop bent forward with the elbows on the knees): the bought sit's first key with the back
+  upright and leaning back a little, the head level, the hands on the thighs, a slow breath. The hips are
+  where the bought sit put the medium man's, for every build (the starter's chairs, 24 world pixels high, have
+  their seats there): the chairs' seats don't shrink, so a child's
+  or a halfling's legs hang and it sits on the seat instead of sinking behind it, and a long-legged build
+  raises its knees until its feet are off the floor. `SIT_*` in `clips.py`.
+- **`Knead_<build>_<m|f>`** (the animation `knead`): both hands on a table's top (`KNEAD_TABLE`, 24 world
+  pixels), pushed away and folded back, the body leaning into the push, a 1.5 second loop: for a baker at
+  the dough table or a miller at the millstone: an activity of the kind *Working* with the animation `knead`
+  plays it (since 0.41: the example's Bram and Jorun).
+
+### Builds
+
+The kit's own heads (goblins, the brute, skeletons, giants, fiends, imps, kobolds, the orcs) are built on four families of proportions
+(`BUILDS` in `kit.py`: medium, dwarf, small, large); a family's *kinds* (`slim`, `sturdy`, `muscular`: `KIND_MODS`, widths only) are built
+only where a figure of the cast wears one, so every shared clip fits all of them and `kit_clips.glb` holds one `Sweep_`/`Die_` clip per
+family and sex (`family()`). The playable races' builds are the reshaped base meshes (*Builds of the base meshes* below): each race
+lists its body and the body's strong and heavy builds per sex (`kit.race_bodies`, `apply.py` `set_races`); the builds of 0.40 (`hero_slim`,
+the outfits and cloaks of each build: `kit_cloak_medium_slim_m`) and the first bone-scaled builds of the mesh bodies left with the old
+figures, the orcs' builds (`orc_slim`, `kit_clothes_orc_slim`…) too. A figure of the cast on a mesh body may still be slighter by bone
+scales (`cast(kind="slim")`, `bodies.BONE_BUILDS`), or stand on a build (`cast(kind="strong" | "heavy")`).
+
+- **Pieces:** every outfit style, and the cloak, is built for every build and sex a figure of the kit's own heads has; not the loincloth,
+  the bones and the wings (the monsters' and skeletons' own: `ONLY_AVERAGE`; wings only for the average build, also for the mesh bodies of
+  that family: `bodies.py` `wings`). A cloak no figure would wear is not built.
+- **A woman's bust** is part of the outfit (`Figure.bust`, a fifth larger than the first study's: `BUST`), so clothes and armour cover it by construction.
+
+### Heads
+
+The head is one style (`HEAD`, `RACE_FACE`, `SEX_F` in `figure.py`): a cranium and a jaw from tables, a nose, lips, a chin, a brow and cheeks as
+shallow forms, ears. Eyes, brows and mouth are **drawn on the finished mesh** (`face.py`, called by `smooth.py`): the front triangles are split where the
+face map has an edge and take the map's exact kit colours (`EYE`, `EYE_WHITE`, `HAIR` for brows, `MOUTH`, `LIP`; a goblin's, dragon's and kobold's
+yellow `DRAGON_EYE`; `IVORY` fangs), so the skin and hair colour features still find theirs. The map is per race: people (elf, dwarf, orc,
+halfling, tiefling… with the sex's own eyes), `goblin`, `troll`, `skull` (sockets, nose hole, teeth) and `dragon` (dragonborn and kobold: slit eyes at the
+sides under the brow ridges, drawn only behind the snout's front: the spec's `zmax`). Horns, tusks, spikes, a dragon's mouth seam and nostrils are tubes
+joined to the finished mesh (`Figure.horn`, `smooth.add_cones`): the smoothing would melt them as voxels; a tube with `snap` (the seam, the nostrils) is
+moved onto the smoothed surface first. The dragon's head is the profile table `SNOUT` (skull and snout one wedge) with `DRAGON_RIDGES`
+(`Figure.dragon_snout`); a half-orc's or troll's tusk is the curve `TUSK` (`Figure.tusks`: from inside the mouth out over the lower lip, then up). A head has about 8,000 to 10,000 triangles (`KIT_HEAD_FACES` 1800 before the face is split,
+`KIT_FACE_MIN` 0.22 voxel). The head is rounded harder than other pieces (80 Laplacian and 50 smoothing rounds; a head with thin parts it would melt, a tail,
+is rounded less, then gently).
+
+### A lighter second mesh (option)
+
+`KIT_LOD=1 python3 build.py --out DIR NAME…` also writes into each smoothed file a copy with about an eighth of the triangles as a second mesh object named
+`<mesh name>.lod` (same armature, weights and materials). Off by default: the engine does not know it yet and would draw both.
+
+## Figures from base meshes (0.41)
+
+The human man and woman, and since then the dwarves, elves, half-elves, halflings and gnomes, are not the kit's own: they are the user's
+base meshes (`base/<race>_male.glb`, `base/<race>_female.glb`), rigged by Meshy with its weights and clips. The kit only dresses them. One
+entry per body in `bodies.py` holds every number a body needs, so the next race is a new entry (and its two files), not new code.
+`meshfigures.py` (numpy, about half a minute a body) builds:
+
+- **The body file** (`human_m.glb`): the head, the neck down to the collar and the hands from the cuffs, scaled to the kit's height of that
+  race and sex (`stand`), the fingers curled once into a fist round the line the engine puts a handle on (`meshbody.Body.close_hands`;
+  the grip point goes into the definition's `grip`, so a sword, a bow, a mug or a hammer passes through the fist; the short races' `held`
+  goes into `held_scale`, so what they hold is drawn smaller: 0.72 for halflings and gnomes, 0.85 for dwarves). Only the colour picture
+  is kept, at 1024 px (JPEG), with a strip of the garments' plain colours under it; the skin is found by colour into a mask
+  (`human_m_skin_mask.png`) for the masked `skin` feature: every skin tone of the creator tints the painted skin and keeps its shading,
+  the lips (redder than the skin round them) stay as painted. The painted underwear stays too; clothing covers it (it shows with the
+  loincloth and the rags, and on a figure without an outfit).
+- **The clip file** (`human_m_clips.glb`, no mesh): every clip of the set on that body's own skeleton, the kit's scripted clips (the smith's
+  blow, hoeing, kneading, sweeping, reading, carrying, the spear's) moved onto it by bone (`meshclips.retarget`), each key's feet put on
+  the ground (`meshclips.ground`; a jump keeps its heights). Work clips that are attacks get their stroke mark from the clip itself (the
+  right hand at its fastest, or at its lowest after its highest).
+- **Outfits** (`garments.py`): every outfit of `lowpoly.KIT_OUT` (the kit's own tables) dressed onto the body's surface. The body is first
+  made lighter for them (`meshsimplify.py`: quadric half-edge collapses that keep the body's own vertices, the texture seams welded in that
+  copy so they collapse without cracks; the head and the cuffs' rings stay as they are): an outfit is 4.5 to 7.5 thousand triangles. Zones
+  are cut and coloured; the cloth is a *drape* (`garments.drape`): its height over the skin comes from a smoothed copy of the body (the
+  muscles' relief is gone), stands off where cloth would (chest to belt on a cylinder hanging from the chest, gathered at the belt; roomy
+  upper sleeves and thighs; armour further and stiffer), and is relaxed and clamped so it has no spikes. The skin under a garment is
+  dropped (nothing of the body pokes through it in any pose); rims and rolled edges where thicknesses meet (cuffs, collars, a round
+  neckline with its rim, hems). Skirts, tunic skirts, faulds and panels are sheets fitted round the dressed shell (`garments.sheet`): flared,
+  folded, with their thickness at the edges, a ragged hem for rags. A sheet's weights below the crotch are first made by rules (the legs'
+  share by the side, the hips' share between the legs), then *fitted* (`fit_weights`): each point's blend of the hips, the legs and the
+  lower spine is the one whose skinned places come nearest to where cloth would lie in the two sit clips (`sit_targets`: the lap laid
+  along the thighs and resting on them and on what is worn under it, the cloth below the knees hanging from their fronts to the hem's
+  height, pushed out of the legs) and to the rules' own places in the walk (a long skirt swings as one tube), not far from the rules'
+  weights. The sit clips draw the knees together (`meshclips.knees_in`, `sit_knees` per body in `bodies.py`), and the legs under a long
+  skirt are not made but for a stretch above the hem. An apron's or a tabard's front panel is fitted the same over the lap; a tabard's back
+  panel hangs from the spine. A tabard's yoke over the shoulders, straps, belts, buckles, buttons, gloves; leather pauldrons.
+- **Plate** (`garments.plates`; on the mesh bodies the Meshy plate replaced it, below: *Armour made with Meshy*): mail (the outfit's shell, cut away where a plate always hides it) under plates of their own: breastplate
+  and backplate, gorget, pauldrons, rerebraces, couters, vambraces, cuisses, poleyns, greaves, plus lames of plate round the hips. Each
+  plate is the smoothed convex hull of what it covers (`limb_plate`, `torso_plate`: nothing of the body's relief), stands off it by
+  `PLATE_GAP`, has a bevelled rim in the darker metal with vertices of its own (`plate_piece`: sharp edges; `PlateColour` keeps the
+  plates' normals as wound) and rigid weights: a limb's plate to its bone, a cop half to each bone of its joint, a pauldron to its
+  shoulder's mean weights, the cuirass's rows to the torso's mean weights at their heights. The mail under a plate takes the plate's
+  weights (`plate_mail_weights`), so it never comes through it. Every outfit is textured: the body's picture for the skin, the clothing colour a
+  masked feature over its swatch, and shade baked into the cloth (occlusion from 40 directions on a voxel grid, read as a place along the
+  swatch's ramp: folds, armpits and the cloth under a belt are darker; `CLOTH_DARK`, the hems and belts, lies on the same swatch at a
+  darker place, `dark_shade`, so it takes the clothing colour too: on a swatch of its own it kept its blue under a yellow dress). Bare skin keeps the body's smoothed normals. A long skirt is one closed tube of `SKIRT_RINGS` even rings
+  and `SKIRT_COLUMNS` even columns: every `SKIRT_COLUMNS / SKIRT_CHAINS`-th column hangs on a chain of `SWAY_BONES` sway bones (`SwaySkirt<cc>_<j>`,
+  from `Hips`, the engine's `ModelDef.sway`, `SKIRT_SWAY`, stiffness 0.4: a limper skirt fell off a sleeper's legs over the bed's side; colliders on the thighs and shins, `colliders`); the cloak's rings below the armpits
+  hang on `CLOAK_CHAINS` chains (`SwayCloak<cc>_<j>`, from `Spine`, `CLOAK_SWAY`; colliders on the back, arms and legs), so no per-clip weight fitting. Plus a cloak
+  (`cloak_pieces`, `hanging_cloak`): a *yoke* of `CLOAK_YOKE` rows lies on the shoulders, from a neckline round the neck (just above the
+  collars of the clothes and the leather, below the jaw) out to the shoulders' ring at the armpits' height; it is shrink-wrapped onto what
+  it covers (the clothes, the leather, the tabard's shoulder band and the torso; the plate where it stands out from the neck) so the cloth lies on the shoulders, with
+  `lift` to spare. In front it is open: its two edges (`yoke_edge`) meet at the throat, where a brooch (`clasp_piece`, gold with a dark
+  rim) closes it, and part below it in a V; a thin rolled edge (`rolled_edge`) runs along the neckline. Below the armpits it falls free
+  and straight to just above the ground (`CLOAK_RINGS` rings, the hem at the body's `cloak_hem` of its height, above the ankles on the
+  short races), its sides tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), a little wider toward
+  the hem, at least `.03` of the height clear of the widest outfit below the shoulders, with a few vertical folds that only stand out
+  from there (folds that dipped in let a tabard's back panel through). The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
+  `hang_weights` at the armpits; the rings below hang on the sway chains. From behind it is narrow at the neck and widens over the
+  shoulders. Its colour is the feature `cloak`, which the hood shares; the yoke's rows (`garments._YOKE`) are where the hood's cowl lies.
+  Behind the neck the yoke is draped after every smoothing step (`yoke_drape`): the neckline's back raised to the rows below, each row
+  no narrower and lower than the one above, at its laid angle, so the nape lies flat on the upper back without creases.
+- **Hair, beards, headwear** (`headpieces.py`; the styles made of Meshy pieces are taken from `meshyhair.py`, below, and the rest
+  are the kit's own, as described here): fitted to that head by hairlines cut into its surface (no bare temples). Round the ear the
+  hairline (`Head.hairline`) runs down in front of the ear to its root (`Head.ears`: where the ear joins the head, found on the mesh),
+  over the root and on behind the ear down to the nape; the ear's own triangles are left out, so hair never wraps the ear. Hair and beards
+  have *volume* (`volume`): the head's triangles under them, subdivided (twice on a coarse head), lifted into a thick shell (thicker on the
+  crown, thinning toward its edge), smoothed so a blocky skull's corners round off, then rippled in locks running from the crown
+  (`locks`), with a rim down to the skin; a fringe of locks over the forehead (`Head.region`'s `teeth`). Long hair adds a hanging mass
+  (`hanging_hair`): from the back of the head over the nape and the back, falling straight from the head's widest, thick at the top and
+  thinner at its sides and end, rippled in `HANG_LOCKS` locks that end in points of different lengths; it lies over the widest back of all
+  outfits (`garments.widest_back`: the backs of `HAIR_CLEARS`, the plate's backplate and gorget, the mail, the leather, the robe; the
+  pauldrons beside it are left out, they would spread the hair into a cape). The ponytail is a tube of rippled locks with a leather tie,
+  pushed out of the back. A beard grows on the face only (`beard`): the skin above the jaw's line (`jaw_line`: the chin's bottom rising
+  to the jaw's angle) and in front of that angle (`beard_rear`: `BEARD_REAR` degrees in front of the ear's root, the rearmost the beard
+  reaches, so the side of the neck under the ear stays bare), the cheeks, jawline, chin and upper lip (`face_part`), thickened and
+  weighted to the head bone; from its lowest edge a mass hangs (`beard_hang`, a grid of `BEARD_GRID` rings down by points round), down
+  and a little forward, in `BEARD_LOCKS` locks ending in points: a short beard's a little, a long one's to `BEARD_LONG` (a dwarf's to the
+  belt), cheek to cheek at the jaw and narrowing gradually to a soft tip, in front of the widest chest an outfit has.
+  Nothing roots on the neck or moves with it. Long beards, long hair and the ponytail hang on sway chains of their own (`hang_chains`,
+  `hang_weights`: `BEARD_CHAINS` across a beard and down each, `HANG_CHAINS` across long hair, one along the ponytail, their root rows on the head bone) with
+  `HEAD_SWAY`'s stiffness and colliders on the torso, neck and shoulders (`head_colliders`, measured on the body and its outfits), so
+  they fall with gravity, lie on the chest and back and swing a little; short hair and short beards stay on the head. Headwear: the kit's own helmet (the mesh bodies wear Meshy's, fitted rigidly:
+  `meshyhair.py` below) is a cap with a rim and a nose guard; on a head with pointed ears (`eared_helmet`) a dome round the whole head, ears and all, so they are under it. The kit's own hood
+  (`hood`; the mesh bodies but the dragonborn wear Meshy's, `meshyhair.py` below) is one piece with the cloak: from the crown round the head (roomy, the
+  ears inside it, the face open) down round the neck, its cowl lying on the cloak's yoke, the same cloth and colour. Hats are turned shapes.
+  What grows out of a head stays out (`room_for`): a body with horns (`horns`) has them found on the mesh (`meshprep.horn_mask`: the
+  head's surface thinner than `HORN_THIN` above the eyes, in pieces reaching the top of the head) and taken out of the head's zone, so
+  the head is measured and its pieces fitted without them, then every hair style, hood and helmet is cut `HORN_ROOM` round them and
+  the horns come through clean-edged holes; a beard is cut `TUSK_ROOM` round the tusks (`tusks`: ivory in the picture in front of the
+  mouth, `meshprep.tusk_mask`). A dragonborn (`dragon`) gets no hair and no beards; its helmet is a cap above the eyes with no nose guard
+  and the middle of its skull is taken above the eyes (the snout reaches far in front).
+- **Tails** (`tails.py`, a body with `tail` in `bodies.py`): the tieflings' long and thin with a spade (`thin`), the dragonborn's thick
+  and tapering to a point (`thick`), sizes after the old kit's. A piece of its own (slot `tail`, `<p>_tail`), not part of the body's
+  file: the engine sways pieces, never the body, and a piece can be hidden. It grows from the small of the back (`ROOT_DROP` below the
+  hips' joint, `ROOT_IN` of its radius inside the back) along a curve (`KINDS`' `path`) and is rings round it; the root on the hips'
+  bone, then a sway chain of `BONES` bones (stiff: it keeps its curve and swings a little with the hips), kept off the thighs, the shins
+  and the lower back by colliders made thinner where the built chain passes (`colliders`, `CLEAR`). Its texture is the body's own skin
+  texels (those its skin mask takes fully, so their mean is the body's) under a mask of its own (`<p>_tail_mask.png`): the feature
+  `skin` tints it as it tints the body; the spade is the horns' colour, untinted. It is the body's part and the cast's on those bodies
+  (`figure_def`, `NO_TAIL`: not the satyr); the robe, the dress and the cloak hide it (`hide_under`): it goes under long clothes, and
+  through the shorter ones and the plate where it meets them. 610 to 720 triangles, 35 to 45 KB.
+- **A slighter figure of the cast** is bone scales on the same files (`bodies.BONE_BUILDS`: slim, a cast figure's `kind`; the engine
+  narrows the bones' flesh and everything worn on them follows), not a separate mesh. The strong and heavy builds are meshes of their own
+  (below).
+
+`build.py` builds them with the rest; `build.py --mesh --out DIR` builds only them and brings the manifest up to date, `apply.py PORT --mesh
+DIR` takes them into the project an editor has open (the example, then the starter library opened as a project, both in repository mode).
+
+### Builds of the base meshes (`reshape.py`)
+
+Every one of the 18 bodies comes in three builds: *slim* (the body itself), *strong* and *heavy* (`bodies.BUILDS`; each a body of its own
+in `bodies.BODIES`, `<body>_<build>`, ids `hero_strong` / `human_m_strong`, named by `bodies.build_name` for the creator's Body row by the build
+alone: "Strong", "Heavy"; the bodies themselves "Slim", the dwarves' and half-orcs' "Sturdy" (`bodies.STURDY`)). A build is the body's prepared mesh reshaped by `reshape.py` on the
+same skeleton, so every clip fits it unchanged and the joints stay where they are:
+
+- **What changes** (`reshape.spec(female, build)`, numbers per sex and build): the chest and back deeper, the shoulders and the upper
+  arms broader, the arms and legs thicker (fading to the wrists and ankles, so hands and feet stay), and on *heavy* a round belly and
+  fuller hips and thighs. Moves are measured in the torso's own frame (`torso_frame`) and smoothed across the body, so no seam opens.
+  Heads, hands and feet are unchanged: the build shares its body's texture and skin mask and the outfits' cloth mask (`pictures`
+  and `garments.build_all` write none for it).
+  Dwarves and half-orcs, muscular already, get the same steps on top of their present body (no lean one).
+- **Arms out** (`bodies.ARMS_OUT`, degrees: strong 4, heavy 9): the build's own small clip file (`<p>_<build>_clips.glb`) holds the
+  standing, walking, running, sneaking and hit clips (`ARMS_OUT_CLIPS`) with the upper arms turned out about the chest's forward axis
+  (`meshclips.arms_out`), named `<clip>_<build>` (`Walking_heavy`), so the forearms pass the belly; the model's clip rows name them, and
+  its `clip_files` are the body's clips and then its own. Its sit (`bodies.ARMS_OUT_SIT`: `sit_straight_<build>`, the animation `sit` on
+  chairs, benches and stools) is there too, its arms turned out the same way but by as much as that build needs (`meshclips.arms_clear`,
+  solved per build: 2 to 26 degrees, most 3 to 18; the short races' heavy builds the most): until its forearms and hands go no deeper into its fuller lap, belly and chest than the body's own do
+  in its sit (`meshclips.arm_depth`: the average depth of the forearms' and hands' points under the trunk's and thighs' surface). Every
+  other clip (swings, sleeping, the kit's) is the body's.
+- **What is fitted again per build:** the outfits, the cloak, the tail (`meshfigures.build_one`, as for a body), the Meshy plate
+  (`meshyarmour.widen` first: the cuirass widened about the torso's middle line to the build's chest and belly, the pauldrons about the
+  shoulder joint, the arm and leg plates about their bones, by `bodies.BUILD_PLATE`; then the usual fit; the dwarves' and half-orcs'
+  builds, `bodies.PLATE_FOLLOWS`, are not widened but follow the body: fitted on the sturdy body, then each plate point moved as the body
+  under it moved into the build, `meshyarmour.follow`, and given the build's own forms, `shape_torso`, by `bodies.BUILD_PLATE_FOLLOW`: the
+  strong build's breastplate deeper, its back broader and its pauldrons larger and further out, the heavy build's breastplate, back and
+  faulds round over the belly; widened, their three builds looked alike in plate), and the head pieces that reach
+  the shoulders or the chest (`bodies.BUILD_HEAD`: long and shoulder-length hair, the ponytail, the long beard, the hood:
+  `meshyhair.py` and `headpieces.py` fit them on the build). What sits on the head alone (short hair, short beards, buns, hats, the
+  helmet) is the body's piece: `piece_defs` adds the builds to its `fits`, so it is shared, not copied.
+- **Building:** `meshfigures.build_into` builds the bodies first and then their builds (a build takes its body's clip rows), in
+  `$KIT_MESH_JOBS` processes side by side (spawned; 1 by default, about 2 GB each). A build of the 36 needs its body built in the same run.
+  Each build adds about 6.4 MB to a project (body, outfits, plate, cloak, hood and long hair); the 36 229 MB (672 files).
+
+### Armour made with Meshy (`meshyarmour.py`)
+
+An armour generated by Meshy (one fused, textured shell on a mannequin) is fitted to every mesh body by
+`python3 -I meshyarmour.py ARMOUR.glb --out DIR [BODY…] [--style plate_armor] [--tris N] [--work DIR]` (numpy; Blender, `$BLENDER`,
+only collapses it: `meshyarmour_bl.py`; about half a minute a body). It writes `DIR/models/<p>_<style>.glb` for each body and the
+numbers of each fit in `DIR/meshyarmour.json`. The plate armour of every mesh body (`garments.FITTED`) is made this way since the
+Meshy plate replaced the kit's own; the kit's own bodies (orcs, giants, the cast on the kit's heads) keep `garments.plates`'.
+
+- **Prepared once, on the human man:** scaled to his height (soles on the ground), the mannequin's head and neck cut away (grey and not
+  metal in its metal map, and all above the gorget's rim), the gauntlets' open hands cut past the wrists, the normal map's relief baked
+  into the colour (the kit draws a base colour only), the picture squeezed above the strip of plain colours, welded and collapsed to
+  `TRIS` (6,300) triangles with X symmetry. Each limb is moved and widened by its bone onto the man, pushed out where his body comes
+  through, and split by bones into plates (cuirass rows, pauldrons, couters, poleyns, a limb's plates, the faulds); mail and leather
+  (found by the picture's colour) stay soft. The shell is wound one way throughout (Meshy's is): it is turned as a whole only, never
+  triangle by triangle (a plate's rim folding under faces in, as it should).
+- **Carried to each body:** every point by its bone, its place along it and its angle round it, at the same height over that body's surface
+  (`Radii`, `wrap`); then each plate made stiff again (`straighten`: the best affine copy of its shape on the man). A woman's cuirass stays
+  wrapped and is then shaped as a breastplate (`keel`, below).
+- **Mended on each body** (`fit`'s steps, `STEPS`): the sabatons smoothed into one shell (Meshy folded their lames into flaps), on a small
+  body (`SMALL`: the halflings and gnomes, whose plate also stands off them only `SMALL_OFF` of the scaled human's) drawn in round the foot
+  (`small_feet`, `SMALL_FEET`), and stretched along the foot past the toes and the heel (`TOE_ROOM`: the base feet are longer than the
+  mannequin's); the gorget's rim raised above the collar line and drawn in to the neck where it lay below it, higher still at the back
+  (`seal_collar`, `GORGET_BACK`: the dwarves' and half-orcs' napes showed above it); the breastplate hung from the chest (`hang`: below
+  the chest's fullest it falls back no faster than `HANG`, so no fold under a bust shows the plate's inside); a woman's made one plate
+  (`keel`: across the bust it falls back from a ridge down the middle no faster than `KEEL`, above it it runs down from the collar in one
+  slope, `KEEL_TOP`, and below it is drawn in toward the waist, `WAIST`); the armour pushed out where the body comes well through (`push_out`, at most `PUSH_TOTAL` in all: the hidden body is
+  never drawn, a push of every point only puffed the harness up) and round the foot of the neck, which is drawn; folds the fit turned over
+  smoothed away (`unfold`); the sabatons lifted onto the ground. Every step keeps the points the texture's seams split together.
+- **Weighted and written:** weights from the body's own nearest points, made rigid by the pieces (`rigid_weights`); the shade baked as a
+  grey (`COLOR_0`, `garments.baked_shade`), and every group of plates (greaves, sabatons, arms) made as light as the cuirass
+  (`one_steel`, within `ONE_STEEL`: Meshy painted the legs lighter). The gauntlets (`gauntlet`): the body's own fist (its fingers have no
+  bones) taken as a solid, everything within `GLOVE_OFF` of it and all it encloses on a grid (`solid_shell`, `surface_nets`,
+  `GLOVE_GRID`: a shell grown along the skin's normals sank into the thin folded thumb and across the fingers curled over the palm, and
+  showed them; the convex hull before it was a mitten), collapsed by Blender to `GLOVE_TRIS` a hand (`collapsed`, kept in `--work`), the
+  back of the hand and the knuckles a little further out (`GLOVE_BACK`), and a flared cuff (`cuff_ring`); each point moves as the skin
+  it lies over, on a patch of the vambrace's plain steel (`steel_uv`), as dark as the cuirass (`GLOVE_DIM`). The definition has no
+  colour feature: the picture is photographed steel and leather.
+- **In the build:** the armour itself comes from outside and isn't in the repository, so `build.py` takes the fitted files as it takes the
+  Meshy heads': from `$KIT_ARMOUR` (a `meshyarmour.py --out` folder), else from the starter library when the file has the manifest's
+  bytes (`armour` in the manifest; `meshyarmour.source_of`). The cloak, long hair and beards are fitted round the fitted plate's points
+  (`garments.dressed_points`). After the bodies change, fit the armour again.
+- **What a Meshy armour should be like** (the pilot's findings): the kit's A-pose, generated on the human man's base mesh if possible; every
+  plate a separate closed piece; no mannequin, hands or helmet in the file; plates with thickness, a gap of 1 to 2 cm over the body;
+  ornaments in the texture.
+
+### Hair, beards and the helmet made with Meshy (`meshyhair.py`)
+
+Most hair styles, both beards and the helmet of the mesh bodies are pieces generated by Meshy (each a dense, textured shell on a grey
+bust), fitted to every head by `meshyhair.py` (numpy; Blender, `$BLENDER`, only remeshes and bakes: `meshyhair_bl.py`):
+
+    python3 -I meshyhair.py prepare --work DIR NAME=FILE.glb...      # each piece cut from its bust, made light and baked (DIR/src/NAME/)
+    python3 -I meshyhair.py rebake --work DIR NAME=FILE.glb...       # the bakes again onto the light piece prepare made (its fit unchanged)
+    python3 -I meshyhair.py retexture --work DIR NAME...              # the texture and hair mask again from the bakes (no Blender)
+    python3 -I meshyhair.py fit --work DIR --out DIR [--pieces A,B] [BODY...]   # every piece onto every head (half a minute a piece)
+
+- **The pieces** (`SOURCES`; the name is the Meshy file's): `hair_m_short`, `hair_m_long`, `hair_m_shoulder`, `hair_f_short`,
+  `hair_f_long`, `hair_f_braid`, `hair_f_bun`, `hair_m_ponytail`, `hair_mohawk2`, `beard_short`, `beard_long`, `beard_dwarf`,
+  `helmet_open`, `hood`. A sheet of several busts gives one (`box`: the
+  part of the sheet in the bust's measure, `turn`: a bust seen from behind is turned to face front). `source_for` says which piece makes
+  which style: men's short, long and shoulder-length hair (`hair_shoulder_length`, a style only men's heads have: `headpieces.MEN_ONLY`),
+  women's short and long hair and the ponytail (the braid), the short beard, the long beard (the dwarves' braided `beard_dwarf`, the
+  others' `beard_long`), the bun (`hair_f_bun`, on men's and women's heads alike), the men's ponytail (`hair_m_ponytail`, the best of a
+  sheet of four busts, turned to face front), the mohawk (`hair_mohawk2`, a narrow crest: `crest`, below), the helmet and the hood (`hood`; a dragonborn keeps the
+  kit's hood: Meshy's folded at its nape between its long head and its broad shoulders). The hats stay the kit's own.
+- **Prepared once** (`prepare`): the bust's grey mannequin (light grey, untextured) split off and kept for the fit; the piece's own colour
+  sampled into its vertices, the grey its cut edge took from the mannequin painted hair; both scaled so crown to neck is 0.5. Blender
+  closes the hair's open shells into an envelope (`sdf:`: spheres on the points, closed and smoothed: a remesh tore Meshy's hair apart),
+  remeshes a beard smoothly (`octree:`) or collapses the helmet as it is (`dec`, symmetric), cuts it to `tris` triangles, unwraps it on a
+  smoothed copy and bakes the colour, ambient occlusion and both normals at twice `TEX`, and the Meshy file's own picture onto it
+  (`detail`: its strands, which the vertex colours lose). The rays start 0.04 out and reach 2.5 times that (an envelope stands that far
+  off the dense piece: at half of it most texels were missed and filled from their neighbours as dark blotches in the game). The texture
+  (`TEX` = 512, JPEG) keeps the light, the strands (`AO_K`, `STRAND_K`, the picture's fine detail: `DETAIL_BLUR`, `DETAIL_K`) and the
+  lightness narrowed (`LIGHT_K`, `LIGHT_RANGE`: the game's banded light showed every patch) in one hue at the hair feature's default (`DEFAULT`): the engine tints a
+  masked feature by the chosen colour over the masked mean. The mask (`models/meshy_<piece>_mask.png`, shared by every head) is white
+  but for a beard's metal rings (grey patches on its lower part: `rings`).
+- **Fitted to each head** (`fit_piece`): the mannequin's head registered on the body's (`Fit`: a similarity from the ears, chin, crown and
+  nose, then ICP and a smooth non-rigid warp on the head's zone, the horns' leftovers left out: `HORN_SKIN`), the piece carried with it.
+  Then:
+  hair laid onto the scalp `HAIR_GAP` over it (`cap_fit`), its hanging part shortened on short necks (`shorten`, `neck_k`: halflings
+  and gnomes), splaying locks drawn in (`side_in`), pushed behind the dressed back between the shoulder blades (`hair_back`,
+  `back_points`: the outfits of `garments.HAIR_CLEARS` and the clothes, as `widest_back` takes them; the pauldrons left out) and held
+  within `HANG_THICK` of it (`no_flap`: the bust's hem lay spread on the mannequin's shoulders), its front edge at the ear's height
+  turned back to the ear's root and the hair under the ear pressed to the scalp (`ears_free`: the ear stands out over the hair
+  behind it). A beard's moustache and mouth registered on the head's own profile (`mouth_align`, `profile_marks`: the nose's base, the
+  lip line and the mouth's gap measured on each head), shortened likewise, laid over the dressed chest (`beard_lay`) and kept off the
+  throat below the jaw (`off_neck`): it grows on the face only. Hair is cut round the horns' roots (`HORN_ROOT`,
+  `headpieces.HORN_ROOM`), a beard round the tusks (`TUSK_ROOM`).
+- **The helmet is steel and never warps** (`fit_helmet`): the mannequin's skull registered on the head's above the nose by a similarity
+  (`register`), then the one rigid placing that clears the head: a rise, a move back or forth and a scale per axis within `HELMET_AXES`
+  (a few per cent), the smallest that keeps 99.5 % of the head `HELMET_GAP` inside (the long beard's points, from the fitted beard,
+  `BEARD_GAP`; tusks `TUSK_GAP`) with the crown covered (`helmet_room`, `MOVE_COST`). The ears are covered when that costs at most
+  `EARS_COVERED` more size, else they come through; the nasal bar is turned up about its root (up to `NASAL_TURN`) to clear the nose, cut
+  off if that isn't enough (`nasal_clear`). What comes through (horns, pointed ears) gets a clean hole cut along its middle line where it
+  crosses the steel, its own thickness and `HOLE_ROOM` wide, edged with a raised rim (`holes`, `rim`, `RIM_TUBE`). A dragonborn's is the
+  human man's helmet cut to a dome, its brow band and a neck guard (`DRAGON_CROWN`, `DRAGON_GUARD`), carried over by the cranium
+  (`to_cranium`) and placed the same way, pitched with the skull. Its steel is lifted to the plate's lightness (`STEEL`) and half
+  desaturated when its texture is made (`texture`), so helmet and plate read as one suit. All on the head bone.
+- **The hood is cloth** (`fit_hood`, a piece marked `cloth`): prepared like hair but its bust found by colour (`manq: chroma`: the wool
+  is as light as the grey mannequin, so the mannequin is the texels without hue, cleaned by a vote over the mesh), its clasp found on
+  the texture (`clasp_texels`: the highest cloth in front of the throat) and kept gold and out of the mask, the rest one hue at the
+  old hood's green (`tint`) under the mask: the feature `cloak` tints it as it tints the cloak. Its texture has no strand shading and
+  a softer occlusion with a floor (`CLOTH_AO`, `CLOTH_AO_FLOOR`: the strand term drew black blotches in the cape's folds). On a head
+  it keeps Meshy's shape, its own cowl and its own short cape, placed near rigidly: the cowl by the bust's head registered on this
+  head (`Fit`'s registration as a turn and a scale per axis, each within `HOOD_AXES` of their mean: `near_rigid`), turned back
+  `HOOD_TILT`, raised `HOOD_RISE`, its front drawn back to `HOOD_DEPTH` of its depth and widened by `HOOD_WIDE` (the game looks down
+  on it in three-quarter views, where a deep cowl hid the eyes); the cape by the bust's shoulders registered on the clothes'
+  surface (`shoulder_fit`: a scale and a move per axis, the height held where the bust's neck meets the body's neck joint, so it
+  can't slide down a broad chest); the two eased together from halfway up the jaw to the ears (`HOOD_BLEND`) down to the neck. Then
+  only pushed: `HOOD_GAP` off the skull and the ears (no room for hair: the hood hides the hair slot; pointed ears are under it), off
+  a beard's cheeks and behind a beard's front (`behind_beard`), the cloth's two faces moved together (`HOOD_THICK`); the cape out of
+  the body and the clothes and leather (`CAPE_CLEARS`, `CAPE_GAP`) along the directions from the shoulders' middle, every point of
+  a direction as far (`bin_max`, so the faces move together), and drawn in under the cloak's inside (`CAPE_UNDER`), each point no
+  further than its own clearance over the clothes. Under, not over: a cape over the cloak stood off the shoulders as far as the cloak
+  does (3 to 8 cm) when worn alone; under it the cowl comes out of the cloak's collar and closes the nape. Cut round horns
+  (`headpieces.HORN_ROOM`), its normals turned outward. Weights: the head bone above the jaw, the cloak's yoke's own below. The
+  plate's gorget and pauldrons may show through the cape. A race may fit it otherwise (`HOOD_RACE`; the dwarves: the head's placement
+  eased in from higher up, `blend`, where the cowl's back folded into the cape at the short nape and showed a dark crease; the cape also
+  pushed out of the plate, by at most `plate`, so it stands no further off the clothes when worn without it; and drawn in deeper under the
+  cloak, `under_gap`).
+- **A crest** (`crest`: the mohawk) is not mended as hair (the hanging hair's steps spread its back end into a flap): its back part
+  from `CREST_FROM` of its length on is carried along the head's middle line to the nape (`crest_to_nape`: its angle round the
+  head's middle stretched to end `CREST_END` past the hair's root line, each point keeping its height over the scalp and its
+  distance from the middle line), then kept off the scalp.
+- **Rigged** (`rig`): short pieces on the head bone; long hair on `chains` sway chains round the back (by azimuth), the braid and a
+  braided beard on one chain a braid (`braids`, six bones), `BONES` bones down a lock, the root rows on the head and a share of the
+  nearest skin mixed in down them; the definition's sway is `headpieces.HEAD_SWAY` with stiffness `STIFF` (0.8) and the piece's own
+  colliders (`fit_colliders`: the torso's rod split at the chest, each made thinner until the chains clear it, so the settled chains
+  rest where the piece was fitted). A halfling's long beard ends above its chest's joint (`BEARD_END`). A dragonborn's helmet is
+  measured by its cranium's width as the man's is (`dragon_measure`), not by its head's height (the woman's longer neck made hers large and
+  low over the eyes). Written with the definition in the file (`asset.extras.rustpg_definition`), the numbers in
+  `DIR/meshyhair.json`.
+- **In the build:** the pieces come from outside and aren't in the repository, so `headpieces.build_all` takes the fitted files
+  (`meshyhair.take`) from `$KIT_HAIR` (a `fit --out` folder), else from the starter library when the file has the manifest's bytes (`hair`
+  in the manifest; `meshyhair.source_of`). After the bodies or the outfits change, fit them again.
+
+### The races' files (`meshprep.py`)
+
+The races' files differ from the humans' in ways `meshprep.py` mends before a body is read (`prep` of the body's entry), so the rest of the
+pipeline sees every body alike:
+
+- **Elves, half-elves, halflings, gnomes** (24 bones): the skeleton hangs under an `Armature` scaled to centimetres (its scale is folded
+  into the bones' places and the inverse binds, so the written files have no scaled node), and the end bones of the hands and toes are
+  missing (added as plain nodes along their parents, at the human's share of the mesh's reach: the fist and the shoes measure along them).
+- **The sneak** (`Sneaky_Walk`) walks forward a metre in every file but the human man's: the hips' way forward is taken out (`in_place`).
+- **The chair sit** is `Chair_Sit_Idle_M` in the half-elves', halfling man's and gnomes' files (read as `sit_straight`), and it leans
+  forward, elbows on the knees, for seven of its ten seconds: its upright first second and a quarter is the sit (`trim`). The halfling
+  woman's file has only a floor sit (`Sit_Cross_Legged`, kept as the extra animation `sit_ground`); her chair sit is the halfling man's,
+  moved onto her skeleton by bone (`borrow`).
+- **Short races sit on the chairs' seat** (`seat`: dwarves, halflings, gnomes): their chair sit is raised as a whole until the seat is at
+  the human's (`bodies.SEAT`, 39 cm in model units), so the feet hang instead of the seat sinking into the chair.
+- **The gnome woman's file** has every triangle's corners split (54,000 vertices for 18,000 triangles): welded first (`weld`). Both
+  gnomes' heads are modelled far denser than the human's (4,400 and 5,000 triangles) and are collapsed to about 2,200 (`head_tris`).
+- **Painted undershirts** (elves, half-elves, halflings) reach up to the collar's line, so a grey edge showed round the neck: the
+  picture's texels under the neck that are not skin are filled from the skin round them (`neck_skin`).
+- **Head pieces fit the head, not the height**: a race's head is larger or smaller for its height than the human's (`meshprep.head_k`,
+  crown to neck joint against the human's share), and hair, beards and headwear are sized by it (`headpieces.Head.H`).
+- **Pointed ears** (`ears`: elves, half-elves, halflings, gnomes) are found beside the skull (wider than its front half at their height,
+  at the heights where they stand out most: `meshprep.ear_test`). Hair, beards and the hats' scalp shells leave their triangles out (after
+  subdividing, so the hole is fine), the rim closing round them, so the ears stand out through them; the hats' brims pass above them. The
+  helmet (`eared_helmet`) and the hood enclose them: the ears are under them.
+- **Beards for women** (`beards`: the dwarf woman), and the kit's wings of the race's build for a winged figure on it (`wings`: a sprite
+  on the halfling woman wears the small build's).
+
+Heights: as the kit's races stood beside the human (dwarf 32.5 / 31.5 world pixels, halfling 27 / 26.5), the gnomes a little taller than
+the halflings (28.5 / 28), the elves a little under the human (40 / 39), the half-elves the human's (41 / 40). Each file is scaled to its `stand` whatever the
+mesh's own height, so a half-elf draws as tall as a human (measured on `figure_sheet`: 310 against 309 px at 8 px a world pixel); its
+longer legs and smaller head make it look a little taller beside one.
+
+### What a new race needs from its supplier
+
+- **Two files**, `<race>_male.glb` and `<race>_female.glb`, each one skinned mesh in a neutral A-pose, feet on the ground, facing +Z
+  (glTF), rigged on Meshy's skeleton with its bone names (Hips, Spine02, Spine01, Spine, neck, Head, LeftShoulder, LeftArm,
+  LeftForeArm, LeftHand, LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase and the right side's). No finger bones are needed (the fist is
+  made here); open hands, fingers together, thumb apart.
+- **One colour picture** (base colour; normal and metal maps are not used), skin painted plainly in one tone, underwear painted (no
+  nudity), no painted hair if the race wears the kit's hair (bald heads: hair is fitted here).
+- **Exactly these twenty clips, with these names, in both files** (Meshy exports at most twenty; the same set for every race):
+  `Idle_3`, `Walking`, `Running`, `Sneaky_Walk`, `Hit_Reaction`, `Dead`, `Right_Hand_Sword_Slash`, `Heavy_Hammer_Swing`, `Thrust_Slash`,
+  `Archery_Shot`, `Right_Jab_from_Guard`, `mage_soell_cast_3`, `Axe_Breathe_and_Look_Around`, `Sword_Parry`, `Sword_Parry_Backward`,
+  `sit_straight`, `Sit_and_Drink`, `Lie_Down_Hands_Spread`, `fish`, `Jump_with_Arms_Open` (`bodies.CLIP_SET`). What they play:
+  `bodies.clips_of` (felling a tree plays `Chop`, a clip none of the files has: `meshclips.chop` makes it on each body's skeleton from
+  its idle's first key, the clip's keys posed by two-bone reaches: the right hand where the engine holds the axe's grip
+  (`meshclips.held_at`, the definition's grip; the woodcutter's axe as `item_woodcutter_axe` is drawn, scaled by `held`) on an arc from
+  the blow, the blade in the trunk about 1.1 to 1.4 m in front at 0.4 of the height (`CHOP_BLOW`, `CHOP_BLOW_WAY`), up over the right
+  shoulder (`CHOP_TOP`, `CHOP_TOP_WAY`) and down on an arc bulging a little out to the right (`CHOP_ARC`), the body bowing and turning
+  with it; the left hand on the haft `CHOP_HANDS` of the axe's length below it, near the haft's end (above it the left arm couldn't reach
+  the haft through the swing and the hand hung beside it, seen from behind), its thumb along the haft; the right elbow out to the side at
+  the blow (`CHOP_POLE`), so the forearm, which the engine turns the blade with, brings the edge in a little from the side; a build plays
+  its body's; the stroke mark at 0; mining the hammer's swing aimed at
+  a rock face in front: `aim` in
+  `bodies.py`, `meshclips.aim_at_face` turns the upper body back through the blow until the hand is at half the height, the clip
+  `Aimed_Heavy_Hammer_Swing`; the stance with a weapon drawn is
+  `Axe_Breathe_and_Look_Around`; `Sit_and_Drink` and `Lie_Down_Hands_Spread` are kept unmapped. `sleep` is the clip `Sleep`, made
+  from the lie-down's last frame held still (`meshclips.lying`): turned so the head lies straight behind the figure, raised onto a
+  mattress (`bodies.MATTRESS`, the engine's). The game draws a sleeper facing away from the bed's head and moves its hips toward the
+  head, so the head lies on the pillow whatever the body's size (`render::sleeper_place`).
+- Then an entry in `bodies.py` (its file, the kit's height of that race and sex, the ids it replaces, the collar and cuff cuts and the
+  fist, checked on a contact sheet: `cargo run -p rustpg-engine --example figure_sheet -- PROJECT JOBS`), `kit.MESH_BODIES`, and a build.
 
 ## Gear
 
@@ -130,7 +555,9 @@ along +Y with its handle at the bottom and is thin along Z; its builder returns 
 how it is held: the hold point, the direction from it to the far end, and the front (a blade's
 edge, an axe's head, a bow's back, a shield's face). The front also decides how the inventory icon
 shows it: the icon looks at the plane of the direction and the front. `kit_build` gives these to
-every item that uses the model file; the items keep their size and their hold style.
+every item that uses the model file; the items keep their size and their hold style. `build.py` writes each item as a light mesh
+made from those voxels (`lightgear.light`: a handle as a round tube on the grip line, block-like parts as bevelled boxes, a ring
+band as a torus, a sickle's blade as a curve, the rest one relaxed surface; `OPTS` per item), at exactly the voxels' bounds.
 
 After changing an item model, render its icon again (the item workshop's *Render its icon*, the
 editor script's `itemshop icon` with the item's tab in front, or the command `assets.render_icons
@@ -251,6 +678,30 @@ knees, wing roots), which the build turns into the model definition's rig fit.
 - **A game carries what it shows.** `apply.py PORT --used-creatures` removes the creature models
   no character of the project uses (the example); the library keeps them all.
 
+### Light creatures (0.41)
+
+Since 0.41 most creatures are no longer sculpted voxels but **light meshes modelled directly**, like the bodies (`beasts.py`, one
+function per creature, over `lowbeast.py`). `creatures.py` still holds the sculpts the definitions take their height from, and the
+seven that stay voxels (the centaur and the drider: a humanoid's upper body, waiting for the humanoid creatures' item; the earth elemental,
+the worm, the tiger, the snake and the cobra, whose light versions were not better: a pebbled base, a stack of rings, wide bands for
+stripes, coils that cut into each other). `BEASTS` in `beasts.py` lists the 51 light ones.
+
+- **How one is made.** A cage of quads: sections swept along a creature's bones (`tube`: each ring an ellipse with its own width, top,
+  bottom and squareness, round, flat or pointed caps), balls (`blob`), rounded boxes (`box`), horns, claws and teeth (`horn`), thin
+  shaped surfaces for wings, fins and ears (`slab`, `membrane`), mirrored for the legs (`mirror`), then subdivided once
+  (`lowpoly.subdivide`). Heads have a skull, a snout, a lower jaw, ears, horns, eyes and teeth of their own.
+- **Colour zones follow the surface.** Every cage point carries where it sits on its tube (along it, round it); `paint` colours the
+  subdivided faces by those (a belly, a saddle, stripes, a pale muzzle), so a zone's edge runs along the mesh's lines.
+- **The same colours.** A creature's materials are the exact colours of its old sculpt, so the definitions' colour features
+  (`CREATURE_MODELS`) recolour it as before.
+- **Shade.** Blender bakes the ambient occlusion (`lowbeast_ao.py`, `smooth.shade`), reaching further on bigger creatures.
+- **Sizes.** About 1,000 to 9,500 triangles (a dragon about 10,000); `python3 -c "import beasts; print(len(beasts.make('wolf')['mesh'].F) * 2)"`
+  counts one before baking.
+- **Skin weights and rig.** The file stays unrigged: the engine fits the template (`want`: where the creature's joints are, turned into
+  the rig fit over the new mesh's bounds) and weighs the vertices itself, as for a sculpt.
+- **Building.** `build.py` makes them with the rest (`light_creatures`; kept in `.light/` by `light_from` like the bodies, a minute of
+  Blender for all).
+
 ## Colours
 
 Colour features recolour exact colours, so pieces share the constants in `figure.py`:
@@ -297,8 +748,8 @@ or one hair style then needs Blender for nothing, or for that style's two files.
 sources, so start it in the repository or with `RUSTPG_KIT=<this folder>`). It then gives
 armour, clothing, cloaks, helmets and hoods the style they show when worn, points the small races
 and the tiefling at their bodies and removes what the kit retired, and gives the library's monsters and animals their models.
-Model files nothing uses any
-more are deleted by hand afterwards. It also gives every item of `items.py` the project has its model. Run it twice:
+The kit's pieces the build no longer
+makes (`manifest.json` doesn't list them) are removed with their files when nothing else names them. It also gives every item of `items.py` the project has its model. Run it twice:
 once for the example (the editor started in the repository root; add `--used-creatures --used-items`:
 the example keeps only the creatures and item models it uses) and once for the starter library
 (the editor opened on `assets/starter_library` with `RUSTPG_FOLDER_PROJECTS=1`). `--gear-only`

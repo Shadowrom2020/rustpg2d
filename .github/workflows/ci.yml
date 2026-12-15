@@ -4,7 +4,7 @@
 # Version, Packages (a skipped job counts as passed).
 # Version, Windows, macOS, the release builds (builds.yml: every platform at once), Packages
 # (assembles them), the macOS app (macos-app.yml) and the smoke runs of the packages on their own
-# platforms (Windows package, macOS package, Web game: scripts/ci/package-smoke.sh; advisory) only
+# platforms (Windows package, macOS package: scripts/ci/package-smoke.sh; advisory) only
 # run for release/X.Y.Z pull requests and when started by hand (Actions > CI > Run workflow, any
 # branch: all of them, to try platform or packaging changes before a release). Merging a release
 # pull request publishes its packages (release.yml) instead of building them again.
@@ -87,7 +87,7 @@ jobs:
         with:
           toolchain: 1.100.1
           components: clippy
-          targets: wasm32-unknown-unknown, x86_64-pc-windows-gnu
+          targets: x86_64-pc-windows-gnu
       - name: Master's cache there?
         id: look
         if: steps.need.outputs.warm == 'true'
@@ -123,20 +123,33 @@ jobs:
           path: |
             target/debug/rustpg-game
             target/debug/rustpg-editor
-            target/debug/examples/mcp_smoke
             target/debug/examples/mcp_build
           retention-days: 1
-      # The tests that draw (off screen) must run here, on the software renderer.
+      # The tests that draw (off screen) must run here, on the software renderer, where what is
+      # on "the card" is main memory too and the runner has 16 GB: the games of the play tests two
+      # at a time (four passed that: a game holds about 4.5 GB here), and the editor's tests each
+      # in a process of its own (scripts/ci/editor-tests.sh says why).
       - if: steps.need.outputs.run == 'true'
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --exclude rustpg-editor --exclude rustpg-engine
+        env:
+          RUSTPG_GPU_TESTS: 1
+          RUSTPG_ALLOW_SOFTWARE: 1
+      # The engine's tests with only the play tests of scripts/ci/play-tests.txt (each a game in a
+      # process of its own: all 77 took 75 minutes on this software renderer; they all run in the
+      # checks before merging, on a graphics card).
+      - if: steps.need.outputs.run == 'true'
+        run: scripts/ci/engine-tests.sh
+        env:
+          RUSTPG_GPU_TESTS: 1
+          RUSTPG_ALLOW_SOFTWARE: 1
+          RUSTPG_PLAY_TESTS: 2
+      - if: steps.need.outputs.run == 'true'
+        run: scripts/ci/editor-tests.sh
         env:
           RUSTPG_GPU_TESTS: 1
           RUSTPG_ALLOW_SOFTWARE: 1
       - if: steps.need.outputs.run != 'true' && steps.go.outputs.compile == 'true'
         run: cargo test --workspace --locked --no-run
-      # The game also builds for the web (wasm32; no browser needed to check it compiles).
-      - if: steps.go.outputs.compile == 'true'
-        run: cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings
       # The game also compiles for Windows (no linking; the Windows job tests it natively). The
       # editor is checked for Windows by the Windows job and built by the release builds: its
       # TLS (ring) compiles C for the target, which needs MinGW-w64 here.
@@ -159,10 +172,10 @@ jobs:
           name: smoke-binaries
           path: target/debug
       # (Artifacts don't keep file modes.) The game, the editor without a window driven by
-      # mcp_smoke and by mcp_build (a game built from an empty project and played), and the editor
-      # in a window opening a map.
+      # mcp_build (a game built from an empty project and played, then the server's other tools
+      # walked on it), and the editor in a window opening a map.
       - run: |
-          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/examples/mcp_smoke target/debug/examples/mcp_build
+          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/examples/mcp_build
           scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -327,37 +340,5 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: macos-package-smoke
-          path: ${{ runner.temp }}/rustpg-package-smoke/*.*
-          retention-days: 7
-
-  # The web game as a creator exports it: the editor out of the AppImage exports the example for
-  # the web (its Publishing page), a headless Chrome (SwiftShader's WebGL) plays it from a local
-  # server with ?autoplay=, its status line and picture read from the browser console. Advisory:
-  # the runner image's Chrome and SwiftShader change under it.
-  web-game:
-    name: Web game
-    needs: packages
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libasound2 xvfb xauth mesa-vulkan-drivers libvulkan1 libxi6 libxcursor1 libxrandr2 libxkbcommon-x11-0
-      - uses: actions/download-artifact@v8
-        with:
-          name: rustpg-packages
-          path: dist
-      - name: Export and play the web game
-        run: |
-          cd "$RUNNER_TEMP"
-          appimage=$(find "$GITHUB_WORKSPACE/dist" -maxdepth 1 -name 'rustpg-*-x86_64.AppImage' | head -1)
-          chmod +x "$appimage"   # an artifact keeps no file modes
-          "$appimage" --appimage-extract > /dev/null
-          google-chrome --version
-          CHECKS=web EDITOR="$RUNNER_TEMP/squashfs-root/AppRun" EXAMPLE="$RUNNER_TEMP/squashfs-root/usr/share/rustpg/example_project" BROWSER="$(command -v google-chrome)" \
-            WORK="$RUNNER_TEMP/rustpg-package-smoke" bash "$GITHUB_WORKSPACE/scripts/ci/package-smoke.sh"
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: web-game-smoke
           path: ${{ runner.temp }}/rustpg-package-smoke/*.*
           retention-days: 7

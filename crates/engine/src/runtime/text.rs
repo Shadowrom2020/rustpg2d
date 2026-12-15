@@ -119,12 +119,18 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     SET.with(|s| *s.borrow_mut() = set);
 }
 
+/// Lets go of the fonts (their glyphs' pictures on the graphics device; [`super::release_graphics`]).
+/// Drawing text afterwards needs [`install`] again.
+pub(crate) fn release() {
+    SET.with(|s| *s.borrow_mut() = FontSet::default());
+}
+
 /// The lettering of maps built into the engine: IM FELL English Italic by Igino Marini (SIL Open
 /// Font License 1.1; exported games carry the licence in `rustpg-LICENSE.txt`).
 pub const LETTERING_FONT: &[u8] = include_bytes!("../../fonts/IMFeENit28P.ttf");
 
-/// Loads and installs the fonts `project` uses (the files through `sys`, so packed and web
-/// games find them too).
+/// Loads and installs the fonts `project` uses (the files through `sys`, so packed games find
+/// them too).
 pub fn install_project(project: &crate::project::Project) {
     let roles = &project.config.fonts;
     let mut fonts = Vec::new();
@@ -154,6 +160,23 @@ impl Drop for RoleGuard {
     fn drop(&mut self) {
         ROLE.with(|c| c.set(self.0));
     }
+}
+
+/// What the fonts hold, for `RUSTPG_PERF`'s memory lines: `fonts=N fonts_cpu_mb=N fonts_gpu_mb=N`,
+/// the glyph atlases of the loaded fonts and `gfx`'s ProggyClean (their pictures in memory, their
+/// textures on the card; an atlas several fonts share once). The fonts' outlines are not counted.
+pub fn held() -> String {
+    let mut seen = std::collections::HashSet::new();
+    let (mut n, mut cpu, mut gpu) = (0, 0, 0);
+    let fonts: Vec<Font> = SET.with(|s| s.borrow().faces.iter().filter_map(|f| f.font.clone()).collect());
+    for f in fonts.iter().chain(gfx::ready().then(gfx::text::get_default_font).as_ref()) {
+        n += 1;
+        let (c, g, atlas) = f.atlas_held();
+        if seen.insert(atlas) {
+            (cpu, gpu) = (cpu + c, gpu + g);
+        }
+    }
+    format!("fonts={n} fonts_cpu_mb={:.1} fonts_gpu_mb={:.1}", crate::perf::mb(cpu), crate::perf::mb(gpu))
 }
 
 /// For `status()`: the role fonts as role:id (`builtin`: ProggyClean, only without fonts) and how many characters no

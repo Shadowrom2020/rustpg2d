@@ -40,7 +40,8 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
     Ok(rel)
 }
 
-/// Creates an empty project (config, empty definitions, one map with a spawn point, a script file).
+/// Creates an empty project (config, empty definitions, one map outdoors (day and night) with a
+/// spawn point, a script file).
 pub fn create_project(dir: &Path) -> Result<()> {
     if dir.join("project.ron").exists() {
         bail!("{} already contains a project", dir.display());
@@ -59,6 +60,8 @@ pub fn create_project(dir: &Path) -> Result<()> {
     project.save_config()?;
     project.save_defs()?;
     let mut map = Map::new("start", 40, 30);
+    // (Outdoors, with day and night as the clock goes: a map's own default is always bright.)
+    map.lighting.mode = rustpg_engine::map::LightMode::Outdoor;
     let uid = map.alloc_uid();
     map.zones.push(Zone { uid, name: "start".into(), x: 20, y: 15, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: vec![], loot: None, shape: Default::default() });
     project.save_map(&map)?;
@@ -405,7 +408,10 @@ mod tests {
         create_project(&dir).unwrap();
         let p = Project::load(&dir).unwrap();
         assert_eq!(p.list_maps(), vec!["start".to_string()]);
-        assert!(p.load_map("start").unwrap().spawn_point("start").is_some());
+        let start = p.load_map("start").unwrap();
+        assert!(start.spawn_point("start").is_some());
+        // (Day and night, as the example's village has them.)
+        assert_eq!(start.lighting.mode, rustpg_engine::map::LightMode::Outdoor);
         assert!(create_project(&dir).is_err(), "must not overwrite an existing project");
         let _ = std::fs::remove_dir_all(dir);
     }

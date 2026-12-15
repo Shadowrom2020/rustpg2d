@@ -50,7 +50,7 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
             return db.font(&a.1).map(|d| [d.file.clone(), d.license.clone()].into_iter().filter(|f| !f.is_empty()).collect()).unwrap_or_default();
         }
         RefKind::Model => {
-            return db.model(&a.1).map(|d| std::iter::once(d.file.clone()).chain(d.clip_paths().cloned()).filter(|f| !f.is_empty()).collect()).unwrap_or_default();
+            return db.model(&a.1).map(|d| d.files().filter(|f| !f.is_empty()).cloned().collect()).unwrap_or_default();
         }
         _ => None,
     };

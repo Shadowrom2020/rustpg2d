@@ -6,7 +6,7 @@
 
 use rustpg_engine::gfx::prelude::*;
 use rustpg_engine::project::Project;
-use rustpg_engine::runtime::input::{inject, inject_mouse, key_from_name, MouseInject};
+use rustpg_engine::runtime::input::{inject, key_from_name};
 use rustpg_engine::runtime::{Game, RoadEncounters, StartOptions};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
@@ -17,17 +17,6 @@ fn press(game: &mut Game, name: &str) {
     frames(game, 1);
     inject(&[], &[]);
     frames(game, 2);
-}
-
-/// A left click on tile (x, y): the hero walks there.
-fn click_tile(game: &mut Game, x: f32, y: f32) {
-    let pos = game.tile_to_screen(x, y);
-    inject_mouse(Some(MouseInject { pos, pressed: vec![MouseButton::Left], down: vec![MouseButton::Left], ..Default::default() }));
-    frames(game, 1);
-    inject_mouse(Some(MouseInject { pos, released: vec![MouseButton::Left], ..Default::default() }));
-    frames(game, 1);
-    inject_mouse(None);
-    frames(game, 1);
 }
 
 fn settled(game: &mut Game, map: &str) {
@@ -56,12 +45,19 @@ fn start(tmp: &Scratch, start: Option<&str>) -> Game {
     game
 }
 
-/// Into the house (a script's teleport), then out of its door on foot (its portal, a tile below
-/// the spot one arrives at): the village entered again.
+/// Into the house (a script's teleport), then out of its door (0.41: E at the door in front of the
+/// spot one arrives at): the village entered again.
 fn out_and_back_by_the_door(game: &mut Game) {
     game.run_script("intro_house");
     settled(game, "house");
-    click_tile(game, 6.0, 9.0);
+    leave_by_the_door(game);
+}
+
+/// Out of the house by its door, just south of the spot one arrives at: turned to it (the closed door
+/// stops the step), E goes through.
+fn leave_by_the_door(game: &mut Game) {
+    press(game, "down");
+    press(game, "e");
     settled(game, "village");
 }
 
@@ -103,12 +99,10 @@ fn the_villages_intro_plays_at_a_new_game_and_never_again() {
     settled(&mut game, "house");
     game.save_game("house").expect("saved in the house");
     game.finish_writes();
-    click_tile(&mut game, 6.0, 9.0);
-    settled(&mut game, "village");
+    leave_by_the_door(&mut game);
     game.load_game("house").expect("the save loads");
     settled(&mut game, "house");
-    click_tile(&mut game, 6.0, 9.0);
-    settled(&mut game, "village");
+    leave_by_the_door(&mut game);
     assert!(!intro_plays(&mut game), "a save loaded, the village entered: no intro");
 }
 
@@ -125,4 +119,46 @@ fn a_start_with_a_cutscene_instead_never_plays_the_intro() {
     assert!(!intro_plays(&mut game), "back through the door: no intro");
     out_and_back_by_travel(&mut game);
     assert!(!intro_plays(&mut game), "back from the harbour: no intro");
+}
+
+/// Space held through the intro fast forwards it: the world runs eight steps a frame, its lines show
+/// whole and go on by themselves, and it is over within a few seconds (about thirty without it).
+#[test]
+fn space_held_fast_forwards_the_intro() {
+    if !crate::common::start("intro::space_held_fast_forwards_the_intro", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("intro_fast");
+    let mut game = start(&tmp, None);
+    settled(&mut game, "village");
+    assert!(intro_plays(&mut game), "a new game opens with the intro: {}", game.status());
+    assert_eq!(field(&game, "fast"), "off", "no fast forward without Space: {}", game.status());
+    // Without Space five seconds pass and the intro still plays (its first line waits for the player).
+    frames(&mut game, 100);
+    assert_eq!(field(&game, "cutscene"), "intro", "the intro waits without Space: {}", game.status());
+    inject(&[KeyCode::Space], &[]);
+    frames(&mut game, 2);
+    assert_eq!(field(&game, "fast"), "on", "Space held: fast forward: {}", game.status());
+    assert!(until(&mut game, 160, |g| field(g, "cutscene") == "-"), "with Space held the intro is over within eight seconds: {}", game.status());
+    inject(&[], &[]);
+    frames(&mut game, 2);
+}
+
+/// A save loaded right after a new game started (before its first frame ran the queued *Map
+/// enter*): the new game's intro doesn't play on the loaded one. (A save of 0.35, from before the
+/// intro, in the village: the intro hasn't run in it, so the queued event would have started it.)
+#[test]
+fn a_save_loaded_at_once_doesnt_play_the_new_games_intro() {
+    if !crate::common::start("intro::a_save_loaded_at_once_doesnt_play_the_new_games_intro", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("intro_load");
+    let mut game = start(&tmp, None);
+    let old = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/saves/save-0.35.0.ron")).expect("the 0.35 save");
+    let save = old.replace("current_map: \"house\"", "current_map: \"village\"").replace("player_pos: (252.37074, 287.0)", "player_pos: (720.0, 560.0)");
+    std::fs::create_dir_all(tmp.join("proj/saves")).unwrap();
+    std::fs::write(tmp.join("proj/saves/before.ron"), save).unwrap();
+    game.load_game("before").expect("the save loads");
+    settled(&mut game, "village");
+    assert!(!intro_plays(&mut game), "the loaded game has no intro: {}", game.status());
 }

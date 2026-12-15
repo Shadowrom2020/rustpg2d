@@ -35,6 +35,9 @@ pub enum Anim {
     /// Falling: thousandths of the way through the model's `die` clip, played once; 1000 is its
     /// last frame, where a body lies (`runtime/bodies.rs`).
     Die(u16),
+    /// An extra animation played once from its start (a gathering stroke: `chop`, `mine`):
+    /// thousandths of the way through the clip.
+    Once(&'static str, u16),
 }
 
 impl From<u32> for Anim {
@@ -57,6 +60,7 @@ impl Anim {
             Anim::Strike(_) => "strike".into(),
             Anim::Block(_) => "block".into(),
             Anim::Die(_) => "die".into(),
+            Anim::Once(n, _) => n.into(),
         }
     }
 }

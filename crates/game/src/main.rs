@@ -15,26 +15,39 @@ use rustpg_engine::project::{Project, ProjectConfig};
 use rustpg_engine::release;
 use rustpg_engine::runtime::{Game, StartOptions};
 
-/// Output of automated runs and errors: the terminal, or the browser console in the web game.
+/// Output of automated runs and errors: the terminal.
 macro_rules! say {
     ($($t:tt)*) => {{
-        #[cfg(not(target_arch = "wasm32"))]
         println!($($t)*);
-        #[cfg(target_arch = "wasm32")]
-        gfx::logging::info!($($t)*);
     }};
 }
 
-/// Project folder and whether it is the bundle next to the executable (the web game: the
-/// files of `data.pack`, mounted as `data/`).
+/// Project folder and whether it is the bundle next to the executable.
 fn default_root() -> (PathBuf, bool) {
-    if cfg!(target_arch = "wasm32") {
-        return (PathBuf::from("data"), true);
-    }
     match release::bundled_root() {
         Some(r) => (r, true),
         None => (PathBuf::from("example_project"), false),
     }
+}
+
+/// The game's usage (`--help`).
+const USAGE: &str = "usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]\n       rustpg-game --help | --version | --engine-build";
+
+/// What `--help` / `-h` (the usage) and `--version` / `-V` print; None for any other start.
+fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            // (A value that happens to look like one is a value.)
+            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" => {
+                args.next();
+            }
+            "-h" | "--help" => return Some(USAGE.to_string()),
+            "-V" | "--version" => return Some(format!("rustpg-game {}", env!("CARGO_PKG_VERSION"))),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// The project folder given on the command line, if any.
@@ -74,10 +87,6 @@ fn parse_args() -> Result<(PathBuf, StartOptions)> {
                 let (x, y) = v.split_once(',').context("--pos expects X,Y")?;
                 start.pos = Some(vec2(x.trim().parse()?, y.trim().parse()?));
             }
-            "-h" | "--help" => {
-                println!("usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]");
-                std::process::exit(0);
-            }
             s if s.starts_with('-') => bail!("unknown option {s}"),
             s => root = PathBuf::from(s),
         }
@@ -88,7 +97,7 @@ fn parse_args() -> Result<(PathBuf, StartOptions)> {
 }
 
 /// The project `window_conf` loaded for the window icon, taken over by `main` when it is the
-/// same folder. (The web game's files are mounted only in `main`: there it stays empty.)
+/// same folder.
 static PRELOADED: std::sync::Mutex<Option<(PathBuf, Project)>> = std::sync::Mutex::new(None);
 
 fn preloaded(root: &std::path::Path) -> Option<Project> {
@@ -103,6 +112,11 @@ fn window_conf() -> gfx::conf::Conf {
     rustpg_engine::desktop::startup("The game");
     if std::env::args().any(|a| a == "--engine-build") {
         println!("{}", rustpg_engine::ENGINE_BUILD);
+        std::process::exit(0);
+    }
+    // `--help` / `--version`: said before anything is read or a window opens.
+    if let Some(text) = help_or_version(std::env::args().skip(1)) {
+        println!("{text}");
         std::process::exit(0);
     }
     // The window is titled with the game's name.
@@ -138,53 +152,10 @@ fn window_conf() -> gfx::conf::Conf {
     }
 }
 
-/// The web game: fetches `data.pack` (every file of the game, written by the web export) and
-/// mounts it as `data/`, showing a loading screen meanwhile.
-#[cfg(target_arch = "wasm32")]
-async fn web_mount() -> Result<()> {
-    loading_screen("Loading...", None);
-    next_frame().await;
-    let pack = load_file("data.pack").await.map_err(|e| anyhow::anyhow!("data.pack: {e}"))?;
-    let files: Vec<(String, Vec<u8>)> = rustpg_engine::release::read_web_pack(&pack)?;
-    rustpg_engine::sys::web::mount(files.into_iter().map(|(k, v)| (format!("data/{k}"), v)).collect());
-    Ok(())
-}
-
-/// A plain loading screen (the web game, before the game itself runs).
-#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-fn loading_screen(text: &str, progress: Option<f32>) {
-    clear_background(Color::from_rgba(12, 12, 18, 255));
-    let w = measure_text(text, None, 28, 1.0).width;
-    draw_text(text, (screen_width() - w) / 2.0, screen_height() / 2.0 - 10.0, 28.0, LIGHTGRAY);
-    if let Some(p) = progress {
-        let (bw, x, y) = (300.0, (screen_width() - 300.0) / 2.0, screen_height() / 2.0 + 10.0);
-        draw_rectangle_lines(x, y, bw, 10.0, 2.0, GRAY);
-        draw_rectangle(x + 2.0, y + 2.0, (bw - 4.0) * p.clamp(0.0, 1.0), 6.0, LIGHTGRAY);
-    }
-}
-
-/// The web game can't start: the reason on the canvas (and in the browser console).
-#[cfg(target_arch = "wasm32")]
-async fn web_failed(e: anyhow::Error) {
-    // (macroquad's log macros print a lone literal as it is: no inline `{e}`.)
-    gfx::logging::error!("{:#}", e);
-    let causes: Vec<String> = e.chain().map(|c| c.to_string()).collect();
-    loop {
-        // The error and each cause on its own line, so a long chain stays on the canvas.
-        loading_screen("The game could not start:", None);
-        for (k, c) in causes.iter().enumerate() {
-            let w = measure_text(c, None, 22, 1.0).width;
-            draw_text(c, ((screen_width() - w) / 2.0).max(8.0), screen_height() / 2.0 + 24.0 + 26.0 * k as f32, 22.0, GRAY);
-        }
-        next_frame().await;
-    }
-}
-
 fn main() {
     let conf = window_conf();
     // `RUSTPG_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
     // runs that need a screen of a given size whatever the desktop is: `shot` at 3840 x 2160).
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some((w, h)) = std::env::var("RUSTPG_OFFSCREEN").ok().and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)))) {
         if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
             rustpg_engine::desktop::fatal("The game", &format!("{e}"));
@@ -205,17 +176,6 @@ async fn game_main() {
     if let Some(step) = std::env::var("RUSTPG_FIXED_STEP").ok().and_then(|s| s.parse::<f32>().ok()).filter(|s| *s > 0.0) {
         gfx::time::set_fixed_step(Some(step));
     }
-    #[cfg(target_arch = "wasm32")]
-    {
-        std::panic::set_hook(Box::new(|info| {
-            gfx::logging::error!("{info}");
-        }));
-        let mut watch = rustpg_engine::perf::Watch::start();
-        if let Err(e) = web_mount().await {
-            return web_failed(e).await;
-        }
-        watch.step("load", "web_pack", "");
-    }
     let project = parse_args().and_then(|(root, start)| {
         rustpg_engine::project::refuse_before_035(&root)?;
         let p = match preloaded(&root) {
@@ -229,18 +189,6 @@ async fn game_main() {
         };
         Ok((p, start))
     });
-    // The web game: sounds decode asynchronously in the browser; load them before the game.
-    #[cfg(target_arch = "wasm32")]
-    if let Ok((p, _)) = &project {
-        let mut watch = rustpg_engine::perf::Watch::start();
-        let mut shown = 0.0;
-        rustpg_engine::audio::preload(p, |done, total| {
-            shown = done as f32 / total.max(1) as f32;
-            loading_screen("Loading sounds...", Some(shown));
-        })
-        .await;
-        watch.step("load", "web_sounds", "");
-    }
     let result = (|| -> Result<Game> {
         let (project, mut start) = project?;
         // A released game (the bundle next to the executable) never gets the developer console.
@@ -258,26 +206,12 @@ async fn game_main() {
     })();
     let mut game = match result {
         Ok(g) => g,
-        Err(e) => {
-            #[cfg(target_arch = "wasm32")]
-            return web_failed(e).await;
-            #[cfg(not(target_arch = "wasm32"))]
-            rustpg_engine::desktop::fatal("The game", &format!("{e:#}"))
-        }
+        Err(e) => rustpg_engine::desktop::fatal("The game", &format!("{e:#}")),
     };
     // Debug aids:
     //   RUSTPG_SHOT=out.png        screenshot after ~1s, then exit
     //   RUSTPG_AUTOPLAY="hold right 2; press e; wait 1; shot a.png; status; quit"
-    //   the web game: index.html?autoplay=wait 2; status (output in the browser console)
-    #[cfg(target_arch = "wasm32")]
-    // (`?perf=1&autoplay=…`: the loading report too, `rustpg_engine::perf`.)
-    let web_script = {
-        let q = rustpg_engine::sys::web::query();
-        q.strip_prefix("perf=1&").unwrap_or(&q).strip_prefix("autoplay=").map(str::to_string).ok_or(std::env::VarError::NotPresent)
-    };
-    #[cfg(not(target_arch = "wasm32"))]
-    let web_script: Result<String, std::env::VarError> = Err(std::env::VarError::NotPresent);
-    let mut auto = match (std::env::var("RUSTPG_AUTOPLAY").or(web_script), std::env::var("RUSTPG_SHOT")) {
+    let mut auto = match (std::env::var("RUSTPG_AUTOPLAY"), std::env::var("RUSTPG_SHOT")) {
         (Ok(script), _) => Some(Autoplay::parse(&script)),
         (_, Ok(path)) => Some(Autoplay::parse(&format!("wait 1; shot {path}; quit"))),
         _ => None,
@@ -300,6 +234,9 @@ async fn game_main() {
             }
             if let Some(h) = a.advance.take() {
                 game.advance_time(h);
+            }
+            if let Some(o) = a.detail.take() {
+                game.settings.texture_detail = o;
             }
             for line in std::mem::take(&mut a.console) {
                 game.console_command(&line);
@@ -360,6 +297,10 @@ async fn game_main() {
     }
     // (A save handed to the writer is on disk before the game ends.)
     game.finish_writes();
+    // The game and what the renderer keeps go before the graphics device (`gfx::close`, when the
+    // window's run ends).
+    drop(game);
+    rustpg_engine::runtime::release_graphics();
 }
 
 /// Scripted input for automated play-throughs.
@@ -381,6 +322,8 @@ struct Autoplay {
     hour: Option<f32>,
     /// `settime +H`: hours to move the clock on.
     advance: Option<f32>,
+    /// `detail …`: the texture detail to take, applied by the main loop.
+    detail: Option<rustpg_engine::settings::TextureDetail>,
     skill_cmds: Vec<(String, String)>,
     /// `console LINE`: applied by the main loop.
     console: Vec<String>,
@@ -432,7 +375,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -736,6 +679,17 @@ impl Autoplay {
                 "spawners" => say!("[autoplay] spawners: {}", game.spawner_status()),
                 // window W H: asks for a window of W x H pixels (the view follows its size)
                 "window" => request_new_screen_size(arg(1).parse().unwrap_or(1280.0), arg(2).parse().unwrap_or(720.0)),
+                // reflections on|off|auto: the water's reflections switched (auto: the device's default)
+                "reflections" => rustpg_engine::render::scene3d::set_reflections(match arg(1) {
+                    "on" => Some(true),
+                    "off" => Some(false),
+                    _ => None,
+                }),
+                // detail auto|full|half|quarter: the player's texture detail (Options › Graphics, not saved)
+                "detail" => match rustpg_engine::settings::TextureDetail::parse(arg(1)) {
+                    Some(o) => self.detail = Some(o),
+                    None => eprintln!("[autoplay] detail auto|full|half|quarter, not {}", arg(1)),
+                },
                 // settime H: jump to a time of day (hours)
                 // settime H: the hour · settime +H: H hours later (days pass, props regrow)
                 "settime" => match arg(1).strip_prefix('+') {
@@ -762,8 +716,7 @@ impl Autoplay {
     }
 }
 
-/// `shot PATH`: the screen as a PNG file; in the web game logged to the browser console as
-/// `[shot] PATH data:image/png;base64,…` (automated runs read it from there).
+/// `shot PATH`: the screen as a PNG file.
 fn save_shot(path: &str) {
     // The screen is opaque as players see it, whatever alpha the frame's blending left in its
     // picture (a dimmed window over the map left it see-through).
@@ -771,22 +724,7 @@ fn save_shot(path: &str) {
     for px in shot.bytes.as_chunks_mut::<4>().0 {
         px[3] = 255;
     }
-    #[cfg(not(target_arch = "wasm32"))]
     shot.export_png(path);
-    #[cfg(target_arch = "wasm32")]
-    {
-        let (w, h) = (shot.width as u32, shot.height as u32);
-        let mut img = rustpg_engine::imageio::Rgba::new(w, h);
-        // (Screen data comes bottom row first.)
-        for y in 0..h {
-            let src = ((h - 1 - y) * w * 4) as usize;
-            img.px[(y * w * 4) as usize..((y + 1) * w * 4) as usize].copy_from_slice(&shot.bytes[src..src + (w * 4) as usize]);
-        }
-        match img.encode() {
-            Ok(png) => say!("[shot] {path} data:image/png;base64,{}", rustpg_engine::sys::base64(&png)),
-            Err(e) => say!("[shot] {path} failed: {e}"),
-        }
-    }
 }
 
 #[cfg(test)]
@@ -810,5 +748,17 @@ mod tests {
         assert!(!taps(&["wait".into(), "1".into()]) && !taps(&["hold".into(), "right".into()]));
         // `press KEY now` goes during the fade.
         assert!(!taps(&["press".into(), "f5".into(), "now".into()]));
+    }
+}
+
+#[cfg(test)]
+mod help_tests {
+    #[test]
+    fn help_and_version_are_said_before_anything_opens() {
+        let said = |args: &[&str]| super::help_or_version(args.iter().map(|a| a.to_string()));
+        assert_eq!(said(&["--help"]).as_deref(), Some(super::USAGE));
+        assert_eq!(said(&["game", "-h"]).as_deref(), Some(super::USAGE));
+        assert_eq!(said(&["--version"]), Some(format!("rustpg-game {}", env!("CARGO_PKG_VERSION"))));
+        assert_eq!(said(&["game", "--map", "village"]), None);
     }
 }

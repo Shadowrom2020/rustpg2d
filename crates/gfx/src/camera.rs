@@ -250,6 +250,12 @@ pub fn set_camera(camera: &dyn Camera) {
 }
 
 /// Reset default 2D camera mode: the screen's pixel grid.
+/// Clips what is drawn next to a rectangle of the target (x, y, w, h in pixels from its top
+/// left), or no more (None).
+pub fn set_clip(clip: Option<(i32, i32, i32, i32)>) {
+    get_context().gl.scissor(clip);
+}
+
 pub fn set_default_camera() {
     let context = get_context();
     context.gl.render_target(None);

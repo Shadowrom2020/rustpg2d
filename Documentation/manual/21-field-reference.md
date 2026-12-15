@@ -15,6 +15,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Id** `id` | Basics | a text |  |
 | **Name** `name` | Basics | a text |  |
 | **File** `file` | Basics | a file of the project | The model file (models/hero.glb). |
+| **Shared texture** `texture` | Basics | a file of the project | A picture of the project (PNG or JPEG, models/textures/…) drawn on the model in place of the texture its file names: models painted alike (an outfit in each build of a body) share one picture instead of each file carrying a copy. Empty: the texture in the model's file. |
 | **Height** `height` | Basics | a number in px | Standing height in world pixels (a person: 40, two tiles is 64). Default: 40.0. |
 | **Stand** `stand` | Basics | a number | The standing figure's height in the model's own units when its file holds only a piece of the figure (a body whose clothes are pieces); 0 = the mesh's own height. |
 | **More animation files** `clip_files` | Animations | a list of texts | More .glb files whose clips the model plays (Meshy writes animations as separate files). |
@@ -26,6 +27,10 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Offered as female** `female` | Character creator | true or false |  |
 | **Part** `part` | Pieces | a ModelPart or null | A piece of other models (hair, an outfit, a helmet), drawn on a body with the body's pose. |
 | **Parts** `parts` | Pieces | a list of ids of models | A body's own pieces (model ids): what it wears unless a look or its equipment says otherwise. |
+| **Cloth that swings** `sway` | Pieces | a Sway or null | Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones named Sway… hang in chains from a bone of the body and are not posed by the clip but swing each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body by its colliders. These are its numbers. None: such bones stay where they were built. |
+| **Build: bone scales** `bone_scales` | Build and hands | a list of BoneScale | A build of the body by its bones: each listed bone's flesh made wider or narrower across the bone, the joints where they were (so every clip fits as it is). A slim or a sturdy build is then a model of its own on the same file. The pieces worn on it (outfits, cloaks) follow. |
+| **Where the hands hold** `grip` | Build and hands | 2 numbers or null | Where the hands hold things, in parts of the standing height: how far past the wrist along the forearm's line, then how far toward the palm (a closed fist's hole lies in front of the palm). None: 0.041 along the forearm, on its line. |
+| **Size of held things** `held_scale` | Build and hands | a number in x, 0.2 to 3 | How big what its hands hold is drawn, against the item's own length (items are sized for a grown human): less for small folk (a halfling's or a gnome's sword 0.7 of a human's), 1 for most. Weapons at the hip and a backpack follow it too. Default: 1.0. |
 
 ### Achievements
 
@@ -234,6 +239,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Scroll** `scroll` | Movement | 2 numbers in px/s | The texture drifts this many pixels per second (flowing water). |
 | **Frames** `frames` | Movement | a whole number | Animation frames: the texture is this many frames side by side (1 = a still picture). Default: 1. |
 | **Frames per second** `fps` | Movement | a number in per s | Animation frames shown per second (0 = the first frame only). |
+| **Drawn as water** `water` | Water | a WaterLook or null | Drawn as water: depth, reflection and a free flow (see its fields). Its texture, frames, drift and shore fade are then not used for the look. |
 
 ### Props
 
@@ -253,6 +259,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Picture moved by** `picture_offset` | Shape | 2 numbers in px | Where its picture stands: pixels to the right and down from the prop's place (the middle of its hitbox's front edge). 0, 0 puts the middle of the picture's lower edge there; a picture whose foot is elsewhere (a leaning tree, room painted under a base, a sign hanging beside its post) is moved until it stands right. Pictures only: a 3D model stands on the middle of the hitbox. |
 | **Counter** `counter` | Shape | true or false | A counter (a market stall): using it talks to whoever keeps it (stands in, behind or in front of it), from its front; its own triggers run only when nobody does ("No one is here."). Props that do nothing themselves act like this anyway. |
 | **On the map** `map_symbol` | Shape | one of Auto, None, Tree, Conifer, Bush, Rock, Building, Wall, Fence, Furniture, Well, Sign, Landmark, Grave, Tower, Windmill, Campfire, Stall, Cave, Door, Bridge | What it is on a map drawn in ink (the map screen and the minimap, when the UI skin has a map look): a tree, a rock, a well… or nothing. *Auto* decides from the prop: a building, a door, a wall or fence piece, something cut with an axe (a tree) or mined (a rock), a bush, furniture; anything else is left off the map. |
+| **Sways in the wind** `wind` | Shape | a number in px, 0 to 16 | Sways in the wind (a 3D model outdoors): how far its top moves to and fro, in world pixels (0 = it stands still; 2 to 4 for a tree, about 2 for reeds). The sway grows with the height above the ground, so the foot never moves; neighbours sway out of step. A state with a model of its own (a felled tree's stump) stands still, and nothing sways on a map lit *Indoors*. |
 | **First state** `default_state` | States and events | a state name | Name of the default state (the one placed props start in). Default: "default". |
 | **States** `states` | States and events | a list of PropState | Further states (e.g. "open", "destroyed"), each with its own sprite. |
 | **Triggers** `triggers` | States and events | a list of Trigger |  |
@@ -260,8 +267,10 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Lock** `lock` | Behaviour | a LockSpec or null | Default lock for every placed instance (instances can override it). |
 | **Light** `light` | Behaviour | a LightSpec or null | Light of the default state (e.g. a lit lamp). |
 | **Sitting / sleeping spot** `use_spot` | Behaviour | an UseSpot or null | Furniture: where and how a character uses it (sits, lies, stands at it). |
+| **Work spot** `work_spot` | Behaviour | a WorkSpot or null | Work: where a character working at it stands (an activity's *At*: the smith at the anvil, the baker at the dough table), from its feet, and the way it faces; turned with the copy. None: the worker stays at its stop. |
 | **Door** `door` | Behaviour | true or false | A door: E opens it (its "open" state) and closes it again (its first state); a lock keeps it shut until its key or a lockpick opens it, and with the key closing it locks it again. Characters walking their routes open unlocked doors (and locked ones they carry the key of) and close them behind them. |
 | **Interactive when placed** `interactive` | Behaviour | true or false | A thing to use (a sign to read, a lever, a notice board): placed on a map it is an object there straight away, with a name to give and events of its own, instead of scenery that only stands there. Props with events, states, things in them, a lock or a spot to sit on are objects anyway. |
+| **Lets in light** `window` | Behaviour | a number, 0 to 4 | A window: how much daylight it lets into a room on a map lit *Indoors* (0 = none, it is no window; 1 = a plain window, more for a large or clear one, less for small or coloured panes). By day the sun through it lies on the floor as the window's shape, moving with the hour and long and orange at dusk, and the room around it is lit; at night it lets in nothing. Which side is inside comes from the room it looks into (else from the way it faces). Its own light (of its states) is not used indoors. |
 | **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as scenery or a placed prop's tile). |
 | **Obscures** `obscures` | Terrain | true or false | Lightly obscures where it stands (bushes, tall grass, reeds): fighters there are seen dimly and can hide. |
 | **Climb** `climb` | Terrain | true or false | A ladder: the player climbs it (characters keep off), placed as scenery. |
@@ -272,6 +281,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Object** `object` | Rules | an ObjectStats or null | The SRD's object statistics: armor class, hit points, a damage threshold, forcing it open, what breaking does (None = it can't be broken or forced). |
 | **Trap** `trap` | Rules | a TrapSpec or null | A trap on it (a needle in a chest's lock): it springs when the prop is used unless found and disarmed first (srd::traps). |
 | **Building** `building` | Building | a BuildingShape or null | A building built from its measurements: walls around the hitbox, a roof, doors, windows and chimneys, turned by the engine into a 3D model (crate::building) drawn like PropDef::model (that one, when set, wins). |
+| **Walked on** `walk_on` | Walked on | a WalkOn or null | Walked on: its top is a floor above the ground (a pier's deck, a bridge, a ramp, a stage). Whoever stands on its footprint (the hitbox) is drawn standing on that top, and so is what lies or stands there (dropped things, a barrel, a lantern). Only the drawing goes up: walking stays on the map's tiles, so the tiles under it must be walkable (over water, paint them *Walkable* in the collision layer, as the pier and bridge structures do). Nothing = an ordinary prop. |
 
 ### Quests
 
@@ -492,6 +502,7 @@ A character, prop or item placed on a map (the map's Inspector); what it has of 
 | **Patrol** `patrol` | Daily life | a PatrolRoute or null | Characters: a route the NPC walks along (instead of its definition's behaviour). |
 | **Schedule** `schedule` | Daily life | a list of ScheduleStop | Characters: a daily routine of places to be at (instead of the patrol route; the definition's behaviour applies at each stop). |
 | **Activity** `activity` | Daily life | an Activity or null | Characters: what it does all day where it stands (fishing, reading...; only the look). |
+| **Carrying** `carrying` | Daily life | the id of a prop | Characters: the prop it carries in both hands from the start (a crate, a sack; none = empty hands), as the *Carry prop* action gives one. What it carries in play is kept in the save. |
 | **Loot** `loot` | Their own, instead of the definition's | a list of LootEntry or null | Characters: loot table used instead of the definition's (None = definition's). |
 | **Shop** `shop` | Their own, instead of the definition's | a ShopSpec or null | Overrides the character definition's merchant spec (stock, prices). |
 | **Light** `light` | Their own, instead of the definition's | a LightSpec or null | Light of this placed entity, instead of its definition's (props: of its current state). |
@@ -562,6 +573,7 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **Emotions by themselves** `auto_emotions` | Look & feel | true or false | Characters show emotions by themselves (on by default): enemies noticing the player (surprise), losing them (confused), fleeing (fear); sleepers (sleepy); companions learning a spell (joy). Needs those emotions in an *Emotions* sprite sheet. Default: true. |
 | **Characters face eight ways** `eight_facings` | Look & feel | true or false | Characters walking diagonally are drawn turned diagonally (on by default; off: the four facings only). Default: true. |
 | **Shadows' softness** `shadow_softness` | Look & feel | a number, 0 to 3 | How soft the edges of the shadows are in the world drawn in three dimensions: 1 as the engine draws them, 0 sharp, up to 3 soft (a hazy day). Default: 1.0. |
+| **Sign on a long map change** `loading_sign` | Look & feel | a LoadingSign | The sign shown on the black of a map change that takes long: the name of the map being entered and a quietly moving mark, fading in once the screen has stayed black a while. |
 | **Fonts** `fonts` | Look & feel | a FontRoles | The fonts the game draws its texts with (font ids per role, fallbacks); empty = the fonts built into the game (Latin with every accent, Greek, Cyrillic and the game's own texts in Japanese and Chinese). |
 | **UI skin** `skin` | Look & feel | the id of a skin | The UI skin the game uses (defs/skins.ron); empty = the built-in look. |
 | **Title screen** `title` | Title & menus | a TitleScreen | The title screen: background, logo, music, entries; empty = the built-in one. |

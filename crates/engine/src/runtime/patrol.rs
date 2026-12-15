@@ -7,7 +7,7 @@ use gfx::prelude::*;
 use super::occupancy::{Occupancy, OCC_CHAR, OCC_PROP};
 use super::{Game, Mover};
 use crate::entity::{Facing, PatrolRoute};
-use crate::path::{find_path, find_path_ex, Search, TilePos};
+use crate::path::{find_path_cut, find_path_cut_opt, Search, TilePos};
 use crate::state::PatrolState;
 
 /// A* budget per waypoint (routes are short; this keeps big maps cheap).
@@ -107,6 +107,31 @@ impl Game {
         crate::grid::feet_spot(t, self.ts())
     }
 
+    /// Where feet aimed at `spot` on tile `t` go for a body with hitbox `hitbox` walking a route: off
+    /// the thin walls along the tile's sides (0.41: route planning walks the floor beside an inner
+    /// wall, whose piece takes the outer quarter of the tile), so the body standing there clears
+    /// them; `spot` itself where nothing thin stands.
+    pub(super) fn clear_of_walls(&self, t: TilePos, spot: Vec2, hitbox: Vec2) -> Vec2 {
+        let [n, s, w, e] = self.loaded.occupancy.own_sides(t);
+        if !(n || s || w || e) {
+            return spot;
+        }
+        let ts = self.ts();
+        let q = ts / 4.0 + 1.0;
+        let (x0, y0) = (t.0 as f32 * ts, t.1 as f32 * ts);
+        let mut p = spot;
+        // (Feet at the hitbox's bottom middle.)
+        let (lo_x, hi_x) = (if w { x0 + q + hitbox.x / 2.0 } else { f32::MIN }, if e { x0 + ts - q - hitbox.x / 2.0 } else { f32::MAX });
+        if lo_x <= hi_x {
+            p.x = p.x.clamp(lo_x, hi_x);
+        }
+        let (lo_y, hi_y) = (if n { y0 + q + hitbox.y } else { f32::MIN }, if s { y0 + ts - q } else { f32::MAX });
+        if lo_y <= hi_y {
+            p.y = p.y.clamp(lo_y, hi_y);
+        }
+        p
+    }
+
     /// The tile under feet at `p` ([`crate::grid::feet_tile`]).
     pub(super) fn tile_of(&self, p: Vec2) -> TilePos {
         crate::grid::feet_tile(p, self.ts())
@@ -182,13 +207,15 @@ impl Game {
             let prop = |x: i32, y: i32| occ.has(x, y, OCC_PROP) && !doors.contains(&(x, y));
             let people = |x: i32, y: i32| w.avoid && occ.has(x, y, OCC_CHAR) && !mine.contains(&(x, y));
             let blocked = |x: i32, y: i32| !self.loaded.map.in_bounds(x, y) || self.tile_blocks_npc(x, y) || ((x, y) != goal && (x, y) != here && (prop(x, y) || people(x, y)));
-            let planned = match find_path_ex(here, goal, |t| t == goal, blocked, MAX_NODES) {
+            // (Not across a thin wall: `Occupancy::step_cut`.)
+            let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
+            let planned = match find_path_cut(here, goal, |t| t == goal, blocked, cut, MAX_NODES) {
                 Search::Found(p) => Some(p),
                 // Hemmed in by people: plan as if they weren't there (they move on). Out of
                 // budget: the goal is far or walled in, another search would run out too.
                 Search::NoRoute if w.avoid => {
                     let blocked = |x: i32, y: i32| !self.loaded.map.in_bounds(x, y) || self.tile_blocks_npc(x, y) || ((x, y) != goal && prop(x, y));
-                    find_path(here, goal, |t| t == goal, blocked, MAX_NODES)
+                    find_path_cut_opt(here, goal, |t| t == goal, blocked, cut, MAX_NODES)
                 }
                 Search::NoRoute | Search::OutOfBudget => None,
             };
@@ -210,7 +237,7 @@ impl Game {
         // A closed door on the next tile opens for it.
         self.npc_open_door(i, w.path[0]);
         let e = &self.loaded.entities[i];
-        let target = self.tile_spot(w.path[0]);
+        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), e.body.hitbox);
         let speed = if speed > 0.0 { speed } else { e.body.speed.max(30.0) };
         let to = target - pos;
         let step = to.clamp_length_max(speed * dt);

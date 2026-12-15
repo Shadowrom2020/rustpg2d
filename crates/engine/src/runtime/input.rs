@@ -32,6 +32,18 @@ struct Injected {
 
 thread_local! {
     static INJECTED: RefCell<Injected> = RefCell::new(Injected::default());
+    /// Presses, clicks and the wheel are not seen (the extra steps of a fast-forwarded frame:
+    /// a key pressed once acts once).
+    static HUSHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Hides this frame's presses, clicks and wheel from what asks next (`true`), or shows them again.
+pub fn hush_presses(on: bool) {
+    HUSHED.with(|h| h.set(on));
+}
+
+fn hushed() -> bool {
+    HUSHED.with(|h| h.get())
 }
 
 /// Sets the keys held and pressed (this frame) in addition to the real keyboard.
@@ -58,7 +70,7 @@ fn injected(b: MouseButton, f: fn(&MouseInject) -> &Vec<MouseButton>) -> Option<
 }
 
 pub fn mouse_pressed(b: MouseButton) -> bool {
-    injected(b, |m| &m.pressed).unwrap_or_else(|| is_mouse_button_pressed(b))
+    !hushed() && injected(b, |m| &m.pressed).unwrap_or_else(|| is_mouse_button_pressed(b))
 }
 
 pub fn mouse_down(b: MouseButton) -> bool {
@@ -66,11 +78,14 @@ pub fn mouse_down(b: MouseButton) -> bool {
 }
 
 pub fn mouse_released(b: MouseButton) -> bool {
-    injected(b, |m| &m.released).unwrap_or_else(|| is_mouse_button_released(b))
+    !hushed() && injected(b, |m| &m.released).unwrap_or_else(|| is_mouse_button_released(b))
 }
 
 /// Vertical mouse wheel movement this frame (positive = up).
 pub fn wheel() -> f32 {
+    if hushed() {
+        return 0.0;
+    }
     INJECTED.with(|i| i.borrow().mouse.as_ref().map(|m| m.wheel)).unwrap_or_else(|| gfx::input::mouse_wheel().1)
 }
 
@@ -89,7 +104,7 @@ pub fn down(k: KeyCode) -> bool {
 }
 
 pub fn pressed(k: KeyCode) -> bool {
-    is_key_pressed(k) || INJECTED.with(|i| i.borrow().pressed.contains(&k))
+    !hushed() && (is_key_pressed(k) || INJECTED.with(|i| i.borrow().pressed.contains(&k)))
 }
 
 pub fn any_pressed(keys: &[KeyCode]) -> bool {
@@ -526,7 +541,8 @@ impl Act {
             Act::QuickSave => &[K::F5],
             Act::QuickLoad => &[K::F9],
             Act::Debug => &[K::F3],
-            Act::Command => &[K::G],
+            // B (the band), not G: G is *Drop item* in the inventory, and O the *Quest glance* plugin's key (0.40).
+            Act::Command => &[K::B],
         }
     }
 }
@@ -908,6 +924,10 @@ mod tests {
         assert!(Act::from_id("minimap").is_none() && Act::ALL.iter().all(|a| !a.default_keys().contains(&KeyCode::N)));
         assert_eq!(Act::Attack.default_keys(), &[KeyCode::X]);
         assert_eq!(Act::Character.default_keys(), &[KeyCode::C, KeyCode::I]);
+        // The companions' orders are B (0.40): G is *Drop item*, O the *Quest glance* plugin's key, and the Controls
+        // page showed G twice. No other action has B.
+        assert_eq!((Act::Command.default_keys(), Act::Drop.default_keys()), (&[KeyCode::B][..], &[KeyCode::G][..]));
+        assert!(Act::ALL.iter().filter(|a| **a != Act::Command).all(|a| !a.default_keys().contains(&KeyCode::B) && !a.default_keys().contains(&KeyCode::O)));
         assert!(Act::QUICK.iter().enumerate().all(|(k, a)| a.default_keys().len() == 1 && key_from_name(&(k + 1).to_string()) == Some(a.default_keys()[0])));
         // Every action but *Previous tab* (Tab goes round; players may give it a key) has a key.
         for a in Act::ALL.into_iter().filter(|a| *a != Act::PrevTab) {

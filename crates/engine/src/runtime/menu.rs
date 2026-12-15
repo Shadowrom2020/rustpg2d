@@ -6,7 +6,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::{skin, ui::panel, Arrival, Fade, Game, FADE_TIME};
-use crate::settings::{Settings, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
+use crate::settings::{Settings, TextureDetail, ViewSize, INTERFACE_SIZES, TEXT_SIZES, TEXT_SPEEDS};
 use super::text::{draw_text, measure_text};
 
 const W: f32 = 520.0;
@@ -57,6 +57,10 @@ enum Opt {
     Shadows,
     /// Smooth edges (the world in three dimensions).
     Smoothing,
+    /// What stands at the water mirrored in it.
+    Reflections,
+    /// How much of the textures' detail goes to the graphics card (`render::detail`).
+    TextureDetail,
     ShowFps,
     Master,
     Music,
@@ -86,7 +90,7 @@ enum Opt {
 
 /// The tabs of the Options page: name and rows (every tab ends with Reset and Back).
 const TABS: [(&str, &[Opt]); 4] = [
-    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
+    ("Graphics", &[Opt::Fullscreen, Opt::ViewSize, Opt::InterfaceSize, Opt::Shadows, Opt::Smoothing, Opt::Reflections, Opt::TextureDetail, Opt::ScreenEffects, Opt::ShowFps, Opt::Reset, Opt::Back]),
     ("Sound", &[Opt::Master, Opt::Music, Opt::Effects, Opt::Ambience, Opt::Reset, Opt::Back]),
     ("Gameplay", &[Opt::TextSpeed, Opt::DamageNumbers, Opt::QuestMarkers, Opt::Reactions, Opt::Language, Opt::Controls, Opt::Reset, Opt::Back]),
     ("Accessibility", &[Opt::TextSize, Opt::Captions, Opt::HighContrast, Opt::HoldRepeat, Opt::Reset, Opt::Back]),
@@ -115,6 +119,8 @@ impl Opt {
             Opt::InterfaceSize => s.interface_size = d.interface_size,
             Opt::Shadows => s.shadows = d.shadows,
             Opt::Smoothing => s.smoothing = d.smoothing,
+            Opt::Reflections => s.reflections = d.reflections,
+            Opt::TextureDetail => s.texture_detail = d.texture_detail,
             Opt::ShowFps => s.show_fps = d.show_fps,
             Opt::Master => s.master_volume = d.master_volume,
             Opt::Music => s.music_volume = d.music_volume,
@@ -345,8 +351,6 @@ impl Game {
                             None => continue,
                         },
                         E::Credits => (Row::CreditsMenu, "Credits".into(), String::new()),
-                        // (A web page isn't closed by the game: the tab is.)
-                        E::Exit if cfg!(target_arch = "wasm32") => continue,
                         E::Exit => (Row::Exit, "Exit".into(), String::new()),
                         E::Resume => (Row::Resume, "Resume".into(), String::new()),
                         E::Photo => (Row::Photo, "Photo mode".into(), "Move the camera freely and take pictures".into()),
@@ -785,6 +789,8 @@ impl Game {
             Opt::InterfaceSize => "Interface size",
             Opt::Shadows => "Shadows",
             Opt::Smoothing => "Smoothing",
+            Opt::Reflections => "Water reflections",
+            Opt::TextureDetail => "Texture detail",
             Opt::ShowFps => "Show FPS",
             Opt::Master => "Master volume",
             Opt::Music => "Music volume",
@@ -822,6 +828,10 @@ impl Game {
             // (What is drawn: the player's choice, else the device's.)
             Opt::Shadows => on(crate::render::scene3d::options().shadows),
             Opt::Smoothing => on(crate::render::scene3d::options().smoothing != gfx::scene::Smoothing::None),
+            Opt::Reflections => on(crate::render::scene3d::options().reflections),
+            // ("Full" names a beard too: its own key.)
+            Opt::TextureDetail if s.texture_detail == TextureDetail::Full => crate::lang::tr_ui_in("Full (detail)", "Full"),
+            Opt::TextureDetail => s.texture_detail.name().to_string(),
             Opt::ScreenEffects => on(s.screen_effects),
             Opt::DamageNumbers => on(s.damage_numbers),
             Opt::QuestMarkers => on(s.quest_markers),
@@ -861,6 +871,7 @@ impl Game {
             Opt::ShowFps => s.show_fps = !s.show_fps,
             Opt::Shadows => s.shadows = Some(!crate::render::scene3d::options().shadows),
             Opt::Smoothing => s.smoothing = Some(crate::render::scene3d::options().smoothing == gfx::scene::Smoothing::None),
+            Opt::Reflections => s.reflections = Some(!crate::render::scene3d::options().reflections),
             Opt::ScreenEffects => s.screen_effects = !s.screen_effects,
             Opt::DamageNumbers => s.damage_numbers = !s.damage_numbers,
             Opt::QuestMarkers => s.quest_markers = !s.quest_markers,
@@ -871,6 +882,12 @@ impl Game {
                 s.view_size = all[j as usize];
             }
             Opt::InterfaceSize => s.interface_size = step(&INTERFACE_SIZES, s.interface_size),
+            Opt::TextureDetail => {
+                let all = TextureDetail::ALL;
+                let i = all.iter().position(|v| *v == s.texture_detail).unwrap_or(0) as i32;
+                let j = if wrap { (i + dir).rem_euclid(all.len() as i32) } else { (i + dir).clamp(0, all.len() as i32 - 1) };
+                s.texture_detail = all[j as usize];
+            }
             Opt::Master => s.master_volume = step(&VOLUMES, s.master_volume),
             Opt::Music => s.music_volume = step(&VOLUMES, s.music_volume),
             Opt::Effects => s.effects_volume = step(&VOLUMES, s.effects_volume),
@@ -992,7 +1009,7 @@ impl Game {
             }
         }
         let s = self.settings.clone();
-        crate::render::scene3d::set_choices(s.shadows, s.smoothing);
+        crate::render::scene3d::set_choices(s.shadows, s.smoothing, s.reflections);
         self.audio.set_volumes(s.effects(), s.music());
         self.audio.set_ambience_volume(s.ambience());
         if self.fullscreen != Some(s.fullscreen) {
@@ -1009,6 +1026,42 @@ impl Game {
     pub(super) fn view_scale(&self) -> f32 {
         let dpi = dpi_scale().max(0.1);
         crate::render::iso::normal_scale(screen_width() * dpi, screen_height() * dpi) / dpi * self.settings.view_size.factor()
+    }
+
+    /// The scale the textures' detail is chosen for (`render::detail`): physical screen pixels per
+    /// world pixel of the ground where the view shows the world largest now (photo mode's zoom, a
+    /// cut-scene camera's; never less than the view's own: a camera zoomed out keeps the detail).
+    pub(super) fn detail_scale(&self) -> f32 {
+        let dpi = dpi_scale().max(0.1);
+        match self.photo_view() {
+            Some((_, s)) => s.max(self.view_scale()) * dpi,
+            None => self.view_scale() * self.camera_zoom_most().max(1.0) * dpi,
+        }
+    }
+
+    /// The plan of the textures' detail as the window, the view and the option ask for now, each
+    /// frame: a finer one at once, a coarser one once asked for a couple of seconds
+    /// (`render::detail::follow`; a map change takes it at once, [`Game::settle_detail`]).
+    pub(super) fn follow_detail(&mut self) {
+        let wanted = crate::render::detail::wanted(&self.settings, self.detail_scale());
+        crate::render::detail::follow(wanted, get_time());
+    }
+
+    /// Takes the plan the view asks for now, coarser too (a map change: what the map ahead shows
+    /// is made anew anyway).
+    pub(super) fn settle_detail(&mut self) {
+        crate::render::detail::settle(crate::render::detail::wanted(&self.settings, self.detail_scale()));
+    }
+
+    /// `texture_detail=` for `status`: the option, the plan textures are made with now (its scale)
+    /// and the top levels left out of the ground's 4-texel pictures and of a model of 18 texels per
+    /// world pixel, the models with a texture on the card by the levels left out of it now
+    /// (none / one / two / three), their textures made for another detail (`other=`), and
+    /// `:making` while textures are made again for the plan: `auto:s1.54:ground=1:model18=3:models=40/22/9/3:other=0`, `full:…`.
+    pub(super) fn texture_detail_status(&self) -> String {
+        let p = crate::render::detail::plan();
+        let making = if self.assets.models.remaking() { ":making" } else { "" };
+        format!("{}:ground={}:model18={}:models={}{making}", p.said(), p.ground(4.0), p.standing(18.0), self.assets.models.detail_said())
     }
 
     /// The interface's scale (Options › Graphics › Interface size): the player's choice, else by
@@ -1701,7 +1754,7 @@ mod tests {
                 seen.push(*o);
             }
         }
-        assert_eq!(seen.len(), 21, "every option has a tab");
+        assert_eq!(seen.len(), 23, "every option has a tab");
         // Resetting a tab touches its own options only.
         let mut s = Settings { music_volume: 0.2, text_size: 2, ..Settings::default() };
         for o in TABS[1].1 {

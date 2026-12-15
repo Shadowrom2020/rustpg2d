@@ -24,10 +24,12 @@ pub enum BuildMode {
     Roof,
     /// Click a wall or a house: a door, a window or a gap.
     Doors,
+    /// Click a room's floor on an interior: a level above or below, joined by a stair there.
+    Level,
 }
 
 impl BuildMode {
-    pub const ALL: [BuildMode; 5] = [BuildMode::Walls, BuildMode::Room, BuildMode::House, BuildMode::Roof, BuildMode::Doors];
+    pub const ALL: [BuildMode; 6] = [BuildMode::Walls, BuildMode::Room, BuildMode::House, BuildMode::Roof, BuildMode::Doors, BuildMode::Level];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -36,16 +38,18 @@ impl BuildMode {
             BuildMode::House => "House",
             BuildMode::Roof => "Roof",
             BuildMode::Doors => "Doors",
+            BuildMode::Level => "Level",
         }
     }
 
     fn help(self) -> &'static str {
         match self {
-            BuildMode::Walls => "Drag: the wall follows the pointer along the tile edges, round corners too (Shift: a straight line). Thin walls and fences stand on the edges, thick walls fill the tiles. Right-click a piece to take it away.",
-            BuildMode::Room => "Drag the room's floor. Its back walls (north and west) are built, or all four with a doorway in the south wall; with a roof, it gets one over it. Round: the floor in the ellipse inside the rectangle, a ring of the wall around it with a doorway to the south (no roof).",
+            BuildMode::Walls => "Drag: the wall follows the pointer along the tile edges, round corners too (Shift: a straight line). Thin walls and fences stand on the edges, thick walls fill the tiles. With a door chosen, its middle piece becomes that door: a wall between two rooms with its door. Right-click a piece to take it away.",
+            BuildMode::Room => "Drag the room's floor. Its back walls (north and west) are built, or all four with a doorway (or the chosen door) in the south wall and the chosen windows on the north and west walls where they face outside; with a roof, it gets one over it. Round: the floor in the ellipse inside the rectangle, a ring of the wall around it with a doorway to the south (no roof).",
             BuildMode::House => "Drag the house's footprint: a new building in the chosen look, its door in the middle of the front, windows along the walls. Dragged against another house it becomes a wing of that one: an L-shaped house under one roof. Round: a tower in the ellipse inside the rectangle, under a cone or a dome.",
             BuildMode::Roof => "A roof alone over walls you built, in the look of the chosen building, as high as the walls under it. Drag a rectangle, or mark its tiles (paint them, or click inside a room of walls) and Build roof: any shape, joined into one roof. In play it fades out in front of the hero like anything else.",
             BuildMode::Doors => "Click a house's wall: a door or window there (round ones by where round the wall the click is; a round room's door is a doorway, its windows on the inside). Click a wall piece: a door in its place (it opens in play), a window on its face, or a gap. Right-click a house's door or window, a door in a wall or a window on one to take it away.",
+            BuildMode::Level => "Click a room's floor on an interior: a new map above (Up) or below (Down) as big, with one room on the outline of this map's rooms, joined by a stair on the tile clicked (going up it rises to the north) and a portal on each side. Build its rooms there.",
         }
     }
 
@@ -97,6 +101,15 @@ pub struct BuildTool {
     pub put: Put,
     pub door: String,
     pub window: String,
+    /// Room, all four sides: the door in the south wall ("" = a doorway, [`build::NO_DOOR`] = the
+    /// wall closed) and the window on the outer walls ("" = none).
+    pub room_door: String,
+    pub room_window: String,
+    /// Walls: the door put into the middle piece of a wall just built ("" = none).
+    pub wall_door: String,
+    /// Level: up (else down), the new map's name ("" = `<map>_upper` / `_cellar`).
+    pub level_up: bool,
+    pub level_name: String,
     /// *Build roof* was pressed: the map tab builds the marked tiles' roof.
     pub make: bool,
     /// House: the house of the map saved as a structure ("" = the one built last), its name,
@@ -109,7 +122,7 @@ pub struct BuildTool {
 
 impl Default for BuildTool {
     fn default() -> BuildTool {
-        BuildTool { mode: BuildMode::Walls, wall: String::new(), floor: String::new(), all_sides: false, room_roof: false, round: false, round_roof: RoofKind::Cone, style: String::new(), storeys: 1, roof: RoofKind::Gable, roof_draw: RoofDraw::Rectangle, cells: BTreeSet::new(), put: Put::Door, door: String::new(), window: String::new(), make: false, house: String::new(), house_name: String::new(), house_ground: true, save: false }
+        BuildTool { mode: BuildMode::Walls, wall: String::new(), floor: String::new(), all_sides: false, room_roof: false, round: false, round_roof: RoofKind::Cone, style: String::new(), storeys: 1, roof: RoofKind::Gable, roof_draw: RoofDraw::Rectangle, cells: BTreeSet::new(), put: Put::Door, door: String::new(), window: String::new(), room_door: String::new(), room_window: String::new(), wall_door: String::new(), level_up: true, level_name: String::new(), make: false, house: String::new(), house_name: String::new(), house_ground: true, save: false }
     }
 }
 
@@ -156,6 +169,39 @@ fn library_looks(ui: &mut egui::Ui, p: &mut Parts, chosen: &mut String) {
     });
 }
 
+/// A door to choose for a wall or a room: none (a doorway, or no door at all in a wall), the
+/// project's doors, and for a room's south wall *closed* ([`build::NO_DOOR`]).
+fn door_choice(ui: &mut egui::Ui, p: &Parts, label: &str, chosen: &mut String, room: bool) {
+    let name = |id: &str| p.ws.project.db.prop(id).map_or(id.to_string(), |d| if d.name.is_empty() { d.id.clone() } else { d.name.clone() });
+    let none = if room { "A doorway" } else { "None" };
+    let shown = match chosen.as_str() {
+        "" => none.to_string(),
+        build::NO_DOOR => "Closed (no way through)".to_string(),
+        id => name(id),
+    };
+    egui::ComboBox::from_label(label).selected_text(shown).show_ui(ui, |ui| {
+        ui.selectable_value(chosen, String::new(), none);
+        if room {
+            ui.selectable_value(chosen, build::NO_DOOR.to_string(), "Closed (no way through)");
+        }
+        for d in p.ws.project.db.props.iter().filter(|d| d.door) {
+            ui.selectable_value(chosen, d.id.clone(), name(&d.id)).on_hover_text(d.id.as_str());
+        }
+    });
+}
+
+/// A window to hang on a room's outer walls: none, or the project's windows that hang on walls.
+fn window_choice(ui: &mut egui::Ui, p: &Parts, label: &str, chosen: &mut String) {
+    let name = |id: &str| p.ws.project.db.prop(id).map_or(id.to_string(), |d| if d.name.is_empty() { d.id.clone() } else { d.name.clone() });
+    let shown = if chosen.is_empty() { "None".to_string() } else { name(chosen) };
+    egui::ComboBox::from_label(label).selected_text(shown).show_ui(ui, |ui| {
+        ui.selectable_value(chosen, String::new(), "None");
+        for d in p.ws.project.db.props.iter().filter(|d| build::hangs_on_wall(d)) {
+            ui.selectable_value(chosen, d.id.clone(), name(&d.id)).on_hover_text(d.id.as_str());
+        }
+    });
+}
+
 impl BuildTool {
     /// What isn't picked yet (or is gone) becomes the first there is, so the tool builds at once.
     pub fn defaults(&mut self, db: &Database) {
@@ -177,21 +223,34 @@ impl BuildTool {
     pub fn status(&self) -> String {
         let mut s = format!("{}:{}", self.mode.label(), self.wall).to_lowercase();
         match self.mode {
+            BuildMode::Walls if !self.wall_door.is_empty() => s += &format!(":door={}", self.wall_door),
             BuildMode::Walls => {}
             BuildMode::Room if self.round => s += &format!(":{}:round", if self.floor.is_empty() { "-" } else { &self.floor }),
-            BuildMode::Room => s += &format!(":{}:{}{}", if self.floor.is_empty() { "-" } else { &self.floor }, if self.all_sides { "all" } else { "back" }, if self.room_roof { ":roof" } else { "" }),
+            BuildMode::Room => {
+                s += &format!(":{}:{}{}", if self.floor.is_empty() { "-" } else { &self.floor }, if self.all_sides { "all" } else { "back" }, if self.room_roof { ":roof" } else { "" });
+                if self.all_sides {
+                    s += &format!(":door={}:window={}", if self.room_door.is_empty() { "-" } else { &self.room_door }, if self.room_window.is_empty() { "-" } else { &self.room_window });
+                }
+            }
             BuildMode::House => s += &format!(":{}:storeys{}{}:house={}", self.style, self.storeys, if self.round { format!(":round:{:?}", self.round_roof).to_lowercase() } else { String::new() }, if self.house.is_empty() { "-" } else { &self.house }),
             BuildMode::Roof => s += &format!(":{}:{:?}:{:?}:{}", self.style, self.roof, self.roof_draw, self.cells.len()).to_lowercase(),
             BuildMode::Doors => s += &format!(":{:?}:{}:{}", self.put, self.door, self.window).to_lowercase(),
+            BuildMode::Level => s += &format!(":{}:{}:window={}", if self.level_up { "up" } else { "down" }, if self.level_name.is_empty() { "-" } else { &self.level_name }, if self.room_window.is_empty() { "-" } else { &self.room_window }),
         }
         s
     }
 
-    /// The script's `mapbuild MODE …`: `walls [WALL]`, `room [WALL|-] [FLOOR|-] [all|back] [roof] [round]`,
+    /// The script's `mapbuild MODE …`: `walls [WALL] [door=DOOR]`, `room [WALL|-] [FLOOR|-] [all|back] [roof] [round] [door=DOOR|none] [window=WINDOW]`,
+    /// `level up|down [NAME|-] [window=WINDOW]`,
     /// `house [LOOK|-] [STOREYS] [round] [cone|dome|flat]`, `roof [LOOK|-] [gable|hip|shed|flat] [rectangle|paint|fill]`,
     /// `doors door|window|gap [PROP]`, `make` (the marked tiles' roof), `clear`, `save NAME…`
     /// (the house built last saved as a structure; `save house=PROP NAME…` another one of the map).
     pub fn script(&mut self, args: &[String]) -> Result<(), String> {
+        // (`door=ID`, `window=ID` anywhere: taken out first.)
+        let value = |name: &str| args.iter().find_map(|a| a.strip_prefix(&format!("{name}=")).map(|v| if v == "-" { String::new() } else { v.to_string() }));
+        let (door_word, window_word) = (value("door"), value("window"));
+        let args: Vec<String> = args.iter().filter(|a| !a.starts_with("door=") && !a.starts_with("window=")).cloned().collect();
+        let args = &args[..];
         let arg = |i: usize| args.get(i).map(String::as_str).filter(|a| *a != "-").unwrap_or("");
         let has = |w: &str| args.iter().any(|a| a.eq_ignore_ascii_case(w));
         match arg(0) {
@@ -211,12 +270,13 @@ impl BuildTool {
             }
             "clear" => self.cells.clear(),
             mode => {
-                self.mode = BuildMode::named(mode).ok_or_else(|| format!("'{mode}' is no way to build: walls, room, house, roof, doors, make, clear"))?;
+                self.mode = BuildMode::named(mode).ok_or_else(|| format!("'{mode}' is no way to build: walls, room, house, roof, doors, level, make, clear"))?;
                 match self.mode {
                     BuildMode::Walls => {
                         if !arg(1).is_empty() {
                             self.wall = arg(1).to_string();
                         }
+                        self.wall_door = door_word.unwrap_or_default();
                     }
                     BuildMode::Room => {
                         if !arg(1).is_empty() {
@@ -226,6 +286,17 @@ impl BuildTool {
                         self.all_sides = has("all");
                         self.room_roof = has("roof");
                         self.round = has("round");
+                        self.room_door = door_word.unwrap_or_default();
+                        self.room_window = window_word.unwrap_or_default();
+                    }
+                    BuildMode::Level => {
+                        self.level_up = match arg(1) {
+                            "up" => true,
+                            "down" => false,
+                            o => return Err(format!("level up|down [NAME]: not '{o}'")),
+                        };
+                        self.level_name = arg(2).to_string();
+                        self.room_window = window_word.unwrap_or_default();
                     }
                     BuildMode::House => {
                         if !arg(1).is_empty() {
@@ -353,13 +424,33 @@ impl BuildTool {
         };
         match self.mode {
             BuildMode::Walls => {
+                door_choice(ui, p, "Door in the middle", &mut self.wall_door, false);
                 let walls = rows(p, &offered_wall);
                 list(ui, p, "Wall", &walls, &mut self.wall, true);
+            }
+            BuildMode::Level => {
+                ui.horizontal(|ui| {
+                    ui.label("Goes");
+                    ui.selectable_value(&mut self.level_up, true, "Up").on_hover_text("A floor above: Stairs up here (rising north of the tile clicked), Stairs down there");
+                    ui.selectable_value(&mut self.level_up, false, "Down").on_hover_text("A cellar below: Stairs down here, Stairs up there; no windows");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Named");
+                    ui.add(egui::TextEdit::singleline(&mut self.level_name).hint_text(if self.level_up { "this map's name and _upper" } else { "this map's name and _cellar" }).desired_width(170.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "The new level's map name"));
+                });
+                if self.level_up {
+                    window_choice(ui, p, "Windows on its outer walls", &mut self.room_window);
+                }
+                ui.weak("Click the floor of a room where the stair goes: the new map is made at once (its rooms are built there), the stair and the portals on both maps.");
             }
             BuildMode::Room => {
                 ui.checkbox(&mut self.round, "Round").on_hover_text("The floor painted in the ellipse inside the dragged rectangle, and with a wall a round room standing on it: a ring of the wall's look, as high as its block, with a doorway to the south (a round room has no roof)");
                 if !self.round {
                     ui.checkbox(&mut self.all_sides, "Walls on all four sides").on_hover_text("Off: only the back walls (north and west), open to the viewer");
+                    if self.all_sides {
+                        door_choice(ui, p, "Door in the south wall", &mut self.room_door, true);
+                        window_choice(ui, p, "Windows on the outer walls", &mut self.room_window);
+                    }
                     ui.checkbox(&mut self.room_roof, "With a roof").on_hover_text("A roof over the room, in the look and of the kind chosen in the Roof mode");
                 }
                 let materials = p.lists.iter().find(|(k, _)| *k == RefKind::Material).map(|(_, l)| l.as_slice()).unwrap_or(&[]);
@@ -572,6 +663,64 @@ mod ui_tests {
         t.script(&["house".into()]).unwrap();
         assert!(!t.round);
         assert!(t.script(&["roof".into(), "-".into(), "cone".into()]).unwrap_err().contains("round house"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 0.41's rooms: with walls on all four sides the Room mode offers the door in the south wall
+    /// and the windows on the outer walls, the Walls mode a door in the middle, the Level mode up
+    /// or down with the new map's name; the script's words set the same and the status says them.
+    #[test]
+    fn rooms_get_doors_and_windows_and_the_level_mode_goes_up_or_down() {
+        let dir = std::env::temp_dir().join(format!("rustpg-build-level-ui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.open_map("start");
+        let tool = BuildTool { mode: BuildMode::Room, ..Default::default() };
+        let mut h = Harness::builder().with_size(egui::vec2(320.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &[], thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, asks: Vec::new() };
+                s.tool.panel(ui, &mut parts);
+            },
+            State { ws, tool, thumbs: Thumbs::default(), link: None },
+        );
+        h.run();
+        assert!(h.query_all_by_label("Door in the south wall").next().is_none(), "only with all four walls");
+        h.get_by_label("Walls on all four sides").click();
+        h.run();
+        h.get_by_label("Door in the south wall");
+        h.get_by_label("Windows on the outer walls");
+        assert!(h.state().tool.status().ends_with(":all:door=-:window=-"), "{}", h.state().tool.status());
+        // The Walls mode's door; the Level mode's way and name.
+        h.state_mut().tool.mode = BuildMode::Walls;
+        h.run();
+        h.get_by_label("Door in the middle");
+        h.state_mut().tool.mode = BuildMode::Level;
+        h.run();
+        h.get_by_label("Down").click();
+        h.run();
+        assert!(!h.state().tool.level_up);
+        assert!(h.query_all_by_label("Windows on its outer walls").next().is_none(), "a cellar has none");
+        h.get_by_label("Up").click();
+        h.run();
+        h.get_by_label("Windows on its outer walls");
+        h.get_by_label("The new level's map name").click();
+        h.run();
+        h.get_by_label("The new level's map name").type_text("attic");
+        h.run();
+        let st = h.state().tool.status();
+        assert!(st.starts_with("level:") && st.ends_with(":up:attic:window=-"), "{st}");
+        // The script's words.
+        let mut t = BuildTool::default();
+        t.script(&["room".into(), "plaster_panel_thin".into(), "wood_floor".into(), "all".into(), "door=room_door".into(), "window=window_plain".into()]).unwrap();
+        assert_eq!((t.room_door.as_str(), t.room_window.as_str(), t.all_sides), ("room_door", "window_plain", true));
+        assert_eq!(t.status(), "room:plaster_panel_thin:wood_floor:all:door=room_door:window=window_plain");
+        t.script(&["walls".into(), "-".into(), "door=room_door".into()]).unwrap();
+        assert!(t.status().ends_with(":door=room_door"), "{}", t.status());
+        t.script(&["level".into(), "down".into(), "cellar".into()]).unwrap();
+        assert!(!t.level_up && t.level_name == "cellar" && t.mode == BuildMode::Level);
+        assert!(t.script(&["level".into(), "sideways".into()]).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

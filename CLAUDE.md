@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Instructions for Claude Code sessions on **R(ust)PG**, an isometric RPG engine with an editor
-(Rust; wgpu, winit and egui; Linux, Windows, macOS and the web). The shared rules for everyone — branching concept, checks
+(Rust; wgpu, winit and egui; Linux, Windows and macOS: desktop only since 0.41, the web game left on 2026-12-10). The shared rules for everyone — branching concept, checks
 before merging, commit messages — are in AGENTS.md and apply in full:
 
 @AGENTS.md
@@ -13,7 +13,7 @@ Reference read when it is needed (the rules below stay here):
 | `Documentation/dev/editor-script.md` | Every word of the editor's script (`RUSTPG_STUDIO_SCRIPT`) and what its `status` prints (test `every_script_word_is_in_the_reference`) |
 | `Documentation/dev/workspace-map.md` | The crates and their modules: what lives where (test `the_workspace_map_names_real_files`) |
 | `Documentation/dev/game-autoplay.md` | The game's autoplay commands and `status` fields as sessions use them (the manual's `17-testing.md` is complete: test `autoplay_docs_are_complete`) |
-| `Documentation/dev/hand-tests.md` | The checks only hands reach (Windows and macOS, sound by ear, the web game and tall windows on a real card, torn-off windows, the ten tasks): a line a check, ticked with its date |
+| `Documentation/dev/hand-tests.md` | The checks only hands reach (Windows and macOS, sound by ear, tall windows on a real card, torn-off windows, the ten tasks): a line a check, ticked with its date |
 | `Documentation/architecture.md` | How the pieces work together, decisions, known gaps |
 | `Documentation/manual/` | What creators and players see |
 
@@ -35,7 +35,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   with the tools only (two maps joined, library assets, a chest with states, an item, a character
   with a dialog and choice, a two-step quest, a script on an event, German), checks it, pictures
   both maps and plays it through with `play_test` (`WORK/glen.png`, `grove.png`, `play-end.png`);
-  PASS / FAIL lines like `mcp_smoke`. Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
+  PASS / FAIL lines like `mcp_smoke`; with `walk` after the port it then walks `mcp_smoke`'s tools on that game (the smoke run's way). Without a window it asks for a graphics device of its own (`gfx::init_headless`; a
   software renderer only with `RUSTPG_ALLOW_SOFTWARE=1`): with one `screenshot_map`,
   `model_sheet` and `model_check` work, without one they say so (`editor_state`: `Pictures:
   drawn|none`); the window's agent server is the script word `agents start PORT`. Every command
@@ -115,7 +115,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`;
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
   `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user
@@ -136,14 +136,20 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
 - Pick sensible defaults instead of asking (Rust changes excepted, see *Content first*), and
   mention them in the summary. Ask only when a
   decision really is the user's (e.g. which of two incompatible behaviours they want).
-- **Branches:** follow AGENTS.md (GitHub Flow: `master` is the only long-lived branch). Before any
+- **Branches:** follow AGENTS.md (`master` is the only long-lived branch and holds what was
+  playtested; a version's features are collected on `develop`). Before any
   change: `git branch --show-current` and `git status`. Work on `feature/<name>` or
-  `bugfix/<name>` created from an up-to-date `master`; never commit to `master` directly — it is
-  protected on GitHub, so pushes to it are refused and everything goes through pull requests. The
+  `bugfix/<name>` created from an up-to-date `develop` (none yet: create it from `master` and push
+  it); never commit to `master` or `develop` directly — `master` is
+  protected on GitHub, so pushes to it are refused and it takes pull requests only. The
   user also commits and opens pull requests themselves, so fetch first and expect branches to
   have moved.
-- **Commit, push, open / merge pull requests only when asked.** "Merge" = push the branch,
-  `gh pr create --base master`, wait for CI (`gh pr checks --watch`), `gh pr merge --merge`, then
+- **Commit, push, open / merge pull requests only when asked.** "Merge" (a feature or fix) = run
+  the checks of *Verification* locally (CI does not run for it), `git checkout develop && git merge
+  --no-ff <branch> && git push`, delete the branch. `develop` itself goes into `master` only when
+  the user has playtested it and says so: `gh pr create --base master --head develop`, wait for CI
+  (a background loop over `gh pr view --json statusCheckRollup`: `gh pr checks --watch` returns at
+  once while no check is registered), `gh pr merge --merge`, then
   `git checkout master && git pull`. A release = `release/X.Y.Z` from `master` (SemVer: MINOR for
   features, PATCH for fixes) with the version bump + dated CHANGELOG section, PR into `master`,
   merge; the Release workflow tags and publishes the AppImage / Flatpak / Windows / macOS
@@ -193,8 +199,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
   the editor hands its device to `gfx`), egui / eframe 0.38 (the editor), egui_dock 0.23, egui_kittest 0.38, winit 0.30, kira 0.12 (without its default
   features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views
   come from `glam::camera`, a test in `gfx/src/camera.rs` pins their matrices),
-  image 0.25 (PNG, JPEG), wasm-bindgen (xtask's `wasm-bindgen-cli-support` must be the same
-  version: a test), lewton 0.10, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
+  image 0.25 (PNG, JPEG), lewton 0.10, postcard + lz4_flex, ron, rhai, zip 9, png 0.18 (`imageio.rs`); the editor's file dialogs are
   `rfd` 0.18 (`xdg-portal`), as the 0.35 editor's.
 - **Compatibility** is not kept until 1.0.0 (the user's decision of 2026-12-01; ROADMAP.md, *Compatibility until
   1.0.0*): build a feature the simplest way; old looks and settings are replaced, older project, map and save files
@@ -406,8 +411,7 @@ itself is still built as content on top of it. The checklist below is for that c
 cargo build --workspace            # ALWAYS after engine changes: the editor's play-test and
                                    # scripted game runs use target/debug/rustpg-game
 cargo clippy --workspace --all-targets --all-features -- -D warnings
-cargo clippy --locked --target wasm32-unknown-unknown -p rustpg-game -- -D warnings  # the web game (CI's required job runs it)
-cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows (so does CI's required job)
+cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows (CI's required job runs it)
 cargo test --workspace
 cargo build --release --workspace  # keep release binaries current too (export, user runs)
 ```
@@ -424,8 +428,8 @@ there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratc
 `<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (after `cargo build -p rustpg-game -p rustpg-editor`
-  and `cargo build -p rustpg-editor --example mcp_smoke --example mcp_build`: `--example` builds
+- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
+  and `cargo build -p rustpg-editor --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a
   window, a game built from an empty project through it and played (`mcp_build`), and the window
@@ -455,10 +459,9 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   control has a name (`labelled_by`, or `widget_info` as `Named` in `pluginspage.rs` does), and
   `pick::answer_next` answers a file dialog. Add a test there for new UI behaviour.
 - **The release's own packages** are run by CI on their platforms (release pull requests and
-  manual runs: *Packages* on Linux, *Windows package*, *macOS package*, *Web game*; AGENTS.md)
+  manual runs: *Packages* on Linux, *Windows package*, *macOS package*; AGENTS.md)
   with `scripts/ci/package-smoke.sh` (the game's title and a map with its picture, the editor's
-  agent server drawing a map off screen and its window opening one; `CHECKS=web` exports the web
-  game and plays it in a headless Chrome). By hand only what CI doesn't run: games exported for
+  agent server drawing a map off screen and its window opening one). By hand only what CI doesn't run: games exported for
   Windows and macOS (below), the editor's own exports on those platforms, a real graphics card.
   The script runs locally on any package or build: `GAME=… EDITOR=… EXAMPLE=… WORK=<scratch>
   scripts/ci/package-smoke.sh`.
@@ -468,17 +471,6 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   --user --runtime=org.freedesktop.Sdk//25.08 …`; remove the `~/.var/app/<id>` folder a test run
   creates; older distros: the AppImage in `debian:bookworm-slim` via docker with the X11 socket,
   `--ipc=host`, `LIBGL_ALWAYS_SOFTWARE=1`, `--appimage-extract-and-run`.
-- **Web game:** `rustup target add wasm32-unknown-unknown`, `cargo build --release --target
-  wasm32-unknown-unknown -p rustpg-game`, then `cargo xtask-web` (wasm-bindgen's step: writes
-  `target/web/rustpg-game.wasm` + `.js`), export with the Publishing page (`publish web on; publish go`; without an editor: `cargo run
-  -p rustpg-engine --example export_web -- PROJECT OUT`), serve the folder with
-  `python3 -m http.server PORT --bind 127.0.0.1` (background) and open it headless with a
-  scratch profile: `brave --headless=new --user-data-dir=<scratch> --use-angle=swiftshader
-  --enable-unsafe-swiftshader --enable-logging=stderr --v=0 "http://127.0.0.1:PORT/index.html?autoplay=<url-encoded script>"`
-  (or Firefox: `firefox --headless --no-remote --profile <scratch>` with `user.js`
-  `devtools.console.stdout.content=true`). `status` lines and `shot NAME` (`[shot] NAME
-  data:image/png;base64,…`) come out in the browser console; decode the base64 into a PNG.
-  A second run with the same profile tests what was saved (`localStorage`).
 - **Windows builds:** cross-compile in a throwaway container (`rust:1-bookworm` +
   `gcc-mingw-w64-x86-64` + `rustup target add x86_64-pc-windows-gnu`; scratch `CARGO_HOME` /
   `CARGO_TARGET_DIR`, `--user $(id -u)`), never on the host. Run the exes with Wine and a scratch
@@ -499,7 +491,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   never opens a file dialog (`pickanswer PATH` answers the next *Browse…*), but one opened by hand
   is modal on macOS. The test Mac's display is 1080p (no Retina).
 - **Windows editor:** like the game (cross-build `-p rustpg-editor -p rustpg-game`, Wine);
-  put `rustpg-game-linux`, `rustpg-game-macos` and the wasm next to the exes for exports.
+  put `rustpg-game-linux` and `rustpg-game-macos` next to the exes for exports.
   Wine ignores `USERPROFILE` (the example copy lands in the scratch prefix's user folder).
 - 3D models without a project: `cargo run -p rustpg-engine --example model_sheet -- OUT.png
   MODEL.glb [--clips F.glb] [--shared F.glb] [--stand UNITS] [--part PIECE.glb]… [--template T.glb [--turn DEG]] [--height PX] [--anims walk,idle] [--clip ANIM=CLIP]`
@@ -555,8 +547,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   the editor's `play_test` warns and the Play tab's *Own window* refuses when `rustpg-game --engine-build`
   differs (`export::runner_check`), and *Export game* refuses a
   runner whose `ENGINE_BUILD_TAG` (in the binary's bytes, `release::runner_build`) differs. Rebuild
-  the workspace, and the web runner (`cargo build --release --target wasm32-unknown-unknown -p
-  rustpg-game`) before web exports.
+  the workspace before exports.
 - `example_project/saves/` may contain the user's saves — never delete, overwrite or
   commit it (it is git-ignored).
 - Libraries take nothing by themselves: a new one is filled once by installing the starter pack

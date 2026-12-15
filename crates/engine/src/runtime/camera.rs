@@ -57,6 +57,12 @@ impl Game {
         }
     }
 
+    /// The largest zoom the camera shows on its way now (where it starts or where it ends; 1 without
+    /// a camera of a cut-scene): the texture detail it needs (`render::detail`) is asked for once.
+    pub(super) fn camera_zoom_most(&self) -> f32 {
+        self.cam.as_ref().map_or(1.0, |c| c.zoom.max(c.from_zoom))
+    }
+
     /// *Camera*: false when its character isn't on the map (the camera stays).
     pub(super) fn start_camera(&mut self, aim: &CameraAim, owner: Option<u32>, seconds: f32, easing: Easing, zoom: f32) -> bool {
         let aim = match aim {

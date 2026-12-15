@@ -60,6 +60,7 @@ impl Game {
         out.put("journal", self.journal_status());
         out.debug("npcs", self.npc_items_status());
         out.debug("fx", self.fx_status());
+        out.put("shots", self.shots_status());
         out.put("worldmap", format_args!("{{{}}}", self.world_map_status()));
         out.put("minimap", self.minimap_status());
         out.put("travel", self.travel_status());
@@ -79,9 +80,14 @@ impl Game {
         out.put("time", self.clock_text());
         out.debug("light", self.loaded.map.lighting.mode);
         out.put("lights", self.lights().len());
+        out.put("room", self.room_status());
+        out.put("indoor", self.indoor_status());
+        out.put("lit_windows", self.lit_windows_status());
         out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness)));
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());
+        out.put("water", render::scene3d::water_said());
+        out.put("water_field", self.ground_draw.water_said(&self.loaded.map.name));
         out.debug("patrol", self.patrol_status());
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());
@@ -112,12 +118,14 @@ impl Game {
         out.debug("homes", self.homes_status());
         out.debug("furniture", self.furniture_status());
         out.debug("activities", self.activities_status());
+        out.debug("work", self.work_status());
         out.put("day", self.world.day);
         out.put("parallax", {
             let (a, m) = (&self.assets, &self.loaded.map.parallax);
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
         });
         out.put("ground", self.ground_status());
+        out.put("deck", self.deck_status());
         out.put("lang", self.lang_status());
         out.put("units", self.units_status());
         out.debug("fonts", text::status().0);
@@ -129,6 +137,7 @@ impl Game {
         out.put("script_window", self.script_ui_status().1);
         out.debug("pictures", self.pictures_status());
         out.put("screen", self.screen_status());
+        out.put("loading_sign", self.loading_sign_status());
         out.debug("timers", self.timers_status());
         out.put("input", self.input_status());
         out.debug("texts", &self.world.texts);
@@ -137,6 +146,7 @@ impl Game {
         out.put("camera", self.camera_status());
         out.put("view", self.view_status());
         out.put("interface", self.interface_status());
+        out.put("texture_detail", self.texture_detail_status());
         out.part(self.cover_status());
         out.put("scroll", self.scroll_status());
         out.put("aim", self.heal_pick_status());

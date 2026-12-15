@@ -20,9 +20,10 @@ impl Game {
     }
 
     /// Size of a character: its race's (trolls are bigger; races list their models) times its own
-    /// (the definition's *Size*).
+    /// (the definition's *Size*). (Not loading its model: entering a map builds every character
+    /// with its definition's look, which a placed one may not show.)
     pub(super) fn look_size(&self, a: &Appearance) -> f32 {
-        self.project.db.body_size(&self.look(a).model) * a.scale()
+        self.project.db.body_size(self.assets.models.look_model(a)) * a.scale()
     }
 
     /// The rendered pose of a character (None: not rendered yet, or no model at all).
@@ -48,7 +49,7 @@ impl Game {
     /// along (`ProjectConfig::eight_facings`), else none.
     pub(super) fn walk_turn(&self, body: &super::Body, anim: Anim) -> i8 {
         // (The walks of what is held, `walk_carry` and `walk_spear`, turn as the plain walk does.)
-        if !self.project.config.eight_facings || !body.moving || !matches!(anim, Anim::Walking(_) | Anim::Extra("walk_carry" | "walk_spear", _)) {
+        if !self.project.config.eight_facings || !body.moving || !matches!(anim, Anim::Walking(_) | Anim::Extra("walk_carry" | "walk_spear" | "run", _)) {
             return 0;
         }
         crate::render::model::diagonal_turn(body.facing, body.heading)
@@ -133,6 +134,10 @@ impl Game {
         if let Some(a) = self.route_anim(super::routes::Walker::Player) {
             return a;
         }
+        // A gathering stroke (felling, mining) plays over the swing it came with.
+        if let Some(s) = &self.stroke {
+            return s.anim();
+        }
         let c = &self.combat;
         if c.strike > 0.0 {
             let p = 1.0 - c.strike / c.strike_len.max(0.05);
@@ -151,6 +156,10 @@ impl Game {
             // Sneaking: the model's sneak clip, else the (slowed) walk.
             if self.sneaking() && self.player_appearance().is_some_and(|a| self.has_anim(&a, "sneak")) {
                 return Anim::Extra("sneak", 0);
+            }
+            // Running (the fast pace): the model's run clip, else the walk.
+            if self.hero_fast_pace() && self.player_appearance().is_some_and(|a| self.has_anim(&a, "run")) {
+                return Anim::Extra("run", 0);
             }
             Anim::Walking((self.player.anim * 100.0) as u32)
         } else {
@@ -212,7 +221,7 @@ impl Game {
 
     /// `parts=` for `status`: the pieces the player's figure and those of the characters within 8
     /// tiles show, as `who:style+style` (hair, outfit, headwear…; a piece without a style by its
-    /// id). Figures without pieces are left out.
+    /// id), on furniture as they sit or lie. Figures without pieces are left out.
     pub(super) fn parts_status(&self) -> Vec<String> {
         let db = &self.project.db;
         let line = |who: &str, a: &Appearance, gear: &Gear| -> Option<String> {
@@ -221,12 +230,16 @@ impl Game {
             let names: Vec<String> = parts.iter().map(|id| db.model(id).and_then(|m| m.part.as_ref()).map(|p| p.style.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| id.clone())).collect();
             (!names.is_empty()).then(|| format!("{who}:{}", names.join("+")))
         };
-        let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &self.player_gear())).into_iter().collect();
+        let seated = |gear: Gear, pose: Option<crate::defs::Pose>| match pose {
+            Some(p) => gear.on_furniture(db, p),
+            None => gear,
+        };
+        let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &seated(self.player_gear(), self.seat.as_ref().map(|s| s.pose)))).into_iter().collect();
         let ts = self.ts();
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                out.extend(line(who, &e.appearance, &self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref())));
+                out.extend(line(who, &e.appearance, &seated(self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref()), e.npc_seat.as_ref().map(|s| s.pose))));
             }
         }
         out
@@ -274,9 +287,12 @@ impl Game {
     /// Draws a character's front idle frame scaled into `dest` (the creator, windows), with what
     /// it holds.
     pub(super) fn draw_character_in(&self, a: &Appearance, gear: &Gear, dest: Rect) {
+        // (A close view: its textures at full detail, `render::detail`.)
+        self.assets.models.set_close(true);
         if let Some(cell) = self.model_cell(a, gear, (Facing::Down, Anim::Idle(0))) {
             self.assets.models.draw_in(&cell, dest, WHITE);
         }
+        self.assets.models.set_close(false);
     }
 
     /// What the player holds (fishing: the rod instead of the weapon; carrying a prop).

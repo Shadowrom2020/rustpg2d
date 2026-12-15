@@ -1,6 +1,6 @@
-# R(ust)PG2D roadmap
+# R(ust)PG roadmap
 
-Planned features of R(ust)PG2D, grouped into themed releases, with the design decisions and the
+Planned features of R(ust)PG, grouped into themed releases, with the design decisions and the
 code hook points already worked out so that a session can start an item without re-exploring the
 codebase. What is shipped is in [CHANGELOG.md](CHANGELOG.md); the rules for branches, versions
 and releases are in [AGENTS.md](AGENTS.md); coding and verification rules in [CLAUDE.md](CLAUDE.md).
@@ -128,27 +128,30 @@ The order weighs how many creators each step unlocks against its size:
    user's request of 2026-11-26) and what testing it by hand turned up (*Finishing touches*),
    then the project made easier, faster and less fragile (*Solid ground*, the user's request of
    2026-11-30), a new look (painted and realistic instead of pixel art, the user's decision of
-   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions
-   with the isometric look kept (a 3D scene with a depth buffer instead of pictures sorted by
-   hand, and shadows that follow the sun, with the known weak spots mended: 0.39.0, the user's requests of 2026-12-04 and 2026-12-05; not released on its own), then finer
-   shapes (round buildings, better heads and more builds for the figures, controllers leaving, the new name R(ust)PG, a bed's long rest and the weak spots that remained: 0.40.0, released with 0.39.0's work), then a way in for new creators,
+   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, built and waiting for their release with 0.42.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
 6. **1.0.0:** the formats freeze.
 
-Behind us: everything up to *A world to explore*, the last six released as pre-releases
+Behind us: everything up to *A world more beautiful*, all but the last released as pre-releases
 (`v0.35.0-alpha.1`, *A New View*: the isometric view and visual scripts; `v0.36.0-alpha.1`, *The
 Studio*: the new editor and platform layer; `v0.36.1-alpha.1`, *Finishing touches*: what testing
 the Studio by hand turned up; `v0.36.2-alpha.1`, *Solid ground*: loading, scaling, memory, the
 weak spots, dark rooms and lit windows; `v0.37.0-alpha.1`, *A new look*: the smooth renderer, the
 world's painted art, finer voxel figures, the painted interface, maps and the journal on
 parchment; `v0.38.0-alpha.1`, *A world to explore*: lootable corpses, world maps with travel,
-encounters and vehicles, plugin keys, round ground). Their record is [CHANGELOG.md](CHANGELOG.md); how the result works and why, with
+encounters and vehicles, plugin keys, round ground), and built since, on `develop` and not yet released:
+0.39.0, 0.40.0 and 0.41.0 (*In three dimensions*, *Finer shapes*, *A world more beautiful*: the world drawn in three
+dimensions, round buildings, figures made from base meshes with three builds, water with depth and reflections, people
+who work and sit believably, interiors with four walls and their own light, the harbour as the port town Brindle Cove,
+controllers gone, the web game gone and the new name R(ust)PG). **Their release waits until 0.42.0 is done** (the
+user, 2026-12-14: "postpone the release until after 0.42.0 We'll fix the CI there"): the next release is the one of
+0.39.0 to 0.42.0 together, and `develop` goes into `master` then. Their record is
+[CHANGELOG.md](CHANGELOG.md); how the result works and why, with
 what is still open (*Known gaps*), is [Documentation/architecture.md](Documentation/architecture.md);
 the notes written while they were built are in git history (`ROADMAP.md` before its clean-ups of
-2026-11-30, 2026-12-05 and 2026-12-06).
-Done and waiting for its release with 0.40.0: *In three dimensions* (0.39.0). Next: *Finer shapes* (0.40.0).
+2026-11-30, 2026-12-05, 2026-12-06 and 2026-12-14). Next: *Engine optimization* (0.42.0), then *More depth to the world* (0.43.0).
 
 Each version has a theme, and items may move between versions.
 
@@ -157,423 +160,707 @@ and each item's *Engine* line names the addition. When an item starts, confirm i
 the user in a short plan before changing Rust code (CLAUDE.md, *Content first*). Build whatever
 can be content as content: the library and example parts of each item.
 
-## 0.39.0 — In three dimensions (done, released with 0.40.0)
+## 0.42.0 — Engine optimization
 
-The world is drawn as a 3D scene and still looks as it did: the same isometric view, the same
-painted look (the user's request of 2026-12-04: "remove the 2d drawing stuff and move to full 3D
-without losing the 2d isometric look"). All of it is on `master` (pull request #419 from the
-long-lived branch `feature/three-dimensions`, and *The weak spots*' #408 to #418).
+The engine made faster and tidier, now that it is a desktop engine only (the user's request of
+2026-12-10: "as we now removed the web version we should plan refactorings and performance
+improvements through threading … introduce a new Roadmap item before that: Engine optimization.
+There we'll consolidate ideas for improvements to the game engine"; *Learning* and *Shipping*
+moved back by one for it). Until 0.41.0 every graphics and threading idea needed a second,
+reduced path for the browser; that reason is gone (the web game left in 0.41.0, the device limits
+were lifted with it: CHANGELOG, *Unreleased*, and `Documentation/architecture.md` §8, *Known gaps*).
 
-**No release of its own** (the user, 2026-12-06: "We won't release 0.39.0. We'll wait until 0.40.0 is
-finished."): it is released with 0.40.0; the CHANGELOG's *Unreleased* carries both until then.
+**It carries the release of 0.39.0 to 0.41.0 with it** (the user, 2026-12-14: "postpone the release until after 0.42.0
+We'll fix the CI there"). On 2026-12-14 the pull request `develop` into `master` (#429) passed its required checks only at
+the second try and in 1 h 47 min (see *CI itself* below); it was not merged. `develop` keeps collecting, 0.42.0 is built on
+top of 0.41.0's work there, and one release follows when 0.42.0 is done and playtested.
 
-- [x] A study: the village in 3D beside the village today — `feature/3d-study`
-- [x] The scene: a camera, a depth buffer, still things drawn live — `feature/3d-scene`
-- [x] Figures: skinning on the card — `feature/3d-figures`
-- [x] The ground as a mesh — `feature/3d-ground`
-- [x] The sun, shadows and lights — `feature/3d-light`
-- [x] The picture props become models — `feature/3d-props`
-- [x] The old drawing leaves — `feature/3d-cleanup`
-- [x] The weak spots — `feature/weak-spots` (what was still open on 2026-12-06 is 0.40.0's *The weak spots that remain*)
-
-What was built is in [CHANGELOG.md](CHANGELOG.md) (*Unreleased*, *In three dimensions*); how it
-works, what was measured and what it left open in
-[Documentation/architecture.md](Documentation/architecture.md) (§4 *Rendering and assets*: *The
-world in three dimensions*; §8 *Measured baselines* and *Known gaps*). The items' notes (designs,
-what was tried, the proposals for making the props' models, the pictures looked at) are in git
-history: `git show 5105ebea:ROADMAP.md`.
-
-What the user decided on the way and still holds: the web game and software adapters start
-without shadows and smoothing, the Options offer both; a view that turns is "Maybe later, not in
-0.39.0" (*Backlog*); every language but English shows metric units.
-
-## 0.40.0 — Finer shapes
-
-Round buildings, better heads and more builds for the kit's figures (the user's requests of
-2026-12-06 and 2026-12-04), the engine becomes mouse and keyboard only (the user's requests of
-2026-12-01) and gets its new name, R(ust)PG, a bed gives a long rest, and the weak spots 0.39.0 left are mended (the user's requests of
-2026-12-06). 0.39.0 (*In three dimensions*) has no release of its own: 0.40.0 is the release of both. *Finer figures and better shading*, planned here first, shipped with *A new look*
-(0.37.0).
+**This section is a place to gather ideas, not yet a plan.** An idea goes on the list with what
+was measured or seen and where; before the release starts the list is weighed with the user
+(worth against size and risk), and what is chosen becomes items in the roadmap's usual shape
+(*Goal, Design, Engine, Touch points, Verify*). Rules for everything here: measure first
+(`RUSTPG_PERF=1`, `scripts/perf/measure.sh`, the stress project of `scripts/perf/stress.py`) and
+again after, on a card and on a software renderer; no change of look or behaviour unless the idea
+says so; no format change without its own decision; each Rust change confirmed with the user in a
+short plan (CLAUDE.md, *Content first*).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-- [x] Round buildings: towers and round rooms — `feature/round-buildings`
+- [ ] Ideas gathered — to be weighed with the user before 0.42.0 starts
 
-  **Goal.** A creator builds a round tower, sees it from outside with a cone roof and walks
-  around inside its round room.
+  **The order of work** (the user, 2026-12-15: "let's first do all the performance optimizations. Then the SRD part.
+  after that we'll do the rest"): first every speed and memory idea below, a branch each, measured before and after
+  (`[perf] mem` / `held` / `held_more`, `scripts/perf/measure.sh`, the stress project and the Wilds; a card and, where it
+  counts, the software renderer), with no change of look unless the item says so; then *The rules move to the SRD 5.2*
+  (its ten parts); then the rest (water, the ship's deck, the art page's examples, the builds' loose ends).
+  The performance items, in this order (largest known gain and smallest risk first):
+  - [x] *0 Frames off screen capped, models read ahead let go, the memory lines, one editor less in the smoke run*
+    (`feature/memory-042`, 2026-12-15).
+  - [x] *1 Sounds* (`feature/lazy-sounds`, 2026-12-15): at the start only each file's headers are read; a short WAV is
+    decoded when it first plays (0.01 to 0.34 ms for the example's), every Ogg and any WAV above 256 KiB is streamed
+    from its bytes (opening one 0.5 to 1.7 ms; decoding one whole took 2 to 57 ms), a streamed sound no longer heard is
+    let go; a streamed loop gives the mixer the same frames as a decoded one (a test compares them). Decoded sounds
+    189 MB to under 1 MB, streamed 0.5 to 5 MB; RSS at `game_made` 180 to 230 MB lower, the `sounds` loading step 129 to
+    185 ms down to 4 to 13 ms; muted, nothing is decoded and no device is opened. Also mended: gapless loops were never
+    prepared inside an exported game's `data.pack`. *Not heard by anyone yet:* measured on ALSA's null device
+    (`Documentation/dev/hand-tests.md`, *Sound by ear*, has its line). *An idea it leaves:* the gapless loops prepared at
+    the start for the five ambiences (13 to 16 MB) could go, since the mixer loops any length.
+    *Seen in its checks:* four play tests at once fill this machine's 8 GB card to 7.2 GB (measured with `nvidia-smi`
+    during the run), and in three of four runs of the suite one or two tests stopped with "wgpu error: Out of Memory"
+    (each passes alone; nothing of the sounds: a game's card side is about 1.8 GB). Until item 2's shared textures bring
+    that down, the local checks run three at once (`RUSTPG_PLAY_TESTS=3`).
+  - [x] *2 Pictures held once.* **Sheets and ground materials done** (`feature/texture-copies`, 2026-12-15; the plan from
+    a study of every reader, `target/texture-copies-study/plan.md`): the game keeps of a sheet only what it reads again
+    (the whole picture of the 12 door and window sheets, a 1-bit mask where a prop shows it, else its size:
+    `render::keeps`), and a ground material's picture only while a map's atlas is built from it (read again on the atlas
+    thread, 24 to 37 ms there, nothing on the main thread); the editor and its Play tab keep theirs. Village at
+    `game_made`, debug: `sheets_cpu_mb` 311 to 11, `materials_mb` 169 to 0, RSS 1,532 to 1,048 MB. The card's side is
+    unchanged (927 MB of textures). *Measured and not built:* one texture on the card for models sharing a picture
+    unchanged would save 41 MB at the start, 59 MB after a second map (117 textures, 105 distinct). *Found:*
+    `Models::held`'s `gpu_mb` says 269 MB where the textures with mipmaps and glow are 359 MB.
+    **Models' pictures done** (`feature/model-texture-copies`, 2026-12-15): in the game a model without colour features
+    gives up its picture once its texture is on the card, and has one texture for every look and body (it made one per
+    look); one with features keeps it (42 MB in the village); the editor and its Play tab keep all. Against the same
+    build with dropping off (debug): the models' CPU side 484 to 370 MB at the start, 595 to 291 MB back in the village
+    after the forest and the harbour; RSS in the harbour 1,646 to 1,321 MB, the peak 1,781 to 1,510 MB. `held` gained
+    `pictures_mb`, and `gpu_mb` counts mipmaps and glow (359 MB where it said 269). The play test of spoiled projects
+    now waits by time for a map to be entered (its sixty frames were too few once, beside other tests).
+    *A new idea it found:* the buildings of every map are built when the game starts, with their pictures and mipmaps,
+    and never let go: about 220 MB in the example. Built when their map is entered, that goes.
+  - [x] *2b Buildings built with their map* (`feature/buildings-on-demand`, 2026-12-15): a building is a model needed
+    like any other (built on the loading threads when a map that shows it is about to be entered, let go with a left
+    map's models; a test compares it with the one built at once: vertices, picture and mipmaps the same; the editor
+    still builds all). Loading the rest beside the frame now stops past the budget by itself (the buildings had filled
+    it at once and hidden that a start in a small map would load every model: 1.1 GB). Debug, the village at the start:
+    models' CPU side 370 to 191 MB, the peak 1,421 to 1,198 MB. **The day's memory work together, release build, two
+    runs each** (this morning's build with the frame cap against this one; harbour, forest, village): RSS at `game_made`
+    1,664 to 1,687 MB down to 735 to 809 MB; in the village after two maps 2,211 to 2,238 down to 1,484 to 1,494 MB; the
+    peak 2,329 to 2,342 down to 1,551 to 1,593 MB. *The price:* entering the village takes 699 to 710 ms to be ready
+    where it took 561 to 654 ms (its buildings and ground pictures are made during the fade; the forest 224 to 231
+    against 193 to 242 ms). *An idea it leaves:* most of those 700 ms are the ground atlas; a map's atlas kept on disk
+    or built smaller (item 4) would shorten every map change.
+  - [x] *3 The editor's memory* (`feature/editor-memory`, 2026-12-15; planned in `target/editor-memory-study/plan.md`):
+    the editor loads a model when it is first shown (a map tab asks for what its map shows before drawing, cards ask
+    beside the window, a workshop loads its one; `RUSTPG_MODELS=all` is the old way for one release), the problems
+    check reads clip names from the files' headers instead of loading every model, *Check every 3D model*
+    (`check.models`, agents' `problems {models: true}`) loads each once and keeps nothing, and a closed project gives
+    back its pictures, the scene's caches and its memory. The example, debug, RSS: open 5,055 to 793 MB (in 0.7 s, was
+    2.4 s), with the village's map tab 5,215 to 1,414 MB, with the Play tab 5,708 to 1,803 MB, after closing 6,052 to
+    669 MB; the Problems list and the kept pictures are the same. *Open (Known gaps):* models are let go only when the
+    project closes, not with a tab; a switch holds the old and new sheets together for a moment (about 0.9 GB); some
+    clip warnings show only once a model is loaded; the dialog preview may show a stale picture after its look changes.
+  - [ ] *4 Texture detail follows the view* (`feature/texture-detail`): measured first (screen pixels a texel by kind),
+    then the level loaded chosen from the window and the view, with the player's option.
+    *Studied on 2026-12-15* (`target/texture-detail-study/plan.md`; from the view's maths and every model, sheet and
+    material of the example, nothing run, MB computed from sizes): on the map a figure's 1024 px picture has 8.7 texels
+    to a screen pixel at 720p, 5.8 at 1080p, 4.4 at 1440p (its top levels are never seen; only the dialog's bust needs
+    the top one, from 1440p on); kit pieces 6.9 / 4.6 / 3.4; props' models about 3 / 2 / 1.5; painted sheets and the
+    ground 3.8 and 2.7 / 2.5 and 1.8 / 1.9 and 1.3. **4K needs no more than 1440p** (the view stops growing there and
+    shows more world). Keeping at least one texel a screen pixel would take about 725 MB of the card's 927 MB at 720p,
+    530 MB at 1080p, 200 MB from 1440p on. Order: the numbers by kind, the ground atlas (it halves pictures already),
+    models without colour features, models with them (reduced after recolouring: the colours are matched exactly), the
+    painted sheets (the largest, touches draw code), buildings' density, then resize with hysteresis.
+    **Defaults taken until the user says otherwise:** *Texture detail* in the options is *Automatic* (never fewer than
+    one texel a screen pixel on the map, so nothing should be seen), with *Full*, *Half*, *Quarter*; the dialog's bust,
+    the creator, the character window and photo mode get full detail when they show; the editor always full; the kept
+    picture `house.png` is drawn with *Full*. *To be checked:* 24 sheets (about 46 MB on the card) seem to be named
+    only by buildings' shapes, which read them from their files: their textures may never be drawn.
+    *Built on 2026-12-15, all but the painted sheets:* the ground atlas and the models' textures follow the plan
+    (`render/detail.rs`), a finer plan reaches every texture (a picture let go is read again beside the frame), no
+    texture is made in the frame for a plan change, textures of plans left are dropped. The card's textures at
+    720p / 1080p / 1440p: village 969 / 974 / 980 MB before, 630 / 662 / 794 after; forest 1,221 / 1,239 / 1,266
+    before, 752 / 810 / 1,042 after; harbour 1,531 / 1,550 / 1,579 before, 983 / 1,049 / 1,253 after. *Automatic*
+    against *Full* in 21 pictures: at most 11 of 255 apart, no pixel over 16. **Still open:** the painted sheets
+    (about 200 MB more at 720p and 1080p; needs a logical size on textures and touches draw code), buildings' density,
+    the 24 sheets above, the ground atlas uploaded in one frame at a plan change (about 20 ms in a debug build), a
+    window made larger not measured (an off-screen game can't change its size): the user's hand test.
+  - [ ] *5 The first frame on a very large map, and the editor's water field* (`feature/big-map-threads`): the overlays
+    and the minimap's picture prepared beside the frame; painting ground mends the water field block by block; what
+    else a measured session shows on the main thread.
+    *Studied on 2026-12-15* (`target/big-map-study/plan.md`; from the code, nothing run or measured): a map change
+    is a chain of one step a frame (map read, the atlas thread, adopt, the water field, the models asked, pictures,
+    uploads), though neither the water nor the models wait for the atlas's picture: `arrival_ready` is a sum that could
+    be nearer the longest of them. The atlas build reads about 30 pictures again, copies 100 MB on one thread, and
+    `Image::mip_chain` first clones those 100 MB. The "overlays" are no map-wide build; their 66 to 76 ms are likely
+    pose pictures of decorations drawn above everything, made in the first frame (to be confirmed by one `[perf]`
+    line). The minimap's picture is a 4096 px target drawn in bands on the card (64 MB on the Wilds), its inputs made
+    on the main thread. A ground stroke makes the water field again because its key hashes every chunk; a mend needs
+    the flow of a whole water body, the hard part. Order: sub-spans to measure; the arrival's order; `mip_chain` without
+    the clone and in parallel; the first frame's pictures made in the black; the minimap's inputs on a thread; the
+    water's key by revision counters; the mirror's pipelines warmed (the 434 ms frames); the ground mend last.
+    **Agreed by the user on 2026-12-15:** the minimap is drawn round the hero first (a tree may show half drawn at a
+    band's edge for a few frames); a ground atlas may be kept on disk in a cache folder of the game's own (built only if
+    map changes are still slow after the cheaper steps).
+    *Built on 2026-12-15, all but the editor's part* (measured first: the plan's guesses were partly wrong). The
+    atlas's levels without the 100 MB copy and in row bands on threads (`ground_mips` 17-39 ms to 3-5 ms, release);
+    the water field begun beside the atlas; the arrival's figure textures made side by side; the creatures a map's
+    spawner and encounter zones place loaded in the fade (they were loaded in the first frame: the 34-44 ms of
+    overlays); the minimap's things and masks made on a thread in the fade and its bands drawn round the hero first.
+    `arrival_ready`, release, median of 3: village 849 to 308 ms, harbour 847 to 324, Wilds 303 to 200, forest after
+    the Wilds 109 to 71; the Wilds' first frame after a change 100-115 to 23-24 ms; its minimap shows after 1 frame
+    (was 11; whole after 11 as before); 12 MB more held on the Wilds. Pictures as before (the minimap's dumps 0
+    pixels apart). **Still open:** the editor's ground mend block by block (step 8), `water_key` by revision
+    counters (9), the mirror's pipelines warmed (10); the atlas on disk (11) is not needed at these numbers.
+  - [ ] *6 Lighter drawing* (`feature/lighter-drawing`): the grade pass on a software renderer, the wind's cost, lighter
+    meshes for heads and hair (the one item that may touch the look: pictures before and after shown first).
+  - [ ] *7 Refactorings* (`feature/after-the-browser`): what the browser left in the code's shape, the small ones
+    noted on the way; no change a player sees.
+    *Inventoried on 2026-12-15* (`target/refactor-study/inventory.md`; read only): 0.41.0 already took out nearly all
+    the browser needed (no target conditions, no web dependency, no CI step left). What remains: `load_sound_from_bytes`
+    is `async` only for the browser's decoder (`poll_now` goes with it); `sys.rs` has a forwarding module and two
+    functions nobody calls; comments that still blame WebGL 2 (`batch.rs`, `ground.rs`), `scene.rs` saying 1,024 bytes
+    where `GLOBALS` is 2,048; about 30 lines of web measurements in `architecture.md`. Small ones: 40 private `is_zero`
+    serde helpers in 25 files (one generic function), `widget_info_named` in four studio files, the Hide check in three
+    places (with the SRD rules part). **Lighter drawing, from the notes:** the grade pass is no longer the software
+    frame's cost (0.6 to 0.8 ms since the 2026-12-09 measurement: the idea is dropped); what costs there is the figures'
+    triangles in up to three passes, so lighter heads and hair need measuring on the software renderer first, and are
+    the one item that changes pictures. **For the user, none urgent:** the device's limits (`downlevel_defaults`
+    against the adapter's own), 32-bit indices for models above 65,535 vertices, the ground's material table as a
+    buffer; the frame loop as a future stays.
+  - [ ] *8 Vulkan on Windows, no DirectX* (`feature/vulkan-only`; the user, 2026-12-15: they have no Windows machine,
+    and Proton runs the Windows game's Vulkan path, so the backend tested is the one players get): Vulkan on Linux and
+    Windows, Metal on macOS (agreed: no MoltenVK). wgpu's DirectX 12 backend leaves the build (`crates/gfx`, the
+    editor's eframe too); a Windows machine without a Vulkan driver gets the message of no suitable device
+    (**Breaking:** in the CHANGELOG). CI: the *Windows package* smoke run is removed whole (it drew on WARP, which is
+    DirectX); smoke runs are Linux's. The hand tests' two *DirectX 12* lines become Vulkan lines, checked under Proton.
+    The *macOS package* smoke run stays (the user, 2026-12-15).
 
-  **Design (as built).**
-  - **Round is a property of a building** (`BuildingShape.round`): the footprint is the ellipse
-    inside the hitbox (a circle when square); the walls are a ring of segments drawn round, the
-    roof `Cone` or `Dome` (appended to `RoofKind`; a round building shows a box roof as a cone, a
-    box building shows Cone and Dome as a hip roof), openings by `Opening.angle` (degrees, 0 =
-    south, 90 = east) instead of side and place; a round building is never joined to another and
-    has no chimneys by default.
-  - **A round room is a round building with a wall thickness** (`BuildingShape.room_wall`, px; 0 =
-    a tower): no roof, a ring of sectors about a tile of arc each, doorways as gaps in the ring,
-    windows on the inside. Its cut-away goes by sectors: the ones in front of the hero (and their
-    neighbours) go down to a kerb as wall blocks do (`walls=N/C`). It is placed as scenery; no new
-    prop kind, no map format change. Doors in a room are doorway gaps (no door props on curves);
-    torches and candles on a curved wall are ordinary props placed beside it.
-  - **Collision follows the round wall** for scenery (planning and walking test the ellipse, or
-    the ring with its gaps); a round building placed as an object keeps its box. A tower fades when
-    the hero is behind it and its windows light at night as a house's do; the ink map draws it as
-    a tower (legend *Tower*) and leaves rooms off it.
-  - **The editor:** the Build tool's *Room* and *House* modes have *Round* (the ellipse in the
-    dragged rectangle; a tower's roof is Cone, Dome or Flat), the *Doors* mode places by the angle
-    clicked, the prop's workshop drags openings round the ring and draws the ellipse; commands
-    `map.house … round [cone|dome|flat]` and `map.room … round`.
-  - **Left out:** free rotation of props (a torch on a curved wall turns to the nearest quarter),
-    round stairs, string courses and bands along the curve, click routes through a slanted narrow
-    doorway (a doorway two tiles wide always works; a narrower one is walked with the keys),
-    collision of a round building placed as an object.
+  **Old formats leave before the SRD work** (the user, 2026-12-15: "as SRD 5.2 breaks compatibility anyway. Can't we
+  remove some old compatibility code prior to 0.41.0 to make things cleaner?"; decided the same day: everything before
+  0.41.0 is unsupported; 0.35's fixtures are removed; libraries filled by older editors take the new starter pack whole;
+  the six deprecated script functions go). Between the performance items and the SRD parts:
+  - [x] *An inventory* (2026-12-15, read only, from the code, nothing run; `target/compat-study/inventory.md`, not in
+    git: areas A to K with file and line, an order of removal, what was not looked at). Its main finding: **no file says
+    which version wrote it** (`project.ron` has no stamp, a save's version is never checked, the map format is 3 since
+    0.21), so the one plain refusal needs a stamp first. Roughly 900 lines of code and 600 of tests can go, the fixtures
+    (36 files, 2.5 MB) and `assets/starter_history.ron` (107,000 lines). The deprecated script names are four in five
+    rows (`set_skill`, `cure` twice, `has_effect`, `heal_npc`), not six; content uses none.
+  - **Decided with it** (the user, 2026-12-15): frame offsets on props are removed whole (`open_frame`, the *Set frame*
+    action, `OnUnlock::Open`, `EntityInstance.frame`: props have states; the example's and the starter's ten
+    `open_frame: 0` go); the pre-SRD character fields (`max_hp`, `damage`, `weapon`, `defense`, `touch_effect`,
+    `windup`) are removed, "every character has a stat block now" (with the SRD parts: every character of the example
+    and the library gets one first). Defaults told to the user and not objected to: the engine's version written into
+    `project.ron`, the save, map and pack format numbers raised by one and anything without them refused with one message
+    naming 0.41.0 (the map's stored data unchanged); an older library is offered the new starter pack whole (own assets
+    kept, edited starter assets replaced only after asking); the starter history reset to today's set; the no-op actions
+    `GiveSkillPoints` and `AddMana` removed; `tile_size` stays a fixed field; the `minimal.ron` save test stays.
+  - [ ] *The removal* (`feature/no-old-formats`): the 0.35 bridge (`made_before_035` becomes one plain refusal of
+    anything older than 0.41.0), the readers and defaults kept for 0.35 to 0.40 files, old shared files read as packs,
+    the starter history's asset by asset update for libraries older than this version, the deprecated script names
+    (their replacements named by `script_api::REMOVED`), `split_label` and the like; `crates/engine/tests/fixtures/` of
+    0.35 and 0.27 removed with their tests and the smoke run's old save (a save made by this version in its place). A
+    **Breaking:** line each. *Kept:* the take-over of the `rustpg2d` folders (`paths::own_folder`: the user's own
+    library and settings), the table of removed script functions.
+  - [ ] *New fixtures* after the SRD parts (`feature/fixtures-042`): a project, a map and a save of that state, so a
+    format that breaks by accident is still caught.
 
-  **Engine.** `building.rs` (round shape, mesh, openings, sectors, sight and hiding),
-  `grid::Ring` and the occupancy grid for the round footprint, the sectors' cut-away
-  (`iso::hides`), the Build tool and the prop workshop. Formats: new fields with defaults.
 
-  **Example.** *Done:* the wizard's tower at the village's southern edge (tile 39, 53) with two
-  round floors (`wizard_tower`, `wizard_tower_upper`), its owner Aurelian, and its props in the
-  starter library.
+  **Threads (work beside the frame).** Only the main thread makes textures; everything before
+  that can be prepared on a thread and handed over (`render/loading.rs`, the map ahead of
+  0.41.0's first-frame work, the water's field).
+  - *The first frame on a very large map.* On the Wilds (1,024 × 1,024 tiles) the first frame
+    takes 107 to 147 ms: the overlays 66 to 76 ms, the minimap's picture 29 to 40 ms (measured
+    2026-12-10 with the water field's work, dev and release). The minimap's picture made on a
+    thread with the map ahead, or the part round the hero first; what the overlays build for the
+    whole map found and prepared ahead or kept to what is in view.
+  - *Painting the ground in the editor* still makes a large map's whole water field again (on its
+    thread since 0.41.0): mended block by block as a decoration change is.
+  - *What still runs on the main thread and could run beside it:* to be listed by measuring a
+    session on the stress project and on the Wilds (a frame's time by system: `[perf]` lines), not
+    guessed here.
 
-  **Verify.** *Done:* pictures of the tower from outside by day and night and of both floors with
-  the hero in front of and behind the wall (`target/round-buildings/`), collision walked around the
-  tower by the play tests (`round_buildings.rs`), the kept pictures of box buildings unchanged.
+  **Memory and speed in general** (the user, 2026-12-13: "For 0.42.0 we should also look into engine optimizations like memory
+  management and performance optimizations in general").
+  - *How much memory the game holds:* in the village the debug build holds about 2.5 to 2.6 GB when ready and peaks at 2.7 to
+    2.9 GB while loading (measured 2026-12-13 with `RUSTPG_PERF=1`, the example). To be taken apart first: what is held by
+    kind (decoded textures on the CPU beside their copies on the card, models' vertices and clips, maps not in view, sounds,
+    the editor's shared caches `render::shared`), in the release build, in the game and in the editor with its Play tab.
+  - *What CI showed on 2026-12-14* (the first run since 2026-12-07 failed: the runner ran out of its 16 GB): on a software
+    renderer the game holds about 4.5 GB in the village (2.3 GB with a card, where the rest is the card's), and the editor
+    with the example open about 5 to 6 GB on either, because it loads all 1,635 models at once, each with its own clips and
+    mesh. A process that opens the example several times (the editor's tests) does not give the memory back in between.
+    Mended for 0.41.0 only as far as a release needed: a shared texture file is decoded once (`shared_texture`), CI runs
+    fewer games at once and the editor's tests a process each. Still to do: the same picture sent to the card once for the
+    models that share it and draw it unchanged; the editor loading a model when it is first shown; what a closed project
+    leaves behind in the process; the play tests' time on a software renderer (about half an hour, once three minutes);
+    loading the example there (2.8 s in a debug build, 0.3 s on 2026-12-01: `scripts/ci/smoke.sh` keeps the new number) and
+    its first seconds at one or two frames a second while models still arrive.
+  - *Measured on 2026-12-14* (`feature/measurements-042`; a card, off screen at 1280 x 720, `RUSTPG_PERF=1`, `RUSTPG_VSYNC=0`,
+    so frame times are the CPU's side; RSS sampled once a second from `/proc`; three or four runs where a range is given):
+    - *The game, release build, RSS:* village 2.3 to 2.4 GB at `game_made`, forest 2.1, harbour 2.1, the Wilds 2.5, the stress
+      project (200 x 200 tiles, 3,500 entities) 3.6 GB. **It does not stay there:** in the village it is 3.6 GB after 20 s,
+      4.4 after 30, 5.2 after 40 and 5.4 GB from a minute on (the forest 5.1 GB after 20 s), while the Wilds and the harbour
+      stay flat and so does the *debug* village (2.7 GB for 50 s).
+    - **That growth is not the game's data; it is frames piling up off screen** (found the same night, a read-only
+      study: per-mapping memory from `/proc/PID/smaps`, a mark each second of other programs on the card, a debug run that
+      grew like release). `RUSTPG_OFFSCREEN` has no surface, so nothing limits the frames in flight
+      (`gfx/src/window.rs` `run_headless`; `end_frame` only flushes; a window's surface allows two): when the card falls
+      behind, here because another game ran beside it, unfinished frames pile up, and what they took (the driver's 2 MB
+      chunks through `/dev/nvidiactl`, about as much heap again) is kept for good. Alone on the card the village holds 2.5 to
+      2.9 GB and stays there, in debug and release alike; with another game on the card 5.9 to 6.4 GB; growth stops the
+      second the other program ends. The Wilds stayed flat because they use half the card (no water mirror pass), the
+      village 85 to 98 %. Ruled out with numbers: models read beside the frame (the first `let_go` clears the waiting list
+      at the start), poses (3.4 MB for 627), textures (`gpu_mb` stays 269). Every scripted run and every play test is off
+      screen, so this is a likely part of "wgpu error: Out of Memory" in parallel test runs and perhaps of a game's 4.5 GB
+      on CI's software renderer (neither measured). Not known: whether a game in a window does it beside another program
+      on the card (one such run settles it), and what the driver's chunks are exactly.
+      **Mended on 2026-12-15** (`feature/memory-042`; the user: "do it", "fix it"): a frame off screen waits for the frame
+      before it (`gfx::end_frame`, `Context::off_screen`), and `let_go` takes what the workers had finished first. Two
+      games at once on the village (release): 1.86 and 1.89 GB each, flat for 70 s, where the build before reached 6.6 and
+      6.7 GB; about 480 fps each either way; one alone 1.9 GB. The first `let_go` drops 176 models (243 MB); `game_made`
+      holds 163 models, 431 MB, where it held 346 and 694 MB. Not measured: a software renderer, a game in a window.
+      *As it was proposed:* off screen, wait for the frame before last before a new one
+      begins (`device.poll` on that frame's submission), as a surface does. *And a small one:* models a worker had finished
+      before the first `let_go` are still installed after it (161 to 338 models, `cpu_mb` 421 to 672 between entering the
+      village and `game_made`): `let_go` drops them with the waiting list, about 250 MB at the start.
+    - *What `[perf] held` says of it (estimates):* sheets 623 MB (439 sheets) and ground materials 133 MB on every map of the
+      example, whichever map is entered; models' CPU side 560 to 735 MB at `game_made` (262 to 381 models), the card 63 to
+      338 MB. That is about 1.7 GB of the 2.35 GB at `game_made`; of the editor's 7.4 GB with its Play tab (1,666 models,
+      `cpu_mb` 2,799) 2 to 3 GB are in no number (how much of that is frames piled up as above was not looked at).
+    - **`[perf] held_more` and the lines at `loaded`** (2026-12-15, `feature/memory-042`; the user: "fix it"): beside every
+      `held` line a `held_more` line (the map and its runtime data, kept maps, the ground atlas, the water field, the map
+      screen, fonts, decoded sounds, every live texture counted), `sheets_mb` split into `sheets_cpu_mb` / `sheets_gpu_mb`,
+      and `mem`, `held`, `held_more` once more at `at=loaded` when the loading beside the frame has ended. What it showed
+      at once (village, debug): decoded sounds 189 MB, the ground atlas 128 MB on the card (234 MB while a second map's is
+      kept), glyph atlases 36 to 96 MB in memory, 927 MB of textures alive; the memory-side words add up to 65 % of RSS
+      (1,161 of 1,777 MB). Not sized: compiled scripts, font outlines, kira's own buffers, mesh buffers on the card, the
+      strings and lists inside entities. Ideas it points to: sounds decoded when first played or streamed; glyph atlases
+      that start smaller.
+    - *What no line reported until then:* sounds (53 files: a time, no size), a map's own grids, decor index and overlays, the
+      ground atlas and the water field, the occupancy grid and entities, `render::shared`, scripts, fonts, the minimap's and
+      map screen's pictures; CPU copy against card copy by kind; and no `held` or `mem` line once the loading beside the
+      frame has ended (the growth above shows only to an outside sampler). A line for these is the first engine change this
+      item needs (a proposal: Rust).
+    - *The editor, RSS:* the example open 5.1 to 5.3 GB (window or `--headless`, debug and release alike: it is data, not
+      code), 6.7 to 6.9 GB with the village's map tab, 7.4 to 7.5 GB with the Play tab running (peak 7.6 GB). Not measured:
+      after closing a project, after several opened one after another.
+    - *A frame by system, release, ms* (slowest three): village standing 1.1 to 1.7 a frame: `draw_standing` 0.75 to 0.96,
+      `scene3d` 0.58 to 0.76 (inside it), `water_mirror` 0.27 to 0.35; forest 2.0: `draw_standing` 0.69, `scene3d` 0.55,
+      `draw_hud` 0.36 (walking the same; a fight's own system 0.015); the Wilds 1.5 to 2.7: `draw_standing`, `draw_ground`
+      0.30 to 0.44, `scene3d`, with `occupancy` 0.15 to 0.24; the stress project 3.8 to 4.9: `draw_standing` 1.3 to 1.9,
+      `entities` 0.8 to 1.1 (of it `patrol` 0.55 to 0.84), `scene3d` 0.6 to 0.8, then `occupancy` 0.4 and `pose_live` 0.34 to
+      0.5. With a card the frame is far under a millisecond's worry: what is slow is the software renderer (4 to 8 fps on
+      two cores) and single frames: `water_mirror` 434 ms, 222 ms and 34 ms in the village's first 40 s on a fresh home
+      (pipelines being made, by the look of it; not checked).
+    - *Loading by step, release, village, ms:* sheets 340 to 352, enter_map 237 to 247, window 180, sounds 159 to 167,
+      buildings 153 to 158, models 76 to 80, materials 70 to 75, project 29 to 33; `game_made` at 1,243 to 1,255, the first
+      frame at 1,259. Harbour 2,090, the Wilds 1,819 (enter_map 676), forest 1,557, the stress project 2,322 (enter_map 920);
+      the debug village 1,745 (sheets 606). The editor's first map tab 1.7 s (debug 2.3 s) with its water 1.5 s.
+    - *Not measured:* walking in the village (its intro holds the hero), a map change, a fight on the stress project, a
+      sampling profile, the card's real memory, and all of it on a software renderer beyond what CI showed (above).
+  - *Ideas to weigh once that is known:* CPU copies of textures dropped after upload where nothing reads them again; models,
+    clips and sounds loaded when first needed and let go when a map is left (a budget with the least recently used going
+    first); pictures kept compressed on the card; allocations per frame found and removed (buffers reused: draw lists, paths,
+    the occupancy grid, strings of the HUD); the 8 GB card shared by two processes running out ("wgpu error: Out of Memory" in
+    parallel test runs) as a sign of what one game asks of the card.
+  - *Speed in general:* a profile of a play session on the example and on the stress project by system (`[perf]` lines, a
+    sampling profile), in the game and in the editor: update, path finding, schedules of people out of view, events and
+    scripts (Rhai calls per frame), the draw list's building and sorting, loading by step; the slowest three of each become
+    ideas here with their numbers.
 
-- [ ] Better heads: faces and the shape of the head — `feature/better-heads`
+  **Texture detail follows the view** (the user, 2026-12-14: "scale textures to match the resolution. The higher the screen
+  resolution is, the bigger the textures have to be to look good, but on small displays or in a smaller window we could
+  save memory on the card by scaling down the textures at load time").
+  - *Why it pays:* a texture's largest level is three quarters of its memory; one level smaller is a quarter. In the
+    village the game holds about 620 MB of sheets, 130 MB of materials and the models' textures, each again on the card.
+  - *To be measured first:* for each kind (figures' pieces, props, sheets, ground materials) how many screen pixels it
+    covers at the closest zoom of a window's size (the view's scale follows the window: `render::iso::normal_scale`) against
+    its texture's size. A kit figure's 1024-pixel texture on a figure 100 to 200 pixels tall is probably never seen whole,
+    at any resolution: an estimate, not measured.
+  - *The idea:* the level a texture is loaded at is chosen from the window and the view (and a player option, *Texture
+    detail*: Auto, Full, Half); a window made bigger loads the larger level afterwards on the loading thread (soft for a
+    moment, then sharp); the editor, its workshops, `model_sheet` and photo mode keep full size. JPEGs decoded at half or a
+    quarter directly, so loading gets shorter too, not only memory smaller.
+  - *Beside, not instead of,* pictures kept compressed on the card (*Memory and speed in general* above): the two multiply.
+    Engine changes, each confirmed in a short plan; the kept pictures are compared at the size they were taken at.
 
-  **Decided (the user, 2026-12-06).** "The heads of the humanoid characters are a bit awkward":
-  "the facial features are strange looking and the overall shape of the head is too round".
+  **Lighter drawing.**
+  - *Lighter meshes for heads and hair* (a proposal of 0.41.0's work on software renderers, not
+    decided: `Documentation/architecture.md` §8, *Known gaps*, *Software renderers pay for the scene*): on a software renderer the figures' triangles are most of a
+    frame; to be measured again once 0.41.0's mesh figures are in.
+  - *The grade pass on a software renderer:* four fifths of a software frame (measured
+    2026-12-09, `Documentation/architecture.md` *Known gaps*).
+  - *The wind's cost:* the trees' sway may cost about 5 % in the forest; not confirmed on a quiet
+    card (2026-12-10).
 
-  **Goal.** The kit's humanoids have heads that read as heads: a face whose eyes, nose, mouth and
-  brow sit and look right at the game's size, in the creator, in portraits and in the bestiary,
-  and a skull that is no ball: a jaw, a chin, cheekbones, a neck that carries it.
+  **Refactorings (no change a player sees).**
+  - *What the browser left in the code's shape:* comments and structures that still explain
+    themselves by WebGL 2 or by a single thread, where a simpler desktop form exists; each named
+    with what it would save, none done for its own sake (0.41.0 lifted the device limits and the
+    bones' texture, and kept the ground's atlas, the eight scene textures and the draw list's
+    indices for reasons that still hold).
+  - *Small ones noted on the way:* `gfx/src/scene.rs` says its globals are at most 1,024 bytes
+    while they are 2,048; a piece with sway chains whose `sway` definition is removed stands up
+    off the head in the sit clip instead of staying rigid.
+  - *The first frame on the Wilds is slower since the water field's detail is built later:* 15 to 25 ms more, because its
+    thread now competes with the first frame (0.41.0's water field: `Documentation/architecture.md` §4, *Water*).
+  - *Tests and tools:* the play test `bad_data::spoiled_projects_start_and_play_without_panicking` is timing-dependent under a full
+    parallel test run; the game's `status` field `held=` lists nothing for the hero with a weapon equipped;
+    `scripts/art/kit/apply.py --mesh` fails when the editor was started with a relative project path unless it is run from the
+    repository's root; the `model_sheet` tool draws no colour features or sway on pieces (the `figure_sheet` tool does).
 
-  **Design.**
-  - **A look study first:** today's heads of the human hero and heroine, an elf, a dwarf and
-    the kit's other humanoid races, close up and at the game's size (front, three quarters,
-    side), beside two or three reworked variants each; the user picks before the kit is rebuilt.
-    It says what makes today's faces strange (where the features sit, their size, the painted
-    texture against the shape) with pictures, not guesses.
-  - **The shape:** `scripts/art/kit` (`figure.py`'s head) builds the skull from a jaw and a
-    cranium, not one rounded block: narrower at the chin, cheekbones, a brow ridge, ears where
-    they belong; each race keeps what tells it apart (the dwarf's broad jaw, the elf's long
-    face).
-  - **The face:** eyes, nose, mouth and brows as shape where the size carries it and as paint
-    where it does not; the same face in the portrait, the creator and the game.
-  - **What sits on a head fits the new one:** hair, beards, helmets, hats and hoods are built
-    against the head (`gear.py`, the hair styles); every piece is on the contact sheets.
-  - **Together with *Body types*:** both rebuild the same figures. The two studies are shown
-    together and the kit is rebuilt once (at most four Blender workers: the machine's rule).
-  - **Not the Meshy figures:** the demo guard and other generated models keep their heads; the
-    study says whether any of them stands out beside the new kit heads.
+  **CI itself** (the reason the release waits; the user, 2026-12-14: "We'll fix the CI there").
+  - *What happened on 2026-12-14* (pull request #429, the first CI run since 2026-12-07): the first run was shut down by
+    its runner, out of memory in the editor's tests; mended the same day as far as a run needed (a shared texture file
+    decoded once, the play tests two at a time, the editor's tests a process each, the smoke run's waits and load limit:
+    `scripts/ci/editor-tests.sh`, `scripts/ci/smoke.sh`, CHANGELOG *Memory, and CI's tests*). The second run passed its
+    required checks, with *Build, lint, test* taking 1 h 47 min (8 to 14 min until 0.38.0), nearly all of it the play
+    tests on the software renderer.
+  - *Still failing:* the advisory *Runtime smoke*, one check of fifteen: the game the agent client builds from an empty
+    project (`mcp_build`) ended with exit code 101 after about 100 s in `play_test`, three times in a row, after three of
+    its five status lines (the talk, the quest and the chest passed; the way into the grove was not reached). 101 is a
+    panic's exit code: to be reproduced on a throttled software renderer and read from the game's own output, which
+    `play_test`'s first line doesn't show. It passes with a card.
+    **Found on 2026-12-14** (reproduced three times of three on lavapipe with two cores, `mcp_build` with a wrapper in the
+    game's place keeping its error output): `attempt to subtract with overflow` in `Models::let_go`
+    (`render/model.rs`, `held - freed`), reached from `Game::let_go_of_left_maps` when the hero enters the grove. It is a
+    fault of the same day's memory fix, not of CI's machine: `bytes_of` counts a shared texture by its share among the
+    models holding it, and while `let_go` drops models one after another the share of those still held grows, so the
+    freed sum passes what was held. A release build wraps instead and would say a nonsense number in its `[perf]` line.
+    The same game with the same script alone on that renderer passed once (why it stays under the let-go threshold
+    there was not looked into). **Mended** the same day (`bugfix/let-go-count`, the user's word): what stays held is
+    counted again after the models went, instead of subtracted; the test
+    `models_sharing_a_texture_are_let_go_with_a_right_count` fails on the old code with CI's panic.
+  - *To do here:* the job back to a quarter of an hour (the two items below: fewer and leaner tests in CI; and the engine's
+    memory and speed on a software renderer, *Memory and speed in general* above); the smoke run green again; a draft pull
+    request `develop` into `master` half way through 0.42.0, as AGENTS.md asks, so the next surprise is not at the end.
 
-  **Engine.** Content first (the kit's scripts, the starter library's and the example's models,
-  their pictures). No format change expected; the colour features that match exact texture
-  colours (skin, hair) must still find theirs (`model_info`).
+  **Tests and smoke runs made leaner** (the user, 2026-12-14: "streamline smoke tests (Check if all smoke tests are really
+  needed or if we can simplify and combine tests into smaller, faster units)").
+  - *What there is today:* `scripts/ci/smoke.sh` (15 checks: the game started eight times and the editor four, each start
+    loading the example), `scripts/ci/package-smoke.sh` on three platforms, the play tests (77 tests, each a game in a
+    process of its own: 32 minutes on a software renderer on 2026-12-14, about two minutes with a card), the editor's 206
+    tests (each in a process of its own on CI since 2026-12-14) and the kept pictures.
+  - *To be listed first, a check a line:* what it proves, what else proves the same (a play test, a unit test, another
+    smoke step), how long it takes on CI's software renderer and with a card, and when it last caught something. From
+    that: checks that say the same twice go; steps that only differ in where the hero stands share one start of the game
+    (a save loaded for each place, as the play tests do with `Game::load_game`); what needs no pictures runs without a
+    graphics device; what needs the whole example gets a small project of its own where the example isn't what is tested.
+  - [x] *The smoke run leaner*, done on 2026-12-14 (`feature/leaner-smoke`): 66 s before, 62 / 62 / 60 s after (a card, offscreen).
+    On lavapipe with two cores the changed script took 335 s with every game and agent check passing (the editor's window
+    was not run there: the container has no display); the old one was not timed there, so what the two starts save on CI is
+    not measured. The 15 checks, a line each (time with a card; "play" =
+    `crates/engine/tests/play/`, `play-tests.txt` = the eight CI runs):
+    1. *title screen* (3 s): menu=title; kept, only check of the title. 2. *the game quits cleanly* (same start): exit code 0, a
+    crash while closing; kept. 3. *a map with the player* (3 s): map, hp, fps; kept (`first_frame` is in the list, but this is the
+    binary's own command line, `--map --spawn`). 4. *the clock advances a day*: shares its start; kept. 5. *loading the example*
+    (was a start of its own, 2 s): now read from the start of 3 and 4 (`RUSTPG_PERF=1`); start removed, check and limit kept.
+    6. *a save game of 0.35 loads* (5 s) and 7. *quick save written*: now one start with 8 and 9 (fixture save put at the
+    village's east edge: its flags and items are the same ones checked); `save_round_trip` (in the list) also proves load
+    and save, the 0.35 fixture itself is proved by `compat` and this check. What is lost: the load of the save on the house map
+    (position only). 8. *a map change with its autosave* (17 s) and 9. *autosave file*: kept, with the loading start of 6.
+    10. *a turn-based fight* (3 s): kept as a start of its own (`roadside` in the list proves a fight on the example, not the
+    `--pos` start, `turn` commands and the dice; kept in doubt, a different map and seed than 8). 11. *agent server smoke client*
+    (13 s): kept; the only check of the tool list, art, structures, library and `play_test` through a window-less editor
+    (`mcp_build` sets the same up but does not walk the tools). 12. *a game built by the agent client* (11 s): kept; it is
+    what found the `let_go` panic on 2026-12-14. 13. to 15. *the editor opens a map*, *quits cleanly*, *the folder becomes a
+    project file* (9 s, one start): kept; the only run of the editor's window on CI's machine apart from the kept pictures.
+    No check is dropped; two game starts are (six to four; the editor is started three times, as before).
+    *Done on 2026-12-15* (`feature/memory-042`, the user: "do the mcp_build"): `mcp_build WORK PORT walk` walks
+    `mcp_smoke`'s tools on the game it built (`common::walk`), and the smoke run uses it: two editor starts instead of
+    three, and no editor without a window loads the whole example any more. *Still a proposal:*
+    `package-smoke.sh` runs the same game, editor and agent server checks per platform: its game title and map could be
+    one start as here (not looked at in this change).
+  - [x] *Most play tests leave CI*, done on 2026-12-14 (`feature/ci-play-subset`): eight of the 77, named in
+    `scripts/ci/play-tests.txt` and run by `scripts/ci/engine-tests.sh` (no harness change was needed: the names go to
+    the test binary with `--exact`, and the script counts what ran). Still open from the note below: whether a release
+    pull request runs them all once (`PLAY_TESTS=all`). The note as it was (the user, 2026-12-14: "I guess we could remove the most play tests from the CI and run only
+    a few of them inside the CI, the rest is executed locally anyway"): CI keeps a small set chosen for what only its
+    machine shows (the kept pictures on the software renderer, a start, a save loaded, a map change, a fight's round), named
+    in one list (a filter or `RUSTPG_PLAY_TESTS_ONLY`-like switch in `tests/play/common.rs`: a small test-harness change);
+    all 77 stay in the checks before merging, run locally with a card (AGENTS.md says so). To decide with the list in hand:
+    which ones stay, and whether a release pull request runs them all once.
+  - *The play tests themselves the same way:* which of the 77 need the whole example and which a map of a few tiles; games sharing one
+    process and one loaded project where a test doesn't change it; a time budget for the job (CI's *Build, lint, test* was
+    8 to 14 minutes and is about an hour with this version's figures on a software renderer).
+  - *Not to lose on the way:* what only CI's machine shows (Ubuntu 22.04, the software renderer against the kept pictures,
+    the pinned toolchain) and the packages run where their players are.
 
-  **Example.** Every kit figure of the example and the starter library with its new head; the
-  hero's portrait and the creator's previews.
+  **Size on disk.**
+  - *Compression of the asset library and of models' textures:* the playable figures' pieces doubled in size with painted
+    textures, and *Body types* adds about 190 MB to the library (accepted by the maintainer, 2026-12-12); to be measured against
+    what a compressed texture costs on the card.
+  - *An exported game stored compressed* (the user, 2026-12-13): the example exported for macOS is 539 MB (528 MB zipped: the zip
+    barely shrinks model files and pictures) after 0.41.0's shared textures and tightened clips took about 150 MB off the library
+    and the example. The exported files compressed on disk and read by the loader (lz4_flex is there), loading time measured
+    before and after; an engine change in the export and the loader, to be confirmed in a short plan.
+  - *One texture shared between a piece's files for different heads:* each head's file of a piece carries its own copy of the same
+    texture (the Meshy-made hair, beards and helmet are fitted to 18 heads); a shared file would be stored once.
 
-  **Verify.** Contact sheets of every race and sex, bare-headed and with each hair style, beard,
-  helmet and hat (nothing showing through, nothing floating); the creator walked through by
-  autoplay with its pictures; the dialog portraits and the bestiary's sketches; the shared clips
-  (a head that turns and nods without the neck breaking); the kept pictures blessed after being
-  looked at; the manual's pictures of figures taken again.
+  - *The kit rebuilds every stored file again:* with the scripts of 2026-12-13 some of the base dwarf woman's pieces (`hair_long`,
+    `hair_short`, `beard_long`, the helmet) come out 0.02 to 4.9 cm off the library's on a few vertices (probably a hair work cache
+    copied from an earlier job); the library's files were kept. Find the cause, so a full `build.py --mesh` gives the stored bytes;
+    `lowpoly.py` and `creatures.py` checked for reading the compacted files (16-bit normalized accessors) as `meshbody.Glb.acc` now does.
 
-- [ ] Body types: more builds for the kit's figures — `feature/body-types`
+  **Water: a set direction, still water, the sea** (the user, 2026-12-13: "Water flow direction. I want to be able to set the
+  water flow direction for rivers and I'd like to be able to set "no flow" for lakes and small bodies of water with slight
+  waves controlled by wind. And we need a more realistic ocean"). Not engine speed; a look study first, as 0.41.0's water had
+  (pictures and short films of each proposal on the example's brook, pond and coast, the user chooses), then engine additions
+  confirmed in a short plan.
+  - *Where it stands (0.41.0, `render/water.rs`, `WaterLook`):* a water material has a speed (`flow`) and no direction: the
+    field finds the course from the banks and guesses its way "toward its widest place" (a brook runs into its pond or the
+    sea), which is wrong for a river that crosses a map from edge to edge or leaves a lake. Water wider than a stream stays
+    still whatever `flow` says, and narrow water with `flow` above 0 always runs: a creator can't say "this pond is still"
+    except by a second material. Still water drifts with one wind fixed in the shader (`vec2(0.82, 0.57)`), the same on every
+    map and in every weather. The sea is the same still water with other colours: no swell, no waves coming in, no surf.
+  - *A river's direction, set by the creator:* to be proposed in the study, the simplest that reads well on the canvas first:
+    the way set per body of water (the editor's water tool: click a stream, choose *downstream this way* or *the other way*,
+    an arrow drawn along its course), or painted as a course (a line drawn along the river that the field follows, which also
+    lets a wide river run and a bend's outside run faster); stored in the map's `Meta`, not in the frozen ground part. Joined
+    streams keep one way through a confluence; a waterfall or a weir as a later idea.
+  - *Still water by choice:* a body of water marked *still* (a lake, a pond, a trough, a moat) whatever its material's `flow`
+    and however narrow it is; the same mark the other way lets wide water run where a creator wants it.
+  - *Slight waves driven by the wind:* still water's ripples follow the map's wind instead of the shader's fixed one: its
+    direction and strength from the weather (a calm day nearly a mirror, a storm choppy, rain rings as now), the same wind
+    that sways the trees (`PropDef::wind`) and drifts the rain, so they agree; a wind set on a map, by an action and from a
+    script, and indoors and in caves none.
+  - *A more realistic ocean:* the sea as a look of its own: a long swell that travels, wave lines that come in toward the
+    shore, break and run up the beach as surf and draw back leaving wet sand, foam that stays a while, deeper colour and
+    less of the bed far out, a horizon's haze where the sea meets a map's edge, rougher with the weather's wind; a ship or a
+    pier standing in it rocked or washed round as far as the study finds worth it. Measured on a card and on a software
+    renderer like every idea here (the water's shader is already the scene's dearest part where water fills the screen).
+  - *Touch points when it is planned:* `WaterLook` (the sea's fields, each with its doc comment and its `SECTIONS` line), the
+    field's direction (`render/water.rs` `build`, its tests of a stream's one way), the map's `Meta` and the editor's water
+    tool with its script words and `map.*` commands, the weather's wind, the manual's ground and weather chapters, the
+    example's brook, pond, harbour and the sea crossing (*The ship's deck* below would be built on the new sea).
 
-  **Decided (the user, 2026-12-04).** "The current body is a bit slim for paladins, fighters,
-  and other martial classes. We should introduce additional body types for the player to choose."
+  **Content and rules that wait for this release** (not engine speed; noted here so they are not lost).
+  - *The ship's deck* (`ship_deck`, the example's map of the sea crossing) is too simple (the user, 2026-12-13: "The ship deck
+    map is a bit too simple I think, we should enhance it in the next version"): a look study first (masts and rigging, rail,
+    hatches, cargo, a cabin door, the sea round it), then built as content.
+  - [x] *A room for Tilda to sleep in*, done on 2026-12-14 (`feature/tilda-bedroom`; content only: the back room, east of the counter, is her bedroom: bed `tilda_bed`, a barrel moved; her schedule's 22:00 stop is the bed; `plan_shop` the same). Asked by (the user, 2026-12-13: "Tilda's shop doesn't have a room for tilda to sleep in. We should
+    change that in 0.42.0"): the example's `shop` gets a bedroom (its back room divided, or a floor above), her bed there and
+    her schedule's night spent in it; the starter library's shop floor plan the same where it lacks one.
+  - *A class suggests a build* (moved here from 0.41.0's body types by the user, 2026-12-13): a fighter or a paladin starts the
+    creator on *Strong*; it needs a field on the class definition (a small engine addition, to be confirmed in a short plan).
+  - *The builds' loose ends* (what 0.41.0's body types left, closed by the user on 2026-12-14): the character workshop's presets
+    come in each build, and a character's form offers only the builds its model's race has (content and a small change of the form,
+    to be confirmed in a short plan).
+  - *The Generate art page's examples, and what was learned about making art* (the user, 2026-12-14: "The create Art dialog has an orc_shaman example text in the input box. I'd like a good comprehensive example in the input boxes that changes to a fitting example if the category is switched. We should also update the manual with what we've learned during 0.42.0"; corrected the same day: "sorry, I meant what we've learned during 0.41.0"). Today the page (`crates/studio/src/artpage.rs`) shows one hint whatever is chosen: the id `orc_shaman` and a description of an orc shaman, also for an item icon, a painted picture, a creature or a prop's model. Each category (`ArtKind`: icon, portrait, picture, 3D character, creature, an item's model, clips, a prop's model...) gets an id and a description of its own as the hint, written as a description that works for that kind: what to name (subject, material, colours, pose or view, what to leave out), at the length that gave good results, changing when the category is switched and never overwriting what the creator typed. A small change to the editor's window (Rust: confirmed in a short plan), with a UI test that the hint follows the category. The manual's `10-art-and-sound.md` gets a part on describing art well, from what the sessions learned making the figures, heads, hair, armour, props and buildings (which words helped and which misled, one subject a request, reference pictures, what Meshy refuses, sizes and costs, what to mend afterwards by hand or by script), gathered from `Documentation/architecture.md` and the kit's notes rather than from memory. The manual part holds what was learned during 0.41.0's art work (the figures from base meshes, heads, hair and beards, armour, hoods, props, buildings, water and interiors), written in 0.42.0.
 
-  **Goal.** In the character creator the player picks a build for the hero beside race and sex,
-  and a fighter or a paladin can look like one: broad shoulders, a deep chest, strong arms and
-  legs. Creators give their villagers, guards and smiths a build the same way.
+  **The rules move to the SRD 5.2** (the user, 2026-12-14: "another roadmap item for 0.42.0 migration to the SRD 5.2"). Not
+  engine speed; the rules follow the SRD 5.1 since 0.28 (classes, spells, monsters, equipment, combat: the library's
+  definitions and the engine's rules code). A study first, then a plan weighed with the user, because it changes what
+  players build and what saves hold.
+  - *First a comparison, from the document itself* (the SRD 5.2 as Wizards of the Coast publishes it under CC BY 4.0; read
+    it, do not write from memory): chapter by chapter what differs from what the engine and the starter library do today, as
+    a table of *same*, *changed* (how) and *new*. The areas to expect: the kinds of people (there called species) and what a
+    background gives, each class's features by level and its subclass, weapons and their mastery properties, feats, the
+    spells' texts and lists, conditions and exhaustion, resting, monsters' stat blocks, magic items, the wording of actions.
+  - [x] *The comparison is made* (2026-12-14 and 15, `feature/srd52-comparison`; two files, not in git:
+    `target/srd52-study/comparison-characters.md` and `comparison-rules.md`, with the SRD 5.2.1 and Wizards' *Converting to
+    SRD 5.2.1* as downloaded in `target/srd52-study/in/`; every area with its table, its content and engine lists and its
+    decisions). What it says, shortest:
+    - *The kinds of people and backgrounds:* ability score increases and languages leave the kind and come from the
+      background, which also gives an origin feat; nine species, no Half-Elf and no Half-Orc, Goliath and Orc playable;
+      four backgrounds (Acolyte, Criminal, Sage, Soldier) against the library's three (only the acolyte in both).
+    - *Classes:* all twelve take their subclass at level 3 (today cleric, sorcerer and warlock at 1, druid and wizard at
+      2); every caster prepares spells from a table by level (no "spells known"; paladin and ranger cast from level 1);
+      fighting styles become feats (Dueling and Protection are not in the document); epic boons at level 19.
+    - *Feats* are a kind of definition the game lacks (it has one, used instead of an ability increase). *Weapon mastery*
+      (eight properties, learned by barbarian, fighter, paladin, ranger and rogue) is the largest new rule of a fight.
+    - *Equipment:* weapons, armour and tools nearly as they are (four weapons change, the net becomes gear, musket and
+      pistol are new, a few prices); of the library's 243 magic items' names about 221 carry over, 5 are renamed, 1 is
+      gone, 16 are new.
+    - *Rules of play:* the arithmetic stays. Changed: the actions (Magic, Utilize, Influence, Study; Hide with DC 15),
+      exhaustion (minus 2 a level on every d20 test and minus 5 ft of speed, death at 6: the game has 5.1's table),
+      surprise (disadvantage on initiative: the game skips the first round), grapple and shove (a saving throw), a long
+      rest gives back all hit dice (the game half), heroic inspiration (new), one spell with a slot a turn.
+    - *Spells:* all 159 of the library exist in 5.2.1, two under new names (Shining Smite, Befuddlement); by a measure of
+      shared words 51 are unchanged, 43 changed in a field, 43 reworded, 20 rewritten (about 90 texts were read, the rest
+      only measured); 180 spells of the document are not in the library, 20 of them new to the SRD.
+    - *Monsters:* a new stat block layout; of the library's 329 blocks 305 have a counterpart with the same challenge
+      rating (armour class differs in 55, hit points in 130), 26 are renamed, 24 have none (among them Orc, Drow,
+      Duergar, Lizardfolk, the lycanthropes' and vampires' forms), 25 are new. Traits and actions were compared only for
+      the 18 the example uses.
+    - *Poisons, diseases, traps:* poisons mostly the same (one renamed, three changed); diseases become three magical
+      contagions; curses are a rule of their own.
+    - *Attribution:* one exact statement, and no other attribution to Wizards; where 5.1's stands today is listed in the
+      file. Whether both statements may stand together the documents do not say (the licence's own text was not read).
+    - *How far it can be trusted:* read from the document with pages or headings; checked here by sampling (the names
+      that left, the subclass level, exhaustion, the renamed spells). Not word by word: class features (by name and
+      level), most spell texts, most monsters' traits. The files mark their own unsure cells, and the engine functions
+      they name are pointers to confirm when a part is planned. The SRD 5.1's text was not at hand: "today" is what the
+      repository does.
+    - *The decisions it leaves the user* (each with its table in the files): 5.2 instead of 5.1 or both selectable; the
+      half-elf, the half-orc and the monsters without a counterpart that the example and the kit use (kept as the game's
+      own, or dropped); the library's own backgrounds (farmhand, wanderer); the subclass at level 3 and casters that
+      prepare, both breaking for saves and for the example's people; weapon mastery, feats and heroic inspiration as
+      engine additions, each a plan of its own; Dueling, Protection and what else left the document; firearms; the 180
+      spells and 16 magic items the library lacks, now or later; the example's fights rebalanced after the monsters' new
+      hit points.
+  - **Decided by the user on 2026-12-15:** the SRD 5.2 *instead of* 5.1 (no second ruleset to choose); the half-elf, the
+    half-orc and the monsters without a counterpart are *removed*; breaking saves and the example's people is accepted
+    (subclass at level 3, casters that prepare: a **Breaking:** line); weapon mastery, feats and heroic inspiration are
+    *added* to the engine; the example's fights are rebalanced. Defaults taken where nothing was said (say so to change
+    them): what else left the document leaves with it (Dueling, Protection, the spell and item names that went); the
+    library's own backgrounds (farmhand, wanderer) stay as the game's own in 5.2's shape (ability scores, an origin feat)
+    beside the document's four; musket and pistol go into the library but into no shop of the example; the 180 spells
+    and 16 magic items the library lacks are the last part, after everything that exists is right.
+  - **The parts, in this order** (a branch each, merged into `develop` after the local checks; the engine additions named
+    above are agreed, a part's other Rust changes are still said in a short plan first; every part ends with the nine
+    languages complete, the manual's `09-gameplay.md` current and a played check on the example):
+    - [ ] *1 Rules of play* (`feature/srd52-rules`; engine): exhaustion as minus 2 a level on d20 tests and minus 5 ft,
+      death at 6; surprise as disadvantage on initiative; grapple and shove by saving throw; a long rest gives back all
+      hit dice; Hide against DC 15; one spell with a slot a turn; the actions' new names; heroic inspiration.
+      *Planned from the code on 2026-12-15* (`target/srd52-study/plan-rules-of-play.md`, read only, nothing run; each
+      rule with the document's text by heading, today's code by file and line, the smallest change, the content that
+      depends on it). Its order, each step green: one spell with a slot a turn (nothing limits it today), all hit dice
+      on a long rest, the actions' names, Hide against DC 15 (the code is in three places), surprise as disadvantage on
+      initiative, grapple and shove by saving throw, exhaustion (2 a level on d20 tests, 5 ft a level), heroic
+      inspiration (the large one). With them: stunned no longer stops movement, the grappled's disadvantage,
+      incapacitated and invisible on initiative, Dodge, knocking out, thirst and hunger's thresholds. Found on the way:
+      `set_exhaustion`, disease symptoms and Frenzy give exhaustion without the death check at level 6; the built-in
+      rules texts (`srd/rules.ron`) are 5.1's and need 5.2.1's wording.
+      **For the user to decide (defaults taken until then):** (a) how heroic inspiration is spent: default, by itself
+      on the hero's first failed d20 test, with an option *Keep it* that lets the player arm it in a fight's class
+      window; (b) Influence and Study as actions of their own: default no (the game has no attitude model for them).
+    - [ ] *2 Feats* (`feature/srd52-feats`; engine: a kind of definition with its form, schema, references and agent
+      tools; content: the document's feats, the fighting styles as feats, the epic boons).
+    - [ ] *3 Species and backgrounds* (`feature/srd52-origins`): ability scores, languages and an origin feat from the
+      background; nine species with Goliath and Orc, half-elf and half-orc removed (the example's people who were one
+      become another kind); backgrounds Criminal, Sage, Soldier beside the acolyte and the game's two; the creator's steps.
+    - [ ] *4 Classes* (`feature/srd52-classes`): each class's features by level from the document, the subclass at level
+      3, prepared spells by the class's table, paladin and ranger casting from level 1; the example's people rebuilt.
+    - [ ] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
+      learns them; content: the four changed weapons, the net as gear, musket and pistol, prices, the magic items
+      renamed or gone).
+    - [ ] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
+      language; what a changed text needs of the engine is listed first.
+    - [ ] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26
+      their new names, the 24 without one leave (the example's and the kit's uses replaced first), the 25 new ones
+      arrive where a kit figure fits.
+    - [ ] *8 Poisons, contagions, curses* (`feature/srd52-hazards`).
+    - [ ] *9 The example rebalanced and the attribution* (`feature/srd52-example`): every fight of the example played
+      against the new numbers; the SRD 5.2's attribution statement in the credits, the editor's About and the manual in
+      place of 5.1's.
+    - [ ] *10 What the library lacks* (`feature/srd52-more`): the 180 spells and 16 magic items.
+  - *What is content and what is engine:* most of it is definitions in the starter library and the example (classes'
+    levels, spells, items, monsters, their translations in nine languages); every rule the engine's code decides (attack and
+    damage, conditions, rests, checks, class features with code of their own) is listed with the smallest generic change, each
+    confirmed in a short plan. Metric units for all languages but English stay (0.39.0's decision).
+  - *Decisions that are the user's* (to be asked with the comparison in hand): whether 5.1 stays selectable as a ruleset
+    beside 5.2 or is replaced; what happens to kinds and options the SRD 5.2 no longer has while the example uses them (to
+    be read from the document: which kinds of people, subclasses, spells and monsters left or were renamed); whether the
+    example's story characters and their fights are rebalanced; old saves (not kept before 1.0.0, a **Breaking:** line).
+  - *Attribution and names:* the attribution line the SRD 5.2 asks for in the game's credits, the editor's About and the
+    manual (beside or instead of 5.1's, as the licence says); no trademarks, as before.
+  - *Touch points when it is planned:* the starter library's defs and `lang/*.ron`, `scripts/` that generate SRD data if
+    any still do, the engine's rules modules and their tests, the character creator's steps, the manual's `09-gameplay.md`
+    and the field reference, the fixtures only with the user's word.
 
-  **Design.**
-  - **A look study first:** the human hero and heroine in three builds (the one of today, an
-    athletic one, a broad heavy one) in plain clothes and in plate, standing in the village and
-    in a fight beside each other, with a dwarf and an elf as the extremes; the user picks the
-    builds and their names before the kit is rebuilt. Proposed: *slender* (today's), *athletic*,
-    *broad*; a fourth (*stout*: a round belly, for innkeepers and merchants) if the study shows
-    it reads at 80 pixels.
-  - **Builds are the kit's, not a stretched model:** `scripts/art/kit` builds each race and sex
-    in each build (`figure.py`: widths of the shoulders, chest, waist, hips, limbs and neck by
-    build; height stays the race's), on the same skeleton with the shared clips fitted as today
-    (`shared_clips`). Decide after *In three dimensions* (0.39.0) whether a build may instead be
-    the same mesh with scaled bones once figures are skinned on the card: cheaper, and gear fits
-    by itself, but the kit's sculpted shapes are lost; the study shows both for one figure.
-  - **Gear fits every build:** outfits, armour, cloaks, belts and backpacks are built per build
-    (`gear.py`; a piece's `fits` already names its bodies), hair, beards and hats stay one per
-    head. The number of built pieces is counted before the rebuild (races x sexes x builds x
-    outfits) and the library's size said; the build runs with at most four Blender workers
-    (the machine's rule).
-  - **The creator:** the look step offers the builds of the chosen race and sex by name (a
-    race's `bodies` per sex hold several today already; a build needs a name the player reads,
-    translated) and suggests one for the chosen class (a class may name its usual build; the
-    player is free to change it). A saved hero keeps its body; today's saves keep today's.
-  - **Rules:** a build is a look only: no ability scores, size or speed follow from it.
-  - **Creators:** a character's form offers the builds its model's race has; the character
-    workshop's presets come in each build.
+  **How ideas arrive.** From *Known gaps* in `Documentation/architecture.md`, from what a job
+  finds outside its task, from the user's play tests, and from measurements. A line an idea: what,
+  where, the number or the picture, who found it and when.
 
-  **Engine.** Content first (the kit's scripts, the starter library's models, the races'
-  `bodies`). Likely additions, to confirm when the item starts: a name for a body shown to the
-  player (`ModelDef` or the race's list), a class's suggested build (`ClassDef`), and the
-  creator's row for it; new fields with defaults.
+## 0.43.0 — More depth to the world
 
-  **Example.** The example's guards and the smith in the broad build, the innkeeper stout if that
-  build is made; the hero's default stays today's.
+Ground that rises and falls (the user's request of 2026-12-14: "move 0.43.0 back and add another intermediate step:
+More depth to the world. Today maps are flat, in the future I'd like to have 3D maps (like mountains, desert dunes and
+so on.) Waterfalls, glaciers, climbable rocks and hills. Ridges and ravines and geological features like that";
+*Learning* and *Shipping* moved back by one for it).
 
-  **Verify.** Contact sheets of every race, sex and build in plain clothes and in the heaviest
-  armour (no body showing through gear, hands on weapons, the shared clips without stretched
-  limbs); the creator walked through by autoplay for each build with its picture; a fight with
-  mixed builds; a 0.38 save loads with its hero unchanged; the library's size before and after.
+**This section is the request and what it touches, not yet a plan.** A study comes first (pictures of the proposals on a
+copy of the example, as 0.39.0's and 0.41.0's studies were), the user chooses, and what is chosen becomes items in the
+roadmap's usual shape (*Goal, Design, Engine, Touch points, Verify*). It is engine work throughout: each part confirmed
+with the user in a short plan (CLAUDE.md, *Content first*).
 
-- [x] Mouse and keyboard only: controllers leave — `feature/no-controllers`
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
-  **Decided (the user, 2026-12-01).** As a CRPG engine R(ust)PG2D is played with mouse and
-  keyboard only from now on. Every piece of code written for controllers is removed completely;
-  the plans for touch controls and for publishing on phones are dropped (*Shipping*, 0.42.0).
+- [ ] A study: what height means in this engine — `feature/depth-study`
 
-  **Goal.** No controller code, settings, texts or documentation left; nothing that pretends a
-  gamepad works.
+  **Where it stands.** The world is drawn in three dimensions since 0.39.0 (a camera, a depth buffer, the ground as a
+  mesh, the sun's shadows), but every map's ground lies in one plane: a tile is 32 world pixels on a flat grid, and the
+  grid is what walking, path finding, the occupancy of tiles, lines of sight, fights' distances, zones, the light map,
+  the water's field, the minimap and the editor's tools all read. Height exists only as storeys of a building (a
+  floor above another, reached by stairs) and as what stands on the ground.
 
-  **Design.**
-  - **Out of the engine:** the `gilrs` dependency (and the `libudev` it needs on Linux: the
-    packages' and CI's lists, the Flatpak's and AppImage's libraries), the web game's Gamepad
-    API (`gfx/src/web.rs`, the `web-sys` features), the gamepad's part of `runtime/input.rs`
-    (buttons, sticks, the mapping of actions to buttons), button glyphs (`runtime/glyphs.rs`),
-    the controller rows of Options › Controls and their settings (`settings.rs`), the cursor
-    moved by a stick, vibration if any, and what menus, the action bar, the creator, the text
-    box, skills and minigames do for a pad only.
-  - **Out of the content and the API:** script functions, event conditions and plugin parameters
-    that name a gamepad or a button (a removed script function goes into `script_api::REMOVED`
-    with its keyboard replacement, so a script that calls it is told what to use); dialog codes
-    that show a button's glyph show the key's instead.
-  - **Touch:** the platform layer's touch events have no reader after this; they are removed with
-    it unless something of the mouse path uses them (it does: see below).
-  - **Texts:** the nine language files lose the controller lines; the manual (`15-players-guide.md`,
-    `09-gameplay.md`, `14-publishing.md`, `06-characters.md`, `07-events.md`, `08-scripting.md`,
-    `17-testing.md`), the README and the autoplay reference lose every mention; autoplay's pad
-    commands go.
-  - **Settings and saves:** old settings files with controller entries load (the entries are
-    ignored and not written again).
-  - **Said plainly:** the manual's publishing chapter and the README say mouse and keyboard only.
-    Consoles are not supported, and the Steam Deck counts as one (the user, 2026-12-01): a game
-    made with R(ust)PG2D is not offered as a controller or Deck game, and *Steamworks* (0.42.0)
-    sets nothing up for it.
+  **What the user named, as the study's list.**
+  - *Shapes of the land:* mountains, hills, desert dunes, ridges, ravines, cliffs, terraces, valleys; the coast and a
+    river's banks cut into it.
+  - *Water on it:* waterfalls, rapids, a lake in a hollow, a river that runs downhill (0.42.0's *Water: a set direction,
+    still water, the sea* decides how a flow's direction is set: the two are planned together, and a slope may give the
+    direction by itself).
+  - *Ice and rock:* glaciers, snowfields, scree, rock faces.
+  - *Moving on it:* hills walked up and down, rocks and faces climbed (a check, a skill or a tool, as the rules say),
+    ledges dropped from, falls and their damage, what blocks and what only slows.
 
-  **Decided while building.**
-  - **Touch:** a finger on a touch screen is the mouse's left button in gfx (`Input::touch`: a tap
-    is a click, the web game in a phone's or a tablet's browser can still be clicked through); that
-    stays. What had no reader goes: the list of fingers (`gfx::input::touches`, `Touch`) and the
-    switch that turned the mouse's part off.
-  - **`glyphs.rs` became `hints.rs`:** without the button pictures what is left are the hint
-    lines that name the keys (`draw_hint`, `draw_hint_in`, `key_text`, `expand_keys`).
-  - **Nothing in the script API, the events, the plugins or the content named a pad:**
-    `script_api::REMOVED` gains nothing; `{key:ACTION}` (dialogs, item descriptions) already said
-    the key without a pad, and the `{pad:BUTTON}` token of hints is no token any more. The example
-    and the starter library are unchanged.
-  - ***Previous tab*** had only the gamepad's LB: it keeps its row on the Controls page without a
-    default key (Tab goes round; players may give it one). The manual's "Tab / Shift+Tab" in the
-    shop, the creator's store and the fight's bar is older than this item: Shift+Tab is Tab there.
+  **Questions the study answers with pictures and numbers.**
+  - *The land is a 3D shape, not a height on the flat map* (the user's direction, 2026-12-14: "imagine a bridge over a small
+    ravine and a way beneath it... or a ravine thats hundreds of meters deep. I guess it would be best to not store the
+    height itself, instead we have a 3D landscape that's walkable. Higher ground is reched by climbing or walking there.
+    The mesh body and the terrain interact by collision detection. Falling would be physics and the SRD rules"). So a
+    height at each ground cell is out (no way under a bridge, no overhang); the study starts from a landscape mesh.
+  - *What "walkable" reads* (proposed in answer, not decided): the mesh is the truth for shape, drawing and for a body
+    that falls or slides; the walkable places are derived from it as cells on its surfaces with their height, more than
+    one above another where there is a bridge or a ledge. Walking, path finding, zones, events and the SRD's squares
+    (movement in a fight, ranges, areas, cover, who is adjacent) read the cells; a slope is cells that step, a climb a
+    link between cells that costs a check, a fall starts where a cell ends. The other way, free movement by collision
+    alone with the rules measuring distances on the mesh, is shown beside it with what it does to fights and events.
+  - *Falling:* the body drops along the mesh until it lands and the SRD decides the damage from the distance: gravity and
+    a landing test of the engine's own; a physics library only if the study shows what needs one (sliding scree, rolling
+    rocks, pushed things).
+  - *Under and over:* the way beneath a bridge and the bottom of a deep ravine are hidden in the fixed view: what is cut
+    away or faded (as roofs are), or a view that follows the hero's level; the pointer finding a place where another lies
+    above or below.
+  - *Where it lives and how it is made:* a map's landscape as a mesh of its own beside the map (a new part of the format,
+    old maps flat), sculpted in the editor, imported, or a sculpted base with rock, cliff and bridge pieces placed on it;
+    which of these the editor gets first.
+  - *What the isometric view does with it:* a hill hides what is behind it, and a click must find the tile under the
+    pointer on a slope; what is cut away or faded so the hero is seen (as walls and roofs are today), and whether the view
+    may still not turn (0.39.0's decision).
+  - *Rules on a slope:* movement cost, high ground in a fight, lines of sight and cover over a ridge, ranges measured
+    along the ground or through the air, falling.
+  - *What follows the ground:* props, buildings (a foundation or a levelled plot), fences and walls stepping down a
+    slope, roads, scatter sets, shadows, the light map, weather (snow above a height), sounds.
+  - *The editor:* raise, lower, smooth and level tools, a cliff tool, a height shown on the canvas, the Outliner's and
+    the agents' `map.*` words, old maps opening flat.
+  - *What it costs:* the ground's mesh and the water's field on large maps (the Wilds: 1,024 tiles a side), path finding
+    with height, memory (0.42.0's measurements are the baseline).
 
-  **Engine.** A removal across `runtime/input.rs`, `settings.rs`, `glyphs.rs`, `menu.rs`,
-  `actionbar.rs`, `creator.rs`, `input_box.rs`, `skills.rs`, `minigame.rs`, `sys.rs`,
-  `crates/gfx` (web), `crates/game`, `editor-core/src/package.rs`, `xtask`'s packaging, the
-  workflows' package lists.
+  **Content when the engine has it.** The example gets land to show it: the mine's mountain as a mountain, the forest's
+  ways rising to the wilds, a waterfall, a ridge with a view, a rock to climb; the starter library the materials, cliff
+  and rock pieces and scatter sets for mountains, dunes and ice.
 
-  **Verify.** `grep -ri gamepad\|gilrs\|controller` finds nothing but unrelated words; the
-  packages no longer carry or ask for libudev (the AppImage in `debian:bookworm-slim`, the
-  Flatpak); every control still works by mouse and keyboard (the smoke run, the autoplay runs of
-  menus, a fight, the creator, a minigame); Options › Controls has no empty section; a 0.36
-  settings file with pad entries loads.
-  Checked on 2026-12-07: the grep finds the CHANGELOG's older releases, this block, the settings
-  test and unrelated words (crumbles, vibrations, rumble); `cargo tree -i gilrs` / `-i libudev-sys`
-  find nothing and `ldd` of the game and the editor names no libudev; the smoke run passes; autoplay
-  in the example: the title and Options by keys and by clicks, Options › Gameplay without *Button
-  style*, every row of Controls with its keys (none empty but *Previous tab*), a key's capture prompt,
-  a 0.36 `settings.ron` with `pad` / `pad_style` loading with its keys and written again without
-  them, the creator through its five steps to the game, a fight's turn ended by Space and an attack,
-  fishing cast, struck and reeled by E, photo mode's line, a dialog, an item description's
-  `{key:interact}` as E (pictures in `target/no-controllers/`). Not checked here: the packages in
-  their containers (AppImage in Debian 12, the Flatpak), the web game in a browser, Windows, macOS.
+  **A guide for creators: level design on land with height** (the user, 2026-12-14: "as a general rule for the content side
+  of the 3D terrain we could write a guide for game creators on how to avoid pifalls with isometric maps and 3D terrain
+  (for example by good level design) raied terrain away from the camera and stuff like that"). A chapter of the manual,
+  written with the study's pictures and kept as the rule the example's own maps follow. What the engine can't solve, a
+  map's layout avoids:
+  - *High ground away from the camera:* land rises toward the back of the view (north and west of where the hero
+    walks), so a mountain is a backdrop and not a wall in front of the hero; what stands toward the camera stays low
+    or is cut away.
+  - *Ways that stay seen:* a path below a cliff runs on the cliff's far side from the camera or far enough from its
+    foot; a ravine is entered along its length where the view looks into it, not across it; the way under a bridge is
+    short and straight.
+  - *Height that reads:* steps and slopes with a clear edge, lighter ground on top and darker faces, shadows that fall
+    toward the camera; where a climb is possible it looks like one (a rope, handholds, a broken face).
+  - *Fights and falls:* room on a ledge for the squares a fight needs, edges a player sees before they are fallen from,
+    no place where a click lands on the wrong level.
+  - *To be gathered in the study:* each pitfall with a picture of it going wrong and of the layout that avoids it; the
+    editor's *Problems* naming the ones it can find (a walkable place hidden from the view, a ledge too narrow to fight
+    on) is an idea to weigh there.
 
-- [x] The engine is renamed R(ust)PG — `feature/rename-rustpg`
+  **Or a view that turns** (the user, 2026-12-14: "an alternative could be a rotatable camera view"). Shown in the study
+  beside the guide: with a turning view a way hidden behind a hill is a key press away, and the guide has less to carry.
+  It would reverse 0.39.0's decision (no turning view), made before height. Since 0.39.0 the world is a 3D scene with live
+  figures and models, so most of it draws from any side; to be found in the study is what still assumes one direction
+  (expected, not checked: what is drawn as a picture or card facing the camera, the cut-away of walls and roofs and the
+  interiors' low walls, the light map, the water's look, the minimap and the movement keys that would turn with the view,
+  the kept pictures). Two sizes to compare: four steps of 90 degrees (the isometric look kept exactly, everything seen
+  from four known sides) and a free turn (every side of every model seen). What a turn does not solve stays the guide's:
+  the way under a bridge, a fight that reads without turning the view each round.
 
-  **Decided (the user, 2026-12-06).** "We actually need a new name for the game engine... as
-  it's not 2D anymore": "Change the name to R(ust)PG in the next version (0.40.0)". 0.39.0 is
-  still released as R(ust)PG2D.
+  **Not decided:** everything above; the size of the release (it may be more than one, as 0.39.0 to 0.41.0 were).
 
-  **Goal.** Nothing a creator, a player or a developer reads or types says "2D": the engine is
-  R(ust)PG, the editor R(ust)PG Studio.
-
-  **Design.**
-  - **Ask first (the item's first step):** the technical name (proposed: `rustpg`, as `rustpg2d`
-    followed `rust2d` at 0.5.0), and what happens to what the user and creators already have
-    under the old name. Both are the maintainer's decisions; neither is taken yet.
-  - **Names in the code:** the crates and binaries (`rustpg2d-engine`, `-game`, `-editor`,
-    `-editor-core`), the `RUSTPG2D_*` environment variables, the log prefixes, the test homes.
-  - **Files and folders:** the project file's extension (`.r2dproject`) and the packs', the
-    per-user folders (`~/.config/rustpg2d`, the library under `~/.local/share/rustpg2d`, their
-    Windows and macOS places), the web game's storage keys. An editor under the new name finds
-    what lies under the old one and takes it over as a copy: the user's data is never moved or
-    deleted without a backup, and the folders of the name before (`rust2d`) stay untouched as
-    they are today.
-  - **Packages:** the Flatpak id, the AppImage's, the Windows zip's and the macOS app's names,
-    the starter pack's download, `SHA256SUMS`; the release workflow and `xtask`.
-  - **The repository:** renamed on GitHub by the maintainer (old links redirect); the links in
-    the README, the manual, the editor's *Download it* and the changelog's compare links.
-  - **Texts:** the README and its banner, the manual, architecture, CLAUDE.md and AGENTS.md, the
-    built-in language files, the editor's About, the credits line of exported games.
-  - Compatibility is not kept before 1.0.0, but a project, a save and a library of 0.39 are
-    still opened: the rename changes names, not formats.
-
-  **Engine.** A mechanical change across the workspace; `paths.rs` (the folders, with the take
-  over), `project_file.rs` (the extension: the old one still opened), `packs.rs`, `release.rs`,
-  `crates/packaging`, `crates/xtask`, the workflows.
-
-  **Verify.** The full gate; `scripts/ci/smoke.sh` and `package-smoke.sh`; an editor of the new
-  name started on a scratch home that holds 0.39's settings, library and a project: all found,
-  the old folders unchanged; an exported game for Linux, Windows and the web run; `grep` finds
-  the old name only where history is told (the changelog, architecture's decisions).
-
-  **Done (2026-12-07).** Decided by the maintainer: the technical name is `rustpg`, the display
-  names R(ust)PG and R(ust)PG Studio, and what lies under the old name is taken over as a copy.
-  Crates, binaries, `RUSTPG_*` variables (the old ones are not read), log prefixes, test homes,
-  packages, the Flatpak and games' application ids (`...rustpg`, `org.rustpg.<game>`), the
-  agent server's name and `rustpg://` resources, the texts and the example's and the starter
-  library's credits are renamed. `paths::own_folder` copies `<config|data|cache>/rustpg2d` into
-  `rustpg` once (the old folder untouched, said once as `[paths] …`; a failed copy: an empty
-  folder); project files are written `.rpgproject`, packs `.rpgpack`, working copies' records
-  `.rpgwork`, and `.r2dproject` / `.r2dpack` files open as before; the web game reads its old
-  `localStorage` keys once. The starter library's pack id stays `rustpg2d.starter` (stored in
-  libraries). **Stays for the maintainer:** renaming the repository on GitHub (every link to
-  `Shadowrom2020/rustpg2d` is as it was: README, the manual's download links, the editor's
-  *Download it* address in `starter.rs`, the changelog's compare links, the workflows' and
-  CLAUDE.md's `gh api` paths, the web page's comment, the Windows readme in `xtask`); and, in the
-  Flatpak's case, whether the id `io.github.Shadowrom2020.rustpg` is registered the way the old
-  one was. Not tried here: the packages in their containers, Windows, macOS, the web game in a
-  browser.
-
-- [x] A bed gives a long rest of 8 hours — `feature/bed-long-rest`
-
-  **Decided (the user, 2026-12-06).** "Sleeping in a bed should count as a long rest, it should
-  take 8 hours instead of sleeping until 7:00". And (2026-12-07): "Let the sleep until as an
-  option, but make the long rest the default in the example".
-
-  **Goal.** The hero lies down in a bed, 8 hours pass from that moment, and the hero wakes with
-  everything a long rest gives by the rules (hit points, half the hit dice, spell slots and
-  class resources, a level of exhaustion less), whatever the hour.
-
-  **Design.**
-  - **Look first** at what a bed does today: every bed of the example and the starter library
-    has `sleep_until: 7.0`, and the script functions `sleep(hours)` and `long_rest()` already
-    are a long rest of 8 hours; say whether a bed's sleep is a long rest at all or only heals.
-  - **A bed's sleep is the long rest** (one code path with `long_rest()`), 8 hours long; the
-    rules' limits hold for it as for any long rest (one in 24 hours, if the rules enforce it;
-    hunger and thirst, upkeep, crops and schedules see 8 hours pass).
-  - **`sleep_until` stays** (the maintainer, 2026-12-07) behind a switch of the bed's
-    *Furniture*: `UseSpot::long_rest` (*Long rest (8 hours)*), on by default (also for beds saved
-    before, written only when off); off, the bed sleeps until its *Sleep until* hour as before,
-    a long rest too when it lasts an hour or more. No **Breaking:** line: everything still loads.
-  - The *Woke up* trigger, the fade and the companions' rest stay as they are; the text the
-    player reads says how long the hero slept ("You slept 8 hours.", then "You feel rested." only
-    when the rest gave its benefits).
-
-  **Decided while building.** What a bed did before: its sleep already was the long rest (the
-  *Sleep* action, the same `pass_time` → `long_rest_effects` path as `long_rest()`, for any sleep
-  of an hour or more), only its length was "until 7:00" (from 6:00 an hour, from 14:00 seventeen).
-  Now the bed's question answers with the *Long rest* action of 8 hours, `long_rest()`'s own; the
-  rule of one long rest in 24 hours is the existing one (a long rest starting less than 16 hours
-  after the last one ended passes its time and gives nothing: "You rested less than a day ago.").
-
-  **Engine.** Small: the bed's interaction in the runtime calls the long rest; the field's
-  default; the built-in texts in every language.
-
-  **Example.** Nothing to change: the beds of the example and the starter library are long rests
-  by the field's default (none keeps an hour), so their files and the library stay as they are.
-
-  **Verify.** Autoplay: a hurt hero without spell slots lies down at 14:00 and wakes at 22:00
-  restored (`status`: the hour, hit points, `resources=`, `effects=`); a second sleep inside 24
-  hours as the rules say; an inn's bed and the hero's own; the players' guide and the manual's
-  gameplay chapter.
-
-- [~] The weak spots that remain — `feature/weak-spots-2` (the user's request of 2026-12-06)
-
-  **Decided (the user, 2026-12-06).** "add the weak spots to 0.40.0 too. also add a fix for the
-  speech bubble". What 0.39.0's item *The weak spots* left open, and what the 3D work found.
-
-  **Goal.** As 0.39.0's item: *Known gaps* in `Documentation/architecture.md` is shorter when
-  0.40.0 is cut, and each line that stays says why.
-
-  **Design.** A branch a group, each small; the groups 0.39.0's item left (its text:
-  `git show 5105ebea:ROADMAP.md`), read again now that the world is a 3D scene.
-  - **A speech bubble with the HUD hidden:** with the interface hidden (H, `ui_hidden`) a
-    character's bark is still drawn, half see-through (seen on the town crier at 18:00 while the
-    manual's pictures were taken). Find first whether master before the 3D work did the same;
-    the maintainer asked for a fix: hidden with the HUD, whole when shown. `runtime/barks.rs`.
-    *Done* (`feature/weak-spots-bubble`): bubbles were never asked whether the interface is
-    hidden, before the 3D work too; the half see-through look was a bubble's fade at its end.
-    Hidden by the player (H) the bubbles go and come back with the interface; hidden by a script
-    (`hide_ui()`) or a cut-scene they stay, since the scene's people still speak (`barks_shown=`,
-    the play test `barks`).
-  - **The painted world:** a material's second texture and detail map (the ground's `_b`
-    variants, the water's ripple maps); the stained-glass window lighting at night with its
-    colours (a glowing part now: `mark_glow.py`); open water lighter, the mine's depths not
-    black, the shallows' teal; the forest's plank bridge told from the dark path; the dark rat
-    and the troll seen in the mine, by night and under a fight's tile marks; the forest read
-    again with the slimmer oaks; the wall block's three painted variants. Judged on pictures
-    before and after, by the user where the look changes.
-  - **The bestiary's ink sketches:** faces lined, tiny creatures larger in the frame, the striped
-    textures without colour stripes (after *Better heads*, which changes the faces).
-  - **The props the 3D work left:** trees, the herb bush, reeds and tumbleweed stay pictures
-    (generated models came out sparser than the paintings): a pilot of hand-built or
-    script-built models, or a decision that they stay; the lever's two states told apart; the
-    ice block, the frozen bush and the small cactus against their pictures; props that only lie
-    flat drawn from a model too (the Flat layer draws pictures only: doors as exit markers,
-    bones); the glow's thresholds per model looked at again where specks show (forge, hearth,
-    the candle ledge's wax).
-  - **Speed where there is no graphics card:** software renderers and the web game run at about
-    half of 0.38's frame rate; the first frame on the village square (about 280 ms: the
-    buildings' textures made on the loading thread is the proposal in *Known gaps*).
-    *Proposal, not decided: lighter figure meshes.* The kit's figures are about 32,000 triangles
-    each (the square's 10 figures are 320,000 of its 377,000). The kit's smoothing
-    (`scripts/art/kit/smooth.py`) writes a second mesh of about an eighth (some 4,000 triangles)
-    into the same `.glb` (one rig, the weights carried over; `model::compact` keeps both, an
-    imported model gets one on import or none); drawn when a figure stands under about 48 pixels
-    high, always on a software adapter and at the Options' lowest quality. To be measured, not
-    promised: lavapipe's frame near 0.38's; on a card nothing a player sees. Costs: a kit
-    rebuild (shared with *Better heads* and *Body types* if it comes after them), the figures'
-    bytes larger by about an eighth, a pop of a few pixels at the threshold.
-  - **Never run on the 3D scene:** the web game, lavapipe and Windows after the glowing parts;
-    macOS at all (the test Mac, when the user provides it); DirectX 12 (Wine's shader compiler
-    can't: a Windows machine with a card, the user's hand test); the Windows editor; exports for
-    Windows and macOS from the Publishing page; the library-only props in a running game;
-    `mcp_build`'s job given to a model that knows nothing of the project.
-  - **The world map's unplayed paths:** read the play test `world_paths` against this list and
-    add what is missing: an encounter by plain chance (a fixed seed), a route event as a common
-    event and by chance, `journey_turn_back`, turning back with a vehicle, the seats and load
-    refusals, *Give vehicle* / *Take vehicle* as a quest's reward.
-  - **Small ones noted on the way:** *Drop item* and *Orders (companions)* both on G; the
-    Japanese Controls row *Interact / confirm*; an upright spear's butt at the knees; the web
-    runner not exiting on `quit` when headless; `mcp_build` fragile under load.
-  - **The user's hand tests** (`Documentation/dev/hand-tests.md`): what they tick leaves *Known
-    gaps*, what they find becomes fixes of this item.
-
-  **Engine.** Each group's Rust changes said to the user in a short plan before they are made
-  (CLAUDE.md, *Content first*). `MaterialDef` gains its second texture and detail map (new
-  fields with serde defaults, their section in `schema.rs`); no other format change expected.
-
-  **Verify.** A test or a scripted run with a picture for each line mended; the bubble with the
-  HUD hidden and shown; the checks named under *Never run* with their numbers; *Known gaps*
-  holds only what is still so.
-
-## 0.41.0 — Learning
+## 0.44.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
-*A world to explore* (0.38.0) on 2026-12-01 and behind *Finer shapes* the same day).
+*A world to explore* (0.38.0) on 2026-12-01, behind *Finer shapes* the same day and behind
+*A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
+2026-12-10: it was 0.42.0 until then; behind *More depth to the world* on 2026-12-14: it was 0.43.0
+until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -633,31 +920,13 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 
   **Verify.** None.
 
-## 0.42.0 — Shipping
+## 0.45.0 — Shipping
 
-Steam, signed downloads and a web game that starts sooner (called *Everywhere* until 2026-12-01:
-touch controls, phones in the browser and Android were dropped then, the user's decision: the
-engine is mouse and keyboard only).
+Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
+browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;
+the web game left on 2026-12-10, the CHANGELOG's *No export for the browser*).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
-
-- [ ] The web game's download size — `feature/web-download-size` (moved from the backlog)
-
-  **Goal.** A web export starts sooner.
-
-  **Design.** Today `data.pack` is fetched whole before the game starts, and the 3D models are
-  the larger part of it.
-  - Models become separate files, fetched on map enter (the player's model and those of the
-    map's characters) and when a character first needs one (the game loads models on demand
-    since 0.36.2).
-  - `data.pack` keeps everything else and shows its download progress.
-  - Desktop stays as it is.
-
-  **Engine.** `sys.rs` (web), the web files of the export (`web/`), `release::export_web`, model
-  loading in `render/model.rs`.
-
-  **Verify.** Headless Brave: start, walk, talk; the start download size measured before and
-  after.
 
 - [ ] Steamworks — `feature/steamworks`
 
@@ -749,7 +1018,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 
   **Design.** A bug bash:
   - the example and the samples played through on every platform: Linux (AppImage, Flatpak),
-    Windows, macOS, web;
+    Windows, macOS;
   - performance on big maps;
   - the manual read through, with every screenshot current;
   - the problems list empty for the example and the samples.
@@ -761,6 +1030,12 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   **Verify.** The checklist above, recorded in the release pull request.
 
 ## Backlog (unscheduled ideas)
+
+- **Higher walls** (the user, 2026-12-15, seen with the hanging shop signs: "we should make the walls a bit higher
+  in a future update to make buildings look a bit more realistic overall"): a building's walls are 64 px (two
+  tiles) and a figure 41 px, so a door's head, a window and the eave crowd each other and only 18 px lie between
+  a head and the eave. Raise the building default; look study first (doors, windows, roofs' pitch, what a taller
+  house hides behind it, the cut-away in front of the hero, interiors' low walls), then the example's structures.
 
 - **The rest of the new look** (set aside on 2026-12-01 after the look study, until their source
   and cost are settled; the voxel and pixel art stays as placeholders meanwhile): realistic
@@ -858,6 +1133,18 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   - a *Season is* condition and `season()` (the example's calendar plugin already names seasons
     and weekdays under the clock, as text only);
   - the full design block is in git history (ROADMAP.md, 0.20.0).
+- **Figures after 0.41.0** (what the base-mesh work left; the user closed the rest on 2026-12-14): *the creatures*, deferred by the
+  maintainer on 2026-12-12 ("We'll do the creatures later. Let's concentrate on the playable races first": the look of the old
+  creatures, goblins, troll, ogre, herb woman, tiger, snake; the orcs stay the Meshy models they are); the sculpted voxels that are
+  no light meshes (the centaur and the drider, whose upper body is a humanoid's; the earth elemental, the worm, the tiger, the
+  snake and the cobra, whose light versions were no better; the kit's own heads of the goblin, goblin scout, brute, skeletons,
+  giant, fiend, imp and kobold, whose faces are painted in the smoothing); Hezrou, Nalfeshnee and the ogre zombie keep the brute
+  until the user supplies models; the light quadrupeds' bodies are rather tube-like from the side (the horse most) and the wolf's
+  muzzle long, and the engine weighs the skin itself (the nearest bones), so a joint's weights can't be set where the mesh is made
+  (a field in the model: a proposal, not made); the hats (straw, chef, wizard) are still the kit's scripted pieces; more builds
+  for the playable bodies than the three, children's and old people's bodies for the cast.
+- **Round buildings, what they leave out** (0.40.0): free rotation of props (a torch on a curved wall turns to the nearest quarter),
+  round stairs, string courses and bands along the curve, and collision of a round building placed as an object (it keeps its box).
 - **The example's tavern** (content, found while 0.36.1 was finished): its two floors don't line
   up (the stairs up stand at the ground floor's north wall, 14,2-14,3, the stairwell down on
   `tavern_upper` at 14,11 near its south side): moving the stairwell means moving its portal and

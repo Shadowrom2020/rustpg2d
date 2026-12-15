@@ -139,7 +139,7 @@ fn no_window_glow_is_placed_by_hand() {
 }
 
 /// The figure kit's models in the starter library and the example are what its sources
-/// build: `scripts/art/kit/manifest.json` (written by `build.py`) names the sources' hash and
+/// build: `scripts/art/kit/manifest.json` (written by `build.py`, `stored` by `apply.py`) names the sources' hash and
 /// every output's. No Python here: the hashes say whether someone rebuilt and applied.
 #[test]
 fn the_figure_kit_is_built_and_applied() {
@@ -165,7 +165,10 @@ fn the_figure_kit_is_built_and_applied() {
                 continue;
             }
             let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e} (apply the kit: scripts/art/kit/apply.py)", path.display()));
-            assert_eq!(hex(&got), facts["sha256"].as_str().unwrap(), "{} isn't what the kit builds: run build.py and apply.py", path.display());
+            // (What apply.py's `compact_models` stored tightly is `stored`: the build's bytes with their clips thinned and
+            // their texture shared.)
+            let want = facts["stored"].as_str().or(facts["sha256"].as_str()).unwrap();
+            assert_eq!(hex(&got), want, "{} isn't what the kit builds: run build.py and apply.py", path.display());
         }
     }
 }
@@ -215,4 +218,74 @@ fn the_workspace_map_names_real_files() {
     let named = map.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '/' | '.' | '-'))).map(|w| w.trim_end_matches('.')).filter(|w| w.ends_with(".rs") && w.len() > 3);
     let missing: BTreeSet<&str> = named.filter(|w| !files.iter().any(|f| f == w || f.ends_with(&format!("/{}", w.trim_start_matches('/'))))).collect();
     assert!(missing.is_empty(), "Documentation/dev/workspace-map.md names files no crate has: {missing:?}");
+}
+
+/// Hair colours reach every piece of hair (2026-12-09: the Meshy heads' hair, beards and hats had
+/// lost their colour features): each model piece of the example and the starter library in the
+/// slot `hair` or `beard`, and each `headwear` piece whose model shows a colour of the hair's,
+/// has a `hair` colour feature whose shades are colours of its model as the game loads it (its
+/// texture, or its materials' colours), so the creator's hair colour and a character's recolour it.
+#[test]
+fn every_piece_of_hair_takes_the_hair_colour() {
+    for root in [rustpg_editor_core::repo_mode::STARTER, rustpg_editor_core::repo_mode::EXAMPLE] {
+        let dir = repo().join(root);
+        let p = Project::load(&dir).unwrap();
+        let colours_of = |file: &str| -> Option<std::collections::HashSet<[u8; 3]>> {
+            let glb = std::fs::read(dir.join(file)).ok()?;
+            let model = rustpg_engine::model::Model::load(&glb).ok()?;
+            Some(model.texture.map_or_else(Default::default, |t| t.bytes.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).map(|p| [p[0], p[1], p[2]]).collect()))
+        };
+        let slot_of = |m: &rustpg_engine::defs::ModelDef| m.part.as_ref().map_or("", |p| p.slot.as_str()).to_string();
+        let hair_feature = |m: &rustpg_engine::defs::ModelDef| m.features.iter().find(|f| f.name == "hair").cloned();
+        // The hair's own shades (what a hat shows of the hair under it has these).
+        let hair_shades: BTreeSet<[u8; 3]> = p.db.models.iter().filter(|m| matches!(slot_of(m).as_str(), "hair" | "beard")).filter_map(hair_feature).flat_map(|f| f.shades).collect();
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for m in &p.db.models {
+            let slot = slot_of(m);
+            if !matches!(slot.as_str(), "hair" | "beard" | "headwear") {
+                continue;
+            }
+            let Some(colours) = colours_of(&m.file) else {
+                wrong.push(format!("{} ({slot}): {} doesn't load", m.id, m.file));
+                continue;
+            };
+            let shows_hair = slot != "headwear" || colours.iter().any(|c| hair_shades.contains(c));
+            if !shows_hair {
+                continue;
+            }
+            checked += 1;
+            match hair_feature(m) {
+                None => wrong.push(format!("{} ({slot}): no hair colour feature", m.id)),
+                // (a masked feature tints its painted texels; shades may be empty then: `ColorFeature::mask`)
+                Some(f) if !f.mask.is_empty() => {
+                    if !dir.join(&f.mask).is_file() {
+                        wrong.push(format!("{} ({slot}): its hair mask {} is missing", m.id, f.mask));
+                    }
+                }
+                Some(f) if f.shades.is_empty() => wrong.push(format!("{} ({slot}): its hair feature has no shades", m.id)),
+                Some(f) => {
+                    for s in f.shades.iter().filter(|s| !colours.contains(*s)) {
+                        wrong.push(format!("{} ({slot}): the hair shade #{:02x}{:02x}{:02x} is no colour of {}", m.id, s[0], s[1], s[2], m.file));
+                    }
+                }
+            }
+        }
+        assert!(checked > 0 || root == rustpg_editor_core::repo_mode::EXAMPLE && p.db.models.iter().all(|m| !matches!(slot_of(m).as_str(), "hair" | "beard")), "{root}: no piece of hair checked");
+        assert!(wrong.is_empty(), "{root}: {} of {checked} pieces of hair take no hair colour:\n{}", wrong.len(), wrong.join("\n"));
+        eprintln!("{root}: {checked} pieces of hair take the hair colour");
+    }
+}
+
+/// Everyone's day in the example can be walked: every schedule stop is reached, the furniture and
+/// the things worked at are there, and nobody works at thin air (`schedulecheck`, the lines
+/// Problems shows a creator for a project of their own).
+#[test]
+fn the_examples_schedules_can_be_walked() {
+    let p = Project::load(&repo().join("example_project")).expect("the example loads");
+    let maps: std::collections::BTreeMap<String, rustpg_engine::map::Map> = p.list_maps().into_iter().filter_map(|n| Some((n.clone(), p.load_map(&n).ok()?))).collect();
+    assert!(maps.len() > 20, "the example's maps are read");
+    let issues = rustpg_editor_core::schedulecheck::check(&p.db, &maps);
+    let lines: Vec<String> = issues.iter().map(|i| format!("{} on {} (#{}): {}", i.who, i.map, i.uid, i.text)).collect();
+    assert!(lines.is_empty(), "{} stops to mend:\n{}", lines.len(), lines.join("\n"));
 }

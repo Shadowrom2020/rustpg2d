@@ -17,6 +17,11 @@ pub struct Region {
 
 /// The region an agent asked for, clipped to the map; without one, the whole map when it fits.
 pub fn region(map_w: u32, map_h: u32, x: Option<u32>, y: Option<u32>, w: Option<u32>, h: Option<u32>) -> Result<Region, String> {
+    region_up_to(map_w, map_h, x, y, w, h, MAX_CELLS)
+}
+
+/// [`region`] with a limit of its own (`u32::MAX`: any size; a reply without grids lists what is on the whole map).
+pub fn region_up_to(map_w: u32, map_h: u32, x: Option<u32>, y: Option<u32>, w: Option<u32>, h: Option<u32>, max_cells: u32) -> Result<Region, String> {
     let (x, y) = (x.unwrap_or(0), y.unwrap_or(0));
     if x >= map_w || y >= map_h {
         return Err(format!("{x},{y} is outside the map ({map_w}x{map_h})"));
@@ -26,8 +31,8 @@ pub fn region(map_w: u32, map_h: u32, x: Option<u32>, y: Option<u32>, w: Option<
     if w == 0 || h == 0 {
         return Err("the region is empty".into());
     }
-    if w * h > MAX_CELLS {
-        return Err(format!("the region {w}x{h} has more than {MAX_CELLS} tiles: ask for a part (e.g. w 80, h 50) or several calls"));
+    if w.saturating_mul(h) > max_cells {
+        return Err(format!("the region {w}x{h} has more than {max_cells} tiles: ask for a part (e.g. w 80, h 50) or several calls, or only its objects (collision false, ground false: any size)"));
     }
     Ok(Region { x, y, w, h })
 }
@@ -68,11 +73,56 @@ pub fn render_collision(map: &Map, r: &Region, solid: &dyn Fn(u32, u32) -> bool)
     out
 }
 
+/// The edges thin walls cut in region `r` (0.41: `edges` as `rustpg_engine::decor::thin_wall_edges`,
+/// a map `map_w` tiles wide): a thin wall's tile is walked (`.` in the collision grid), the step across
+/// its side isn't. A row a line, `S` the tiles whose south side is cut, `E` those whose east side is
+/// (a north or west side is the neighbour's south or east), runs of tiles as `x0-x1`; nothing when
+/// none is cut in the region.
+pub fn render_cut_edges(r: &Region, edges: &[u8], map_w: u32) -> String {
+    use rustpg_engine::decor::{EDGE_E, EDGE_S};
+    let runs = |y: u32, bit: u8| {
+        let mut out: Vec<String> = Vec::new();
+        let mut start: Option<u32> = None;
+        for x in r.x..=r.x + r.w {
+            let cut = x < r.x + r.w && edges.get((y * map_w + x) as usize).is_some_and(|e| e & bit != 0);
+            match (cut, start) {
+                (true, None) => start = Some(x),
+                (false, Some(a)) => {
+                    out.push(if a == x - 1 { a.to_string() } else { format!("{a}-{}", x - 1) });
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+        out.join(" ")
+    };
+    let mut lines = String::new();
+    for y in r.y..r.y + r.h {
+        let (s, e) = (runs(y, EDGE_S), runs(y, EDGE_E));
+        if s.is_empty() && e.is_empty() {
+            continue;
+        }
+        let mut line = format!("  row {y}:");
+        if !s.is_empty() {
+            line += &format!(" S {s}");
+        }
+        if !e.is_empty() {
+            line += &format!("{} E {e}", if s.is_empty() { "" } else { ";" });
+        }
+        lines += &line;
+        lines.push('\n');
+    }
+    if lines.is_empty() {
+        return lines;
+    }
+    format!("cut edges (thin walls: their tiles are free, a step across the side is blocked; S = the tile's south side, E = its east side):\n{lines}")
+}
+
 /// Short text for a zone's kind.
 pub fn zone_kind(k: &ZoneKind) -> String {
     match k {
         ZoneKind::Spawn => "spawn".into(),
-        ZoneKind::Portal { target_map, target_spawn } => format!("portal -> {target_map}/{target_spawn}"),
+        ZoneKind::Portal { target_map, target_spawn, by_door } => format!("portal -> {target_map}/{target_spawn}{}", if *by_door { " (by its door)" } else { "" }),
         ZoneKind::Trigger => "trigger".into(),
         ZoneKind::Spawner { character, count, respawn } => format!("spawner {character} x{count} ({respawn:?})"),
         ZoneKind::Transition { target_map, target_zone } => format!("transition -> {target_map}/{target_zone}"),
@@ -140,5 +190,24 @@ mod tests {
         let r = region(6, 3, None, None, None, None).unwrap();
         let text = render_collision(&m, &r, &|x, y| y == 0 && x < 3);
         assert!(text.contains("    0 ###...\n    1 ......\n    2 ..S...\n"), "{text}");
+    }
+
+    #[test]
+    fn cut_edges_are_said_by_row() {
+        use rustpg_engine::decor::{EDGE_E, EDGE_S};
+        let w = 8;
+        let mut edges = vec![0u8; (w * 4) as usize];
+        for x in [0, 1, 2, 4, 6] {
+            edges[(w + x) as usize] |= EDGE_S;
+        }
+        edges[(2 * w + 3) as usize] |= EDGE_E;
+        let all = region(w, 4, None, None, None, None).unwrap();
+        let text = render_cut_edges(&all, &edges, w);
+        assert!(text.contains("  row 1: S 0-2 4 6\n  row 2: E 3\n"), "{text}");
+        assert!(!text.contains("row 0") && !text.contains("row 3"), "{text}");
+        // Clipped to the region; nothing at all where none is cut.
+        let part = region(w, 4, Some(1), Some(1), Some(3), Some(1)).unwrap();
+        assert!(render_cut_edges(&part, &edges, w).ends_with("  row 1: S 1-2\n"));
+        assert_eq!(render_cut_edges(&region(w, 4, Some(0), Some(3), None, None).unwrap(), &edges, w), "");
     }
 }

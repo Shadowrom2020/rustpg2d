@@ -234,6 +234,13 @@ thread_local! {
     static SHOPS: std::cell::RefCell<std::collections::HashMap<String, QuestShop>> = Default::default();
 }
 
+/// Forgets every quest's designer (the project was closed: the next project's quests of the same
+/// ids get designers of their own).
+pub fn forget_all() {
+    let gone = SHOPS.with_borrow_mut(std::mem::take);
+    drop(gone);
+}
+
 /// The designer of quest `id`'s tab: drawn; where a clicked line leads.
 pub fn show(ui: &mut egui::Ui, ws: &mut Workspace, id: &str) -> Option<Target> {
     SHOPS.with_borrow_mut(|m| m.entry(id.to_string()).or_default().show(ui, ws, id))
@@ -267,6 +274,19 @@ mod ui_tests {
     use super::*;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
+
+    #[test]
+    fn a_closed_project_leaves_no_quest_designers_behind() {
+        let dir = std::env::temp_dir().join(format!("rustpg-questshop-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let _ = word(&mut ws, "first_quest", &[]);
+        assert_eq!(SHOPS.with_borrow(|m| m.len()), 1);
+        forget_all();
+        assert_eq!(SHOPS.with_borrow(|m| m.len()), 0, "the next project's quest of the same id gets a designer of its own");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     struct State {
         ws: Workspace,

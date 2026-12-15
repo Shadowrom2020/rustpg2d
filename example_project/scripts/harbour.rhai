@@ -1,0 +1,63 @@
+// Brindle Cove, the example's port town (the harbour map): its captain sells the passage to Gull Isle on
+// her ship's deck, the keeper of the Drowned Anchor pours at the docks.
+
+// Captain Isolde Varr on the Grey Heron's deck: the fare from the world map (the passage sold at the
+// harbour), paid or refused, then the sail set and the ship casting off for Gull Isle.
+fn captain_talk() {
+    let fare = passage_fare("emberbrook_region", "isle");
+    if fare < 0 {
+        say("Isolde", "No sailing from here today. Ask me again tomorrow.");
+        return;
+    }
+    set_text("fare", format_money(fare));
+    choice("The Grey Heron sails for Gull Isle: six hours if the wind holds, {fare} a head. Coming aboard?", ["Sail to Gull Isle", "Not today"], "captain_ask");
+    then_call("captain_answer");
+}
+
+fn captain_answer() {
+    if get_var("captain_ask") != 0 {
+        say("Isolde", "Suit yourself. The tide won't wait, but I will.");
+        return;
+    }
+    let fare = passage_fare("emberbrook_region", "isle");
+    if money() < fare {
+        say("Isolde", "{fare}, {sir|madam}, and your purse says otherwise. Come back when it's heavier.");
+        return;
+    }
+    set_state("ship_mast", "set");
+    say("Isolde", "Aboard, then. Jory, let go forward! Set the sail!");
+    travel_by("emberbrook_region", "isle", "ship");
+}
+
+// Back in port the sail is furled on its yard again.
+fn harbour_enter() {
+    set_state("ship_mast", "furled");
+}
+
+// Hask behind the Drowned Anchor's bar: an ale, a rumour, or nothing.
+fn hask_talk() {
+    set_text("ale_price", format_money(3));
+    choice("What'll it be?", ["A mug of ale ({ale_price})", "Heard anything?", "Nothing"], "hask_ask");
+    then_call("hask_answer");
+}
+
+fn hask_answer() {
+    let ask = get_var("hask_ask");
+    if ask == 0 {
+        if take_money(3) {
+            give_item("ale", 1);
+            say("Hask", "Drink it before the fog does.");
+        } else {
+            say("Hask", "No coin, no ale. That's the only law down here.");
+        }
+    } else if ask == 1 {
+        let n = (day() % 3);
+        if n == 0 {
+            say("Hask", "The Heron's captain lost a man overboard off Gull Isle last spring. Says it was the drink. Says.");
+        } else if n == 1 {
+            say("Hask", "Council barred the Hill Gate a month back. Nobody says why, which means everybody knows.");
+        } else {
+            say("Hask", "Old woman on Gull Isle reads the gulls. Half the quay won't sail without asking her.");
+        }
+    }
+}

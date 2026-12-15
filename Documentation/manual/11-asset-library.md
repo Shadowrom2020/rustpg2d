@@ -45,15 +45,17 @@ pixel from the sheets named after them (`wall_plaster_cream`, `wall_fieldstone`,
 `window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
 `window_leaded` for buildings of your own), and every building has a stone base course but the
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
-rubble, rock, hedge, the window blocks), the doors, rugs and carpet runners and the windows put on
-walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
+rubble, rock, hedge, the window blocks; the thin plaster, timber frame and grey stone panels in
+three pictures each, as three props: `plaster_panel_thin`, `plaster_panel_thin_b`,
+`plaster_panel_thin_c` and their `_side` ones; mix them along a wall so it doesn't repeat), the
+doors, rugs and carpet runners and the windows put on walls are painted at the same density; the **trees, bushes, rocks and plants** (and the earlier
 pictures of props such as ore veins, now from their full-quality originals) are pictures at 8
 pixels a world pixel, as large in the world as before; the props that were such pictures until
-0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever,
-ropes, tombstones and grave crosses, the blue door, the dungeon torch) are **3D
-models made from those pictures**, painted with them as the view saw them, their icons rendered
-from the models (the wooden, arched and dungeon doors and the cave entrance stay pictures: they lie
-flat on the floor at exits, as decorations in the *Flat* layer, which shows pictures only); the
+0.39 (barrels, pots, the keg, street lamps, candelabra, braziers, signs and the signpost, the lever
+(its knob red when off, green when on), ropes, tombstones and grave crosses, the doors, the cave
+entrance, the dungeon torch) are **3D models made from those pictures**, painted with them as the view saw them, their icons rendered
+from the models (the wooden, arched and dungeon doors and the cave entrance lie flat on the floor
+at exits, as decorations in the *Flat* layer: since 0.40 their models lie there on their backs); the
 rocks and crystals (boulder, small and cave rock, stalagmites, the purple and the blue crystal) and
 the farm, village, cave and mine props (haystack, sacks, treasure pile, big cactus, cat basket,
 scarecrow, toadstools, glowing mushrooms, bread oven, forge, beehive, campfire, mushroom patch, the
@@ -61,9 +63,16 @@ ore veins), the herbs and bushes (berry bush, feverleaf, bitterroot, moonpetal) 
 snow, desert, swamp and ruin props (snowy rock, ice block, snowman, frozen bush, cacti, desert rock,
 pillars, swamp stump and log, bog mushrooms, rubble, skull pile, wall lantern, candle ledge, purple
 arched door) are 3D models generated from their pictures, a model for each state that looked
-different (the forge lit and out, a vein mined out, a herb picked); trees, the herb bush, the
-tumbleweed and the reeds stay pictures, as do the props that lie flat (bones, animal skull, dune
-grass, snow drift, lily pads); and a
+different (the forge lit and out, a vein mined out, a herb picked); the **pines** (the big pine,
+the young pine and the small pine with all their shapes, the snowy pine and the small snowy pine) and
+the **reeds** are 3D models built by a script from their paintings (`scripts/art/props/trees.py`: the
+painting itself on upright cards round the trunk, so from the front a tree shows its painted
+outline, and tiers of branches cut from it that give the crown depth from above; a felled pine's
+stump is a model of its own); the **oaks** (the big oak and the young oak with all their shapes, the
+autumn oak) are built by the same script, their crown as clumps of leaves cut from the painted crown;
+the **spruces** (*Spruce*, *Young Spruce*, with their stumps) are built from their paintings too (the painting on crossed half-cards, with a trunk); the other trees (birches, willows, the apple, palm and dead trees), the herb bush and the
+tumbleweed stay pictures, as do the props that lie flat
+(bones, animal skull, dune grass, snow drift, lily pads); and a
 **Wooden jetty** lies flat over water. The rest is not in the new look yet: those assets are
 **placeholders** ([below](#placeholders)). The figure kit's people and creatures were made finer in 0.37 (round limbs, hands and faces, the
 shade of folds and hollows baked into the models, a fall when defeated), at the same size on
@@ -126,7 +135,7 @@ painted for it. The rest of the starter library is not in that look yet. These a
 - **characters, creatures and people**: the voxel figures of the figure kit, their pieces (hair,
   outfits) and the races' bodies, and the pixel dialog portraits;
 - **held and worn items**: the item models in the hands and on the body;
-- **props**: the 3D props (furniture, lamps, the market stalls and their wares, crates, chests,
+- **props**: the 3D props (furniture, lamps, the candles on a table, the market stalls and their wares, crates, chests,
   gates…) and the small painted props of the first batch (doors, torches, lanterns, the campfire,
   the counter…);
 - **item, spell and status icons**;

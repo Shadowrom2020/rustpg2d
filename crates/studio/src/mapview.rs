@@ -266,7 +266,7 @@ pub struct MapView {
     screen: Option<gfx::Screen>,
     size: (u32, u32),
     input: Input,
-    texture: Option<(egui::TextureId, (u32, u32))>,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
     /// The world point in the middle and the zoom; `None` until the view was shown once.
     cam: Option<(Vec2, f32)>,
     pub sel: Vec<Selection>,
@@ -512,7 +512,7 @@ fn draw_zone(z: &rustpg_engine::map::Zone, ts: f32, fill: Option<Color>, width: 
 /// What a zone says about itself on the map.
 fn zone_label(z: &rustpg_engine::map::Zone) -> String {
     match &z.kind {
-        ZoneKind::Portal { target_map, target_spawn } => format!("{} > {target_map}:{target_spawn}", z.name),
+        ZoneKind::Portal { target_map, target_spawn, .. } => format!("{} > {target_map}:{target_spawn}", z.name),
         ZoneKind::Transition { target_map, .. } if target_map.is_empty() => format!("{} (not linked)", z.name),
         ZoneKind::Transition { target_map, target_zone } => format!("{} <> {target_map}:{target_zone}", z.name),
         ZoneKind::Spawner { character, count, .. } => format!("{} [{count}x {character}]", z.name),
@@ -545,7 +545,7 @@ fn draw_ghost(cache: &mut Option<(String, u64, Map, GroundRenderer)>, scene: &Sc
     let m = editor_core::structdoc::MARGIN as i32;
     let shift = vec2((origin.0 - m) as f32 * ts, (origin.1 - m) as f32 * ts);
     let look = Look { center: scene.look.center - shift, ..scene.look };
-    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness };
+    let ghost = Scene { db: scene.db, assets: scene.assets, look, hour: scene.hour, softness: scene.softness, whole_walls: scene.whole_walls };
     let tint = Color::new(1.0, 1.0, 1.0, 0.55);
     set_camera(&look.ground());
     let view = look.visible();
@@ -723,7 +723,7 @@ impl MapView {
         }, self.ground_mode.label().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
         let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
         let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
-        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), self.draw_ms)
+        format!("map={name} size={size} tool={} sel=[{}] entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
     }
 
     /// Selects a thing and brings it into view (a search hit, a problem's place).
@@ -891,12 +891,13 @@ impl MapView {
             }
             ui.checkbox(&mut self.opts.weather, "Fog and weather").on_hover_text("The map's fog, rain or snow, as the game shows it");
             ui.checkbox(&mut self.opts.parallax, "Parallax layers").on_hover_text("The map's pictures behind it and over it that move slower or faster than the map (its settings' Parallax), as the game draws them");
+            ui.checkbox(&mut self.opts.whole_walls, "Walls whole").on_hover_text("Inside a building (a map lit Indoors) the near walls of its rooms are drawn whole, to build them; off, they are low as the game draws them, and the windows on them aren't drawn");
         })
         .response
         .on_hover_text("What of the map is drawn; what is hidden can't be picked either");
         const GRID: &str = "The tiles' lines (G)";
         const ZONES: &str = "Zones and their names";
-        const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand";
+        const BLOCKED: &str = "Where nobody can walk: red = blocked, yellow = low (water), green = opened by hand; a thick orange line on a tile's side = a thin wall (the tile is walked, the step across it isn't)";
         const LIGHT: &str = "The map's darkness and lights at the hour beside it, and the states props show then";
         const WEATHER: &str = "The map's weather";
         let opts = &mut self.opts;
@@ -2189,16 +2190,17 @@ impl MapView {
         // egui shows the picture; a new size is a new texture.
         if let (Some(rs), Some(screen)) = (p.rs, &self.screen) {
             let view = screen.texture().view();
-            let id = match self.texture {
-                Some((id, at)) if at == size => id,
-                Some((id, _)) => {
-                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, id);
-                    self.texture = Some((id, size));
-                    id
+            let id = match &mut self.texture {
+                Some((t, at)) if *at == size => t.id,
+                Some((t, at)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, t.id);
+                    *at = size;
+                    t.id
                 }
                 None => {
-                    let id = rs.renderer.write().register_native_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear);
-                    self.texture = Some((id, size));
+                    let t = crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear);
+                    let id = t.id;
+                    self.texture = Some((t, size));
                     id
                 }
             };
@@ -2219,7 +2221,7 @@ impl MapView {
     }
 
     fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
-        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness }
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness, whole_walls: self.opts.whole_walls }
     }
 
     /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
@@ -2275,7 +2277,13 @@ impl MapView {
         let pos = crate::dragref::elsewhere(ui.ctx()).or(pos);
         let at = pos.map(|q| vec2((q.x - rect.min.x) * ppp, (q.y - rect.min.y) * ppp));
         let look = self.look();
-        let world = at.map(|a| look.to_world(a));
+        // (Selecting and placing on a pier or a bridge: the point of its top under the pointer;
+        // painting and zones: the ground's.)
+        let decks = match self.tool {
+            Tool::Select | Tool::Place => p.ws.doc.as_ref().filter(|d| d.map.name == name).map(|d| rustpg_engine::decks::Decks::of_placed(&d.map, &p.ws.project.db)),
+            _ => None,
+        };
+        let world = at.map(|a| look.to_world(a)).map(|g| decks.as_ref().map_or(g, |d| d.seen_at(g)));
         self.hover = world.filter(|_| over || self.drag.is_some());
         let tile_of = |w: Vec2| ((w.x / ts).floor() as i32, (w.y / ts).floor() as i32);
         if (pressed || rpressed || mpressed) && over {
@@ -2715,8 +2723,11 @@ impl MapView {
                         pieces += p.ws.wall_line(&wall, from, world);
                     }
                     let what = p.ws.def_label(EntityKind::Prop, &wall);
-                    p.ws.commit_map(*before, &format!("Build {pieces} pieces of {what}"));
-                    p.ws.set_status(if pieces == 0 { format!("{what} stands there already") } else { format!("Built {pieces} pieces of {what}") });
+                    // (With a door chosen: the new wall's middle piece becomes it.)
+                    let door = if self.build.wall_door.is_empty() || pieces == 0 { None } else { p.ws.door_in_new_wall(before.decor(), &self.build.wall_door) };
+                    let with = if door.is_some() { " with a door" } else { "" };
+                    p.ws.commit_map(*before, &format!("Build {pieces} pieces of {what}{with}"));
+                    p.ws.set_status(if pieces == 0 { format!("{what} stands there already") } else { format!("Built {pieces} pieces of {what}{with}") });
                 }
             }
             Some(Drag::BuildRect { from }) if held => self.drag = Some(Drag::BuildRect { from }),
@@ -2728,7 +2739,7 @@ impl MapView {
                     let b = &self.build;
                     let done = match b.mode {
                         BuildMode::Room if b.round => p.ws.build_round_room(r, &b.wall, &b.floor),
-                        BuildMode::Room => p.ws.build_room(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof))),
+                        BuildMode::Room => p.ws.build_room_with(r, &b.wall, &b.floor, b.all_sides, b.room_roof.then_some((b.style.as_str(), b.roof)), if b.all_sides { &b.room_door } else { "" }, if b.all_sides { &b.room_window } else { "" }),
                         BuildMode::House if b.round => p.ws.build_round_house(r, &b.style, b.storeys, b.round_roof),
                         BuildMode::House => p.ws.build_house(r, &b.style, b.storeys),
                         _ => p.ws.build_roof(&build::tiles_in(r, ts), &b.style, b.roof, &b.wall),
@@ -2860,6 +2871,14 @@ impl MapView {
                     build::Put::Gap => "",
                 };
                 let done = p.ws.put_opening(world, self.build.put, piece);
+                p.ws.set_status(done.unwrap_or_else(|e| e));
+            }
+            BuildMode::Level => {
+                let window = if self.build.level_up { self.build.room_window.clone() } else { String::new() };
+                let done = p.ws.add_level(tile, self.build.level_up, &self.build.level_name, &window);
+                if done.is_ok() {
+                    self.build.level_name.clear();
+                }
                 p.ws.set_status(done.unwrap_or_else(|e| e));
             }
         }
@@ -3145,6 +3164,12 @@ impl MapView {
         // (The map is taken out while it is drawn: its overview is refreshed on the way.)
         let current = ws.doc.as_ref().is_some_and(|d| d.map.name == name);
         let Some(mut doc) = (if current { ws.doc.take() } else { ws.parked.remove(name) }) else { return };
+        // The models the map shows, loaded side by side before it is drawn (the editor loads a
+        // model when it is first shown: one by one as the drawing asks would take longer).
+        let needs = rustpg_engine::runtime::needs::map_needs(&ws.project.db, &doc.map, true);
+        if !ws.assets.models.all_loaded(&needs) {
+            ws.assets.models.need(&needs);
+        }
         if doc.overview.decor_stale {
             doc.overview.refresh_decor(&doc.map, &ws.assets, &ws.project.db);
         }
@@ -3166,7 +3191,7 @@ impl MapView {
         self.draw_ms = started.elapsed().as_secs_f32() * 1000.0;
         if rustpg_engine::perf::first("editor first_map_tab") {
             rustpg_engine::perf::say(&format!("editor first_map_tab ms={:.1} took_ms={:.1} map={name}", rustpg_engine::perf::since_start_ms(), self.draw_ms));
-            rustpg_engine::perf::memory("first_map_tab");
+            ws.perf_memory("first_map_tab");
         }
     }
 
@@ -3181,6 +3206,8 @@ impl MapView {
         let ts = ws.ts();
         let opts = ViewOpts { grid: spec.grid.unwrap_or(false), collision: spec.collision.unwrap_or(false), zones: spec.zones.unwrap_or(false), ..ViewOpts::default() };
         let mut view = MapView { opts, plain_grid: true, ..Default::default() };
+        // (A picture doesn't show a water field still being made.)
+        view.ground.wait_for_water();
         // The picture's size for the tiles at the zoom asked for (room above for what stands
         // on the northern tiles), at most 2048 pixels a side.
         let (rw, rh) = (w as f32 * ts, h as f32 * ts);
@@ -3223,6 +3250,18 @@ impl MapView {
 
         let weather = if self.opts.weather { doc.map.weather } else { rustpg_engine::map::Weather::default() };
         let base = if self.opts.lighting { render::lighting::ambient(doc.map.lighting, self.opts.hour) } else { None };
+        // Inside a building: the daylight through the windows, as the game has it (no shadows here).
+        let indoors = doc.map.lighting.mode == rustpg_engine::map::LightMode::Indoors;
+        render::scene3d::set_indoors(indoors);
+        let inside = (indoors && base.is_some()).then(|| {
+            let rooms = rustpg_engine::rooms::Rooms::of(&doc.map, scene.db);
+            let windows = render::interior::map_windows(&doc.map, scene.db, &scene.assets.models, &rooms);
+            let rain = if weather.active() && weather.kind == rustpg_engine::map::WeatherKind::Rain { weather.intensity } else { 0.0 };
+            let middle = rooms.at(look.center);
+            (render::interior::fills(&windows, &rooms, self.opts.hour, rain), render::interior::patches(&windows, &rooms, self.opts.hour, rain), render::interior::fill_of(&windows, middle, self.opts.hour, rain))
+        });
+        // (Nothing falls inside a building: the weather is outside, in the windows' light.)
+        let weather = if indoors { rustpg_engine::map::Weather::default() } else { weather };
         // Lights only where it is dark (weather alone just tints the daylight), as in the game.
         let hidden = ws.view_marks(&doc.map.name, false);
         let hide = crate::scene::Hide { things: !self.layers[2], scenery: !self.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(&doc.map) };
@@ -3259,14 +3298,20 @@ impl MapView {
         }
         // (In three dimensions the lamps light the scene's surfaces from their sides.)
         if let Some((ambient, lights, _)) = &lighting {
-            render::scene3d::lamps(*ambient, lights, ts, time);
+            render::scene3d::lamps(inside.as_ref().map_or(*ambient, |i| i.2), lights, ts, time);
+        }
+        if let Some((_, patches, _)) = &inside {
+            render::scene3d::indoor(patches.clone(), Vec::new());
         }
         scene.draw_objects(map, view, overview, WHITE, matches!(self.tool, Tool::Terrain | Tool::Place), &hide);
         if self.opts.parallax {
             render::parallax::draw(scene.assets, &map.parallax, true, view, time as f32);
         }
         if let Some((ambient, lights, panes)) = lighting {
-            self.light_pass.get_or_insert_with(LightPass::new).draw_with_panes(&cam, ambient, &lights, &panes, ts, time);
+            let (fills, patches) = inside.as_ref().map_or((&[][..], &[][..]), |i| (&i.0[..], &i.1[..]));
+            self.light_pass.get_or_insert_with(LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, time);
+            // The lamps' streaks on the water, as the game draws them: after the light map.
+            render::scene3d::draw_glow();
             set_camera(&cam);
         }
         if weather.active() && !overview {
@@ -3318,6 +3363,22 @@ impl MapView {
                 if r.overlaps(&view) {
                     let c = if prop.low { Color::new(1.0, 0.85, 0.1, 0.9) } else { Color::new(1.0, 0.2, 0.2, 0.9) };
                     draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.5 * px, c);
+                }
+            }
+            // The edges thin walls cut (0.41): their tiles are walked, the step across the side
+            // isn't (as the game plans routes: `decor::thin_wall_edges`): a line on that side.
+            let edges = rustpg_engine::decor::thin_wall_edges(map, scene.db, &[]);
+            let edge = Color::new(1.0, 0.3, 0.05, 1.0);
+            for y in y0..y1 {
+                for x in x0..x1 {
+                    let e = edges[(y * map.width + x) as usize];
+                    let (fx, fy) = (x as f32 * ts, y as f32 * ts);
+                    if e & rustpg_engine::decor::EDGE_S != 0 {
+                        draw_line(fx, fy + ts, fx + ts, fy + ts, 6.0 * px, edge);
+                    }
+                    if e & rustpg_engine::decor::EDGE_E != 0 {
+                        draw_line(fx + ts, fy, fx + ts, fy + ts, 6.0 * px, edge);
+                    }
                 }
             }
         }
@@ -3487,10 +3548,12 @@ impl MapView {
                                 }
                                 let facing = rustpg_engine::decor::turn_facing(if def.turns() { turn } else { 0 });
                                 let draw = || scene.assets.draw_prop(scene.db, def, 0, facing, 0, at, false, ghost);
+                                // (On a pier or a bridge: standing on its top, as it will be drawn.)
+                                let on = if def.walk_on.is_some() { 0.0 } else { ws.doc.as_ref().map_or(0.0, |d| scene.decks(&d.map).height_at(rustpg_engine::decks::prop_middle(def, at, facing, false))) };
                                 if def.flat {
                                     draw();
                                 } else {
-                                    scene.standing(at, draw);
+                                    scene.standing_on(at, on, draw);
                                 }
                                 draw_circle_lines(at.x, at.y, 3.0 * px, 1.5 * px, YELLOW);
                             }
@@ -3531,6 +3594,13 @@ impl MapView {
                             draw_line(a.x, a.y, e.x, e.y, 4.0 * px, col);
                         }
                         (_, BuildMode::Roof) if b.roof_draw != RoofDraw::Rectangle => draw_rectangle_lines(fx, fy, ts, ts, 2.0 * px, col),
+                        // The stair's tile (going up, the two it rises over north of it).
+                        (_, BuildMode::Level) => {
+                            draw_rectangle_lines(fx, fy, ts, ts, 3.0 * px, col);
+                            if b.level_up {
+                                draw_rectangle_lines(fx, fy - 2.0 * ts, ts, 2.0 * ts, 1.5 * px, Color::new(1.0, 0.85, 0.2, 0.5));
+                            }
+                        }
                         (_, BuildMode::Doors) => {
                             // What a click would change.
                             if let Some(hit) = ws.build_pick(w, |d| build::is_wall(d) || build::is_house(d)) {
@@ -4359,6 +4429,49 @@ mod ui_tests {
         kept.unwrap();
     }
 
+    /// The editor loads a model when it is first shown: a project opened holds none, a map drawn
+    /// those it shows (side by side before its first frame), another map adds its own; the art
+    /// loaded again keeps them, reading again only a file that changed. Needs a graphics adapter.
+    #[test]
+    fn a_map_tab_loads_what_its_map_shows_and_a_reload_keeps_it() {
+        use rustpg_engine::render::model::Need;
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-needs", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        assert!(ws.assets.models.loaded_needs().is_empty(), "nothing loaded for nothing");
+        let shot = |ws: &mut Workspace, map: &str| {
+            ws.open_map(map);
+            let (w, h) = ws.doc.as_ref().map(|d| (d.map.width, d.map.height)).unwrap();
+            MapView::shot(ws, &editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(0.5), grid: None, collision: None, zones: None, text: String::new() }).unwrap();
+            rustpg_engine::runtime::needs::map_needs(&ws.project.db, &ws.doc.as_ref().unwrap().map, true)
+        };
+        let house = shot(&mut ws, "house");
+        let loaded = ws.assets.models.loaded_needs();
+        assert!(ws.assets.models.all_loaded(&house) && !loaded.is_empty());
+        assert!(loaded.iter().all(|n| house.contains(n)), "only what the house shows: {:?}", loaded.iter().filter(|n| !house.contains(n)).collect::<Vec<_>>());
+        let village = shot(&mut ws, "village");
+        let both = ws.assets.models.loaded_needs();
+        assert!(both.len() > loaded.len() && both.iter().all(|n| house.contains(n) || village.contains(n)));
+        // A model's file written anew (as an import does): read again; the rest kept as it was.
+        let id = loaded.iter().find_map(|n| if let Need::Model(id) = n { Some(id.clone()) } else { None }).unwrap();
+        let file = ws.project.db.model(&id).unwrap().file.clone();
+        let other = ws.project.db.models.iter().find(|m| m.file != file && m.part.is_none() && m.clip_files.is_empty() && m.shared_clips.is_empty() && m.texture.is_empty()).unwrap().file.clone();
+        let was = ws.assets.models.info(&id).unwrap().vertices;
+        std::fs::copy(dir.join(&other), dir.join(&file)).unwrap();
+        rustpg_engine::render::shared::forget(&dir.join(&file));
+        ws.reload_assets();
+        assert_eq!(ws.assets.models.loaded_needs(), both, "what was shown is still loaded");
+        assert!(ws.assets.models.is_loaded(&id) && ws.assets.models.info(&id).unwrap().vertices != was, "{id} read again from {other}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// A click on what hangs above everyone (a window's glow on Tilda's shop, as older projects
     /// placed them: put there for the test, the example's windows light themselves) picks it, not
     /// the house it hangs on; and a building is hit where it is drawn, not far above it (the
@@ -4470,7 +4583,7 @@ mod ui_tests {
             let map = &s.ws.doc.as_ref().unwrap().map;
             let hidden = s.ws.view_marks("village", false);
             let hide = crate::scene::Hide { things: !s.view.layers[2], scenery: !s.view.layers[1], uids: hidden.entities.clone(), slots: hidden.slots(map) };
-            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0 }.lights(map, &hide).len()
+            Scene { db: &s.ws.project.db, assets: &s.ws.assets, look: s.view.look(), hour: None, softness: 1.0, whole_walls: false }.lights(map, &hide).len()
         };
         let (lamps, pieces) = {
             let s = h.state();

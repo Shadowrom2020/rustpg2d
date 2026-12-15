@@ -77,7 +77,7 @@ impl Workspace {
             Some(d) if !d.is_dirty() && self.watch.as_known(&file) => StartMap::Open(d.map.zones.iter().any(|z| z.name == cfg.start_spawn)),
             _ => StartMap::File(stamp(&file)),
         };
-        let models = db.models.iter().flat_map(|d| std::iter::once(&d.file).chain(d.clip_paths()));
+        let models = db.models.iter().flat_map(|d| d.files());
         let item_models = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| &m.file));
         let fonts = cfg.fonts.ids().filter_map(|id| db.font(id)).flat_map(|d| std::iter::once(&d.file).chain((!d.license.is_empty()).then_some(&d.license)));
         let named = db.sheets.iter().map(|d| &d.image).chain(db.materials.iter().flat_map(|d| std::iter::once(&d.texture).chain([&d.second_texture, &d.detail].into_iter().filter(|f| !f.is_empty())))).chain(db.sounds.iter().map(|d| &d.file)).chain(models).chain(item_models).chain(fonts);

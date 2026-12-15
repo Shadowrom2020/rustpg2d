@@ -1,7 +1,7 @@
 //! Pictures in memory ([`Image`]), on the GPU ([`Texture2D`]), and pictures drawn into
 //! ([`RenderTarget`], [`Screen`]).
 
-use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use glam::{vec2, Vec2};
@@ -20,6 +20,27 @@ pub enum FilterMode {
     #[default]
     Linear = 0,
     Nearest = 1,
+}
+
+/// What a texture shows past its edges, on one axis (texture coordinates outside 0..1): its edge
+/// pixels drawn on (the default), the picture again, or the picture again mirrored (glTF's
+/// samplers' wrap modes).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum Wrap {
+    #[default]
+    Clamp = 0,
+    Repeat = 1,
+    Mirror = 2,
+}
+
+impl Wrap {
+    fn of(n: u8) -> Wrap {
+        match n {
+            1 => Wrap::Repeat,
+            2 => Wrap::Mirror,
+            _ => Wrap::Clamp,
+        }
+    }
 }
 
 /// A picture in memory: RGBA, 8 bits each, rows from the top.
@@ -180,14 +201,60 @@ impl Image {
         }
     }
 
+    /// How many levels [`Image::mip_chain`] makes of this picture when asked for `levels`.
+    pub fn mip_chain_len(&self, levels: u32) -> u32 {
+        let most = 32 - (self.width as u32).max(self.height as u32).max(1).leading_zeros();
+        levels.clamp(1, most)
+    }
+
+    /// The levels of a mipmapped texture of this picture, at most `levels` ([`Image::half`] each
+    /// after the first; no further than 1 x 1): what [`Texture2D::from_mips`] uploads. CPU work only,
+    /// for any thread.
+    pub fn mip_chain(&self, levels: u32) -> Vec<Image> {
+        let mut chain = vec![self.clone()];
+        chain.extend(self.mips(levels));
+        chain
+    }
+
+    /// [`Image::mip_chain`] without its first level (the picture itself, not copied): the further
+    /// levels [`Texture2D::from_mips`] takes beside it.
+    pub fn mips(&self, levels: u32) -> Vec<Image> {
+        let n = self.mip_chain_len(levels) as usize;
+        let mut out: Vec<Image> = Vec::with_capacity(n.saturating_sub(1));
+        for _ in 1..n {
+            let next = out.last().unwrap_or(self).half();
+            out.push(next);
+        }
+        out
+    }
+
     /// The picture at half its size (rounded down, as a texture's next mipmap level), each pixel
     /// the mean of the two by two it covers, colours weighed by their alpha (a clear pixel's
-    /// colour doesn't darken its neighbours).
+    /// colour doesn't darken its neighbours). A large picture is halved in bands of rows on
+    /// threads side by side (each band reads only its own rows: the same bytes).
     pub fn half(&self) -> Image {
         let (w, h) = (self.width as usize, self.height as usize);
         let (hw, hh) = ((w / 2).max(1), (h / 2).max(1));
         let mut bytes = vec![0u8; hw * hh * 4];
-        for y in 0..hh {
+        let threads = if hw * hh >= HALF_ON_THREADS_FROM { std::thread::available_parallelism().map_or(1, |n| n.get()).saturating_sub(1).clamp(1, 8) } else { 1 };
+        if threads <= 1 {
+            self.half_rows(&mut bytes, 0, hw);
+        } else {
+            let rows = hh.div_ceil(threads);
+            std::thread::scope(|s| {
+                for (k, band) in bytes.chunks_mut(rows * hw * 4).enumerate() {
+                    s.spawn(move || self.half_rows(band, k * rows, hw));
+                }
+            });
+        }
+        Image { bytes, width: hw as u16, height: hh as u16 }
+    }
+
+    /// The rows of [`Image::half`] from row `y0` on into `out` (whole rows of `hw` pixels).
+    fn half_rows(&self, out: &mut [u8], y0: usize, hw: usize) {
+        let (w, h) = (self.width as usize, self.height as usize);
+        for (r, row) in out.chunks_mut(hw * 4).enumerate() {
+            let y = y0 + r;
             for x in 0..hw {
                 let (mut rgb, mut a, mut plain, mut n) = ([0u32; 3], 0u32, [0u32; 3], 0u32);
                 for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
@@ -200,14 +267,13 @@ impl Image {
                     a += p[3] as u32;
                     n += 1;
                 }
-                let o = (y * hw + x) * 4;
+                let o = x * 4;
                 for c in 0..3 {
-                    bytes[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
+                    row[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
                 }
-                bytes[o + 3] = (a / n) as u8;
+                row[o + 3] = (a / n) as u8;
             }
         }
-        Image { bytes, width: hw as u16, height: hh as u16 }
     }
 
     /// Writes the picture as a PNG file, **bottom row first**: right for [`get_screen_data`], whose
@@ -224,7 +290,34 @@ impl Image {
     }
 }
 
+/// Pixels of a half picture from which [`Image::half`] works on threads side by side (below, starting
+/// them costs more than they save).
+const HALF_ON_THREADS_FROM: usize = 256 * 256;
+
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+/// The textures alive now and their bytes on the card ([`textures_held`]).
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
+
+/// How many textures are alive in this process and about how much of the card they take (every
+/// level of their mipmaps, four bytes a pixel): `RUSTPG_PERF`'s memory lines, whoever made them
+/// (sheets, models, the ground, fonts, the minimap, render targets).
+pub fn textures_held() -> (usize, usize) {
+    (LIVE.load(Ordering::Relaxed), LIVE_BYTES.load(Ordering::Relaxed))
+}
+
+/// The bytes of a `width` x `height` texture with `levels` mipmap levels (each half the last).
+fn texture_bytes(width: u32, height: u32, levels: u32) -> usize {
+    (0..levels.max(1)).map(|k| ((width >> k).max(1) as usize) * ((height >> k).max(1) as usize) * 4).sum()
+}
+
+impl Drop for TexInner {
+    fn drop(&mut self) {
+        LIVE.fetch_sub(1, Ordering::Relaxed);
+        LIVE_BYTES.fetch_sub(texture_bytes(self.width, self.height, self.texture.mip_level_count()), Ordering::Relaxed);
+    }
+}
 
 pub(crate) struct TexInner {
     pub id: u64,
@@ -233,6 +326,9 @@ pub(crate) struct TexInner {
     pub width: u32,
     pub height: u32,
     filter: AtomicU8,
+    /// How it wraps across and down ([`Texture2D::set_wrap`]): [`Wrap`]'s numbers, across in the
+    /// low four bits.
+    wrap: AtomicU8,
     /// The bind groups of the texture with the linear and the nearest sampler, made when first drawn.
     bind: [OnceLock<wgpu::BindGroup>; 2],
     /// What of it glows ([`Texture2D::set_emissive`]): the 3D scene adds it after lighting.
@@ -280,6 +376,10 @@ impl Texture2D {
             view_formats: &[],
         });
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        // (Two counters: what the card holds is asked for only by the perf report, which can't
+        // walk every owner of a texture.)
+        LIVE.fetch_add(1, Ordering::Relaxed);
+        LIVE_BYTES.fetch_add(texture_bytes(width.max(1), height.max(1), mips.max(1)), Ordering::Relaxed);
         Texture2D(Arc::new(TexInner {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             texture,
@@ -287,6 +387,7 @@ impl Texture2D {
             width: width.max(1),
             height: height.max(1),
             filter: AtomicU8::new(filter as u8),
+            wrap: AtomicU8::new(0),
             bind: [OnceLock::new(), OnceLock::new()],
             emissive: OnceLock::new(),
             scene_bind: [OnceLock::new(), OnceLock::new()],
@@ -338,18 +439,25 @@ impl Texture2D {
     /// filtered texture then blends the levels nearest the size it is drawn at instead of skipping
     /// pixels (no shimmer). A third more memory; [`Texture2D::update`] only changes the first level.
     pub fn from_image_mipmapped(image: &Image, levels: u32) -> Texture2D {
+        Texture2D::from_mips(image, &image.mips(levels))
+    }
+
+    /// A texture filtered linearly whose first level is `first` and whose further levels are
+    /// `rest` (each half the last: the tail of [`Image::mip_chain`], which any thread may make);
+    /// only the upload is done here.
+    pub fn from_mips(first: &Image, rest: &[Image]) -> Texture2D {
         let ctx = get_context();
-        let (w, h) = (image.width as u32, image.height as u32);
-        let most = 32 - w.max(h).max(1).leading_zeros();
-        let n = levels.clamp(1, most);
-        let t = Texture2D::create_with(&ctx.gpu, w, h, false, FilterMode::Linear, n);
-        t.write_level(&ctx.gpu, 0, 0, 0, w, h, &image.bytes);
-        let mut level = image.clone();
-        for k in 1..n {
-            level = level.half();
-            t.write_level(&ctx.gpu, k, 0, 0, level.width as u32, level.height as u32, &level.bytes);
+        let (w, h) = (first.width as u32, first.height as u32);
+        let t = Texture2D::create_with(&ctx.gpu, w, h, false, FilterMode::Linear, 1 + rest.len() as u32);
+        for (k, level) in std::iter::once(first).chain(rest).enumerate() {
+            t.write_level(&ctx.gpu, k as u32, 0, 0, level.width as u32, level.height as u32, &level.bytes);
         }
         t
+    }
+
+    /// About how much of the card it takes: four bytes a pixel, every level of its mipmaps.
+    pub fn bytes(&self) -> usize {
+        texture_bytes(self.0.width, self.0.height, self.levels())
     }
 
     /// How many levels the texture has (1 without mipmaps).
@@ -408,6 +516,19 @@ impl Texture2D {
         }
     }
 
+    /// How the texture shows past its edges, across (`u`) and down (`v`): clamped to its edge
+    /// unless set (a model's texture repeats where its file's sampler says so). Set before the
+    /// texture is first drawn: its bind groups keep the sampler they were made with.
+    pub fn set_wrap(&self, u: Wrap, v: Wrap) {
+        self.0.wrap.store(u as u8 | (v as u8) << 4, Ordering::Relaxed);
+    }
+
+    /// How it wraps across and down ([`Texture2D::set_wrap`]).
+    pub fn wrap(&self) -> (Wrap, Wrap) {
+        let w = self.0.wrap.load(Ordering::Relaxed);
+        (Wrap::of(w & 15), Wrap::of(w >> 4))
+    }
+
     /// The same texture (macroquad told apart owning and weak clones; here every clone shares).
     pub fn weak_clone(&self) -> Texture2D {
         self.clone()
@@ -421,7 +542,7 @@ impl Texture2D {
                 layout: &gpu.texture_layout,
                 entries: &[
                     wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(if filter == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear }) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(gpu.sampler(filter, self.wrap())) },
                 ],
             })
         })
@@ -445,16 +566,17 @@ impl Texture2D {
     pub(crate) fn scene_bind_group(&self, gpu: &Gpu, none: &Texture2D) -> &wgpu::BindGroup {
         let filter = self.filter();
         self.0.scene_bind[filter as usize].get_or_init(|| {
-            let sampler = |f: FilterMode| if f == FilterMode::Nearest { &gpu.nearest } else { &gpu.linear };
             let glow = self.emissive().unwrap_or(none);
+            // (The emissive texture is read with the same coordinates: it wraps as the colour does.)
+            let wrap = self.wrap();
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("gfx scene texture"),
                 layout: &gpu.scene_layout,
                 entries: &[
                     wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&self.0.view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(sampler(filter)) },
+                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(gpu.sampler(filter, wrap)) },
                     wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&glow.0.view) },
-                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(sampler(glow.filter())) },
+                    wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(gpu.sampler(glow.filter(), wrap)) },
                 ],
             })
         })
@@ -481,40 +603,10 @@ impl Texture2D {
         crate::flush();
         let gpu = &get_context().gpu;
         let (w, h) = (self.0.width, self.0.height);
-        #[cfg(target_arch = "wasm32")]
-        {
-            let mut bytes = vec![0u8; (w * h * 4) as usize];
-            if !self.read_webgl(gpu, &mut bytes) {
-                crate::logging::write("warn", "[gfx] reading a texture back failed");
-            }
-            Image { width: w as u16, height: h as u16, bytes }
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.read_buffer(gpu, w, h)
     }
 
-    /// The web: `readPixels` on a framebuffer of the texture, through wgpu's WebGL context.
-    #[cfg(target_arch = "wasm32")]
-    fn read_webgl(&self, gpu: &Gpu, bytes: &mut [u8]) -> bool {
-        use glow::HasContext;
-        // Safety: the device and the texture are wgpu's GL backend's (the only one of the web
-        // build); the framebuffer made here is unbound and deleted again.
-        unsafe {
-            let (Some(device), Some(texture)) = (gpu.device.as_hal::<wgpu::hal::api::Gles>(), self.0.texture.as_hal::<wgpu::hal::api::Gles>()) else { return false };
-            let wgpu::hal::gles::TextureInner::Texture { raw, .. } = texture.inner else { return false };
-            let gl = device.context().lock();
-            let Ok(fbo) = gl.create_framebuffer() else { return false };
-            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(fbo));
-            gl.framebuffer_texture_2d(glow::READ_FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(raw), 0);
-            gl.read_pixels(0, 0, self.0.width as i32, self.0.height as i32, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelPackData::Slice(Some(bytes)));
-            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, None);
-            gl.delete_framebuffer(fbo);
-        }
-        true
-    }
-
-    /// Desktops: a copy into a buffer, mapped when the GPU is done.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// A copy into a buffer, mapped when the GPU is done.
     fn read_buffer(&self, gpu: &Gpu, w: u32, h: u32) -> Image {
         let row = (w * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor { label: Some("gfx readback"), size: (row * h) as u64, usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ, mapped_at_creation: false });
@@ -753,6 +845,93 @@ pub fn set_default_filter_mode(filter: FilterMode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A texture's bytes are four a pixel, every mipmap level counted (each half the last, at
+    /// least one pixel).
+    #[test]
+    fn texture_bytes_count_every_level() {
+        assert_eq!(texture_bytes(256, 128, 1), 256 * 128 * 4);
+        assert_eq!(texture_bytes(4, 2, 3), (8 + 2 + 1) * 4);
+        assert_eq!(texture_bytes(0, 0, 0), 4, "a texture is at least a pixel");
+    }
+
+    /// A mipmap chain halves down to the levels asked for, no further than 1 x 1, each level the
+    /// last one's half.
+    #[test]
+    fn a_mip_chain_halves_each_level() {
+        let img = Image { bytes: (0..8 * 4 * 4).map(|i| (i * 7 % 251) as u8).collect(), width: 8, height: 4 };
+        let chain = img.mip_chain(6);
+        assert_eq!(chain.iter().map(|l| (l.width, l.height)).collect::<Vec<_>>(), [(8, 4), (4, 2), (2, 1), (1, 1)]);
+        assert_eq!(img.mip_chain_len(6), 4);
+        assert_eq!(img.mip_chain(2).len(), 2);
+        assert_eq!(chain[0].bytes, img.bytes);
+        for k in 1..chain.len() {
+            assert_eq!(chain[k].bytes, chain[k - 1].half().bytes);
+        }
+    }
+
+    /// Halving as it is defined, one pixel after the other on one thread (as it was before bands).
+    fn half_plainly(img: &Image) -> Image {
+        let (w, h) = (img.width as usize, img.height as usize);
+        let (hw, hh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut bytes = vec![0u8; hw * hh * 4];
+        for y in 0..hh {
+            for x in 0..hw {
+                let (mut rgb, mut a, mut plain, mut n) = ([0u32; 3], 0u32, [0u32; 3], 0u32);
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let (sx, sy) = ((x * 2 + dx).min(w - 1), (y * 2 + dy).min(h - 1));
+                    let p = &img.bytes[(sy * w + sx) * 4..(sy * w + sx) * 4 + 4];
+                    for c in 0..3 {
+                        rgb[c] += p[c] as u32 * p[3] as u32;
+                        plain[c] += p[c] as u32;
+                    }
+                    a += p[3] as u32;
+                    n += 1;
+                }
+                let o = (y * hw + x) * 4;
+                for c in 0..3 {
+                    bytes[o + c] = rgb[c].checked_div(a).unwrap_or(plain[c] / n) as u8;
+                }
+                bytes[o + 3] = (a / n) as u8;
+            }
+        }
+        Image { bytes, width: hw as u16, height: hh as u16 }
+    }
+
+    /// Halving in bands on threads gives the plain halving's bytes, and `mips` the chain's levels
+    /// after the first, over sizes small and large, odd ones, one pixel wide or tall, clear parts.
+    #[test]
+    fn mips_by_bands_are_the_plain_chain() {
+        let mut seed = 777u32;
+        let mut next = move || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            seed >> 8
+        };
+        let mut sizes: Vec<(u16, u16)> = vec![(1, 1), (1, 7), (9, 1), (2, 2), (3, 5), (1, 1200), (1300, 1), (513, 512), (1031, 777), (2048, 600)];
+        for _ in 0..6 {
+            sizes.push((1 + (next() % 1400) as u16, 1 + (next() % 900) as u16));
+        }
+        for (w, h) in sizes {
+            let bytes: Vec<u8> = (0..w as usize * h as usize).flat_map(|i| {
+                let v = next();
+                // (A third clear, some of those with colour left in them.)
+                let a = if v % 3 == 0 { 0 } else { (v >> 4) as u8 };
+                [(v >> 8) as u8, (v >> 12) as u8, (v >> 16) as u8, if i % 17 == 0 { 255 } else { a }]
+            }).collect();
+            let img = Image { bytes, width: w, height: h };
+            let plain = half_plainly(&img);
+            let half = img.half();
+            assert_eq!((half.width, half.height), (plain.width, plain.height), "{w}x{h}");
+            assert!(half.bytes == plain.bytes, "{w}x{h}: half differs");
+            let chain = img.mip_chain(4);
+            let mips = img.mips(4);
+            assert_eq!(mips.len() + 1, chain.len(), "{w}x{h}");
+            for (k, m) in mips.iter().enumerate() {
+                let want = if k == 0 { plain.clone() } else { half_plainly(&mips[k - 1]) };
+                assert!(m.bytes == chain[k + 1].bytes && m.bytes == want.bytes, "{w}x{h}: level {} differs", k + 1);
+            }
+        }
+    }
 
     /// Bleeding as it is defined: every pass walks the whole picture, and a clear pixel beside
     /// coloured ones takes their mean.

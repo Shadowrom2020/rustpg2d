@@ -23,7 +23,7 @@ interest you.
 11. [The asset library](11-asset-library.md): shared assets, the Library tab, packs and sources, scripted assets
 12. [Languages](12-languages.md): translating a game
 13. [AI agents](13-ai-agents.md): letting an AI assistant work in the editor, and every tool it gets
-14. [Publishing](14-publishing.md): exporting for Windows, macOS, Linux and the web, itch.io
+14. [Publishing](14-publishing.md): exporting for Windows, macOS and Linux, itch.io
 15. [The player's guide](15-players-guide.md): controls, menus and options, as your players see them
 16. [Troubleshooting](16-troubleshooting.md): common problems and their fixes
 17. [Testing your game](17-testing.md): driving the game from a script (autoplay), the `status` line

@@ -123,7 +123,10 @@ fn wares_follow_the_counter_and_the_stall_they_lie_on() {
         frames(game, 120);
         assert_eq!(field(game, "map"), map);
         assert_eq!(field(game, "tile"), format!("({},{})", tile.0, tile.1));
-        let got = on_top(game);
+        // (Inside a building, a map lit Indoors, the windows on the near walls are always gone with
+        // their low walls (0.41): not what this test follows.)
+        let indoors = map == "bakery";
+        let got: Vec<String> = on_top(game).into_iter().filter(|o| !(indoors && o.starts_with("window_") && o.ends_with(":hidden"))).collect();
         assert_eq!(got, want, "{map} at {tile:?}: on_top={got:?}");
         if map == "walltest" {
             // The pointer doesn't find the south window while it is gone; it does once it is back.

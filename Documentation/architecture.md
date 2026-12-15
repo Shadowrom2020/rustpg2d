@@ -20,6 +20,9 @@ their items (*Loading*, *Scaling*, *Weak spots*, the look study…) used below a
 Those of 0.39 (*In three dimensions*: `3d-scene`, `3d-figures`, `3d-ground`, `3d-light`, the picture
 props as models, `3d-cleanup`, *The weak spots*) are `ROADMAP.md` before its clean-up of 2026-12-06
 (`git show 5105ebea:ROADMAP.md`).
+Those of 0.39 to 0.41 as released together (*In three dimensions*, *Finer shapes*, *A world more beautiful*: round buildings, heads, body types,
+the rename, the bed's rest, the weak spots, water, the people, the kit's bodies, figures from base meshes, the port town, interiors, the
+forest's ways, the web game, the graphics limits) are `ROADMAP.md` before its clean-up of 2026-12-14 (`git show ed632665:ROADMAP.md`).
 What is still true of them is written below, beside what it concerns; what is still open is
 under *Known gaps* (§8).
 
@@ -33,20 +36,17 @@ under *Known gaps* (§8).
 | `crates/editor-core` | ~31 000 | the editor without a UI: the workspace, commands, the one undo history, the field schema, the agent (MCP) server |
 | `crates/studio` | ~26 000 | the editor (package and binary `rustpg-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
 | `crates/packaging` | ~500 | AppImage and Flatpak bundles from an `AppSpec` |
-| `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist`, `cargo xtask-web` |
+| `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist` |
 
 Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100), clippy with
 `-D warnings`. The stack, as `Cargo.toml` and `Cargo.lock` have it:
 
-- **Platform layer** (`crates/gfx`): **wgpu 30** (feature `webgl`: WebGL 2 in browsers; the
-  version egui-wgpu 0.38 uses, so the editor can hand its device to the engine), **winit 0.30**,
+- **Platform layer** (`crates/gfx`): **wgpu 30** (the version egui-wgpu 0.38 uses, so the editor can hand its device to the engine), **winit 0.30**,
   **fontdue 0.9** (the rasteriser macroquad used, so glyphs keep their pixels), **glam 0.34**
   (`scalar-math`: the vertex layout needs unaligned `Vec4`), **bytemuck**, **image 0.25** (PNG and
   JPEG decoding), **quad-rand 0.2** (re-exported as `gfx::rand`: the same numbers for the same seed
   as macroquad's `rand`), **kira 0.12** without its default features (cpal, ogg, vorbis, wav, pcm:
-  the realtime thread priority would want D-Bus), **pollster 1** natively; on the web
-  **wasm-bindgen 0.2** (0.2.130 in `Cargo.lock`), wasm-bindgen-futures, js-sys, web-sys and
-  **glow 0.17** (reading textures back through WebGL). Shapes, text with its glyph atlas, cameras,
+  the realtime thread priority would want D-Bus), **pollster 1**. Shapes, text with its glyph atlas, cameras,
   colours and rectangles are macroquad's own code (MIT OR Apache-2.0,
   `crates/gfx/LICENSE-macroquad-MIT`), and the drawing API keeps macroquad 0.4's names: the engine
   imports `gfx::prelude::*` where it imported macroquad's prelude.
@@ -57,7 +57,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   decodes Ogg Vorbis music so loops can be gapless; **gltf 1** (3D models), **ttf-parser 0.25**
   (which characters a project font has), **libm** (the math functions newer glibc re-versioned,
   `glibc_compat.rs`, so release binaries built on a rolling distribution still need only glibc
-  2.34); natively **zip 9**; with the feature
+  2.34); **zip 9**; with the feature
   `schema` **schemars 1** and **serde_json** (the editor's forms).
 - **Editor core:** **rmcp 3** + **tokio** + **axum 0.8** + **schemars** + **serde_json** (the agent
   server), **ureq 3** with rustls (the starter library's download, Generate art with Meshy),
@@ -66,12 +66,12 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   Wayland), **egui_dock 0.23** (panels and tabs), **rfd 0.18** (file dialogs through the desktop
   portal on Linux), **winit 0.30** (only to ask eframe's event loop for X11). Tests:
   **egui_kittest 0.38**, and an rmcp client for `examples/mcp_smoke.rs`.
-- **xtask:** **wasm-bindgen-cli-support =0.2.130** (feature `web`; must be the version of the
-  `wasm-bindgen` crate the game is built with), **zip** and the packaging crate (feature `dist`).
+- **xtask:** **zip** and the packaging crate (feature `dist`).
   **packaging:** **backhand 0.25** (the AppImage's squashfs).
 - Targets: Linux (AppImage, Flatpak), Windows (MinGW cross-build), macOS (universal app, signed
-  ad hoc), the game also for `wasm32-unknown-unknown` (`sys.rs` abstracts files and the clock,
-  `gfx::web` the browser).
+  ad hoc). Desktop only: the web game (`wasm32-unknown-unknown`, WebGL 2) left on 2026-12-10
+  (the user's decision: every feature that touched the graphics card or threads needed a second,
+  reduced path for the browser).
 
 Build profiles (`Cargo.toml`): `dev` compiles our crates at opt-level 1 and dependencies at 2, so
 debug builds play at full speed. CI's required *Build, lint, test* job builds with that profile,
@@ -81,21 +81,21 @@ took 6.5 minutes of tests and at 1 takes about one (2 minutes more to compile); 
 strips symbols; it does not abort on panic, because gfx's `audio.rs` catches a panic of the sound
 device.
 
-Updates of these crates: wgpu, winit and glow stay at the versions egui-wgpu uses and move with
+Updates of these crates: wgpu and winit stay at the versions egui-wgpu uses and move with
 egui by hand; Dependabot brings egui's crates as one group, and the crates `gfx` took over from
 macroquad (glam, fontdue, quad-rand, image, kira) as the group `gfx-platform`, whose majors and 0.x
 minors (which break too) come as one pull request expected to need porting (glam 0.30 to 0.34 moved
 the projections into `glam::camera`; `camera::tests::matrices_stay_the_same` pins the matrices as
 0.30 made them, bit for bit but for a perspective camera nothing draws with).
 
-**When egui moves to another wgpu** (Dependabot's `egui` group pull request, or by hand): wgpu,
-winit and glow follow egui-wgpu, and a new wgpu brings a new naga, whose WGSL validation may refuse
+**When egui moves to another wgpu** (Dependabot's `egui` group pull request, or by hand): wgpu
+and winit follow egui-wgpu, and a new wgpu brings a new naga, whose WGSL validation may refuse
 a shader the engine has (`gfx::material`, the engine's `render/` materials: refused when the
 pipeline is made, so at the first frame that draws with it, not when compiling). The steps:
 
 1. A branch `feature/egui-X.Y` from `master` (or Dependabot's branch): egui, eframe, egui-wgpu,
-   egui_dock, egui_kittest at X.Y; wgpu, winit and glow at the versions `cargo tree -i wgpu`
-   (`-i winit`, `-i glow`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
+   egui_dock, egui_kittest at X.Y; wgpu and winit at the versions `cargo tree -i wgpu`
+   (`-i winit`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
 2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
    and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
    `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
@@ -105,9 +105,8 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
    WGSL (usually a stricter rule: a type, an attribute, a uniform's layout), not the validation.
    The kept pictures must still pass within their tolerances; never bless them to get a port
    through.
-4. The other targets: clippy for `wasm32-unknown-unknown` (wgpu's `webgl`) and
-   `x86_64-pc-windows-gnu`, a web export opened headless (CLAUDE.md, *Web game*), and *Actions ›
-   CI › Run workflow* on the branch for the macOS and Windows jobs.
+4. The other targets: clippy for `x86_64-pc-windows-gnu`, and *Actions › CI › Run workflow* on
+   the branch for the macOS and Windows jobs.
 5. **When a shader can't be made to pass** (a feature the new naga refuses that the engine needs,
    or a wgpu bug): don't merge. Close the pull request, add an `ignore` for that egui version to
    `.github/dependabot.yml` (the `egui` group's crates, `versions: ["X.Y.*"]`) with a comment
@@ -131,7 +130,8 @@ lighting, fog, weather, parallax). The **painted ground** (`ground.rs`): `Map.gr
 32×32-tile chunks, one byte per
 8 px cell = a slot in `Map.materials` plus one (0 = none), a uniform chunk stored as one value;
 `MaterialDef`s (`defs/materials.ron`) say how a material looks and walks. `render/ground.rs` draws
-it every frame with a WGSL shader kept to what WebGL 2 can do (per chunk a 132 × 132 cell texture
+it every frame with a WGSL shader (made to what WebGL 2 could do for the web game, which left in
+0.41; what of that stays and why: §8, *Known gaps*; per chunk a 132 × 132 cell texture
 with a border of two of the neighbours' cells, the materials' textures, second textures and detail
 pictures in one atlas, no texture arrays, the per-material table in a 128 × 16 texture; edges from
 B-spline coverage of the cell centres, warped by noise). A material's *shore fade* needs each
@@ -302,11 +302,11 @@ unused files* window, `studio/src/cleanupwin.rs`).
 **Exported games** (`release.rs`) carry the project's files as `data.pack` (`pack.rs`), or loose in
 a `data` folder when the export says so. The pack is a header, a postcard index (path,
 offset, length) and the files, XOR-scrambled with a position-keyed SplitMix64 stream (against
-casual eyes, not protection). Natively `release::bundled_root` opens it, reads only the index and
+casual eyes, not protection). `release::bundled_root` opens it, reads only the index and
 mounts it in `sys` as the `data` folder: `sys::read` / `exists` / `files_in` serve paths under it
 from the pack (reading a file by seeking) and fall back to the disk, so the rest of the engine
-doesn't know whether a game is packed. The web game downloads the same format whole
-(`release::read_web_pack`) into `sys`'s in-memory files (§3, *The web*).
+doesn't know whether a game is packed. Plugin files use the same format, read whole
+(`pack::read_all`).
 
 **The SRD 5.1 rules** (`srd/`): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
 seedable thread-local xorshift generator (`seed`, `RUSTPG_SEED`; automated runs start at 1),
@@ -420,7 +420,14 @@ reprs, and `Condition`'s `#[serde(other)] Any` catches old effect names that hav
 `Defenses::apply`; hits carry their type (`combat::Blow::damage_type`, projectiles,
 `hurt_player_by`) and meet the hero's defenses (`player_defenses`: race, armor, petrified) or a
 stat block's. Rests are `runtime/rest.rs` (the short rest's window, `long_rest_effects`, which a
-night's sleep in `furniture.rs` runs). `srd/rules.rs` builds in `rules.ron` (the SRD's texts and
+night's sleep in `furniture.rs` runs). A bed's sleep is the long rest of 8 hours since 0.40 (the user, 2026-12-06: "Sleeping in a bed should count as a long rest, it should
+take 8 hours instead of sleeping until 7:00"; 2026-12-07: "Let the sleep until as an option, but make the long rest the default in the example"):
+before, a bed's sleep already was a long rest for any sleep of an hour or more (the *Sleep* action, the same `pass_time` and
+`long_rest_effects` as the script's `long_rest()`), only its length was "until 7:00" (from 6:00 an hour, from 14:00 seventeen). The bed's
+question now answers with the *Long rest* action of 8 hours; `UseSpot::long_rest` (*Long rest (8 hours)*, on by default, written only when off)
+switches it, off the bed sleeps until its `sleep_until` hour as before. The rule of one long rest in 24 hours is the existing one (a long rest
+starting less than 16 hours after the last one ended passes its time and gives nothing: "You rested less than a day ago."); the text says how
+long the hero slept, and "You feel rested." only when the rest gave its benefits. `srd/rules.rs` builds in `rules.ron` (the SRD's texts and
 its race / background ids, written by `srd_import` like `npcs.ron`); `srd::ATTRIBUTION` goes into
 every export (`release.rs`, the packages) and, with `ProjectConfig::srd`, the Credits page and
 `srd_attribution()`.
@@ -466,10 +473,35 @@ the bind group layouts), the draw list (`batch.rs`), what "the screen" is right 
 `Input`, the camera stack, the fonts, the clock and the window's wishes (fullscreen, cursor, size,
 quit). It is set up by `gfx::init(device, queue, w, h, conf)` with a device made elsewhere (the
 editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own and no window
-(tests, `model_sheet`), or by the window. The device asks only for what WebGL 2 offers
-(`Limits::downlevel_webgl2_defaults`), so every backend qualifies. A software adapter (llvmpipe,
-lavapipe, WARP) is refused with a message unless `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI);
-`RUSTPG_GFX_INFO=1` prints the adapter, its backend and the surface's formats.
+(tests, `model_sheet`), or by the window. The device asks for wgpu's downlevel limits
+(`gpu::device_descriptor`: `Limits::downlevel_defaults` with the adapter's largest textures; since
+2026-12-10, WebGL 2's until the web game left): four bind groups, 16 sampled textures and 16 KiB of
+uniforms a binding a stage, storage buffers, which every Vulkan, Metal and DirectX 12 driver offers.
+The editor asks eframe for the same device (`studio/src/main.rs` `window`: its `wgpu_options` call
+`device_descriptor`), so what the engine draws there needs nothing more. An adapter that lacks any of
+it, or storage buffers in the vertex stage (the figures' bones, §4), is refused with a sentence that names
+what it lacks (`gpu::lacks`); a software adapter (llvmpipe, lavapipe, WARP) too unless
+`RUSTPG_ALLOW_SOFTWARE=1` (tests, CI). `RUSTPG_GFX_INFO=1` prints the adapter, its backend, the
+surface's formats and the device's limits (also off screen and in the editor).
+
+**The end** (`gfx::close`). The device is destroyed while the process is still whole: the window's
+`run` and `run_headless` drop the program's future (the game, and with it its textures), then the
+window's surface, then the context (`gfx::close`: the pipelines' threads joined, the GPU waited on);
+the game first lets go of what the engine keeps in thread-locals between frames
+(`rustpg_engine::runtime::release_graphics`: the 3D scene, the water's and the parchment's pictures,
+the blends, the fonts, the skin's pictures), the editor does both when its window has closed and
+at the end of `--headless`. A thread that drew and ends gives its context up the same way
+(`free_ended`). Left to `exit`, the NVIDIA driver was sometimes still compiling a pipeline on a
+worker of its own (a cold shader cache: a fresh `HOME`) while its library's exit handler tore its
+state down, and the game crashed as it ended (`double free or corruption`, a segmentation fault:
+about one run in ten to twenty; the back traces of the core dumps all had a `libnvidia-gpucomp`
+worker compiling and the main thread in `exit` in `libEGL_nvidia` / `libGLX_nvidia`). With the
+device destroyed first the driver's workers are gone before `exit` (gdb: no driver thread is left
+at `exit`). Measured 2026-12-10 (debug build, RTX 4060, `RUSTPG_OFFSCREEN=1280x720`, a fresh `HOME` a
+run): 300 starts and quits each on the title screen, on the village and in the middle of a map
+change's fade, none crashed; started on the forest and quit three seconds later, 30 runs: 8 crashed
+before (6 aborts, 2 segmentation faults), none after; the editor's Play tab on the forest closed, or the editor quit with it running, 30 times
+each, none crashed.
 
 **A frame.** `begin_frame` moves the clock on, empties the camera stack, resets the draw list and
 puts a clear to black at its start; every drawing function ends in `Batch::geometry`, which adds
@@ -480,8 +512,8 @@ two differences: a draw call keeps the projection and model matrix it was made u
 the camera sends nothing to the GPU (macroquad flushed at every camera change, and the isometric
 view changes it for every upright thing), and clearing is an entry of the list. A material's draw
 call keeps a copy of its uniform block and textures as they were. `flush` writes all vertices and
-32-bit indices into one vertex and one index buffer (WebGL 2 can't add a draw call's first vertex
-itself; meshes still come with 16-bit indices, 65,535 vertices each), one 256-byte uniform block per
+32-bit indices into one vertex and one index buffer (WebGL 2 couldn't add a draw call's first vertex
+itself, and the list was kept so; meshes still come with 16-bit indices, 65,535 vertices each), one 256-byte uniform block per
 draw call bound at a moving offset, then makes **one render pass per run of commands into the same
 picture** (a clear at the start of a run becomes the pass's load operation) and submits one command
 encoder. Anything that reads a texture back flushes first. `frame_stats()` tells the last flush's
@@ -506,8 +538,7 @@ in that picture, `screen_width()` is its width, and the key and mouse functions 
 input. That is how the editor draws a running game, its map views and its previews (§5), and why
 several screens, and several games, can live in one process. `Screen::texture().view()` is the
 wgpu view another renderer shows. Reading back: `Texture2D::get_texture_data` copies into a mapped
-buffer natively (it waits for the GPU) and calls WebGL's `readPixels` through wgpu's GL context on
-the web (§ *The web*). `get_screen_data` still returns the screen bottom row first, as macroquad's
+buffer (it waits for the GPU). `get_screen_data` still returns the screen bottom row first, as macroquad's
 did, and `Image::export_png` still turns it over: autoplay `shot`, photo mode and save thumbnails
 work unchanged.
 
@@ -545,13 +576,15 @@ size into an atlas texture, laid out as macroquad laid them out. The built-in fo
 fonts. The engine's text layer (`runtime/text.rs`, `fonts.rs`) sits on top of it (§8).
 
 **Sound** (`audio.rs`) is kira's mixer behind macroquad's mixer's API, which the engine's
-`audio.rs` was written for: a `Sound` is decoded whole (`StaticSoundData`: WAV, Ogg Vorbis),
-`play_sound` starts it once or looped (kira's loop region) at a volume (turned into decibels), and
-`stop_sound` / `set_sound_volume` reach every playing of it. There is no pitch and no pan. The
+`audio.rs` was written for: a `Sound` is decoded whole (`load_sound_from_bytes`, kira's
+`StaticSoundData`: WAV, Ogg Vorbis) or streamed from its file's bytes (0.42: `stream_sound_from_bytes`,
+kira's `StreamingSoundData` over a cursor, made again for every playing: each playing decodes on a
+thread of its own a little ahead of what is heard; its loop region repeats to the frame, as a test
+reading the mixer's output through a backend of its own shows), `play_sound` starts it once or looped
+(kira's loop region) at a volume (turned into decibels), and `stop_sound` / `set_sound_volume` reach
+every playing of it; `sounds_held` sizes both kinds, `is_playing` tells whether one is heard. There is no pitch and no pan. The
 device opens with the first sound loaded; one that can't be opened, or panics while opening, means
-silence. On the web the device opens with the player's first key, click or touch
-(`user_gesture`: browsers allow sound only then), and loops asked for before (the music) start
-with it. The engine's side is unchanged (§8, *Audio*).
+silence. The engine's side is unchanged (§8, *Audio*).
 
 **Input** (`input.rs`). An `Input` is fed with events (keys named by what they type in the
 keyboard's layout, as miniquad's key codes were; typed characters; mouse buttons, position and
@@ -559,7 +592,7 @@ wheel; a finger on a touch screen as the left mouse button) and read through the
 functions; positions are fed in pixels and read in points, and `end_frame` forgets what went down or
 up this frame. The window feeds the context's own; an application that embeds the engine feeds one
 of its own and makes it current with `with_screen`. The game is played with mouse and keyboard only
-(0.40.0 removed gamepads, gilrs and the browser's Gamepad API: the user's decision of 2026-12-01).
+(0.40.0 removed gamepads and gilrs: the user's decision of 2026-12-01).
 Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `inject`,
 `inject_mouse`, `inject_text`), above gfx.
 
@@ -567,23 +600,11 @@ Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `i
 `set_fixed_step` makes every frame take the same time whatever the real clock says
 (`RUSTPG_FIXED_STEP` in the runner, the headless test), so two runs draw the same frames.
 
-**The web.** The game is built for `wasm32-unknown-unknown`; `cargo xtask-web` runs
-wasm-bindgen's second step as a library (xtask's `web` feature) and writes the pair
-`target/web/rustpg-game.wasm` + `rustpg-game.js`, which the web export copies beside
-`index.html` (`crates/engine/web`) and `data.pack`. In the browser winit draws on the page's canvas,
-the device is asked for in the background with wgpu's GL backend only (WebGL 2, not WebGPU: reading
-a picture back at once for screenshots, save thumbnails and photo mode is a `readPixels` on wgpu's
-WebGL context, while wgpu's own read-back needs a turn of the browser's event loop that the engine's
-callers don't give), and a frame is drawn per `RedrawRequested`. `gfx::web` is the browser's side:
-the clock, the console, `localStorage` (keys per page folder), the query string, the language,
-downloads and fetching files. The runner fetches `data.pack`, mounts its files as `data/`
-in `sys`'s in-memory table (`sys::web::mount`, which adds the files written in earlier visits from
-`localStorage`), decodes the sounds before the game starts (`audio::preload`, with a loading
-screen) and takes an autoplay script from `?autoplay=` (its dice then start at seed 1, as on the
-desktop). Rhai keeps its default features there too, with its `wasm-bindgen` feature (hash seeds
-from the browser, the clock from `performance.now()`), so `timestamp()` works in the web game and
-scripts give the same results as on the desktop. The runner is about 17 MB after wasm-bindgen,
-5.5 MB with gzip (macroquad's was smaller).
+**No web game.** Until 0.41 the game was also built for the browser (`wasm32-unknown-unknown`,
+WebGL 2 through wgpu's GL backend, files in `localStorage`, `cargo xtask-web`, the Publishing
+page's web export). The user removed it on 2026-12-10: every feature that touched the graphics card
+or threads needed a second, reduced path for the browser. R(ust)PG is desktop only (Linux, Windows,
+macOS); git history before that date has the web code.
 
 ## 4. The runtime (`crates/engine/src/runtime/`)
 
@@ -611,7 +632,10 @@ after loading.
 The runner (`crates/game/src/main.rs`) is a future run by `gfx::window::run`: each turn it applies
 the autoplay script's step, calls `Game::frame` and ends with `next_frame().await`. `Game::frame` is
 `step(get_frame_time())` then `draw()`; `step(real)` runs
-`update(dt)` with `dt` = the frame time capped at 50 ms (variable step). A host that shows the game
+`update(dt)` with `dt` = the frame time capped at 50 ms (variable step); during a cut-scene a longer
+frame is played as up to four such steps (`runtime::frame_steps`), so a scene keeps real time down to
+5 frames a second, while play keeps one capped step (a slow frame slows the game, rather than jumping
+a fight's or a walker's movement). A host that shows the game
 itself calls `step` (several times a frame to fast-forward, with part of the time for slow motion)
 and `draw` on its own. `update` runs, in order:
 
@@ -681,6 +705,12 @@ definition's or race's (`Database::faction_of`); the player's is `WorldState::pl
 their race's. `set_faction` recomputes the one character (`apply_faction`), or all of them for
 the player. Projectiles
 remember whether their shooter was hostile to the player and its faction, so they hit only foes.
+A fight's shots are only their look (the roll decided): each flies a straight line through the air
+(`combat::shot_line`: a ground point and a height at both ends) from the shooter's hand to the
+target's chest, as the live pose of the moment has them (`model::Cell::hands` / `chest`, world
+pixels from the feet: the hand bones' grips, the spine's upper bone; a figure without hands its front
+at the chest's height), on a deck over its top (`Game::body_points`); it is drawn at the ground point
+under it (its depth) lifted by its height (`render::iso::HEIGHT`), turned along its way on the screen.
 Walking characters share `walk_to_tile` (`patrol.rs`): an A* path (`path.rs`, budget per
 waypoint), one tile at a time through `try_move`, with re-planning when blocked and giving up
 after a few seconds. The player moves through `try_move` too: solid tiles, solid entities and the
@@ -728,7 +758,8 @@ in the world, `scene3d::Body`; a body falling or lying, over the visible faces o
 the last frame drew it, `scene3d::drawn_figure`) are covered where one of the model's triangles lies nearer the
 camera (`scene3d::model_cover`, the box first, then the still mesh's triangles in the view's axes)
 or where the upright picture stands nearer (its anchor plus `CARD_DEPTH`, as the scene draws it)
-and is not clear there (`scene3d::card_cover`, the sheet's image in memory); more than 15 % fades
+and is not clear there (`scene3d::card_cover`, the sheet's image in memory, or in the game its
+`scene3d::AlphaMask`: a bit a pixel, alpha over a half); more than 15 % fades
 it. A heap of sacks beside the hero, the air between a fence's rails, a picture's clear margin
 fade nothing; legs behind the rails do (the old drawing's cover, which asked the prism over a
 prop's ground and faded the mill's flour sacks beside the hero, left in 0.39). Walls and counters drawn as blocks are
@@ -794,15 +825,24 @@ main thread chooses, and touches nothing of the `Game` meanwhile:
 |---|---|---|
 | Writing a save game (its RON serialised on the main thread), its thumbnail (the screen read back on the main thread, made small and encoded beside it), photo mode's PNG (encoded and written beside it) | `runtime/writer.rs`: one writer thread, made with the first job, doing the jobs in the order given; each file written whole (`sys::write`: beside it, then renamed) | what failed (a toast) and where a photo went, taken at the start of `update`; loading a save, listing and deleting saves, `status`'s `autosave=` and the end of the game (`Game::finish_writes`, the writer's `Drop`) wait for the jobs handed over, so a game closed right after a save has it whole, and one killed meanwhile has the old file or the new one; `Game::save_game` (the API, tests) returns once its file is written, the player's saves (`save_beside`) don't wait |
 | Reading the next map and making its tile grids (`ground::TileGrids`: the collision layer and the painted ground's blocked tiles) | `runtime/mapread.rs`: a thread started when the fade-out begins | at the black point (`Game::take_map`), waiting only for what is left |
+| Making the 3D scene's pipelines (each kind of draw, for the smoothing chosen and without it, the shadow passes) | `gfx::scene::prepare` (two `gfx-pipelines` threads, started by `Game::prepare_drawing` at the start of `Game::new`; a wgpu device makes pipelines on any thread) | kept by the pass's shader (`gfx::scene::Shader`), which every `Scene` of that WGSL shares; a frame that needs one being made waits for that thread, one not begun is made there |
+| The ground's atlas of a map's materials (the pictures packed, their mipmaps: `Image::mips`, each level halved in bands of rows on threads side by side, `Image::half`) | `render::ground::build_atlas` on a thread: beside the loading of the sheets and models (`Game::new`, once the materials are decoded) and during a map change's fade-out (`runtime/arrival.rs`) | `GroundRenderer::adopt` sends it to the card (`Texture2D::from_mips`) |
+| A map change's still models round the arrival (posed, skinned, their textures bled with their mipmaps) | `runtime/arrival.rs`: a `rustpg-arrival` thread during the fade-out, once the loader brought the map's models | a few milliseconds' worth a frame to the card (`scene3d::adopt_model`) |
+| A map change's recoloured textures of its figures and their items (`Models::texture_jobs`) | `runtime/arrival.rs`: a `rustpg-arrival-textures` thread during the fade-out, the jobs side by side on it (`loading::run_side_by_side`, cores but one, at most eight; 0.42) | adopted a few milliseconds a frame |
+| The minimap's picture of the map about to be shown: its decorations' signs sorted and thinned, the masks of every band of its ground (`runtime/minipre.rs`, 0.42) | a `rustpg-minimap` thread on a copy of the map's ground and decorations and plain tables of the definitions, started at the start and in a map change's fade-out (`Game::start_minimap_pre`, which also makes the picture on the card) | it is also given the props the map places as they will stand (`build_placed`'s way) and merges and thins them in, with the walls' joins: when the props placed on entering are those, the map's first frame takes its list as it is; else it merges the props placed now into the decorations' (`mapdraw::merge_things`; thinned again only when a placed one is a tree) |
 | Loading: pictures and the first map's models side by side, the other models beside the frame, sounds beside the models (*Rendering and assets*) | `render/loading.rs` (`Loader`, `THREADS_BESIDE`), `Audio::load` | whole pictures and models, taken by the main thread, which alone makes textures |
 | The editor: packing the project file, the export, packs, the clean-up's look through the project | `project_file.rs`, `exportjob.rs`, `packjob.rs`, `cleanup.rs` (`CleanupScan`: on copies of the settings and definitions) | polled by the window; a script or an agent waits |
 | The agent server | a tokio thread (`mcp/server.rs`) | tool calls run on the main thread between frames |
 
 **Spread over frames instead:** GPU work, which belongs to the thread that owns the device. The
-minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change
-(`parchment.rs`, `ink_picture_step`: a band's paper and ground ink, then the props whose feet lie
-in the band before, so what reaches into the next band is drawn over its ground), and shows once it
-is whole; the map screen (M) draws its own at once when it opens or its zoom changes. The screen's read-back for a
+minimap's picture of a map is drawn three bands (rows of ground chunks) a frame after a map change,
+those nearest the hero first (`parchment.rs`, `ink_picture_step`, 0.42): a band is whole once its
+paper and ground ink and its neighbours' are drawn and then every thing that may reach into it, in
+their order by the feet, clipped to the band's rows, so each pixel ends as when the bands were drawn
+from the top (a band's ground, then the things of the band above: test `tests/play/minimap.rs`). It
+shows once the bands it shows round the hero are whole (a band's edge may show for some frames while
+the rest fills in), and is kept once all are; the map screen (M) draws its own at once when it opens
+or its zoom changes. The screen's read-back for a
 thumbnail stays on the main thread (the first read-back of a program, which sets up the memory
 it is read into, is done while the game is made, `warm_read_back`, where no frame waits for it).
 
@@ -811,10 +851,10 @@ it is read into, is done while the game is made, `warm_read_back`, where no fram
   occupancy, events they raise); any split by thread changes the order, and the order is what
   makes runs repeatable.
 - **A render thread.** The device is wgpu's, and in the editor it is egui's (`gfx::init` takes
-  eframe's device and queue); gfx's draw list is a thread-local `Context`; WebGL has one thread.
-- **An async runtime in the engine.** The web game has no threads (wasm32 without atomics) and the
-  game loop is a future the window polls: whatever a thread does natively is done at once (or over
-  frames) on the web, so `writer.rs` and `mapread.rs` do their work in place there.
+  eframe's device and queue); gfx's draw list is a thread-local `Context`.
+- **An async runtime in the engine.** The game loop is a future the window polls; work beside the
+  frame is on threads of the standard library (`writer.rs`, `mapread.rs`, `render/loading.rs`),
+  which needs none. (Until 0.41 the web game, without threads, did that work in place.)
 - **A* on a thread or with a budget.** The stress project's 1,000 walkers spend under 0.03 ms a
   frame in it (`astar` in `[perf] systems`): nothing to win.
 
@@ -1007,7 +1047,7 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 ### Rendering and assets
 
 **The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d.rs` over
-`gfx::scene`): the one way the game, the editor's map view and the web game draw. The frame still
+`gfx::scene`): the one way the game and the editor's map view draw. The frame still
 walks what stands on the map in its depth order (`Game::draw`, the editor's `scene.rs`), but between
 `scene3d::begin` and `finish` nothing standing is drawn: it is collected, `set_anchor` numbering each
 thing in that order. 3D props and buildings are their meshes (`scene3d::prop`, kept on the card once
@@ -1022,12 +1062,69 @@ picture twice as large) into a picture of its own laid over the screen; the came
 view's own projection (`view_matrix`), so a mesh lands where a picture of it would. The ground is part
 of the scene (`ground`: its chunks with their materials and edges, the 2D ground's own shader
 functions), and what lies flat on it (flat decorations, ground patches, the fish) goes into a picture
-the screen's size (`flats_begin`) laid into the terrain. What is marked on the ground (a fight's
+the screen's size (`flats_begin`) laid into the terrain. A prop drawn from a model while the flats are drawn (the map's *Flat* layer, a flat prop) is no picture: `Assets::draw_prop` hands it to `scene3d::lying`, and `begin` takes it into the scene as a mesh lying on the ground (`lying_matrix`: turned about its box's middle so its thinnest measure is upright, pressed to `LYING_HEIGHT`, 0.6 px; lit as the ground faces the sky, `vs_main`'s `extra.z` −1; casting no shadow, and left out of what pushes cards forward). What is marked on the ground (a fight's
 tiles, zones, traps, the editor's tools) is drawn after the scene, over everything. The depth buffer
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
 one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
-is why the depth sort stays (`draw_sort`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
+is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a material with
+`MaterialDef.water`) is drawn by depth instead of by its picture. A field of the map's water (a
+texel a ground cell, 8 px, on every map, since 0.41) is made on a thread beside the frames
+(`GroundRenderer::water_field`, keyed by the chunks' revisions and the decorations' places; the
+arrival starts it during the fade-out, `Game::prepare_drawing` waits until something of it can be
+drawn, `GroundRenderer::water_drawable`; the game's first map and the pictures of a map wait for the
+detailed one). It is kept by blocks of 16 x 16 texels: only the
+blocks with water or a deck and a ring of eight round them hold numbers, each on a page of 18 x 18
+(a texel of its neighbours round it, so the card's filtering at a block's edge reads what one texture
+over the whole map would), the dry ones share page 0; a table at the texture's corner (a texel a
+block) says where each block's page lies, and the shader looks it up (`field_page`). The numbers are
+the same as one texture over the whole map would hold (a test compares them texel by texel), at most
+48 MB (else a texel for 2, 4… cells; the Wilds take 34 MB, the harbour 0.6). On a map larger than 512
+cells a side a coarse field (8 cells a texel, 30 ms) comes first: the arrival shows the map with it,
+and the detailed one replaces it when it is done (0.6 to 0.8 s on the Wilds). The coarse field's
+banks are up to a texel of 64 px off (stepped shallows, foam out in the water), so it is drawn as
+water of one depth with no foam (its flow, material and bed kept), and the detailed one's depth near
+the banks, shallows and foam fade in over 0.6 s from that (`Field::detail_from`, carried in the
+globals' field flag). The two fields are never blended as pictures: that would bind both, and the
+scene's eight texture slots are all used. Meanwhile the last field of the same map stays. When only the
+decorations change (the editor's map edits; in the game they don't change), the field keeps its
+numbers and only the blocks within reach of what moved are made again on the thread
+(`Made::restand`; a test: mended equals made anew), then their pages alone go to the card. The
+numbers: the signed
+distance to the bank and to what stands in the water (exact Euclidean distance transforms,
+`ground::distances_to_outside`), a stream's share of its width (faster in the middle) and its
+direction along its own course (the structure tensor of the bank distance, oriented toward the wider
+water, so its middle line shows no herringbone), the material and the bed's material (the nearest
+bank's ground). Decks count as water. The scene shader's `surface` hook (the 2D ground shader's is
+plain) mixes the bed seen through the shallows into the deep colour, two drifting ripple layers (the
+flow along the field's direction), foam at the banks, the sky of the hour with a sun glint (rows of
+the scene's globals; not in caves or under a roof), rain rings, and, with the player's *Water
+reflections*, a half-size picture of what stands drawn again mirrored under the water's plane (a
+second `gfx::scene::Scene`, its view flipped, no lamps or shadows, `mirror_cut` throwing away what is
+under water) broken by the ripples; that pass runs only when the field says water is on screen.
+What stands in water fades below the waterline (`submerge`). The lamps' streaks are a side pass
+(`Kind::Glow`, the chunk quads with `fs_glow`) added after the light map (`scene3d::draw_glow`), so
+the night doesn't dim them. The water output is divided by the terrain's shading beforehand so the
+blend between water and bank stays linear (the zigzag shore of the study was the bank's shading
+switched off where water was evaluated). The device's limits (§3): 16 textures in the fragment
+stage, of which group 3 holds eight (`gfx::scene::EXTRAS`, all used), `textureSampleLevel` and
+`textureLoad` only. **Decks** (0.40, `decks.rs`, `runtime/decks.rs`): the ground
+stays one flat plane and every rule stays on the flat map's tiles (collision, paths, occupancy, fights,
+saves); only the drawing rises over a prop walked on (`PropDef::walk_on`: a height, a shape along its
+facing, `decks::profile`). `Decks::of_map` takes a map's scenery decks when it is entered and
+`refresh_decks` adds its placed ones with the occupancy each frame (nothing at all in a project
+without such props: `Loaded::deck_defs`). After `set_anchor` the draw calls `scene3d::raise(h)` with
+the height under what is drawn (`Game::drawn_lift`: a figure or item at its feet, a prop at its
+footprint's middle, never a deck itself), and `finish` moves that thing's meshes, boxes, cards, loose
+triangles and figure up by it in world space (`Capture::lifts`); a card's depth key keeps the
+unraised feet, so the depth order is the flat map's. What is drawn on the ground in screen space (a
+fight's tiles and path, the pointer's marks, quest markers, bars over heads, areas) goes up by
+`decks::lift(h)` on the ground (`Game::on_deck`, `deck_shift`, `above`); a lamp's light by
+`decks::raised_light`; the camera's target by the hero's deck. The pointer finds the top it sees
+(`Decks::seen_at`: the ground point whose raised top is under the screen point, a few steps along a
+ramp or an arch; the nearest wins), in the game (`mouse_world_at`, `seen_on_screen`) and in the
+editor's map view (`scene.rs`'s `decks`, `mapview.rs`). Walking onto a deck over water needs its
+tiles *Walkable* (`CollisionOverride`); Problems warns (`problems.rs`, `deck_problems`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
 at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by night; a map whose sun
 stands still (`MapLighting.fixed_sun`) and maps inside have the fixed sun (`FIXED_SUN`: compass 257°,
 57° up, the direction the pictures before 0.39 laid their shadows in; `status`: `inside@257/57`). A
@@ -1044,17 +1141,33 @@ without textures a palette row beside its parts' texels; a model whose materials
 none), which `model::compact` keeps (the first material with an emissive texture wins, as the colour
 texture's first). The emissive travels with its texture (`Texture2D::set_emissive`, set by
 `model_texture`), so no mesh, instance or draw carries anything new: the scene's main pass binds
-group 1 as the texture and its emissive (`Gpu::scene_layout`, `Texture2D::scene_bind_group`; WebGL2
-allows four groups, all used), a draw without one a black 1 x 1 texture, and `fs_solid` / `fs_faded`
+group 1 as the texture and its emissive (`Gpu::scene_layout`, `Texture2D::scene_bind_group`; the
+downlevel limits allow four groups, all used), a draw without one a black 1 x 1 texture, and `fs_solid` / `fs_faded`
 add `emitted` after `solid_light`: past the sun, the ambient, the lamps' faces and the shadow map, but
 still under the light map's multiply. So a glowing part fares as a prop drawn as a picture does
 (`fs_card`: lit by none of the scene's light, only darkened by the sun's shadow, then multiplied by the
 light map, in whose circle a lit prop stands), which is how the pictures' lamps and fires stayed
 bright. No bloom, no extra pass; adding black leaves a model without emissive byte for byte as
-before. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
-with a graphics card, off on a software renderer and in the web game; `RUSTPG_3D_AA`,
-`RUSTPG_3D_SHADOWS` and `RUSTPG_3D_SHADOW_SIZE` (the web game's `?3d_aa=`, `?3d_shadows=`,
-`?3d_shadow_size=`) override them for a run, to compare on one machine. Outside the scene a live
+before. **Faces seen edge-on** (0.41): a thin card of a model (the half-cards of
+`scripts/art/props/trees.py`'s crowns: four round the axis, turned in quarters, so two stand
+along the view on every placed copy) seen nearly edge-on was rasterised as a one-pixel sliver of its
+texels squeezed together, a faint line down the crown. `fs_solid`, `fs_cut` and `fs_faded` drop a
+fragment whose face's geometric normal (`edge_on`: the cross of the world point's derivatives) is
+within `EDGE_ON` (0.06) of square to the camera's direction (`Globals.camera`; none in the shadow
+views, whose camera is zero). Nothing is culled in the scene, so a closed mesh's faces behind a
+grazing one fill its few pixels; the shadow passes are left as they are. Kept by
+`scene3d::tests::a_card_seen_edge_on_leaves_no_line`; the forest's frames per second were the same
+within the noise of a shared card. **Wind** (0.41): a prop with `PropDef::wind` (world pixels its
+top sways; the model trees, snowy pines and reeds) is drawn by `prop_in_wind`; `finish` puts the
+sway, the foot's height and the model's height into the instance's `skin` (unused by still meshes;
+zero for everything else and on a map lit *Indoors*), and `vs_main` and `vs_shadow` move each point
+sideways (`swayed`) by the sway times its height's share squared, two slow waves phased by where the
+prop stands, on `Globals.time.x` (the frame's clock: a fixed step repeats it exactly in tests and
+kept pictures). A state with a model of its own (a stump) is drawn still (`Assets::draw_prop`). The
+normals, the boxes the cover and the clicks use stay the still model's: the sway is a few pixels.
+Kept by `scene3d::tests::a_prop_in_the_wind_sways_from_its_foot`. *Shadows* and *Smoothing* are the player's (Options › Graphics, `set_choices`): on
+with a graphics card, off on a software renderer; `RUSTPG_3D_AA`, `RUSTPG_3D_SHADOWS` and
+`RUSTPG_3D_SHADOW_SIZE` override them for a run, to compare on one machine. Outside the scene a live
 pose is drawn through a pass of its own (`figure_picture`: the game's windows, portraits, the
 creator), and the pictures the editor and the tools keep (thumbnails, the workshops,
 `Models::sheet`, `bust_image`, item icons, the bestiary's sketches through `Models::still`) are
@@ -1062,8 +1175,7 @@ drawn by the same pass into a picture of their own or read back (`live_picture`,
 `live_stills`), lit as the game's windows light figures (the shader's `Still::Lit`), without a ground
 shadow. A model's frame (`layout`) is a figure's, 1.1 times its height wide; a pose's picture grows
 past it by what sticks out, and `Models::sheet` (the props' pictures, `model_sheet`) gives a still
-model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG_3D=0`, the web game's
-`?3d=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
+model cells as large as it draws (`sheet_cell`), a figure twice its frame. **What left with `3d-cleanup`** (0.39): the old drawing (`RUSTPG_3D=0`): poses rendered at the view's density into an atlas of pages drawn as sprites (`pose_px`,
 `PX_STEPS`, the page budget `ProjectConfig::model_atlas_mb`, *Character pose memory*), the sheared
 ground shadows of pictures and still models (`SHADOW_SHEAR`, `draw_prop_shadow`), the joined
 buildings' depth-only occluders (`Model::occluder`, `shadowless`), `iso::prism_cover`, the draw
@@ -1093,6 +1205,38 @@ shadows (0.39: the shadow map casts every other shadow). After the light pass an
 kept the screen's size) and draws it back through a grade (a gentle S-curve, warmer lights, cooler
 shadows, 6 % more colour, a vignette of 20 % at the corners), before saves' thumbnails, photos and
 the HUD; the editor's map view is not graded.
+
+**Texture detail follows the view** (0.42, `render/detail.rs`): the game keeps on the card only the mipmap levels
+the map view can show. A `detail::Plan` is the player's *Texture detail* (`settings::TextureDetail`) and the view's
+scale in physical screen pixels per world pixel (`iso::normal_scale` × *View size* × the camera's zoom, photo mode's
+zoom; in eighth octaves rounded up, with 2 % to spare). The ground's atlas (`build_atlas`) halves each picture as
+often as `Plan::ground` says, from its density (`MaterialDef::texels`, the second texture's and the detail
+picture's derived), the levels its shader would never pick (it rounds `log2(density / scale)`: halving the picture
+and its density in the info table gives the same pixels; whole frames only, `fit_skip`). A model's texture
+(`Loaded::detail_skip`) leaves out the levels a figure never needs for one texel per screen pixel where it stands
+largest: its density is measured from its mesh (`texel_density`: per triangle, the lower tenth by area, palette points
+left out) per world pixel at its height and the largest scale a character draws it at (`Models::drawn_most`), the
+upright footprint √2 larger than the ground's (`Plan::standing`); recoloured looks are recoloured first and reduced
+after (`TextureJob::make`, `Levels::of` with a first level of its own). The plan is part of the atlas's key, of a
+texture's key and of a pose's, so another plan makes them again. Close views draw at full detail while they show
+(`Models::set_close`: the dialog's bust of 72 points and more, the creator's figure, the paper doll); their textures
+go 120 frames after the last. `Game::follow_detail` takes a finer plan at once and a coarser one after two seconds
+(`detail::next`) or at a map change (`settle_detail`). An atlas whose only change is the plan is made on a thread
+(`GroundRenderer::remade`) while the one before is drawn, and not at all when the plan leaves out the same levels of
+every picture (`Measure`, `skips`: the key only takes the new plan). The models follow the plan the same way
+(`Models::follow_plan`, each frame from `begin_frame`): they draw with the plan they last *took* (`APPLIED`, by
+thread), and every texture on the card keeps how it was made (`Loaded::recipes`: its look without the detail
+(`base_key`), the levels left out, the size drawn, its colours), so a new plan lists the textures it wants with other
+levels (`remake_jobs`), makes them on a thread (`remade`: a picture let go of is read again through the loader's own
+work, `Models::rework`, the model's file as `Need::Model` reads it), sends them to the card three a frame
+(`ADOPT_PER_FRAME`) and only then takes the plan (`take_plan`): poses of the plan before are forgotten (live ones 30
+frames later: a figure past the frame's budget of new poses shows one of them meanwhile), the textures another of the
+same look replaces go, and `detail_stamp` tells the scene's still meshes to take their new textures. A texture kept
+with other levels than the plan wants (made by a job asked for before) marks the models stale and is made again the
+same way. A remake no longer wanted is told to stop. On a fixed clock (`detail::fixed_clock`, `RUSTPG_FIXED_STEP`)
+both are made in the frame, for pictures that are the same every run. The editor, its Play tab (`shared::enabled`)
+and tests use `Plan::FULL`. Not reduced: sheets (UI, fonts, icons, portraits, doors and windows, the painted props
+of 8x), building atlases, item models.
 
 **Maps on parchment** (0.37, `runtime/parchment.rs` over `mapdraw.rs`): the map screen and the
 minimap are no picture of the game's drawing any more but a drawing made from the map's data, north
@@ -1163,11 +1307,21 @@ so a half-lit or faded pane counted twice). Windows glow only on a map with dark
 (`window_light` is 0 where `ambient` is `None`), and the game and the map view's *Light* run the
 light pass whenever there is darkness, so no marked pane goes undrawn. `Assets::load` loads every sheet and material texture up front (materials' average
 colours for overviews; the pictures decoded side by side, the textures made on the main thread); a
-missing image becomes a checkerboard. The editor (`Assets::load`) reads every 3D model too, side by
+missing image becomes a checkerboard. The game's own binary (`Assets::load_for_game` with sharing off: the
+editor's Play tab keeps everything, its pictures are the editor's) holds a picture once (0.42, *Pictures held once*):
+once a sheet's texture is made it keeps of its image only its size (`SheetPicture::width` / `height`), a mask of its
+drawn pixels for the sheets props show (`SheetPicture::cover`, made beside the decoding) and the whole image for the
+sheets of buildings' doors and windows (`Assets::lit_sheet` lights them from it at night; small pictures);
+`render::keeps` decides. *Show image* draws a sheet without mipmaps with its own texture and reads a mipmapped one's
+file again for its smooth copy (`Assets::smooth_copy`). The ground materials' pictures are let go of once the first
+map's atlas is begun (`Assets::let_go_of_ground_pictures`; their colours and frames stay, a picture that didn't load
+stays as its stand-in, so it is said once): `AtlasInputs::files` (`ground::GroundFiles`) names their files and
+`ground::build_atlas` reads those its map needs again on its thread (`map step=ground_read`), holding them only while
+it is made; the way back to the map before takes its atlas kept on the card (`KEEP_ATLASES`). The editor (`Assets::load`) reads every 3D model too, side by
 side, since it lists every model's problems; the game (`Assets::load_for_game`) reads them on
 demand (*Loading and threads* below). In the editor's process
 (`render::shared::enable`, called by `Workspace` with a graphics device) loaded things are shared:
-a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image) and a model's
+a sheet's picture (`SheetTex` derefs to an `Arc<SheetPicture>`: texture and image, which the game alone lets go of) and a model's
 `Core` (`Loaded` derefs to an `Arc<Core>`: the mesh, clips, texture, fit; its own pose textures and
 binds stay per owner) are kept in `shared::Cache`s by id with what they were made from (the
 definition, a rig template's, each file's modified time, length and path: `shared::Stamp`) as weak
@@ -1190,23 +1344,55 @@ panics anywhere else, a test in `gfx/src/texture.rs` keeps it so), so workers ma
 textures from it (`texture_for`, `SheetTex`, an item's texture when first drawn). The pieces:
 `render/loading.rs` (`run_side_by_side` = scoped threads of the standard library over a list,
 `threads_now` = the cores less one, at most 8; `Loader` = a queue of things to make, worked off by
-background threads (`THREADS_BESIDE` = 2) natively and `WEB_LOADING_SECS` (4 ms) a frame on the
-web, which has no threads; a thing asked for is made once: still queued, the asker makes it; being
+background threads (`THREADS_BESIDE` = 2); a thing asked for is made once: still queued, the asker makes it; being
 made, the asker waits for that worker; a failure is handed over like a result and said once).
 `Game::new` reads the first map before the pictures, `runtime/needs.rs` lists what it shows (its
 characters' models with their pieces and held or worn items, its props in every state, the items
 on it, its scenery, the player), and `Assets::load_for_game` decodes the sheets and materials side
-by side and makes `Models::lazy`: the mannequin and the buildings at once, the first map's needs
-side by side, every other model and item model queued beside the frame (`Models::begin_frame`
-takes what arrived). Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
+by side and makes `Models::lazy`: the mannequin at once, the first map's needs side by side (its
+buildings among them), every other model and item model queued beside the frame (`Models::begin_frame`
+takes what arrived). The building props' models are never queued beside the frame: a `BuildingKit`
+(the building props, the sheets their pictures are on, the loader's reader) builds one on the
+loading threads when a map that shows it is needed (`Need::Model("@building:…")` from `needs.rs`, by
+`need` / `need_beside` / `get` like any model), exactly the model `add_buildings` makes at once: a
+building depends only on the definitions (its shape, the shapes of the buildings it joins, read from
+the props, not from built models) and the sheets' pictures. The sheets it decodes and the pictures it
+cuts are kept while the buildings asked for are being built (a map's houses share walls and roofs)
+and let go of once they are all in (`Models::building_arrived`); a building is let go of with a left
+map's models and built again when needed again. The editor loads a model when it is first shown
+(`Assets::load_on_demand`, `Models::on_demand`: nothing queued beside the frame, buildings built by the
+kit as in the game): a map tab asks for its map's needs side by side before its first frame
+(`needs::map_needs` with the inactive things the editor draws too), a character's card for its look's
+(`needs::look_needs`) beside the window (`need_beside`, the card drawn when they arrived:
+`thumbs::Thumbs::figure`, which asks for a repaint), every other question loads its model through
+`get`. The definitions are the editor's to change (`Models::set_def`): a model not loaded yet is
+loaded with the definition of the moment it is read, one edited while a worker read it is made over
+when it arrives (`made_model`). Loading the art again (`Workspace::reload_assets`) loads the models
+that were loaded (`Models::loaded_needs`) at once again, the shared cache (`render::shared`) giving
+back those whose files did not change. What asked every model before asks without loading them: the
+project check reads the animations of a model not loaded from its file's JSON chunk
+(`model::clip_names_in_file`, cached by the file's stamp in `Problems`), `Models::error_of` says a
+model's load error only once it was tried, and `Models::check_all` (`check.models`) reads every
+model on the loading threads and keeps nothing. `RUSTPG_MODELS=all` loads everything at once
+(`Assets::load`, `Models::load_shared`) as before. Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…) Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
 goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
 hold more than `LET_GO_ABOVE_MB`, entering a map lets go of those neither it nor the map before
-shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*). The sounds are decoded on
-a scoped thread beside the pictures and models (`Audio::load`, itself side by side). The web game
-decodes its sounds before it starts (the browser's decoder is asynchronous) and loads the first
-map's models one after the other. `Pack` reads a data.pack's file by seek with its own file
+shows and loads nothing more beside the frame (`Models::let_go`, §8 *Memory*); loading beside the
+frame also stops as soon as what arrived holds more than that, a map about to be entered still
+getting what it asked for (`Models::take_arrived`: with the buildings no longer all built at the
+start, a game starting in a small map read every model of the project before the next map). A model without colour
+features has one texture for every look and every body it is worn on (`texture_key`), so the game's own
+binary (`Models::lazy` without `shared::enabled`) takes its picture out of the `Core` it alone holds into
+its `Loaded` (`Loaded::with_picture`; a core still held elsewhere keeps it) and lets go of it once that
+texture is made (`Loaded::keep_texture`, from `texture_for`, `adopt_texture`, `adopt_still_texture`; a
+building's mipmaps made ready where it was built go with it). Everything reads the picture through
+`Loaded::image`; a model let go of is read again from its files, picture included. A model with colour
+features keeps its picture (a look may recolour it at any time), as the editor and its Play tab keep
+every one. The sounds' headers are
+read on a scoped thread beside the pictures and models (`Audio::load`, itself side by side); a sound
+goes to the mixer only when it first plays (§8, *Audio*). `Pack` reads a data.pack's file by seek with its own file
 handle, so workers read packed games too.
 A sheet's `SheetTex` cuts frames in image pixels (`frame_w`, `src_rect`) but every draw function
 draws them at `world_size()` = image size / `SheetDef::scale`, so high-resolution (2x) sheets
@@ -1246,6 +1432,60 @@ triangles clipped to each slice. A pose's frame is the model's standard frame gr
 sticks out of it (a spear, a swung arm; in steps of 8 px): `Cell::base` is the standard frame inside
 the cell, so map drawing (anchored at the feet) is unchanged and UI boxes (`draw_in`, `draw_part`,
 the editor's previews) show the standard frame at their size, held items reaching past it.
+**A model's texture** goes to the card when it is first drawn (`texture_for`, `model_texture`: its colour bled into the clear texels, six mipmap levels, its emissive's levels). It wraps as the glTF sampler of its first textured material says (`Model::wrap`, `model::texture_wrap`, gfx's `Wrap` and a sampler per wrap), but only along an axis whose texture coordinates leave 0..1: a model made against the clamping the engine did before keeps it (0.41). For buildings that work is done where they are built instead (0.40, *The weak spots that remain*; the game builds a building when a map that shows it is needed since 0.42, the editor all at the start): `add_buildings` builds their meshes and pictures, then makes each a model with its texture bled and its further levels (`Levels`, `Image::mip_chain`, `building_core`) side by side on the loading threads, `BuildingKit::build` the same for one building on a loading thread; the first frame that draws one only uploads them (`Texture2D::from_mips`) and drops the levels. Measured on the village square (release, `RUSTPG_PERF=1`, a crafted save, three runs each, 2026-12-09): the first frame 249 to 259 ms before, 160 to 163 after (a first cold run 385; these with the change's first version, which held the full levels), and on a busier machine 332 to 338 before against 210 to 211 with the version kept; the buildings' step at the start 43 to 47 ms longer by 33 to 50 ms, side by side; about 30 to 60 MB more held until the buildings are drawn. Other models' textures (a Meshy prop's 1024² about 4 ms) were still made when first drawn; since 0.41 those of the props and decorations in and round the view are made while a map is entered (*The first frame*, below), the rest when first drawn: their levels would be held as long as a model is, for every model loaded.
+**The first frame** (0.41). What only the first drawing of a game or of a map used to make is made
+before it, behind the loading or the fade, so no frame after either is longer than an ordinary
+one by more than a few milliseconds (measured in §8, *Measured baselines*). While the game is made
+(`Game::new`): the scene's pipelines on two threads from its first line (`Game::prepare_drawing`;
+a cold driver cache took 300 to 600 ms for the terrain's alone, in the first frame), the first
+map's ground atlas on a thread beside the sheets and models (`Assets::load_for_game_with` calls
+back once the materials are decoded); entering a map (`enter_map`, `Game::prepare_view` in
+`runtime/arrival.rs`) makes the ground in view (its atlas when none was made ahead, the chunks'
+cell textures, the water's field) and the still models in and round the view (their shapes for
+the see-through cover on the loading threads, `scene3d::prepare_models`; meshes and textures to the
+card); last, the game's first frame is drawn once and thrown away (`Game::draw_ahead`: the scene's
+first pass, the live figures' first poses, the HUD's letters), its picture covered by the first
+real one. A map change does the same during its fade-out, a step a frame (`Game::prepare_arrival`:
+the map read beside the frame, its atlas on a thread, its models asked of the loader first, then
+the still meshes round the arrival on a thread and sent to the card a few milliseconds a frame,
+the recoloured textures of the figures it places and of the items they hold made on a thread too,
+`Models::texture_jobs`, side by side on that thread since 0.42, and adopted a few milliseconds a
+frame, its water field, its minimap's picture begun: `runtime/minipre.rs`). The map's models are
+those of what it places, the creatures its spawners and encounters can place included
+(`needs::Needs::map`, 0.42; the editor's list of a map's needs leaves those out). Only what needs
+another part waits for it: the models and the water field are begun in the step after the map is
+taken, beside the atlas (0.42: the field's kinds of the materials come from their definitions,
+`ground::atlas_kinds`, the same as the atlas's), and the arrival is ready once all of them are,
+the atlas on the card included. `RUSTPG_PERF` says each stage as it is reached (`map
+step=arrival_stage`); measured on 2026-12-15 (release, NVIDIA) the textures' thread was the longest
+part into the village and the harbour (about 0.5 s of the 0.75 with its jobs one after the other;
+side by side the arrival takes about 0.3 s), the atlas into the forest and the Wilds. What is left of
+them when the map is entered is made side by side in `prepare_view` (`Game::figures_ready`). While
+the fade covers the screen (`COVERED`, 90 % black) a frame makes live poses only for 4 ms
+(`Models::set_covered`: a figure not posed yet shows its fallback for a frame or two behind the
+black, and nothing at all once the budget is spent), the models the maps left behind are let go of
+in the update after the one that entered the map (`let_go_due`; at the start at once), and the
+freed pages go back to the system on a thread. The screen stays black up to `ARRIVAL_WAIT` (1 s) longer when that isn't
+done at the black point (a debug build reads the village in about 300 ms, more than the fade's
+0.25 s); during that black nothing but the fade runs (`Game::update` returns after `fade_out`:
+no keys, no windows opened, no time passing), and the frame drawn ahead puts the screen's
+interface scale back as it found it (the editor's dialog preview draws into the same screen). Kept by `tests/play/first_frame.rs` (no clocks: the frames after the game is made and after
+a map change make no pipeline of their own, `gfx::scene::made_on_the_spot`; a map entered has its
+ground and models in view made before its first frame, `Game::ground_ready`, `models_ready`).
+**The loading sign** (0.41, `runtime/loadsign.rs`): when the black after the fade-out lasts longer
+than `ProjectConfig::loading_sign.after` (0.5 s), the title of the map ahead (`Game::map_title`,
+translated) and three dots lit in turn fade in over it (0.3 s), drawn through `skin` with the HUD's
+font, and fade out with the next map's fade-in; status `loading_sign=MAP:A`. `RUSTPG_ARRIVAL_HOLD`
+(`Game::hold_arrival`) keeps every change's black at least that long, for scripted pictures and
+`tests/play/loading_sign.rs` (fixed steps, no clock). While a map change's fade covers the screen
+(`Game::hud_under_fade`: its cover above 0, no window of the game's own open) the HUD layer (the
+portrait and bars, the companions' rows, the clock, the script's HUD elements with the minimap, the
+timers, the action bar and the buttons: `Game::draw_hud_layer`) is drawn before the black instead of
+after it, so it fades out and in with the map; `the_hud_goes_with_the_black_of_a_map_change` reads
+the screen in the black. Measured without a hold (debug, the runs of
+*A map change's first second* in §8): the arrival is ready 60 to 160 ms after the black, so the
+sign showed in none of the 9 changes to the village and the forest; before those changes one of
+the 9 waited 518 ms and would have shown it.
 **Items on the ground** (dropped, placed, loot) are drawn from their 3D model too, as a still model
 `@lying:<item>` made from the item's mesh when it is first drawn, a live pose in the scene casting
 the sun's shadow, with a faint contact patch (`Assets::draw_item`, `draw_item_contact`, `item_rect`:
@@ -1276,7 +1516,9 @@ close-ups of the head bone). What it gives is a `Cell` (`Cell::drawn`, `feet`: t
 the model's standard frame, `layout` at `PX` = 2 image pixels per world pixel). **Live** in the
 game (`Models::set_live(true)`) and while the scene captures: `Cell::live` holds the meshes
 (`FigureMesh`: a model's, a piece's, an item's, kept on the card once) and their bones, which the
-scene's shader skins; a live pose is kept by its key (model, colours, gear, animation, frame,
+scene's shader skins (`vs_skin`, every figure's bones of a frame in one storage buffer, three
+`vec4` rows a bone: `gfx::scene`; a float texture until 2026-12-10, for WebGL 2); a live pose
+is kept by its key (model, colours, gear, animation, frame,
 facing) and costs a few kilobytes of bones. **A picture** for the editor and the tools
 (`Models::picture`, at the density asked; `pose` when not live): the same parts drawn once by the
 scene's pass into a render target of its own (`scene3d::live_picture`), premultiplied by its alpha,
@@ -1292,12 +1534,58 @@ downsized to `model::TEXTURE_MAX` (1024; 0.36 reduced them to 32 colours), and g
 mipmaps and their clear texels bled (`model_texture`); colour features pick exact shades of them
 (`recolor.rs`: each shade by its brightness relative to the feature's middle shade), so a model
 with features keeps a texture of few colours (the figure kit's); models without textures get a
-palette texel per material.
+palette texel per material. A feature with a **mask** (0.41, `ColorFeature::mask`) works on painted
+textures instead: the mask picture is read where the model loads (`feature_masks`, with the masked
+texels' mean colour), and `texture_for` tints the masked texels by chosen / mean per channel
+(`tint_masked`), blended by the mask. **Shared textures and tight files** (0.41): `ModelDef::texture` names a
+picture of the project (`models/textures/<digest>.jpg|png`) that `render::model::read_one` reads with `model::texture_file`
+(decoded and downsized exactly as a texture inside a file is) in place of the file's own; the file's image then has only a
+`uri` (for other programs; the engine reads the definition's picture) and no bytes. It is one of `ModelDef::files`, so it
+travels with the model (library, packs, the starter's update, the slim export, renames). `model::tighten` stores a file more
+tightly without changing what it shows: a linear or step track's keys that the kept keys round them give again, sampled as
+`model::sample` does, within `KEY_TURN` (5e-5 rad) or `KEY_MOVE` (1e-5 of the largest translation or scale in the file; translations were what moved joints most) of
+the track's own are left out (first and last always stay, so a clip's length is kept), rotations become glTF's normalized
+shorts (`read_clips` makes rotations read from integers unit again), all of it in one new buffer view (tracks with the same
+kept times share their time accessor): a joint of the starter's figures moves by at most 1.4e-4 of the figure's height (test
+`tightened_clips_pose_the_same`), a body's clip file keeps 44 % of its bytes; meshes, skins, textures and weights are copied byte for byte and what nothing reads
+goes. `model::compact` (imports) tightens the same way and no longer re-encodes a texture that is small enough. The command
+`assets.compact_models` (agent tool `compact_models`, run by the kit's `apply.py` after every build) tightens every model,
+clip and item file of a project and moves a texture that several model files carry byte for byte into one shared picture
+(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. On the
+kit's figures (2026-12-13) that took the starter library's model files from 572 MB to 415 MB plus 9 MB of shared pictures (the outfits of the three
+builds of a body each carried the body's painted 1024 px texture; the clip files' keys were sampled every frame).
+**Builds by bone scaling** (`ModelDef::bone_scales`) are kept
+as one matrix per scaled node (`Core::shape`, `shape_of`: a scale about the joint across the bone,
+in bind space, moved into the bone's own space) that `Core::skin_world` multiplies into the pose's
+world transforms for skinning only: the body's and its pieces' bones (live and CPU), never the
+joints that hands, grips, the back and the hips are read from. `ModelDef::grip` moves the hands'
+grip point (`hand_grip`) along the forearm and toward the palm (`HandBone::palm`).
+**Cloth that swings** (0.41, `ModelDef::sway`, `render/sway.rs`): a piece's bones named `Sway…` are
+chains hanging from a body bone (`sway::rig_of`, kept in `Core::rig`). A pose (`Models::posed`,
+`sway_pose`) carries each chain's points where the body alone would take them, the colliders (rods on
+named body bones, radius in parts of the height) and the chains settled at rest (`sway::settle`: 60 fixed
+steps), so every picture of a pose shows the cloth hanging. Live poses are shared between figures (their
+key has no owner), so the swing is per figure at draw time: `scene3d::figures` asks
+`sway::live_bones(owner, piece, …)` for each part with chains of a figure drawn under an owner
+(`sway::owner`, set by the runtime round the hero and each entity), which steps that figure's own
+points in the world's pixels at a fixed 1/120 s (at most 8 steps a frame; Verlet: carried whole with
+the fastening, feeling only a share of its speeding up and slowing down, damping, gravity, a pull back
+to the built shape without speed, lengths, links between neighbouring chains, collisions without speed)
+and turns the chain's bones onto them. A figure not drawn for 0.5 s, one whose fastening jumped half its
+height (teleport, map change, sitting down), a mirrored one, or time going back starts settled again; a
+turn carries the cloth round but for at most 0.9 rad of lag. Nothing is saved; the `[perf]` span is
+`sway` (about 0.15 ms a frame for some 45 cloaked figures in a debug build, 2026-12-10).
+The starter library's humans use all three (0.41): figures made from supplied base meshes by the kit
+(`scripts/art/kit/meshfigures.py`): a body file of head and hands with a painted texture and a strip of
+plain colours below its picture (so an outfit that shows skin and cloth is one textured primitive: the
+engine gives a model either a texture or a palette), the skin a masked feature, the clothing colour a
+masked feature over its swatch, outfits with the skin under them dropped, one clip file per body.
 **Buildings** (`building.rs`) are props with a `BuildingShape`: `building::build` makes a still
 `Model` (`Model::still`: one joint, no clips; units are tiles, x east, y up, z south, the origin in
 the footprint's middle) from the hitbox, walls, roof planes, door and window quads and chimney
 boxes, each face cut along its picture's size (`clip`, Sutherland-Hodgman) so every piece maps
-onto one cell of a packed texture atlas; `Models::load` registers it as `@building:<prop>`
+onto one cell of a packed texture atlas; `Models::load` registers it as `@building:<prop>` (the game
+builds it when a map that shows it is needed, `BuildingKit`)
 (`PropDef::model_at` names it), and the editor builds one again when its definition changes
 (editor-core's `Workspace::sync_buildings` calls `Assets::rebuild_building`, pictures from the
 loaded sheets, which rebuilds the buildings joined to it too). A shape without `walls` is a roof alone.
@@ -1377,6 +1665,210 @@ viewer).
 The editor shows pictures of poses without copying them: `studio/src/thumbs.rs` registers the
 picture's wgpu texture with egui-wgpu (`register_native_texture`) and paints the pose's part of it
 (§5, *Pictures of assets*).
+
+**Interiors** (0.41). A map lit `LightMode::Indoors` is a building's inside. `rooms.rs` finds its
+rooms once (on entering, `Loaded.rooms`; the editor per drawn frame of an *Indoors* map) by a flood
+fill over the tiles: a wall piece (`rooms::is_wall`: a block at least 40 px high, or a door) stops
+the crossings between tile middles its footprint lies across; what reaches the map's edge is
+outside. A wall piece with a room north or west of it is a *near wall*: `Game::block_cuts` ORs it
+into the cut (the 6 px `iso::STUB`, doors `iso::DOORWAY`), and what stands on its face goes with
+it (`supports`); a door in a portal left by its door (`rooms::way_out`) is never cut. An inner
+wall (`Rooms::sides`: a room on both sides) whose room behind isn't the hero's (`Game::hero_room`,
+held through a doorway's tile, which is in no room) stands whole (`Rooms::whole_beside`,
+`Game::stands_whole`) unless its box (`iso::covers`) is drawn over a tile middle of the hero's room
+or the feet of something that reacts to a click (not blocks, not doors); what covers the hero is cut
+by `iso::hides` as anywhere. No easing: the cut is binary everywhere (a stub's height, a window on
+its face hidden or not), so the walls change at once as the hero crosses a door. The whole walls of
+the frame are kept (`Game::walls_standing`) for the pointer: a click or a mark on a wall's face
+takes the floor at its foot (`Game::floor_seen`, `mouse::foot_in_front`: along the line of sight,
+world `(1, 1)`, to where it leaves the footprint), not the hidden room's floor;
+`tests/play/inner_walls.rs` keeps both. The light: no sun (`Sky.indoors`, the sun's strength 0), the
+ambient `lighting::INDOOR_FILL` (0.16), and `render/interior.rs` turns the windows (props with
+`PropDef.window`, their opening from the model's span, their inside from `Rooms::inward`) into
+per-room fills and floor patches (the sky's band; the sun's patch, the opening's corners carried
+along the sun's rays to the floor, stopped at the room's end) that `LightPass::draw_indoors`
+draws into the light map before the lamps. The scene's shader knows the 4 patches nearest the view
+and the 2 shadow casters (`Globals.indoor`, `patches`, `casters`, the block now 2048 bytes): its
+`lamps()` ratio lights surfaces by their side and drops a caster's share where its shadow map says
+the point is hidden. The casters are drawn into the two halves of the sun's shadow map, unused
+inside (`gfx::scene::ShadowView`: a viewport and globals of their own per view, in bind group 2
+as the sun's): a lamp by a perspective camera looking straight down from just over its top, a
+sunlit window by an orthographic one along the sun over its patch. Cost: at most two extra shadow
+views, each a quarter of the sun's map's texels, redrawn only when what they see moves (the
+redraw hash includes their matrices); none with shadows off (no shadow map then). Levels stay maps of their own; the change fades 0.25 s out and 0.25 s in (`FADE_TIME`).
+A round room (`BuildingShape::room_wall`) bounds the fill by its ring (`Rooms::rings`, `Rooms::from_parts`: a
+tile whose middle is in the wall is wall, a step through it is stopped; its doorways count closed, so the inside
+is one room; the interiors check takes a doorway as a way out), and its openings with a sill are windows of
+strength 1 (`interior::ring_windows`, `Placed::room_windows`; the game keeps them on entering, `Loaded.ring_windows`).
+A click's route goes through closed doors that aren't locked or a way out (`Game::hero_doors`), each opened as the
+hero comes to it (`hero_open_door`); a route to a thing ends where the hero isn't walled off from it
+(`walled_off_from`).
+A door prop without a leaf to work: its first state `open` makes a doorway (`Game::always_open`: E passes it by), a
+shut state that blocks nothing and an `open` state a curtain (`Game::walked_through`: `update_npc_doors` opens it
+when anyone's body overlaps it and closes it as a character's door, `CLOSE_AFTER` after it is clear). Someone on
+furniture (`Game::furniture_of`) is reached from any tile beside the furniture's footprint (`plan`, `in_reach`).
+The daylight fills of `render/interior.rs` reach `BEYOND` (3) tiles past a room's floor to the north and west, the
+ground the far walls take their light from.
+The way out of a building is a door in its wall: `ZoneKind::Portal.by_door` isn't taken by walking
+onto it; `Game::use_door` on a door touching it leaves (`door_way_out`), and schedules keep using
+the zone's middle tile (`exit_to`).
+
+**Why the water, the figures, the people and the town are as they are** (0.40 and 0.41: what the user decided, with their words where
+the roadmap kept them; how each works is in the paragraphs above).
+
+*Water.* The user, 2026-12-08: "Water I want a better water, with the illusion of depth and simple reflection. Also should water flow
+more freely instead of the crude animations it has now". A look study of the harbour, the village stream and the forest brook (three
+variants, by day, dusk and night, still and in motion) came first; the user, 2026-12-09: "Water: Sounds good, do it like you suggested.
+Including the reflections as a player option. Engine additions approved." Variant A is the water for everyone (depth from the bank's
+distance, the bed seen through the shallows, foam, the waterline, two drifting ripple layers and a stream's flow along its own course, the
+sky of the hour, rain rings, the lamps' streaks, no sky in caves and under roofs), variant B adds the reflections as *Options > Graphics >
+Water reflections* (on with a card, off on a software renderer, drawn only when water is on screen), variant C was dropped. No depth is
+stored: the ground stays flat and a map needs no new painting. The study's weak spots were mended (dusk no longer black-brown, the brook
+green without the herringbone, the harbour's shoreline without steps, the pond without the olive ring, the mine pool without the seam).
+The water's field on large maps (the user, 2026-12-10: the field job, detail where there is water on any map size, off the main thread,
+no format change, no new dependency): the Wilds' arrival is about half a second longer (the field takes 0.8 to 1.2 s) and has no frame
+over 20 ms from the water (225 to 285 ms before); the field by blocks equals the whole map's texel by texel (a test), and the play test
+`water_field` keeps it.
+
+*The heads, the bodies, the tails.* The user, 2026-12-06: "The heads of the humanoid characters are a bit awkward": "the facial features are
+strange looking and the overall shape of the head is too round". After four rounds of pictures the voxel heads gave way to heads made from
+Meshy reference busts (2026-12-08; `scripts/art/kit/meshyhead.py`), which the base meshes replaced in turn (below). The kit's bodies became
+light meshes (`lowpoly.py`: sections swept along the bones, modelled caps and joins, one subdivision, no voxel step) by the user's word of
+2026-12-08, after a kit build ran a Blender out of memory (the voxel route's fine mesh costs 2 to 6.5 GB a process): "The arms seem to be mere
+tubes that loosely attach to the torso, let's give the figures real shoulders. The hands are quite ugly too, we should remodel them a bit"
+("agreed add this to 0.41.0"); chosen after two study rounds: the shoulder of variant B, four fingers, the empty fist closed tighter (a slit
+where a handle sits, no second hand shape, no finger bones: the rig is shared by every clip), bust and chest at an anatomy reference's heights for
+both sexes ("The breasts of some female bodies seem to be too low on the chest. We should remoddel the bodies from a proper reference",
+and "maybe the male bodies should also be remoddeled with a reference": both sexes were). The tails ("Due to the head rework, tieflings and
+dragonborn seem to have lost their tails. This should be fixed in 0.41.0") are part of those bodies, under every outfit, with a slit in the
+tailed cloaks, and are a piece with a sway chain on the base-mesh figures (`tails.py`). The kit's creatures are light meshes too (51 of the
+58 sculpts, `beasts.py` over `lowbeast.py`, about 1,000 to 9,500 triangles each against the smoothed sculpts' 16,000, the dragons about 10,000;
+same skeletons, clips, heights and colour features); the centaur, the drider, the earth elemental, the worm, the tiger, the snake and the
+cobra stayed sculpted voxels (the humanoid's upper body waits; the others' light versions were no better), and so did the kit's own heads (their
+faces are painted in the smoothing).
+
+*Figures from the user's base meshes* (the user, 2026-12-09, after a pilot): "1. go 2. unfortunately I cant add hand bones 3. meshy forbids
+nudity 4. clips should be there now 5. remove the face choice for now 6. woman is there now - go now, tell me when you need more models".
+No new meshes and no hand bones: the kit dresses the supplied meshes (`bodies.py`, `meshbody.py`, `meshclips.py`, `meshfigures.py`,
+`garments.py`, `headpieces.py`, the meshes in `scripts/art/kit/base/`), the engine learned masked colour features, builds by bone scales, the
+grip point and running. Both meshes come with one identical set of twenty clips (Meshy exports at most twenty): sweeping stays the kit's
+clip, felling plays `Right_Hand_Sword_Slash`, mining `Heavy_Hammer_Swing` (aimed at a rock face: `Aimed_Heavy_Hammer_Swing`), each with its
+stroke mark, `Axe_Breathe_and_Look_Around` is the stance with a weapon drawn, sitting takes the better of `sit_straight` and the kit's
+`Sit`; the two-handed chop is the kit's own (`meshclips.chop`). After the user's look of 2026-12-10: "The cloak is strange, normally it would
+fall over the shoulder and be locked somewhere on the front on the neck or upper chest. The hooded cloak: the hood isn't really connected to
+the cloak. Long hair and beard look like they are just painted onto the base mesh" (the cloak is a yoke on the shoulders closed by a brooch at
+the throat, the hood grows out of its neckline), then "many hair styles look odd because there is no hair behind the ears", "Beards grow on
+the face and they hang down from the face, beards don't stick to the neck", "mining and chopping should get an animation", long beards "look
+somehow wrong" (beards, long hair and the ponytail hang on sway chains like the cloaks and skirts; gathering plays the model's `mine` or `chop`
+clip by the tool's kind, `runtime/gather.rs`). `ModelDef.held_scale` draws what small folk hold smaller; every body has a `sleep` clip and the
+engine turns and moves a sleeper so the head lies on the pillow. The plate is one Meshy-made suit fitted to every body (`meshyarmour.py`),
+hair, beards and the open helmet are Meshy-made pieces fitted by `meshyhair.py`. Who may wear a beard (the maintainer, 2026-12-13): elves of
+every kind none, half-elf and halfling men may, dwarves of both sexes may, human, half-orc, gnome and tiefling men may, dragonborn and the
+other women none (the elves' four beard pieces are no longer made: `bodies.grows_beards`; the monsters' `kit_beard_*` are as they were);
+hoods are made without the shoulder cape everywhere (the maintainer, 2026-12-14: `meshyhair.cut_level`, `tuck`, the dragonborn's
+`headpieces.HOOD_COWL` 0), so no engine addition was needed for a cape over plate. The mouth is read off each head's painted face
+(`meshyhair.painted_mouth`) and a beard opened round it (`mouth_open`). The creatures were deferred (the maintainer, 2026-12-12: "We'll do
+the creatures later. Let's concentrate on the playable races first"); the orcs stay the Meshy models they are.
+
+*Body types.* The user, 2026-12-04: "The current body is a bit slim for paladins, fighters, and other martial classes. We should introduce
+additional body types for the player to choose." Decided by the maintainer on 2026-12-11 and 12 after a pilot on the base meshes: no new
+meshes (the kit reshapes the 18 bodies, `reshape.py`, same skeleton, shared clips, the strong and heavy builds holding the arms out a little in
+their standing, walking, running, sneaking and hit clips), three builds, *slim* (the present body), *strong* and *heavy* (heights stay the
+race's; the creator's *Body* row lists the build alone: "Slim", "Strong", "Heavy", the dwarves' and half-orcs' lightest "Sturdy"; German
+*Schlank*, *Kräftig*, *Füllig*, *Stämmig*; editor lists showing models by name show these few names for many models), the plate scaled per
+build, outfits, cloaks, belts and backpacks built per build, hair, beards and hats one per head. Dwarves and half-orcs keep their present,
+already muscular body as their lightest. A build is a look only: no ability score, size or speed follows from it. The three builds cost 229 MB
+in the starter library (482 to 703 MB; the example 420 to 640 MB), above the 190 MB estimate the maintainer had accepted; "Let's compress it
+now" (2026-12-13) took them back: clips' keys the others give again left out and rotations as 16-bit numbers (`model::tighten`), each body's
+painted texture one shared picture for its outfits in all three builds (`ModelDef.texture`, `models/textures/`), both by `compact_models`,
+which the kit's `apply.py` runs after a build: the library 732 MB to 583 MB, the example 668 MB to 519 MB, nothing looks different. Measured
+and left: the builds' outfits could share their triangles and UVs (about 16 MB, needs buffers in files of their own) and lz4 on disk (a
+quarter of what is left; the downloads are deflated already). The plate on the dwarves and half-orcs was fitted on the sturdy body and moved
+as the body moved into the build, then given the build's forms (`meshyarmour.follow`, `shape_torso`; the half-orcs' arms and legs thickened,
+`thicken_limbs`; the dwarf women's strong and heavy plate with the men's forms, `bodies.BUILD_PLATE_FOLLOW_BY`); the fit's count of body
+points more than 1 cm out of the plate was misleading (it counted hidden points between the thighs and under the faulds), counting only
+points facing the plate it was 1.2 to 2.5 % on the half-orcs (humans 2.0), 1.9 to 3.3 % on dwarf men and 3.0 to 4.4 % on dwarf women before the
+build's forms were given, and afterwards 1.3 to 2.5 % on the half-orcs and 3.1 to 4.0 % on the dwarf women's strong and heavy builds.
+Seated, the strong and heavy forearms sank into the lap: each build has its own sit with the arms turned out. The user closed the rest on
+2026-12-14 as good enough (the cut round a beard's mouth, the dwarf women's heavy plate, the half-orc women's ponytail tip through the
+backplate, a tiefling's horns through the iron helmet).
+
+*Controllers, the name, the web.* Mouse and keyboard only (the user, 2026-12-01: "As a CRPG engine R(ust)PG2D is played with mouse and keyboard
+only from now on"; consoles are not supported and the Steam Deck counts as one, so a game is not offered as a controller or Deck game and the
+Steam item sets nothing up for it). 0.40 removed `gilrs` and its `libudev`, the gamepad's part of `runtime/input.rs`, `glyphs.rs` (it became
+`hints.rs`: the hint lines that name the keys, `draw_hint`, `key_text`, `expand_keys`), the Controls page's controller rows and the pad's
+autoplay commands; nothing in the script API, the events, the plugins or the content named a pad, so `script_api::REMOVED` gained nothing;
+a finger on a touch screen stays the left mouse button; *Previous tab* (it had only the gamepad's LB) keeps its row without a default key
+(Tab goes round); an old `settings.ron` with pad entries loads, ignores them and does not write them again. The name (the user, 2026-12-06:
+"We actually need a new name for the game engine... as it's not 2D anymore": "Change the name to R(ust)PG in the next version (0.40.0)"):
+the technical name is `rustpg`, the display names R(ust)PG and R(ust)PG Studio; crates, binaries, `RUSTPG_*` variables (the old ones are not
+read), log prefixes, test homes, packages and application ids are renamed; what lies under the old name is taken over as a copy
+(`paths::own_folder`: `<config|data|cache>/rustpg2d` into `rustpg` once, the old folder untouched, a failed copy leaving an empty folder;
+the folders of `rust2d` are never read), project files are written `.rpgproject` and packs `.rpgpack` (the `.r2dproject` and `.r2dpack` of
+before open as they did), the starter library's pack id stays `rustpg2d.starter` (stored in libraries). The web game left on 2026-12-10 by the
+user's word, every Rust change it needed approved ("do them all" for what it had held back, *Known gaps*); the desktop downloads go to itch.io.
+
+*The world's people.* The user, 2026-12-08: "the smith brom isn't hitting the ambos correctly. We should look at the animations and behavior
+of all NPCs so the world behaves correctly". An audit of everyone (55 characters, 119 lines of schedule and activity, 2026-12-09), content
+mended the same day (the tavern's sitters, the beds' pillows, the benches, farm stops, the bakery's work, Ansel's book and bed, the cow and
+the sheep), kit clips made (`Forge_`: the smith's one-handed blow onto the anvil's face, the hammer down as the sparks fly; `Hoe_`: the blade
+into the ground where the soil flies; `Sit_`: upright, hands on the thighs, one seat height for every build; `Knead_`), then the engine parts the
+user approved on 2026-12-09 ("People: Do the engine parts"): effects from the tool's tip at the clip's stroke mark (`ClipMap::hit`), an
+activity's own animation and its prop (`Activity::anim`, `at`), a prop's work spot (`PropDef::work_spot`: the anvil, the dough table, the
+millstone), the kind *Working*, the status line `work=`, and the schedule check (Problems and the test `the_examples_schedules_can_be_walked`).
+The sitters were content: the seats' spots and the chairs' heights (24 world pixels) follow the kit's seat height, the starter's stools are 12
+px high with spots centred on the seat. The audit again after the new figures (2026-12-11; 125 stops of the scheduled and placed characters,
+114 right, 11 mended: the dock workers' carry stops had empty arms, one stood in the lane so that another stuck behind him for an hour) found two
+engine leftovers, built on 2026-12-11: a character without colours of its own wears its body's default colour everywhere (a visitor on
+another map was built again from its placement in other colours), and a carried prop is kept by saves (`EntityState::carrying`) and may be
+placed (`EntityInstance::carrying`).
+
+*The weak spots that remain* (the user's request of 2026-12-06 and "also tackle the weak spots", "yes to all" of 2026-12-08). The speech bubble
+with the interface hidden: bubbles were never asked whether it is hidden, before the 3D work too (the half see-through look was a bubble's
+fade at its end); hidden by the player (H) they go and come back with the interface, hidden by a script (`hide_ui()`) or a cut-scene they stay,
+since the scene's people still speak (`barks_shown=`, the play test `barks`). A material's second texture and detail map (`MaterialDef::second_texture`,
+`detail`): the `_b` variants of the soft natural ground are second textures (floors along the cells keep one picture: their boards would show twice),
+the liquids' ripple maps detail pictures three or four tiles across, a third picture for the thin panels and the grey stone wall (`*_c`
+props, about one in five placed), six trees in the forest's four gaps; two looks of the water and the shallows were made (A taken, B paler and
+sandier). The orders menu opens with B (the roadmap had planned O: B is what was built), *Drop item* stays on G. Every path of the world
+map's list is played by the play test `world_paths` (an encounter and a route event by plain chance on seeded dice, a route event running a
+common event and turning the boat back, the seats and load refusals, the quests' rewards, the captain's passage): no path was found broken. The
+trees: the user's word of 2026-12-09 (models for the pine and the reeds, another round for the oak "Oak: apply", the herb bush stays a
+picture). The bestiary's ink sketches got lined faces, larger tiny creatures and striped textures without colour stripes (`render/sketch.rs`).
+Hezrou, Nalfeshnee and the ogre zombie keep `brute` until the user supplies models.
+
+*Interiors.* The user, 2026-12-08: "Interiors mostly have two walls nowadays, We should draw them complete with 4 walls (not obscuring the
+characters) and look into interior lighting. The interior lighting shouldn't come from the sun, it should come from the lights and windows in
+the building", and: "Rooms and doors: Building interiors should be divided more realistically with rooms and doors, stairs and levels (where
+applicable). The variety of different houses for different purposes should be displayed"; "The town interiors should also be reworked in
+0.41.0". After the study (2026-12-09): "Interiors: Walls always low, windows vanish 6px stub, Light inside by windows and lamps, corners should
+be dark 0.16 is okay. nearest one or two lamps or windows cast a shadow. a shaped patch following the hour. maps of their own, short fade". On
+the first pictures: "Some walls have a black gap between the ground and the wall. I guess this is due to the exit door. We should remove
+this 'extra' floor tile and add a clickable door to exit the building", the chapel's black gap between its two rooms ("a wall can divide the
+building into rooms without that black gap"), and "also keep in mind that I wanted doors between rooms that can be opened, closed and locked. I
+would suggest a 3D model with two states that can be turned to fit every wall". Verified on 2026-12-12 and 13 on scratch copies: every kind of
+house of the example walked by rooms, doors and stairs and seen at 8:00, 12:00 and 22:00, a locked inner door, the days of Hask, Bram, Oswin and
+Greta stop by stop, all 28 floor plans stamped into an empty project (none with a problem from the interiors check, each walked: the test
+`walkable_interiors`), the click walker (the example's interiors 62 of 67 hops, the floor plans 87 of 99: what is left are targets drawn over by
+a whole inner wall or a door, the one-tile ways into side rooms that candle stands close in `plan_apothecary_b`, `plan_chapel_b`,
+`plan_manor_b` and `plan_shop`, a guest room without Dagny's key), a lamp put out and lit again inside at night, rain on an interior (none falls
+inside, the light about the same), the hero and a companion behind low walls; about 1 ms a frame in the dock tavern, the tavern, the chapel and
+the village off screen on the card (vsync off; no figure was recorded for before the *Indoors* light).
+
+*The port town and the forest's ways* (content, 0.41). The user, 2026-12-08: "The Harbor should be a real fantasy city. I want to replace the
+makeshift harbor with a fantasy port town that shows the potential and capabilities of the engine. I'd also like a real ship lying in port
+players can board over a plank, speak with the captain and book a fare to another place (island or another town)". *Brindle Cove* is the
+example's harbour map rebuilt in place (its characters, quests, fishing spot and stalls kept their uids): a walled town with towers, two
+gates, wall walks and stairs, the Long Quay with the *Grey Heron* moored along it, a canal with bridges, districts, a lighthouse; the *Drowned
+Anchor* is a map of its own; the captain sells the passage to Gull Isle by a dialog (`harbour.rhai`: `passage_fare`, `passage_hours`,
+`travel_by`, no new engine function), the ship and the walls are Blender kits in the starter library (`scripts/art/props/ship_kit.py`,
+`town_wall_kit.py`). The forest's ways (the user, 2026-12-08: "The entrance to the mine and the wilds in the forest map need a rework too. I
+would like to move the wilds zoning spot to the north-east of the forest map ... The entrance to the old mine should be moved to the northern
+edge of the forest map too, it should look like a small mountain with a mine entrance in it"; then "Forest: I meant the maps own corner"): the
+wilds exit is the forest map's own north-east corner (x62-63, y2-4), reached by a track from the forest path east of the bridge, north to a fork
+with a sign (34,13), east along y 10-11; the mountain's foot stands on the north edge (x31-41, y0-6) with the mine portal at (36,5); on the
+wilds the arrival is the western edge (3,508) with the arrival camp; a fast-travel signpost stays at the old camp (spawn `camp`, which
+`scripts/perf/measure.sh` uses). The pieces are `scripts/art/props/mountain_foot.py` (the structure *Mine entrance in a mountain's foot*).
 
 ## 5. The editor (`crates/editor-core`, `crates/studio`)
 
@@ -1824,17 +2316,17 @@ where their fields allow it, which is not promised. What the rules mean per form
 
 | Tool | What it drives | Where it runs |
 |---|---|---|
-| `RUSTPG_AUTOPLAY="…"` | the game: key presses, clicks, saves, `status` (a line with every runtime state field), screenshots; in a browser `?autoplay=` | every feature is verified with it; `Documentation/manual/17-testing.md` |
+| `RUSTPG_AUTOPLAY="…"` | the game: key presses, clicks, saves, `status` (a line with every runtime state field), screenshots | every feature is verified with it; `Documentation/manual/17-testing.md` |
 | `RUSTPG_STUDIO_SCRIPT="…"` | the editor's real window: clicks, typing and keys through egui's input, the map view by tiles, forms' fields, pages and workshops, any editor command, `status`, `shot` | the same; CLAUDE.md lists the words |
 | `crates/studio/examples/mcp_smoke.rs` | a real MCP client against the agent server (`PORT`, or `PORT headless` against `--headless`): tools, resources, prompts, painting with undo, `write_asset`, `upsert_def`, `capture_structure`, `library_send`, `play_test` | the smoke script; by hand with a scratch library |
 | `crates/studio/examples/mcp_build.rs` | an agent's whole job through the agent server: an empty project (and a scratch library and home) it makes and starts `--headless` on itself, a small game built with the tools only (maps joined by a transition, library assets and packs, a prop with states, an item, a character with a dialog and choice, a two-step quest, a script on an event, a translation), the project check, map pictures, and `play_test` playing it through (read from `status`) | the smoke script; by hand (`mcp_build WORK [PORT]`) |
 | `cargo test --workspace` | unit tests: formats, library merges, scripting, translations, starter-library consistency, the field schema's tables; `crates/engine/tests/compat.rs` loads files of earlier versions (`tests/fixtures/`); `crates/engine/tests/play/headless.rs` (in the binary `play` with the other tests that start a game, each in a process of its own) plays the example's house for 90 frames without a window and compares the screen with `tests/golden/house.png` (`RUSTPG_BLESS=1` writes it anew; skipped without a graphics adapter unless `RUSTPG_GPU_TESTS=1`); `crates/editor-core/tests/workspace.rs` works on a scratch copy of the example without a window (a change undone and saved leaves every file byte for byte, one history over maps and definitions, renames, building, placing); the studio's `ui_tests` modules click and type through egui's AccessKit tree with `egui_kittest` on workspaces opened `Gpu::No` (every control needs a name); kept pictures of the editor (`crates/studio/tests/golden/`): the map canvas (`map_house.png`) and the main screens (`screen_*.png`, `studio/src/snapshots.rs`: the real `Shell::ui` in an `egui_kittest` harness on a copy of the example, rendered by `egui_kittest`'s `wgpu` renderer on the device `gfx` draws with, so the engine's canvas, figures and asset pictures are in them), compared by `studio/src/golden.rs` with a channel tolerance and a share of differing pixels per picture (one set passes on NVIDIA and on lavapipe), a failure writing `NAME.new.png` and `NAME.diff.png` beside the kept one, `RUSTPG_BLESS=1` writing them anew; `crates/editor-core/tests/workspace.rs` also opens 0.35's fixtures as a project, checks, saves and reads it again | CI on every pull request, with Vulkan's software renderer (`RUSTPG_GPU_TESTS=1`, `RUSTPG_ALLOW_SOFTWARE=1`) |
 | `scripts/ci/smoke.sh` | the game on a scratch copy of the example project (title, a map, the clock, an old save, quick save, a map change with its autosave, a turn-based fight, loading within its kept time: `LOAD_KEPT_MS` x `LOAD_FACTOR`), the editor's agent server without a window driven by the MCP smoke client, and the editor in a window opening a map (the folder becoming a project file) and quitting cleanly | CI's *Runtime smoke* job (Xvfb, lavapipe) on every pull request, running the binaries *Build, lint, test* built and uploaded before its tests (so it runs when a test fails too); locally with a display |
-| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly; `CHECKS=web`: the editor exports the example for the web and a headless Chrome plays it (`?autoplay=`, the console's status line and picture). A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal), *Web game* (Chrome + SwiftShader); locally on any build (bash, curl, Python 3) |
+| `scripts/ci/package-smoke.sh` | a release's packages as packaged: the game (title screen and a clean exit, a map with `status` and its picture), the editor's agent server without a window (initialize, the tools, a map drawn off screen), the editor's window opening a map and quitting cleanly. A picture passes with 8 colours or more and none on more than 97 % of it; every run has a time limit (GNU `timeout`, Perl's `alarm` on macOS, a watchdog) | CI on release PRs and manual runs: *Packages* (the AppImage, Xvfb + lavapipe), *Windows package* (the zip, `windows-latest`, WARP), *macOS package* (the signed app, `macos-latest`, paravirtual Metal); locally on any build (bash, curl, Python 3) |
 | `RUSTPG_PERF=1` (`engine/src/perf.rs`) | the loading report (each step of starting the game, the ten slowest models, the first frame, the poses settled, resident memory, the poses kept), map changes, saves, fight rounds, and once a second the frame's time by system (`perf::span` around occupancy, schedules, patrols, A*, sorting, live poses and pictures made, the scene, drawing by kind), as `[perf]` lines; the editor's project open, first map tab and Play | by hand; `measure.sh`; the smoke script's loading check |
 | `scripts/perf/measure.sh` + `stress.py` | a project played the same way each time (standing, walking, a fight's round, a map change there and back with its autosave; three runs, the medians) on the GPU, the integrated GPU (presenting to a headless Weston, `scripts/perf/in-weston.sh`: the desktop's compositor won't take its buffers; it stands in for weak graphics beside lavapipe) or lavapipe, those two in a container (`scripts/perf/measure.Dockerfile`), debug or release; `stress.py` makes the big project through the agent server (a seed; not shipped) | by hand, for the numbers below (§8, *Measured baselines*) |
 | `scripts/studio/shots.sh` + `compare.py` | the renderer comparison set: the same autoplay runs with two runners (`RUSTPG_FIXED_STEP`: every frame a sixtieth of a second), compared picture by picture. 0.35's runner honours the fixed step only with a macroquad patched for it (built in a scratch worktree of `v0.35.0-alpha.1`); against the new renderer the UI screens came out identical and world scenes 0.0 to 0.5 % of pixels apart, single pixels along rotated edges | by hand (0.35 against the new renderer) |
-| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once, the web pair through `xtask web`), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*, *Web game*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
+| CI (`.github/workflows/ci.yml`) | *Branch policy*, *Build, lint, test* on every PR; *Version*, the release builds (`builds.yml`: every platform at once), *Packages* (assembles AppImage/Flatpak/Windows/macOS, an Xvfb smoke run of game and editor), *Windows*, *macOS*, *macOS app*, and the packages' smoke runs on their platforms (*Windows package*, *macOS package*: `package-smoke.sh`, advisory) on release PRs (`release/X.Y.Z`); a merge into master with the tested tree only reports | GitHub Actions |
 | Release workflow | on a version without its tag (a merged release PR): publishes the packages of the merged PR's CI run (builds them only when they are gone), tags | pushes to master |
 
 **The kept pictures' tolerances** (`studio/src/golden.rs`) were measured, not guessed: a pixel
@@ -1931,7 +2423,16 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   whose update runs before the menus. A button pushes `Action::RunScript` and steps the action
   runner once, so a function that reopens the window refreshes it at once.
 - Audio (`audio.rs`) works over gfx's sound functions (§3), which know only volume and looping, as
-  macroquad's mixer did: *Play sound*'s pitch and pan are rendered into stereo variants
+  macroquad's mixer did. Loading reads only each file's headers (`check_format`, `header_frames`: its
+  format and length; one that can't be read is an error then, `Audio::errors`); a sound is handed to the
+  mixer the first time it plays (`Audio::sound`, kept in `made`): a WAV up to `STREAM_WAV_BYTES` (256 KiB)
+  is decoded whole there and then (0.01 to 0.34 ms for the example's effects in a debug build), every Ogg
+  Vorbis file and longer WAV is streamed (opening it takes 0.5 to 0.8 ms; decoding an Ogg whole took 2 to
+  57 ms), so the first play never waits for a decode and nothing is decoded beside the frame. A file
+  damaged past its headers is said the first time it plays (`Made::Broken`). Streamed sounds no longer
+  heard that aren't the music, an ambience loop, the music effect or the preview are let go once a second
+  (`let_go`, from `tick_music`); sounds decoded whole stay. Muted (`RUSTPG_MUTE`) nothing reaches the
+  mixer and no sound device is opened. The rest: *Play sound*'s pitch and pan are rendered into stereo variants
   (`pitch_pan`) cached by id, pitch and pan; music is prepared for gapless loops by `loop_ready`
   (resampled to 44.1 kHz and stretched to whole mixer buffers of `MIX_BUFFER_FRAMES`), a
   preparation made for quad-snd's gap at the loop point that still runs on kira; *Play music*'s
@@ -1992,8 +2493,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
     map's before the game starts, side by side, the rest beside the frame while it plays; the
     editor reads all of them when it opens a project, side by side. The example's models are about
     34 MB of GLB in 398 definitions and 224 item models (the village needs 108 of them at the start); a project
-    with more assets doesn't start slower, it loads more beside the frame. The web game downloads
-    `data.pack` whole and uncompressed before it starts: the models are 29 of the example's 46 MB.
+    with more assets doesn't start slower, it loads more beside the frame.
   - A pose (model, colours, gear, animation frame at the clip's fps, facing and `turn`) is put
     together once and kept live: its meshes stay on the card once per model, the pose keeps only its
     bones (a few kilobytes), and the scene's shader skins them every frame. Looping animations play
@@ -2061,10 +2561,59 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   game inside the editor and can't differ; the agent server's `play_test` compares
   `rustpg-game --engine-build` with its own fingerprint (the engine sources plus the versions of
   the crates that define the file formats) and warns. Every runner also carries the fingerprint as
-  `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (web, other
+  `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (other
   platforms) and refuse one built from another engine.
 
 ### Measured baselines
+
+**The first frame** (0.41, taken 2026-12-10; a debug build, the RTX 4060 shared with other work, off screen at 1280
+x 720 without vsync, `RUSTPG_PERF=1`, every run with a fresh scratch home, so the driver's shader cache starts cold;
+three runs each, the median and the runs; *before* = the same branch before the change):
+
+| | before | after |
+|---|---|---|
+| village: the first frame itself (ms) | 1047 (1047 / 1104 / 1042) | 5.9 (5.6 / 5.9 / 5.9) |
+| village: the first frame, since the start (ms) | 3042 (3722 / 3042 / 2944) | 2270 (2350 / 2265 / 2270) |
+| village: the game made, since the start (ms) | 1937 (2675 / 1937 / 1901) | 2264 (2344 / 2258 / 2264) |
+| forest: the first frame itself / since the start (ms) | 1066 (1002 / 1066 / 1068) / 2886 | 4.3 (4.3 / 5.2 / 3.3) / 2154 |
+| tavern: the first frame itself / since the start (ms) | 682 (674 / 690 / 682) / 2446 | 3.6 (3.4 / 3.8 / 3.6) / 1942 |
+| tavern to village (the map read beside, not kept): the worst frame of its first second (ms) | 538 (586 / 538 / 534) | 32.2 (31.4 / 32.2 / 35.3) |
+| village to tavern (kept in the cache) | 100 (99.4 / 100 / 105) | 4.6 (5.7 / 4.3 / 4.6) |
+| tavern to village again (kept) | 330 (345 / 330 / 324) | 46.1 (45.8 / 46.5 / 46.1) |
+| tavern to forest | 561 (561 / 542 / 566) | 46.0 (48.5 / 46.0 / 43.5) |
+| forest to tavern | 104 (96.3 / 105 / 104) | 3.7 (3.9 / 3.4 / 3.7) |
+| made ready during the fade (ms; the fade is 250): to the village, again, to the forest | - | 394, 103, 475 |
+
+The game is made 0.1 to 0.3 s later (the frame drawn ahead, 75 to 110 ms, and pipelines it waits for) and its first
+frame is shown 0.5 to 0.8 s sooner. What is left in the first frame of a map change (the frame the map is entered
+in, behind the black): entering it (15 to 25 ms), the live figures' first poses (`pose_live`, 12 to 16 ms) and the
+cover and HUD; the first map change to the village and to the forest keeps the screen black 0.15 to 0.25 s longer
+than the fade (`ARRIVAL_WAIT`). The `before` binary ended with a crash at exit in 4 of its 15 runs (exit codes 139 and 134,
+`double free or corruption`), the changed one in none of these 15 and in 2 of about 40 runs while it was
+built: the crash was older than this change, and is mended since by destroying the device before the process
+ends (§3, *The end*).
+
+**A map change's first second** (0.41, taken 2026-12-10, the same way: `RUSTPG_PERF=1`, a cold driver cache, three
+runs each; the village from a crafted save (F9), then to the tavern and back; the tavern to the forest and back;
+*before* = the branch with only the new `[perf]` parts, *after* = with the figures' textures made during the
+fade, the poses' time budget behind the black, the let-go in the next update, the freed pages given back on a
+thread and the look's size read without loading its model; runs started only while no other game used the card,
+which another session shared):
+
+| | before | after |
+|---|---|---|
+| the first frame on the tavern (ms) | 3.7 (3.1 / 3.7 / 11.9) | 3.4 (3.4 / 2.1 / 4.1) |
+| to the village after the load: the worst frame of its first second (ms) | 59.8 (28.7 / 59.8 / 69.0) | 10.3 (9.1 / 10.3 / 11.9) |
+| to the village again | 44.2 (43.2 / 44.2 / 75.5) | 9.3 (9.3 / 11.3 / 8.6) |
+| tavern to forest | 42.0 (41.0 / 42.0 / 59.2) | 17.2 (15.7 / 17.2 / 23.2) |
+| back to the tavern | 3.9 (3.9 / 3.1 / 6.9), 6.5 | 3.0 (3.0 / 2.9 / 3.2), 4.5 (3.9 / 96.9 / 4.5) |
+| made ready, since the fade began (ms; the fade is 250): village, again, forest | 507, 100, 466 | 310, 84, 360 |
+| the worst frame of the whole run (ms): village runs, forest runs | 71.9, 42.0 | 20.4, 17.2 |
+
+The 96.9 ms frame is drawing alone with no part named (update 0.2 ms), as the stalls seen while another game
+drew on the card; the slowest named frames left are the fade-out's steps (`prepare_arrival`, the water field 16
+to 18 ms). The black after the fade is not longer: the arrival is ready 60 to 160 ms after the fade has reached
+black instead of 200 to 520.
 
 **One way of drawing** (0.39, `3d-cleanup`, taken 2026-12-06; release builds, the RTX 4060, off screen
 at 1280 x 720 without vsync, `RUSTPG_PERF=1`, ten seconds standing after loading, two runs each;
@@ -2270,7 +2819,10 @@ once the loaded ones hold more than `LET_GO_ABOVE_MB` (192 MB; `RUSTPG_MODELS_MB
 stops the loading beside the frame: from then on a map's models are read side by side when it is
 entered (`Models::need`), anything else when asked for. The map before keeps its models (a step
 back through a door costs nothing), and below the budget nothing goes, so a game of a few maps
-never reads a model twice. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
+never reads a model twice. The budget counts the CPU side (`Models::held_bytes`): since the game lets
+go of the pictures of models without colour features once their textures are made (0.42, *Loading and
+threads*), the village's models hold 370 MB at `game_made` instead of 484, still above it, so the
+example lets go on every map change as before; it was left at 192 MB. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
 after a let-go (`sys::give_back_memory`) is what makes the resident size fall (without it the tour
 ended at 1,026 MB with 128 MB held). Live poses are bones, kept; pictures of poses stay until
 they take `PICTURES_MB`. Not let go: the sheets' pictures (131 MB on the example,
@@ -2383,64 +2935,173 @@ by its module, so that a new system adds one field of its own type instead of se
 ### Known gaps
 
 What is known not to work, or was never checked, as of 0.38.0 and `feature/three-dimensions` (each
-still so in the code or the content on 2026-12-06). Behaviour (0.36.2's *Weak spots* mended the
+still so in the code or the content on 2026-12-06; read again line by line against the code on 2026-12-11,
+`feature/weak-spots-3`: the bestiary's sketches, the water's still ripples and the grazed curtain left). Behaviour (0.36.2's *Weak spots* mended the
 others of 0.36.1: renames follow every id field, a turned bed's use spot turns, someone lying keeps
 their tint, an undone library add takes its files away, the Problems list writes `~`, the Library
 tab turns a prop's model; `3d-cleanup` turns an item's model there too and took the pose atlases):
+- Texture detail (0.42, `render/detail.rs`): a ground atlas for another plan is uploaded in one frame when it
+  arrives (about 20 ms of a debug build's frame for the village's at full detail), and the atlases made for plans
+  photo mode's zoom passed through run to their end on their threads (only the last is taken). With the sun's
+  shadows, a picture taken after a change of plan may show an animated figure's shadow at another moment (a texture
+  swapped redraws the shadow map, which only bones moving redraws every third frame): seen in photo mode's zoom,
+  0.2 % of its pixels; without shadows it equals *Full*. Not measured with a window made larger (an off-screen game
+  can't change its size; the option and photo mode's zoom take the same way). The painted sheets of 8x and 4x
+  (393 MB in the example, the trees and roofs) are not reduced: their draw calls give source rectangles in the full
+  picture's pixels. On a fixed clock (`RUSTPG_FIXED_STEP`, the scripted runs' pictures) a remake runs in the frame,
+  so a scripted arrival in the forest says about 0.8 s (0.3 s on the real clock).
+- The editor's memory (0.42, models loaded when first shown): opening another project still makes the
+  new one's pictures before the old one is dropped (`Shell::open_now`, so a project that fails to open
+  leaves the old one open): the switch's peak holds both projects' sheets and materials (about 0.9 GB for
+  the example), no longer their models. A model once loaded stays loaded while the project is open:
+  closing a map tab or a workshop lets go of nothing. The project check's clip warnings for models not
+  loaded read the file's animation names only, so a clip a model's rig can't play is said once it is
+  loaded. The dialog box preview makes a new game when the look changes but keeps the picture it
+  registered with egui until the project closes (a stale preview possible in between).
+- Decks (0.40) raise only the drawing: traps' marks and zones stay at the ground's height (shots fly
+  from hand to chest in the air: `combat::shot_line`, `Cell::hands` / `Cell::chest`), a figure's blob shadow (without the sun's shadow map: software
+  renderers) is left out on a deck rather than drawn on the water under it, and
+  the ground stays one flat plane (no hills: they would need the flats as decals on a heightfield,
+  and the picking with them).
 - Sounds and building models are made again by every game, not shared with the editor (§4), and
   that stays: measured on 2026-12-06 (the example, a debug build, `RUSTPG_PERF=1`), the sounds
   take 158 to 172 ms on the first play and 98 to 113 ms on `play again`, all of it beside the
   models (the game waited 0.0 to 0.6 ms for them; its whole making 204 to 356 ms), and the editor
   never decodes the project's sounds itself, so sharing them would save under a millisecond of the
-  time a play-test waits. Buildings are meshes of the scene since 0.39, made by every game from
-  their definitions (their textures in the first frame, below), not shared either.
-- The first frame on the square takes 270 to 280 ms (release, 2026-12-06; 250 to 280 with 0.38's
-  drawing): the buildings' textures are made then. The atlases of 8x pictures rendered as poses,
-  which stalled 0.37's first sight of the village (1.2 to 1.5 s in a debug build), left with
-  `3d-cleanup`; the first frame was not measured again in a debug build. Proposed and not made:
-  the buildings' texture images made on the loading thread, handed to the main thread as the
-  models' are.
-- The bestiary's ink sketches: the kit's humans come out as smooth, featureless shapes (their
-  faces are texture detail the filter barely lines), tiny creatures (a snake, a sprite) stay small
-  in the frame by the size limit, and a texture with strong stripes (the cow) gets stripes of
-  colour lines.
+  time a play-test waits. (Since 0.42 loading reads only the sounds' headers: 4 ms for the example's
+  53; see *Audio* above.) Buildings are meshes of the scene since 0.39, made by every game from
+  their definitions (their textures' levels made side by side at the start, `Levels`), not shared
+  either.
 - A project's own fonts carry no language: in a game offering two CJK languages (Japanese and
   Traditional Chinese, say) the first fallback that has a character draws it in both, so one of
-  them shows the other's forms of the shared characters (the built-in fonts pick by language).
+  them shows the other's forms of the shared characters (the built-in fonts pick by language). It
+  stays until a project asks for it: a font would need a language field of its own.
 - What the ten tasks (§5) left long: a house's inside (an interior map, its portals and
-  furniture) wasn't counted; a translation is typed text by text.
-- The world's painted art (0.37; placeholders aside): the ground's `_b` anti-tiling variants and
-  the water's ripple maps are unused (no material field takes a second texture or a detail map); a
-  wall block's three painted variants are one per prop (a prop has one picture); the stained-glass
-  window's glass is dark and barely lights at night (`building::lit_picture` finds 1 % of it
-  coloured enough), so the chapel's windows lost their colour; the slimmer oaks make the forest
-  read thinner; the forest's plank bridge is close in tone to the dark path; open water is dark and
-  calm, nearly black in the mine's depths, and the water rim's shallows tint teal; plank floors are
-  busier than before.
-- The demo figures: the dark rat and troll are hard to see in the dark mine, under a fight's tile
-  marks and at night (the guard holds his spear upright at rest since 0.38: `rest_spear`, made on
-  his own skeleton by `clips.py held`; the villager and the troll have no carry clips).
-- A spear held upright at rest (`rest_spear`) ends at the figure's knees, not on the ground: the
-  item's grip is a quarter of the way up its shaft and the fist is at the hip.
+  furniture) wasn't counted; a translation is typed text by text (the user's own pass over the ten
+  tasks is a hand test).
+- The world's painted art (0.37; placeholders aside; looked at again in 0.41's weak-spots work, the variants, ripples, water, glass, panels
+  and the forest's gaps mended there): the
+  floors laid along the cells (planks, tiles, the forge's flagstones) keep one picture, their `_b`
+  variants unused (blended in patches their boards and joints would show twice); the
+  forest reads as an open woodland (evenly spaced trees, the slimmer oaks' small crowns), its few
+  gaps filled, not made denser; plank floors are busier than before. The mended looks (the second textures, the lighter water with sage
+  shallows, the chapel's glowing glass, the third picture of the thin panels and the grey stone wall) wait for the user's look in the
+  game (`Documentation/dev/hand-tests.md`, *The painted world*), their sheets were not kept.
 - A dark tree faded to 35 % over grass
-  reads as gone rather than see-through (the forest's pines).
+  reads as gone rather than see-through (the forest's pines, models since 0.41; `COVER_ALPHA` in
+  `runtime/mod.rs`): one fade for everything that covers the hero, kept so the hero is always seen.
+- What the web game held back, looked at again on 2026-12-10 after it left (`feature/graphics-limits`;
+  numbers and pictures measured on an RTX 4060 off screen at 1280 x 720 and checked on the Intel
+  iGPU, the village square, the harbour, the Wilds' pond and a forest fight, three runs each, the
+  dev and the release profile: frame times the same within the noise, pictures the same):
+  - *Lifted:* the device asks for `Limits::downlevel_defaults` instead of WebGL 2's (§3), the least a
+    card must offer now: four bind groups, 16 sampled textures and 16 KiB of uniforms a binding a
+    stage, four storage buffers a stage, the vertex stage among them (every Vulkan, Metal and
+    DirectX 12 driver; an OpenGL-only driver may not, and is refused with what it lacks). The
+    figures' bones went from a float texture to a storage buffer (simpler: no rows, padding or
+    modulo addressing; not faster: the scene's time a frame stayed at 0.5 to 0.7 ms either way).
+  - *Lifted in 0.41:* the water's field at 1,024 texels a side (on the Wilds a texel a tile, no foam
+    on the banks). It is made on a thread, by blocks where there is water, a texel a cell on every map
+    (*Rendering and assets*, **Water**); a decoration's change mends the blocks round it. Still open: a change of the ground
+    itself (painting water in the editor) makes the whole field again on the thread (the old one is
+    drawn meanwhile), and a map whose water would take more than 48 MB gets a coarser texel.
+  - *Kept, nothing to win:* eight extras (`gfx::scene::EXTRAS`: every slot used, by every map alike;
+    a new texture to bind would raise it, the device takes 16), the ground without texture arrays
+    (the materials' textures differ in size and frames, an array's layers don't; the atlas filters by
+    hand inside each slot, no seam or bleed shows: arrays would mean a new packing, mipmaps per layer
+    and a new shader for no visible change), the draw list's 32-bit indices into one buffer (no base
+    vertex, no cost seen), and gfx's `load_sound_from_bytes` as a future the engine polls once
+    (`audio.rs` `poll_now`), which only the browser's asynchronous decoder needed.
+- Round buildings (0.40) leave out: free rotation of props (a torch on a curved wall turns to the nearest quarter), round stairs, string
+  courses and bands along the curve, click routes through a slanted narrow doorway (a doorway two tiles wide always works, a narrower one is
+  walked with the keys) and collision of a round building placed as an object (it keeps its box).
+- The figures from base meshes (0.41; what is still so after the user closed the rest on 2026-12-14): the engine turns the axe's blade with
+  the forearm, so at the chop's blow its edge faces mostly down (the right elbow out to the side turns it some 25 degrees toward the trunk's
+  side, not more without changing the blade's path; the left hand holds the haft within 0.1 to 3.2 cm of it through the whole clip); the
+  dwarves' hood over plate shows a few spots of the pauldrons' raised edges at its hem; the dragonborn woman's helm, measured as the man's now,
+  still comes down over her brow; a seated figure's tail hangs through the chair's back to the floor, a sleeper's lies inside the mattress and a
+  seated figure's cloak reaches the floor behind the seat (furniture is no sway collider); a sleeper's robe shows the legs through it in places;
+  the plate of the races other than the dwarves and half-orcs is widened per build, not reshaped; the hats (straw, chef, wizard) are still the
+  kit's scripted pieces; the weights of the light creatures' joints can't be set where the mesh is made (the engine weighs the skin itself by the
+  nearest bones; a field in the model would be a proposal).
+- The kit's old creatures: the quadrupeds' light bodies are rather tube-like from the side (the horse most) and the wolf's muzzle long; the
+  sculpted voxels that stayed are listed in ROADMAP's *Backlog* (*Figures after 0.41.0*).
+- The example's forest: the mountain's foot and the mine's mouth are voxel rock (blocky close up), and the goblin archers attack anyone on the
+  forest path at the bridge's east end, where the track to the wilds starts (also before 0.41).
+- The repository is still `Shadowrom2020/rustpg2d` on GitHub (renaming it is the maintainer's; every link to it is as it was: the README, the
+  manual's download links, the editor's *Download it* address in `starter.rs`, the changelog's compare links, the workflows' and CLAUDE.md's
+  `gh api` paths, the Windows readme in `xtask`), and whether the Flatpak id `io.github.Shadowrom2020.rustpg` is registered the way the old one was.
 
 What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
-- Software renderers and the web game pay for the scene, accepted by the maintainer on 2026-12-06:
-  lavapipe 21 to 22 ms a frame in the house (0.38: 10.5 to 11.5) and 50 ms at the pond and on the
-  square (0.38: 34 to 80), with shadows and smoothing off as a software adapter starts; the web game on
-  SwiftShader 223 ms a frame (on the card through ANGLE 1.7 ms, 1.4 before). The figures' triangles
-  are most of it (320,000 of the square's 377,000): lighter figure meshes are a proposal in the
-  roadmap.
-- The trees (oaks, pines, the apple, palm and dead tree, the snowy pines, `oak_crown`) and four
-  plants stay pictures, not models, so the sun lights them as cards and not from its side: the herb
-  bush (two generated models came out sparser and browner), reeds and tumbleweed (thin, read as
-  well as cards); dune grass lies flat. The trees wait for a pilot and a measure of the wilds'
-  60,000 on the card and on lavapipe (ROADMAP, 0.40.0's *The weak spots that remain*).
+- Software renderers pay for the scene, accepted by the maintainer on 2026-12-06,
+  measured again on 2026-12-09 after the low-poly kit (release build, 1280 x 720, lavapipe in a
+  container under Xvfb, three runs of the village square, 3D without shadows and smoothing as a
+  software adapter starts): the square 37 to 48 ms a frame (0.38: 34 to 80; 0.39's first measuring:
+  50), 216,707 triangles in 97 draws with 8 figures; the house 18 ms (0.38: 10.5 to 11.5; 22 to 23
+  at 0.39's first measuring), 60,097 triangles; the forest in a fight 71 ms, 210,186 triangles in
+  400 draws. About four fifths of a frame was charged to the grade pass (`draw_grade` 29 to 38 ms of the
+  square's 37 to 48; the scene's own CPU work `scene3d` 0.7 to 0.9 ms): it was the world's drawing sent to
+  the software renderer by the grade's screen copy, so the cost is the card's work, not the engine's nor the
+  grade's. Since 2026-12-09 the report sends it under a span of its own first, `draw_submit` (the house on
+  lavapipe in the debug build: `draw_grade` 11.4 to 11.7 ms before; after, `draw_submit` 10.9 to 14.9 ms and
+  `draw_grade` 0.6 to 0.8 ms). The first frame on the
+  square takes 829 ms there (394 ms on the NVIDIA card). The figures' triangles
+  are still most of it (before the low-poly kit 320,000 of the square's 377,000; not counted again); the playable heads
+  and their hair were what was left to lighten. The figures have been made from the user's base meshes since
+  (0.41's *Figures from meshes*) and were not measured on a software renderer again (that needs the
+  container); a lighter mesh is a proposal waiting for the user, on 0.42.0's list (ROADMAP, *Lighter drawing*): the kit's second, lighter
+  mesh (smoothing writes a mesh of about an eighth, some 4,000 triangles, into the same `.glb`: one rig, the weights carried over;
+  `model::compact` keeps both, an imported model gets one on import or none), drawn when a figure stands under about 48 pixels high, always on a
+  software adapter and at the Options' lowest quality. To be measured, not promised: lavapipe's frame near 0.38's, on a card nothing a player
+  sees. Costs: a kit rebuild, the figures' bytes larger by about an eighth, a pop of a few pixels at the threshold. Measured on 2026-12-09
+  after the low-poly kit (debug build, NVIDIA, vsync off, three runs each): the village square's scene went from 246,148 to 216,707 triangles
+  (8 figures) and its frame from 1.1 to 1.2 ms to 1.0 ms; the bodies and outfits halved (an outfit about 8,000 triangles instead of 16,000),
+  but the playable heads and their hair (the Meshy busts, 7,000 to 11,000 each) carried most of a figure then.
+- The pines (big, young and small with their shapes, the snowy ones) and the reeds are models built
+  from their paintings by `scripts/art/props/trees.py` (four half-cards of the painting round the
+  axis, branch tiers cut from it, a trunk; 104 to 216 triangles, the stumps 78 to 118, the reeds 16).
+  The spruces (`spruce`, `spruce_young`: 64 triangles each, stumps 118) are models built by `trees.py`'s `spruce`: the painting on a crossed star of half-cards and a real trunk, colours brightened and warmed to the painting's. The oaks (big and young, all shapes, the autumn oak) are models too (226 triangles: the painting on four
+  half-cards, a trunk and boughs, eighteen clumps of leaves cut from the painted crown). The other trees
+  (birches, willows, the apple, palm and dead trees, `oak_crown`)
+  and three plants stay pictures (the user's choice of 2026-12-09: models for the pines, reeds and oaks), lit by the sun as cards and not from its side: the herb bush (two
+  generated models and a scripted one came out worse than the soft picture), tumbleweed (thin, reads
+  as well as a card); dune grass lies flat. A card standing edge-on to the view no longer draws as a sliver (0.41: faces seen nearly edge-on are dropped,
+  *Faces seen edge-on*). The model trees, the snowy pines and the reeds sway in the wind (0.41, `PropDef::wind`: the
+  vertex stage of the still models' pass, `scene3d`'s `swayed`, the shadows with them); the pictures stay still. A model stands on the middle of its hitbox, a picture
+  on its front edge: a placed pine stands half its hitbox's depth further back than its picture did
+  (8 px for the big pine, 16 px for the small pines' tile). The wilds' load with the pine models was
+  measured on the card only.
 - The glow of a prop's model (emissive texels) is marked by `scripts/art/props/mark_glow.py` with
-  thresholds chosen per model by eye (`MARKED`: a warm or a cool rule, `--green` for flames by
-  brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
+  thresholds chosen per model by eye (`MARKED`: a warm, a cool or a stained-glass rule, `--green` for
+  flames by brick); a new or changed lamp, fire or crystal is marked by hand again, and a creator's own model
   glows only if its glTF says so.
+- Interiors (0.41) left open: a thin wall cuts the edge it stands on, not its tile, for the walks that plan by A*
+  (the hero's clicks, characters' schedules, companions, routes: `decor::mark_thin_edges`, `Occupancy::step_cut`,
+  `path::find_path_cut`), but fights still close a thin wall's tile when a room lies across (`turns::terrain_closed`
+  with `Occupancy::thin`: a fight's moves go tile by tile without edges) and a closed door still takes its tile (the
+  editor agrees with the game since 2026-12-13: `decor::mark_solid_tiles` leaves a thin wall's tile and
+  `decor::walk_grids` gives the edges, which the collision view draws as lines on the tiles' sides, `get_map` lists as
+  `cut edges` and the schedule check walks round with `path::reachable`, the A* search's own steps); a door the hero opened on a click's route stays
+  open, as one opened with E does (`Game::hero_open_door`: only the doors characters open close by themselves,
+  `update_npc_doors`; the player's are the player's to close). A curtain opens only for feet in its opening since 2026-12-11 (`Game::opening_entered`). A prop is found under the pointer by its
+  rectangle cut by its footprint's near edges (`mouse::upright_holds`) and, with its model loaded, by its box's
+  hull on the screen (`Assets::prop_pick_holds`; a door by its model's triangles), not by its picture's pixels: what a
+  wide crown leaves empty inside its box still marks it. A house's windows outside follow its lights inside as the
+  hero last saw them (`WorldState::lit_inside`, noted every frame on a map lit *Indoors*), on every floor of it the
+  hero has been on (since 2026-12-13: the insides its door's map leads to and theirs in turn, `WorldState::inside_ways`
+  noted on entering, `Game::floors_of`), and lamps whose state follows the clock by their hours
+  (`WorldState::lit_hours`, followed outside once an in-game minute, `Game::windows_follow_the_hour`). Still not
+  covered: a floor the hero has never been on counts for nothing (its lamps aren't known without loading its map),
+  scenery with a light (a wall torch placed as scenery) can't be put out and keeps a house lit, and the lights of
+  characters and items inside don't count. No event or script changes a prop on a map that isn't loaded (`set_state`
+  and the prop actions find their target on the current map, where the note is taken every frame), so nothing put
+  out or lit elsewhere is missed. A click on the face of a wall standing whole means the floor at its
+  foot in front (`Game::floor_seen`), whatever room lies behind it: checked on 2026-12-12 for the stamped plans'
+  side rooms (`plan_apothecary_b` from its east room, `plan_manor_b`'s north-west bedroom from the hall and the
+  dining room), the clicks there named the floor before the wall, which was walked to or, in `plan_apothecary_b`,
+  is a strip behind the herb rack and the alchemy table that the hero (24 x 16 px) can't walk into, by clicks or keys
+  (the starter plan's furniture: content); a tall prop or a door drawn over the floor behind it (the manor's hearth, a bedroom door) is what a
+  click there picks.
 
 Never checked (not checked since 0.36.0 unless said). What only hands reach is a list of its
 own, a line a check with what to look for: `Documentation/dev/hand-tests.md`; a line ticked there
@@ -2451,10 +3112,9 @@ leaves this list.
   adapter that may draw and skip them); exports for Windows and macOS from the Publishing page, an
   exported `.app` run on a Mac, the Windows message boxes (a refused project, a missing graphics
   driver), file dialogs, `create_project`'s paths and the CJK font search on Windows and macOS;
-- sound by ear, on the desktop or in a browser: every check ran muted or into a null device
+- sound by ear: every check ran muted or into a null device
   (loop regions, the animation stage's sounds, the game stopping with its Play tab are known from
   `status` counts);
-- the web game on a real graphics card (headless Brave on SwiftShader only);
 - torn-off windows with a real mouse across two monitors, under Wayland, on macOS or Windows
   (scripts drive one pointer in the main window; only testing by hand reaches these); a drag that
   begins in a torn-off window;
@@ -2471,9 +3131,64 @@ leaves this list.
 - since 0.36.2: the loading report and the baselines on the test Mac; `mcp_build` driven by a
   model that knows nothing of the project; the user's own pass over the ten tasks (§5);
 - since 0.37: real windows taller than 1011 pixels (1440p and 2160p were seen on lavapipe only);
+- since 0.41: the interiors' frame times on a software renderer, and a frame time of the *Indoors* light against the sun's before it (none was
+  recorded: about 1 ms a frame on the card); the figures' frame times on a software renderer (the container is needed);
 - since 0.39: the scene (its shadow map, MSAA, the lamps in its shader, live poses) never ran on
   DirectX 12 or on a Mac: the Windows and macOS package jobs run on release pull requests only, and
-  the test Mac was not used.
+  the test Mac was not used. (It ran on the Windows binaries under Wine, on Wine's Vulkan, on
+  lavapipe and in a browser on SwiftShader on 2026-12-09: below.)
+
+Checked on 2026-12-09 (the runs *Never run on the 3D scene* named, `feature/weak-spots-runs`; release
+builds of `develop` at the low-poly kit, on the RTX 4060 desktop, scratch homes, settings, libraries
+and browser profile; the pictures and logs are not tracked):
+- **The web game** (`cargo build --release --target wasm32-unknown-unknown -p rustpg-game`, `cargo
+  xtask-web`, the example exported by the Publishing page, `python3 -m http.server`, headless Brave
+  with SwiftShader): title, the creator's five steps (`press e`, `press enter`, then up twice and
+  enter on *Start adventure*), the village (the intro's dialog took about ten `press e` on the desktop, twenty-eight were sent; the
+  web game has no `--dev`, so no console and no fight was reached), a walk, by day and at 22:00
+  (`settime 22`: the lamp's light and a lit window drawn), `quit` printing `[autoplay] quit` and no
+  browser left running afterwards. Frames 112 to 227 ms (above), the example made in 2,280 ms after
+  its pack (909 ms) and sounds (469 ms), the first frame 482 ms, the 138 models the first map needs
+  loaded in 498 ms and the rest (1,593) after, 4 ms a frame. Sizes over the web: `data.pack` 475.6 MB
+  (the whole example; its files of the troll, the ogre and the cow are 6.3, 6.0 and 2.6 MB), the wasm 19.9 MB, its loader 154 KB. The exports of the Publishing page: Linux 461.2
+  MB, Windows 458.8 MB, web 453.6 MB (7 files), AppImage 302.7 MB.
+- **Lavapipe** (the container of `scripts/perf/measure.Dockerfile`; mount the binaries at a path
+  of their own, `-v target/release:/b:ro`: the same path as on the host did not show the folder inside
+  the container): the numbers above; the editor's kept pictures (`snapshots`, `mapview::ui_tests::
+  the_canvas_*`, `dialogpreview`: 5 tests, the worst `screen_items` 0.580 % of 1.0 % allowed, `map_house`
+  0.288 % of 0.5 %) and the engine's `headless::the_example_draws_without_a_window` (`house.png`
+  0.078 % of 0.5 %, the minimap 2.263 % of 5 %) all pass with `RUSTPG_ALLOW_SOFTWARE=1
+  RUSTPG_GPU_TESTS=1`.
+- **Windows binaries under Wine 11.23** (cross-built in a throwaway `debian:trixie` container with
+  `gcc-mingw-w64-x86-64`, the host's 1.100.1 toolchain mounted read only and the crates vendored with
+  `cargo vendor`, so the container needs no network but for `apt`; release, 5 min 32 s; a scratch
+  `WINEPREFIX` made with `WINEDLLOVERRIDES="mscoree,mshtml="`, without it `wineboot` waited on its
+  Mono prompt for six minutes): `scripts/ci/package-smoke.sh` with wrapper scripts that start the
+  exes passes all ten checks (the game's title, a clean exit, a map and its picture; the editor's
+  agent server and its off screen picture of the village, its window opening the village, a clean
+  exit). wgpu took Wine's Vulkan on the NVIDIA card, not DirectX 12 (`[gfx] NVIDIA GeForce RTX 4060
+  (Vulkan, DiscreteGpu …)`), so DirectX 12 is still unchecked. The village square at night drew its
+  lit windows and lamps; frames 1.3 ms at the title and 4.6 ms in the village at night (through
+  XWayland), the first frame 430 ms, the game made in 836 ms.
+- **The exports of the Publishing page**, run: the Linux folder's game and the AppImage (also
+  without `--appimage-extract-and-run`) reach the title and the village in 0.57 to 0.59 s, the Windows
+  export under Wine in 0.89 s; the web export in the browser (above). The macOS export is refused
+  before it starts, in a sentence that names the missing `rustpg-game-macos` and where it goes (the
+  pre-flight's `stop`), as designed without a Mac runner; no macOS app was made or run.
+- **Props that exist only in the starter library** (the ice block, the small and the round cactus,
+  the candle ledge, the frozen bush, the snowman, the snowy rock, the desert rock, bog mushrooms, the
+  swamp log and stump, a skull pile, an animal skull, rubble, the wall lantern, the small and the tall
+  snowy pine, dune grass, tumbleweed, reeds, lily pads, the broken, the stone and the sandstone pillar,
+  a cobweb, the dead tree, the snow drift: 27 of them) in a project made with `project new`, added
+  through the Library tab's words, placed with `map.place`, the map's lighting set to *Outdoor*
+  (`map.settings /lighting/mode Outdoor`) and the calendar plugin added (a project made with
+  `project new` has neither, so it stays bright at every hour): all 27 draw, by day and at 23:00,
+  at 0.6 to 0.7 ms a frame. At night the wall lantern lights its patch of grass; the candle ledge's
+  three candles stayed grey and unlit (its model had no flames at all): fixed afterwards
+  (`candle_flames.py`, the glow rule in `mark_glow.py`, a light of its own).
+- Model sheets of the troll, the ogre and the cow (`model_sheet`, release, GPU): all three load and
+  play walk, idle, attack and hurt. None of them stands on a map of the example, so they were not
+  seen in a running game.
 
 Checked on 2026-12-06 (never checked before): the agent server without a window on a machine whose
 only Vulkan device is lavapipe, without `RUSTPG_ALLOW_SOFTWARE` (an Arch Linux container):

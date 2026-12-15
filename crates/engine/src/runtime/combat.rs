@@ -22,12 +22,17 @@ const GAME_OVER_TIME: f32 = 2.5;
 pub(super) const ATTACK_SIGHT: f32 = 8.0;
 const EFFECT_TIME: f32 = 0.35;
 
-/// A flying arrow, bolt, ...
+/// A flying arrow, bolt, ...: in a straight line through the air ([`shot_line`]).
 pub(super) struct Projectile {
+    /// The ground point under it.
     pos: Vec2,
+    /// Its speed over the ground.
     vel: Vec2,
     dist_left: f32,
     traveled: f32,
+    /// How high it flies over the ground (world pixels) where it starts and where it ends, the
+    /// ground between them `traveled + dist_left` long.
+    heights: (f32, f32),
     damage: i32,
     from_player: bool,
     /// Entity that fired it (never hit by its own shot).
@@ -44,6 +49,30 @@ pub(super) struct Projectile {
     faction: Option<u16>,
     /// Only the look of a fight's ranged attack (the roll already decided): hits nothing.
     visual: bool,
+    /// A fight's shot: where it was aimed, so that a reaction that turns its hit into a miss
+    /// (Shield) sends it past instead ([`Game::shot_turns_to_miss`]).
+    aim: Option<ShotAim>,
+    /// A spell's impact, shown when the bolt arrives ([`Game::impact_on_arrival`]): where it hits,
+    /// at the bolt's end when it misses.
+    impact: Option<Impact>,
+}
+
+/// Where a fight's shot was aimed: from the hand at the chest, which shoulder a miss passes and
+/// how wide ([`shot_line`]).
+#[derive(Clone, Copy, Debug)]
+struct ShotAim {
+    from: Aloft,
+    chest: Aloft,
+    hit: bool,
+    side: f32,
+    size: f32,
+}
+
+/// A spell's impact effect: its frames centered on a world point, or an area's ring there.
+#[derive(Clone, Debug)]
+pub(super) struct Impact {
+    pub sprite: Option<crate::events::FxSprite>,
+    pub at: Vec2,
 }
 
 /// Who dealt a hit, for its feedback (hit-stop, the number's color).
@@ -63,15 +92,77 @@ pub(super) struct Blow {
 }
 
 impl Projectile {
-    /// The ground point below it (it flies `above` px over the ground), for depth sorting.
-    pub(super) fn ground_y(&self, above: f32) -> f32 {
-        self.pos.y + above
+    /// The point on the ground under it (what it is depth-sorted by).
+    pub(super) fn ground_point(&self) -> Vec2 {
+        self.pos
     }
 
-    /// The point on the ground under it (it flies `above` pixels up).
-    pub(super) fn ground_point(&self, above: f32) -> Vec2 {
-        vec2(self.pos.x, self.ground_y(above))
+    /// How much it climbs per pixel over the ground (falls: negative).
+    fn climb(&self) -> f32 {
+        let len = self.traveled + self.dist_left;
+        if len > 0.0 {
+            (self.heights.1 - self.heights.0) / len
+        } else {
+            0.0
+        }
     }
+
+    /// How high over the ground it is now (world pixels).
+    pub(super) fn height(&self) -> f32 {
+        self.heights.0 + self.climb() * self.traveled
+    }
+}
+
+/// A point in the air: the ground point under it and how high over the ground it is (world pixels).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Aloft {
+    pub ground: Vec2,
+    pub height: f32,
+}
+
+impl Aloft {
+    fn lerp(self, to: Aloft, t: f32) -> Aloft {
+        Aloft { ground: self.ground.lerp(to.ground, t), height: self.height + (to.height - self.height) * t }
+    }
+}
+
+/// How far from a medium target's chest a shot that misses it passes on the screen (upright pixels at zoom 1, as
+/// figures are drawn): beside it clear of its shoulder (`MISS_BESIDE`), over it clear of its head (`MISS_OVER`;
+/// a person's chest is drawn about 20 high, the top of its head 32). Until 0.40 it passed 9 px beside the chest
+/// over the ground, which the view could show in front of the body: a graze. A creature of another size: times
+/// its size.
+const MISS_BESIDE: f32 = 16.0;
+const MISS_OVER: f32 = 18.0;
+
+/// Where `p` is drawn on the screen (upright pixels at zoom 1, from the world's origin).
+fn on_screen(p: Aloft) -> Vec2 {
+    crate::render::iso::lay(p.ground) - vec2(0.0, p.height * crate::render::iso::HEIGHT)
+}
+
+/// The straight line a shot flies from `from` (the shooter's hand) at a target's chest `chest`: there when it
+/// hits; when it misses past the target and on for `on` pixels over the ground. A miss passes the chest square
+/// to its line on the screen, over the target (a line across the screen) or beside it (a line up or down the
+/// screen: `side` 1 on its right as the shooter sees it, -1 its left), as far as its size asks (`size`: 1 = a
+/// person), and at the target's own depth, so it is drawn clear of the body. Returns where it starts and where it
+/// ends.
+pub(super) fn shot_line(from: Aloft, chest: Aloft, hit: bool, side: f32, on: f32, size: f32) -> (Aloft, Aloft) {
+    if hit {
+        return (from, chest);
+    }
+    let Some(dir) = (on_screen(chest) - on_screen(from)).try_normalize().filter(|_| (chest.ground - from.ground).length() >= 1.0) else { return (from, chest) };
+    // Square to the line on the screen: upwards (over it) where that is clear, else to the side asked.
+    let mut o = vec2(-dir.y, dir.x);
+    if o.y.abs() > 0.2 {
+        o *= -o.y.signum();
+    } else {
+        o *= if o.x * side >= 0.0 { 1.0 } else { -1.0 };
+    }
+    let o = o * (MISS_BESIDE * o.x).hypot(MISS_OVER * o.y) * size;
+    // Across the screen along the ground's line of equal depth (x - y), up the screen as height.
+    let a = o.x / std::f32::consts::SQRT_2;
+    let past = Aloft { ground: chest.ground + vec2(a, -a), height: chest.height - o.y / crate::render::iso::HEIGHT };
+    let far = (past.ground - from.ground).length().max(1.0);
+    (from, from.lerp(past, (far + on) / far))
 }
 
 pub(super) struct PlayerCombat {
@@ -356,20 +447,102 @@ impl Game {
         })
     }
 
-    /// A fight's shot or bolt flying from `from` to `to` (only its look).
-    pub(super) fn fly_visual(&mut self, from: Vec2, to: Vec2, sprite: SpriteRef) {
-        let d = to - from;
+    /// A fight's shot or bolt (only its look) flying in a straight line from `from` (a hand) at `to` (a chest, a
+    /// spot on the ground): there when it hits, past it when it misses ([`shot_line`]; `size`: the target's, 1 = a
+    /// person).
+    pub(super) fn fly_visual(&mut self, from: Aloft, to: Aloft, hit: bool, size: f32, sprite: SpriteRef) {
+        let ts = self.ts();
+        // (Which shoulder it misses by: the one or the other, as the two places fall.)
+        let side = if ((from.ground.x + to.ground.y) / ts).floor() as i32 % 2 == 0 { 1.0 } else { -1.0 };
+        let aim = ShotAim { from, chest: to, hit, side, size };
+        self.projectiles.push(Projectile { pos: from.ground, vel: Vec2::ZERO, dist_left: 0.0, traveled: 0.0, heights: (0.0, 0.0), damage: 0, from_player: false, shooter: None, sprite, effect: None, damage_type: None, crit: false, at_player: false, faction: None, visual: true, aim: None, impact: None });
+        let k = self.projectiles.len() - 1;
+        self.aim_shot(k, aim);
+    }
+
+    /// Puts shot `k` on the line of `aim` ([`shot_line`]), as far along it as it has flown.
+    fn aim_shot(&mut self, k: usize, aim: ShotAim) {
+        let ts = self.ts();
+        let (from, to) = shot_line(aim.from, aim.chest, aim.hit, aim.side, 2.0 * ts, aim.size);
+        let d = to.ground - from.ground;
         let dir = d.try_normalize().unwrap_or(vec2(1.0, 0.0));
-        let speed = 14.0 * self.ts();
-        self.projectiles.push(Projectile { pos: from, vel: dir * speed, dist_left: d.length(), traveled: 0.0, damage: 0, from_player: false, shooter: None, sprite, effect: None, damage_type: None, crit: false, at_player: false, faction: None, visual: true });
+        let p = &mut self.projectiles[k];
+        let flown = p.traveled.min(d.length());
+        (p.pos, p.vel, p.traveled, p.dist_left, p.heights, p.aim) = (from.ground + dir * flown, dir * 14.0 * ts, flown, d.length() - flown, (from.height, to.height), Some(aim));
+    }
+
+    /// A reaction (Shield, Parry) turned the hit of the shot that is flying into a miss: it flies past the target
+    /// from where it is, as a miss does, and the impact it brings lands where it ends.
+    pub(super) fn shot_turns_to_miss(&mut self) {
+        let Some(k) = self.projectiles.iter().rposition(|p| p.aim.is_some_and(|a| a.hit)) else { return };
+        let aim = ShotAim { hit: false, ..self.projectiles[k].aim.unwrap() };
+        self.aim_shot(k, aim);
+    }
+
+    /// Shows `impact` when the shot launched since there were `before` shots arrives (a spell's bolt: the burst
+    /// when it gets there, at its end when it misses), at once when none was launched.
+    pub(super) fn impact_on_arrival(&mut self, before: usize, impact: Impact) {
+        match self.projectiles.iter_mut().skip(before).find(|p| p.visual && p.impact.is_none()) {
+            Some(p) => p.impact = Some(impact),
+            None => self.show_impact(impact),
+        }
+    }
+
+    /// Shows a spell's impact effect now.
+    pub(super) fn show_impact(&mut self, impact: Impact) {
+        match impact.sprite {
+            Some(sprite) => self.spawn_effect(sprite, impact.at / self.ts()),
+            None => self.effects.push((impact.at, 0.0)),
+        }
+    }
+
+    /// How big `who` is drawn against a person (1; its look's size: a halfling smaller, an ogre larger).
+    pub(super) fn who_look_scale(&self, who: super::turns::Who) -> f32 {
+        let look = match self.who_index(who) {
+            Some(i) => Some(self.loaded.entities[i].appearance.clone()),
+            None if who == super::turns::Who::Player => self.player_appearance(),
+            None => None,
+        };
+        look.as_ref().map_or(1.0, |a| self.look_size(a)).clamp(0.3, 4.0)
+    }
+
+    /// Where `who`'s hand is (`left`: its left one), and its chest, in the air: its pose of the moment
+    /// ([`crate::render::model::Cell::hands`]; a figure without hands: its front at the chest's height), on a
+    /// deck over its top. Without a pose (not made yet, no model): where they are on a person its size.
+    pub(super) fn body_points(&self, who: super::turns::Who, left: bool) -> (Aloft, Aloft) {
+        use super::paperdoll::{Anim, Gear};
+        let (look, gear, pose, feet) = match self.who_index(who) {
+            Some(i) => {
+                let e = &self.loaded.entities[i];
+                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
+            }
+            None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
+            None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
+        };
+        let base = self.deck_height(feet);
+        let size = look.as_ref().map_or(1.0, |a| self.look_size(a));
+        let at = |p: Vec3| Aloft { ground: feet + vec2(p.x, p.z) * size, height: base + p.y * size };
+        if let Some(cell) = look.as_ref().and_then(|a| self.model_cell_at(a, &gear, pose, 0, gfx::time::get_time() as f32)) {
+            return (at(cell.hands[usize::from(left)]), at(cell.chest));
+        }
+        // (A person about 37 px tall, the hand a little in front at the waist.)
+        let ahead = Vec2::from(pose.0.dir()) * 6.0;
+        (at(vec3(ahead.x, 18.0, ahead.y)), at(vec3(0.0, 23.0, 0.0)))
     }
 
     pub(super) fn update_projectiles(&mut self, dt: f32) {
         let ts = self.ts();
         let companions = self.companion_targets();
+        // (While the hero is asked for a reaction to a hit, the shot waits in the air: Shield may still turn it.)
+        let held = self.fight.as_ref().is_some_and(|c| c.pending_react.is_some());
+        let mut arrived = Vec::new();
         let mut i = 0;
         while i < self.projectiles.len() {
             let p = &self.projectiles[i];
+            if held && p.visual {
+                i += 1;
+                continue;
+            }
             let travel = p.vel.length() * dt;
             let steps = (travel / 3.0).ceil().max(1.0) as usize;
             let step = p.vel * dt / steps as f32;
@@ -487,8 +660,18 @@ impl Game {
             if alive {
                 i += 1;
             } else {
-                self.projectiles.swap_remove(i);
+                let p = self.projectiles.swap_remove(i);
+                if let Some(mut impact) = p.impact {
+                    // (A miss: where the bolt ends, on the ground past the target.)
+                    if p.aim.is_some_and(|a| !a.hit) {
+                        impact.at = p.pos;
+                    }
+                    arrived.push(impact);
+                }
             }
+        }
+        for impact in arrived {
+            self.show_impact(impact);
         }
     }
 
@@ -897,13 +1080,36 @@ impl Game {
     /// Draws projectile `k` (in the depth-sorted world drawing, see `Game::draw`).
     pub(super) fn draw_projectile(&self, k: usize) {
         let Some(p) = self.projectiles.get(k) else { return };
-        // (Pointing where it flies on the screen.)
-        let d = crate::render::iso::world_dir_to_screen(p.vel);
+        // Drawn standing at the ground point under it (the upright camera there): its height over that.
+        let h = crate::render::iso::HEIGHT;
+        let at = p.pos - vec2(0.0, p.height() * h);
+        // (Pointing where it flies on the screen: along the ground as the view shows it, and up or down.)
+        let d = crate::render::iso::lay(p.vel) - vec2(0.0, p.climb() * p.vel.length() * h);
         let angle = d.y.atan2(d.x);
-        if !self.assets.draw_frame_rotated(&p.sprite.sheet, p.sprite.frame, p.pos, angle, WHITE) {
+        if !self.assets.draw_frame_rotated(&p.sprite.sheet, p.sprite.frame, at, angle, WHITE) {
             let u = self.u();
-            draw_line(p.pos.x, p.pos.y, p.pos.x - p.vel.x * 0.03, p.pos.y - p.vel.y * 0.03, 1.5 * u, WHITE);
+            draw_line(at.x, at.y, at.x - d.x * 0.03, at.y - d.y * 0.03, 1.5 * u, WHITE);
         }
+    }
+
+    /// `shots=`: the shots flying, each `SHEET:X,Y+H>X,Y+H@P` (where it started and where it ends: the ground
+    /// point in tiles, the height over it in world pixels; P how much of the way it has flown); `-` without any.
+    pub(super) fn shots_status(&self) -> String {
+        if self.projectiles.is_empty() {
+            return "-".into();
+        }
+        let ts = self.ts();
+        let list: Vec<String> = self
+            .projectiles
+            .iter()
+            .map(|p| {
+                let dir = p.vel.normalize_or_zero();
+                let (a, b) = (p.pos - dir * p.traveled, p.pos + dir * p.dist_left);
+                let done = p.traveled / (p.traveled + p.dist_left).max(1e-3);
+                format!("{}:{:.2},{:.2}+{:.1}>{:.2},{:.2}+{:.1}@{done:.2}", p.sprite.sheet, a.x / ts, a.y / ts, p.heights.0, b.x / ts, b.y / ts, p.heights.1)
+            })
+            .collect();
+        format!("[{}]", list.join(" "))
     }
 
     /// Hearts in the top-left corner.
@@ -1083,4 +1289,69 @@ pub(crate) fn draw_heart(x: f32, y: f32, s: f32, c: Color) {
     draw_circle(x + s * 0.3, y + s * 0.32, r, c);
     draw_circle(x + s * 0.7, y + s * 0.32, r, c);
     draw_triangle(vec2(x + s * 0.04, y + s * 0.42), vec2(x + s * 0.96, y + s * 0.42), vec2(x + s * 0.5, y + s * 0.92), c);
+}
+
+#[cfg(test)]
+mod shot_tests {
+    use super::*;
+
+    /// The height a line from `a` to `b` has over ground point `g` (`g` on the line's way over the ground).
+    fn height_over(a: Aloft, b: Aloft, g: Vec2) -> f32 {
+        let t = (g - a.ground).length() / (b.ground - a.ground).length();
+        a.height + (b.height - a.height) * t
+    }
+
+    #[test]
+    fn a_hit_flies_from_the_hand_to_the_chest_at_any_height() {
+        // A hero on a pier's deck (12 px) shoots at a foe on the quay, a tall troll at a halfling, and back.
+        let hand_on_deck = Aloft { ground: vec2(1060.0, 548.0), height: 12.0 + 19.0 };
+        let chest_on_quay = Aloft { ground: vec2(850.0, 560.0), height: 24.0 };
+        assert_eq!(shot_line(hand_on_deck, chest_on_quay, true, 1.0, 64.0, 1.0), (hand_on_deck, chest_on_quay));
+        let troll_hand = Aloft { ground: vec2(100.0, 100.0), height: 46.0 };
+        let halfling_chest = Aloft { ground: vec2(260.0, 180.0), height: 13.0 };
+        let (a, b) = shot_line(troll_hand, halfling_chest, true, -1.0, 64.0, 0.6);
+        assert_eq!((a, b), (troll_hand, halfling_chest));
+        // Halfway it is halfway down: a straight line, no arc.
+        assert!((height_over(a, b, (a.ground + b.ground) / 2.0) - (46.0 + 13.0) / 2.0).abs() < 1e-3);
+    }
+
+    /// How far from the chest the line from `a` to `b` passes on the screen.
+    fn passes_by(a: Aloft, b: Aloft, chest: Aloft) -> f32 {
+        let (p, q, c) = (on_screen(a), on_screen(b), on_screen(chest));
+        let d = (q - p).normalize();
+        ((c - p) - d * (c - p).dot(d)).length()
+    }
+
+    #[test]
+    fn a_miss_passes_clear_of_the_target_and_flies_on() {
+        let hand = Aloft { ground: vec2(0.0, 0.0), height: 18.0 };
+        // Across the screen (the map's east-north-east), up the screen (north-west), down it (south-east).
+        for to in [vec2(160.0, -80.0), vec2(-120.0, -120.0), vec2(100.0, 100.0), vec2(160.0, 0.0)] {
+            let chest = Aloft { ground: to, height: 24.0 };
+            let (a, b) = shot_line(hand, chest, false, 1.0, 64.0, 1.0);
+            assert_eq!(a, hand, "it leaves the hand");
+            // On past the target, about the way asked further over the ground.
+            assert!((b.ground - hand.ground).length() > to.length() + 50.0, "{to}: {b:?}");
+            // Clear of the body on the screen: past its shoulder or over its head, never across it.
+            let by = passes_by(a, b, chest);
+            assert!(by >= MISS_BESIDE.min(MISS_OVER) * 0.9, "{to}: {by}");
+            let (p, c) = (on_screen(b), on_screen(chest));
+            let across = (on_screen(chest) - on_screen(hand)).normalize();
+            if across.x.abs() > 0.5 {
+                // (A line across the screen: over the head, at the target's depth.)
+                assert!(p.y < c.y, "over it, not in front of its legs: {to}");
+            }
+            // A larger creature (an ogre: 2) is missed by more, a small one (0.5) by less.
+            let (_, big) = shot_line(hand, chest, false, 1.0, 64.0, 2.0);
+            let (_, small) = shot_line(hand, chest, false, 1.0, 64.0, 0.5);
+            assert!(passes_by(hand, big, chest) > by * 1.7 && passes_by(hand, small, chest) < by * 0.6, "{to}");
+        }
+        // Up the screen, the two sides are the two shoulders.
+        let chest = Aloft { ground: vec2(-120.0, -120.0), height: 24.0 };
+        let (_, r) = shot_line(hand, chest, false, 1.0, 64.0, 1.0);
+        let (_, l) = shot_line(hand, chest, false, -1.0, 64.0, 1.0);
+        assert!((on_screen(r).x - on_screen(chest).x) * (on_screen(l).x - on_screen(chest).x) < 0.0);
+        // A target where the shooter stands: no way to miss it by.
+        assert_eq!(shot_line(hand, hand, false, 1.0, 64.0, 1.0), (hand, hand));
+    }
 }

@@ -48,14 +48,9 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
     // The buildings' sheets decoded side by side first (painted walls and roofs are large files).
     let mut files: Vec<String> = Vec::new();
     for shape in db.props.iter().filter_map(|p| p.building.as_ref()) {
-        let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
-        for sp in pictures.filter(|sp| !sp.is_empty()) {
-            if let Some(def) = db.sheets.iter().find(|d| d.id == sp.sheet).filter(|d| !files.contains(&d.image)) {
-                files.push(def.image.clone());
-            }
-        }
+        sheet_files(db, shape, &mut files);
     }
-    let decoded = crate::render::loading::run_side_by_side(&files, crate::render::loading::threads_now(), &|f: &String| read(f).ok().and_then(|b| Image::from_file_with_format(&b, None).ok()));
+    let decoded = crate::render::loading::run_side_by_side(&files, crate::render::loading::threads_now(), &|f: &String| decode_sheet(read, f));
     let sheets: RefCell<HashMap<String, Option<Image>>> = RefCell::new(files.into_iter().zip(decoded).collect());
     // Each picture cut out and brought to the atlas's density once, for all the buildings showing it.
     type Cut = HashMap<(String, u32, u32, u32), Option<Picture>>;
@@ -66,31 +61,54 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
             return p.clone();
         }
         let p = (|| {
-        let def = db.sheets.iter().find(|s| s.id == sp.sheet)?;
-        let mut cache = sheets.borrow_mut();
-        let img = cache.entry(def.image.clone()).or_insert_with(|| read(&def.image).ok().and_then(|b| Image::from_file_with_format(&b, None).ok())).as_ref()?;
-        let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
-        let cols = (img.width as u32 / fw).max(1);
-        let (cw, ch) = (sp.w.max(1), sp.h.max(1));
-        let (x0, y0) = ((sp.frame % cols) * fw, (sp.frame / cols) * fh);
-        let (w, h) = (cw * fw, ch * fh);
-        if x0 + w > img.width as u32 || y0 + h > img.height as u32 {
-            return None;
-        }
-        // (Row by row: the painted pictures are large.)
-        let (iw, w4) = (img.width as usize, w as usize * 4);
-        let mut bytes = Vec::with_capacity(w4 * h as usize);
-        for y in y0 as usize..(y0 + h) as usize {
-            let at = (y * iw + x0 as usize) * 4;
-            bytes.extend_from_slice(&img.bytes[at..at + w4]);
-        }
-        let out = Image { bytes, width: w as u16, height: h as u16 };
-        let scale = def.scale.max(1) as f32;
-        Some(at_density((out, vec2(w as f32 / scale, h as f32 / scale))))
+            let def = db.sheets.iter().find(|s| s.id == sp.sheet)?;
+            let mut cache = sheets.borrow_mut();
+            let img = cache.entry(def.image.clone()).or_insert_with(|| decode_sheet(read, &def.image)).as_ref()?;
+            cut_picture(def, img, sp)
         })();
         cut.borrow_mut().insert(key, p.clone());
         p
     }
+}
+
+/// The sheet picture in file `file` (relative to the project) decoded, read through `read`; None
+/// when it can't be read.
+pub(crate) fn decode_sheet(read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sync), file: &str) -> Option<Image> {
+    read(file).ok().and_then(|b| Image::from_file_with_format(&b, None).ok())
+}
+
+/// The sheets building `shape` shows pictures of (their files, once each; [`picture_reader`]
+/// decodes them first).
+pub(crate) fn sheet_files(db: &Database, shape: &BuildingShape, files: &mut Vec<String>) {
+    let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
+    for sp in pictures.filter(|sp| !sp.is_empty()) {
+        if let Some(def) = db.sheets.iter().find(|d| d.id == sp.sheet).filter(|d| !files.contains(&d.image)) {
+            files.push(def.image.clone());
+        }
+    }
+}
+
+/// Sprite `sp`'s picture cut out of `img`, the decoded picture of its sheet `def`, and brought
+/// to the atlas's density; None when it lies outside the picture.
+pub(crate) fn cut_picture(def: &crate::defs::SheetDef, img: &Image, sp: &SpriteRef) -> Option<Picture> {
+    let (fw, fh) = (def.frame_w.max(1), def.frame_h.max(1));
+    let cols = (img.width as u32 / fw).max(1);
+    let (cw, ch) = (sp.w.max(1), sp.h.max(1));
+    let (x0, y0) = ((sp.frame % cols) * fw, (sp.frame / cols) * fh);
+    let (w, h) = (cw * fw, ch * fh);
+    if x0 + w > img.width as u32 || y0 + h > img.height as u32 {
+        return None;
+    }
+    // (Row by row: the painted pictures are large.)
+    let (iw, w4) = (img.width as usize, w as usize * 4);
+    let mut bytes = Vec::with_capacity(w4 * h as usize);
+    for y in y0 as usize..(y0 + h) as usize {
+        let at = (y * iw + x0 as usize) * 4;
+        bytes.extend_from_slice(&img.bytes[at..at + w4]);
+    }
+    let out = Image { bytes, width: w as u16, height: h as u16 };
+    let scale = def.scale.max(1) as f32;
+    Some(at_density((out, vec2(w as f32 / scale, h as f32 / scale))))
 }
 
 /// `picture` with at most [`DENSITY`] pixels a world pixel: a finer one halved until it has.
@@ -1249,15 +1267,44 @@ pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(
         .collect()
 }
 
+/// Which of the buildings standing on `footprints` (world pixels) a way in at `zone` (a portal's
+/// or a transition's rectangle) leads into: the nearest one whose footprint, grown by half a tile
+/// `ts`, the zone touches (a house's door zone lies in its front wall's row or the tile before it).
+pub fn door_owner(footprints: &[gfx::math::Rect], zone: gfx::math::Rect, ts: f32) -> Option<usize> {
+    let middle = zone.center();
+    let away = |r: &gfx::math::Rect| vec2((r.x - middle.x).max(middle.x - (r.x + r.w)).max(0.0), (r.y - middle.y).max(middle.y - (r.y + r.h)).max(0.0)).length();
+    let m = ts / 2.0;
+    footprints
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| gfx::math::Rect::new(r.x - m, r.y - m, r.w + 2.0 * m, r.h + 2.0 * m).overlaps(&zone))
+        .min_by(|a, b| away(a.1).total_cmp(&away(b.1)))
+        .map(|(i, _)| i)
+}
+
+/// Whether a building's windows stay dark at night, from what is known of the insides its doors
+/// lead into (each: a light burned there when the hero last left, no light, or never seen): dark
+/// when one was left with every light out and none with a light; seen nowhere, it glows by the hour.
+pub fn windows_dark(inside: impl IntoIterator<Item = Option<bool>>) -> bool {
+    let (mut dark, mut lit) = (false, false);
+    for seen in inside.into_iter().flatten() {
+        (dark, lit) = (dark || !seen, lit || seen);
+    }
+    dark && !lit
+}
+
 /// The lit windows of the buildings standing on `map` as scenery ([`glows`]), a window's light
 /// left out where the ground it falls on is hidden behind a building as the view shows it (behind
 /// its own roof, for the windows of the far walls, or behind the house in front): it would light
-/// that roof instead. Only the scenery `keep` keeps.
-pub fn map_glows(map: &crate::map::Map, db: &Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<Glow> {
+/// that roof instead. Only the scenery `keep` keeps; the windows of decoration number `dark` says
+/// stay dark (the building still stands, hiding the light behind it).
+pub fn map_glows(map: &crate::map::Map, db: &Database, keep: impl Fn(&crate::decor::Decor) -> bool, dark: impl Fn(usize) -> bool) -> Vec<Glow> {
     let mut out: Vec<Glow> = map
         .decor
         .iter()
-        .filter(|d| keep(d))
+        .enumerate()
+        .filter(|&(i, d)| keep(d) && !dark(i))
+        .map(|(_, d)| d)
         .filter_map(|d| Some((d, db.prop(map.decor_defs.get(d.def as usize)?)?)))
         .filter(|(_, p)| p.building.is_some())
         .flat_map(|(d, p)| glows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip))
@@ -1420,6 +1467,28 @@ impl Placed<'_> {
             })
             .collect();
         Some(crate::grid::Ring { outer, thick: s.room_wall.min(size.min_element() / 2.0 - 1.0).max(1.0), doors })
+    }
+
+    /// A round room's windows on the map (its openings with a sill; mirrored when `flip`): the
+    /// middle of each one's foot on the wall's inner face, the way into the room there (a unit
+    /// step), its width, its sill's and its top's height (world pixels). Empty for anything else.
+    pub fn room_windows(&self, flip: bool) -> Vec<(Vec2, Vec2, f32, f32, f32)> {
+        let s = self.shape;
+        if !s.is_room() {
+            return Vec::new();
+        }
+        let (hw, hd) = (self.hitbox[0] / 2.0, self.hitbox[1] / 2.0);
+        let t = s.room_wall.clamp(1.0, hw.min(hd) - 1.0);
+        s.openings
+            .iter()
+            .filter(|o| o.sill > 0.0)
+            .map(|o| {
+                let (p, _) = on_ring(hw - t, hd - t, o.angle.to_radians());
+                let at = self.to_map_flipped(vec2(p.x, p.z), flip);
+                let inward = (self.middle() - at).normalize_or_zero();
+                (at, inward, o.size[0].max(1.0), o.sill, o.sill + o.size[1].max(1.0))
+            })
+            .collect()
     }
 
     /// A round room's sectors on the map ([`room_sectors`]; mirrored when `flip`): the ground
@@ -1764,14 +1833,14 @@ mod tests {
         let house = Decor { def: map.decor_slot("house"), x: 400, y: 600, flip: false, state: 0, layer: DecorLayer::Sorted };
         map.decor.push(house);
         // South, east, north, west: the far walls' windows would light the house's own roof.
-        let seen = |map: &crate::map::Map| map_glows(map, &db, |_| true).iter().map(|(l, p)| (l.is_some(), p.is_some())).collect::<Vec<_>>();
+        let seen = |map: &crate::map::Map| map_glows(map, &db, |_| true, |_| false).iter().map(|(l, p)| (l.is_some(), p.is_some())).collect::<Vec<_>>();
         assert_eq!(seen(&map), vec![(true, true), (true, true), (false, false), (false, false)]);
         // A second house just south of it hides the ground under its south window (its roof
         // would light up); the pane itself is still drawn, the house in front covers it as drawn.
         map.decor.push(Decor { y: 600 + 168, ..house });
         assert_eq!(seen(&map)[..2], [(false, true), (true, true)]);
         // Scenery left out (hidden in the editor's Outliner) neither glows nor hides.
-        let first = map_glows(&map, &db, |d| d.y == 600);
+        let first = map_glows(&map, &db, |d| d.y == 600, |_| false);
         assert_eq!(first.iter().map(|(l, _)| l.is_some()).collect::<Vec<_>>(), vec![true, true, false, false]);
     }
 
@@ -1972,6 +2041,35 @@ mod tests {
         assert_eq!(roof_of(&BuildingShape { roof: RoofKind::Cone, ..BuildingShape::default() }), RoofKind::Hip);
         assert_eq!(roof_of(&BuildingShape { round: true, roof: RoofKind::Shed, ..BuildingShape::default() }), RoofKind::Cone);
         assert_eq!(roof_of(&BuildingShape { round: true, roof: RoofKind::Flat, ..BuildingShape::default() }), RoofKind::Flat);
+    }
+
+    /// A door zone belongs to the house whose front wall it stands in or before, the nearer of two
+    /// close ones; a zone out in the open to none.
+    #[test]
+    fn a_door_zone_leads_into_the_house_it_stands_at() {
+        use gfx::math::Rect;
+        let ts = 32.0;
+        // Two houses side by side, a tile apart: 4 x 3 tiles each.
+        let houses = [Rect::new(0.0, 0.0, 128.0, 96.0), Rect::new(160.0, 0.0, 128.0, 96.0)];
+        // In the front wall's row of the first, before the second's door, in the gap (nearer the second).
+        assert_eq!(door_owner(&houses, Rect::new(32.0, 64.0, 32.0, 32.0), ts), Some(0));
+        assert_eq!(door_owner(&houses, Rect::new(192.0, 96.0, 32.0, 32.0), ts), Some(1));
+        assert_eq!(door_owner(&houses, Rect::new(140.0, 40.0, 16.0, 16.0), ts), Some(1));
+        // Two tiles out in front: nobody's door.
+        assert_eq!(door_owner(&houses, Rect::new(32.0, 160.0, 32.0, 32.0), ts), None);
+        assert_eq!(door_owner(&[], Rect::new(0.0, 0.0, 32.0, 32.0), ts), None);
+    }
+
+    /// The windows go dark only when an inside was left with every light out and none with a light;
+    /// never seen, or seen lit, they glow by the hour.
+    #[test]
+    fn windows_go_dark_only_when_the_lights_inside_were_left_out() {
+        assert!(!windows_dark([]));
+        assert!(!windows_dark([None]));
+        assert!(!windows_dark([Some(true)]));
+        assert!(windows_dark([Some(false)]));
+        assert!(windows_dark([Some(false), None]));
+        assert!(!windows_dark([Some(false), Some(true)]));
     }
 
     #[test]

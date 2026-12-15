@@ -177,6 +177,15 @@ impl Font {
         self.atlas.lock().unwrap().set_filter(filter_mode);
     }
 
+    /// What its glyph atlas holds: its picture in memory and its texture on the card (bytes), and
+    /// the atlas's address (fonts sharing an atlas count it once). The font's outlines (fontdue's)
+    /// are not counted.
+    pub fn atlas_held(&self) -> (usize, usize, usize) {
+        let a = self.atlas.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (cpu, gpu) = a.held();
+        (cpu, gpu, Arc::as_ptr(&self.atlas) as usize)
+    }
+
     // pub fn texture(&self) -> Texture2D {
     //     let font = get_context().fonts_storage.get_font(*self);
 

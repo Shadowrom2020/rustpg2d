@@ -4,6 +4,7 @@
 
 pub mod doc;
 pub mod art;
+pub mod assetfiles;
 pub mod cleanup;
 pub mod commands;
 pub mod cutscene;
@@ -36,6 +37,7 @@ pub mod names;
 pub mod package;
 pub mod packjob;
 pub mod packs;
+pub mod interiorcheck;
 pub mod pixels;
 pub mod plugins;
 pub mod problems;
@@ -46,6 +48,7 @@ pub mod refs;
 pub mod rename;
 pub mod repo_mode;
 pub mod schema;
+pub mod schedulecheck;
 pub mod scripts;
 pub mod scriptfind;
 pub mod search;

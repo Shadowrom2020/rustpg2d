@@ -100,7 +100,10 @@ crates/engine/src/      library: everything shared by game and editor
                         Resource / Act (ActEffect, ActCost) / riders, FeatureChoice), HeroClass (class, subclass, picks: WorldState.class, CharacterDef.class + level,
                         Companion.class), ClassTraits::of (effects at a level); runtime/classes.rs (hit die, AC, speed,
                         training for checks, member_block = a classed party member's stat block, set_class_of),
-                        runtime/levelup.rs (the level-up window over WorldState.levelups; autoplay `levelup`)
+                        runtime/levelup.rs (the level-up window over WorldState.levelups, a feat's rows: `level_rows`, `feat_options`, `feat_rows`; autoplay `levelup`)
+  feats.rs              FeatDef (defs/feats.ron, SRD 5.2.1: category, Prerequisite + `refusal(Candidate)`, AbilityIncrease, effects),
+                        TakenFeat (`feat:<id>` picks in HeroClass.picks, WorldState.feats), `raise` (scores), `add_traits` (into ClassTraits);
+                        runtime/feats.rs (`give_feat`, the status field `feats=`)
   achievements.rs       AchievementDef (defs/achievements.ron), Progress = the player's unlocks
                         (achievements.ron next to settings.ron, not in save games)
   crafting.rs           RecipeDef (defs/recipes.ron): result, ingredients, station, skill level;

@@ -379,6 +379,8 @@ pub enum Cond {
     SearchRoll { dc: i32 },
     /// The hero has this disease, caught and not cured ("" = any disease).
     HasDisease { disease: String },
+    /// The hero has taken this feat (at a level-up, in the creator, or given).
+    HasFeat { feat: String },
 }
 
 fn cmp_ge() -> CmpOp {
@@ -429,6 +431,7 @@ impl Cond {
             Cond::Passive { .. } => "Passive check",
             Cond::SearchRoll { .. } => "Search found",
             Cond::HasDisease { .. } => "Has disease",
+            Cond::HasFeat { .. } => "Has feat",
         }
     }
     pub fn templates() -> Vec<Cond> {
@@ -460,6 +463,7 @@ impl Cond {
             Cond::Passive { what: "perception".into(), dc: 13 },
             Cond::SearchRoll { dc: 15 },
             Cond::HasDisease { disease: String::new() },
+            Cond::HasFeat { feat: String::new() },
         ]
     }
 }
@@ -518,6 +522,7 @@ impl Condition {
             Cond::Passive { what, dc } => world.passive(what).is_some_and(|v| v >= *dc as i64),
             Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
             Cond::HasDisease { disease } => world.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
+            Cond::HasFeat { feat } => world.has_feat(feat),
         };
         v != self.negate
     }
@@ -1107,6 +1112,10 @@ pub enum Action {
     /// hero's first failed d20 test, or with the player's option *Keep it* the one it is spent on. A reward for
     /// something heroic.
     HeroicInspiration,
+    /// The hero takes feat `feat` (SRD 5.2.1), whatever its prerequisite asks; a feat it has already is given again only
+    /// when the feat is repeatable. What the feat asks to choose (an ability score, skills) takes the first options the
+    /// hero can use.
+    GiveFeat { feat: String },
 }
 
 fn player_target() -> TargetName {
@@ -1343,6 +1352,7 @@ impl Action {
             Action::GiveVehicle { .. } => "Give vehicle",
             Action::TakeVehicle { .. } => "Take vehicle",
             Action::HeroicInspiration => "Heroic inspiration",
+            Action::GiveFeat { .. } => "Give feat",
         }
     }
 
@@ -1475,6 +1485,7 @@ impl Action {
             Action::GiveVehicle { vehicle: String::new(), world: String::new(), place: String::new() },
             Action::TakeVehicle { vehicle: String::new() },
             Action::HeroicInspiration,
+            Action::GiveFeat { feat: String::new() },
         ]
     }
 }

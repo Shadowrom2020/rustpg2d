@@ -339,6 +339,36 @@ The first part of the move to the SRD 5.2.1 (*The rules move to the SRD 5.2.1*, 
 - **Breaking:** save games keep their exhaustion level, but it now means the 5.2.1's penalties; the *Food and water*
   count of days without food (`unfed`) counts whole days without any food, so a save's half days read as days.
 
+#### Feats by the SRD 5.2.1
+The second part of the move (*The rules move to the SRD 5.2.1*, part 2: feats):
+- **Feats are a kind of definition** (`defs/feats.ron`; *Rules › Feats* in the Project browser): a category (Origin,
+  General, Fighting Style, Epic Boon), a description, a prerequisite (a level, an ability score, the Fighting Style or
+  Spellcasting feature), *Repeatable*, an ability score increase (points, the abilities they may go to, a maximum), skill
+  or tool proficiencies to choose, the effects class features use, and an icon (`icons/feats/<id>.png`). Their form,
+  cards, references and renames, the agent server's tools (`list_defs feats`, `def_template feats`…), library send and
+  install, exports and the field reference know them.
+- **Where feats are taken:** a class's *Ability Score Improvement* offers the *Ability Score Improvement* feat (+2 to
+  one score or +1 to two, at most 20) or another feat the character qualifies for (*Grappler*…); *Fighting Style*
+  offers the four fighting style feats (Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting); level 19 an
+  *Epic Boon* (or another feat). The level-up window and the creator show a feat's category, prerequisite and text,
+  offer only what the character qualifies for, and add a row for each point of its increase (and Skilled's three
+  proficiencies). Party members with a class take theirs in the same window.
+- **The document's 17 feats** in the starter library and the example, with icons and German texts: Alert (proficiency
+  on initiative), Magic Initiate, Savage Attacker (the better of two damage rolls once a turn), Skilled, Ability Score
+  Improvement, Grappler, the four fighting styles (Great Weapon Fighting now counts a 1 or 2 as a 3), and the seven
+  epic boons (Combat Prowess: a miss hits once a turn; Irresistible Offense: physical damage ignores resistance;
+  Spell Recall: a slot kept on a d4; Truesight 60 ft; Dimensional Travel, Fate and the Night Spirit give their
+  increase, the rest is text). What of each is played: the manual's *Gameplay › Feats*.
+- **Given outright:** `give_feat(id)`, `has_feat(id)`, `feats()`, the condition *Has feat* and the action *Give feat*
+  (for origin feats until backgrounds give them, rewards, stories). `status` prints `feats=`; the autoplay's
+  `levelup FEATURE feat:ID,ability:str,…` picks a feat and its rows.
+- **Dueling and Protection are gone** (the SRD 5.2.1 has neither as a fighting style feat), with the Protection reaction.
+- **Breaking:** a class's feature choice `AbilityScores` is gone (`Feat(category: General, any: true)` replaces it), and
+  the fighting style options are no class features any more: a project's `defs/classes.ron` written before no longer
+  loads until those choices are changed (the starter library's and the example's are). Save games with a fighting style
+  picked (`fighter-fighting-style-…`) lose it (give it again: `give_feat("defense")`); an old ability score improvement
+  keeps its points (`ability:str` without a `feat:` before them) but counts as no feat.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

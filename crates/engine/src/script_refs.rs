@@ -42,6 +42,8 @@ pub enum IdKind {
     WorldMap,
     /// A vehicle (World \u{203A} Vehicles).
     Vehicle,
+    /// A feat (Rules \u{203A} Feats).
+    Feat,
 }
 
 impl IdKind {
@@ -65,6 +67,7 @@ impl IdKind {
             IdKind::Disease => "disease",
             IdKind::WorldMap => "world map",
             IdKind::Vehicle => "vehicle",
+            IdKind::Feat => "feat",
         }
     }
     /// The definition kind renamed together with this id kind.
@@ -84,6 +87,7 @@ impl IdKind {
             IdKind::Disease => Some(RefKind::Disease),
             IdKind::WorldMap => Some(RefKind::WorldMap),
             IdKind::Vehicle => Some(RefKind::Vehicle),
+            IdKind::Feat => Some(RefKind::Feat),
             _ => None,
         }
     }
@@ -581,6 +585,7 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
             IdKind::Disease => db.disease(v).is_some(),
             IdKind::WorldMap => db.world_map(v).is_some(),
             IdKind::Vehicle => db.vehicle(v).is_some(),
+            IdKind::Feat => db.feat(v).is_some(),
         };
         if !known {
             let extra = match kind {

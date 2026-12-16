@@ -34,6 +34,7 @@ mod death;
 mod decks;
 mod doors;
 mod equip_slot;
+mod feats;
 mod fight_cursor;
 mod first_frame;
 mod furniture;

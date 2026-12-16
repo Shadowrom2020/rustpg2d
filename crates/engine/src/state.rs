@@ -410,6 +410,10 @@ pub struct WorldState {
     /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
+    /// Feats given to the hero outside its class's choices (`give_feat`), with what was chosen
+    /// with them; the feats of its level-ups are in `class` (`feat:<id>` picks).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feats: Vec<crate::feats::TakenFeat>,
     /// Level-ups waiting for their choices (the level-up window): "player" or a companion's uid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub levelups: Vec<PendingLevel>,
@@ -932,6 +936,18 @@ impl WorldState {
     /// The player's level (at least 1).
     pub fn player_level(&self) -> u32 {
         self.level.max(1)
+    }
+
+    /// Every feat the hero has taken: its class choices' and those given, in that order.
+    pub fn taken_feats(&self) -> Vec<crate::feats::TakenFeat> {
+        let mut v = self.class.as_ref().map(|hc| crate::feats::in_picks(&hc.picks)).unwrap_or_default();
+        v.extend(self.feats.iter().cloned());
+        v
+    }
+
+    /// Whether the hero has taken feat `id`.
+    pub fn has_feat(&self, id: &str) -> bool {
+        self.taken_feats().iter().any(|f| f.id == id)
     }
 
     /// Whether the hero is proficient in a skill, tool or saving throw (`"stealth"`,

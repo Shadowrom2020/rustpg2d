@@ -1316,8 +1316,11 @@ fn merge_item(old: &mut rustpg_engine::defs::ItemDef, new: &rustpg_engine::defs:
 fn class_feature(f: &Value) -> rustpg_engine::classes::ClassFeature {
     use rustpg_engine::classes::{ClassFeature, FeatureChoice};
     let id = s(f, "index");
+    // (SRD 5.2.1: Ability Score Improvement and Fighting Style are feats taken there.)
     let choice = if id.contains("ability-score-improvement") {
-        Some(FeatureChoice::AbilityScores)
+        Some(FeatureChoice::Feat { category: rustpg_engine::feats::FeatCategory::General, any: true })
+    } else if id.ends_with("fighting-style") {
+        Some(FeatureChoice::Feat { category: rustpg_engine::feats::FeatCategory::FightingStyle, any: false })
     } else if f.pointer("/feature_specific/expertise_options").is_some() {
         Some(FeatureChoice::Expertise { count: 2 })
     } else if let Some(set) = f.pointer("/feature_specific/subfeature_options") {
@@ -1437,9 +1440,7 @@ fn feature_effects(id: &str) -> Vec<rustpg_engine::classes::FeatureEffect> {
         "brutal-critical-3-dice" => vec![E::BrutalCritical { dice: 3 }],
         x if x.ends_with("fighting-style-archery") => style(F::Archery),
         x if x.ends_with("fighting-style-defense") => style(F::Defense),
-        x if x.ends_with("fighting-style-dueling") => style(F::Dueling),
         x if x.ends_with("fighting-style-great-weapon-fighting") => style(F::GreatWeaponFighting),
-        x if x.ends_with("fighting-style-protection") => style(F::Protection),
         x if x.ends_with("fighting-style-two-weapon-fighting") => style(F::TwoWeaponFighting),
         "monk-evasion" | "rogue-evasion" => vec![E::Evasion],
         "danger-sense" => vec![E::SaveAdvantage { ability: A::Dex }],
@@ -2901,13 +2902,14 @@ mod tests {
         assert_eq!((f.hit_die, f.saves.clone(), f.subclass_level, f.subclass_title.as_str()), (10, vec!["str".to_string(), "con".to_string()], 3, "Martial Archetype"));
         assert_eq!(f.skill_choices, 2);
         assert!(f.equipment.iter().any(|i| i.item == "chainmail") && f.equipment.iter().any(|i| i.item == "iron_sword"), "{:?}", f.equipment);
-        assert_eq!(f.feature("fighter-fighting-style").and_then(|x| x.choice.clone()).map(|c| matches!(c, FeatureChoice::Options { choose: 1, .. })), Some(true));
+        use rustpg_engine::feats::FeatCategory;
+        assert_eq!(f.feature("fighter-fighting-style").and_then(|x| x.choice.clone()), Some(FeatureChoice::Feat { category: FeatCategory::FightingStyle, any: false }));
         assert_eq!(f.feature("fighter-fighting-style-archery").unwrap().effects, vec![FeatureEffect::FightingStyle { style: FightingStyle::Archery }]);
-        assert!(f.improvement_at(4) && f.improvement_at(6) && !f.improvement_at(5));
-        // A level-5 champion with archery: two attacks, crits on 19.
-        let hc = HeroClass { class: "fighter".into(), subclass: "champion".into(), picks: [("fighter-fighting-style".to_string(), vec!["fighter-fighting-style-archery".to_string()])].into() };
+        assert!(f.feat_at(4, FeatCategory::General) && f.feat_at(6, FeatCategory::General) && !f.feat_at(5, FeatCategory::General));
+        // A level-5 champion: two attacks, crits on 19 (a fighting style is a feat now, `feats.rs`).
+        let hc = HeroClass { class: "fighter".into(), subclass: "champion".into(), ..Default::default() };
         let t = ClassTraits::of(f, 5, &hc);
-        assert_eq!((t.attacks, t.crit_from, t.styles.clone()), (2, 19, vec![FightingStyle::Archery]));
+        assert_eq!((t.attacks, t.crit_from), (2, 19));
         // The rogue's numbers: sneak attack dice by level; expertise is a choice.
         let r = classes.iter().find(|c| c.id == "rogue").unwrap();
         assert_eq!((r.number(1, "sneak_attack.dice_count"), r.number(5, "sneak_attack.dice_count"), r.hit_die), (1, 3, 8));

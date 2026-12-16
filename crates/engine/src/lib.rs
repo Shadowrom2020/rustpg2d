@@ -5,6 +5,7 @@ pub mod backgrounds;
 pub mod building;
 pub mod classes;
 pub mod diseases;
+pub mod feats;
 pub mod audio;
 pub mod crafting;
 pub mod decks;

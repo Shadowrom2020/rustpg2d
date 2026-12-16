@@ -137,12 +137,18 @@ pub enum FeatureChoice {
     /// Double the proficiency bonus of `count` skills (or thieves' tools) the character is
     /// proficient in.
     Expertise { count: u32 },
-    /// `choose` of the listed features (the fighting styles).
+    /// `choose` of the listed features (a subclass's options).
     Options { choose: u32, options: Vec<String> },
-    /// +2 to one ability or +1 to two (at most 20), or the feat.
-    AbilityScores,
     /// `count` skills of the character's choice (the College of Lore's Bonus Proficiencies).
     Skills { count: u32 },
+    /// A feat of `category` the character qualifies for (Ability Score Improvement: General;
+    /// Fighting Style; Epic Boon); with `any`, also a feat of another category it qualifies for
+    /// ("or another feat of your choice for which you qualify").
+    Feat {
+        category: crate::feats::FeatCategory,
+        #[serde(default)]
+        any: bool,
+    },
 }
 
 /// What a feature does. New variants are appended (the files store their names).
@@ -330,6 +336,22 @@ pub enum FeatureEffect {
     Sculpt { school: String },
     /// Potent Cantrip: a cantrip's saved damage is halved instead of none.
     PotentCantrip,
+    /// Its proficiency bonus is added to its initiative (Alert).
+    InitiativeProficiency,
+    /// Once per turn, a weapon hit's damage dice are rolled twice and the better roll counts
+    /// (Savage Attacker).
+    SavageAttacker,
+    /// Advantage on attack rolls against a creature it grapples (Grappler).
+    GrappleAdvantage,
+    /// Its damage of these types ignores resistance (Boon of Irresistible Offense: bludgeoning,
+    /// piercing, slashing).
+    IgnoreResistance { types: Vec<String> },
+    /// Casting with a spell slot of level 1 to `max_level`, a d`die` showing the slot's level
+    /// keeps the slot (Boon of Spell Recall: up to 4, a d4).
+    SlotChance { max_level: u32, die: u32 },
+    /// A missed attack roll hits instead, once until the start of its next turn (Boon of Combat
+    /// Prowess).
+    HitOnMiss,
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.
@@ -528,21 +550,18 @@ pub struct ClassAct {
     pub anim: String,
 }
 
-/// The SRD's fighting styles.
+/// The SRD 5.2.1's fighting styles (the Fighting Style feats' effects).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum FightingStyle {
-    /// +2 to ranged attack rolls.
+    /// +2 to attack rolls with ranged weapons.
     Archery,
-    /// +1 AC while wearing armor.
+    /// +1 AC while wearing light, medium or heavy armor.
     Defense,
-    /// +2 damage with a one-handed melee weapon and no other weapon.
-    Dueling,
-    /// Reroll 1 and 2 on a two-handed weapon's damage dice.
+    /// A 1 or 2 on a damage die of a melee weapon held in two hands (two-handed or versatile)
+    /// counts as a 3.
     GreatWeaponFighting,
-    /// A reaction: disadvantage on an attack against an ally next to you (with a shield).
-    Protection,
-    /// The off-hand attack adds the ability modifier.
+    /// The off-hand's extra attack with a light weapon adds the ability modifier to its damage.
     TwoWeaponFighting,
 }
 
@@ -554,8 +573,8 @@ pub struct HeroClass {
     pub class: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub subclass: String,
-    /// Choices made: feature id -> what (expertise skills, a fighting style's feature id,
-    /// `ability:str` / `feat:grappler` for an ability score improvement).
+    /// Choices made: feature id -> what (expertise skills, an option's feature id, a feat with
+    /// what was chosen with it: `feat:ability-score-improvement`, `ability:str`, `ability:con`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub picks: BTreeMap<String, Vec<String>>,
 }
@@ -656,9 +675,15 @@ impl ClassDef {
         (cantrips, spells)
     }
 
-    /// Whether `level` brings an ability score improvement.
-    pub fn improvement_at(&self, level: u32) -> bool {
-        self.levels.get(level.clamp(1, 20) as usize - 1).is_some_and(|l| l.features.iter().any(|f| self.feature(f).is_some_and(|d| d.choice == Some(FeatureChoice::AbilityScores))))
+    /// Whether `level` brings a feat of `category` (Ability Score Improvement: General).
+    pub fn feat_at(&self, level: u32, category: crate::feats::FeatCategory) -> bool {
+        self.levels.get(level.clamp(1, 20) as usize - 1).is_some_and(|l| l.features.iter().any(|f| self.feature(f).is_some_and(|d| matches!(d.choice, Some(FeatureChoice::Feat { category: c, .. }) if c == category))))
+    }
+
+    /// Whether a character of `level` with subclass `subclass` has a feature that offers
+    /// fighting style feats (a feat's prerequisite *Fighting Style Feature*).
+    pub fn has_style_feature(&self, level: u32, subclass: &str) -> bool {
+        self.feature_ids(level, subclass, &BTreeMap::new()).iter().any(|f| self.feature(f).is_some_and(|d| matches!(d.choice, Some(FeatureChoice::Feat { category: crate::feats::FeatCategory::FightingStyle, .. }))))
     }
 }
 
@@ -679,6 +704,12 @@ pub struct ClassTraits {
     pub attacks: u32,
     pub brutal_dice: u32,
     pub styles: Vec<FightingStyle>,
+    /// The feats it has taken (ids).
+    pub feats: Vec<String>,
+    /// Its proficiency bonus counts on initiative (Alert).
+    pub initiative_prof: bool,
+    /// Damage types its damage ignores resistance to.
+    pub ignore_resistance: Vec<String>,
     pub evasion: bool,
     pub save_advantage: Vec<Ability>,
     pub initiative_advantage: bool,
@@ -798,6 +829,8 @@ impl ClassTraits {
                 FeatureEffect::CheckAdvantage { skill } => t.check_advantage.push(skill.clone()),
                 FeatureEffect::Darkvision { feet } => t.darkvision_ft = t.darkvision_ft.max(*feet),
                 FeatureEffect::Sense { sense, feet } => t.senses.push((*sense, *feet)),
+                FeatureEffect::InitiativeProficiency => t.initiative_prof = true,
+                FeatureEffect::IgnoreResistance { types } => t.ignore_resistance.extend(types.iter().cloned()),
                 other => t.riders.push(other.clone()),
             }
         }
@@ -872,7 +905,7 @@ mod tests {
             ClassFeature { id: "fighting-style".into(), name: "Fighting Style".into(), level: 1, choice: Some(FeatureChoice::Options { choose: 1, options: vec!["style-defense".into(), "style-archery".into()] }), ..Default::default() },
             ClassFeature { id: "style-defense".into(), name: "Defense".into(), effects: vec![FeatureEffect::FightingStyle { style: FightingStyle::Defense }], ..Default::default() },
             ClassFeature { id: "style-archery".into(), name: "Archery".into(), effects: vec![FeatureEffect::FightingStyle { style: FightingStyle::Archery }], ..Default::default() },
-            ClassFeature { id: "asi-1".into(), level: 4, choice: Some(FeatureChoice::AbilityScores), ..Default::default() },
+            ClassFeature { id: "asi-1".into(), level: 4, choice: Some(FeatureChoice::Feat { category: crate::feats::FeatCategory::General, any: true }), ..Default::default() },
             ClassFeature { id: "extra-attack".into(), level: 5, effects: vec![FeatureEffect::ExtraAttacks { attacks: 2 }], ..Default::default() },
             ClassFeature { id: "improved-critical".into(), level: 3, effects: vec![FeatureEffect::CritRange { from: 19 }], ..Default::default() },
         ];
@@ -890,7 +923,7 @@ mod tests {
         let t5 = ClassTraits::of(&c, 5, &hc);
         assert_eq!((t5.attacks, t5.crit_from), (2, 19));
         assert!(t5.features.contains(&"improved-critical".to_string()) && !t5.features.contains(&"style-defense".to_string()));
-        assert!(c.improvement_at(4) && !c.improvement_at(5));
+        assert!(c.feat_at(4, crate::feats::FeatCategory::General) && !c.feat_at(5, crate::feats::FeatCategory::General));
         // The files keep what was set.
         let back: ClassDef = ron::from_str(&ron::to_string(&c).unwrap()).unwrap();
         assert_eq!(back, c);

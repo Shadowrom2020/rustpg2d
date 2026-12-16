@@ -92,7 +92,7 @@ impl Game {
     }
 
     /// Whether `who` may still use its once-per-turn feature `what` this turn (and marks it used).
-    fn once(&mut self, who: Who, what: &'static str) -> bool {
+    pub(super) fn once(&mut self, who: Who, what: &'static str) -> bool {
         let Some(c) = &mut self.fight else { return false };
         if c.once.contains(&(who, what)) {
             return false;
@@ -749,8 +749,9 @@ impl Game {
     /// A fighter's turn starts: rage goes on or ends, Reckless Attack and Sacred Weapon count
     /// down, Survivor heals.
     pub(super) fn class_turn_start(&mut self, who: Who) {
+        // (Once per turn; the Boon of Combat Prowess's miss turned into a hit: until the start of its own next turn.)
         if let Some(c) = &mut self.fight {
-            c.once.clear();
+            c.once.retain(|(w, what)| *what == "hit-on-miss" && *w != who);
         }
         let fx = self.fx(who);
         if fx.rage > 0 {

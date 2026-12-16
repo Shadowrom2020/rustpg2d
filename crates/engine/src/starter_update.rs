@@ -46,7 +46,7 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
         RefKind::Item => {
             return db.item(&a.1).and_then(|d| d.model.as_ref()).map(|m| m.file.clone()).into_iter().filter(|f| !f.is_empty()).chain(icons).collect();
         }
-        RefKind::Spell | RefKind::Achievement | RefKind::Vehicle | RefKind::Character | RefKind::Prop => return icons,
+        RefKind::Spell | RefKind::Achievement | RefKind::Vehicle | RefKind::Character | RefKind::Prop | RefKind::Feat => return icons,
         RefKind::Sound => db.sound(&a.1).map(|d| d.file.clone()),
         RefKind::Material => {
             return db.material(&a.1).map(|d| d.files().into_iter().cloned().collect()).unwrap_or_default();

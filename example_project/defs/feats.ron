@@ -1,0 +1,292 @@
+[
+    (
+        id: "alert",
+        name: "Alert",
+        category: Origin,
+        description: "Always watchful. Add your proficiency bonus to initiative. Right after rolling initiative you may swap your result with a willing ally\'s.",
+        repeatable: false,
+        effects: [
+            InitiativeProficiency,
+        ],
+        icon: "icons/feats/alert.png",
+    ),
+    (
+        id: "magic-initiate",
+        name: "Magic Initiate",
+        category: Origin,
+        description: "A touch of magic. Learn two cantrips and one level 1 spell from the cleric, druid or wizard list; cast the spell once a day without a slot. Take it again for another list.",
+        repeatable: true,
+        icon: "icons/feats/magic-initiate.png",
+    ),
+    (
+        id: "savage-attacker",
+        name: "Savage Attacker",
+        category: Origin,
+        description: "Once on each of your turns when a weapon hits, roll its damage dice twice and keep the higher roll.",
+        repeatable: false,
+        effects: [
+            SavageAttacker,
+        ],
+        icon: "icons/feats/savage-attacker.png",
+    ),
+    (
+        id: "skilled",
+        name: "Skilled",
+        category: Origin,
+        description: "Become proficient in any three skills or tools of your choice. Take it again for three more.",
+        repeatable: true,
+        proficiencies: 3,
+        icon: "icons/feats/skilled.png",
+    ),
+    (
+        id: "ability-score-improvement",
+        name: "Ability Score Improvement",
+        category: General,
+        description: "Raise one ability score by 2, or two ability scores by 1 each, to at most 20. Take it as often as you like.",
+        prerequisite: (
+            level: 4,
+            feature: r#None,
+        ),
+        repeatable: true,
+        ability_increase: (
+            points: 2,
+        ),
+        icon: "icons/feats/ability-score-improvement.png",
+    ),
+    (
+        id: "grappler",
+        name: "Grappler",
+        category: General,
+        description: "Raise Strength or Dexterity by 1, to at most 20. You have advantage on attacks against a creature you are grappling, and you can hit and grab in one blow.",
+        prerequisite: (
+            level: 4,
+            abilities: [
+                Str,
+                Dex,
+            ],
+            score: 13,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            abilities: [
+                Str,
+                Dex,
+            ],
+        ),
+        effects: [
+            GrappleAdvantage,
+        ],
+        icon: "icons/feats/grappler.png",
+    ),
+    (
+        id: "archery",
+        name: "Archery",
+        category: FightingStyle,
+        description: "+2 to attack rolls with ranged weapons.",
+        prerequisite: (
+            feature: FightingStyle,
+        ),
+        repeatable: false,
+        effects: [
+            FightingStyle(
+                style: Archery,
+            ),
+        ],
+        icon: "icons/feats/archery.png",
+    ),
+    (
+        id: "defense",
+        name: "Defense",
+        category: FightingStyle,
+        description: "+1 to your Armor Class while you wear light, medium or heavy armor.",
+        prerequisite: (
+            feature: FightingStyle,
+        ),
+        repeatable: false,
+        effects: [
+            FightingStyle(
+                style: Defense,
+            ),
+        ],
+        icon: "icons/feats/defense.png",
+    ),
+    (
+        id: "great-weapon-fighting",
+        name: "Great Weapon Fighting",
+        category: FightingStyle,
+        description: "With a melee weapon held in two hands, every 1 or 2 on a damage die counts as a 3.",
+        prerequisite: (
+            feature: FightingStyle,
+        ),
+        repeatable: false,
+        effects: [
+            FightingStyle(
+                style: GreatWeaponFighting,
+            ),
+        ],
+        icon: "icons/feats/great-weapon-fighting.png",
+    ),
+    (
+        id: "two-weapon-fighting",
+        name: "Two-Weapon Fighting",
+        category: FightingStyle,
+        description: "When you strike with a light weapon in your other hand, add your ability modifier to its damage.",
+        prerequisite: (
+            feature: FightingStyle,
+        ),
+        repeatable: false,
+        effects: [
+            FightingStyle(
+                style: TwoWeaponFighting,
+            ),
+        ],
+        icon: "icons/feats/two-weapon-fighting.png",
+    ),
+    (
+        id: "boon-of-combat-prowess",
+        name: "Boon of Combat Prowess",
+        category: EpicBoon,
+        description: "Raise one ability score by 1, to at most 30. Once on each of your turns, a missed attack hits instead.",
+        prerequisite: (
+            level: 19,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            max: 30,
+        ),
+        effects: [
+            HitOnMiss,
+        ],
+        icon: "icons/feats/boon-of-combat-prowess.png",
+    ),
+    (
+        id: "boon-of-dimensional-travel",
+        name: "Boon of Dimensional Travel",
+        category: EpicBoon,
+        description: "Raise one ability score by 1, to at most 30. Right after you attack or cast, you may teleport up to 30 feet to a spot you can see.",
+        prerequisite: (
+            level: 19,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            max: 30,
+        ),
+        icon: "icons/feats/boon-of-dimensional-travel.png",
+    ),
+    (
+        id: "boon-of-fate",
+        name: "Boon of Fate",
+        category: EpicBoon,
+        description: "Raise one ability score by 1, to at most 30. Once between rests, add or take away 2d4 from a roll you see someone make.",
+        prerequisite: (
+            level: 19,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            max: 30,
+        ),
+        icon: "icons/feats/boon-of-fate.png",
+    ),
+    (
+        id: "boon-of-irresistible-offense",
+        name: "Boon of Irresistible Offense",
+        category: EpicBoon,
+        description: "Raise Strength or Dexterity by 1, to at most 30. Your bludgeoning, piercing and slashing damage ignores resistance.",
+        prerequisite: (
+            level: 19,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            abilities: [
+                Str,
+                Dex,
+            ],
+            max: 30,
+        ),
+        effects: [
+            IgnoreResistance(
+                types: [
+                    "bludgeoning",
+                    "piercing",
+                    "slashing",
+                ],
+            ),
+        ],
+        icon: "icons/feats/boon-of-irresistible-offense.png",
+    ),
+    (
+        id: "boon-of-spell-recall",
+        name: "Boon of Spell Recall",
+        category: EpicBoon,
+        description: "Raise Intelligence, Wisdom or Charisma by 1, to at most 30. When you cast with a slot of level 1 to 4, roll a d4: on the slot\'s level the slot is not spent.",
+        prerequisite: (
+            level: 19,
+            feature: Spellcasting,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            abilities: [
+                Int,
+                Wis,
+                Cha,
+            ],
+            max: 30,
+        ),
+        effects: [
+            SlotChance(
+                max_level: 4,
+                die: 4,
+            ),
+        ],
+        icon: "icons/feats/boon-of-spell-recall.png",
+    ),
+    (
+        id: "boon-of-the-night-spirit",
+        name: "Boon of the Night Spirit",
+        category: EpicBoon,
+        description: "Raise one ability score by 1, to at most 30. In dim light or darkness you can become invisible, and there you resist all damage but psychic and radiant.",
+        prerequisite: (
+            level: 19,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            max: 30,
+        ),
+        icon: "icons/feats/boon-of-the-night-spirit.png",
+    ),
+    (
+        id: "boon-of-truesight",
+        name: "Boon of Truesight",
+        category: EpicBoon,
+        description: "Raise one ability score by 1, to at most 30. You see truly within 60 feet: in darkness, the invisible, through illusions.",
+        prerequisite: (
+            level: 19,
+            feature: r#None,
+        ),
+        repeatable: false,
+        ability_increase: (
+            points: 1,
+            max: 30,
+        ),
+        effects: [
+            Sense(
+                sense: Truesight,
+                feet: 60,
+            ),
+        ],
+        icon: "icons/feats/boon-of-truesight.png",
+    ),
+]

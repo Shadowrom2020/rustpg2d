@@ -1,8 +1,8 @@
 //! Classes at runtime: the hero's (`WorldState::class`) and party members' (their definition's,
 //! then `Companion::class` with their own level): the hit die, the class's proficiencies, the
 //! passive features ([`ClassTraits`]) the numbers read (armor class, speed, attacks, critical
-//! hits, fighting styles, resistances…), what checks get from them (`Training`), and the XP split
-//! among those who level. The level-up window is `levelup.rs`.
+//! hits, fighting styles, resistances…) with the feats taken (`feats.rs`), what checks get from
+//! them (`Training`), and the XP split among those who level. The level-up window is `levelup.rs`.
 
 use crate::classes::{ClassDef, ClassTraits, FeatureChoice, FightingStyle, HeroClass};
 use crate::srd::Ability;
@@ -19,7 +19,13 @@ impl Game {
     /// The hero's class features at their level (passive effects added up).
     /// With the worn magic items' effects (also for a hero without a class).
     pub(super) fn hero_traits(&self) -> Option<ClassTraits> {
-        let class = self.world.class.as_ref().and_then(|hc| Some(ClassTraits::of(self.project.db.class(&hc.class)?, self.world.player_level(), hc)));
+        let mut class = self.world.class.as_ref().and_then(|hc| Some(ClassTraits::of(self.project.db.class(&hc.class)?, self.world.player_level(), hc)));
+        // (The feats taken: also a hero without a class may have been given one.)
+        let feats = self.world.taken_feats();
+        if !feats.is_empty() {
+            let t = class.get_or_insert_with(|| ClassTraits { level: self.world.player_level(), ..ClassTraits::plain() });
+            crate::feats::add_traits(t, &self.project.db, &feats, self.hero_class());
+        }
         let t = self.with_items(Who::Player, class, self.world.player_level());
         // (The race's traits that act: Lucky, Brave, Breath Weapon…)
         let race: Vec<(String, Vec<crate::classes::FeatureEffect>)> = self.project.db.race_full(&self.world.player_race).map(|r| r.traits.iter().filter(|x| !x.effects.is_empty()).map(|x| (x.id.clone(), x.effects.clone())).collect()).unwrap_or_default();
@@ -42,13 +48,18 @@ impl Game {
         }
     }
 
-    /// Whether a combatant took the Grappler feat at an ability score improvement.
-    pub(super) fn has_grappler(&self, who: Who) -> bool {
-        let hc = match who {
-            Who::Player => self.world.class.clone(),
-            Who::Npc(uid) => self.member_class(uid).map(|(hc, _)| hc),
-        };
-        hc.is_some_and(|hc| hc.picks.values().flatten().any(|p| p == "feat:grappler"))
+    /// Whether a combatant has advantage against the creature it grapples (the Grappler feat).
+    pub(super) fn has_grapple_advantage(&self, who: Who) -> bool {
+        self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::GrappleAdvantage))
+    }
+
+    /// The feats a combatant has taken (the hero's: also those given; a party member's: its
+    /// class choices').
+    pub(super) fn who_feats(&self, who: Who) -> Vec<crate::feats::TakenFeat> {
+        match who {
+            Who::Player => self.world.taken_feats(),
+            Who::Npc(uid) => self.member_class(uid).map(|(hc, _)| crate::feats::in_picks(&hc.picks)).unwrap_or_default(),
+        }
     }
 
     /// The hero's hit die (a d10 without a class).
@@ -63,7 +74,12 @@ impl Game {
             Who::Npc(uid) => {
                 let member = self.member_class(uid);
                 let level = member.as_ref().map_or(1, |m| m.1);
-                let class = member.and_then(|(hc, level)| Some(ClassTraits::of(self.project.db.class(&hc.class)?, level, &hc)));
+                let class = member.and_then(|(hc, level)| {
+                    let c = self.project.db.class(&hc.class)?;
+                    let mut t = ClassTraits::of(c, level, &hc);
+                    crate::feats::add_traits(&mut t, &self.project.db, &crate::feats::in_picks(&hc.picks), Some(c));
+                    Some(t)
+                });
                 // (Items only for party members.)
                 if self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()) { self.with_items(who, class, level) } else { class }
             }
@@ -259,15 +275,6 @@ impl Game {
         out
     }
 
-    /// An ability score improvement's or a feat's pick applied: `ability:str` raises STR by one
-    /// (at most 20), `feat:grappler` is kept as the pick.
-    pub(super) fn apply_ability_pick(abilities: &mut crate::srd::Abilities, pick: &str) {
-        if let Some(a) = pick.strip_prefix("ability:").and_then(Ability::parse) {
-            let v = abilities.score(a);
-            abilities.set(a, (v + 1).min(20));
-        }
-    }
-
     /// A party member's stat block from its class and level: its definition's scores (with its
     /// ability score improvements), the class's saving throws and proficiencies, hit points by
     /// the hit die, armor class from its gear (or an unarmored formula), speed, and an attack with
@@ -278,10 +285,9 @@ impl Game {
         let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
         let def = self.project.db.character(&e.def);
         let mut b = def.and_then(|d| d.stats.clone()).unwrap_or_default();
+        // (The ability score increases of its feats.)
         for v in hc.picks.values() {
-            for x in v {
-                Self::apply_ability_pick(&mut b.abilities, x);
-            }
+            crate::feats::raise(&self.project.db, &mut b.abilities, v);
         }
         // (With its magic items' effects.)
         let t = self.who_traits(Who::Npc(uid)).unwrap_or_else(|| ClassTraits::of(c, level, &hc));
@@ -349,9 +355,7 @@ impl Game {
         if ranged && t.styles.contains(&FightingStyle::Archery) {
             bonus += 2;
         }
-        // (Dueling: no weapon in the other hand.)
-        let dueling = !ranged && !unarmed && t.styles.contains(&FightingStyle::Dueling) && crate::hands::offhand_weapon(&self.project.db, &e.equipment).is_none();
-        let dmg = ability + magic + t.bonus(crate::classes::BonusTo::Damage) + if dueling { 2 } else { 0 };
+        let dmg = ability + magic + t.bonus(crate::classes::BonusTo::Damage);
         let dice = if dmg == 0 { dice } else { format!("{dice}{dmg:+}") };
         let (range_ft, long_ft) = w.as_ref().and_then(|w| w.ranged.as_ref()).map_or((0, 0), |r| ((r.range.round() as u32) * 5, (if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }).round() as u32 * 5));
         let reach_ft = if ranged { 0 } else { w.as_ref().map_or(5, |w| w.reach_tiles().max(1) as u32 * 5) };

@@ -1235,6 +1235,10 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("resource", with!(ctx, |c, id: &str| c.player.resources.iter().find(|r| r.0 == id).map_or(0, |r| r.1)));
     engine.register_fn("class_level", with!(ctx, |c| if c.world.class.is_some() { c.world.player_level() as i64 } else { 0 }));
     engine.register_fn("has_feature", with!(ctx, |c, id: &str| c.player.features.iter().any(|f| f == id)));
+    // Feats (`feats.rs`): taken at level-ups, in the creator, or given.
+    engine.register_fn("give_feat", with!(ctx, |c, id: &str| c.actions.push(Action::GiveFeat { feat: id.into() })));
+    engine.register_fn("has_feat", with!(ctx, |c, id: &str| c.world.has_feat(id)));
+    engine.register_fn("feats", with!(ctx, |c| c.world.taken_feats().into_iter().map(|f| Dynamic::from(f.id)).collect::<Array>()));
     engine.register_fn("level_up_pending", with!(ctx, |c| !c.world.levelups.is_empty()));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: 0 })));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str, l: Dynamic| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: num(&l).clamp(0.0, 20.0) as u32 })));

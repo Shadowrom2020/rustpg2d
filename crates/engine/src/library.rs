@@ -33,7 +33,7 @@ const PACK_VERSION: u32 = 1;
 pub type AssetRef = (RefKind, String);
 
 /// Asset kinds in dependency order (things later in the list may refer to earlier ones).
-pub const KINDS: [RefKind; 21] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Texture, RefKind::Animation, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
+pub const KINDS: [RefKind; 22] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Texture, RefKind::Animation, RefKind::Feat, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
 
 pub fn kind_label(k: RefKind) -> &'static str {
     k.label()
@@ -86,6 +86,8 @@ struct Manifest {
     visual_scripts: Vec<crate::visual::VisualScript>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     vehicles: Vec<crate::vehicles::VehicleDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    feats: Vec<crate::feats::FeatDef>,
     /// Script functions by name (their whole source text).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     scripts: BTreeMap<String, String>,
@@ -359,6 +361,7 @@ impl Bundle {
             animations: db.animations.iter().filter(|d| has(RefKind::Animation, &d.id)).cloned().collect(),
             visual_scripts: db.visual_scripts.iter().filter(|d| has(RefKind::VisualScript, &d.id)).cloned().collect(),
             vehicles: db.vehicles.iter().filter(|d| has(RefKind::Vehicle, &d.id)).cloned().collect(),
+            feats: db.feats.iter().filter(|d| has(RefKind::Feat, &d.id)).cloned().collect(),
             quests: Vec::new(),
             achievements: Vec::new(),
             ..Default::default()
@@ -569,6 +572,7 @@ impl Bundle {
             animations: self.db.animations.clone(),
             visual_scripts: self.db.visual_scripts.clone(),
             vehicles: self.db.vehicles.clone(),
+            feats: self.db.feats.clone(),
             scripts: self.scripts.clone(),
             lang: self.lang.clone(),
         };
@@ -581,7 +585,7 @@ impl Bundle {
         if m.version > PACK_VERSION {
             bail!("package version {} is newer than this editor supports ({PACK_VERSION})", m.version);
         }
-        let db = Database { textures: m.textures, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, ..Default::default() };
+        let db = Database { textures: m.textures, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, feats: m.feats, ..Default::default() };
         let mut b = Bundle { name: m.name, tile_size: TILE_SIZE, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
         b.prune_lang();
         for rel in asset_files(&b.db) {
@@ -642,7 +646,7 @@ impl Bundle {
         config.tile_size = self.tile_size;
         let mut out = vec![("project.ron".to_string(), crate::project::ron_text(&config)?.into_bytes())];
         let db = &self.db;
-        let defs: [(&str, String); 21] = [
+        let defs: [(&str, String); 22] = [
             ("textures", crate::project::ron_text(&db.textures)?),
             ("items", crate::project::ron_text(&db.items)?),
             ("props", crate::project::ron_text(&db.props)?),
@@ -664,6 +668,7 @@ impl Bundle {
             ("animations", crate::project::ron_text(&db.animations)?),
             ("visual_scripts", crate::project::ron_text(&db.visual_scripts)?),
             ("vehicles", crate::project::ron_text(&db.vehicles)?),
+            ("feats", crate::project::ron_text(&db.feats)?),
         ];
         out.extend(defs.into_iter().map(|(n, t)| (format!("defs/{n}.ron"), t.into_bytes())));
         if !self.scripts.is_empty() {
@@ -759,6 +764,7 @@ impl Bundle {
         self.db.animations.retain(|d| new(RefKind::Animation, &d.id));
         self.db.visual_scripts.retain(|d| new(RefKind::VisualScript, &d.id));
         self.db.vehicles.retain(|d| new(RefKind::Vehicle, &d.id));
+        self.db.feats.retain(|d| new(RefKind::Feat, &d.id));
         let used = files_of(&self.db);
         self.files.retain(|rel, _| used.contains(rel));
         self.prune_lang();
@@ -984,6 +990,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     db.models.retain(|d| keep(RefKind::Model, &d.id));
     db.visual_scripts.retain(|d| keep(RefKind::VisualScript, &d.id));
     db.vehicles.retain(|d| keep(RefKind::Vehicle, &d.id));
+    db.feats.retain(|d| keep(RefKind::Feat, &d.id));
     let files_after = files_of(&project.db);
     for f in files_before.difference(&files_after) {
         if safe_rel(f) {
@@ -1383,6 +1390,28 @@ mod tests {
         assert_eq!(refactor::rename_in_db(&mut db, &mut cfg, RefKind::Item, "bow", "longbow"), 1, "only the recipe ingredient refers to the bow");
         assert_eq!(db.recipe("fletch").unwrap().ingredients[0].item, "longbow");
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_feat_travels_with_its_icon() {
+        let (root, mut db) = source("feat");
+        std::fs::create_dir_all(root.join("icons/feats")).unwrap();
+        std::fs::write(root.join("icons/feats/alert.png"), png(16, 16, [90, 170, 255, 255])).unwrap();
+        let alert = crate::feats::FeatDef { effects: vec![crate::classes::FeatureEffect::InitiativeProficiency], ..crate::feats::FeatDef::fresh("alert") };
+        assert_eq!(alert.icon, "icons/feats/alert.png");
+        db.feats.push(alert.clone());
+        let b = Bundle::collect(&db, &root, 32, "x", &[(RefKind::Feat, "alert".to_string())]).unwrap();
+        assert!(b.files.contains_key("icons/feats/alert.png"), "{:?}", b.files.keys().collect::<Vec<_>>());
+        let b = through_pack(&b);
+        assert_eq!(b.db.feat("alert"), Some(&alert));
+        // Into a project: the definition and its picture.
+        let proj = tmp("feat_proj");
+        let mut pdb = Database::default();
+        b.merge_into(&mut pdb, &proj).unwrap();
+        assert_eq!(pdb.feat("alert"), Some(&alert));
+        assert!(proj.join("icons/feats/alert.png").is_file());
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(proj);
     }
 
     #[test]

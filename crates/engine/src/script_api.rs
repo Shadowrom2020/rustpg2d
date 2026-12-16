@@ -72,6 +72,8 @@ pub enum Arg {
     WorldMap,
     /// A vehicle id (World \u{203A} Vehicles).
     Vehicle,
+    /// A feat id (Rules \u{203A} Feats).
+    Feat,
 }
 
 /// What a function gives back (Rhai's own signatures say it; a test keeps the table right).
@@ -336,7 +338,10 @@ pub const API: &[ApiFn] = api! {
     [since "0.30"] "subclass"() -> Text "The hero's subclass id (\"champion\", \"thief\"), \"\" before they chose one";
     [since "0.30"] "class_level"() -> Num "The hero's level in their class (0 without a class)";
     [since "0.30"] "resource"(resource: Text) -> Num "Uses left of one of the hero's class resources, e.g. resource(\"rage\"), resource(\"ki\"), resource(\"lay-on-hands\") (its hit points); 0 without it. A short or long rest gives them back";
-    [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (\"fighter-fighting-style-defense\")";
+    [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (a subclass's); a feat taken there is has_feat()";
+    [since "0.42"] "give_feat"(feat: Feat) "The hero takes a feat (SRD 5.2.1), whatever its prerequisite asks; one it has already only when the feat is repeatable. What it asks to choose takes the first options (queued)";
+    [since "0.42"] "has_feat"(feat: Feat) -> Bool "Whether the hero has taken a feat, at a level-up, in the creator or given, e.g. has_feat(\"alert\")";
+    [since "0.42"] "feats"() -> List "The feats the hero has taken, as their ids (a repeatable one as often as taken)";
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
     [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
@@ -565,6 +570,7 @@ impl Arg {
             Arg::Disease => IdKind::Disease,
             Arg::WorldMap => IdKind::WorldMap,
             Arg::Vehicle => IdKind::Vehicle,
+            Arg::Feat => IdKind::Feat,
             _ => return None,
         })
     }
@@ -767,6 +773,8 @@ mod tests {
             ("take_vehicle", 0, IdKind::Vehicle),
             ("has_vehicle", 0, IdKind::Vehicle),
             ("vehicle_place", 0, IdKind::Vehicle),
+            ("give_feat", 0, IdKind::Feat),
+            ("has_feat", 0, IdKind::Feat),
         ];
         let derived: std::collections::BTreeSet<(&str, usize, u8)> = api_ids().iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();
         let wanted: std::collections::BTreeSet<(&str, usize, u8)> = expected.iter().map(|(f, i, k)| (*f, *i, *k as u8)).collect();

@@ -200,6 +200,7 @@ impl Game {
         out.debug("statblocks", self.statblocks_status());
         out.debug("encounters", self.encounter_status());
         out.put("class", self.class_status());
+        out.put("feats", self.feats_status());
         out.put("levelup", self.levelup_status());
         out.put("rest", self.rest_status());
         out.put("hit_dice", format_args!("{}/{}", self.hit_dice_left(), self.world.player_level()));

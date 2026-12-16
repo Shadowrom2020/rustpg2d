@@ -142,10 +142,10 @@ pixel by pixel ([Art and sound › The pixel editor](10-art-and-sound.md#the-pix
 ### Icons
 
 Since 0.42 every icon is a picture file of its own (a PNG of at most 64 x 64 pixels; 32 x 32 is
-usual): an item's **Icon**, a spell's, an achievement's, a character's **Portrait** and its moods'
+usual): an item's **Icon**, a spell's, a feat's, an achievement's, a character's **Portrait** and its moods'
 portraits, a vehicle's **Picture**, the player's portrait in the settings and a ranged weapon's
 **Projectile** (the shot that flies, below). Their usual place is `icons/<kind>/<id>.png`
-(`icons/items/`, `icons/spells/`, `icons/achievements/`, `icons/portraits/`, `icons/vehicles/`,
+(`icons/items/`, `icons/spells/`, `icons/feats/`, `icons/achievements/`, `icons/portraits/`, `icons/vehicles/`,
 `icons/shots/`). The top of such a definition's tab shows its icon with three buttons:
 
 | Button | What it does |
@@ -353,6 +353,34 @@ column per number (*Slots 1* to *Slots 9*, *Cantrips*, *Spells known*, the class
 as *Rage count* or *Ki points*), each cell changed in place. The creator offers them on its *Class*
 step;
 characters have one as party members. See [Characters › Classes](06-characters.md#classes).
+
+## Feats
+
+Talents a character takes (SRD 5.2.1, since 0.42; *Rules › Feats* in the Project browser,
+`defs/feats.ron`). A feat has:
+
+| Field | What it is |
+|---|---|
+| **Category** | *Origin* (a background gives one: part of a later release; `give_feat` until then), *General* (taken where a class gives *Ability Score Improvement*, from level 4), *Fighting Style* (a fighter's, paladin's or ranger's *Fighting Style* feature) or *Epic Boon* (level 19). |
+| **Description** | What the player reads when choosing it: the level-up window and the creator show it beside the choice, with the category and the prerequisite. |
+| **Prerequisite** | What a character needs: a **level** (0 = any), an ability score (**abilities**, one of which must reach **score**: Grappler's Strength or Dexterity 13) and a **feature** (*Fighting Style* or *Spellcasting*). A feat whose prerequisite the character misses is not offered. |
+| **Repeatable** | It can be taken again (Ability Score Improvement, Skilled, Magic Initiate); any other feat once. |
+| **Ability increase** | **Points** of +1 the player places when taking it, on the **abilities** listed (any when empty), never above **max** (0 = 20; an epic boon: 30). Ability Score Improvement: 2 points (+2 to one score or +1 to two). |
+| **Proficiencies** | Skills or tools of the player's choice it makes them proficient in (Skilled: 3). |
+| **Effects** | What it does in play: the effects class features use (*Fighting style*, *Sense*, *Bonus*…) and those made for feats: *Initiative proficiency* (Alert), *Savage attacker*, *Grapple advantage* (Grappler), *Ignore resistance* (types), *Slot chance* (a spell slot kept on a die, Spell Recall), *Hit on miss* (Combat Prowess). |
+| **Icon** | `icons/feats/<id>.png` (see [Icons](#icons)). |
+
+Where feats are taken: a class feature whose **Choice** is *Feat* offers the feats of its category the
+character qualifies for (with *Any* the others it qualifies for after them: the document's *Ability
+Score Improvement* and *Epic Boon* features say "or another feat of your choice"). The pick is kept with
+the feature's choices; renaming a feat follows it there. The starter library has the document's 17 feats:
+Alert, Magic Initiate, Savage Attacker, Skilled (origin); Ability Score Improvement, Grappler (general);
+Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting (fighting style); the boons of Combat
+Prowess, Dimensional Travel, Fate, Irresistible Offense, Spell Recall, the Night Spirit and Truesight
+(epic boons). Some of them do in play only part of what their text says (*Alert*'s initiative but not
+its swap, *Magic Initiate*'s spells not yet): see [Gameplay › Feats](09-gameplay.md#feats). The script
+functions `give_feat`, `has_feat` and `feats()`, the condition *Has feat* and the action *Give feat*
+work with them ([Scripting](08-scripting.md), [Events](07-events.md)).
 
 ## Diseases
 

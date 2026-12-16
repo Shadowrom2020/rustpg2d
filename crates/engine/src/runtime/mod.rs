@@ -79,6 +79,7 @@ mod routes;
 mod turns;
 mod classes;
 mod levelup;
+mod feats;
 mod barks;
 mod markers;
 mod quests;
@@ -5990,6 +5991,10 @@ impl ActionHost for Game {
             }
             Action::HeroicInspiration => {
                 self.world.give_inspiration();
+                Step::Continue
+            }
+            Action::GiveFeat { feat } => {
+                self.give_feat(feat);
                 Step::Continue
             }
             Action::DisarmTrap { target } => {

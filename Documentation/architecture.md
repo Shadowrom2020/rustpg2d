@@ -385,6 +385,20 @@ ask `WorldState::spend_inspiration` after a failed roll and roll once more (the 
 Grapple and shove are the Unarmed Strike's options (`act_on`: one attack of the Attack action, the target's save
 against `unarmed_dc`), Hide keeps its total in `Fighter::hide_total`, and a turn's slot spell is `Turn::slot_spent`.
 
+Feats (`feats.rs`, part 2 of the move) are definitions of their own (`defs/feats.ron`). A class feature whose choice is
+`FeatureChoice::Feat { category, any }` offers the feats the character qualifies for (`FeatDef::refusal` over a
+`Candidate`: level, scores, a Fighting Style feature, spellcasting, the feats held); the pick is stored with the feature's
+other picks in `HeroClass::picks` as `feat:<id>` followed by what the feat asked (`ability:str` a point, skill or tool
+ids), so the hero, a party member and a classed character take and keep them the same way; `feats::raise` adds the
+points to the scores (to the feat's maximum) where the old ability score improvement did. A feat given outright
+(`give_feat`, later a background) goes into `WorldState::feats`. `feats::add_traits` puts a taken feat's effects into
+`ClassTraits` (`hero_traits`, `who_traits`), so a feat acts through the features' vocabulary; the six effects added for
+feats are read where the rule acts: `InitiativeProficiency` in `roll_initiative`, `SavageAttacker` and `HitOnMiss` in
+`land_attack` / `make_attack` (once a turn: `Combat::once`), `GrappleAdvantage` in the attack's odds, `IgnoreResistance`
+in `combat_damage_parts`, `SlotChance` in `spend_slot`. The level-up window's rows grow with the pick: a feat chosen in
+the first row adds its own rows after it (`level_rows`), so the window's picks are kept by row and cut back when a
+row's options change.
+
 Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fields and its
 mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots
 come from its level table (`spellcasting.spell_slots_level_N`), spent ones live in

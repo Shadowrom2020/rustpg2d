@@ -105,8 +105,8 @@ in feet, half from standing.
   then each party member with a class, once no fight, dialog or cut-scene is going on): Up / Down
   select a row, Left / Right (or a click on a row's left or right half) change its choice, Enter /
   E goes to the next row and on *Done* confirms. The selected choice's rules text shows above the
-  rows. An ability score improvement is two rows of +1 (the same ability twice = +2), or the feat
-  *Grappler* in the first row.
+  rows. Where a feat is chosen the first row picks it (its category, prerequisite and text show
+  above the rows); *Ability Score Improvement* adds two rows of +1 (the same ability twice = +2).
 
 ## Checks and locks
 
@@ -329,7 +329,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | Gameplay | Text speed | Slow, Normal, Fast, Instant |
 | | Damage numbers | On / off: the numbers that rise from hits |
 | | Quest markers | On / off: markers over quest targets, arrows at the screen's edge and pins on the map |
-| | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Protection*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
+| | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
 | | Heroic Inspiration | *Auto*: a Heroic Inspiration the hero holds rerolls their first failed d20 test by itself; *Keep it*: it waits until you arm it in a fight (the class window's row *Heroic Inspiration*) ([Gameplay › Heroic Inspiration](09-gameplay.md#heroic-inspiration)) |
 | | Language | The game's languages |
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |

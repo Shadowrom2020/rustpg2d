@@ -69,7 +69,8 @@ SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
            "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py",
-           "meshyarmour.py", "meshyarmour_bl.py", "meshyhair.py", "meshyhair_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb"))
+           "meshyarmour.py", "meshyarmour_bl.py", "meshyhair.py", "meshyhair_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb")) \
+    + sorted(f"heads/{f}" for f in os.listdir(f"{HERE}/heads") if f.endswith(".glb"))
 
 # Pieces smoothed together with a plain head of their size (hair, beards, hats), and the heads.
 HEAD_PIECES = ("kit_hair_", "kit_beard_", "kit_chef_hat_", "kit_straw_hat_", "kit_wizard_hat_", "kit_helmet_", "kit_hood_")
@@ -258,8 +259,8 @@ def smooth(out, files, models, previous=None, full=False):
             return path
         jobs = []
         for f in sorted(files):
-            if f in gear_files or f == kit.CLIP_FILE or files[f].get("meshy") or files[f].get("light"):
-                continue
+            if f in gear_files or f == kit.CLIP_FILE or files[f].get("meshy") or files[f].get("light") or files[f].get("mesh"):
+                continue                # (the mesh bodies' files, `mesh_defs`, come finished: nothing to smooth)
             name = os.path.basename(f)[:-4]
             piece = name.startswith(HEAD_PIECES)
             creature = bool(files[f].get("creature"))
@@ -338,7 +339,7 @@ def light(out, files, jobs, previous, full=False):
     colours, todo = {}, []
     for rel, style, build, female, *own in jobs:
         head = own[0] if own and own[0] else lowpoly.REPRESENTATIVE[kit.family(build)][int(bool(female))]
-        key = hashlib.sha256(" ".join(common + [sha(f"{REPO}/{STARTER}/models/{head}.glb"), style, build, str(bool(female))]).encode()).hexdigest()
+        key = hashlib.sha256(" ".join(common + [sha(lowpoly.head_file(head)), style, build, str(bool(female))]).encode()).hexdigest()
         files[rel] = dict(light=True, light_from=key)
         was = previous.get(rel, {})
         got = None

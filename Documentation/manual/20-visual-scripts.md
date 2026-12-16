@@ -141,7 +141,7 @@ running three steps, *And*, and a quest's stage.
 ## An example: a door that opens with a strength check
 
 1. *New…* › *Visual script*, named *Force the door*: its function name is `force_door`.
-2. Add `check` (palette: *Rules (SRD 5.1)*), link *Start*'s *out* to its *in*, type `athletics`
+2. Add `check` (palette: *Rules (SRD 5.2.1)*), link *Start*'s *out* to its *in*, type `athletics`
    into *what* and 12 into *dc*.
 3. Add *If*, link `check`'s *out* to its *in* and `check`'s *result* to its *condition*.
 4. From *then*: `say` (speaker *Hero*, text *It gives way!*), then `set_locked` (target `door`,

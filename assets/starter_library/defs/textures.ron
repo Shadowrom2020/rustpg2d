@@ -135,12 +135,6 @@
         ],
     ),
     (
-        id: "skill_icons",
-        image: "textures/skill_icons.png",
-        frame_w: 32,
-        frame_h: 32,
-    ),
-    (
         id: "terrain_tiles",
         image: "tilesets/terrain.png",
         frame_w: 32,
@@ -1363,24 +1357,10 @@
         scale: 2,
     ),
     (
-        id: "iron_railing_painted",
-        image: "textures/painted/iron_railing.png",
-        frame_w: 68,
-        frame_h: 50,
-        scale: 2,
-    ),
-    (
         id: "cobweb_painted",
         image: "textures/painted/cobweb.png",
         frame_w: 54,
         frame_h: 52,
-        scale: 2,
-    ),
-    (
-        id: "prison_bars_painted",
-        image: "textures/painted/prison_bars.png",
-        frame_w: 70,
-        frame_h: 64,
         scale: 2,
     ),
     (
@@ -1638,13 +1618,6 @@
         image: "textures/buildings/wall_ashlar_grey.png",
         frame_w: 1024,
         frame_h: 504,
-        scale: 8,
-    ),
-    (
-        id: "chimney_brick",
-        image: "textures/buildings/chimney_brick.png",
-        frame_w: 256,
-        frame_h: 240,
         scale: 8,
     ),
     (

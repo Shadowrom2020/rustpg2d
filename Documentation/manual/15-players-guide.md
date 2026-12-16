@@ -184,6 +184,13 @@ AC 16 · STR 13`). Armor you aren't trained in makes you clumsy (disadvantage on
 Dexterity rolls and attacks) and stops your spells; heavy armor without the Strength it needs
 slows you. A caster needs a component pouch or a focus for spells with material components.
 
+**Weapon mastery**: barbarians, fighters, paladins, rangers and rogues master some kinds of weapons
+(the item's line names its mastery: `Mastery: Topple`). On the character sheet (K) press M, or click
+*Weapon mastery (M)*, for the list: pick a kind to master it, pick a chosen one to give it up (after
+a long rest: a barbarian or fighter one, the others any). Until you choose, the weapons you hold use
+the free places. In a fight the log tells when a mastery acts: a maul's Topple knocks a foe prone, a
+warhammer's Push drives it back, a dagger's Nick lets the left hand strike without the bonus action.
+
 **Magic items**: the item's line tells its rarity, whether it needs attunement and its charges
 (`Uncommon · 5/7 charges`). Worn magic items work while you wear them (and are attuned to them, when
 they need it). Drink a potion with Use; use a wand outside a fight to cast its spell, or pick its

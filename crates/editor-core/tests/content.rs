@@ -440,7 +440,7 @@ fn classes_follow_the_srd_tables() {
 fn every_class_feature_acts_or_is_known_as_text() {
     const TEXT_ONLY: &[&str] = &[
         // barbarian
-        "barbarian-weapon-mastery", "instinctive-pounce", "brutal-strike", "improved-brutal-strike-13", "improved-brutal-strike-17", "indomitable-might",
+        "instinctive-pounce", "brutal-strike", "improved-brutal-strike-13", "improved-brutal-strike-17", "indomitable-might",
         // bard
         "countercharm", "magical-secrets", "superior-inspiration", "words-of-creation", "cutting-words", "peerless-skill",
         // cleric
@@ -448,15 +448,15 @@ fn every_class_feature_acts_or_is_known_as_text() {
         // druid
         "druidic", "primal-order-magician", "wild-companion", "wild-resurgence", "elemental-fury-potent-spellcasting", "improved-elemental-fury", "beast-spells", "archdruid", "natures-sanctuary",
         // fighter
-        "fighter-weapon-mastery", "tactical-mind", "tactical-shift", "tactical-master", "studied-attacks", "heroic-warrior",
+        "tactical-mind", "tactical-shift", "studied-attacks", "heroic-warrior",
         // monk
         "uncanny-metabolism", "slow-fall", "empowered-strikes", "acrobatic-movement", "heightened-focus", "self-restoration", "deflect-energy", "perfect-focus", "superior-defense", "fleet-step",
         // paladin
-        "paladin-weapon-mastery", "faithful-steed", "restoring-touch", "smite-of-protection", "holy-nimbus",
+        "faithful-steed", "restoring-touch", "smite-of-protection", "holy-nimbus",
         // ranger
-        "ranger-weapon-mastery", "relentless-hunter", "natures-veil", "precise-hunter", "foe-slayer", "hunters-lore", "hunters-prey-horde-breaker", "defensive-tactics-multiattack-defense", "superior-hunters-prey",
+        "relentless-hunter", "natures-veil", "precise-hunter", "foe-slayer", "hunters-lore", "hunters-prey-horde-breaker", "defensive-tactics-multiattack-defense", "superior-hunters-prey",
         // rogue
-        "thieves-cant", "rogue-weapon-mastery", "steady-aim", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "fast-hands", "second-story-work", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
+        "thieves-cant", "steady-aim", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "fast-hands", "second-story-work", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
         // sorcerer
         "innate-sorcery", "sorcerous-restoration", "sorcery-incarnate", "arcane-apotheosis", "dragon-wings", "dragon-companion", "metamagic-careful-spell", "metamagic-distant-spell", "metamagic-empowered-spell",
         "metamagic-extended-spell", "metamagic-heightened-spell", "metamagic-seeking-spell", "metamagic-subtle-spell", "metamagic-transmuted-spell", "metamagic-twinned-spell",
@@ -479,4 +479,88 @@ fn every_class_feature_acts_or_is_known_as_text() {
         }
     }
     assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the class features that are text only");
+}
+
+/// A row of the SRD's weapons table: kind, category, damage dice, damage type, properties, versatile
+/// dice, mastery, weight in pounds, price in copper.
+type WeaponRow = (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, &'static str, f32, u32);
+
+/// The SRD 5.2.1 weapons table (*Equipment*, *Weapons*).
+const SRD_WEAPONS: &[WeaponRow] = &[
+    ("club", "Simple", "1d4", "Bludgeoning", "Light", "", "Slow", 2.0, 10),
+    ("dagger", "Simple", "1d4", "Piercing", "Finesse,Light,Thrown", "", "Nick", 1.0, 200),
+    ("greatclub", "Simple", "1d8", "Bludgeoning", "TwoHanded", "", "Push", 10.0, 20),
+    ("handaxe", "Simple", "1d6", "Slashing", "Light,Thrown", "", "Vex", 2.0, 500),
+    ("javelin", "Simple", "1d6", "Piercing", "Thrown", "", "Slow", 2.0, 50),
+    ("light-hammer", "Simple", "1d4", "Bludgeoning", "Light,Thrown", "", "Nick", 2.0, 200),
+    ("mace", "Simple", "1d6", "Bludgeoning", "", "", "Sap", 4.0, 500),
+    ("quarterstaff", "Simple", "1d6", "Bludgeoning", "Versatile", "1d8", "Topple", 4.0, 20),
+    ("sickle", "Simple", "1d4", "Slashing", "Light", "", "Nick", 2.0, 100),
+    ("spear", "Simple", "1d6", "Piercing", "Thrown,Versatile", "1d8", "Sap", 3.0, 100),
+    ("dart", "Simple", "1d4", "Piercing", "Finesse,Thrown", "", "Vex", 0.25, 5),
+    ("crossbow-light", "Simple", "1d8", "Piercing", "Ammunition,Loading,TwoHanded", "", "Slow", 5.0, 2500),
+    ("shortbow", "Simple", "1d6", "Piercing", "Ammunition,TwoHanded", "", "Vex", 2.0, 2500),
+    ("sling", "Simple", "1d4", "Bludgeoning", "Ammunition", "", "Slow", 0.0, 10),
+    ("battleaxe", "Martial", "1d8", "Slashing", "Versatile", "1d10", "Topple", 4.0, 1000),
+    ("flail", "Martial", "1d8", "Bludgeoning", "", "", "Sap", 2.0, 1000),
+    ("glaive", "Martial", "1d10", "Slashing", "Heavy,Reach,TwoHanded", "", "Graze", 6.0, 2000),
+    ("greataxe", "Martial", "1d12", "Slashing", "Heavy,TwoHanded", "", "Cleave", 7.0, 3000),
+    ("greatsword", "Martial", "2d6", "Slashing", "Heavy,TwoHanded", "", "Graze", 6.0, 5000),
+    ("halberd", "Martial", "1d10", "Slashing", "Heavy,Reach,TwoHanded", "", "Cleave", 6.0, 2000),
+    ("lance", "Martial", "1d10", "Piercing", "Heavy,Reach,TwoHanded", "", "Topple", 6.0, 1000),
+    ("longsword", "Martial", "1d8", "Slashing", "Versatile", "1d10", "Sap", 3.0, 1500),
+    ("maul", "Martial", "2d6", "Bludgeoning", "Heavy,TwoHanded", "", "Topple", 10.0, 1000),
+    ("morningstar", "Martial", "1d8", "Piercing", "", "", "Sap", 4.0, 1500),
+    ("pike", "Martial", "1d10", "Piercing", "Heavy,Reach,TwoHanded", "", "Push", 18.0, 500),
+    ("rapier", "Martial", "1d8", "Piercing", "Finesse", "", "Vex", 2.0, 2500),
+    ("scimitar", "Martial", "1d6", "Slashing", "Finesse,Light", "", "Nick", 3.0, 2500),
+    ("shortsword", "Martial", "1d6", "Piercing", "Finesse,Light", "", "Vex", 2.0, 1000),
+    ("trident", "Martial", "1d8", "Piercing", "Thrown,Versatile", "1d10", "Topple", 4.0, 500),
+    ("warhammer", "Martial", "1d8", "Bludgeoning", "Versatile", "1d10", "Push", 5.0, 1500),
+    ("war-pick", "Martial", "1d8", "Piercing", "Versatile", "1d10", "Sap", 2.0, 500),
+    ("whip", "Martial", "1d4", "Slashing", "Finesse,Reach", "", "Slow", 3.0, 200),
+    ("blowgun", "Martial", "1", "Piercing", "Ammunition,Loading", "", "Vex", 1.0, 1000),
+    ("crossbow-hand", "Martial", "1d6", "Piercing", "Ammunition,Light,Loading", "", "Vex", 3.0, 7500),
+    ("crossbow-heavy", "Martial", "1d10", "Piercing", "Ammunition,Heavy,Loading,TwoHanded", "", "Push", 18.0, 5000),
+    ("longbow", "Martial", "1d8", "Piercing", "Ammunition,Heavy,TwoHanded", "", "Slow", 2.0, 5000),
+    ("musket", "Martial", "1d12", "Piercing", "Ammunition,Loading,TwoHanded", "", "Slow", 10.0, 50000),
+    ("pistol", "Martial", "1d10", "Piercing", "Ammunition,Loading", "", "Vex", 3.0, 25000),
+];
+
+/// Every weapon of the starter library with a category (simple or martial) is a kind of the SRD
+/// 5.2.1 weapons table, and its mastery, damage, properties and versatile dice are the table's; a
+/// plain one (no magic item) also weighs and costs what the table says. Every kind of the table is
+/// in the library.
+#[test]
+fn weapons_follow_the_srd_table() {
+    let b = starter();
+    let mut seen = BTreeSet::new();
+    for d in &b.db.items {
+        let Some(w) = &d.weapon else { continue };
+        let Some(cat) = w.category else { continue };
+        let kind = if d.srd.is_empty() { d.id.as_str() } else { d.srd.as_str() };
+        // (Adventuring gear thrown as an improvised weapon: no weapon of the table.)
+        if ["acid-vial", "alchemists-fire-flask"].contains(&kind) {
+            continue;
+        }
+        let row = SRD_WEAPONS.iter().find(|r| r.0 == kind).unwrap_or_else(|| panic!("the weapon {} is of the kind {kind}, which the SRD's table lacks", d.id));
+        seen.insert(kind);
+        let props: Vec<String> = w.properties.iter().map(|p| format!("{p:?}")).collect();
+        let mut want: Vec<&str> = row.4.split(',').filter(|p| !p.is_empty()).collect();
+        let mut have: Vec<&str> = props.iter().map(String::as_str).collect();
+        want.sort_unstable();
+        have.sort_unstable();
+        assert_eq!(format!("{cat:?}"), row.1, "{}: category", d.id);
+        assert_eq!(w.dice, row.2, "{}: damage", d.id);
+        assert_eq!(w.damage_type.map(|t| format!("{t:?}")).unwrap_or_default(), row.3, "{}: damage type", d.id);
+        assert_eq!(have, want, "{}: properties", d.id);
+        assert_eq!(w.versatile, row.5, "{}: versatile", d.id);
+        assert_eq!(w.mastery.map(|m| format!("{m:?}")).unwrap_or_default(), row.6, "{}: mastery", d.id);
+        if d.magic.is_none() {
+            assert!((d.weight - row.7).abs() < 0.001, "{}: weighs {} lb, the SRD says {}", d.id, d.weight, row.7);
+            assert_eq!(d.cost_cp, row.8, "{}: price", d.id);
+        }
+    }
+    let missing: Vec<&str> = SRD_WEAPONS.iter().map(|r| r.0).filter(|k| !seen.contains(k)).collect();
+    assert!(missing.is_empty(), "kinds of weapons the starter library lacks: {missing:?}");
 }

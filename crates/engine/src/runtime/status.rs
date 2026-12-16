@@ -210,6 +210,7 @@ impl Game {
         out.put("class_fx", self.class_fx_status().join(","));
         out.put("money", self.money_status());
         out.put("weapon", self.weapon_status());
+        out.put("masteries", self.masteries_status());
         out.put("armor", self.armor_status());
         out.put("attuned", self.attuned_status());
         out.put("charges", self.charges_status());

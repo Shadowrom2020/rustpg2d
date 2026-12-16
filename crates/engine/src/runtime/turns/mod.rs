@@ -11,6 +11,7 @@ mod ai;
 mod ai_cast;
 mod casting;
 mod features;
+mod mastery;
 mod monster_actions;
 mod reactions;
 pub(in crate::runtime) mod menu;
@@ -181,16 +182,18 @@ pub(super) struct AttackSpec {
     /// What makes the hit: a plain weapon, a silvered one, magic (resistances to nonmagical
     /// attacks).
     pub hit: crate::srd::HitKind,
-    /// A net: a hit restrains (Large or smaller, escape DC 10), no damage; one attack with it per
-    /// action.
+    /// A net (SRD 5.2.1): no attack roll but a Dexterity save, restrained on a failure (escape DC
+    /// 10; Huge or larger: no effect), no damage (`throwing.rs`).
     pub net: bool,
-    /// A lance: disadvantage against a target within 5 ft.
-    pub lance: bool,
     /// The animation its hits play on the target (a weapon's, an attack's; "" = none).
     pub anim: String,
     /// The bonus attack with the weapon in the left hand (two-weapon fighting): a throw throws
     /// that one.
     pub offhand: bool,
+    /// The weapon's mastery property, when the attacker's Weapon Mastery covers it (`mastery.rs`).
+    pub mastery: Option<crate::defs::Mastery>,
+    /// The ability modifier the attack uses (Graze's damage, Topple's DC, what Cleave leaves out).
+    pub ability_mod: i32,
 }
 
 /// A hit that would drop a foe to 0 HP, held while the player chooses: kill or knock out.
@@ -284,6 +287,8 @@ pub(super) struct Combat {
     pub opening: Option<(Aim, Option<u32>)>,
     /// The enemies that hadn't noticed the hero when the hero started the fight (uids).
     pub unnoticed: Vec<u32>,
+    /// The marks of weapon masteries (Sap, Slow, Vex) until they lapse.
+    pub mastery: mastery::MasteryFx,
 }
 
 /// What a fight log keeps.
@@ -457,8 +462,9 @@ impl Game {
         // Dragging a grappled creature: half speed, unless it is two sizes smaller or more.
         let dragging = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling).is_some_and(|g| rules::dragging_halves(self.who_size(who), self.who_size(g)));
         let drag = if dragging { 0.5 } else { 1.0 };
-        // (Exhaustion: 5 ft less a level, SRD 5.2.1; then crawling or a drag halves what is left.)
-        (self.buff_speed(who, base).saturating_sub(r.speed_less_ft) as f32 * r.speed * drag).round() as u32
+        // (Exhaustion: 5 ft less a level, SRD 5.2.1; a Slow mastery's 10 ft; then crawling or a drag
+        // halves what is left.)
+        (self.buff_speed(who, base).saturating_sub(r.speed_less_ft + self.mastery_slow_ft(who)) as f32 * r.speed * drag).round() as u32
     }
 
     fn who_dex(&self, who: Who) -> i32 {
@@ -566,7 +572,7 @@ impl Game {
         let cursor = feet_tile(self.player.pos, ts);
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        let c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed };
+        let c = Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default() };
         self.fight = Some(Box::new(c));
         if crate::perf::on() {
             self.perf.borrow_mut().round_began = crate::perf::since_start_ms();
@@ -931,6 +937,8 @@ impl Game {
             self.next_turn();
             return;
         }
+        // (The Sap and Slow it gave lapse.)
+        self.mastery_turn_start(f.who);
         self.class_turn_start(f.who);
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
@@ -1069,6 +1077,8 @@ impl Game {
         // The turn is over: a legendary monster may take a legendary action.
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
+            // (A Vex it gave lapses at the end of its next turn.)
+            self.mastery_turn_end(ended);
         }
         self.check_over();
         let Some(c) = &mut self.fight else { return };
@@ -1613,6 +1623,9 @@ impl Game {
                     let m = b.abilities.modifier(Ability::Str);
                     let bonus = crate::srd::abilities::proficiency_bonus(b.proficiency_level()) + m;
                     specs.push(AttackSpec { name: crate::lang::tr_ui("Unarmed strike").into_owned(), bonus, dice: (1 + m).max(1).to_string(), damage_type: Some(DamageType::Bludgeoning), ranged: false, reach: 1, crit_on, ability: Some(Ability::Str), ..Default::default() });
+                } else if classed {
+                    // (A party member's Weapon Mastery: the weapon in its hand's.)
+                    self.member_mastery(who, &mut specs);
                 }
                 specs
             }
@@ -1676,7 +1689,8 @@ impl Game {
             crate::srd::HitKind::Plain
         };
         let crit_on = (if w.crit >= 0.1 { 19 } else { 20 }).min(t.as_ref().map_or(20, |t| t.crit_from));
-        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), ..Default::default() };
+        let mastery = if classed { self.mastery_for(who, &d.id) } else { None };
+        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, ..Default::default() };
         let mut v = vec![strike.clone()];
         if thrown {
             let (n, l) = w.thrown_ft.unwrap_or((20, 60));
@@ -1754,7 +1768,10 @@ impl Game {
             (Some(r), _) => (r.range.round() as i32, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as i32),
             (None, _) => (0, 0),
         };
-        let small = self.player_race().is_some_and(|r| r.size_of(&self.world.choices).eq_ignore_ascii_case("small"));
+        // (Heavy, SRD 5.2.1: disadvantage without Strength 13 for a melee weapon, Dexterity 13 for a ranged one.)
+        let heavy = w.has(P::Heavy) && self.world.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
+        // (Its mastery, when the hero's Weapon Mastery covers it; bare hands have none.)
+        let mastery = if unarmed { None } else { self.world.equipment.item(slot).and_then(|id| self.mastery_for(Who::Player, id)) };
         let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
         AttackSpec {
             name: String::new(),
@@ -1780,12 +1797,13 @@ impl Game {
             flurry: false,
             finesse: w.has(P::Finesse),
             loading: w.has(P::Loading),
-            disadvantage: small && w.has(P::Heavy),
+            disadvantage: heavy,
             hit,
             poison: self.coated_attack(&made_of),
             net: srd == "net",
-            lance: srd == "lance",
             anim: w.hit_anim.clone(),
+            mastery,
+            ability_mod: m,
             ..Default::default()
         }
     }
@@ -1916,7 +1934,7 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || (who == Who::Player && self.world.training.heavy_load) || (spec.lance && dist <= 1) || self.squeezed(who) || self.grappled_elsewhere(who, target),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || (who == Who::Player && self.world.training.heavy_load) || self.squeezed(who) || self.grappled_elsewhere(who, target),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
@@ -1960,6 +1978,10 @@ impl Game {
         if self.defences_before(who, target, spec) {
             return false;
         }
+        // A net (SRD 5.2.1, gear): no attack roll, a Dexterity save (`throwing.rs`).
+        if spec.net {
+            return self.throw_net(who, target, spec);
+        }
         let mut spec = self.buffed(who, spec);
         // (Bless / Bane: a die on the attack roll.)
         spec.bonus += self.buff_roll(who, true);
@@ -1971,6 +1993,9 @@ impl Game {
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
         odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
+        // (Weapon mastery: its Vex on the target, a Sap on it; spent by this roll.)
+        let (vex, sap) = self.mastery_odds(who, target);
+        (odds.advantage, odds.disadvantage) = (odds.advantage || vex, odds.disadvantage || sap);
         let mode = odds.mode();
         let cover = self.cover(who, target);
         let ac = self.who_ac(target) + cover.ac_bonus();
@@ -2056,6 +2081,8 @@ impl Game {
         if !roll.hit {
             let head = (to, self.ts() * 1.1);
             self.miss_number(head);
+            // (Graze: damage on a miss.)
+            self.mastery_miss(who, target, spec);
             return false;
         }
         // The target's reaction to the hit (Shield, Parry, Uncanny Dodge…).
@@ -2080,6 +2107,7 @@ impl Game {
             }
             let head = (to, self.ts() * 1.1);
             self.miss_number(head);
+            self.mastery_miss(who, target, spec);
             return false;
         }
         // Divine Smite: the hero is asked (by rule a critical hit).
@@ -2149,19 +2177,11 @@ impl Game {
         self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
         self.on_hit_saves(who, target, spec);
         self.hit_riders(who, target, spec);
+        // The weapon's mastery (Cleave, Push, Sap, Slow, Topple, Vex).
+        self.mastery_hit(who, target, spec, total);
         // A coated weapon or arrow: the poison's dose.
         if !spec.poison.is_empty() {
             self.deliver_coating(who, target, &spec.poison);
-        }
-        // A net restrains a creature of Large size or smaller (escape DC 10).
-        if spec.net && self.who_size(target) <= crate::srd::Size::Large {
-            let tag = self.who_tag(who);
-            if let Some(l) = self.who_conditions_mut(target) {
-                conditions::apply(l, &ConditionSpec::new(Condition::Restrained, 0.0));
-                conditions::set_origin(l, Condition::Restrained, &tag, 10);
-            }
-            let tname = self.who_name(target);
-            self.fight_log(format!("{tname}: {}", crate::lang::tr_ui(Condition::Restrained.name())));
         }
         if let Some(fx) = &spec.effect {
             match target {
@@ -2653,7 +2673,8 @@ impl Game {
             _ => {}
         }
         // The hero's attacks as a fight would roll them (also outside fights): name, bonus, dice,
-        // melee reach or ranged range/long in tiles, finesse, disadvantage.
+        // melee reach or ranged range/long in tiles, finesse, disadvantage, the weapon's mastery when
+        // the hero can use it (`:mastery=topple`).
         if arg(0) == "specs" {
             // (The left hand's bonus attacks too, marked `:offhand`.)
             return self
@@ -2662,7 +2683,8 @@ impl Game {
                 .chain(&self.offhand_specs(Who::Player))
                 .map(|s| {
                     let how = if s.ranged { format!("ranged{}/{}", s.range, s.long) } else { format!("melee{}", s.reach) };
-                    format!("{}:{:+}:{}:{how}{}{}{}", s.name, s.bonus, s.dice, if s.finesse { ":finesse" } else { "" }, if s.disadvantage { ":dis" } else { "" }, if s.offhand { ":offhand" } else { "" })
+                    let mastery = s.mastery.map_or(String::new(), |m| format!(":mastery={}", m.id()));
+                    format!("{}:{:+}:{}:{how}{}{}{}{mastery}", s.name, s.bonus, s.dice, if s.finesse { ":finesse" } else { "" }, if s.disadvantage { ":dis" } else { "" }, if s.offhand { ":offhand" } else { "" })
                 })
                 .collect::<Vec<_>>()
                 .join(" ");

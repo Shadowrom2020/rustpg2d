@@ -959,9 +959,22 @@ short plan (CLAUDE.md, *Content first*).
       players would expect that"): a level in another class at a level-up, by the document: 13 in the abilities both
       classes name, the proficiencies a second class gives, spell slots of several casters counted together, what each
       feature counts (class level or character level). After *4 Classes*, on which it builds.
-    - [ ] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
+    - [x] *5 Weapon mastery and equipment* (`feature/srd52-mastery`; engine: the eight properties in a fight and who
       learns them; content: the four changed weapons, the net as gear, musket and pistol, prices, the magic items
       renamed or gone).
+      **Done on 2026-12-16** (CHANGELOG, *Weapon mastery and equipment by the SRD 5.2.1*): `Weapon::mastery`
+      (`defs::Mastery`) on every simple and martial weapon; the eight properties in fights (`turns/mastery.rs`, each
+      said in the log); who knows how many (`FeatureEffect::WeaponMastery` on the five classes' features, the class
+      table's `weapon_mastery`; `FeatureEffect::TacticalMaster`); the hero chooses on the character sheet (K, then M:
+      a list of the kinds), changes after a long rest (barbarian and fighter one, the others all); the item's line
+      names its mastery; `status` `masteries=`, autoplay `mastery`. Content: the lance, trident, war pick and warhammer
+      by 5.2.1, the net as gear thrown instead of an attack (DEX save), musket, pistol and firearm bullets (kit models),
+      caltrops, priest's pack and rope; five magic items renamed (ids kept), three rarities, the Restorative Ointment
+      gone. Heavy by STR / DEX 13 instead of size. Defaults taken: places not chosen follow the weapons in hand; a new
+      hero has no change until its first long rest (it fills its free places freely); Tactical Master's property is a
+      standing choice in the list, not asked per attack; party members use their held weapon's mastery and don't
+      choose; magic items keep their ids; musket, pistol and bullets are in the starter library only. The Weapon
+      Master feat is not in the SRD 5.2.1 (no feat gives mastery yet).
     - [ ] *6 Spells* (`feature/srd52-spells`): the library's 159 against the document's text (two renamed), in every
       language; what a changed text needs of the engine is listed first.
     - [ ] *7 Monsters* (`feature/srd52-monsters`): the 305 with a counterpart get its numbers, traits and actions, 26

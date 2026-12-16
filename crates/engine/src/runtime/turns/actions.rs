@@ -180,7 +180,8 @@ impl Game {
         match act {
             TurnAct::EndTurn => Ok(()),
             TurnAct::OffHand => {
-                if t.bonus {
+                // (Nick: the extra attack comes with the Attack action instead, once a turn.)
+                if t.bonus && !self.nick_ready(c.current().who) {
                     Err("Bonus action used")
                 } else if !t.attacked {
                     Err("Attack first")
@@ -494,9 +495,8 @@ impl Game {
                 c.attack_mode = None;
                 c.turn.attacked = true;
                 c.turn.light |= light;
-                // (A loading weapon: one attack with it per action.)
-                // (A net: one attack with it per action too.)
-                c.turn.attacks_left = if spec.loading || spec.net { 0 } else { c.turn.attacks_left.saturating_sub(1) };
+                // (A loading weapon: one attack with it per action; a net takes one of its attacks, SRD 5.2.1.)
+                c.turn.attacks_left = if spec.loading { 0 } else { c.turn.attacks_left.saturating_sub(1) };
                 c.turn.action = true;
                 Ok(())
             }
@@ -511,10 +511,18 @@ impl Game {
                 let specs: Vec<_> = self.offhand_specs(me.who).into_iter().filter(|s| mode.is_none_or(|throw| s.thrown == throw)).collect();
                 let spec = specs.iter().filter(|s| self.can_attack(me.who, target, s).is_ok()).min_by_key(|s| if dist <= 1 { s.ranged as i32 } else { !s.ranged as i32 }).cloned();
                 let Some(spec) = spec else { return Err(specs.first().map_or("No off-hand weapon", |s| self.can_attack(me.who, target, s).err().unwrap_or("Out of reach"))) };
+                // (Nick: part of the Attack action, the bonus action kept; once a turn.)
+                let nick = self.nick_ready(me.who) && self.once(me.who, "nick");
+                if nick {
+                    let name = self.who_name(me.who);
+                    self.fight_log(format!("{name}: {}", crate::runtime::mastery::mastery_name(crate::defs::Mastery::Nick)));
+                }
                 self.make_attack(me.who, target, &spec);
                 let c = self.fight.as_mut().ok_or("No fight")?;
                 c.attack_mode = None;
-                c.turn.bonus = true;
+                if !nick {
+                    c.turn.bonus = true;
+                }
                 Ok(())
             }
             Aim::Help => {
@@ -653,7 +661,7 @@ impl Game {
     }
 
     /// Shoves `target` one tile away from `from` (when that tile is free).
-    fn push_away(&mut self, from: Who, target: Who) {
+    pub(super) fn push_away(&mut self, from: Who, target: Who) {
         let (a, t) = (self.who_tile(from), self.who_tile(target));
         let to = (t.0 + (t.0 - a.0).signum(), t.1 + (t.1 - a.1).signum());
         // (Its whole space must be free there: walls, and anyone else.)
@@ -798,7 +806,7 @@ impl Game {
     }
 
     /// The item in `who`'s left hand (a shield, a light, a second weapon).
-    pub(super) fn offhand_item(&self, who: Who) -> Option<String> {
+    pub(in crate::runtime) fn offhand_item(&self, who: Who) -> Option<String> {
         let slot = crate::defs::EquipSlot::Offhand;
         match who {
             Who::Player if self.world.shape.is_some() => None,

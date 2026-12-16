@@ -446,6 +446,39 @@ The fourth part of the move (*The rules move to the SRD 5.2.1*, part 4: classes)
   `ki` is `focus`. Spells missing from the library are left out of the subclass lists until part 10 brings them (the
   feature says so).
 
+#### Weapon mastery and equipment by the SRD 5.2.1
+The fifth part of the move (*The rules move to the SRD 5.2.1*, part 5: weapon mastery and equipment):
+- **Weapon mastery:** every simple and martial weapon has its mastery property (Cleave, Graze, Nick, Push, Sap, Slow,
+  Topple, Vex: the item form's *Mastery*, `Weapon::mastery`). Barbarians, fighters, paladins, rangers and rogues use the
+  properties of as many kinds of weapons as their class table says (`FeatureEffect::WeaponMastery`; a barbarian's only
+  melee weapons); party members with such a class use their held weapon's, monsters none. In a fight the log says when
+  one acts ("Hero: Topple > Rat (DC 15): Prone"): Cleave makes a second attack on a foe beside the first (once a turn,
+  without the ability modifier), Graze deals the ability modifier on a miss, Nick makes the left hand's attack part of
+  the Attack action (the bonus action stays), Push drives a Large or smaller foe 10 ft away, Sap gives its next attack
+  disadvantage, Slow takes 10 ft off its speed, Topple knocks it prone unless it makes a Constitution save (DC 8 + the
+  ability modifier + proficiency bonus), Vex gives the next attack on it advantage. A fighter's Tactical Master
+  (`FeatureEffect::TacticalMaster`) uses Push, Sap or Slow instead.
+- **Choosing them:** the character sheet's *Weapon mastery (M)* (K, then M) lists the kinds the hero may choose, with
+  their properties; places not chosen follow the weapons in hand, so a new hero's masteries work at once. After a long
+  rest a barbarian or fighter can give up one chosen kind, the others all of them. The sheet's Weapon Mastery feature
+  says what is chosen; an item's line in the character window names its mastery. `status` prints `masteries=`; autoplay
+  `mastery choose|drop KIND`, `mastery tactical push|sap|slow|off`, `mastery open`; `turn specs` adds `:mastery=`.
+- **Equipment by the SRD 5.2.1** (starter library and example): every weapon's mastery; the lance 1d10 and Heavy, the
+  trident 1d8 (1d10), the war pick Versatile (1d10), the warhammer 5 lb; the **musket** (1d12, Slow) and the **pistol**
+  (1d10, Vex) with **firearm bullets** (new models built by the figure kit, starter library only); the net is gear: the
+  Attack action can throw it instead of one attack, 15 ft, a Dexterity save (DC 8 + Dexterity modifier + proficiency
+  bonus) or restrained, Huge creatures succeed by themselves; caltrops 1 gp, the priest's pack 33 gp, hempen rope 5 lb.
+- **Magic items by the SRD 5.2.1** (starter library): the Arrow of Slaying is the *Ammunition of Slaying*, the Deck of
+  Many Things the *Mysterious Deck*, the Iron Bands of Binding the *Iron Bands*, the Orb of Dragonkind the *Dragon Orb*,
+  the Glamoured Studded Leather Armor the *Glamoured Studded Leather* (their ids stay); the Potion of Invisibility and
+  the Staff of Swarming Insects are rare, the Staff of the Python uncommon; the Restorative Ointment is gone (the
+  document has none).
+- **Breaking:** *Heavy* now gives disadvantage to an attacker without Strength 13 (melee) or Dexterity 13 (ranged)
+  instead of to Small ones; the lance's disadvantage within 5 ft is gone; a net no longer is a weapon that hits (it has
+  no category: a project's own nets throw by the new rule); `defs/items.ron` of the example and the starter library
+  changed (the Restorative Ointment removed). A save keeps its items; a placed or carried Restorative Ointment of a
+  project made from the library stays in that project.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

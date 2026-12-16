@@ -33,6 +33,7 @@ mod spells;
 mod lights;
 mod interiors;
 mod magic_items;
+mod mastery;
 mod creator;
 mod patrol;
 mod portraits;

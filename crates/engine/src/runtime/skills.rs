@@ -397,6 +397,12 @@ impl Game {
             self.open_short_rest();
             return (true, true);
         }
+        // M (or its button): the Weapon Mastery list (`mastery.rs`).
+        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && self.mastery_feature(Who::Player).is_some() {
+            self.skills.open = false;
+            self.open_mastery_list();
+            return (true, true);
+        }
         let sel = self.skills.sel[tab].min(rows.len().saturating_sub(1));
         let Some(id) = rows.get(sel).cloned() else { return (true, true) };
         let enter = input::act_pressed(Act::Confirm) || (click && Self::button_rect(r).contains(m));
@@ -440,6 +446,14 @@ impl Game {
         };
         let sel = self.skills.sel[tab].min(len.saturating_sub(1));
         (sel.saturating_sub(visible - 1), visible)
+    }
+
+    /// The sheet's *Weapon mastery (M)* button, for a hero with the feature: right of the selected
+    /// feature's name.
+    fn mastery_button(&self) -> Option<Rect> {
+        self.mastery_feature(Who::Player)?;
+        let r = self.skills_rect();
+        Some(Rect::new(r.right() - PAD - 240.0, r.bottom() - 132.0 + 12.0, 240.0, 26.0))
     }
 
     fn button_rect(r: Rect) -> Rect {
@@ -614,7 +628,10 @@ impl Game {
                     // (A feature with uses shows those left: "Rage 2/3".)
                     let uses = f.effects.iter().find_map(|e| if let crate::classes::FeatureEffect::Resource { id, .. } = e { self.uses(super::turns::Who::Player, id) } else { None });
                     let name = crate::lang::tr(&f.name);
-                    (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), crate::lang::tr(&f.text))
+                    // (Weapon Mastery: the kinds chosen first.)
+                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. })).then(|| self.mastery_sheet_line()).flatten();
+                    let text = chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text)));
+                    (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), text)
                 })
                 .collect::<Vec<_>>(),
             _ => Vec::new(),
@@ -814,6 +831,14 @@ impl Game {
         }
         // The selected feature's rules at the bottom.
         draw_line(r.x + PAD, bottom + 6.0, r.right() - PAD, bottom + 6.0, 1.0, skin::line(0.4));
+        if let Some(b) = self.mastery_button() {
+            let hot = b.contains(input::mouse_pos());
+            if !skin::button_picture(b, hot) {
+                draw_rectangle(b.x, b.y, b.w, b.h, skin::button_fill(hot, Color::new(0.12, 0.12, 0.18, 0.92)));
+                draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.5, skin::dim());
+            }
+            draw_text("Weapon mastery (M)", b.x + 12.0, b.y + 19.0, 17.0, skin::normal());
+        }
         if let Some((name, text)) = features.get(sel) {
             super::text::draw_plain(name, r.x + PAD, bottom + 28.0, 18.0, gold);
             let mut ty = bottom + 48.0;

@@ -661,6 +661,26 @@ The eighth part of the move (*The rules move to the SRD 5.2.1*, part 8: poisons,
   data): it read the SRD 5.1's data from 5e-database and would have written the 5.1's races, monsters, NPC templates
   and rules back over the SRD 5.2.1's, which are written from the document since 0.42.
 
+#### The example by the SRD 5.2.1
+
+- **All the starter library's spells are in the example:** the 75 spells of levels 3 to 9 it lacked (21 of level 3, 16 of
+  level 4, 12 of level 5, 11 of level 6, 7 of level 7, 5 of level 8, 3 of level 9) came in through `library_add` with
+  their icons, effect pictures, two items (*Diamond dust*, *Eye ointment*) and their German texts: the example has
+  all 160 spells and all twelve classes (identical to the starter's), so a level 5 Life cleric prepares Mass Healing
+  Word and Revivify and a level 5 wizard can prepare Fireball. The creator's spell page still offers cantrips and
+  level 1 spells at level 1.
+- **The example's fights, sized by the SRD 5.2.1's XP budgets** (the table is in ROADMAP.md, part 9): the forest's
+  groups no longer stand on each other (the rat den moved west to the cart road and keeps three rats, the wolf hollow
+  moved to the north-east corner under the mountain and is Hard for two wolves and two rats at most, 150 XP),
+  the Wilds' orc camp is one orc and one orc woman beside the chief, 400 XP, was 800 (one of the two patrolling orcs is off duty), Grumbold
+  the cave troll has the Bugbear Warrior's stat block (CR 1, 200 XP, was a bare 30 hit points worth 700 XP) and the cultist
+  beside him is the SRD's Cultist (was a Cultist Fanatic of CR 2 that made the lair twice as hard as a level 3 hero's High
+  budget).
+- **The locks' own texts say what the lock is and where its key may be** (a lock's *Locked text* is the line under the
+  lock menu's title since 0.42): the forest chest, the old mine's chest, the village and harbour
+  gates, Halvar's house, the tavern's store room and the guest, Greta's and Dagny's rooms (English and German). None
+  speaks of a padlock to look at, of lockpicks the hero needs or of a key that is tried by itself any more.
+
 #### People at work
 - **The work's effects fly where the stroke lands:** sparks, soil specks, chips and dust come from the held
   tool's far end (the hammer's head, the hoe's blade), or the hand without a tool, at the moment the clip's

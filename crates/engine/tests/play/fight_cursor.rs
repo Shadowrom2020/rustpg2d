@@ -1,7 +1,8 @@
 //! The turn's cursor at the hero's first turn of a fight (`runtime/turns`): it starts on the
 //! hero's own tile and stays there while the pointer rests, as at every later turn; it follows the
 //! pointer once that moves. (It jumped to the resting pointer one frame into the first turn: the
-//! pointer's last place was not known when the fight began.) On a scratch copy of the example with
+//! pointer's last place was not known when the fight began.) The "Fight!" toast stands below the turn
+//! order bar. On a scratch copy of the example with
 //! a test room: the hero and a foe, the fight started by a script.
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -57,6 +58,11 @@ fn the_cursor_stays_on_the_hero_at_the_first_turn_until_the_pointer_moves() {
     frames(&mut game, 2);
     game.console_command("start_combat()");
     assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    // The "Fight!" toast stands below the turn order bar and its round line (it covered them until 0.42).
+    assert!(until(&mut game, 20, |g| field(g, "toasts").contains("Fight!@")), "the fight's toast: {}", field(&game, "toasts"));
+    let toasts = field(&game, "toasts");
+    let y: f32 = toasts.split("Fight!@").nth(1).and_then(|r| r.split('"').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("toasts={toasts}"));
+    assert!(y >= 72.0, "the fight's toast at y {y}, over the turn order bar (it ends at 72): toasts={toasts}");
     assert!(until(&mut game, 1200, |g| cursor(g).0 == "player"), "the hero's first turn: {}", field(&game, "combat"));
     let hero = field(&game, "tile");
     let hero = hero.trim_matches(|c| c == '(' || c == ')').to_string();

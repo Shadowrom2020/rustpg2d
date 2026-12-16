@@ -693,11 +693,12 @@ impl Studio {
             }
             // One of the game's settings: `setting /POINTER VALUE…`.
             "setting" => println!("[setting] {}", self.shell.set_setting(arg(1), &cmd[2.min(cmd.len())..].join(" ")).unwrap_or_else(|e| format!("failed: {e}"))),
-            "key" => {
-                if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {
-                    p.tap(k);
-                }
-            }
+            // (The Play tab's game only: a text field of the window takes `press`.)
+            "key" => match (self.shell.play.as_mut(), play::key_named(arg(1))) {
+                (Some(p), Some(k)) => p.tap(k),
+                (None, _) => println!("[script] no game is running (a key for the window is `press {}`)", arg(1)),
+                (_, None) => println!("[script] no key '{}' for the game", arg(1)),
+            },
             // `keyhold NAME SECS`: a key held down for the game (walking: a tap is one frame).
             "keyhold" => {
                 if let (Some(p), Some(k)) = (self.shell.play.as_mut(), play::key_named(arg(1))) {

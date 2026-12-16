@@ -29,7 +29,8 @@ pub fn parse(text: &str) -> Option<KeyboardShortcut> {
             _ => return None,
         }
     }
-    let key = Key::from_name(key).or_else(|| Key::from_name(&key.to_uppercase()))?;
+    // (Any case: "backspace", "end" and "pageup" as egui's Backspace, End and PageUp.)
+    let key = Key::from_name(key).or_else(|| Key::from_name(&key.to_uppercase())).or_else(|| Key::ALL.iter().copied().find(|k| k.name().eq_ignore_ascii_case(key) || key_name(*k).eq_ignore_ascii_case(key)))?;
     Some(KeyboardShortcut::new(modifiers, key))
 }
 
@@ -403,6 +404,10 @@ mod tests {
             assert_eq!(format(&parse(text).unwrap()), text);
         }
         assert_eq!(format(&parse("ctrl+shift+z").unwrap()), "Ctrl+Shift+Z");
+        // (Key names in any case, as the editor's script writes them: `press backspace`, `press end`.)
+        for (text, key) in [("backspace", Key::Backspace), ("end", Key::End), ("pageup", Key::PageUp), ("left", Key::ArrowLeft), ("shift+home", Key::Home), ("escape", Key::Escape)] {
+            assert_eq!(parse(text).map(|s| s.logical_key), Some(key), "{text}");
+        }
         assert!(parse("Hyper+X").is_none() && parse("Ctrl+Nothing").is_none());
         assert!(is_function_key(Key::F12) && !is_function_key(Key::F));
     }

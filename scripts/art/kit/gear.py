@@ -1432,13 +1432,22 @@ def folded(main, trim=None, collar=None, width=14, length=12, thick=4, pattern=N
 
 
 def helm(metal=IRON, kind="helmet", trim=None, plume=None, gem_color=None):
-    """Headgear standing: a helmet (dome and nose guard), a leather cap, a wide hat, a hood."""
+    """Headgear standing: a helmet (dome and nose guard), a leather cap, a wide hat, a hood (the wool hood: `kind` "hood")."""
     v = grid()
     if kind == "hat":
         tube(v, 8, 0, 1, metal)
         ball(v, (0, 1, 0), 4.5, metal, ry=6, keep=lambda x, y, z: y >= 1)
         tube(v, 4.6, 1, 2, trim or shade(metal, .7))
         return standing(v, 7)
+    if kind == "hood":
+        # A soft hood as it stands on a head: a tall cowl with a little point at the back of the crown, the face's opening in front
+        # (its inside in the cloth's shadow), a short cape round its foot that lies on the shoulders.
+        inside = shade(metal, .5)
+        ball(v, (0, 0, -.5), 6, lambda x, y, z: inside if z >= 1 and abs(x + .5) <= 3.5 and 1 <= y <= 7 else metal, ry=9, rz=6.5,
+             keep=lambda x, y, z: y >= 1 and not (z >= 3 and abs(x + .5) <= 3 and 2 <= y <= 6))
+        ball(v, (0, 7.5, -3.5), 2.4, metal)
+        tube(v, 7.5, 0, 2, trim or shade(metal, .85), cz=-.5)
+        return standing(v, 10)
     ball(v, (0, 0, 0), 5.5, lambda x, y, z: trim if trim and y == 0 else metal, ry=7, keep=lambda x, y, z: y >= 0 and not (y < 4 and z > 2 and abs(x) < 3 and kind == "helmet"))
     if kind == "helmet":
         v.box((0, 1), (0, 5), (5, 6), shade(metal, .8))
@@ -2768,7 +2777,7 @@ for name, main, trim, pattern in (("padded", "#c8b890", "#8a7a5a", "quilted"), (
 for name, metal, kind, trim, plume, g in (("iron_helmet", IRON, "helmet", None, None, None), ("leather_cap", LEATHER, "cap", LEATHER_DARK, None, None),
                                           ("hat_disguise", "#3a2a4a", "hat", "#a82a2a", None, None), ("helm_brilliance", SILVER, "helmet", GOLD, None, "#f0f0ff"),
                                           ("helm_languages", BRONZE, "helmet", None, "#3a6ad8", None), ("helm_telepathy", SILVER, "cap", "#8a4ad8", None, "#8a4ad8"),
-                                          ("helm_teleportation", "#5a6a7a", "helmet", None, "#e8e8f0", "#40c0f0")):
+                                          ("helm_teleportation", "#5a6a7a", "helmet", None, "#e8e8f0", "#40c0f0"), ("wool_hood", CLOAK, "hood", None, None, None)):
     add(f"item_{name}", lambda m=metal, k=kind, t=trim, p=plume, gg=g: helm(m, k, t, p, gg))
 for name, lens, strap, frame in (("eyes_charming", "#f080a0", None, "#e8d0d0"), ("eyes_minute_seeing", "#e8f4f8", None, SILVER),
                                  ("eyes_eagle", "#e8c040", None, GOLD), ("goggles_night", "#2a4a3a", LEATHER_DARK, BRASS)):

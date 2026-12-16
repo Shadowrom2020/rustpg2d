@@ -1,5 +1,5 @@
 (
-    version: 2,
+    version: 3,
     flags: [
         "calendar_on",
     ],
@@ -63,7 +63,6 @@
         "village": {
             121: (
                 active: true,
-                frame: 0,
                 x: 464.0,
                 y: 991.0,
                 facing: Left,

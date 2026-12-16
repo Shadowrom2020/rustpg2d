@@ -779,7 +779,7 @@ impl Assets {
         self.draw_texture_flipped(sp, feet, tint, flip)
     }
 
-    /// A prop drawn as model `model` that didn't load: a plain grey box on its hitbox as high as
+    /// A prop drawn as model `model` that didn't load: a plain magenta box on its hitbox as high as
     /// the model stands, said once (`[render]`). Nothing while the model is still on its way
     /// (false).
     #[allow(clippy::too_many_arguments)]
@@ -793,8 +793,9 @@ impl Assets {
         }
         let [w, h] = p.hitbox_facing(facing);
         let r = Rect::new(feet.x - w / 2.0, feet.y - h, w.max(1.0), h.max(1.0));
-        let grey = Color::new(0.62 * tint.r, 0.6 * tint.g, 0.57 * tint.b, tint.a);
-        scene3d::block(None, Rect::new(0.0, 0.0, 1.0, 1.0), r, self.model_height(db, model), grey);
+        // (A warning, never faded over the hero: opaque and in a colour nothing of a world has.)
+        let warn = Color::new(1.0 * tint.r, 0.0, 0.85 * tint.b, 1.0);
+        scene3d::block(None, Rect::new(0.0, 0.0, 1.0, 1.0), r, self.model_height(db, model), warn);
         true
     }
 

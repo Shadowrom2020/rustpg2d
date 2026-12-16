@@ -12667,6 +12667,14 @@
    "triangles": 3416,
    "vertices": 1864
   },
+  "models/item_wool_hood.glb": {
+   "colors": 3,
+   "gear": true,
+   "light": true,
+   "sha256": "259452041c6917f0e1437c388b033445e552807ed4bc21ac465195415ce76331",
+   "triangles": 1512,
+   "vertices": 833
+  },
   "models/kit_apron_large_m.glb": {
    "colors": 7,
    "light": true,
@@ -15333,5 +15341,5 @@
   "base/tiefling_female.glb",
   "base/tiefling_male.glb"
  ],
- "sources": "5d285f06d9533494a24db7ebcb36fbb5560423cc29ad833118826951a6b925b4"
+ "sources": "cd320c7b4eb73a9735eccb9d45d719d02566e6c7fca62f6b56fc0b1ffa2f8f6c"
 }
